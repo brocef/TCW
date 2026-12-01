@@ -412,7 +412,8 @@ tcw work edit demo.work/2026-10-15-refund-a-payment --assignee sam --effort medi
   is missing, except that a folder named like a tracker key (such as
   `TCW-1`) is never made: the move is refused with exit code 2; and a folder
   typed in other letter case than one that exists (`archive` for `Archive`)
-  is refused with exit code 3, naming the folder as it is spelled;
+  is refused with exit code 3, naming the folder as it is spelled, as is a
+  path through a file rather than a folder;
   **`tcw work move <item> --top`** moves it back to the top of
   the work store, and removes an organising folder the move leaves empty. The
   items nested in it move with it. A move changes no `parent`: an item moved

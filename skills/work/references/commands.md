@@ -123,7 +123,7 @@ the date. `tcw work move <slug> --into <id-path>` puts the item's folder inside
 another item's folder, or an organising folder it makes when missing (never
 one named like a tracker key, such as `TCW-1`: that is refused with exit 2;
 or a folder typed in other letter case than one that exists: that is refused
-with exit 3, naming the folder as spelled),
+with exit 3, naming the folder as spelled; as is a path through a file),
 and `--top` puts it back at the top of the work folder; a move leaves the `parent`
 field as it was, and a folder inside an item that is not its parent draws a
 warning. Either way the items nested in the folder move with it, and every
