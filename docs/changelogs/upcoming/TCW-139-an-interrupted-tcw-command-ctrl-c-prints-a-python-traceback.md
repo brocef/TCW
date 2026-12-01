@@ -36,3 +36,8 @@
   tests hold when the suite itself runs with SIGINT ignored, as a background
   job of a non-interactive shell does; before, those tests waited 60 seconds
   and failed there.
+- `scripts/remote_session_setup.sh` reinstalls when the installed console
+  commands differ from the ones `pyproject.toml` declares, not only when
+  this checkout is not installed; an editable install made before `tcw`
+  moved to `tcw.cli:run` would otherwise keep running `main`.
+- `tcw --help`: the 130 row's second line is indented under its text.

@@ -51,4 +51,4 @@ exit codes:
   7  inherited unavailable: a project this one inherits from is not on this
      machine, or its parent links could not be read
   130  interrupted: stopped by Ctrl-C; the command ends by SIGINT, which a
-     shell shows as exit status 130"""
+       shell shows as exit status 130"""

@@ -46,7 +46,8 @@ if [ -z "$root" ]; then
 fi
 [ -f "$root/pyproject.toml" ] || exit 0
 
-# 3. Is this checkout already the installed `tcw`, dev extras and all?
+# 3. Is this checkout already the installed `tcw`, dev extras and all, with
+#    the console commands pyproject.toml declares now?
 #
 #    The sys.path filter is load-bearing: a session's cwd is this repository, so
 #    an unfiltered `import tcw` finds `./tcw/` whether or not anything is
@@ -65,7 +66,19 @@ try:
 except Exception:
     sys.exit(1)
 root = os.path.realpath(sys.argv[1]) + os.sep
-sys.exit(0 if os.path.realpath(tcw.__file__).startswith(root) else 1)
+if not os.path.realpath(tcw.__file__).startswith(root):
+    sys.exit(1)
+# The console commands installed must be the ones pyproject.toml declares now:
+# an install made before an entry point changed (TCW-139 moved `tcw` from
+# tcw.cli:main to tcw.cli:run) still imports this checkout, so the check above
+# passes, but its `tcw` command runs the old function until reinstalled.
+import tomllib
+from importlib.metadata import entry_points
+with open(os.path.join(root, "pyproject.toml"), "rb") as f:
+    declared = tomllib.load(f).get("project", {}).get("scripts", {})
+installed = {e.name: e.value for e in entry_points(group="console_scripts")
+             if e.name in declared}
+sys.exit(0 if installed == declared else 1)
 PY
 }
 
