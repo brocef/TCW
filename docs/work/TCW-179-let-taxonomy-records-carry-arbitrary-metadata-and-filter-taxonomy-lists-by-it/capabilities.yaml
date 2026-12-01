@@ -7,6 +7,8 @@ changed:
     - tcw.capabilities/taxonomy/add-a-term
     - tcw.capabilities/taxonomy/override-an-inherited-term
     - tcw.capabilities/taxonomy/validate-the-taxonomy
+    - tcw.capabilities/web
+    - tcw.capabilities/web/editing
 taxonomy:
     new:
         - tcw.taxonomy/label
