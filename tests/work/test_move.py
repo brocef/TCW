@@ -172,6 +172,23 @@ def test_a_move_to_where_the_item_already_is_says_so(tcw, demo, argv, said):
     assert snapshot(demo) == before
 
 
+@pytest.mark.parametrize("argv", [
+    ["work", "move", P, "--top"],
+    ["work", "move", P, "--into", EPIC],
+])
+def test_a_move_naming_a_path_with_no_item_there_says_not_found(tcw, demo, argv):
+    """An item named by a path it is not at (`P` lives in `EPIC/P`) is not
+    found (exit 4): never "already at the top" or "already in" (TCW-144's
+    words), which are true only of an item that is there. Found at the
+    review of TCW-180."""
+    before = snapshot(demo)
+    result = tcw(argv, demo)
+    assert result.code == 4, result.err
+    assert "already" not in result.err
+    assert f"demo.work/{P}" in result.err
+    assert snapshot(demo) == before
+
+
 def test_rename_onto_an_existing_folder_is_refused(tcw, demo):
     item(demo, NEW, "Taken")
     result = tcw(["work", "rename", EPIC, "new-words"], demo)

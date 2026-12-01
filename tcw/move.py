@@ -385,6 +385,14 @@ def move_object(namespace: str, source: str, *, command: str,
     object nested in its folder (Design 5)."""
     # a. Found, and the active project's own.
     target = _work_target(source) if namespace == "work" else _tree_target(namespace, source)
+    # A work item can be named by a path it is no longer at (the lookup takes
+    # the text as given); nothing is there to move, so say so before any rule
+    # that assumes it is there answers instead (found at TCW-180's review).
+    folder = target.store_root / target.full_id.id_path
+    if not folder.is_dir():
+        raise NotFound(f"no object at {target.full_id}: nothing is at {shown(folder)}; "
+                       f"another command may have moved it; run tcw validate"
+                       f"{' --remote' if target.jira else ''} to see what names it")
     # b. The new name or place.
     if new_name is not None:
         new_path = _renamed(target, namespace, new_name)

@@ -6,3 +6,6 @@
   Before, on a Mac or Windows machine the command printed a name that did not
   match where the record went, and could rewrite links to that wrong name; on
   Linux it made a second folder differing only in capital letters.
+- `tcw work move` given a work item's old path, after the item was moved
+  elsewhere, now says the item is not there (exit 4) instead of claiming it
+  is "already at the top" or that its folder "already exists".

@@ -15,3 +15,9 @@
   rewritten references and Jira `TCW Item` values kept the typed spelling,
   and a later part skipped the "inside an object's folder" check; on a disk
   that respects case a second folder differing only in case was made.
+- `move_object` refuses a work item named by a path it is no longer at
+  (`tcw work move <old path> --top` or `--into …` after the item was moved)
+  as not found (exit 4) right after the lookup, before any rule that assumes
+  the object is there. Before, `--top` said "is already at the top of the
+  store" (TCW-144's words; earlier, "already has that name") and `--into`
+  said "already exists", both exit 3. Found at this item's review.
