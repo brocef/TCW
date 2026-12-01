@@ -173,6 +173,21 @@ below is the one taken, and the assumption behind it.
    user sees changed. Assumed: a corrected refusal is worth recording in the
    ledger rather than declaring no capability change.
 
+### Settled by the advisors at implement
+
+The run consulted two read-only advisors in place of a person.
+
+- **Exit code.** Both advisors chose to keep refusing with exit 3 and the
+  messages above, confirming Decision 2. Nothing in this spec changed.
+- **Where the check goes.** One advisor pointed out that the wrong words come
+  from `_check_free`, which `rename` shares, and that a rename's "already has
+  that name" must stay (pinned by `test_rename_to_the_same_name_is_refused`);
+  the new check therefore belongs on the move path only, before
+  `_check_free`, and not inside it. Checked against `tcw/move.py`: the
+  Design above already puts it in `_moved_to`, which `move_object` calls only
+  when no new name is given and before `_check_free`, so it meets that
+  correction unchanged. Nothing in this spec changed.
+
 ## Abstraction litmus test
 
 No new operation, and no operation changes. The test compares two id-paths

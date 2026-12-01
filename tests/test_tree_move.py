@@ -101,6 +101,32 @@ def test_a_rename_onto_a_case_variant_names_the_folder_as_spelled(tcw, taxonomy)
     assert snapshot(taxonomy) == before
 
 
+TOP = "is already at the top of the store; nothing was changed"
+
+
+@pytest.mark.parametrize("argv,said", [
+    (["taxonomy", "move", "invoice", "--top"], f"demo.taxonomy/invoice {TOP}"),
+    (["taxonomy", "move", "invoice", "--top", "--json"], f"demo.taxonomy/invoice {TOP}"),
+    (["taxonomy", "move", "invoice/refund", "--into", "invoice"],
+     "demo.taxonomy/invoice/refund is already in invoice; nothing was changed"),
+    (["taxonomy", "move", "invoice/refund", "--into", "demo.taxonomy/invoice"],
+     "demo.taxonomy/invoice/refund is already in invoice; nothing was changed"),
+    (["capabilities", "move", "cli", "--top"], f"demo.capabilities/cli {TOP}"),
+    (["capabilities", "move", "cli/x", "--into", "cli"],
+     "demo.capabilities/cli/x is already in cli; nothing was changed"),
+])
+def test_a_move_to_where_the_object_already_is_says_so(tcw, taxonomy, argv, said):
+    """TCW-144: a move that names the place the object is already in is
+    refused in words about where it is, not with a rename's "already has
+    that name"."""
+    before = snapshot(taxonomy)
+    result = tcw(argv, taxonomy)
+    assert result.code == 3, result.err
+    assert said in result.err
+    assert "already has that name" not in result.err
+    assert snapshot(taxonomy) == before
+
+
 def test_ac15_the_renamed_terms_own_id_follows(tcw, taxonomy):
     path = taxonomy / "docs/taxonomy/invoice" / TAXONOMY_STATE
     path.write_text(path.read_text() + "id: invoice\n")
@@ -201,6 +227,17 @@ def test_ac17_an_override_is_not_moved(tcw, inherited):
     result = tcw(["capabilities", "move", "cli/x", "--into", "work"], app)
     assert result.code == 3, result.err
     assert "core.capabilities/cli/x" in result.err
+    assert snapshot(app) == before
+
+
+def test_an_override_already_at_the_top_says_it_is_already_there(tcw, inherited):
+    """TCW-144: the no-op is reported before the override rule (check g)."""
+    app, _ = inherited
+    obj(app, "capabilities", "cli", Status="Stable")
+    before = snapshot(app)
+    result = tcw(["capabilities", "move", "cli", "--top"], app)
+    assert result.code == 3, result.err
+    assert f"app.capabilities/cli {TOP}" in result.err
     assert snapshot(app) == before
 
 

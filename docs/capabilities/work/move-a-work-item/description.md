@@ -5,7 +5,9 @@ item nested in its folder moves with it, and every reference to a moved item
 in this project's records and documents is rewritten to its new full
 identifier; in a project that keeps its items in Jira, each moved ticket's
 `TCW Item` is set as well. The command prints one `<old> -> <new>` line per
-identifier it changed, the item first, or `--json`.
+identifier it changed, the item first, or `--json`. A move to the place the
+item is already in is refused, saying it is already there and that nothing
+was changed.
 
 A destination that does not exist is made as organising folders. A
 destination inside the item itself, inside a stage folder or `resources/`, or

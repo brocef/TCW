@@ -97,6 +97,12 @@ exactly these new cases failing (9 of them), each because the message is still
 
 `_check_free` is not changed.
 
+An advisor consulted at implement corrected where the check must go: on the
+move path only and before `_check_free`, never inside it, because `rename`
+shares `_check_free` and its words must stay. `_moved_to` is called by
+`move_object` only when `new_name is None`, and before `_check_free`, so this
+step already meets that; it was kept as written.
+
 **Done when:** the Step 1 tests pass, and the full suite passes when run as CI
 runs it (bare `pytest`, from the repository's root). In particular
 `test_rename_to_the_same_name_is_refused` (`tests/work/test_move.py`) still

@@ -4,7 +4,9 @@ or `--top` to put its folder somewhere else. Every capability nested in its
 folder moves with it, and every reference to a moved capability in this
 project is rewritten: other capabilities' `Superseded by`, `Blocked by`,
 `Roles` and `When`, work items' `capabilities.yaml`, and `tcw://` links in
-documents. It prints one `<old> -> <new>` line per identifier it changed.
+documents. It prints one `<old> -> <new>` line per identifier it changed. A
+move to the place the capability is already in is refused, saying it is
+already there and that nothing was changed.
 
 It follows the same rules as
 [moving a work item](tcw://tcw.capabilities/work/move-a-work-item). An override

@@ -151,13 +151,20 @@ def _item_name(last: str, words: str) -> str:
 
 def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> str:
     """The id-path a move gives: `<into>/<last part>`, or the last part at
-    the top (Design 5.3). Every rule is checked here, before any write."""
+    the top (Design 5.3). Every rule is checked here, before any write.
+
+    A destination equal to the object's place is refused (exit 3) here, in
+    words that say so (TCW-144). This runs only for a move and before check c,
+    `_check_free`, whose "already has that name" is left to a rename."""
     from tcw.ownership import check_owned
     old = target.full_id.id_path
     last = old.rpartition("/")[2]
     if top == (into is not None):
         raise UsageError("give exactly one of --into and --top")
     if top:
+        if last == old:
+            raise Refused(f"{target.full_id} is already at the top of the store; "
+                          f"nothing was changed")
         return last
     destination = into
     if isinstance(into, str) and (has_scheme(into) or looks_full(into)):
@@ -217,7 +224,10 @@ def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> st
                              f"folder that is not an object")
         folder = folder / part
         in_object = exists and is_object(target.store_root, namespace, rel)
-    return f"{joined}/{last}"
+    new = f"{joined}/{last}"
+    if new == old:
+        raise Refused(f"{target.full_id} is already in {joined}; nothing was changed")
+    return new
 
 
 def _split_full(text: str) -> tuple[str, str, str]:

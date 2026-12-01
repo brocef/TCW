@@ -4,7 +4,9 @@ put its folder somewhere else in the taxonomy store. Every term nested in its
 folder moves with it, and every reference to a moved term in this project is
 rewritten: other terms' `parent`, `relatesTo` and `vocabulary`, capabilities'
 `Subject` and `Feature`, work items' `capabilities.yaml`, and `tcw://` links in
-documents. It prints one `<old> -> <new>` line per identifier it changed.
+documents. It prints one `<old> -> <new>` line per identifier it changed. A
+move to the place the term is already in is refused, saying it is already
+there and that nothing was changed.
 
 It follows the same rules as
 [moving a work item](tcw://tcw.capabilities/work/move-a-work-item): the checks

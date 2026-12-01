@@ -155,6 +155,23 @@ def test_rename_to_the_same_name_is_refused(tcw, demo):
     assert "already has that name" in result.err
 
 
+@pytest.mark.parametrize("argv,said", [
+    (["work", "move", R, "--top"],
+     f"demo.work/{R} is already at the top of the store; nothing was changed"),
+    (["work", "move", f"{EPIC}/{P}", "--into", EPIC],
+     f"demo.work/{EPIC}/{P} is already in {EPIC}; nothing was changed"),
+])
+def test_a_move_to_where_the_item_already_is_says_so(tcw, demo, argv, said):
+    """TCW-144: a move to the item's own place says so; the rename words
+    above stay for a rename."""
+    before = snapshot(demo)
+    result = tcw(argv, demo)
+    assert result.code == 3, result.err
+    assert said in result.err
+    assert "already has that name" not in result.err
+    assert snapshot(demo) == before
+
+
 def test_rename_onto_an_existing_folder_is_refused(tcw, demo):
     item(demo, NEW, "Taken")
     result = tcw(["work", "rename", EPIC, "new-words"], demo)
