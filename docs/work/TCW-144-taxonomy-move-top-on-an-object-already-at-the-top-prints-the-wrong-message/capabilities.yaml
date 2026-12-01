@@ -1,0 +1,4 @@
+changed:
+    - tcw.capabilities/taxonomy/rename-or-move-a-term
+    - tcw.capabilities/capabilities/rename-or-move-a-capability
+    - tcw.capabilities/work/move-a-work-item
