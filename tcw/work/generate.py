@@ -176,19 +176,38 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
     """
     catch = _SigtermCatch()
     catch.install()
+    stopped = GenerateError(f"`{command}` was stopped because tcw received "
+                            f"SIGTERM; nothing was used")
     try:
         try:
-            return _run(command, project_root, env, stdin_text, timeout,
-                        output_cap, catch)
+            result = _run(command, project_root, env, stdin_text, timeout,
+                          output_cap, catch)
         finally:
+            # A SIGTERM pending as `restore` is entered runs `_handle` before
+            # the previous handler is back: armed, it raises `_Terminated`
+            # (below); not armed, it is only recorded (after the `try`).
             catch.restore()
     except _Terminated:
-        # The hook's group was killed in `_run`, and the previous handler is
-        # back in place.
+        # The hook's group was killed in `_run`. `restore` again, since the
+        # signal may have stopped the one in the `finally` before it ran;
+        # calling it twice is harmless.
+        catch.restore()
         _resend_sigterm()
-        raise GenerateError(
-            f"`{command}` was stopped because tcw received SIGTERM; "
-            f"nothing was used")
+        raise stopped
+    except BaseException:
+        if catch.received and not catch.raised:
+            # Recorded but never raised (it came before `arm`, or as the
+            # handler was being restored): hand it back, then let the error
+            # that was already on its way (such as "could not be started")
+            # go on, if the previous handler lets the process live.
+            catch.raised = True
+            _resend_sigterm()
+        raise
+    if catch.received and not catch.raised:
+        catch.raised = True
+        _resend_sigterm()
+        raise stopped
+    return result
 
 
 def _run(command: str, project_root: Path, env: dict[str, str],
@@ -201,20 +220,20 @@ def _run(command: str, project_root: Path, env: dict[str, str],
             stderr=subprocess.PIPE,
             start_new_session=True)     # its own process group, for the kill
     except OSError as e:
-        if catch.received:
-            catch.restore()
-            _resend_sigterm()
+        # A SIGTERM recorded meanwhile is handed back by `run_generate`.
         raise GenerateError(f"`{command}` could not be started: {e}")
 
-    out_chunks: list[bytes] = []
-    err_chunks: list[bytes] = []
-    out_over, err_over = threading.Event(), threading.Event()
-    killed_for = ""
     # Everything from here until the hook is collected is one region for the
     # kill below: not only the wait loop but the joins after it, because a
     # hook whose shell has exited can leave a child holding its output pipe
-    # open, and the joins wait on that child (TCW-181).
+    # open, and the joins wait on that child (TCW-181). It starts right after
+    # `Popen`, so a Ctrl-C while the buffers below are made cannot lose the
+    # hook either.
     try:
+        out_chunks: list[bytes] = []
+        err_chunks: list[bytes] = []
+        out_over, err_over = threading.Event(), threading.Event()
+        killed_for = ""
         catch.arm()
         readers = [
             threading.Thread(target=_drain, daemon=True,

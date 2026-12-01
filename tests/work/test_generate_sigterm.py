@@ -194,3 +194,42 @@ def test_sigterm_then_a_failed_start(tmp_path, monkeypatch, restore_sigterm):
         _call("printf hi", tmp_path)
     assert calls == [signal.SIGTERM]
     assert signal.getsignal(signal.SIGTERM) is handler
+
+
+def _fail_to_start(*args, **kwargs):
+    raise OSError("no shell")
+
+
+@pytest.mark.parametrize("command, popen", [
+    ("printf hi", None),                 # a hook that succeeds
+    ("exit 1", None),                    # a hook that fails
+    ("printf hi", _fail_to_start),       # a hook that cannot start
+])
+def test_sigterm_as_the_handler_is_put_back_is_handed_on(
+        tmp_path, monkeypatch, restore_sigterm, command, popen):
+    """A SIGTERM that arrives as `run_generate` puts the previous handler
+    back is still handed to that handler, which stays installed afterwards
+    (found at TCW-181's review: it used to be absorbed, leaving
+    `run_generate`'s own handler in place for good)."""
+    calls = []
+
+    def handler(signum, frame):
+        calls.append(signum)
+
+    signal.signal(signal.SIGTERM, handler)
+    if popen is not None:
+        monkeypatch.setattr(generate.subprocess, "Popen", popen)
+    real_restore = generate._SigtermCatch.restore
+
+    def restore_after_a_sigterm(self):
+        if self.installed and not getattr(self, "sent", False):
+            self.sent = True
+            os.kill(os.getpid(), signal.SIGTERM)   # runs before the restore
+        real_restore(self)
+
+    monkeypatch.setattr(generate._SigtermCatch, "restore", restore_after_a_sigterm)
+    said = "could not be started" if popen is not None else "SIGTERM"
+    with pytest.raises(GenerateError, match=said):
+        _call(command, tmp_path)
+    assert calls == [signal.SIGTERM]
+    assert signal.getsignal(signal.SIGTERM) is handler

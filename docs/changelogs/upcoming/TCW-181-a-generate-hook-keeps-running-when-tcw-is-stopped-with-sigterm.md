@@ -26,3 +26,10 @@
   `_assert_gone` and `_kill_leftover`.
 - New `tests/work/test_generate_sigterm.py`: in-process tests that send
   SIGTERM to the test process itself, each behind its own handler.
+- Review fix: a SIGTERM arriving as `run_generate` puts the previous handler
+  back is handed on to that handler, and the handler is restored, instead of
+  being absorbed with `run_generate`'s own handler left installed for good.
+  The kill region in `_run` now starts right after `Popen`, so a Ctrl-C while
+  its buffers are made cannot lose the hook. A SIGTERM recorded before the
+  hook could start is handed back and the "could not be started" error goes
+  on.
