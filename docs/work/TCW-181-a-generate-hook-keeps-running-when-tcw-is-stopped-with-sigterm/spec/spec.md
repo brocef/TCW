@@ -403,5 +403,4 @@ unchanged.
 
 ## Notes
 
-The QA plan is in `resources/qa-plan.md`; the session that posts comments
-posts it unchanged.
+The QA plan is posted as a comment on the ticket (first line `QA plan`).
