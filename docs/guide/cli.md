@@ -361,7 +361,8 @@ script that wants the result reads stdout.
 A failure is reported as one line that starts with the command's name, such
 as `tcw work show: no work item app.work/2026-10-24-nope`, followed by the
 exit code below. A usage error found while reading the command line, such as
-a missing argument, prints the command's usage summary first, then the line
+a missing argument or an argument the command does not take, prints the
+command's usage summary first, then the line
 `<command>: error: <message>`, and exits with code 2. When a command fails
 after it had already created something, such as a Jira ticket made before a
 later step failed, the name of what it created is still printed on stdout,

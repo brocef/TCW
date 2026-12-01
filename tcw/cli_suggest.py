@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+from gettext import gettext as _
 
 # One clear target each. Words for removal are left out on purpose: `drop`,
 # `delete` and `rm` destroy things, and pointing at one is worse than no hint.
@@ -99,7 +100,9 @@ class SuggestingParser(argparse.ArgumentParser):
     """An `ArgumentParser` whose wrong-subcommand error suggests what was meant.
 
     Every subparser gets this class too, since `add_subparsers` defaults to the
-    parent's. `attach_index` gives the whole tree what the hint needs."""
+    parent's. `attach_index` gives the whole tree what the hint needs. Every
+    parser below the root also reports its own leftover arguments, with its own
+    usage, rather than handing them up to the root."""
 
     def __init__(self, *args, **kwargs):
         # No abbreviated options: `--ta` is not `--tag`. Each option has one
@@ -111,11 +114,19 @@ class SuggestingParser(argparse.ArgumentParser):
         self.suggest_on_error = False
 
     def parse_known_args(self, args=None, namespace=None):
+        root = getattr(self, "_tcw_root", None)
         # The root keeps what it was asked to parse: a nested parser reports its
         # own error and needs the word after the one it rejected.
-        if getattr(self, "_tcw_root", None) is self:
+        if root is self:
             self._tcw_argv = list(args) if args is not None else None
-        return super().parse_known_args(args, namespace)
+        namespace, extras = super().parse_known_args(args, namespace)
+        if extras and root is not None and root is not self:
+            # argparse hands a command's leftover arguments up to the root,
+            # whose error would print the root's usage and `tcw:`. The command
+            # that received them reports them, in argparse's own words
+            # (TCW-142). A parser outside the tree keeps argparse's behaviour.
+            self.error(_("unrecognized arguments: %s") % " ".join(extras))
+        return namespace, extras
 
     def _check_value(self, action, value):
         if not isinstance(action, argparse._SubParsersAction) or value in action.choices:

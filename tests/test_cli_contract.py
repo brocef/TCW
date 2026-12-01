@@ -788,3 +788,55 @@ def test_jira_identity_flags(jira_fx, fake):  # noqa: F811
     assert (listed.code, listed.out) == (0, mine + "\n"), listed
     assert jira_written(jira_fx, "work", "edit", later, "--assign-me").out == ""
     assert fake.tickets[later_key].assignee == ME
+
+
+# -- TCW-142: an argument a command does not take ------------------------------------
+#
+# argparse hands a command's leftover arguments back up to the root, which used
+# to report them with its own usage and the prefix `tcw:`. The command that
+# received them reports them now. Each test also asserts that the root's report
+# is absent, so it cannot pass by matching the old message.
+
+ROOT_USAGE = "usage: tcw [-h] [--version]"
+
+
+def _usage_error(argv: list[str], capsys) -> list[str]:
+    """Parse `argv` in process; return standard error's lines after the exit 2."""
+    with pytest.raises(SystemExit) as raised:
+        build_parser().parse_args(argv)
+    captured = capsys.readouterr()
+    assert raised.value.code == 2, (argv, captured)
+    assert captured.out == "", (argv, captured)
+    return captured.err.splitlines()
+
+
+def test_an_extra_argument_is_reported_with_the_commands_own_usage(tmp_path):
+    result = run(tmp_path, "project", "info", "core")
+    assert (result.code, result.out) == (2, ""), result
+    assert result.err.splitlines() == [
+        "usage: tcw project info [-h] [--json]",
+        "tcw project info: error: unrecognized arguments: core",
+    ], result.err
+    assert "tcw: error" not in result.err and ROOT_USAGE not in result.err
+
+
+@pytest.mark.parametrize("name", sorted(leaf_commands(build_parser())))
+def test_every_command_reports_an_unknown_option_with_its_own_usage(name, capsys):
+    # An option, not a word: nine commands have a positional argument that
+    # would take one more word (TCW-142 spec, Notes).
+    err = _usage_error(ROWS[name][0] + ["--tcw-not-an-option"], capsys)
+    assert err[0].startswith(f"usage: tcw {name} "), err
+    assert err[-1] == f"tcw {name}: error: unrecognized arguments: --tcw-not-an-option", err
+    assert not any(line.startswith("tcw: error") for line in err), err
+
+
+def test_several_extra_arguments_are_reported_together(capsys):
+    err = _usage_error(["work", "list", "extra1", "extra2"], capsys)
+    assert err[0].startswith("usage: tcw work list "), err
+    assert err[-1] == "tcw work list: error: unrecognized arguments: extra1 extra2", err
+
+
+def test_an_unknown_option_before_the_command_is_still_the_roots(capsys):
+    err = _usage_error(["--tcw-not-an-option", "work", "list"], capsys)
+    assert err[0].startswith(ROOT_USAGE), err
+    assert err[-1] == "tcw: error: unrecognized arguments: --tcw-not-an-option", err
