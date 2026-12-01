@@ -372,6 +372,12 @@ script that exits with any code but 0 has its output thrown away too. In each
 case the whole prompt or procedure fails with a message naming the script,
 rather than being printed without that part.
 
+A script is also stopped, together with anything it started, when `tcw`
+itself is stopped while it waits on the script, by Ctrl-C or by SIGTERM
+(`kill <pid>`, or a harness or job runner that times `tcw` out). `tcw` then
+ends as it would have without the script: by the same signal, so a shell
+shows status 130 or 143.
+
 ## The request in a prompt: `{{tcw:request}}…{{/tcw:request}}`
 
 Text from any binding may hold the pair `{{tcw:request}}…{{/tcw:request}}`.

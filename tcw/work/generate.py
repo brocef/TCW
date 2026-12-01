@@ -6,11 +6,13 @@ the *result* and not on memory: a script printing forever exhausts the machine
 before any check fires. Bounding it means reading incrementally and killing the
 child the moment it goes over, which is `Popen` plus two reader threads.
 
-The other three things that go wrong here, each addressed below: draining only
+The other things that go wrong here, each addressed below: draining only
 stdout deadlocks as soon as the child fills the stderr pipe; a `shell=True`
 pipeline leaves grandchildren behind unless the whole process *group* is killed;
-and a script that exits without reading stdin makes the parent's write raise
-`BrokenPipeError`, which is the script's business and not a crash.
+a script that exits without reading stdin makes the parent's write raise
+`BrokenPipeError`, which is the script's business and not a crash; and the
+script runs in its own session, so a Ctrl-C or a SIGTERM that stops `tcw` never
+reaches it unless `tcw` kills it on the way out (TCW-139, TCW-181).
 
 Trust model unchanged (`hooks.py:11-14`): `tcw-config.yaml` is the user's own
 file and runs as they do. None of this is a sandbox — it is a bound on
@@ -95,6 +97,75 @@ def _kill_group(proc: subprocess.Popen) -> None:
             pass
 
 
+class _Terminated(BaseException):
+    """SIGTERM while a hook runs (TCW-181). A `BaseException`, like
+    `KeyboardInterrupt`, so no `except Exception` on the way out of the wait
+    swallows it."""
+
+
+class _SigtermCatch:
+    """A SIGTERM handler that lives only while one hook runs.
+
+    Installed before `Popen`, it only *records* a SIGTERM until `arm()`:
+    Python runs a handler between two steps of Python code, and `Popen` has
+    Python code left to run after the child exists, so raising there would
+    lose the only handle on a running hook. (A Python handler is reset to the
+    default in the child when it starts the shell, unlike a blocked signal,
+    which the hook would inherit.) After `arm()` it raises `_Terminated`,
+    once; a second SIGTERM while the group is being killed is absorbed, since
+    the process is about to end by SIGTERM anyway.
+
+    It installs nothing outside the main thread (Python allows handlers only
+    there), when SIGTERM is ignored (the caller chose that; the hook runs to
+    its end), or when the current handler was set by C code (`None`: Python
+    could not put it back).
+    """
+
+    def __init__(self) -> None:
+        self.previous = None
+        self.installed = False
+        self.armed = False
+        self.received = False
+        self.raised = False
+
+    def install(self) -> None:
+        if threading.current_thread() is not threading.main_thread():
+            return
+        previous = signal.getsignal(signal.SIGTERM)
+        if previous is None or previous == signal.SIG_IGN:
+            return
+        self.previous = previous
+        signal.signal(signal.SIGTERM, self._handle)
+        self.installed = True
+
+    def _handle(self, signum, frame) -> None:
+        self.received = True
+        if self.armed and not self.raised:
+            self.raised = True
+            raise _Terminated
+
+    def arm(self) -> None:
+        """The hook exists and its `Popen` is in hand: from now on raise."""
+        self.armed = True
+        if self.received and not self.raised:
+            self.raised = True
+            raise _Terminated
+
+    def restore(self) -> None:
+        if self.installed:
+            signal.signal(signal.SIGTERM, self.previous)
+            self.installed = False
+
+
+def _resend_sigterm() -> None:
+    """Hand the SIGTERM back to whoever had it before the hook ran. With the
+    default handler, which the `tcw` command has, the process ends right here,
+    killed by SIGTERM, as it would have without `_SigtermCatch`: a parent sees
+    -15 and a shell 143. A caller's own Python handler runs inside `os.kill`
+    and decides; whatever it raises goes on up."""
+    os.kill(os.getpid(), signal.SIGTERM)
+
+
 def run_generate(command: str, project_root: Path, env: dict[str, str],
                  stdin_text: str, timeout: int, output_cap: int) -> GenerateResult:
     """Run one `generate` hook and return its text, or raise `GenerateError`.
@@ -103,6 +174,26 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
     half a prompt and then dies contributes nothing rather than something
     plausible.
     """
+    catch = _SigtermCatch()
+    catch.install()
+    try:
+        try:
+            return _run(command, project_root, env, stdin_text, timeout,
+                        output_cap, catch)
+        finally:
+            catch.restore()
+    except _Terminated:
+        # The hook's group was killed in `_run`, and the previous handler is
+        # back in place.
+        _resend_sigterm()
+        raise GenerateError(
+            f"`{command}` was stopped because tcw received SIGTERM; "
+            f"nothing was used")
+
+
+def _run(command: str, project_root: Path, env: dict[str, str],
+         stdin_text: str, timeout: int, output_cap: int,
+         catch: _SigtermCatch) -> GenerateResult:
     try:
         proc = subprocess.Popen(
             command, shell=True, cwd=str(project_root), env=env,
@@ -110,42 +201,51 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
             stderr=subprocess.PIPE,
             start_new_session=True)     # its own process group, for the kill
     except OSError as e:
+        if catch.received:
+            catch.restore()
+            _resend_sigterm()
         raise GenerateError(f"`{command}` could not be started: {e}")
 
     out_chunks: list[bytes] = []
     err_chunks: list[bytes] = []
     out_over, err_over = threading.Event(), threading.Event()
-    readers = [
-        threading.Thread(target=_drain, daemon=True,
-                         args=(proc.stdout, output_cap, out_chunks, out_over, True)),
-        threading.Thread(target=_drain, daemon=True,
-                         args=(proc.stderr, output_cap, err_chunks, err_over, False)),
-    ]
-    for t in readers:
-        t.start()
-
-    def _write_stdin() -> None:
-        try:
-            proc.stdin.write(stdin_text.encode("utf-8"))
-        except (BrokenPipeError, OSError, ValueError):
-            pass                      # the script exited without reading; fine
-        finally:
-            try:
-                proc.stdin.close()
-            except Exception:
-                pass
-
-    writer = threading.Thread(target=_write_stdin, daemon=True)
-    writer.start()
-
-    # Wait for the cap or the child, whichever comes first. Polling rather than
-    # `proc.wait(timeout)` because the cap has to end the run *while* the child
-    # is still happily printing — that is the whole point of bounding it.
-    deadline = timeout
-    step = 0.02
-    waited = 0.0
     killed_for = ""
+    # Everything from here until the hook is collected is one region for the
+    # kill below: not only the wait loop but the joins after it, because a
+    # hook whose shell has exited can leave a child holding its output pipe
+    # open, and the joins wait on that child (TCW-181).
     try:
+        catch.arm()
+        readers = [
+            threading.Thread(target=_drain, daemon=True,
+                             args=(proc.stdout, output_cap, out_chunks, out_over, True)),
+            threading.Thread(target=_drain, daemon=True,
+                             args=(proc.stderr, output_cap, err_chunks, err_over, False)),
+        ]
+        for t in readers:
+            t.start()
+
+        def _write_stdin() -> None:
+            try:
+                proc.stdin.write(stdin_text.encode("utf-8"))
+            except (BrokenPipeError, OSError, ValueError):
+                pass                      # the script exited without reading; fine
+            finally:
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
+
+        writer = threading.Thread(target=_write_stdin, daemon=True)
+        writer.start()
+
+        # Wait for the cap or the child, whichever comes first. Polling rather
+        # than `proc.wait(timeout)` because the cap has to end the run *while*
+        # the child is still happily printing — that is the whole point of
+        # bounding it.
+        deadline = timeout
+        step = 0.02
+        waited = 0.0
         while True:
             if out_over.is_set():
                 killed_for = "cap"
@@ -163,25 +263,28 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
                 proc.wait(timeout=step)
             except subprocess.TimeoutExpired:
                 waited += step
+
+        for t in (*readers, writer):
+            t.join(timeout=5)
+        returncode = proc.poll()
+        if returncode is None:
+            try:
+                returncode = proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                returncode = -1
     except BaseException:
-        # An interrupt (Ctrl-C) while waiting. The hook has its own session,
-        # so the terminal's interrupt never reached it: kill it, and what it
-        # started, before the interrupt goes on to `tcw.cli.main` (TCW-139).
+        # An interrupt (Ctrl-C) or SIGTERM before the hook was collected. The
+        # hook has its own session, so neither signal reached it: kill it, and
+        # what it started, before the signal goes on to `tcw.cli.main`
+        # (TCW-139) or to `run_generate`, which hands SIGTERM back (TCW-181).
+        # A SIGTERM from here on must not interrupt the kill.
+        catch.raised = True
         _kill_group(proc)
         try:
             proc.wait(timeout=1)
         except BaseException:
             pass                      # collected later, or by the system
         raise
-
-    for t in (*readers, writer):
-        t.join(timeout=5)
-    returncode = proc.poll()
-    if returncode is None:
-        try:
-            returncode = proc.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            returncode = -1
 
     stderr_text = b"".join(err_chunks).decode("utf-8", errors="replace")
 

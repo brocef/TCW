@@ -20,6 +20,7 @@ import sys
 import textwrap
 import time
 from pathlib import Path
+from typing import Callable
 
 import pytest
 
@@ -52,26 +53,33 @@ def _new_item(project: Path, tmp_path: Path) -> str:
     return made.stdout.strip().splitlines()[-1]
 
 
-def _default_sigint() -> None:
-    """In the child, before `tcw` starts: put Ctrl-C back to its default.
-    A suite started as a background job of a non-interactive shell runs
-    with SIGINT ignored, and a child inherits that, so without this the
-    signal these tests send would never reach `tcw` (review of TCW-139)."""
+def _default_signals() -> None:
+    """In the child, before `tcw` starts: put Ctrl-C and SIGTERM back to
+    their defaults. A suite started as a background job of a
+    non-interactive shell runs with SIGINT ignored, and a child inherits
+    that, so without this the signal these tests send would never reach
+    `tcw` (review of TCW-139). The same holds for a suite run with SIGTERM
+    ignored (TCW-181)."""
     signal.signal(signal.SIGINT, signal.SIG_DFL)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
 
 
-def _interrupted(argv: list[str], cwd: Path, tmp_path: Path,
-                 ready: Path) -> tuple[int, str, str]:
+def _signalled(argv: list[str], cwd: Path, tmp_path: Path, ready: Path,
+               sig: int = signal.SIGINT, group: bool = True,
+               also_wait: Callable[[], bool] | None = None,
+               ) -> tuple[int, str, str]:
     """Run `tcw <argv>` in its own process group, as a terminal runs its
-    foreground job; once `ready` exists, send SIGINT to that whole group, as
-    a terminal's Ctrl-C does. Return the return code and both streams."""
+    foreground job; once `ready` exists (and `also_wait`, when given, says
+    true), send `sig` to that whole group, as a terminal's Ctrl-C does, or
+    to the `tcw` process alone when `group` is false. Return the return code
+    and both streams."""
     child = subprocess.Popen(
         [sys.executable, "-m", "tcw.cli", *argv], cwd=cwd, env=_env(tmp_path),
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, process_group=0, preexec_fn=_default_sigint)
+        text=True, process_group=0, preexec_fn=_default_signals)
     try:
         deadline = time.monotonic() + WAIT
-        while not ready.exists():
+        while not (ready.exists() and (also_wait is None or also_wait())):
             if child.poll() is not None:
                 out, err = child.communicate()
                 pytest.fail(f"tcw ended before its hook ran ({child.returncode}):\n"
@@ -79,7 +87,10 @@ def _interrupted(argv: list[str], cwd: Path, tmp_path: Path,
             if time.monotonic() > deadline:
                 pytest.fail(f"the hook did not start within {WAIT}s")
             time.sleep(0.05)
-        os.killpg(child.pid, signal.SIGINT)
+        if group:
+            os.killpg(child.pid, sig)
+        else:
+            os.kill(child.pid, sig)
         out, err = child.communicate(timeout=WAIT)
         return child.returncode, out, err
     finally:
@@ -89,6 +100,41 @@ def _interrupted(argv: list[str], cwd: Path, tmp_path: Path,
             except ProcessLookupError:
                 pass
             child.communicate()
+
+
+def _interrupted(argv: list[str], cwd: Path, tmp_path: Path,
+                 ready: Path) -> tuple[int, str, str]:
+    """`_signalled` with SIGINT sent to the whole group, as Ctrl-C does."""
+    return _signalled(argv, cwd, tmp_path, ready)
+
+
+def _is_gone(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+
+def _assert_gone(pid: int, within: float = 10) -> None:
+    """The process `pid` ends within `within` seconds."""
+    deadline = time.monotonic() + within
+    while not _is_gone(pid):
+        assert time.monotonic() < deadline, f"the hook {pid} is still running"
+        time.sleep(0.05)
+
+
+def _kill_leftover(*pid_files: Path) -> None:
+    """After a test: kill whatever a failed test left running."""
+    for path in pid_files:
+        try:
+            pid = int(path.read_text())
+        except (OSError, ValueError):
+            continue
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
 
 
 def _assert_one_line(err: str, command: str) -> None:
@@ -215,26 +261,69 @@ def test_a_real_interrupt_kills_a_running_generate_hook(tmp_path):
     project = make_project(tmp_path, "p", config={
         "stages": {"spec": {"prompt": [{"generate": hook}]}}})
     item = _new_item(project, tmp_path)
-    pid = None
     try:
         code, out, err = _interrupted(["work", "stage", "prompt", "spec", item],
                                       project, tmp_path, ready)
-        pid = int(ready.read_text())
         assert code == -signal.SIGINT, (code, err)
         _assert_one_line(err, "tcw work stage prompt")
-        deadline = time.monotonic() + 10
-        while True:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                break
-            assert time.monotonic() < deadline, f"the hook {pid} is still running"
-            time.sleep(0.05)
+        _assert_gone(int(ready.read_text()))
     finally:
-        if pid is None and ready.exists():
-            pid = int(ready.read_text())
-        if pid is not None:
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+        _kill_leftover(ready)
+
+
+# -- SIGTERM (TCW-181) ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("group", [False, True], ids=["to-tcw-alone", "to-its-group"])
+def test_sigterm_kills_a_running_generate_hook(tmp_path, group):
+    hook, ready = _ready_hook(tmp_path)
+    project = make_project(tmp_path, "p", config={
+        "stages": {"spec": {"prompt": [{"generate": hook}]}}})
+    item = _new_item(project, tmp_path)
+    try:
+        code, out, err = _signalled(["work", "stage", "prompt", "spec", item],
+                                    project, tmp_path, ready,
+                                    sig=signal.SIGTERM, group=group)
+        assert code == -signal.SIGTERM, (code, err)
+        assert out == ""
+        assert "Traceback" not in err, err
+        _assert_gone(int(ready.read_text()))
+    finally:
+        _kill_leftover(ready)
+
+
+@pytest.mark.parametrize("sig, group", [
+    (signal.SIGTERM, False), (signal.SIGTERM, True), (signal.SIGINT, True)],
+    ids=["sigterm-to-tcw-alone", "sigterm-to-its-group", "ctrl-c"])
+def test_a_signal_while_the_pipes_drain_kills_what_the_hook_started(
+        tmp_path, sig, group):
+    """The hook's shell starts a `sleep` that keeps its output pipe open and
+    exits. `tcw` collects the shell, leaves its wait loop and waits for its
+    reader threads, which wait for the `sleep`: a signal there must still
+    kill the hook's group (TCW-181; the same gap was there for Ctrl-C)."""
+    ready = tmp_path / "ready"          # the sleep's process number
+    shell = tmp_path / "shell"          # the shell's process number
+    hook = (f"sleep 60 & printf %s $! > {tmp_path}/r.tmp; mv {tmp_path}/r.tmp {ready}; "
+            f"printf %s $$ > {tmp_path}/s.tmp; mv {tmp_path}/s.tmp {shell}")
+    project = make_project(tmp_path, "p", config={
+        "stages": {"spec": {"prompt": [{"generate": hook}]}}})
+    item = _new_item(project, tmp_path)
+
+    def shell_collected() -> bool:
+        # Gone, not merely exited: `tcw` has collected it, so it has left
+        # its wait loop and is waiting on the reader threads.
+        return shell.exists() and _is_gone(int(shell.read_text()))
+
+    try:
+        code, out, err = _signalled(["work", "stage", "prompt", "spec", item],
+                                    project, tmp_path, ready, sig=sig,
+                                    group=group, also_wait=shell_collected)
+        assert code == -sig, (code, err)
+        assert out == ""
+        if sig == signal.SIGINT:
+            _assert_one_line(err, "tcw work stage prompt")
+        else:
+            assert "Traceback" not in err, err
+        _assert_gone(int(ready.read_text()))
+    finally:
+        _kill_leftover(ready)
