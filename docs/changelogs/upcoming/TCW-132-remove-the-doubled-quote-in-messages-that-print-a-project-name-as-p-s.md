@@ -12,8 +12,10 @@
 
 ## Internal
 
-- `tests/test_possessive_wording.py` fails if the pattern (`''s`, or `'s`
-  after a `!r` value) comes back in `tcw/`, `docs/guide/`,
+- `tests/test_possessive_wording.py` fails if the pattern (`''s`, `'s`
+  after a `!r` value, or a possessive split across two string literals on
+  neighbouring lines) comes back in the text files under `tcw/` (not the
+  built client in `tcw/serve/dist/`), `web/client/src/`, `docs/guide/`,
   `docs/capabilities/`, `skills/` or `README.md`. `docs/work/` and released
   changelogs and release notes are not scanned, since they keep the wording
   they were written with.

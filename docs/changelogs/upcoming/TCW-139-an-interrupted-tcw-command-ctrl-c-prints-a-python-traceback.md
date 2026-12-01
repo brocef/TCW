@@ -28,3 +28,11 @@
   `stopped` and exit 0; Ctrl-C is no longer caught in `serve`, leaves through
   its `ExitStack` (closing the socket) and ends like every other command. Both
   used to end with `stopped` and exit 0.
+
+## Internal
+
+- `tests/test_interrupt.py` and `tests/serve/test_process.py` start the
+  `tcw` they interrupt with SIGINT reset to its default, so the real-signal
+  tests hold when the suite itself runs with SIGINT ignored, as a background
+  job of a non-interactive shell does; before, those tests waited 60 seconds
+  and failed there.
