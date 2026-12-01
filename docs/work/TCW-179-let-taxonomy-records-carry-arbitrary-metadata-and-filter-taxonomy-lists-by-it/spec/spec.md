@@ -274,7 +274,7 @@ from it.
    `base.py:604-620`; `_grouped`, `tree_scope.py:262-268`). The row's
    `labels` are the shown term's. So, without more, a child that relabels a
    parent's public term as internal would be invisible in the flat view.
-   A row whose group has more than one member therefore also carries
+   A row with two or more entries (defined next) therefore also carries
    **`labels-by-project`**: one entry for the shown term and one for each
    descendant's object in the group, each `{"project", "full-id",
    "labels"}`, with that object's labels as its owner sees them. An
@@ -285,9 +285,10 @@ from it.
    are in scope order. This mirrors capabilities' `statuses`
    (`base.py:625-628`), which answers the same question for Status.
    `show` under those scopes prints the same as a `labels by project:`
-   block, one line per project, after the `labels:` lines. A row with one
-   member carries no `labels-by-project`, just as it carries no
-   `overridden-by`.
+   block, one line per project, after the `labels:` lines. A row with only
+   one entry carries no `labels-by-project`. Under `all`, that includes a
+   group of the project's override and an ancestor's term: the override's
+   labels already combine the ancestor's. Capability rows never carry it.
 4. **The JSON schema number stays 2.** This is an added key in an existing
    record. Readers of schema 2 that ignore unknown keys keep working.
    Schema 2 itself came with 4.0's breaking change to identifiers
@@ -725,6 +726,11 @@ n/a.
   - D3 already runs for capabilities, so a capability file that holds
     `labels:` today combines key by key from this change on. That is
     harmless, because nothing reads it.
+  - one visible effect of that: capabilities `check` runs `_field_findings`
+    on the combined fields (`fs.py:3520-3522`), so a capability file
+    holding `labels: []`, `{}` or `[a]` stops reporting `unknown field
+    'labels'`. The follow-up accepts `labels` deliberately and checks it
+    with D7's rules.
 - TCW-50 (plan stage) adds `--limit` to `taxonomy list` and `search`.
   Whichever of the two is implemented second owns the combined behavior:
   the label filter applies before the limit, with a test.
