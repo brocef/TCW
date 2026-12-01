@@ -688,9 +688,17 @@ export function App() {
     )
 
     const currentItems = data[axis] as AxisItem[]
+    // A choice still ticked is always offered, so it can be unticked when
+    // the terms carrying it are no longer listed.
     const labelOptions = useMemo(
-        () => labelPairs(data.taxonomy as TaxonomyItem[]),
-        [data.taxonomy]
+        () =>
+            [
+                ...new Set([
+                    ...labelPairs(data.taxonomy as TaxonomyItem[]),
+                    ...labelFilter,
+                ]),
+            ].sort(),
+        [data.taxonomy, labelFilter]
     )
     const tree = useMemo(() => {
         const built =

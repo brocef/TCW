@@ -6,7 +6,8 @@
   which combining uses and which never raises).
 - `tcw taxonomy set <path> --label K=V|K=`, backed by
   `TaxonomyStore.set_labels(target, changes) -> (FullId, wrote)`; a no-op is
-  judged on the state file's bytes.
+  judged on what the stored labels say, so a hand-written file is not
+  rewritten when its labels already match.
 - `--label K=V` on `tcw taxonomy add` (`TaxonomyStore.add(labels=...)`); at an
   inherited path only the labels that differ are written.
 - `--label K=V|K!=V|K` on `tcw taxonomy list` and `search`, parsed before any

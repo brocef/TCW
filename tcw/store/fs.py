@@ -2577,13 +2577,13 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         own = self.override_target(target)
         d, meta = self._write_target(own)
         meta = dict(meta)
-        meta[LABELS_KEY] = _laid_labels(meta.get(LABELS_KEY), changes,
-                                        _shown(d / self.STATE_FILE))
+        stored = meta.get(LABELS_KEY)
+        meta[LABELS_KEY] = _laid_labels(stored, changes, _shown(d / self.STATE_FILE))
         state = d / self.STATE_FILE
-        text = state_text(state, meta)
-        # Nothing changed is judged on the file itself, so a second clear of
-        # one key writes nothing (D4.2).
-        if state.is_file() and state.read_text(encoding="utf-8") == text:
+        # Nothing changed is judged on what the stored labels say, so a
+        # second clear of one key writes nothing (D4.2), and neither does a
+        # hand-written file whose labels already say it, in whatever style.
+        if state.is_file() and stored is not None and stored == meta[LABELS_KEY]:
             return own, False
         self._write_meta(d, meta)
         return own, True

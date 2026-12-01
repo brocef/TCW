@@ -1595,3 +1595,58 @@ test("AC 22: the Labels facet is hidden when no term has a label", async () => {
     expect(screen.getByRole("button", { name: /^Kind/ })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /^Labels/ })).toBeNull()
 })
+
+test("AC 19: a new term's labels go in the create request", async () => {
+    const created = term("ledger", { name: "Ledger" })
+    const fetch = serve({}, [
+        [/^POST \/api\/taxonomy$/, 201, { term: created, coreRevision: "r" }],
+    ])
+    renderApp("/taxonomy")
+    fireEvent.click(await screen.findByRole("button", { name: /^\+ Create/ }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+        target: { value: "Ledger" },
+    })
+    const labels = screen.getByRole("group", { name: "Labels" })
+    fireEvent.click(within(labels).getByRole("button", { name: "Add label" }))
+    fireEvent.change(within(labels).getByLabelText("Label 1 key"), {
+        target: { value: "audience" },
+    })
+    fireEvent.change(within(labels).getByLabelText("Label 1 value"), {
+        target: { value: "public" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(fetch.calls.filter((c) => c.method === "POST")).toHaveLength(1)
+    )
+    expect(fetch.calls.find((c) => c.method === "POST")?.body).toMatchObject({
+        name: "Ledger",
+        labels: { audience: "public" },
+    })
+})
+
+test("an active Labels choice stays offered after the labels it chose are gone", async () => {
+    const labelled = term("pub", {
+        name: "Pub",
+        labels: { audience: "public" },
+    })
+    serve({ scopes: FAMILY }, [
+        ["/api/taxonomy$", 200, { terms: [labelled] }],
+        [
+            /^GET \/api\/taxonomy\?/,
+            200,
+            { terms: [term("plain", { name: "Plain" })] },
+        ],
+    ])
+    renderApp("/taxonomy")
+    await screen.findByText("Pub")
+    await choose("audience = public")
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: "Escape",
+    })
+    fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+    fireEvent.click(await screen.findByRole("option", { name: /^up/ }))
+    await waitFor(() =>
+        expect(screen.queryByText("Pub")).not.toBeInTheDocument()
+    )
+    expect(screen.getByRole("button", { name: /^Labels/ })).toBeInTheDocument()
+})

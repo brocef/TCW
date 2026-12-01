@@ -510,3 +510,15 @@ def test_own_scope_with_no_view_matches_an_override_on_its_own_labels(tmp_path, 
     assert out.strip() == "demo.taxonomy/shared"
     code, out, err = run(demo, "taxonomy", "list", "--label", "audience=public")
     assert "shared" not in out
+
+
+def test_a_set_that_changes_no_label_leaves_a_hand_written_file_alone(project, run):
+    """Review finding 3: "no change" is judged on what the labels say, so a
+    file written in YAML's inline style is not rewritten."""
+    state = write_term(project, "invoice")
+    write_state(state, state.read_text() + "labels: {a: b}\n")
+    before = state.read_bytes()
+    code, out, err = run(project, "taxonomy", "set", "invoice", "--label", "a=b")
+    assert (code, out) == (0, "")
+    assert "no label changed" in err and "wrote" not in err
+    assert state.read_bytes() == before

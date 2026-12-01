@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 import cases from "../../../../tests/fixtures/label-filter-cases.json"
 import {
+    labelChanges,
     labelPairs,
     labelProblem,
     parseChoice,
@@ -101,5 +102,24 @@ describe("label problems", () => {
         ["a", "x\ny", "line"],
     ])("%s = %s: %s", (key, value, words) => {
         expect(labelProblem(key, value)).toContain(words)
+    })
+})
+
+describe("label changes", () => {
+    test("a key set, changed or removed; a removed one as null", () => {
+        expect(labelChanges({ a: "x", b: "y" }, { a: "z", c: "w" })).toEqual({
+            a: "z",
+            c: "w",
+            b: null,
+        })
+    })
+
+    test("a key named like an object's own property is still removed", () => {
+        expect(labelChanges({ constructor: "x", a: "b" }, { a: "b" })).toEqual({
+            constructor: null,
+        })
+        expect(labelChanges({}, { constructor: "x" })).toEqual({
+            constructor: "x",
+        })
     })
 })

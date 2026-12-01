@@ -81,10 +81,13 @@ export function labelChanges(
     after: Record<string, string>
 ): Record<string, string | null> {
     const changes: Record<string, string | null> = {}
+    // `Object.hasOwn`, never `in` or a plain lookup: a label may be named
+    // like a property every object has, such as `constructor`.
     for (const [key, value] of Object.entries(after))
-        if (before[key] !== value) changes[key] = value
+        if (!Object.hasOwn(before, key) || before[key] !== value)
+            changes[key] = value
     for (const key of Object.keys(before))
-        if (!(key in after)) changes[key] = null
+        if (!Object.hasOwn(after, key)) changes[key] = null
     return changes
 }
 
