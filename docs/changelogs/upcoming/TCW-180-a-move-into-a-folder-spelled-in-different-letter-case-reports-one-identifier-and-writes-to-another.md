@@ -21,3 +21,10 @@
   the object is there. Before, `--top` said "is already at the top of the
   store" (TCW-144's words; earlier, "already has that name") and `--into`
   said "already exists", both exit 3. Found at this item's review.
+- Adversarial review fixes: a destination part that is a file of exactly
+  that name is refused (exit 3) before anything is written; it used to
+  rewrite references, fail at the folder move with "File exists", and advise
+  running the same command again. The not-found check reads the folder
+  listings (`exact_path`), so an item named with its folder in other letter
+  case gets exit 4 and the folder's spelling on every disk, instead of
+  "run the same command again" on a disk that ignores case.

@@ -135,8 +135,10 @@ class _SigtermCatch:
         if previous is None or previous == signal.SIG_IGN:
             return
         self.previous = previous
-        signal.signal(signal.SIGTERM, self._handle)
+        # Marked first, so a `restore` reached from anywhere after the swap
+        # puts the previous handler back.
         self.installed = True
+        signal.signal(signal.SIGTERM, self._handle)
 
     def _handle(self, signum, frame) -> None:
         self.received = True
@@ -174,10 +176,14 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
     half a prompt and then dies contributes nothing rather than something
     plausible.
     """
-    catch = _SigtermCatch()
-    catch.install()
     stopped = GenerateError(f"`{command}` was stopped because tcw received "
                             f"SIGTERM; nothing was used")
+    catch = _SigtermCatch()
+    try:
+        catch.install()
+    except BaseException:
+        catch.restore()                   # a Ctrl-C during the swap
+        raise
     try:
         try:
             result = _run(command, project_root, env, stdin_text, timeout,

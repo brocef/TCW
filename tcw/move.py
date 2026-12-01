@@ -28,7 +28,7 @@ from tcw import exit as codes
 from tcw.errors import BackendError, NotFound, Refused, TcwError, UsageError
 from tcw.ids import (ID_PART, FolderAddress, FullId, IdError, has_scheme, length_problem,
                      looks_full, parse_address)
-from tcw.object_folders import (exact_child, fixed_folders, is_object, is_reserved,
+from tcw.object_folders import (exact_child, exact_path, fixed_folders, is_object, is_reserved,
                                 objects_below, remove_emptied, walk, RESOURCES)
 from tcw.output import print_json, shown
 from tcw.rewrite import (RewriteStopped, field_problems, mentions, rewrite_references,
@@ -234,7 +234,14 @@ def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> st
                           f"the file {found} here ({shown(there)}); a folder "
                           f"cannot be made beside an entry whose name differs "
                           f"from it only in letter case")
-        exists = found is True and (folder / part).is_dir()
+        if found is True and not (folder / part).is_dir():
+            # A file of exactly that name: no folder can be made there, and
+            # finding out at the folder move would come after references were
+            # rewritten (found by TCW-180's adversarial review).
+            raise Refused(f"{part!r} in {into} is a file here "
+                          f"({shown(folder / part)}); a folder cannot be made "
+                          f"where a file is")
+        exists = found is True
         if not exists and key is not None and key.fullmatch(part):
             # TCW-110 Design 3.1: no folder's whole name is a tracker key. One
             # already there (made by hand or by 3.x) is left usable.
@@ -388,8 +395,14 @@ def move_object(namespace: str, source: str, *, command: str,
     # A work item can be named by a path it is no longer at (the lookup takes
     # the text as given); nothing is there to move, so say so before any rule
     # that assumes it is there answers instead (found at TCW-180's review).
+    # Read from the folder listings, not the disk's own lookup, so a name in
+    # other letter case gets the same answer on every disk (TCW-180).
     folder = target.store_root / target.full_id.id_path
-    if not folder.is_dir():
+    on_disk = exact_path(target.store_root, target.full_id.id_path)
+    if isinstance(on_disk, str):
+        raise NotFound(f"no object at {target.full_id}: the folder is spelled "
+                       f"{on_disk}; letter case counts in an id-path")
+    if on_disk is not True or not folder.is_dir():
         raise NotFound(f"no object at {target.full_id}: nothing is at {shown(folder)}; "
                        f"another command may have moved it; run tcw validate"
                        f"{' --remote' if target.jira else ''} to see what names it")

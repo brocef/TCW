@@ -189,6 +189,33 @@ def test_a_move_naming_a_path_with_no_item_there_says_not_found(tcw, demo, argv)
     assert snapshot(demo) == before
 
 
+def test_into_a_path_that_is_a_file_is_refused_before_anything(tcw, demo):
+    """A destination part that is a file of exactly that name is refused
+    (exit 3) before anything is written: it used to rewrite references,
+    fail at the folder move, and advise running the same command again,
+    which failed the same way (found by TCW-180's adversarial review)."""
+    (demo / "docs/work/notes").write_text("a file\n")
+    before = snapshot(demo)
+    result = tcw(["work", "move", R, "--into", "notes"], demo)
+    assert result.code == 3, result.err
+    assert "is a file" in result.err
+    assert "run the same command again" not in result.err
+    assert snapshot(demo) == before
+
+
+def test_an_item_named_in_other_letter_case_says_how_it_is_spelled(tcw, demo):
+    """Named with its folder in other letter case, the item is not found
+    (exit 4) and the refusal names the folder as spelled, the same on a disk
+    that ignores case as on one that does not; never "run the same command
+    again" (found by TCW-180's adversarial review)."""
+    before = snapshot(demo)
+    result = tcw(["work", "move", R.upper(), "--top"], demo)
+    assert result.code == 4, result.err
+    assert f"spelled {R}" in result.err
+    assert "run the same command again" not in result.err
+    assert snapshot(demo) == before
+
+
 def test_rename_onto_an_existing_folder_is_refused(tcw, demo):
     item(demo, NEW, "Taken")
     result = tcw(["work", "rename", EPIC, "new-words"], demo)

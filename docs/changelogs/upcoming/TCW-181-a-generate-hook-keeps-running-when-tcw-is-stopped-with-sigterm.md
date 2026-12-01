@@ -33,3 +33,6 @@
   its buffers are made cannot lose the hook. A SIGTERM recorded before the
   hook could start is handed back and the "could not be started" error goes
   on.
+- Adversarial review fix: `run_generate` builds its error before installing
+  the handler, and `_SigtermCatch.install` marks itself installed before the
+  swap, so a Ctrl-C during the swap cannot leave the handler in place.

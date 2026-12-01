@@ -9,3 +9,6 @@
 - `tcw work move` given a work item's old path, after the item was moved
   elsewhere, now says the item is not there (exit 4) instead of claiming it
   is "already at the top" or that its folder "already exists".
+- Moving something `--into` a path where a file of that name already exists
+  is now refused before anything changes. Before, it could rewrite links to
+  the moved item and then fail, leaving them pointing nowhere.
