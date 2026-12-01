@@ -275,9 +275,13 @@ from it.
    `labels` are the shown term's. So, without more, a child that relabels a
    parent's public term as internal would be invisible in the flat view.
    A row whose group has more than one member therefore also carries
-   **`labels-by-project`**: one entry per member of the group (the shown
-   term and every override in it), each `{"project", "full-id",
-   "labels"}`, with that member's labels as its owner sees them. Entries
+   **`labels-by-project`**: one entry for the shown term and one for each
+   descendant's object in the group, each `{"project", "full-id",
+   "labels"}`, with that object's labels as its owner sees them. An
+   ancestor's term that joins the group under `all` gets no entry of its
+   own: taxonomy does not read ancestors there (`_grouped`,
+   `tree_scope.py:228-229`), and its labels are already combined into the
+   shown term's. Entries
    are in scope order. This mirrors capabilities' `statuses`
    (`base.py:625-628`), which answers the same question for Status.
    `show` under those scopes prints the same as a `labels by project:`
