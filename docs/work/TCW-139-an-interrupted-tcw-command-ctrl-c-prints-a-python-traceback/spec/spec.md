@@ -4,6 +4,18 @@ Written in an autonomous run with no person present. Every decision taken in
 the requester's place is marked **Decision**, with its reason, so it can be
 reversed. Code references are to `main` at `83b64925` (2026-12-01).
 
+**Revised at implementation, after the advisors' answers.** Two open questions
+went to two read-only advisors (Codex and a second reviewer). Q1, Ctrl-C on
+`tcw serve`: both agreed with this spec's lean, an interrupt like every other
+command, so that part stands. Q2, how the process ends: this spec leaned to a
+normal exit with status 130; the second advisor tested it and showed that a
+bash loop carries on after a child that exits 130 normally but stops after a
+child that dies of SIGINT, and that `tcw` already dies of SIGINT today, so a
+normal exit would be a regression for scripts, `xargs` and `make`. Codex also
+pointed out that this spec's claim that a loop "stops either way" was wrong.
+The process now ends by SIGINT itself (Design 1), and the goals, acceptance
+criteria and risks below say so.
+
 ## Capability changes
 
 Changed, in `capabilities.yaml`:
@@ -116,7 +128,11 @@ Problem).
    standard error, `<command>: interrupted`, where `<command>` is the same
    prefix its error lines use (`tcw work advance`, `tcw serve`; `tcw` when the
    interrupt comes before the command line has been read), prints no
-   traceback, and exits with code 130.
+   traceback, and ends the process by SIGINT, as Python already does, so a
+   shell reports exit status 130 and a script, `xargs` or `make` running it
+   sees a command killed by Ctrl-C. Called inside another process (the test
+   suite, the eval harness), `main` returns 130 instead and leaves the
+   process alone.
 2. `tcw serve` stopped by Ctrl-C closes its listening socket and removes the
    unpacked client (the work its `ExitStack` already does) and then behaves as
    in goal 1. Stopped by SIGTERM, it behaves as today: `stopped`, exit 0.
@@ -141,7 +157,7 @@ Problem).
 - A second Ctrl-C pressed while the first is being handled (while
   `tcw serve` closes its socket, for example). It may still print a traceback.
 - SIGINT sent to the `tcw` process alone, not to its process group (a program
-  calling `kill -INT <pid>`). `tcw` still prints one line and exits 130, but a
+  calling `kill -INT <pid>`). `tcw` still prints one line and ends by SIGINT, but a
   `pre` or `post` hook's own children are not killed for it, because those
   hooks share TCW's process group and killing that group would kill `tcw`. A
   terminal's Ctrl-C reaches them directly.
@@ -159,26 +175,36 @@ of SIGINT, the shell's convention for a command a signal stopped.
 
 `main` (`tcw/cli.py:481`) catches `KeyboardInterrupt` around everything it
 does, argument parsing included, prints `f"{command}: interrupted"` to
-standard error, and returns `INTERRUPTED`. `command` starts as `"tcw"` and
+standard error, and returns `INTERRUPTED`. It must return rather than end the
+process, because the test suite and the eval harness call `main` inside their
+own process. `command` starts as `"tcw"` and
 becomes `args._command` as soon as the command line has been read. The
 existing `finally` that restores the current folder still runs, and
 `_dispatch`'s `finally` still calls `layered.end_command()`. `SystemExit`
 (from `--help` and usage errors) is untouched.
 
-This is the one place every command passes through: the console script
-`tcw = "tcw.cli:main"` (`pyproject.toml:15`) and `python -m tcw.cli`
-(`tcw/cli.py:642`) both call `main`. No signal handler is installed, so a
-caller that runs `main` inside its own process (the test suite) keeps its own
-handlers.
+This is the one place every command passes through. No signal handler is
+installed by `main`, so a caller that runs `main` inside its own process (the
+test suite) keeps its own handlers.
 
-**Decision: exit 130 as a normal exit, not death by SIGINT.** Python's
-default, re-sending SIGINT to itself, is what a shell's `$?` also shows as
-130, but a test sees `-2` instead and the request asks for "exit code 130".
-The one practical difference is that a shell running `tcw` inside a loop
-continues the loop after a normal exit of 130 where it would stop after a
-death by SIGINT. Ctrl-C at a terminal goes to the shell's whole foreground
-group, the looping shell included, so an interactive loop stops either way.
-Accepted as the cost of a single, testable exit code; noted under Risks.
+**The process ends by SIGINT.** The console script changes from
+`tcw = "tcw.cli:main"` (`pyproject.toml:15`) to `tcw = "tcw.cli:run"`, and
+`python -m tcw.cli` (`tcw/cli.py:642`) calls `run` too. `run` calls `main`;
+when `main` reports that it ended because of an interrupt (a flag `main`
+sets, not the number 130 alone), `run` flushes standard output and standard
+error, restores the default SIGINT handler and sends SIGINT to its own
+process (`signal.signal(SIGINT, SIG_DFL); os.kill(os.getpid(), SIGINT)`),
+which is what Python itself does after an unhandled `KeyboardInterrupt`.
+Otherwise it exits with `main`'s code. A shell reports the death as status
+130; a parent process in Python sees a return code of `-2`.
+
+**Decision (revised, Q2): die by SIGINT, not a normal exit with 130.** A
+shell running `tcw` in a loop stops the loop when a child dies of SIGINT and
+carries on when the child exits 130 normally (tested by an advisor). `tcw`
+already dies of SIGINT today, so a normal exit would change what loops,
+`xargs` and `make` do on Ctrl-C. The first version of this spec chose a
+normal exit and claimed an interactive loop stops either way; that claim was
+wrong and is withdrawn.
 
 **Decision: the line is `<command>: interrupted`, not the request's example
 `tcw: interrupted`.** The request gives "interrupted" as an example; every
@@ -187,10 +213,10 @@ other one-line error already starts with the command's own words
 `docs/capabilities/cli/rely-on-one-output-contract/description.md`), and the
 same form keeps it greppable.
 
-**Decision: nothing is printed to standard output, and standard output is
-not specially flushed.** Whatever the command had already printed stays;
-anything still in Python's buffer is written by the interpreter at exit as
-usual.
+**Decision: nothing is printed to standard output.** Whatever the command
+had already printed stays. Because a process killed by a signal does not
+flush Python's buffers, `run` flushes standard output and standard error
+before it sends itself SIGINT; a closed pipe at that point is ignored.
 
 ### 2. `tcw serve`: Ctrl-C and SIGTERM part ways
 
@@ -200,11 +226,12 @@ prints `stopped` and returns 0, exactly as today. `KeyboardInterrupt` is no
 longer caught in `serve`: it leaves through the `with ExitStack()` block,
 which closes the server (`httpd.server_close`, which also removes the
 unpacked client through `TcwServer._stack`) and puts the old SIGTERM handler
-back, and reaches `main`, which prints `tcw serve: interrupted` and returns
-130. `_Terminated` derives from `BaseException` so that no `except Exception`
+back, and reaches `main`, which prints `tcw serve: interrupted`, and the
+process ends by SIGINT like every other command. `_Terminated` derives from `BaseException` so that no `except Exception`
 on the way out of `serve_forever` can swallow it.
 
-**Decision: Ctrl-C on `tcw serve` now exits 130 with `tcw serve: interrupted`,
+**Decision (confirmed by both advisors, Q1): Ctrl-C on `tcw serve` now ends
+as an interrupt (status 130 in a shell) with `tcw serve: interrupted`,
 replacing `stopped` and exit 0.** This reverses half of TCW-77's choice. The
 request names `tcw serve` explicitly among the commands that must end an
 interrupt with exit 130, and it is the newer, explicit statement; one rule
@@ -262,13 +289,13 @@ Checklist run: no new setup found; S-8's gap is the only addition to
 
 1. With a `pre` hook on a stage that writes a file and then runs
    `exec sleep 60`, `tcw work advance <item>` started in its own process
-   group and sent SIGINT to that group once the file exists: exits with code
-   130; standard output is empty; the last line of standard error is exactly
+   group and sent SIGINT to that group once the file exists: the process
+   ends by SIGINT (a Python parent sees return code `-2`); standard output is empty; the last line of standard error is exactly
    `tcw work advance: interrupted`; standard error contains neither
    `Traceback` nor `KeyboardInterrupt`; the item is still at the stage it
    was at before the command.
 2. `tcw serve --no-open --port 0`, sent SIGINT after it printed its URL:
-   exits with code 130; standard output holds only the URL line; standard
+   ends by SIGINT; standard output holds only the URL line; standard
    error is exactly `tcw serve: interrupted` followed by a newline. In
    process, `serve` whose `serve_forever` raises `KeyboardInterrupt` lets it
    out (it is not caught), prints nothing to standard error, and afterwards
@@ -279,7 +306,7 @@ Checklist run: no new setup found; S-8's gap is the only addition to
 4. With a `generate` prompt binding that writes its process number to a file
    and then runs `exec sleep 60`, `tcw work stage prompt <stage> <item>`
    started in its own process group and sent SIGINT to that group once the
-   file is written: exits 130 with `tcw work stage prompt: interrupted` as
+   file is written: ends by SIGINT with `tcw work stage prompt: interrupted` as
    the last line of standard error, and within 10 seconds of `tcw` exiting no
    process with the written number exists.
 5. In-process: `main([...])` with the command's work replaced by a function
@@ -287,6 +314,9 @@ Checklist run: no new setup found; S-8's gap is the only addition to
    `<command>: interrupted` to standard error, and leaves the current folder
    as it found it; with `build_parser` replaced by one that raises
    `KeyboardInterrupt`, `main` returns 130 and prints `tcw: interrupted`.
+   `run`, with `main` replaced by one that reports an interrupt, sends SIGINT
+   to its own process with the default handler restored; with `main`
+   returning 130 without an interrupt, `run` exits 130 normally.
 6. `tcw/exit.py` defines `INTERRUPTED = 130`; the exit-code tables in
    `docs/guide/cli.md`, `docs/capabilities/cli/rely-on-one-output-contract/description.md`
    and `skills/work/references/commands.md`, and the list at the end of
@@ -298,8 +328,11 @@ Checklist run: no new setup found; S-8's gap is the only addition to
 
 ## Risks
 
-- **A shell loop keeps going.** See the exit-130 decision in Design 1. Low:
-  an interactive Ctrl-C stops the loop's shell as well.
+- **The console command's entry point changes** (`tcw.cli:main` to
+  `tcw.cli:run`). An editable install made before the change keeps calling
+  `main` until it is reinstalled, and then a Ctrl-C ends with a normal exit
+  130 rather than by SIGINT. A fresh install, which is what users get, has
+  the new entry point.
 - **The suite swallows a Ctrl-C.** A person pressing Ctrl-C while a test runs
   `main` in-process gets a 130 from `main` instead of pytest stopping at
   once; the test fails and pytest moves on. A second Ctrl-C stops pytest.
@@ -320,7 +353,7 @@ commits and moves the item posts this text, unchanged, as the QA plan.
 ```
 QA plan
 
-One product change: an interrupted command ends with one line and exit code 130.
+One product change: an interrupted command ends with one line and, in a shell, exit status 130.
 
 Environment: a terminal on macOS or Linux, any TCW project (files or Jira),
 with this version of tcw installed.

@@ -8,11 +8,13 @@ implemented" until their phase lands (capabilities = Phase 3, work = Phase 5).
 import argparse
 import os
 import re
+import signal
 import sys
 from pathlib import Path
 
 from tcw.cli_suggest import SuggestingParser, attach_index
 from tcw.errors import ConfigError, TcwError
+from tcw.exit import INTERRUPTED
 from tcw import __version__
 from tcw import project_cli
 from tcw.capabilities import cli as capabilities_cli
@@ -478,14 +480,25 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Whether the last call of `main` ended because of an interrupt (Ctrl-C).
+# `run` reads it to end the process by SIGINT; 130 alone would not say so.
+_interrupted = False
+
+
 def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    args = build_parser().parse_args(argv)
-    command = getattr(args, "_command", "tcw")
+    """Run one `tcw` command and return its exit code. Called in-process by
+    the suite and the eval harness, so it never ends the process itself;
+    the console command goes through `run`."""
+    global _interrupted
+    _interrupted = False
+    command = "tcw"
     # `tcw -C` changes the current folder; a caller in the same process
     # (the suite, the eval harness) gets its own back (TCW-114 Design 4.5).
     start = os.getcwd()
     try:
+        argv = list(sys.argv[1:] if argv is None else argv)
+        args = build_parser().parse_args(argv)
+        command = getattr(args, "_command", "tcw")
         code = _dispatch(args, command)
         # Flushed here, inside the `try`, so a reader that closed the pipe
         # before reading a short output is met by the handler below rather
@@ -494,6 +507,12 @@ def main(argv: list[str] | None = None) -> int:
         # printed too: the name a failed create still prints on stdout.
         sys.stdout.flush()
         return code
+    except KeyboardInterrupt:
+        # Ctrl-C, at any point, argument parsing included: one line and no
+        # traceback (TCW-139). Whatever the command had written stays.
+        _interrupted = True
+        print(f"{command}: interrupted", file=sys.stderr)
+        return INTERRUPTED
     except BrokenPipeError:
         # Whoever read stdout stopped reading (`tcw work list | head -1`).
         # Nothing to say about it: point stdout at the null device so the
@@ -506,6 +525,25 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     finally:
         os.chdir(start)
+
+
+def run() -> None:
+    """The `tcw` console command (and `python -m tcw.cli`): `main`, and then
+    the process ends with its code, or, after an interrupt, by SIGINT itself,
+    as Python does after an unhandled `KeyboardInterrupt`. A shell shows that
+    as status 130 and, unlike a normal exit with 130, stops a loop running
+    `tcw`; so do `xargs` and `make` (TCW-139)."""
+    code = main()
+    if _interrupted:
+        # A process killed by a signal does not flush Python's buffers.
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.flush()
+            except (OSError, ValueError):
+                pass                   # a closed pipe: nothing more to say
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
+    sys.exit(code)
 
 
 def _check_here(args: argparse.Namespace) -> None:
@@ -593,7 +631,8 @@ def _runs_as(address, target: str, folder: Path) -> None:
 
 def _dispatch(args: argparse.Namespace, command: str) -> int:
     """Run the command and turn every expected failure into one line on
-    stderr and its exit code. A closed stdout is left to `main`."""
+    stderr and its exit code. A closed stdout and an interrupt (Ctrl-C) are
+    left to `main`."""
     from tcw import config as layered
     layered.begin_command()
     try:
@@ -639,4 +678,4 @@ def _dispatch(args: argparse.Namespace, command: str) -> int:
         layered.end_command()
 
 if __name__ == "__main__":
-    sys.exit(main())
+    run()

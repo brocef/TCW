@@ -49,4 +49,6 @@ exit codes:
   5  unreachable: Jira, or a declared project not on this machine
   6  the item moved, but something after the move failed
   7  inherited unavailable: a project this one inherits from is not on this
-     machine, or its parent links could not be read"""
+     machine, or its parent links could not be read
+  130  interrupted: stopped by Ctrl-C; the command ends by SIGINT, which a
+     shell shows as exit status 130"""

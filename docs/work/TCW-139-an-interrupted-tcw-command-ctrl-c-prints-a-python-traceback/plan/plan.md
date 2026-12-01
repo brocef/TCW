@@ -4,6 +4,14 @@ Follows [the spec](../spec/spec.md); "AC n" is its acceptance criterion n.
 Written in an autonomous run; the decisions taken in the requester's place
 are in the spec's Design, each marked **Decision**.
 
+**Revised at implementation.** The advisors settled the spec's open
+questions (see the note at the top of the spec): Ctrl-C on `tcw serve` is an
+interrupt like any other (unchanged here), and the process now ends by
+SIGINT rather than with a normal exit 130. Step 2 gains a console entry
+point, `run`, that does that; the tests that start a real process assert a
+return code of `-signal.SIGINT` where this plan first said 130; in-process
+tests of `main` still assert 130.
+
 This item changes TCW's own code, so from step 1 on the lifecycle is worked
 by hand (this repository's `CLAUDE.md`, "do not drive the lifecycle with the
 `tcw` CLI while TCW's own code is being changed"): move the ticket to
@@ -64,7 +72,7 @@ Tests first, in a new file `tests/test_interrupt.py`:
   `tcw.cli.build_parser` with a function that raises `KeyboardInterrupt`;
   `main(["work", "list"])` returns 130 and standard error is exactly
   `"tcw: interrupted\n"` (AC 5).
-- `test_a_real_interrupt_during_advance_ends_with_one_line_and_130(tmp_path)`
+- `test_a_real_interrupt_during_advance_ends_with_one_line_and_sigint(tmp_path)`
   (AC 1), using a helper `_interrupted(argv, cwd, ready)` defined in the same
   file:
   - Project: `make_project(tmp_path, "p", config={"stages": {"spec": {"pre":
@@ -84,7 +92,8 @@ Tests first, in a new file `tests/test_interrupt.py`:
     same thing a terminal's Ctrl-C does, and `communicate(timeout=60)`. In a
     `finally`, if the child is still running, `os.killpg(child.pid, SIGKILL)`
     and reap it. Return the exit code, standard output and standard error.
-  - Assert: exit code 130; standard output `""`; the last line of standard
+  - Assert: return code `-signal.SIGINT` (the process died of SIGINT);
+    standard output `""`; the last line of standard
     error is `tcw work advance: interrupted`; neither `Traceback` nor
     `KeyboardInterrupt` appears in standard error; `tcw work show <item>`
     still says `stage: request`.
@@ -121,17 +130,43 @@ def main(argv: list[str] | None = None) -> int:
 Import `INTERRUPTED` from `tcw.exit`. Update `_dispatch`'s docstring to say an
 interrupt is left to `main`, as a closed standard output already is.
 
-Done when: the three tests pass. AC 1 and AC 5.
+`main` also records that it ended because of an interrupt, in a module flag
+reset at its start. A new function `run()`, the console entry point:
+
+```python
+def run() -> None:
+    code = main()
+    if _interrupted:
+        # flush stdout and stderr (a closed pipe is ignored), then end the
+        # way Python does after an unhandled KeyboardInterrupt
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
+    sys.exit(code)
+```
+
+`pyproject.toml`'s `tcw = "tcw.cli:main"` becomes `tcw = "tcw.cli:run"`, and
+`if __name__ == "__main__"` calls `run()`. Reinstall the editable install
+after the change (`pip install -e .`).
+
+Two more tests in `tests/test_interrupt.py`:
+
+- `test_run_ends_the_process_by_sigint_after_an_interrupt`: in a child
+  Python process, replace `tcw.cli.main` with one that sets the flag and
+  returns 130, call `run()`; the child's return code is `-signal.SIGINT`.
+- `test_run_exits_normally_when_main_was_not_interrupted`: the same with a
+  `main` that returns 130 without the flag; the child exits 130.
+
+Done when: the five tests pass. AC 1 and AC 5.
 
 ## Step 3 — `tcw serve`: Ctrl-C and SIGTERM part ways
 
 Tests first, in `tests/serve/test_process.py`:
 
-- New `test_ctrl_c_exits_130_with_one_line(project, tmp_path)` (AC 2): start
+- New `test_ctrl_c_ends_by_sigint_with_one_line(project, tmp_path)` (AC 2): start
   with the existing `_launch(project, tmp_path, "--port", "0")`, read the URL
   with `_first_line`, `process.send_signal(signal.SIGINT)`,
-  `communicate(timeout=20)` (kill on timeout, as `_stop` does). Assert exit
-  code 130, standard output `""` after the URL line, standard error exactly
+  `communicate(timeout=20)` (kill on timeout, as `_stop` does). Assert
+  return code `-signal.SIGINT`, standard output `""` after the URL line, standard error exactly
   `"tcw serve: interrupted\n"`.
 - New `test_an_interrupt_leaves_serve_and_closes_the_port(project, monkeypatch, capsys)`
   (AC 2, in process): replace `TcwServer.serve_forever` with a function that
@@ -161,7 +196,7 @@ Change, `tcw/serve/server.py`:
   closes the server and restores the SIGTERM handler, and `main` prints the
   line.
 - `serve`'s docstring: "Serve until SIGTERM, which ends with `stopped` and
-  exit 0, or Ctrl-C, which is left to `tcw.cli.main` (exit 130)."
+  exit 0, or Ctrl-C, which is left to `tcw.cli.main` (an interrupt, status 130 in a shell)."
 
 Done when: the serve tests pass. AC 2 and AC 3.
 
@@ -174,7 +209,7 @@ Test first, in `tests/test_interrupt.py`:
   [{"generate": f"printf %s $$ > {tmp}; mv {tmp} {ready}; exec sleep 60"}]}}}`;
   an item made as in step 2; run `_interrupted(["work", "stage", "prompt",
   "spec", <item>], project, ready)`. Read the process number from `ready`.
-  Assert exit code 130, the last line of standard error is
+  Assert return code `-signal.SIGINT`, the last line of standard error is
   `tcw work stage prompt: interrupted`, and that within 10 seconds
   (polling `os.kill(pid, 0)` every 50 ms) it raises `ProcessLookupError`.
   Because the hook runs in its own session, the group SIGINT never reaches
@@ -212,9 +247,11 @@ Run the `documentation-sync` skill; the entries expected to fire, from
 
 - **Any-Code-Change** — write
   `docs/changelogs/upcoming/TCW-139-an-interrupted-tcw-command-ctrl-c-prints-a-python-traceback.md`:
-  `## Added`: `tcw.exit.INTERRUPTED = 130`, and the row in `EXIT_CODES`.
+  `## Added`: `tcw.exit.INTERRUPTED = 130`, the row in `EXIT_CODES`, and
+  `tcw.cli.run`, the console entry point.
   `## Fixed`: `tcw.cli.main` catches `KeyboardInterrupt` around argument
-  parsing and dispatch, prints `<command>: interrupted` and returns 130;
+  parsing and dispatch, prints `<command>: interrupted` and returns 130, and
+  `run` then ends the process by SIGINT;
   `run_generate` kills the hook's process group when interrupted while it
   waits. `## Changed`: `tcw serve` tells SIGTERM (`_Terminated`, `stopped`,
   exit 0) from Ctrl-C (left to `main`, exit 130); before, both were

@@ -18,7 +18,8 @@ or removed, one line each, as `wrote <path>` or `removed <path>` (`created
 renamed). An error is one line starting with the command's own words, for
 example `tcw work advance: …`; when the command line itself is malformed — an
 unknown option, a missing argument — the argument parser first prints a
-`usage:` block, then that error line. No command ever stops to
+`usage:` block, then that error line. A command stopped by Ctrl-C prints one
+line, `<command>: interrupted`, and no traceback. No command ever stops to
 ask me a question; long text — a work item's request, a comment, a term's
 description, a capability's body — is read from standard input.
 
@@ -35,6 +36,7 @@ description, a capability's body — is read from standard input.
 | 5    | unreachable: Jira, or a declared project that is not on this machine                                                                                       |
 | 6    | the work item moved, but something after the move failed                                                                                                   |
 | 7    | something this project inherits is not available here: a project it inherits from is not on this machine, or that project's parent links could not be read |
+| 130  | interrupted: the command was stopped by Ctrl-C; it ends by SIGINT, which a shell shows as exit status 130                                                    |
 
 A command that fails after it has already created or renamed something still
 prints that thing's name on standard output, as success would, so I never lose

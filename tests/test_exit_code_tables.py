@@ -42,3 +42,11 @@ def test_rows_three_and_five_name_no_upstream_or_jira_block(path):
     for code in ("3", "5"):
         assert "upstream" not in table[code]
         assert "jira` block" not in table[code] and "jira block" not in table[code]
+
+
+@pytest.mark.parametrize("path", TABLES)
+def test_each_table_has_a_row_for_130(path):
+    """A command stopped by Ctrl-C has its own row (TCW-139 AC 6)."""
+    table = rows(path)
+    assert "130" in table, table.keys()
+    assert "interrupt" in table["130"].lower()

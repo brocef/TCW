@@ -429,8 +429,10 @@ class TcwHandler(BaseHTTPRequestHandler):
 
 
 def serve(project_root: Path, port: int = DEFAULT_PORT, open_browser: bool = True) -> int:
-    """Serve until Ctrl-C or SIGTERM. stdout carries the URL alone, flushed
-    as soon as the socket listens; everything else goes to stderr."""
+    """Serve until SIGTERM, which ends with `stopped` and exit 0, or Ctrl-C,
+    which is left to `tcw.cli.main` (an interrupt, status 130 in a shell),
+    after the socket is closed on the way out. stdout carries the URL alone,
+    flushed as soon as the socket listens; everything else goes to stderr."""
     with ExitStack() as stack:
         client = packaged_client(stack)
         try:
@@ -446,15 +448,24 @@ def serve(project_root: Path, port: int = DEFAULT_PORT, open_browser: bool = Tru
         in_main = threading.current_thread() is threading.main_thread()
         if in_main:
             previous = signal.getsignal(signal.SIGTERM)
-            signal.signal(signal.SIGTERM, _interrupt)
+            signal.signal(signal.SIGTERM, _terminate)
             stack.callback(signal.signal, signal.SIGTERM, previous)
         try:
             httpd.serve_forever()
-        except KeyboardInterrupt:
+        except _Terminated:
             pass
+        # Ctrl-C (`KeyboardInterrupt`) is not caught: it leaves through the
+        # `ExitStack`, which closes the server, and `main` says
+        # `tcw serve: interrupted` (TCW-139).
         print("stopped", file=sys.stderr)
         return 0
 
 
-def _interrupt(_signum, _frame) -> None:
-    raise KeyboardInterrupt
+class _Terminated(BaseException):
+    """SIGTERM: a request to stop, answered with `stopped` and exit 0. A
+    `BaseException`, like `KeyboardInterrupt`, so nothing on the way out of
+    `serve_forever` catches it."""
+
+
+def _terminate(_signum, _frame) -> None:
+    raise _Terminated

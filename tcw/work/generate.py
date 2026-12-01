@@ -145,23 +145,34 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
     step = 0.02
     waited = 0.0
     killed_for = ""
-    while True:
-        if out_over.is_set():
-            killed_for = "cap"
-            _kill_group(proc)
-            break
-        if proc.poll() is not None:
-            break
-        if waited >= deadline:
-            killed_for = "timeout"
-            _kill_group(proc)
-            break
-        # `wait` with a short timeout sleeps *and* reaps, so a child exiting
-        # between polls is noticed immediately rather than after the next tick.
+    try:
+        while True:
+            if out_over.is_set():
+                killed_for = "cap"
+                _kill_group(proc)
+                break
+            if proc.poll() is not None:
+                break
+            if waited >= deadline:
+                killed_for = "timeout"
+                _kill_group(proc)
+                break
+            # `wait` with a short timeout sleeps *and* reaps, so a child exiting
+            # between polls is noticed immediately rather than after the next tick.
+            try:
+                proc.wait(timeout=step)
+            except subprocess.TimeoutExpired:
+                waited += step
+    except BaseException:
+        # An interrupt (Ctrl-C) while waiting. The hook has its own session,
+        # so the terminal's interrupt never reached it: kill it, and what it
+        # started, before the interrupt goes on to `tcw.cli.main` (TCW-139).
+        _kill_group(proc)
         try:
-            proc.wait(timeout=step)
-        except subprocess.TimeoutExpired:
-            waited += step
+            proc.wait(timeout=1)
+        except BaseException:
+            pass                      # collected later, or by the system
+        raise
 
     for t in (*readers, writer):
         t.join(timeout=5)
