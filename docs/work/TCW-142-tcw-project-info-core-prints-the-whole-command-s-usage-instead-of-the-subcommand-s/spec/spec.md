@@ -27,7 +27,7 @@ No taxonomy terms are added or changed.
 
 Run on `main` at `83b64925`, with `tcw 4.1.2` installed from this checkout
 (`python -c "import tcw; print(tcw.__file__)"` prints
-`/Users/brian/Projects/TCW/tcw/__init__.py`):
+`<checkout>/tcw/__init__.py`):
 
 ```
 $ tcw project info core

@@ -42,17 +42,17 @@ which a shell shows as 130); standard error:
 Traceback (most recent call last):
   File "<frozen runpy>", line 203, in _run_module_as_main
   File "<frozen runpy>", line 88, in _run_code
-  File "/Users/brian/Projects/TCW/tcw/cli.py", line 642, in <module>
+  File "<checkout>/tcw/cli.py", line 642, in <module>
     sys.exit(main())
              ~~~~^^
-  File "/Users/brian/Projects/TCW/tcw/cli.py", line 489, in main
+  File "<checkout>/tcw/cli.py", line 489, in main
     code = _dispatch(args, command)
-  File "/Users/brian/Projects/TCW/tcw/cli.py", line 608, in _dispatch
+  File "<checkout>/tcw/cli.py", line 608, in _dispatch
     return args.func(args)
            ~~~~~~~~~^^^^^^
-  File "/Users/brian/Projects/TCW/tcw/work/cli.py", line 276, in _new
+  File "<checkout>/tcw/work/cli.py", line 276, in _new
     request = read_piped_stdin()
-  File "/Users/brian/Projects/TCW/tcw/stdin.py", line 107, in read_piped_stdin
+  File "<checkout>/tcw/stdin.py", line 107, in read_piped_stdin
     if not select.select([fd], [], [], wait)[0]:
            ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
 KeyboardInterrupt
