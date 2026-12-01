@@ -58,6 +58,7 @@ ROWS: dict[str, tuple[list[str], int]] = {
     "project info": (["project", "info"], 1),
     "taxonomy list": (["taxonomy", "list"], 1),
     "taxonomy add": (["taxonomy", "add", "Widget"], 1),
+    "taxonomy set": (["taxonomy", "set", "widget", "--label", "a=b"], 1),
     "taxonomy show": (["taxonomy", "show", "widget"], 1),
     "taxonomy path": (["taxonomy", "path"], 1),
     "taxonomy rm": (["taxonomy", "rm", "widget"], 1),

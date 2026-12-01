@@ -61,6 +61,15 @@ import {
     withScope,
 } from "../model/scope"
 import { RefusalContext, useRefusals } from "./refusals"
+import {
+    labelChanges,
+    labelPairs,
+    labelsToRows,
+    parseChoice,
+    rowMatches,
+    rowsToLabels,
+    type TLabelRow,
+} from "../model/labels"
 import { beginResize, loadExpanded } from "./ui-state"
 import { ProjectIdContext } from "./project-context"
 import {
@@ -151,6 +160,8 @@ export function App() {
     const [tagFilter, setTagFilter] = useState<string[]>([])
     const [assigneeFilter, setAssigneeFilter] = useState<string[]>([])
     const [kindFilter, setKindFilter] = useState<string[]>([])
+    // The Labels facet's `key = value` choices (TCW-179 spec D9.3).
+    const [labelFilter, setLabelFilter] = useState<string[]>([])
     const [workSortKey, setWorkSortKey] = useState<TWorkSortKey>("name")
     const [workSortDirection, setWorkSortDirection] =
         useState<TSortDirection>("ascending")
@@ -660,6 +671,12 @@ export function App() {
                 !kindFilter.includes((item as TaxonomyItem).kind ?? "")
             )
                 return false
+            if (
+                axis === "taxonomy" &&
+                labelFilter.length &&
+                !rowMatches(item as TaxonomyItem, labelFilter.map(parseChoice))
+            )
+                return false
             return (
                 !filter ||
                 JSON.stringify(item)
@@ -667,10 +684,14 @@ export function App() {
                     .includes(filter.toLowerCase())
             )
         },
-        [axis, assigneeFilter, filter, kindFilter, stageFilter]
+        [axis, assigneeFilter, filter, kindFilter, labelFilter, stageFilter]
     )
 
     const currentItems = data[axis] as AxisItem[]
+    const labelOptions = useMemo(
+        () => labelPairs(data.taxonomy as TaxonomyItem[]),
+        [data.taxonomy]
+    )
     const tree = useMemo(() => {
         const built =
             axis === "work"
@@ -685,6 +706,7 @@ export function App() {
         const filtering = Boolean(
             filter ||
             kindFilter.length ||
+            (axis === "taxonomy" && labelFilter.length) ||
             (axis === "work" &&
                 (assigneeFilter.length ||
                     Object.values(stageFilter).some((ticked) => !ticked)))
@@ -706,6 +728,7 @@ export function App() {
         data.work,
         filter,
         kindFilter.length,
+        labelFilter.length,
         project,
         projectId,
         stageFilter,
@@ -800,6 +823,7 @@ export function App() {
                 kind: term.kind ?? "Vocabulary",
                 relates_to: term.relates_to ?? [],
                 vocabulary: term.vocabulary ?? [],
+                labels: labelsToRows(term.labels),
                 body: term.description ?? "",
             }
             ref = itemKey("taxonomy", term, projectId)
@@ -873,6 +897,10 @@ export function App() {
                                 ? draft.vocabulary
                                 : undefined,
                         description: draft.body,
+                        labels: (draft.labels as TLabelRow[] | undefined)
+                            ?.length
+                            ? rowsToLabels(draft.labels as TLabelRow[])
+                            : undefined,
                     })
                 } else {
                     if (!String(draft.path ?? "").trim()) {
@@ -900,10 +928,22 @@ export function App() {
                 for (const [key, value] of Object.entries(editor.draft)) {
                     if (
                         key !== "body" &&
+                        key !== "labels" &&
                         JSON.stringify(value) !==
                             JSON.stringify(editor.original[key])
                     )
                         fields[key] = value
+                }
+                if (editor.axis === "taxonomy" && editor.draft.labels) {
+                    // Only the keys that changed, a removed one as null
+                    // (TCW-179 spec D9.2).
+                    const changes = labelChanges(
+                        rowsToLabels(
+                            (editor.original.labels as TLabelRow[]) ?? []
+                        ),
+                        rowsToLabels(editor.draft.labels as TLabelRow[])
+                    )
+                    if (Object.keys(changes).length) fields.labels = changes
                 }
                 if (editor.axis === "capabilities") {
                     for (const key of [
@@ -1233,6 +1273,14 @@ export function App() {
                                     value={kindFilter}
                                     onChange={setKindFilter}
                                 />
+                                {labelOptions.length > 0 && (
+                                    <FacetPopover
+                                        label="Labels"
+                                        options={labelOptions}
+                                        value={labelFilter}
+                                        onChange={setLabelFilter}
+                                    />
+                                )}
                             </Flex>
                         )}
                         {(axis === "work" ? board.projects : listProjects[axis])

@@ -1422,3 +1422,176 @@ test.each([
         expect(invoice.getAttribute("aria-level")).toBe("1")
     }
 )
+
+// -- labels on taxonomy terms (TCW-179) ---------------------------------------
+
+function serveLabelledTerm() {
+    const record = term("invoice", {
+        name: "Invoice",
+        kind: "Vocabulary",
+        labels: { audience: "public", tier: "core" },
+    })
+    const detail = { term: record, coreRevision: "r1" }
+    return serve({}, [
+        [/^GET \/api\/taxonomy\/invoice$/, 200, detail],
+        [/^PATCH \/api\/taxonomy\/invoice$/, 200, detail],
+        ["/api/taxonomy$", 200, { terms: [record] }],
+    ])
+}
+
+async function openTermEditor() {
+    renderApp("/taxonomy/invoice")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    return screen.getByRole("group", { name: "Labels" })
+}
+
+test("AC 19: an edit sends only the label changes, a removed key as null", async () => {
+    const fetch = serveLabelledTerm()
+    const labels = await openTermEditor()
+    fireEvent.change(within(labels).getByLabelText("Label 1 value"), {
+        target: { value: "internal" },
+    })
+    fireEvent.click(
+        within(labels).getByRole("button", { name: "Remove label 2" })
+    )
+    fireEvent.click(within(labels).getByRole("button", { name: "Add label" }))
+    fireEvent.change(within(labels).getByLabelText("Label 2 key"), {
+        target: { value: "team" },
+    })
+    fireEvent.change(within(labels).getByLabelText("Label 2 value"), {
+        target: { value: "billing" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(patches(fetch)).toHaveLength(1))
+    expect(patches(fetch)[0].body).toEqual({
+        revision: "r1",
+        fields: {
+            labels: { audience: "internal", tier: null, team: "billing" },
+        },
+    })
+})
+
+test("a save that changes no label sends no labels", async () => {
+    const fetch = serveLabelledTerm()
+    await openTermEditor()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(patches(fetch)).toHaveLength(1))
+    expect(
+        (patches(fetch)[0].body as { fields: object }).fields
+    ).not.toHaveProperty("labels")
+})
+
+test.each([
+    ["Bad_Key", "x", "lowercase"],
+    ["audience", "", "empty"],
+    ["tier", "x", "used by another row"],
+])(
+    "AC 20: a bad label row (%s = %s) is named and Save sends nothing",
+    async (key, value, words) => {
+        const fetch = serveLabelledTerm()
+        const labels = await openTermEditor()
+        fireEvent.click(
+            within(labels).getByRole("button", { name: "Add label" })
+        )
+        fireEvent.change(within(labels).getByLabelText("Label 3 key"), {
+            target: { value: key },
+        })
+        fireEvent.change(within(labels).getByLabelText("Label 3 value"), {
+            target: { value },
+        })
+        expect(within(labels).getByRole("alert")).toHaveTextContent(
+            new RegExp(`Label row 3: .*${words}`)
+        )
+        fireEvent.click(screen.getByRole("button", { name: "Save" }))
+        expect(
+            await screen.findByText(new RegExp(`Label row 3: .*${words}`), {
+                selector: "li",
+            })
+        ).toBeInTheDocument()
+        expect(patches(fetch)).toHaveLength(0)
+    }
+)
+
+function serveLabelledTree() {
+    const terms = [
+        term("pub", {
+            name: "Pub",
+            labels: { audience: "public", tier: "core" },
+        }),
+        term("intern", { name: "Intern", labels: { audience: "internal" } }),
+        term("plain", { name: "Plain" }),
+        term("shared", {
+            name: "Shared",
+            labels: { audience: "public" },
+            "labels-by-project": [
+                {
+                    project: "p",
+                    "full-id": "p.taxonomy/shared",
+                    labels: { audience: "public" },
+                },
+                {
+                    project: "kid",
+                    "full-id": "kid.taxonomy/shared",
+                    labels: { audience: "edge" },
+                },
+            ],
+        }),
+    ]
+    return serve({}, [["/api/taxonomy$", 200, { terms }]])
+}
+
+async function choose(...options: string[]) {
+    fireEvent.click(await screen.findByRole("button", { name: /^Labels/ }))
+    for (const option of options)
+        fireEvent.click(await screen.findByRole("checkbox", { name: option }))
+}
+
+function shown(): string[] {
+    const tree = screen.getByRole("tree", { name: "Objects" })
+    return ["Pub", "Intern", "Plain", "Shared"].filter(
+        (name) => within(tree).queryByText(name) !== null
+    )
+}
+
+test("AC 21: the Labels facet offers every key = value, a child's included", async () => {
+    serveLabelledTree()
+    renderApp("/taxonomy")
+    await screen.findByText("Pub")
+    fireEvent.click(screen.getByRole("button", { name: /^Labels/ }))
+    for (const option of [
+        "audience = edge",
+        "audience = internal",
+        "audience = public",
+        "tier = core",
+    ])
+        expect(
+            await screen.findByRole("checkbox", { name: option })
+        ).toBeInTheDocument()
+    expect(screen.getAllByRole("checkbox")).toHaveLength(4)
+})
+
+test.each([
+    [["audience = public"], ["Pub", "Shared"]],
+    [
+        ["audience = public", "audience = internal"],
+        ["Pub", "Intern", "Shared"],
+    ],
+    [["audience = public", "tier = core"], ["Pub"]],
+    [["audience = edge"], ["Shared"]],
+])("AC 21: choosing %j shows %j", async (options, kept) => {
+    serveLabelledTree()
+    renderApp("/taxonomy")
+    await screen.findByText("Pub")
+    await choose(...options)
+    await waitFor(() => expect(shown()).toEqual(kept))
+})
+
+test("AC 22: the Labels facet is hidden when no term has a label", async () => {
+    serve({}, [
+        ["/api/taxonomy$", 200, { terms: [term("plain", { name: "Plain" })] }],
+    ])
+    renderApp("/taxonomy")
+    await screen.findByText("Plain")
+    expect(screen.getByRole("button", { name: /^Kind/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Labels/ })).toBeNull()
+})

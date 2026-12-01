@@ -222,7 +222,8 @@ def create_term(request: Request):
                                                    default=""),
                          kind=request.field("kind", required=False),
                          vocabulary=request.field("vocabulary", list, required=False),
-                         report=note)
+                         report=note,
+                         labels=request.field("labels", dict, required=False))
         detail = store.get_term_detail(term.slug)
     response = {"term": jsonable(term),
                 "coreRevision": detail.core_revision if detail else ""}
@@ -234,7 +235,7 @@ def create_term(request: Request):
 
 TERM_FIELDS = {"name": "name", "description": "description", "kind": "kind",
                "relates_to": "relates_to", "relatesTo": "relates_to",
-               "vocabulary": "vocabulary"}
+               "vocabulary": "vocabulary", "labels": "labels"}
 
 
 def update_term(request: Request):

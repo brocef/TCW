@@ -360,6 +360,10 @@ your own, and its full identifier (`acme.taxonomy/permission`) names the project
 it belongs to. To change an inherited entry, a project puts its own entry at the
 same path, holding only what it changes: an **override**.
 
+An entry can carry **labels**, key and value pairs such as `audience: public`
+that TCW stores and filters on but gives no meaning, so a project can, for
+example, show readers outside the team only its product terms.
+
 ### Usage
 
 #### Skills
@@ -377,12 +381,17 @@ described in [Skills and Agents](#skills-and-agents).
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `tcw taxonomy list`   | prints the full identifier of each of this project's own entries; `--scope up` adds the inherited ones                                           |
 | `tcw taxonomy add`    | creates a vocabulary entry or a feature; its description from standard input; at an inherited path, writes an override holding only what differs |
+| `tcw taxonomy set`    | changes an entry's labels (`--label K=V`, or `K=` to clear one); at an inherited entry, writes this project's override                           |
 | `tcw taxonomy show`   | prints one entry                                                                                                                                 |
 | `tcw taxonomy path`   | prints the folder the taxonomy is stored in                                                                                                      |
 | `tcw taxonomy rename` | renames an entry's last part, rewriting every reference to it in this project                                                                    |
 | `tcw taxonomy move`   | moves an entry into another entry (`--into`) or to the top (`--top`), rewriting every reference to it in this project                            |
 | `tcw taxonomy rm`     | removes a local entry nothing is nested under or refers to, an override included                                                                 |
 | `tcw taxonomy search` | searches entry names and descriptions                                                                                                            |
+
+`add` takes `--label K=V` to label a new entry, and `list` and `search` take
+`--label` to keep only the entries with a label (`K=V`, `K!=V`, or `K` for any
+value).
 
 Creating the taxonomy's folder is `tcw project new taxonomy`, and checking it is
 `tcw validate`. Which projects a taxonomy is inherited from is set by the

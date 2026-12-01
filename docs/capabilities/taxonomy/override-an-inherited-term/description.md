@@ -20,3 +20,5 @@ my term, and says what the path shows afterwards, the inherited term again. A
 term of my own that overrides nothing must be complete, a name and a
 `description.md` (which may be empty), so `tcw validate` reports an override
 whose original was moved or removed.
+
+Labels are the one field combined key by key rather than replaced whole: my term's `labels:` sets or, with `null`, removes single keys, and every other key keeps the inherited value. `tcw taxonomy set <path> --label K=V` on a term my project only inherits writes such an override holding only the labels (see [Label a term](tcw://tcw.capabilities/taxonomy/label-a-term)).

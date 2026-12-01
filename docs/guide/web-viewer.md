@@ -128,6 +128,11 @@ Back and Forward work. Each list is a tree, filtered by the text box above it.
   entry's, as with a parent in another project or `--flat`. When the parent
   is not in the list (for example, the scope shows only this project), the
   entry sits under a label naming the parent; the label opens no page.
+- **A taxonomy entry's labels** are shown on its page, one `key: value` line
+  each, and under `down` or `all` its **Labels by project**. The taxonomy tree
+  has a **Labels** filter beside Kind, offering every `key = value` the listed
+  entries carry; ticking two values of one key shows entries with either, and
+  two keys shows entries with both. It is not shown when no entry has a label.
 
 Any `tcw://` link in a document renders as a link inside the app, as
 described above.
@@ -161,6 +166,11 @@ Everything below applies to the served project's own objects only.
   page shows also holds attached documents or an inherited description, the
   editor says "The body shown on the page also holds attached documents or an
   inherited description, which this edit leaves unchanged."
+- **A taxonomy entry's labels**, as rows of key and value with a remove button
+  each, and **Add label**. A save sends only the labels you changed. A row with
+  a bad key or value, or a key another row uses, is named under the row, and
+  the save is refused until it is fixed. An entry the project only inherits is
+  relabelled with `tcw taxonomy set`.
 
 Every save sends the version the page loaded. If the file or record changed
 since, the save is refused and the page offers to load the current version,

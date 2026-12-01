@@ -50,6 +50,10 @@ WRITER_CALLERS = {
     "taxonomy/cli.py:_add": (CREATOR, "tcw taxonomy add writes only the active "
                                       "project's store"),
     "taxonomy/cli.py:_rm": (CHECKED, _TREE),
+    # TCW-179: `set_labels` finds its own target, by the rule capabilities'
+    # `set` uses, before it writes.
+    "taxonomy/cli.py:_set": (CHECKED, "the store's set_labels, through "
+                                      "store/fs.py:override_target"),
     "move.py:move_object": (CHECKED, "move.py:_work_target (work/cli.py:resolve_item, "
                                      "writing=True) or move.py:_tree_target "
                                      "(locate.py:find_tree_writable)"),
@@ -181,7 +185,7 @@ def test_no_backend_or_store_class_defines_rename():
 def test_the_writer_names_come_from_the_interfaces():
     assert writer_names() == {"create", "update", "set_stage", "comment", "move", "add",
                               "remove", "update_term", "reset", "set",
-                              "update_capability"}
+                              "update_capability", "set_labels"}
 
 
 def test_every_writer_caller_is_listed_with_its_check_or_reason():

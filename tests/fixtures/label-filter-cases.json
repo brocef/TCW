@@ -1,0 +1,34 @@
+{
+    "match": [
+        {"labels": {"audience": "public"}, "entries": [], "filter": ["audience=public"], "keep": true},
+        {"labels": {"audience": "internal"}, "entries": [], "filter": ["audience=public"], "keep": false},
+        {"labels": {}, "entries": [], "filter": ["audience=public"], "keep": false},
+        {"labels": {"audience": "Public"}, "entries": [], "filter": ["audience=public"], "keep": false},
+        {"labels": {"audience": "public"}, "entries": [], "filter": ["audience!=public"], "keep": false},
+        {"labels": {"audience": "internal"}, "entries": [], "filter": ["audience!=public"], "keep": true},
+        {"labels": {}, "entries": [], "filter": ["audience!=public"], "keep": true},
+        {"labels": {"audience": "internal"}, "entries": [], "filter": ["audience"], "keep": true},
+        {"labels": {"tier": "core"}, "entries": [], "filter": ["audience"], "keep": false},
+        {"labels": {"audience": "public", "tier": "core"}, "entries": [], "filter": ["audience=public", "tier=core"], "keep": true},
+        {"labels": {"audience": "public"}, "entries": [], "filter": ["audience=public", "tier=core"], "keep": false},
+        {"labels": {"audience": "internal"}, "entries": [], "filter": ["audience=public", "audience=internal"], "keep": true},
+        {"labels": {"audience": "partner"}, "entries": [], "filter": ["audience=public", "audience=internal"], "keep": false},
+        {"labels": {"audience": "internal", "tier": "core"}, "entries": [], "filter": ["audience=public", "audience=internal", "tier=core"], "keep": true},
+        {"labels": {"audience": "internal", "tier": "edge"}, "entries": [], "filter": ["audience=public", "audience=internal", "tier=core"], "keep": false},
+        {"labels": {"a": "x=y"}, "entries": [], "filter": ["a=x=y"], "keep": true},
+        {"labels": {"audience": "public"}, "entries": [{"audience": "public"}, {"audience": "internal"}], "filter": ["audience=internal"], "keep": true},
+        {"labels": {"audience": "public"}, "entries": [{"audience": "public"}, {"audience": "internal"}], "filter": ["audience=partner"], "keep": false},
+        {"labels": {"audience": "public"}, "entries": [{"audience": "public"}, {"tier": "core"}], "filter": ["audience=public", "tier=core"], "keep": false},
+        {"labels": {}, "entries": [{}, {"audience": "internal", "tier": "core"}], "filter": ["audience=internal", "tier=core"], "keep": true}
+    ],
+    "malformed": [
+        {"filter": [""]},
+        {"filter": ["=x"]},
+        {"filter": ["a="]},
+        {"filter": ["a!="]},
+        {"filter": ["Bad_Key"]},
+        {"filter": ["Bad_Key=x"]},
+        {"filter": ["!=x"]},
+        {"filter": ["a-=x"]}
+    ]
+}

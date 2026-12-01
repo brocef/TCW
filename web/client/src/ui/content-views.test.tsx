@@ -433,3 +433,62 @@ test("with no statuses the page has no status block", () => {
         screen.queryByRole("region", { name: "Status by project" })
     ).toBeNull()
 })
+
+// -- labels on a term's page (TCW-179 AC 18) ------------------------------------
+
+function termPage(record: Parameters<typeof term>[1], owner = "p") {
+    return render(
+        <ThemeProvider>
+            <ProjectIdContext.Provider value="p">
+                <DetailView
+                    axis="taxonomy"
+                    detail={{
+                        term: term("t", { name: "T", ...record }, owner),
+                        coreRevision: "",
+                    }}
+                    onEdit={() => undefined}
+                />
+            </ProjectIdContext.Provider>
+        </ThemeProvider>
+    )
+}
+
+test("AC 18: a term's labels are shown in key order", () => {
+    termPage({ labels: { tier: "core", audience: "public" } })
+    const field = screen.getByText("Labels").parentElement as HTMLElement
+    expect(
+        within(field)
+            .getAllByText(/: /)
+            .map((line) => line.textContent)
+    ).toEqual(["audience: public", "tier: core"])
+})
+
+test("AC 18: a term with no labels shows no Labels field", () => {
+    termPage({ labels: {} })
+    expect(screen.queryByText("Labels")).toBeNull()
+    expect(screen.queryByText("Labels by project")).toBeNull()
+})
+
+test("AC 18: an inherited term's labels are shown too", () => {
+    termPage({ labels: { audience: "public" } }, "base")
+    expect(screen.getByText("owned by base")).toBeInTheDocument()
+    expect(screen.getByText("audience: public")).toBeInTheDocument()
+})
+
+test("AC 18: labels by project, one line per project", () => {
+    termPage({
+        labels: { audience: "public" },
+        "labels-by-project": [
+            {
+                project: "p",
+                "full-id": "p.taxonomy/t",
+                labels: { audience: "public" },
+            },
+            { project: "kid", "full-id": "kid.taxonomy/t", labels: {} },
+        ],
+    })
+    const field = screen.getByText("Labels by project")
+        .parentElement as HTMLElement
+    expect(within(field).getByText("p: audience: public")).toBeInTheDocument()
+    expect(within(field).getByText("kid: (none)")).toBeInTheDocument()
+})

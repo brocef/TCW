@@ -88,7 +88,7 @@ def test_list_and_search_print_one_path_per_line(project, run):
     assert data["terms"][1] == {"full-id": "fx.taxonomy/widget/gear", "owner": "fx",
                                 "parent": "fx.taxonomy/widget",
                                 "name": "Gear", "kind": "Vocabulary",
-                                "overrides": None}
+                                "labels": {}, "overrides": None}
     assert data["terms"][0]["parent"] is None
 
 

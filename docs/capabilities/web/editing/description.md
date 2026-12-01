@@ -46,3 +46,5 @@ git state. Each item page names the command that moves it,
 `tcw work advance <slug>`, and `tcw work discard` drops one.
 
 The new item form offers to put a new child's folder inside its parent's folder, unticked by default.
+
+The form for a term of my project's own lists its labels as key and value rows, each with a remove button, and an "Add label" button; creating a term takes labels the same way. A save sends only the labels that changed, a removed one as `null`, in the same write as the other fields and under the same check that the term is unchanged since it was read. A row with a bad key, an empty or multi-line value, or a key another row uses is named under it, and Save refuses while one stands. A term my project only inherits is relabelled with `tcw taxonomy set`.

@@ -736,6 +736,12 @@ plugin updated while the CLI on the PATH stayed old.
 - Unknown keys at the top level of `.tcw/tcw-config.yaml`, and under
   `taxonomy:` and `capabilities:`, are accepted silently; keys under `work:`
   are checked. No item yet.
+- Taxonomy labels (TCW-179) are a key a TCW older than 4.2 does not know. It
+  refuses a term file a 4.2 `tcw` created, saying to upgrade, but a term file
+  that already existed and was only relabelled keeps its older version line,
+  so an older `tcw` reads it and silently leaves its labels out. A family whose
+  projects run different versions can therefore lose labels from a listing
+  without a warning. No item yet.
 
 ### S-10 Things TCW does not own that sit inside a project
 

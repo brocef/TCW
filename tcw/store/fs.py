@@ -18,6 +18,7 @@ import re
 import secrets
 import shlex
 import shutil
+from typing import Any
 import subprocess
 import sys
 import tempfile
@@ -33,6 +34,7 @@ from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused,
                         StateFileProblem, TcwError,
                         Unreachable, UsageError)
 from tcw.findings import Finding
+from tcw.labels import LABELS_KEY, labels_problems, usable
 from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
                      id_path_problem, length_problem, parse_address, parse_stored, sort_input)
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
@@ -2065,6 +2067,51 @@ class FsTreeStore:
         report(f"moved {_shown(old_path)} to {_shown(new_path)}")
         return pairs
 
+    def override_target(self, target: "FullId | str") -> FullId:
+        """The full identifier of this project's own object that `set`
+        and `reset` write for `target` (TCW-112 choice 9; taxonomy's
+        `set` since TCW-179), deciding in this
+        order: this project's own full identifier, where it has an object;
+        another project that is not one of its sources, refused before
+        anything is read; an id-path this project has an object at, read
+        from nothing else; otherwise the view, in which another project's
+        full identifier must be a member of the id-path's chain."""
+        full_id, path = self._target_parts(target)
+        own = FullId(self.project_id, self.COMPONENT, path)
+        if full_id is not None and full_id.project == self.project_id:
+            if self.has_own(path):
+                return own
+            raise NotFound(self._no_such(target))
+        if full_id is not None:
+            if full_id.project not in self._source_ids():
+                _not_inherited(full_id, self.project_id, self._active_root)
+        elif self.has_own(path):
+            return own
+        chain = self.chain(path)
+        if full_id is not None:
+            if full_id not in chain:
+                _not_inherited(full_id, self.project_id, self._active_root)
+            return own
+        if not chain:
+            raise NotFound(self._no_such(target))
+        return own
+
+    def _write_target(self, target: FullId) -> tuple[Path, dict]:
+        """`(folder, state)` for a write to this project's own object at
+        `target`'s id-path (TCW-112 Design 4.2): its own object in place, or
+        a new state file at the same id-path, holding nothing yet, written
+        into an organising folder already there. Another store would record
+        the same declaration at the same path its own way."""
+        d = self.root / target.id_path
+        if self.has_own(target.id_path):
+            return d, self._state(d)
+        # The one write not downstream of a guarded lookup: a local symlink
+        # shadowing a segment of the path would have it create the folder
+        # and its state file outside the store.
+        if not self._within_store(d):
+            raise NotFound(self._no_such(target.id_path))
+        return d, {}
+
     def removal_target(self, target: "FullId | str") -> FullId:
         """The full identifier of this project's own object that `rm` removes
         for `target` (TCW-112 choice 9). Another project's full identifier
@@ -2228,6 +2275,46 @@ _OVERRIDES_REMOVED = ("'overrides' was removed in TCW 4.0: an override is an obj
                       "this project, or move this folder to that path and delete the key")
 
 
+def _checked_new_labels(labels: dict | None) -> dict[str, str] | None:
+    """The labels a new term is written with, sorted by key, or a
+    `UsageError` naming the first problem (TCW-179 spec D4.1): every value
+    text, since a new term has nothing to clear."""
+    if not labels:
+        return None
+    problems = labels_problems(labels)
+    if not problems and any(v is None for v in labels.values()):
+        problems = ["a new term's labels each need a value"]
+    if problems:
+        raise UsageError(problems[0])
+    return dict(sorted(labels.items()))
+
+
+def _checked_label_changes(changes: Any) -> dict[str, str | None]:
+    """Label changes as `set_labels` and `update_term` take them (TCW-179
+    spec D4.2, D9.2): a mapping of key to text or None, else a
+    `UsageError` naming the first problem."""
+    if not isinstance(changes, dict):
+        raise UsageError("labels must be a mapping of key to text or null")
+    problems = labels_problems(changes)
+    if problems:
+        raise UsageError(problems[0])
+    return changes
+
+
+def _laid_labels(stored: Any, changes: dict[str, str | None], where: str) -> dict:
+    """`changes` laid over a declaration's stored `labels`: each key set, a
+    None kept as an explicit null, every other stored entry kept as it is,
+    sorted by key. A stored value that is not a mapping is refused, since
+    writing over it would lose what someone wrote by hand."""
+    if stored is None:
+        stored = {}
+    if not isinstance(stored, dict):
+        raise UsageError(f"{where}: labels is not a mapping; correct it by hand "
+                         f"before setting labels (tcw validate names it)")
+    merged = {**stored, **changes}
+    return dict(sorted(merged.items(), key=lambda kv: str(kv[0])))
+
+
 def _not_inherited(full_id: FullId, project_id: str, active_root: Path) -> None:
     """Design 4.2's refusal of another project's object outside the chain,
     by the one ownership check, with Design 4.2's reason (TCW-114 Design
@@ -2378,6 +2465,8 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             relates_to=list(fields.get("relatesTo") or []),
             vocabulary=list(fields.get("vocabulary") or []),
             attachments=attachments,
+            labels=dict(sorted((k, v) for k, v in (fields.get(LABELS_KEY) or {}).items()
+                               if v is not None)),
             origin="local" if found.owner == self.project_id else found.owner,
             modified=max((self._object_modified(d, {}) for d in folders), default=""),
             owner=found.owner,
@@ -2407,8 +2496,9 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
     def add(self, name: str, slug: str | None = None, parent: str | None = None,
             description: str = "", kind: str | None = None,
             vocabulary: list[str] | None = None, *, flat: bool = False,
-            report=None) -> Term:
+            report=None, labels: dict[str, str] | None = None) -> Term:
         leaf = _safe_store_id(slug or slugify(name), "slug")
+        labels = _checked_new_labels(labels)
         # After `_safe_store_id`, so a slug that would leave the store is still
         # "invalid slug"; nesting is `parent`'s job, so a `/` is refused here.
         if slug and not is_slug(leaf):
@@ -2455,7 +2545,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         inherited = self.inherited_at(full)
         if inherited is not None:
             term = self._add_override(full, inherited, name, parent_term, description,
-                                      given_kind, vocabulary)
+                                      given_kind, vocabulary, labels)
             if unnested and report is not None:
                 report(unnested)
             return term
@@ -2470,6 +2560,8 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             meta["parent"] = str(parent_term.full_id)
         if vocabulary:
             meta["vocabulary"] = [self._resolve_vocab_ref(r) for r in vocabulary]
+        if labels:
+            meta[LABELS_KEY] = labels
         # Said once every refusal has passed, so it never names a folder that
         # is not made (TCW-118).
         if unnested and report is not None:
@@ -2477,9 +2569,29 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         self._write_entry(d, meta, description)
         return self.get_local(full)
 
+    def set_labels(self, target: "FullId | str",
+                   changes: dict[str, str | None]) -> tuple[FullId, bool]:
+        # TCW-179 spec D4.2: the write target as capabilities' `set` finds
+        # it, the changes checked before anything is read from disk.
+        changes = _checked_label_changes(changes)
+        own = self.override_target(target)
+        d, meta = self._write_target(own)
+        meta = dict(meta)
+        meta[LABELS_KEY] = _laid_labels(meta.get(LABELS_KEY), changes,
+                                        _shown(d / self.STATE_FILE))
+        state = d / self.STATE_FILE
+        text = state_text(state, meta)
+        # Nothing changed is judged on the file itself, so a second clear of
+        # one key writes nothing (D4.2).
+        if state.is_file() and state.read_text(encoding="utf-8") == text:
+            return own, False
+        self._write_meta(d, meta)
+        return own, True
+
     def _add_override(self, full: str, inherited: FullId, name: str, parent_term,
                       description: str, kind: str | None,
-                      vocabulary: list[str] | None) -> Term:
+                      vocabulary: list[str] | None,
+                      labels: dict[str, str] | None = None) -> Term:
         """`add` at a path this project inherits (TCW-112 Design 4.1): a term
         holding only what differs from the inherited one as this project sees
         it, and never `relatesTo`, which would clear the inherited list."""
@@ -2493,12 +2605,17 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             meta["vocabulary"] = [self._resolve_vocab_ref(r) for r in vocabulary]
         if parent_term is not None and str(parent_term.full_id) != str(base.parent):
             meta["parent"] = str(parent_term.full_id)
+        # Only the labels that differ from the inherited term's (TCW-179
+        # spec D4.1), as every other field here.
+        differing = {k: v for k, v in (labels or {}).items() if base.labels.get(k) != v}
+        if differing:
+            meta[LABELS_KEY] = dict(sorted(differing.items()))
         has_text = bool(description.strip())
         if not meta and not has_text:
             raise Refused(
                 f"cannot add '{full}': '{self.project_id}' already inherits {inherited} "
                 f"there, and nothing given differs from it; give a description on "
-                f"standard input, --vocab, or a different name or kind")
+                f"standard input, --vocab, --label, or a different name or kind")
         # The combined term's checks run before anything is written.
         if meta.get("kind", base.kind) == "Feature" \
                 and not meta.get("vocabulary", base.vocabulary):
@@ -2720,6 +2837,12 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             # are its owner's to check.
             return problems
         where_slug = slug or ""
+        # Labels are checked in the declaration that holds them (TCW-179
+        # spec D7), at its state file; an inherited term's are its owner's.
+        if LABELS_KEY in fields:
+            state_file = self._where(self.root / where_slug / self.STATE_FILE)
+            problems += [Finding("error", state_file, problem)
+                         for problem in labels_problems(fields[LABELS_KEY])]
         for ref in fields.get("relatesTo") or []:
             report(where_slug, self._ref_problem(ref, "relatesTo")[1])
         kind = term.kind if term is not None else \
@@ -2767,7 +2890,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
 
     def update_term(self, ref: "FullId | str", *,
                     name=_UNSET, description=_UNSET, relates_to=_UNSET,
-                    vocabulary=_UNSET, kind=_UNSET,
+                    vocabulary=_UNSET, kind=_UNSET, labels=_UNSET,
                     core_revision: str | None = None) -> "TermDetail":
         # The project's own term only, an override included (TCW-112 choice 6).
         term = self._found(ref)
@@ -2782,11 +2905,16 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         provided = {}
         for key, val in [("name", name), ("description", description),
                          ("relates_to", relates_to), ("vocabulary", vocabulary),
-                         ("kind", kind)]:
+                         ("kind", kind), ("labels", labels)]:
             if val is not _UNSET:
                 if key not in TAXONOMY_EDITABLE_FIELDS:
                     raise UsageError(f"field '{key}' is not editable")
                 provided[key] = val
+
+        # Label changes are checked before the revision, so a bad one is a
+        # usage error whatever else the request holds (TCW-179 spec D9.2).
+        if provided.get("labels") is not None:
+            provided["labels"] = _checked_label_changes(provided["labels"])
 
         # Stale revision check
         if core_revision is not None:
@@ -2821,6 +2949,9 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
                 raise UsageError(f"invalid taxonomy kind '{new_kind}' "
                                  f"(choose: {', '.join(sorted(TAXONOMY_KINDS))})")
             meta["kind"] = new_kind if provided["kind"] is not None else "Vocabulary"
+        if provided.get("labels"):
+            meta[LABELS_KEY] = _laid_labels(meta.get(LABELS_KEY), provided["labels"],
+                                            _shown(d / self.STATE_FILE))
 
         # A Feature names at least one Vocabulary entry. Checked on the term as
         # the project will see it, its own new declaration combined over its
@@ -3005,34 +3136,6 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         return [c for c in self.list_all() if text_matches(c.name, c.body, query)]
 
     # -- writes --
-
-    def override_target(self, target: "FullId | str") -> FullId:
-        """The full identifier of this project's own capability that `set`
-        and `reset` write for `target` (TCW-112 choice 9), deciding in this
-        order: this project's own full identifier, where it has an object;
-        another project that is not one of its sources, refused before
-        anything is read; an id-path this project has an object at, read
-        from nothing else; otherwise the view, in which another project's
-        full identifier must be a member of the id-path's chain."""
-        full_id, path = self._target_parts(target)
-        own = FullId(self.project_id, "capabilities", path)
-        if full_id is not None and full_id.project == self.project_id:
-            if self.has_own(path):
-                return own
-            raise NotFound(self._no_such(target))
-        if full_id is not None:
-            if full_id.project not in self._source_ids():
-                _not_inherited(full_id, self.project_id, self._active_root)
-        elif self.has_own(path):
-            return own
-        chain = self.chain(path)
-        if full_id is not None:
-            if full_id not in chain:
-                _not_inherited(full_id, self.project_id, self._active_root)
-            return own
-        if not chain:
-            raise NotFound(self._no_such(target))
-        return own
 
     def add(self, identifier, name=None, status="Missing", body="",
             fields=None, parent=None, *, flat=False, report=None) -> Capability:
@@ -3346,22 +3449,6 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             if "is ambiguous" in str(error):
                 raise _RefInputProblem(f"{key} → ambiguous {noun} '{text}'") from None
             raise _RefInputProblem(f"{key} → {error}") from None
-
-    def _write_target(self, target: FullId) -> tuple[Path, dict]:
-        """`(folder, state)` for a write to this project's own capability at
-        `target`'s id-path (TCW-112 Design 4.2): its own object in place, or
-        a new state file at the same id-path, holding nothing yet, written
-        into an organising folder already there. Another store would record
-        the same declaration at the same path its own way."""
-        d = self.root / target.id_path
-        if self.has_own(target.id_path):
-            return d, self._state(d)
-        # The one write not downstream of a guarded lookup: a local symlink
-        # shadowing a segment of the path would have it create the folder
-        # and its state file outside the store.
-        if not self._within_store(d):
-            raise NotFound(f"no such capability: {target.id_path}")
-        return d, {}
 
     @staticmethod
     def _merge_meta(meta: dict, norm: dict) -> dict:

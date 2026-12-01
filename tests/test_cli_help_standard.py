@@ -24,7 +24,8 @@ from tcw.cli import build_parser
 # `migrate` (TCW-116 Design 1.1).
 SURFACE = {
     "validate", "serve", "migrate",
-    "taxonomy list", "taxonomy add", "taxonomy show", "taxonomy path", "taxonomy rm",
+    "taxonomy list", "taxonomy add", "taxonomy set", "taxonomy show", "taxonomy path",
+    "taxonomy rm",
     "taxonomy search", "taxonomy rename", "taxonomy move",
     "capabilities list", "capabilities show", "capabilities path", "capabilities add",
     "capabilities set", "capabilities reset", "capabilities rm", "capabilities search",
@@ -79,7 +80,7 @@ def leaves(commands):
 
 
 def test_the_surface_is_exactly_the_3_0_column(leaves):
-    assert len(SURFACE) == 47
+    assert len(SURFACE) == 48
     assert set(leaves) == SURFACE
 
 

@@ -71,6 +71,72 @@ the features that name it. `tcw validate` checks the same refs across the
 whole tree. `tcw taxonomy rm` refuses to remove an entry that another entry
 still names.
 
+### Labels
+
+An entry can carry **labels**: key and value pairs that TCW stores, shows and
+filters on, but gives no meaning. The project decides what they mean. A common
+use is telling product terms, written for readers outside the team, from
+internal technical ones:
+
+```sh
+tcw taxonomy add Invoice --label audience=public < invoice.md
+tcw taxonomy set log-batch --label audience=internal --label tier=core
+tcw taxonomy set log-batch --label tier=        # clear one label
+tcw taxonomy list --label audience=public       # only the public terms
+```
+
+Labels are kept in the entry's `tcw-taxonomy.yaml`, under `labels:`:
+
+```yaml
+labels:
+  audience: public
+  tier: core
+  since: "2024"
+```
+
+A key is lowercase letters and digits in words joined by single hyphens. A
+value is text on one line, and is never empty. YAML reads an unquoted `yes`,
+`on`, number or date as something other than text, so quote such a value, as
+`since` is above. `tcw validate` reports every label that breaks these rules,
+naming the file, and says to quote a value that is not text.
+
+`tcw taxonomy add --label K=V` (repeat it for more) labels a new entry.
+`tcw taxonomy set <path> --label K=V` changes the labels of an existing one,
+and `--label K=` clears `K`; each changes only the keys you give, and leaves
+the rest as they are. `set` prints nothing, and names the file it wrote on
+standard error, or says `no label changed` when the file already says what you
+asked. A cleared label is written as `null`, which matters for inherited
+entries, below.
+
+**Inherited labels combine key by key.** Every other field of an override
+replaces the inherited value whole; labels do not. A parent's labels hold
+unless your project's own entry at the same path sets that key to another value,
+or to `null` to remove it. `tcw taxonomy set` on an entry your project only
+inherits writes your project's override, holding only the labels you set, and
+never changes the parent's file. Removing that override with `tcw taxonomy rm`
+brings back the parent's labels.
+
+**Filtering.** `tcw taxonomy list` and `tcw taxonomy search` take `--label`:
+
+- `--label K=V` keeps the entries whose label `K` is `V`;
+- `--label K!=V` keeps the entries whose label `K` is anything but `V`,
+  missing included;
+- `--label K` keeps the entries that have any value for `K`.
+
+Giving the same key twice with `=` keeps an entry with either value
+(`--label audience=public --label audience=partner`); different keys must all
+match. A malformed filter is a usage error (exit code 2). The filter keeps or
+drops entries and nothing else: an entry it keeps may still have a `parent`,
+`relatesTo` or `vocabulary` naming an entry it dropped.
+
+Every JSON record carries `labels`, the entry's labels as your project sees
+them, `{}` when it has none, and `show` prints a `labels:` block. Under
+`--scope down` or `all`, a row that holds the entries of more than one
+project, such as a parent's entry and a child's override of it, also carries
+`labels-by-project`, each project's labels as that project sees them; the
+filter keeps the row when the entry shown or any one of those projects'
+entries matches. The [multi-repo guide](multi-repo.md) says more.
+
 ## Bootstrapping a taxonomy or a capabilities ledger
 
 To **bootstrap** a taxonomy or capabilities ledger (the project's set of

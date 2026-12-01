@@ -222,6 +222,17 @@ export interface TaxonomyItem extends JsonRecord, TOverrides {
     /** The objects of the row's group that override this one, under `down`
      * or `all` (TCW-113 Design 4.7). */
     "overridden-by"?: string[]
+    /** The term's labels as the project sees them (TCW-179 spec D5.1). */
+    labels?: Record<string, string>
+    /** Each project's labels for a row whose group holds a descendant's
+     * object, under `down` or `all` (TCW-179 spec D5.3). */
+    "labels-by-project"?: TLabelsByProject[]
+}
+
+export interface TLabelsByProject {
+    project: string
+    "full-id": string
+    labels: Record<string, string>
 }
 
 export interface CapabilityItem extends JsonRecord, TOverrides {

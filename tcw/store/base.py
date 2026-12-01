@@ -24,6 +24,7 @@ import yaml
 from tcw.errors import NotFound, TcwError, UsageError
 from tcw.findings import Finding
 from tcw.ids import FullId
+from tcw.labels import LABELS_KEY, usable
 from tcw.ownership import writes
 from tcw.project_files import follows_naming_rule
 
@@ -511,9 +512,23 @@ def combine(declarers, passes, *, axis: str, unreadable=frozenset()) -> Combined
         return Combined(tuple(chain), {}, None, {}, tuple(unused), blocked)
     fields: dict = {}
     declared_by: dict = {}
+    # Labels combine key by key (TCW-179 spec D3), the one field that does:
+    # each member's usable entries laid over the farther ones', a null one
+    # removing its key. Never raises, since every read and `check` itself
+    # combine; a malformed declaration contributes nothing, and `check`
+    # reports it.
+    labels: dict = {}
     for pid in reversed(chain):
         for key, value in declared[pid].fields.items():
             if key in _FILE_KEYS:
+                continue
+            if key == LABELS_KEY:
+                for label, text in usable(value).items():
+                    if text is None:
+                        labels.pop(label, None)
+                    else:
+                        labels[label] = text
+                    declared_by[LABELS_KEY] = pid
                 continue
             if value is None:
                 fields.pop(key, None)
@@ -521,6 +536,10 @@ def combine(declarers, passes, *, axis: str, unreadable=frozenset()) -> Combined
             else:
                 fields[key] = value
                 declared_by[key] = pid
+    if labels:
+        fields[LABELS_KEY] = labels
+    else:
+        declared_by.pop(LABELS_KEY, None)
     description = None
     for pid in chain:
         text = declared[pid].description
@@ -1032,6 +1051,9 @@ class Term:
     relates_to: list[str] = field(default_factory=list)
     vocabulary: list[str] = field(default_factory=list)
     attachments: list[str] = field(default_factory=list)
+    # The labels as the project sees them, combined key by key over the
+    # chain, sorted by key (TCW-179 spec D3, D5.1).
+    labels: dict[str, str] = field(default_factory=dict)
     origin: str = "local"
     modified: str = ""
     owner: str = ""
@@ -1127,13 +1149,34 @@ class TaxonomyStore(ABC):
     def add(self, name: str, slug: str | None = None, parent: str | None = None,
             description: str = "", kind: str = "Vocabulary",
             vocabulary: list[str] | None = None, *, flat: bool = False,
-            report=None) -> Term:
+            report=None, labels: dict[str, str] | None = None) -> Term:
         """Create a local term with `parent` (TCW-111 Design 3.3): command
         input naming a term, written as its full identifier; the folder is
         made inside the parent's when it is a term of this project's own
         store and `flat` is false, else at the root, with a line to `report`
         when the parent is not this project's own (TCW-118). A store that
-        keeps no folders ignores `flat`. Refuse a collision."""
+        keeps no folders ignores `flat`. Refuse a collision. `labels`, when
+        given, are written with it (TCW-179 spec D4.1), checked first; at a
+        path this project inherits, only those that differ from the
+        inherited term's."""
+
+    @abstractmethod
+    def override_target(self, target: "FullId | str") -> FullId:
+        """As `CapabilitiesStore.override_target`: the project's own full
+        identifier `set_labels` writes for `target` (TCW-179 spec D4.2)."""
+
+    @writes
+    @abstractmethod
+    def set_labels(self, target: "FullId | str",
+                   changes: dict[str, str | None]) -> "tuple[FullId, bool]":
+        """Lay `changes` over the labels the project's own declaration at
+        `override_target(target)` holds, writing a None as an explicit null
+        (TCW-179 spec D4.2), and every other entry it holds kept as it is.
+        Creates that declaration, holding only the labels, when the project
+        has none there. Returns its full identifier and whether anything was
+        written: nothing is when the result is what is already stored. A
+        stored `labels` that is not a mapping is a `UsageError`, written
+        over by nothing."""
 
     @writes
     @abstractmethod
@@ -1179,8 +1222,13 @@ class TaxonomyStore(ABC):
                     relates_to: Any = _UNSET,
                     vocabulary: Any = _UNSET,
                     kind: Any = _UNSET,
+                    labels: Any = _UNSET,
                     core_revision: str | None = None) -> "TermDetail":
         """Partial-merge update for an existing local term.
+
+        ``labels`` is a set of label changes, laid over the stored labels as
+        ``set_labels`` lays them (TCW-179 spec D9.2), checked before
+        anything is written, in the same write as the other fields.
 
         Only keys that are *not* ``_UNSET`` are changed.  Passing ``None``
         clears a field to its default (empty string / empty list).  Empty
@@ -1771,7 +1819,8 @@ def parse_documentation_entries(raw: Any) -> tuple[list["DocEntry"], list[str]]:
 
 
 # Taxonomy term fields that the abstract ``update_term`` operation may modify.
-TAXONOMY_EDITABLE_FIELDS = frozenset({"name", "description", "kind", "relates_to", "vocabulary"})
+TAXONOMY_EDITABLE_FIELDS = frozenset({"name", "description", "kind", "relates_to", "vocabulary",
+                                      "labels"})
 
 
 class IllegalTransition(Exception):

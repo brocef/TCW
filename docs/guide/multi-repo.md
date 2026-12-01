@@ -352,6 +352,13 @@ billing/refund --scope down` shows the status each covered project gives that
 capability. [The command line guide](cli.md), in "Which projects a command
 covers", describes both options in full.
 
+`tcw taxonomy list --scope down --json`, run in the top project, is the whole
+family's taxonomy in one document. Where a child relabels an entry it inherits,
+the row carries `labels-by-project`: each project's labels for that entry, as
+that project sees them. `--label audience=public` then keeps the row when the
+entry shown, or any one project's entry in it, is labelled public, so a
+child's own labelling is never hidden by its parent's.
+
 ## Changing another project's objects
 
 **A command creates, changes or deletes objects only in the project that owns

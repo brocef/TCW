@@ -344,3 +344,47 @@ def test_the_chain_rules_hold_for_generated_families():
         with_unused += bool(unused)
     assert checked > 1000
     assert with_unused >= checked // 10, (with_unused, checked)
+
+
+# -- labels combine key by key (TCW-179 spec D3) --------------------------------
+
+LABEL_LINKS = graph(app=["core"])
+
+
+@pytest.mark.parametrize("axis", ["taxonomy", "capabilities"])
+def test_labels_combine_key_by_key_on_either_axis(axis):
+    found = combined("app", LABEL_LINKS, {
+        "core": cap(name="X", labels={"audience": "public", "tier": "core"}),
+        "app": cap(labels={"audience": "internal"})}, axis=axis)
+    assert found.fields["labels"] == {"audience": "internal", "tier": "core"}
+    assert found.declared_by["labels"] == "app"
+
+
+def test_a_null_label_removes_the_inherited_value():
+    found = combined("app", LABEL_LINKS, {
+        "core": cap(labels={"audience": "public", "tier": "core"}),
+        "app": cap(labels={"tier": None})}, axis="taxonomy")
+    assert found.fields["labels"] == {"audience": "public"}
+
+
+@pytest.mark.parametrize("own", [None, {}, ["a"], "x"])
+def test_labels_that_are_null_empty_or_not_a_mapping_keep_the_inherited_ones(own):
+    found = combined("app", LABEL_LINKS, {
+        "core": cap(labels={"audience": "public", "tier": "core"}),
+        "app": cap(labels=own)}, axis="taxonomy")
+    assert found.fields["labels"] == {"audience": "public", "tier": "core"}
+
+
+def test_label_values_that_are_not_text_are_skipped():
+    found = combined("app", LABEL_LINKS, {
+        "core": cap(labels={"a": 3, "b": "x", "c": ""}),
+        "app": cap(name="Y")}, axis="taxonomy")
+    assert found.fields["labels"] == {"b": "x"}
+
+
+def test_labels_cancelled_to_nothing_leave_no_labels_key():
+    found = combined("app", LABEL_LINKS, {
+        "core": cap(labels={"a": "x"}),
+        "app": cap(labels={"a": None})}, axis="taxonomy")
+    assert "labels" not in found.fields
+    assert "labels" not in found.declared_by

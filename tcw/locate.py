@@ -188,9 +188,9 @@ def find_tree(store, text: str):
 def find_tree_writable(store, text: str, *, removing: bool) -> FullId:
     """The full identifier of the project's own object a write changes for
     command input `text` (TCW-112 choice 9): `removal_target` for `rm`
-    (`removing`), else `override_target`, which only a capabilities store
-    has. Either refuses what the project may not change, so what comes back
-    is always the active project's own full identifier."""
+    (`removing`), else `override_target`, which every tree store has.
+    Either refuses what the project may not change, so what comes back is
+    always the active project's own full identifier."""
     if removing:
         return store.removal_target(text)
     return store.override_target(text)

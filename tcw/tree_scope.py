@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 from tcw.errors import BackendError, InheritedUnavailable, NotFound, UsageError
 from tcw.ids import FullId, identity, inherited_keys, parent_text, sort_input
+from tcw.labels import Filter, matches, row_matches
 from tcw.output import own_only_line
 from tcw.scope import UNAVAILABLE, Covered, not_its_project
 from tcw.store.base import (UNAVAILABILITY_ERRORS, ProjectView, ScopeObject, ScopeRow,
@@ -40,6 +41,10 @@ class TreeRow:
     #: `show` by full identifier.
     group: ScopeRow | None = None
     scope_ids: frozenset = frozenset()
+    #: Each project's labels for a taxonomy row whose group holds two or
+    #: more scope objects, in the covered projects' order (TCW-179 spec
+    #: D5.3); None for every other row.
+    labels_by_project: list[dict] | None = None
 
 
 @dataclass
@@ -59,7 +64,8 @@ def term_record(term) -> dict:
     # `parent` after `owner` (TCW-111 Design 3.1): its text, or null; then
     # `overrides`, or `partial` (TCW-112 choice 7).
     return {**identity(term.full_id), "parent": parent_text(term.parent),
-            **inherited_keys(term), "name": term.name, "kind": term.kind}
+            **inherited_keys(term), "name": term.name, "kind": term.kind,
+            "labels": dict(term.labels)}
 
 
 def term_detail(term) -> dict:
@@ -146,18 +152,30 @@ def _p_own(store, say: Callable[[str], None]) -> tuple[list, bool]:
         return store.own_declarations(), False
 
 
-def _keep(obj, *, status, namespace, query) -> bool:
+def _keep(obj, *, status, namespace, query, labels=None) -> bool:
     if namespace and obj.full_id.parts[0] != namespace:
         return False
     if status and getattr(obj, "status", None) != status:
         return False
     if query is not None and not text_matches(obj.name, body_of(obj), query):
         return False
+    if labels and not matches(getattr(obj, "labels", {}), labels):
+        return False
     return True
+
+
+def _row_labelled(row: TreeRow, labels: Filter | None) -> bool:
+    """TCW-179 spec D6.5: a grouped row is kept when its shown term's
+    labels match, or any one entry of its `labels-by-project` does."""
+    if not labels:
+        return True
+    entries = [e["labels"] for e in row.labels_by_project or ()]
+    return row_matches(getattr(row.obj, "labels", {}), entries, labels)
 
 
 def list_rows(covered: Covered, axis: str, *, status: str | None = None,
               namespace: str | None = None, query: str | None = None,
+              labels: Filter | None = None,
               say: Callable[[str], None] | None = None) -> TreeRead:
     """The rows of a `list` (or, with `query`, a `search`) of `axis` over
     the projects `covered` keeps, filtered (Design 4.5). The grouped rows of
@@ -179,10 +197,12 @@ def list_rows(covered: Covered, axis: str, *, status: str | None = None,
                 _store(covered, axis, only, root)))
             objs = [] if got is UNAVAILABLE else got
         rows = [TreeRow(o) for o in objs
-                if _keep(o, status=status, namespace=namespace, query=query)]
+                if _keep(o, status=status, namespace=namespace, query=query,
+                         labels=labels)]
     elif rows_scope(covered) == "up":
         rows = [TreeRow(o) for o in store.list_all()
-                if _keep(o, status=status, namespace=namespace, query=query)]
+                if _keep(o, status=status, namespace=namespace, query=query,
+                         labels=labels)]
     else:
         rows = []
         for at in _grouped(covered, axis, store).values():
@@ -193,6 +213,8 @@ def list_rows(covered: Covered, axis: str, *, status: str | None = None,
                     continue
                 if query is not None and not text_matches(row.obj.name, body_of(row.obj),
                                                           query):
+                    continue
+                if not _row_labelled(row, labels):
                     continue
                 rows.append(row)
     if covered.only is None and rows_scope(covered) in ("down", "all"):
@@ -265,8 +287,25 @@ def _grouped(covered: Covered, axis: str, store) -> dict[str, list[TreeRow]]:
         rows = scope_rows(x, order=covered.ids, v=v, chain=chain, views=views,
                           own=[ScopeObject(o.full_id, o.overrides) for o in own])
         out[x] = [TreeRow(by_id[row.shown], row.statuses, row.overridden_by[row.shown],
-                          row, frozenset(set(by_id) & row.group)) for row in rows]
+                          row, frozenset(set(by_id) & row.group),
+                          None if capabilities else
+                          _labels_by_project(by_id, row.group, covered.ids))
+                  for row in rows]
     return out
+
+
+def _labels_by_project(by_id: dict, group, order: list[str]) -> list[dict] | None:
+    """TCW-179 spec D5.3: one entry per scope object of the row, each as its
+    own project sees it, in the covered projects' order; None when the row
+    holds fewer than two, whose labels say it all."""
+    members = [by_id[f] for f in by_id if f in group]
+    if len(members) < 2:
+        return None
+    rank = {pid: i for i, pid in enumerate(order)}
+    members.sort(key=lambda t: (rank.get(t.full_id.project, len(rank)),
+                                t.full_id.project))
+    return [{"project": t.full_id.project, "full-id": str(t.full_id),
+             "labels": dict(t.labels)} for t in members]
 
 
 def _sets_status(store, own: dict[str, Any]) -> dict[str, bool]:
@@ -303,7 +342,7 @@ def show_row(covered: Covered, axis: str, text: str, *,
                 if obj.full_id in row.scope_ids:
                     return TreeRow(obj, row.statuses,
                                    row.group.overridden_by[obj.full_id], row.group,
-                                   row.scope_ids)
+                                   row.scope_ids, row.labels_by_project)
         return TreeRow(obj)
     x = found.id_path
     if rows_scope(covered) == "own":
@@ -394,6 +433,8 @@ def scope_keys(row: TreeRow) -> dict:
         out["statuses"] = row.statuses
     if row.overridden_by is not None:
         out["overridden-by"] = [str(f) for f in row.overridden_by]
+    if row.labels_by_project is not None:
+        out["labels-by-project"] = row.labels_by_project
     return out
 
 

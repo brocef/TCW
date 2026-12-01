@@ -253,8 +253,9 @@ keys:
 
 A taxonomy or capability record then carries `parent` (the full identifier of
 the record it sits under, or `null`) and `overrides` (the full identifier of
-the inherited object it replaces, or `null`). Four keys appear only where they
-apply:
+the inherited object it replaces, or `null`). A taxonomy record also carries
+`labels`, the entry's labels, `{}` when it has none. Five keys appear only
+where they apply:
 
 - **`projects`**, at the top level, when `--scope` is not `own`: every covered
   project in order, with its `relation` to this one (`current`, `ancestor`,
@@ -265,6 +266,9 @@ apply:
   status, and the `full-id` of the object the status comes from;
 - **`overridden-by`**, on an object that covered projects below replace with
   their own: the full identifiers of those objects;
+- **`labels-by-project`**, on a taxonomy record under `--scope down` or `all`
+  whose row holds more than one project's entry: one entry per project, with
+  its `project`, `full-id` and `labels` as that project sees them;
 - **`partial`**, set to `true` in place of `overrides`, on a record of this
   project read from its own declaration alone because what it inherits could
   not be read, so whether it overrides anything is not known.

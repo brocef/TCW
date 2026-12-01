@@ -138,6 +138,20 @@ a `removed` one gone.
   in any other project TCW can find. `tcw validate` resolves those links and
   the `tcw serve` viewer makes them clickable.
 
+## Labels
+
+A term can carry labels: key and value pairs, such as `audience: public`, that
+TCW stores and filters on but gives no meaning. Use them for a distinction the
+project already makes and readers need to filter on, such as product terms
+versus internal technical ones; follow the keys and values the project already
+uses (`tcw taxonomy list --json` shows them) rather than inventing new ones,
+and do not put in a label what belongs in the description. `add --label K=V`
+labels a new term; `set <path> --label K=V` changes one, `K=` clears it. On an
+inherited term, `set` writes this project's override holding only labels, and
+inherited labels combine key by key, so a cleared key is written as `null`.
+`list` and `search` take `--label K=V`, `K!=V` or `K`; the filter leaves links
+alone, so a kept term may still name one it dropped.
+
 ## Inheritance
 
 A project inherits the taxonomy of every parent whose `inherit` includes
@@ -204,6 +218,8 @@ To seed a new taxonomy from an existing codebase, use the `setup` skill.
 | nest under a parent             | `tcw taxonomy add "<Name>" --parent <path> [--flat]` — records `parent:`; the folder goes inside the parent's unless `--flat`                                                                                                                                                                                                                                                                                |
 | rename or move a term           | `tcw taxonomy rename <path> <name>` · `tcw taxonomy move <path> --into <id-path>` (or `--top`) — the project's own terms only; prints each changed identifier                                                                                                                                                                                  |
 | link related terms              | edit `relatesTo` in the term's `tcw-taxonomy.yaml` (full identifiers), then `tcw validate`                                                                                                                                                                                                                                                     |
+| label an entry                  | `tcw taxonomy add "<Name>" --label K=V` · `tcw taxonomy set <path> --label K=V` (`K=` clears; on an inherited entry writes this project's override, labels only) |
+| filter by label                 | `tcw taxonomy list --label K=V` · `--label K!=V` · `--label K` (any value); same key twice = either value, different keys = all; also on `search` |
 | browse / read / find            | `tcw taxonomy list` · `tcw taxonomy show <path>` · `tcw taxonomy search <q>`                                                                                                                                                                                                                                                                   |
 | include inherited terms         | `tcw taxonomy list --scope up` · `tcw taxonomy search <q> --scope up` · `tcw taxonomy show <path> --scope up`                                                                                                                                                                                                                                  |
 | locate the filesystem store     | `tcw taxonomy path` — prints only the absolute, resolved store folder                                                                                                                                                                                                                                                                          |

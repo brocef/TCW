@@ -1,0 +1,7 @@
+tcw-version: 4.1.2
+name: Label a term
+Status: Supported
+Subject:
+- tcw.taxonomy/label
+- tcw.taxonomy/term
+Feature: tcw.taxonomy/taxonomy-feature-registry

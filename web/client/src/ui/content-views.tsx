@@ -1,8 +1,9 @@
-import { useCallback, useContext } from "react"
+import { useCallback, useContext, useEffect, useMemo } from "react"
 import {
     Badge,
     Button,
     Callout,
+    Card,
     Checkbox,
     Flex,
     Heading,
@@ -27,6 +28,8 @@ import type {
     TScopeStatus,
 } from "../model/types"
 import { parseFullId, routeKey } from "../model/identifier"
+import { labelRowProblems, labelsToRows, type TLabelRow } from "../model/labels"
+import { RefusalContext } from "./refusals"
 import { ReferenceInput } from "./reference-input"
 import { ProjectIdContext } from "./project-context"
 import { LABELS, idPathOf, inherited, pathFor } from "./route-utils"
@@ -262,6 +265,30 @@ export function DetailView({
                         <Field
                             name="Vocabulary"
                             value={term.vocabulary?.join(", ") || "-"}
+                        />
+                    )}
+                    {Object.keys(term.labels ?? {}).length > 0 && (
+                        <LinesField
+                            name="Labels"
+                            lines={labelsToRows(term.labels).map(
+                                (row) => `${row.key}: ${row.value}`
+                            )}
+                        />
+                    )}
+                    {Boolean(term["labels-by-project"]?.length) && (
+                        <LinesField
+                            name="Labels by project"
+                            lines={(term["labels-by-project"] ?? []).map(
+                                (entry) =>
+                                    `${entry.project}: ${
+                                        labelsToRows(entry.labels)
+                                            .map(
+                                                (row) =>
+                                                    `${row.key}: ${row.value}`
+                                            )
+                                            .join(", ") || "(none)"
+                                    }`
+                            )}
                         />
                     )}
                 </Fields>
@@ -545,6 +572,98 @@ function optionsFor(
     })
 }
 
+/** A field shown as one line per entry, such as a term's labels. */
+function LinesField({ name, lines }: { name: string; lines: string[] }) {
+    return (
+        <Card className="field" size="1">
+            <Text as="div" color="gray" size="1">
+                {name}
+            </Text>
+            {lines.map((line) => (
+                <Text as="div" size="2" key={line}>
+                    {line}
+                </Text>
+            ))}
+        </Card>
+    )
+}
+
+/** A term's labels: one row per label, with key and value boxes and a
+ * remove button, and "Add label". A bad row is reported to the form
+ * around it, which refuses to save while it stands (spec D9.2). */
+export function LabelsInput({
+    rows,
+    onChange,
+}: {
+    rows: TLabelRow[]
+    onChange: (rows: TLabelRow[]) => void
+}) {
+    const report = useContext(RefusalContext)
+    const problems = useMemo(() => labelRowProblems(rows), [rows])
+    const refusal = problems
+        .map((problem, index) =>
+            problem ? `Label row ${index + 1}: ${problem}` : null
+        )
+        .filter(Boolean)
+        .join("; ")
+    useEffect(() => {
+        report?.("labels", refusal)
+    }, [report, refusal])
+    useEffect(() => () => report?.("labels", ""), [report])
+    const change = (index: number, part: keyof TLabelRow, text: string) =>
+        onChange(
+            rows.map((row, at) =>
+                at === index ? { ...row, [part]: text } : row
+            )
+        )
+    return (
+        <div className="field-group" role="group" aria-label="Labels">
+            <Text color="gray" size="1" weight="bold">
+                Labels
+            </Text>
+            {rows.map((row, index) => (
+                <div key={index}>
+                    <Flex gap="2" align="end">
+                        <TextInput
+                            label={`Label ${index + 1} key`}
+                            value={row.key}
+                            onChange={(text) => change(index, "key", text)}
+                        />
+                        <TextInput
+                            label={`Label ${index + 1} value`}
+                            value={row.value}
+                            onChange={(text) => change(index, "value", text)}
+                        />
+                        <Button
+                            size="1"
+                            variant="soft"
+                            color="gray"
+                            aria-label={`Remove label ${index + 1}`}
+                            onClick={() =>
+                                onChange(rows.filter((_, at) => at !== index))
+                            }
+                        >
+                            Remove
+                        </Button>
+                    </Flex>
+                    {problems[index] && (
+                        <Text as="div" color="red" size="1" role="alert">
+                            {`Label row ${index + 1}: ${problems[index]}`}
+                        </Text>
+                    )}
+                </div>
+            ))}
+            <Button
+                size="1"
+                variant="soft"
+                onClick={() => onChange([...rows, { key: "", value: "" }])}
+            >
+                Add label
+            </Button>
+        </div>
+    )
+}
+
 function TaxonomyFields({
     draft,
     setDraft,
@@ -626,6 +745,10 @@ function TaxonomyFields({
                     onChange={(value) => setDraft("vocabulary", value)}
                 />
             )}
+            <LabelsInput
+                rows={(draft.labels as TLabelRow[] | undefined) ?? []}
+                onChange={(value) => setDraft("labels", value)}
+            />
         </>
     )
 }

@@ -14,6 +14,7 @@ import argparse
 from tcw import exit as codes
 from tcw.cli_help import command, group
 from tcw.errors import BackendError, InheritedUnavailable, UsageError
+from tcw.labels import parse_changes, parse_filter
 from tcw.locate import find_tree_writable
 from tcw.output import changed, own_only, print_json, say
 from tcw.scope import scope_options
@@ -43,11 +44,15 @@ def _covered(args: argparse.Namespace):
 
 def _list(args: argparse.Namespace) -> int:
     refuse_local(args)
-    return print_rows(_covered(args), NAME, args.json)
+    # Parsed before any store is read, so a malformed filter is a usage
+    # error alone (TCW-179 spec D6.7).
+    labels = parse_filter(args.label or [])
+    return print_rows(_covered(args), NAME, args.json, labels=labels)
 
 
 def _search(args: argparse.Namespace) -> int:
-    return print_rows(_covered(args), NAME, args.json, query=args.query)
+    labels = parse_filter(args.label or [])
+    return print_rows(_covered(args), NAME, args.json, query=args.query, labels=labels)
 
 
 def _show(args: argparse.Namespace) -> int:
@@ -71,6 +76,14 @@ def _show(args: argparse.Namespace) -> int:
              *overridden,
              *(["partial: inherited content could not be read"] if term.partial else []),
              f"name: {term.name}", f"kind: {term.kind}"]
+    if term.labels:
+        lines += ["labels:", *(f"  {k}: {v}" for k, v in term.labels.items())]
+    if row.labels_by_project:
+        # Each project's labels on its own line (TCW-179 spec D5.3).
+        lines += ["labels by project:", *(
+            f"  {e['project']}: "
+            + (", ".join(f"{k}: {v}" for k, v in e["labels"].items()) or "(none)")
+            for e in row.labels_by_project)]
     for key in ("vocabulary", "relatesTo", "attachments"):
         if detail[key]:
             lines.append(f"{key}: {', '.join(detail[key])}")
@@ -91,11 +104,13 @@ def _add(args: argparse.Namespace) -> int:
     if args.flat and not args.parent:
         raise UsageError("--flat keeps a child's folder out of its parent's; "
                          "give the parent with --parent")
+    labels = parse_changes(args.label or [], allow_clear=False)
     st = _store()
     try:
         term = st.add(args.name, slug=args.slug, parent=args.parent,
                       description=read_piped_stdin(), kind=args.kind,
-                      vocabulary=args.vocab, flat=args.flat, report=say)
+                      vocabulary=args.vocab, flat=args.flat, report=say,
+                      labels=labels or None)
     except NotASlug as error:
         raise UsageError(f"--slug {error}") from None
     changed(st.changed)
@@ -104,6 +119,21 @@ def _add(args: argparse.Namespace) -> int:
         # holding only what differs (TCW-112 Design 4.1).
         say(f"{term.full_id} overrides {term.overrides}")
     print(term.full_id)
+    return codes.OK
+
+
+def _set(args: argparse.Namespace) -> int:
+    """Change a term's labels (TCW-179 spec D4.2): the project's own
+    declaration at the path, written as an override when the term is
+    inherited; prints nothing."""
+    if not args.label:
+        raise UsageError("give at least one --label K=V, or K= to clear K")
+    changes = parse_changes(args.label, allow_clear=True)
+    st = _store()
+    target, wrote = st.set_labels(args.path, changes)
+    changed(st.changed)
+    if not wrote:
+        say(f"{target}: no label changed")
     return codes.OK
 
 
@@ -125,6 +155,13 @@ def _rm(args: argparse.Namespace) -> int:
     return codes.OK
 
 
+def _label_filter(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--label", action="append", metavar="K=V",
+                        help="keep only entries labelled K=V; also K!=V, or K for "
+                             "any value; the same key twice matches either value, "
+                             "different keys must all match")
+
+
 def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = group(sub, NAME, help="vocabulary and feature entries")
     g = p.add_subparsers(dest="cmd", required=True)
@@ -135,6 +172,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                            "taxonomy list --scope down"])
     pl.add_argument("--local", action="store_true", help=argparse.SUPPRESS)
     scope_options(pl)
+    _label_filter(pl)
     pl.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                          'scope is not own')
@@ -161,7 +199,20 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                          "at a path this project inherits, the inherited entry's)")
     pa.add_argument("--vocab", action="append", metavar="REF",
                     help="vocabulary ref a feature involves; repeat for more")
+    pa.add_argument("--label", action="append", metavar="K=V",
+                    help="a label to write on the entry; repeat for more")
     pa.set_defaults(func=_add)
+
+    pset = command(g, "set", help="change an entry's labels; at an inherited "
+                                  "entry, writes this project's override",
+                   prints="nothing",
+                   writes="the entry's state file, named on stderr",
+                   examples=["taxonomy set invoice --label audience=public",
+                             "taxonomy set invoice --label tier="])
+    pset.add_argument("path", help="the entry: its full identifier or its path here")
+    pset.add_argument("--label", action="append", metavar="K=V",
+                      help="set K to V, or with K= clear K; repeat for more")
+    pset.set_defaults(func=_set)
 
     ps = command(g, "show", help="read an entry", prints="the record, or --json",
                  writes="nothing", examples=["taxonomy show invoice",
@@ -197,6 +248,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                             "taxonomy search refund --scope down"])
     pse.add_argument("query", help="text matched case-insensitively in names + descriptions")
     scope_options(pse)
+    _label_filter(pse)
     pse.add_argument("--json", action="store_true",
                      help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                           'scope is not own')
