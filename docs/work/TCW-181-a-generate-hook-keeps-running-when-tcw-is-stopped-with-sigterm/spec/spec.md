@@ -5,6 +5,32 @@ the requester's place is marked **Decision**, with its reason and the option
 not taken, so it can be reversed. Code references are to `main` at
 `e47ec0e0` (2026-12-01).
 
+**Revised before implementation**, after two advisors (Codex and a second
+agent) read this spec. Three changes, each marked *(revised)* below:
+
+1. **A defect both advisors found on their own.** The existing
+   `except BaseException` that kills the hook's process group covers only
+   the wait loop (`tcw/work/generate.py:148-175`). The joins of the reader
+   threads and the final `proc.wait` after it (`:177-184`) are outside it.
+   A signal that arrives there, for example while the hook's shell has
+   exited but a child it started still holds the output pipe open, raises
+   past the kill, and the hook's children survive. The first version of
+   this spec said the handler covers the joins, but covering them with the
+   handler alone is not enough: the kill has to cover them too. The same
+   gap exists for Ctrl-C today (TCW-139's code), and the same fix closes
+   it. Design 1 and acceptance criterion 9 are new or changed for it.
+2. **A wrong reason in Design 2.** It said a shell loop stops after a child
+   killed by SIGTERM. That is true of SIGINT only: bash carries on after a
+   child dies of SIGTERM (the second advisor tested it). The reasons to end
+   by the signal are rewritten.
+3. **A wrong claim about the start-up gap.** The first version said a
+   SIGTERM in the moment between the hook starting and the handler being
+   installed leaves the hook "running until its timeout". But the timeout is
+   enforced by `tcw` itself; once `tcw` is dead nothing enforces it, so the
+   hook runs for as long as it likes. The gap is now closed (Design 1,
+   "Before the hook starts"; acceptance criterion 10), as the second advisor
+   suggested, rather than left as a Non-goal.
+
 ## Capability changes
 
 None. `capabilities.yaml` declares empty lists.
@@ -92,10 +118,16 @@ What should happen: the hook, and anything it started, is gone shortly after
 2. `tcw` then ends exactly as it does today on SIGTERM: killed by SIGTERM, so
    a shell shows status 143 and a Python parent sees return code `-15`, and
    nothing is printed.
-3. Nothing else changes: Ctrl-C behaves as TCW-139 made it; `tcw serve`'s
+3. Nothing else changes: Ctrl-C behaves as TCW-139 made it (except that a
+   Ctrl-C while the reader threads are joined now kills the hook's group
+   too, *(revised)*, Design 1); `tcw serve`'s
    SIGTERM (`stopped`, exit 0) is untouched; a program that calls
    `run_generate` or `tcw.cli.main` inside its own process keeps its own
    SIGTERM handling, including a SIGTERM it has chosen to ignore.
+4. *(revised)* Goal 1 holds also for a SIGTERM that arrives while the hook
+   is being started, and for a SIGTERM or Ctrl-C that arrives after the
+   hook's shell has exited while a process it started still holds its
+   output pipe open.
 
 ## Non-goals
 
@@ -107,11 +139,6 @@ What should happen: the hook, and anything it started, is gone shortly after
   `tcw` itself; a SIGTERM sent to the group already reaches them.
 - SIGHUP, SIGQUIT and other signals. SIGKILL cannot be caught by any
   program.
-- The few milliseconds between the hook starting and the handler being
-  installed (Design 1): a SIGTERM there still ends `tcw` at once and leaves
-  the hook running until its timeout. Closing it would need the signal to be
-  blocked while the hook starts, and a blocked signal is inherited by the
-  hook, which would then ignore SIGTERM itself.
 - Saying anything on standard error. See Design 3.
 - Windows: process groups, `os.killpg` and SIGTERM here are the POSIX ones,
   which `run_generate` already relies on.
@@ -120,20 +147,44 @@ What should happen: the hook, and anything it started, is gone shortly after
 
 ### 1. A SIGTERM handler that lives only while the hook does
 
-In `run_generate`, immediately after `Popen` returns, a private helper
-installs a SIGTERM handler, and a `finally` puts the previous handler back.
-The handler covers everything from there until the hook has been collected:
-the wait loop and the joins of the reader threads after it
-(`tcw/work/generate.py:148-184`), because a hook whose shell has exited can
-still have children holding its output pipes open while the threads are
-joined.
+In `run_generate`, just before `Popen`, a private helper installs a SIGTERM
+handler, and a `finally` puts the previous handler back. The handler works in
+two phases *(revised)*:
+
+- **Before the hook starts** (while `Popen` runs), it only records that
+  SIGTERM arrived. It must not raise there: Python runs a signal handler
+  between two steps of Python code, and `Popen`'s Python code goes on after
+  the child has been created, so an exception raised inside `Popen` would
+  lose the only reference to a child that is already running, and nothing
+  could kill it. Installing a Python handler before `Popen` is safe for the
+  hook: a handler set by a program is reset to the default when the child
+  starts a new program (`exec`), unlike a *blocked* signal, which the child
+  would inherit and keep ignoring.
+- **Once `Popen` has returned**, the helper is *armed*: if SIGTERM was
+  recorded during `Popen`, it raises at once; from then on the handler
+  raises when SIGTERM arrives.
+
+The armed phase covers everything until the hook has been collected: the
+start of the reader threads, the wait loop, the joins of the reader threads
+and the final `proc.wait` (`tcw/work/generate.py:115-184`), because a hook
+whose shell has exited can still have children holding its output pipes open
+while the threads are joined.
 
 The handler raises a private `_Terminated(BaseException)`. It derives from
 `BaseException`, as `KeyboardInterrupt` does and as `tcw serve`'s own
 `_Terminated` does, so that no `except Exception` between the raise and
-`run_generate` swallows it. The existing `except BaseException` (`:166-175`)
-then does what it already does for Ctrl-C: kills the hook's group, waits up
-to a second to collect it, and re-raises.
+`run_generate` swallows it.
+
+**The kill must cover the same region *(revised)*.** Today the
+`except BaseException` that kills the hook's group, waits up to a second to
+collect it and re-raises (`:166-175`) wraps only the wait loop. The joins and
+the final collection (`:177-184`) are outside it, so a signal that arrives
+there, when the hook's shell has exited but a child it started still holds
+its output pipe open and the joins wait up to five seconds each, raises past
+the kill and leaves that child running. That gap exists for Ctrl-C today
+(TCW-139's code) as well as for the new handler. The `except BaseException`
+is widened to cover the whole armed region, from arming to the final
+collection, and so closes the gap for both signals.
 
 The handler is installed only when both hold:
 
@@ -183,14 +234,24 @@ already run by then), and sends SIGTERM to its own process
   `GenerateError("`<command>` was stopped because tcw received SIGTERM;
   nothing was used")`, the same "nothing was used" every other stopped hook
   reports, since its caller chose to carry on.
+- *(revised)* If SIGTERM arrived while `Popen` ran and `Popen` then failed
+  (there is no hook to kill), the previous handler is put back and SIGTERM
+  re-sent in the same way; if that returns, the usual `could not be
+  started` `GenerateError` is raised.
 
 **Decision: re-send SIGTERM with the previous handler, not exit with 143.**
-An exit with status 143 is a normal exit that a shell happens to show as
-143; a supervisor or a shell loop can tell it from a death by SIGTERM, which
-is what `tcw` does today. TCW-139 learned this for SIGINT (its spec's revised
-Q2: a shell loop treats a normal exit 130 differently from a death by
-SIGINT). Re-sending keeps today's outcome exactly, and lets an in-process
-caller's own handler decide.
+*(Reason revised.)* An exit with status 143 is a normal exit that a shell
+happens to show as 143, and the programs that start `tcw` can tell it from a
+death by SIGTERM, which is what `tcw` does today: a Python parent's
+`subprocess` reports return code `-15` for a death by SIGTERM and `143` for a
+normal exit with 143, and a supervisor reading the wait status sees "killed
+by signal 15" in one case and "exited 143" in the other; bash prints its
+`Terminated: 15` notice for a background job only in the first case.
+Acceptance criterion 1 requires `-15`. (The first version of this spec gave
+a shell loop as the reason, by analogy with TCW-139's revised Q2. That
+reason is wrong for SIGTERM: bash stops a loop when a child dies of SIGINT,
+not when it dies of SIGTERM.) Re-sending keeps today's outcome exactly, and
+lets an in-process caller's own handler decide.
 
 **Decision: do it in `run_generate`, not by passing an exception up to
 `main` and `run`.** TCW-139 sends the interrupt up to `main` because `main`
@@ -290,6 +351,28 @@ unchanged.
    `docs/changelogs/upcoming/<folder>.md` and
    `docs/release-notes/upcoming/<folder>.md` exist for this item.
 8. The suite passes when run as CI runs it (bare `pytest`).
+9. *(revised)* With the prompt binding `generate: sleep 60 & printf %s $! >
+   <aside>; mv <aside> <ready>; printf %s $$ > <aside2>; mv <aside2>
+   <shell>` (a shell that starts a child holding its output pipe and then
+   exits), `tcw work stage prompt spec <item>` run as in 1, and the signal
+   sent once both files exist and the shell's process is gone (collected by
+   `tcw`, so `tcw` is past its wait loop and joining its reader threads):
+   - SIGTERM, to `tcw` alone and to its group: return code `-15`, nothing
+     on standard output, no `Traceback`, and the `sleep` (the number in
+     `<ready>`) gone within 10 seconds;
+   - SIGINT to its group, as a terminal's Ctrl-C: return code `-2`, the one
+     line `tcw work stage prompt: interrupted`, and the `sleep` gone within
+     10 seconds. (Today the `sleep` survives.)
+10. *(revised)* In-process, with `subprocess.Popen` as `run_generate` sees
+    it replaced by a wrapper that sends SIGTERM to the test's own process,
+    and a test handler that records its call and returns: whether the
+    signal is sent before the real `Popen` or after it returns (inside the
+    wrapper, where Python runs the handler), `run_generate` raises
+    `GenerateError` whose message contains `SIGTERM`, the hook started by
+    the real `Popen` is gone, the test's handler was called once, and it is
+    the installed handler afterwards. When the wrapper sends SIGTERM and
+    then raises `OSError`, the test's handler is called once and
+    `run_generate` raises the `could not be started` `GenerateError`.
 
 ## Risks
 
@@ -304,6 +387,12 @@ unchanged.
   signal would end the whole pytest run. Each such test installs its own
   handler first and restores the original in a `finally`, so a failure is a
   failed test, not a dead run.
+- *(revised)* **A SIGTERM between `Popen` returning and arming.** None:
+  the handler is installed before `Popen` and records the signal; arming
+  raises for a recorded one. A SIGTERM after the final collection and
+  before the previous handler is restored also raises `_Terminated`; the
+  hook has already been collected then, and `tcw` ends by SIGTERM as
+  before.
 - **Restoring a handler that is not a Python function.** `signal.getsignal`
   returns `None` for a handler installed by C code, and `signal.signal`
   refuses `None`. When the previous handler is `None`, `run_generate` does

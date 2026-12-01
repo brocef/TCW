@@ -352,7 +352,9 @@ A **hook** is a `command` binding in a `pre` or `post` list.
 - **Each has limits:** a hook or script that runs longer than
   `work.hooks.timeout` (300 seconds by default) is stopped and fails, and a
   script that prints more than `work.hooks.output-cap` (64 KiB by default)
-  contributes nothing.
+  contributes nothing. A `generate:` script, and anything it started, is
+  also stopped when `tcw` is stopped by Ctrl-C or SIGTERM while waiting on
+  it.
 
 The full rules, with every variable and the stdin object, are in
 [`work.md`](../../skills/configure/references/work.md#how-hooks-run).

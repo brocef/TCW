@@ -4,6 +4,13 @@ Follows [the spec](../spec/spec.md); "AC n" is its acceptance criterion n.
 Written in an autonomous run; the decisions taken in the requester's place
 are in the spec, each marked **Decision**.
 
+**Revised before implementation**, with the spec (see the note at its top):
+step 1 gains the test for a signal that arrives while the reader threads are
+joined (spec AC 9), step 2 the tests for a SIGTERM while the hook is being
+started (AC 10), and step 3 installs the handler before `Popen` in two phases
+and widens the region the kill covers. Changed parts are marked
+*(revised)*.
+
 This item changes TCW's own code, so from step 1 on the lifecycle is worked
 by hand (this repository's `CLAUDE.md`: do not drive the lifecycle with the
 `tcw` CLI while TCW's own code is being changed). Move the ticket to
@@ -46,8 +53,22 @@ end of step 3 and of step 4.
   error; `_assert_gone(int(ready.read_text()))`. `_kill_leftover(ready)` in a
   `finally`. (AC 1)
 
-Run it: both cases fail at `_assert_gone` with "is still running" (the return
-code already matches today). If either fails for any other reason, fix the
+- *(revised)* New test, parametrized over (signal, group) in
+  `[(SIGTERM, False), (SIGTERM, True), (SIGINT, True)]`:
+  `test_a_signal_while_the_pipes_drain_kills_what_the_hook_started`. The
+  hook is `sleep 60 & printf %s $! > <aside>; mv <aside> <ready>; printf %s
+  $$ > <aside2>; mv <aside2> <shell>`: the shell starts a `sleep` that
+  inherits its output pipes, says so, and exits. `_signalled` gains an
+  optional `also_wait` callable it polls after `ready` exists; this test
+  passes one that is true once `<shell>` exists and the shell's process is
+  gone (`os.kill(pid, 0)` raises `ProcessLookupError`, meaning `tcw` has
+  collected it and left its wait loop). Assert: return code `-sig`;
+  standard output `""`; for SIGTERM no `Traceback`, for SIGINT
+  `_assert_one_line`; `_assert_gone(<sleep pid>)`. (AC 9)
+
+Run them: the first test's both cases fail at `_assert_gone` with "is still
+running" (the return code already matches today), and so do all three cases
+of the second; its SIGINT case is the Ctrl-C gap of TCW-139's code. If either fails for any other reason, fix the
 test before going on. The existing tests still pass.
 
 ## Step 2 — the in-process tests, red
@@ -96,6 +117,22 @@ the run):
   result text `hi`, no exception. Passes today; it guards the main-thread
   rule, mutation-checked in step 3. (AC 5)
 
+- *(revised)* `test_sigterm_while_the_hook_starts_is_not_lost`,
+  parametrized over `when` in `["before", "after"]`: monkeypatch
+  `tcw.work.generate.subprocess.Popen` with a wrapper that, for `before`,
+  sends SIGTERM to the test's process and then calls the real `Popen`, and
+  for `after` calls the real `Popen` and then sends SIGTERM (Python runs the
+  handler inside the wrapper, which is "inside `Popen`" as `run_generate`
+  sees it); the wrapper keeps the `Popen` it made. The test's handler only
+  appends. `pytest.raises(GenerateError, match="SIGTERM")`; one call; the
+  kept process is gone (`_assert_gone`); handler restored. Red today: the
+  test's handler swallows the signal and the hook (`exec sleep 60`) runs to
+  the 5-second timeout. With a handler that raises during `Popen`, the
+  `after` case fails because the exception loses the running hook. (AC 10)
+- *(revised)* `test_sigterm_then_a_failed_start`: the wrapper sends SIGTERM
+  and raises `OSError`; the test's handler appends; `GenerateError` with
+  `could not be started`; one call; handler restored. (AC 10)
+
 Import `_assert_gone` from `tests.test_interrupt` (step 1).
 
 ## Step 3 — the change, in `tcw/work/generate.py`
@@ -109,18 +146,21 @@ Import `_assert_gone` from `tests.test_interrupt` (step 1).
        wait swallows it."""
    ```
 
-   and a helper `_catch_sigterm() -> object | None` that returns the
-   previous handler when it installed one, `None` when it did not. It does
-   not install when the caller is not the main thread, or when
-   `signal.getsignal(signal.SIGTERM)` is `signal.SIG_IGN` or `None`. Its
-   handler raises `_Terminated` the first time and does nothing after
-   (a closure flag), per spec Design 1.
-2. In `run_generate`, right after the `Popen` `try`/`except`:
-   `previous = _catch_sigterm()`; wrap everything from the creation of the
-   reader threads to the end of the `returncode` block (`:115-184` today) in
-   `try: ... finally:` that restores `previous` with `signal.signal` when it
-   is not `None`. The existing `except BaseException` around the loop stays
-   as it is.
+   and *(revised)* a small private class `_SigtermCatch` with `install()`,
+   `arm()` and `restore()`. `install()` does nothing when the caller is not
+   the main thread, or when `signal.getsignal(signal.SIGTERM)` is
+   `signal.SIG_IGN` or `None`; otherwise it keeps the previous handler and
+   installs its own. Its handler, before `arm()`, only records the signal;
+   after `arm()` it raises `_Terminated` the first time and does nothing
+   after. `arm()` raises `_Terminated` if a signal was recorded.
+   `restore()` puts the previous handler back. Per spec Design 1.
+2. In `run_generate` *(revised)*: `catch = _SigtermCatch(); catch.install()`
+   before the `Popen` `try`/`except`, and everything from `Popen` to the end
+   of the `returncode` block inside `try: ... finally: catch.restore()`.
+   The `except BaseException` that kills the group is widened to cover
+   everything from `catch.arm()`, right after `Popen` returns, to the end
+   of the `returncode` block (the reader threads' start, the wait loop, the
+   joins and the final `proc.wait`), instead of the wait loop alone.
 3. Around that `try`/`finally`, `except _Terminated:` (reached only after
    the inner `except BaseException` killed the group and the `finally`
    restored the handler): `os.kill(os.getpid(), signal.SIGTERM)`, then
@@ -128,6 +168,9 @@ Import `_assert_gone` from `tests.test_interrupt` (step 1).
    SIGTERM; nothing was used")`. A comment says why: with the default
    handler the process ends inside `os.kill`, exactly as it would have
    without this handler; with a caller's own handler, that handler decides.
+   *(revised)* When `Popen` raised `OSError` and a SIGTERM was recorded,
+   the same re-send happens after the restore, and then the `could not be
+   started` error is raised.
 4. Update the comment on the existing `except BaseException` to say "an
    interrupt (Ctrl-C) or SIGTERM", and the module docstring's list of what
    goes wrong with one line on it.
@@ -145,6 +188,10 @@ Done when: steps 1 and 2's tests pass, and the whole suite passes.
   fails with `ValueError`.
 - Remove the `finally` restore: the chaining test fails on
   `signal.getsignal`.
+- *(revised)* Narrow the kill back to the wait loop alone: the SIGTERM
+  cases of step 1's pipe-draining test fail at `_assert_gone`.
+- *(revised)* Make the handler raise before `arm()`: the `after` case of
+  `test_sigterm_while_the_hook_starts_is_not_lost` fails.
 
 ## Step 4 — Documentation Sync
 
@@ -198,9 +245,9 @@ after the code change, as review would).
   120`, `tcw work stage prompt spec <item> & sleep 2; kill $!; wait $!; echo
   $?` prints 143, and `pgrep -f 'sleep 120'` finds nothing. The tests cannot
   check what an interactive shell reports.
-- What cannot be verified: a SIGTERM in the milliseconds between `Popen`
-  returning and the handler being installed (a spec Non-goal); no test is
-  written for it, because one that hit the window would rely on timing.
+- *(revised)* The start-up window is no longer a Non-goal. A real-process
+  test that hit it would rely on timing, so it is tested in-process instead
+  (step 2), with the signal sent from inside a wrapped `Popen`.
 
 ## Traceability
 
@@ -214,3 +261,5 @@ after the code change, as review would).
 | 6  | 1 (existing tests kept), 3 |
 | 7  | 4 |
 | 8  | every step |
+| 9  | 1, 3 |
+| 10 | 2, 3 |
