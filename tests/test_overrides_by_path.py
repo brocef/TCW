@@ -526,14 +526,15 @@ def test_ac10_reversing_the_parents_reverses_the_choice(tcw, tmp_path):
 
 def test_ac11_validate_warns_once_that_nothing_from_cc_is_used(tcw, tmp_path):
     """AC 11, last sentence: `tcw validate` in `ee` warns once, naming `'cc'
-    and 'dd'`, `uses the one from 'dd'` and `nothing from 'cc''s`."""
+    and 'dd'`, `uses the one from 'dd'` and `nothing from 'cc';`."""
     *_, ee = _ac11_family(tmp_path)
     ran = tcw(["validate"], ee)
     about_x = [w for w in warnings(ran) if "capabilities X" in w]
     assert len(about_x) == 1, ran.out
     assert "'cc' and 'dd'" in about_x[0]
     assert "uses the one from 'dd'" in about_x[0]
-    assert "nothing from 'cc''s" in about_x[0]
+    assert "nothing from 'cc';" in about_x[0]
+    assert "''s" not in about_x[0]
 
 
 def test_ac12_an_override_is_never_a_warning(tcw, tmp_path):

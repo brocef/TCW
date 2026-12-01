@@ -151,8 +151,8 @@ def plan_overrides(store, convert: list[str], kept: set[str], mapping: dict, fam
             continue
         pid, target = matches[0]
         if target in sources[pid].gone:
-            refuse(f"'{pid}''s .tcw/tcw-migration.yaml gives {target}, which '{pid}' "
-                   f"no longer has")
+            refuse(f"the .tcw/tcw-migration.yaml of project '{pid}' gives {target}, "
+                   f"which '{pid}' no longer has")
             continue
         if target in by_target:
             refuse(f"overrides the same capability as {store.rel}/{by_target[target]}")
@@ -236,7 +236,8 @@ def reports_of(store, override: Override, data: dict, middle: bool) -> list[Repo
     out = []
     if not _documents(data) and _documents(original_meta(override)):
         out.append(Report("D3", where, f"lists no prependedDocs or appendedDocs while "
-                                       f"'{override.source}''s {override.target} does, "
+                                       f"the original, {override.target} of project "
+                                       f"'{override.source}', does, "
                                        f"so its body now includes the original's "
                                        f"documents"))
     if middle:

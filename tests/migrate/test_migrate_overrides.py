@@ -130,7 +130,7 @@ def test_d3_and_d4(tcw, tmp_path):
                APP.replace("  upstream:", "  children:\n    kid: ../kid\n  upstream:"))
     done = migrate(tcw, root)
     where = f"  D3 {C}/auth/login/tcw-capability.yaml: lists no prependedDocs or " \
-            f"appendedDocs while 'core''s auth/login does"
+            f"appendedDocs while the original, auth/login of project 'core', does"
     assert any(line.startswith(where) for line in said(done)), done.err
     assert f"  D4 {C}/auth/login/tcw-capability.yaml: overrides a capability this project " \
            f"passes on; TCW 3 did not apply it in the projects below, and TCW 4 does" \
@@ -175,8 +175,9 @@ def test_a_record_naming_a_path_the_source_no_longer_has_is_b9(tcw, tmp_path):
     root = app(tmp_path, {f"{C}/ov/login/meta.yaml": OV.format(pointer="cap-aaa111")})
     done = migrate(tcw, root, 3)
     line = next(l for l in said(done) if l.startswith("  B9 "))
-    assert "'core''s .tcw/tcw-migration.yaml gives auth/gone, which 'core' no longer " \
-           "has" in line
+    assert "the .tcw/tcw-migration.yaml of project 'core' gives auth/gone, which 'core' no " \
+           "longer has" in line
+    assert "''s" not in line
     assert "move the folder to the original's path and delete the overrides key by " \
            "hand" in done.err
 

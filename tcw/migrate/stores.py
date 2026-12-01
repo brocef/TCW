@@ -216,15 +216,16 @@ def related_store_blockers(stores: list[Store], family) -> list[Blocker]:
                 mine = store.folder.resolve()
                 if mine == theirs:
                     out.append(Blocker("B7", store.rel, f"the {store.namespace} store is "
-                                                        f"'{pid}''s {namespace} store",
+                                                        f"the {namespace} store of project "
+                                                        f"'{pid}'",
                                        fix))
                 elif theirs in mine.parents:
                     out.append(Blocker("B7", store.rel, f"the {store.namespace} store is "
-                                                        f"inside '{pid}''s {namespace} "
-                                                        f"store {theirs}", fix))
+                                                        f"inside the {namespace} store of "
+                                                        f"project '{pid}' ({theirs})", fix))
                 elif mine in theirs.parents:
-                    out.append(Blocker("B7", store.rel, f"'{pid}''s {namespace} store "
-                                                        f"{theirs} is inside the "
+                    out.append(Blocker("B7", store.rel, f"the {namespace} store of project "
+                                                        f"'{pid}' ({theirs}) is inside the "
                                                         f"{store.namespace} store", fix))
     return out
 

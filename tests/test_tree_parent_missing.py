@@ -23,7 +23,7 @@ from tests.test_tree_inheritance import (capability, core_with_unprovisioned_tax
                                          tcw, term)  # noqa: F401  (fixtures)
 
 NOT_HERE = "'app' inherits its taxonomy from project 'core', which is not on this machine"
-SHOWING_ONLY = "showing only 'app''s own declarations"
+SHOWING_ONLY = "showing only the declarations of project 'app' itself"
 
 
 def tree_hash(root: Path) -> str:
@@ -68,7 +68,7 @@ def test_ac16_list_local_prints_the_projects_own_objects(app, tcw):
 def test_ac16_show_of_an_own_term_works_with_a_warning(app, tcw, given):
     """AC 16, second bullet: `tcw taxonomy show money` and `tcw taxonomy show
     app.taxonomy/money` exit 0 with a standard error line containing
-    `showing only 'app''s own declarations`."""
+    `showing only the declarations of project 'app' itself`."""
     ran = tcw(app, "taxonomy", "show", given)
     assert ran.code == 0, ran
     assert [line for line in ran.err.splitlines() if SHOWING_ONLY in line], ran
