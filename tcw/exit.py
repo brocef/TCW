@@ -15,3 +15,7 @@ NOT_FOUND = 4
 UNREACHABLE = 5  # a backend or another project could not be reached
 MOVED_WITH_PROBLEM = 6  # the item moved, but something after the move failed
 INHERITED_UNAVAILABLE = 7  # something this project inherits is not available here
+# Stopped by an interrupt (Ctrl-C): 128 plus the number of SIGINT, 2, as shells
+# report it. `tcw.cli.main` returns it; the `tcw` command itself then ends by
+# SIGINT, which a shell also shows as 130 (TCW-139).
+INTERRUPTED = 130

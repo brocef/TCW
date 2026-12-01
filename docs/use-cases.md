@@ -693,6 +693,9 @@ partway.
 - Re-running `tcw work advance` after "the move may have happened" can move
   the item a second stage, because the target is worked out afresh. No item
   yet.
+- A command stopped by Ctrl-C says only `<command>: interrupted`, not how far
+  a multi-step operation had got (TCW-139 left this out of scope). No item
+  yet.
 
 ### S-9 Upgrades: an old tcw, a new tcw, mixed versions
 

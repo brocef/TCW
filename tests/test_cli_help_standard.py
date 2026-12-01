@@ -163,6 +163,7 @@ def test_top_level_help_carries_the_exit_codes_and_the_stream_rule(capsys):
     text = capsys.readouterr().out
     for code in range(8):
         assert re.search(rf"^\s+{code}\s", text, re.MULTILINE), code
+    assert re.search(r"^\s+130\s+interrupted", text, re.MULTILINE)   # TCW-139
     assert "stdout" in text and "stderr" in text
 
 

@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -130,6 +131,42 @@ def test_stdout_is_the_url_alone_and_sigterm_exits_0(project, tmp_path):
     assert "Serving TCW at" not in line + out + err   # the 2.x line it replaces
 
 
+def test_ctrl_c_ends_by_sigint_with_one_line(project, tmp_path):
+    """Ctrl-C on `tcw serve` is an interrupt like any other command's: one
+    line, no traceback, and the process ends by SIGINT (TCW-139 AC 2)."""
+    process = _launch(project, tmp_path, "--port", "0")
+    try:
+        assert URL_LINE.match(_first_line(process).rstrip("\n"))
+        process.send_signal(signal.SIGINT)
+        out, err = process.communicate(timeout=60)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate()
+    assert process.returncode == -signal.SIGINT, (process.returncode, err)
+    assert out == ""                       # nothing after the URL line
+    assert err == "tcw serve: interrupted\n"
+    assert "stopped" not in err            # what Ctrl-C used to print
+
+
+def test_an_interrupt_leaves_serve_and_closes_the_port(project, monkeypatch, capsys):
+    """In-process: `serve` lets Ctrl-C out, to `tcw.cli.main`, after closing
+    its socket on the way (TCW-139 AC 2)."""
+    from tcw.serve import server
+    seen = {}
+
+    def forever(self, *args, **kwargs):
+        seen["port"] = self.server_port
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(server.TcwServer, "serve_forever", forever)
+    with pytest.raises(KeyboardInterrupt):
+        server.serve(project, port=0, open_browser=False)
+    assert capsys.readouterr().err == ""
+    with pytest.raises(ConnectionRefusedError):
+        socket.create_connection(("127.0.0.1", seen["port"]), timeout=2).close()
+
+
 def test_no_child_process_after_start(project, tmp_path):
     process = _launch(project, tmp_path, "--port", "0")
     try:
@@ -194,7 +231,7 @@ def test_the_url_is_flushed_before_serving(project, monkeypatch, capsys):
 
     def forever(self, *args, **kwargs):
         seen["out"] = capsys.readouterr().out
-        raise KeyboardInterrupt
+        raise server._Terminated()        # what SIGTERM raises
 
     monkeypatch.setattr(server.TcwServer, "serve_forever", forever)
     assert server.serve(project, port=0, open_browser=False) == 0
@@ -213,7 +250,8 @@ def test_the_browser_opens_unless_no_open(project, monkeypatch):
 
 
 def _raise():
-    raise KeyboardInterrupt
+    from tcw.serve import server
+    raise server._Terminated()            # what SIGTERM raises
 
 
 def test_only_loopback_can_be_bound(project):

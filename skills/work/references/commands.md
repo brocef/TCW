@@ -41,6 +41,7 @@ details through `--json`; everything said to a person goes to standard error.
 | 5    | unreachable: Jira, or a related project the command had to read is not on this machine                                                                                             |
 | 6    | the item moved, but something after the move failed                                                                                                                                |
 | 7    | something this project inherits is not available here: a project it inherits from is not on this machine, or that project's parent links could not be read                         |
+| 130  | interrupted by Ctrl-C (a shell shows 130; the process ends by SIGINT); whatever the command had done before it stays                                                               |
 
 On exit 3 from `advance`, read standard error: it names the gate and why. Do
 not reach for `--force` to get past a gate you have not understood; it needs a

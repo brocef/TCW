@@ -12,7 +12,10 @@ tcw serve --port 9000        # choose a different loopback port
 It is one Python process. The browser client is built ahead of time and
 shipped inside the installed package, so nothing else needs to be installed
 to run it and it works offline. The URL is the only thing printed on standard
-output, as soon as the server is listening; Ctrl-C stops it.
+output, as soon as the server is listening. Ctrl-C stops it with
+`tcw serve: interrupted` on standard error, ending as any interrupted command
+does (a shell shows exit status 130); SIGTERM, which `kill <pid>` and process
+managers send, stops it with `stopped` and exit code 0.
 
 ## The project served, and the others it can show
 

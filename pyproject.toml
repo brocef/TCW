@@ -12,7 +12,7 @@ license = { file = "LICENSE" }
 dependencies = ["PyYAML>=6"]
 
 [project.scripts]
-tcw = "tcw.cli:main"
+tcw = "tcw.cli:run"
 
 [project.optional-dependencies]
 # jsonschema validates the work item projection against its declared schema.
