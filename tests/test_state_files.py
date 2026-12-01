@@ -74,7 +74,10 @@ def test_edits_keep_the_version_line(tcw, demo, monkeypatch):
     for path in (cap / CAPABILITY_STATE, work / ITEM_STATE):
         path.write_text(path.read_text().replace(f"tcw-version: {__version__}",
                                                  "tcw-version: 4.0.0"))
-    monkeypatch.setattr("tcw.project_files.__version__", "4.1.0")
+    # A newer TCW than the one that wrote the project: one minor version
+    # ahead of this one, so it never falls behind the project's config.
+    major, minor = __version__.split(".")[:2]
+    monkeypatch.setattr("tcw.project_files.__version__", f"{major}.{int(minor) + 1}.0")
     assert tcw(["capabilities", "set", "cli/x", "--status", "Supported"], demo).code == 0
     assert tcw(["work", "edit", f"{TODAY}-x", "--priority", "high"], demo).code == 0
     assert first_line(cap / CAPABILITY_STATE) == "tcw-version: 4.0.0"

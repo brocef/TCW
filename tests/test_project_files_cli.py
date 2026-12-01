@@ -320,12 +320,16 @@ def test_ac7_a_file_at_the_running_version_is_read(tmp_path, which, value):
 
 @pytest.mark.parametrize("which", ["project", "local"])
 def test_ac7_a_lower_4x_minor_version_is_read(tmp_path, monkeypatch, capsys, which):
-    """No lower 4.x minor exists while TCW is 4.0, so the running version is
-    patched: TCW 4.3 reads a 4.1 file and refuses a 4.4 one."""
+    """The running version is patched two minors ahead of this TCW, so that
+    any file this TCW writes is older than it: the running TCW reads a file
+    one minor below it and refuses one a minor above it."""
+    from tcw import __version__
     from tcw.cli import main
-    monkeypatch.setattr("tcw.project_files.__version__", "4.3.0")
+    major, minor = (int(part) for part in __version__.split(".")[:2])
+    running = f"{major}.{minor + 2}.0"
+    monkeypatch.setattr("tcw.project_files.__version__", running)
     monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
-    for value, code in (("4.1.0", 0), ("4.4.0", 1)):
+    for value, code in ((f"{major}.{minor + 1}.0", 0), (f"{major}.{minor + 3}.0", 1)):
         case = tmp_path / value
         case.mkdir()
         root, _, env = _version_case(case, which, value)
@@ -335,7 +339,7 @@ def test_ac7_a_lower_4x_minor_version_is_read(tmp_path, monkeypatch, capsys, whi
         monkeypatch.chdir(root)
         assert main(["work", "list"]) == code, capsys.readouterr()
         err = capsys.readouterr().err
-        assert ("newer than this TCW (4.3.0)" in err) == (code == 1), err
+        assert (f"newer than this TCW ({running})" in err) == (code == 1), err
 
 
 # -- AC 8, 9: the version is file information ----------------------------------------
