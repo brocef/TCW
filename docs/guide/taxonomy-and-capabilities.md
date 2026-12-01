@@ -350,7 +350,7 @@ order (the order its sources are read in, which
 path (`tcw capabilities list --scope up`, for example) and in `tcw validate`:
 
 ```text
-warning: capabilities web/search: 'left' and 'right' each have an object at this path, and neither inherits it from the other; 'both' uses the one from 'right', which comes later in its load order, and nothing from 'left''s; to choose for yourself, give 'both' a complete object of its own at web/search (a name, a Status and a description), holding every field you want
+warning: capabilities web/search: 'left' and 'right' each have an object at this path, and neither inherits it from the other; 'both' uses the one from 'right', which comes later in its load order, and nothing from 'left'; to choose for yourself, give 'both' a complete object of its own at web/search (a name, a Status and a description), holding every field you want
 ```
 
 **A parent not on this machine.** Finding a parent's folder is about this

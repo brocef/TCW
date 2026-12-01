@@ -288,7 +288,7 @@ needs:
   the default scope, shows only the project's own entries, warns, and exits 0:
 
     ```text
-    warning: 'app' inherits its taxonomy from project 'workspace', which is not on this machine: …; showing only 'app''s own declarations
+    warning: 'app' inherits its taxonomy from project 'workspace', which is not on this machine: …; showing only the declarations of project 'app' itself
     ```
 
 - **A command that needs what the missing project passes down exits 7**: a

@@ -169,7 +169,42 @@ def test_a_store_that_is_a_related_project_s_store_is_b7(tcw, tmp_path):
                               "work:\n  path: ../docs/work\n")
     before = tree(ws)
     done = migrate(tcw, app, 3)
-    assert "  B7 ../docs/work: the work store is 'ws''s work store" in done.err
+    assert "  B7 ../docs/work: the work store is the work store of project 'ws'" in done.err
+    assert "''s" not in done.err
+    assert tree(ws) == before
+
+
+def _b7_beside_ws(tmp_path, work_path):
+    ws = project(tmp_path / "ws", "id: ws\nprojects:\n  children:\n    app: app\n",
+                 {"docs/work/w-1/item.yaml": ITEM}, git=True)
+    app = project(ws / "app", "id: app\nprojects:\n  parent:\n    ws: ..\n"
+                              f"work:\n  path: {work_path}\n")
+    return ws, app
+
+
+def test_a_store_inside_a_related_project_s_store_is_b7(tcw, tmp_path):
+    ws, app = _b7_beside_ws(tmp_path, "../docs/work/inner")
+    before = tree(ws)
+    done = migrate(tcw, app, 3)
+    lines = [line for line in done.err.splitlines() if line.startswith(
+        "  B7 ../docs/work/inner: the work store is inside the work store of "
+        "project 'ws' (")]
+    assert len(lines) == 1, done.err
+    assert lines[0].endswith("/ws/docs/work); give each store a folder of its own, "
+                             "then run 'tcw migrate' again"), lines[0]
+    assert "''s" not in done.err
+    assert tree(ws) == before
+
+
+def test_a_store_holding_a_related_project_s_store_is_b7(tcw, tmp_path):
+    ws, app = _b7_beside_ws(tmp_path, "../docs")
+    before = tree(ws)
+    done = migrate(tcw, app, 3)
+    lines = [line for line in done.err.splitlines() if line.startswith(
+        "  B7 ../docs: the work store of project 'ws' (")]
+    assert any("/ws/docs/work) is inside the work store; " in line for line in lines), \
+        done.err
+    assert "''s" not in done.err
     assert tree(ws) == before
 
 

@@ -205,7 +205,7 @@ def test_the_warning_for_a_capability():
     assert clash_warning("capabilities", "X", "cc", "dd", "ee") == (
         "capabilities X: 'cc' and 'dd' each have an object at this path, and neither "
         "inherits it from the other; 'ee' uses the one from 'dd', which comes later in "
-        "its load order, and nothing from 'cc''s; to choose for yourself, give 'ee' a "
+        "its load order, and nothing from 'cc'; to choose for yourself, give 'ee' a "
         "complete object of its own at X (a name, a Status and a description), "
         "holding every field you want")
 

@@ -113,6 +113,15 @@ def test_ac11_project_keeps_an_override_and_its_original_apart(family):
     assert desktop.lines == ["desktop.capabilities/abc", DEF]
 
 
+def test_the_refusal_of_another_project_s_object_names_both_projects():
+    """The refusal names the kept project alone, with no possessive after
+    its quoted name (TCW-132: it used to read `project 'b''s`)."""
+    from tcw.scope import not_its_project
+    assert str(not_its_project("tcw.work/x", "an item", "a", "b")) == (
+        "'tcw.work/x' names an item of project 'a', and --project keeps only "
+        "project 'b'; give one of them")
+
+
 # -- AC 12-16 --------------------------------------------------------------------------
 
 
@@ -226,7 +235,7 @@ def test_explicit_own_show_by_id_path_names_the_projects_own_object(family):
     # The hint is left out (Design 4.8); the warning `list` gives says why
     # (Design 4.9).
     assert "there: add --scope up" not in gone.err
-    assert "showing only 'desktop''s own declarations" in gone.err
+    assert "showing only the declarations of project 'desktop' itself" in gone.err
 
 
 # -- AC 18, 19, 32 ---------------------------------------------------------------------
@@ -506,7 +515,7 @@ def test_show_under_own_of_a_path_not_its_own_warns_when_the_view_cannot_be_buil
     assert ran.code == 4, ran.err
     fetch = f"tcw -C {family['shared'].resolve()} project provision --component {axis}"
     [warning] = [line for line in ran.err_lines if line.startswith("warning: ")]
-    assert fetch in warning and "showing only 'desktop''s own declarations" in warning
+    assert fetch in warning and "showing only the declarations of project 'desktop' itself" in warning
     listed = family.run("desktop", axis, "list")
     assert warning in listed.err_lines
     assert ran.err_lines.index(warning) < len(ran.err_lines) - 1

@@ -194,7 +194,7 @@ def not_its_project(text: str, noun: str, named: str, project: str) -> UsageErro
     `--project` keeping another, `project`. `tcw serve` answers it as the
     CLI prints it."""
     return UsageError(f"'{text}' names {noun} of project '{named}', and --project "
-                      f"keeps only project '{project}''s; give one of them")
+                      f"keeps only project '{project}'; give one of them")
 
 
 #: The help strings of the two options (TCW-113 plan choice 13).

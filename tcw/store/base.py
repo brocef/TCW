@@ -675,7 +675,7 @@ def clash_warning(axis: str, id_path: str, unused: str, winner: str, project: st
     return (f"{axis} {id_path}: '{unused}' and '{winner}' each have an object at this "
             f"path, and neither inherits it from the other; '{project}' uses the one "
             f"from '{winner}', which comes later in its load order, and nothing from "
-            f"'{unused}''s; to choose for yourself, give '{project}' a complete object "
+            f"'{unused}'; to choose for yourself, give '{project}' a complete object "
             f"of its own at {id_path} ({_COMPLETE[axis]}), holding every field you want")
 
 

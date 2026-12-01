@@ -62,7 +62,8 @@ def left_out(unreadable: dict) -> int:
 def own_only_line(error: Exception, project_id: str) -> str:
     """The one line a reader prints when it shows a project's own objects
     without their inherited content (TCW-112 Design 3.4)."""
-    return f"warning: {error}; showing only '{project_id}''s own declarations"
+    return (f"warning: {error}; showing only the declarations of project "
+            f"'{project_id}' itself")
 
 
 def own_only(error: Exception, project_id: str) -> None:
