@@ -1,0 +1,12 @@
+new:
+    - tcw.capabilities/taxonomy/label-a-term
+changed:
+    - tcw.capabilities/taxonomy/browse-the-term-forest
+    - tcw.capabilities/taxonomy/search-terms
+    - tcw.capabilities/taxonomy/read-a-term
+    - tcw.capabilities/taxonomy/add-a-term
+    - tcw.capabilities/taxonomy/override-an-inherited-term
+    - tcw.capabilities/taxonomy/validate-the-taxonomy
+taxonomy:
+    new:
+        - tcw.taxonomy/label
