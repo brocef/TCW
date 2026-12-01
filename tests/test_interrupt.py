@@ -52,6 +52,14 @@ def _new_item(project: Path, tmp_path: Path) -> str:
     return made.stdout.strip().splitlines()[-1]
 
 
+def _default_sigint() -> None:
+    """In the child, before `tcw` starts: put Ctrl-C back to its default.
+    A suite started as a background job of a non-interactive shell runs
+    with SIGINT ignored, and a child inherits that, so without this the
+    signal these tests send would never reach `tcw` (review of TCW-139)."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 def _interrupted(argv: list[str], cwd: Path, tmp_path: Path,
                  ready: Path) -> tuple[int, str, str]:
     """Run `tcw <argv>` in its own process group, as a terminal runs its
@@ -60,7 +68,7 @@ def _interrupted(argv: list[str], cwd: Path, tmp_path: Path,
     child = subprocess.Popen(
         [sys.executable, "-m", "tcw.cli", *argv], cwd=cwd, env=_env(tmp_path),
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, process_group=0)
+        text=True, process_group=0, preexec_fn=_default_sigint)
     try:
         deadline = time.monotonic() + WAIT
         while not ready.exists():

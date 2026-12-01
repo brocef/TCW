@@ -76,7 +76,15 @@ def _launch(cwd: Path, tmp_path: Path, *args: str, path: str | None = None):
     return subprocess.Popen(
         [sys.executable, "-m", "tcw.cli", "serve", "--no-open", *args],
         cwd=cwd, env=_env(tmp_path, path), stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        preexec_fn=_default_sigint)
+
+
+def _default_sigint() -> None:
+    """In the child: put Ctrl-C back to its default, so the SIGINT test
+    holds even when the suite itself runs with SIGINT ignored, as a
+    background job of a non-interactive shell does (review of TCW-139)."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
 
 
 def _first_line(process) -> str:
