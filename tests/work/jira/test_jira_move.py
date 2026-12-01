@@ -405,3 +405,16 @@ def test_into_a_key_no_item_carries_is_not_found(tcw, jira_project):
     assert "carries the key TCW-99" in result.err
     assert not (jira_project.work / "TCW-99").exists()
     assert (jira_project.work / a / ITEM_STATE).is_file()
+
+
+def test_into_a_folder_spelled_in_other_letter_case_sets_no_ticket(tcw, jira_project):
+    """TCW-180: the refusal comes before any Jira request, so no ticket's
+    `TCW Item` is set to an identifier spelled as typed."""
+    epic_key, epic = jira_project.item("Epic", "e")
+    a_key, a = jira_project.item("A", "a")
+    result = tcw(["move", a_key, "--into", epic.upper()], jira_project.root)
+    assert result.code == 3, result.err
+    assert f"is spelled {epic} here" in result.err
+    assert (jira_project.work / a / ITEM_STATE).is_file()
+    assert jira_project.fake.tickets[a_key].custom[ITEM] == wid(a)
+    assert not [m for m, p, _ in jira_project.fake.log if m == "PUT"]

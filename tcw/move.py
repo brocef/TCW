@@ -155,7 +155,10 @@ def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> st
 
     A destination equal to the object's place is refused (exit 3) here, in
     words that say so (TCW-144). This runs only for a move and before check c,
-    `_check_free`, whose "already has that name" is left to a rename."""
+    `_check_free`, whose "already has that name" is left to a rename.
+
+    A part of `--into` that matches an existing entry only when letter case
+    is ignored is refused (exit 3), naming the entry as spelled (TCW-180)."""
     from tcw.ownership import check_owned
     old = target.full_id.id_path
     last = old.rpartition("/")[2]
@@ -213,7 +216,25 @@ def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> st
             raise UsageError(f"{into} lies inside an object's {part}/ folder")
         if is_reserved(part, namespace):
             raise UsageError(f"{part!r} in {into} is a reserved name")
-        exists = (folder / part).is_dir() and exact_child(folder, part) is True
+        # The listing decides, not the disk's own lookup, so a disk that
+        # ignores letter case and one that respects it give the same answer.
+        found = exact_child(folder, part)
+        if isinstance(found, str):
+            # TCW-110 Design 1.1: an id-path is spelled exactly. A part that
+            # matches an entry only when case is ignored would print one
+            # identifier and land in the other folder on a disk that ignores
+            # case, or make a second folder beside it on one that does not.
+            there = folder / found
+            if there.is_dir():
+                raise Refused(f"{part!r} in {into} is spelled {found} here "
+                              f"({shown(there)}); letter case counts in an "
+                              f"id-path, so give it as {found}")
+            # A file: giving its spelling would fail too, so say what is there.
+            raise Refused(f"{part!r} in {into} differs only in letter case from "
+                          f"the file {found} here ({shown(there)}); a folder "
+                          f"cannot be made beside an entry whose name differs "
+                          f"from it only in letter case")
+        exists = found is True and (folder / part).is_dir()
         if not exists and key is not None and key.fullmatch(part):
             # TCW-110 Design 3.1: no folder's whole name is a tracker key. One
             # already there (made by hand or by 3.x) is left usable.

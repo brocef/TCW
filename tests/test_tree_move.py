@@ -127,6 +127,84 @@ def test_a_move_to_where_the_object_already_is_says_so(tcw, taxonomy, argv, said
     assert snapshot(taxonomy) == before
 
 
+def tree(root):
+    """Every file's bytes and every folder, by its name as the disk lists
+    it, so a folder made empty, or spelled differently, is a change."""
+    return {str(p.relative_to(root)): (p.read_bytes() if p.is_file() else None)
+            for p in sorted(root.rglob("*")) if ".git" not in p.parts}
+
+
+SPELLED = "letter case counts in an id-path, so give it as"
+
+
+def auth_and_web(root):
+    # Not `Cli`: on a disk that ignores case, `obj`'s mkdir would write into
+    # the fixture's `cli`.
+    obj(root, "capabilities", "Auth", name="Auth", Status="Supported")
+    obj(root, "capabilities", "Web", name="Web", Status="Supported")
+
+
+@pytest.mark.parametrize("argv,said", [
+    (["capabilities", "move", "Web", "--into", "auth"],
+     "'auth' in auth is spelled Auth here (docs/capabilities/Auth); letter case "
+     "counts in an id-path, so give it as Auth"),
+    (["capabilities", "move", "cli/x", "--into", "CLI"],
+     "'CLI' in CLI is spelled cli here (docs/capabilities/cli)"),
+    (["taxonomy", "move", "vocab", "--into", "INVOICE"],
+     "'INVOICE' in INVOICE is spelled invoice here (docs/taxonomy/invoice)"),
+    (["taxonomy", "move", "vocab", "--into", "demo.taxonomy/Invoice"],
+     "'Invoice' in demo.taxonomy/Invoice is spelled invoice here"),
+    (["taxonomy", "move", "pay", "--into", "INVOICE/stuff"],
+     "'INVOICE' in INVOICE/stuff is spelled invoice here"),
+    (["taxonomy", "move", "invoice/refund", "--into", "Invoice"],
+     "'Invoice' in Invoice is spelled invoice here (docs/taxonomy/invoice)"),
+])
+def test_into_a_folder_spelled_in_other_letter_case_is_refused(tcw, taxonomy, argv, said):
+    """TCW-180: a part of `--into` that matches an existing folder only when
+    letter case is ignored is refused (exit 3) before anything is written,
+    naming the folder as spelled. Before, it was taken for a new folder: on
+    a disk that ignores case the object landed in the existing folder while
+    the printed identifier kept the typed spelling. No disk probe and no
+    skip: the decision reads the folder's listing, so both kinds of disk
+    give the same answer."""
+    auth_and_web(taxonomy)
+    before = tree(taxonomy)
+    result = tcw(argv, taxonomy)
+    assert result.code == 3, result.err
+    assert said in result.err
+    assert SPELLED in result.err
+    assert "docs/taxonomy/Invoice/refund" not in result.err
+    assert result.out == ""
+    assert tree(taxonomy) == before
+
+
+def test_into_a_file_spelled_in_other_letter_case_is_refused_without_a_retry(
+        tcw, taxonomy):
+    """TCW-180: an entry matching the part only when case is ignored that is
+    a file, not a folder, is refused too, and the message does not tell the
+    user to give the file's spelling, since that move could not make the
+    folder either."""
+    (taxonomy / "docs/capabilities/Notes").write_text("")
+    auth_and_web(taxonomy)
+    before = tree(taxonomy)
+    result = tcw(["capabilities", "move", "Web", "--into", "notes"], taxonomy)
+    assert result.code == 3, result.err
+    assert ("'notes' in notes differs only in letter case from the file Notes "
+            "here (docs/capabilities/Notes)") in result.err
+    assert SPELLED not in result.err
+    assert result.out == ""
+    assert tree(taxonomy) == before
+
+
+def test_into_a_folder_spelled_as_on_disk_still_moves(tcw, taxonomy):
+    auth_and_web(taxonomy)
+    result = tcw(["capabilities", "move", "Web", "--into", "Auth"], taxonomy)
+    assert result.code == 0, result.err
+    assert result.out.splitlines() == [
+        "demo.capabilities/Web -> demo.capabilities/Auth/Web"]
+    assert "docs/capabilities/Auth/Web" in tree(taxonomy)
+
+
 def test_ac15_the_renamed_terms_own_id_follows(tcw, taxonomy):
     path = taxonomy / "docs/taxonomy/invoice" / TAXONOMY_STATE
     path.write_text(path.read_text() + "id: invoice\n")

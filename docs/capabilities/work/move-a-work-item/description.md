@@ -12,7 +12,9 @@ was changed.
 A destination that does not exist is made as organising folders. A
 destination inside the item itself, inside a stage folder or `resources/`, or
 one that already holds a folder of that name, is refused before anything is
-written. Moving an item into a folder that is not its parent's warns that the
+written. So is a destination that names an existing folder in other letter
+case, such as `archive` for `Archive`: the refusal names the folder as it is
+spelled. Moving an item into a folder that is not its parent's warns that the
 `parent:` value, not the folder, decides what it is part of.
 
 A move checks everything first and writes nothing when it refuses. If it stops

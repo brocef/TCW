@@ -307,13 +307,40 @@ below is the one taken, and the assumption behind it.
 5. **Applies to a matching file as well as a folder.** `exact_child` lists
    every entry. An entry that is a file named like the part in other case
    would make `os.mkdir` fail on a disk that ignores case, so refusing it
-   before any write is right; the message's "is spelled" holds either way.
+   before any write is right. (Its wording was changed at implement: see
+   "Settled by the advisors at implement".)
 6. **One capability record changes**, `work/move-a-work-item`, because the
    term's and the capability's records defer to it for the rules (see
    Capability changes).
 7. **The creators' defect is a separate item**, not folded in, because the
    request's proposed scope excludes it and it is in different code
    (`FsCapabilitiesStore.add`, and a traceback in the CLI) with its own tests.
+
+### Settled by the advisors at implement
+
+Two advisors (Codex and a second agent) were asked the three open questions
+and agreed with every lean above: refuse rather than resolve (1), exit 3 (2),
+and the new check after the reserved-name and fixed-folder checks (4); the
+second advisor showed that the other order would answer `--into Spec` with
+"give it as spec" and then refuse that retry as a reserved name. They added
+three refinements, which differ from the Design above as follows:
+
+- **The case variant is detected from the listing alone.** `exact_child` is
+  asked before, and independently of, `is_dir()`, so a disk that respects
+  case also refuses `--into auth` beside `Auth` rather than taking it for a
+  new folder. (The Design's code already did this; it is now stated as a
+  requirement.)
+- **A matching file gets other words.** Decision 5 keeps the refusal for a
+  file, but "give it as <X>" would send the user to a retry that also fails,
+  at `mkdir`. When the entry is not a folder the message is instead
+  `'<part>' in <into> differs only in letter case from the file <X> here
+  (<path>); a folder cannot be made beside an entry whose name differs from
+  it only in letter case`. Pinned by
+  `test_into_a_file_spelled_in_other_letter_case_is_refused_without_a_retry`.
+- **"Matches `--parent`" holds for refusing, not for the exit code.**
+  Decision 1 cites `--parent` as a place that already refuses a name typed in
+  other letter case; `--parent` refuses with exit 4 (not found), while this
+  check uses exit 3 for the reason Decision 2 gives.
 
 ## Abstraction litmus test
 

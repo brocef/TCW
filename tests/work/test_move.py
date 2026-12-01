@@ -421,6 +421,31 @@ def test_into_takes_an_object_address(tcw, board):
     assert (board / "docs/work" / E / B / ITEM_STATE).is_file()
 
 
+def tree(root):
+    """Every file's bytes and every folder, by its name as the disk lists
+    it, so a folder made empty, or spelled differently, is a change."""
+    return {str(p.relative_to(root)): (p.read_bytes() if p.is_file() else None)
+            for p in sorted(root.rglob("*")) if ".git" not in p.parts}
+
+
+@pytest.mark.parametrize("into,part,spelled", [
+    (E.upper(), E.upper(), E), ("archive", "archive", "Archive"),
+    ("archive/sub", "archive", "Archive"),
+])
+def test_into_a_folder_spelled_in_other_letter_case_is_refused(
+        tcw, board, into, part, spelled):
+    """TCW-180: an item folder or an organising folder typed in other
+    letter case is refused (exit 3) before anything is written, naming the
+    folder as spelled. No disk probe and no skip: both kinds of disk."""
+    (board / "docs/work/Archive").mkdir()
+    before = tree(board)
+    result = tcw(["work", "move", B, "--into", into], board)
+    assert result.code == 3, result.err
+    assert (f"{part!r} in {into} is spelled {spelled} here (docs/work/{spelled}); "
+            f"letter case counts in an id-path, so give it as {spelled}") in result.err
+    assert tree(board) == before
+
+
 @pytest.mark.parametrize("into", ["other.work/x", "tcw://other.work/x"])
 def test_into_another_projects_object_is_refused_as_other_options_refuse_it(
         tcw, board, into):
