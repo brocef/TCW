@@ -283,8 +283,13 @@ handled as the matching state-file problem is today:
 3.4. **Removal guard, layout-independent.** `removal_blockers` counts as a
 child object, below the folder being removed, any state file (today) **and**
 any `description.md` whose front matter holds a `tcw-version` key, whatever
-the project's layout. Over-refusing a stray file is acceptable; deleting a
-record is not.
+the project's layout. Under `front-matter` it also counts every
+`description.md` outside a `resources/` folder, whatever its front matter
+holds, because each makes its folder a record: a child whose front matter is
+missing, broken or without `tcw-version` is a record with a problem, and must
+guard its parent as a child state file without `tcw-version` does. (Corrected
+at review round 1, F1: the first wording let `rm` delete such a child.)
+Over-refusing a stray file is acceptable; deleting a record is not.
 
 ### 4. Every reader and writer
 
