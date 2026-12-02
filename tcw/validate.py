@@ -443,15 +443,8 @@ def _front_matter_records(project_root: Path) -> set[Path]:
 
 
 def _on_file_lines(error: yaml.YAMLError, shift: int) -> yaml.YAMLError:
-    """`error` with each position it names moved `shift` lines down: front
-    matter's lines counted from the file's first, the opening `---`
-    (TCW-183 Design 3.3)."""
-    # The two names can hold one mark, which must move once.
-    marks = {id(m): m for m in (getattr(error, "context_mark", None),
-                                getattr(error, "problem_mark", None)) if m is not None}
-    for mark in marks.values():
-        mark.line += shift
-    return error
+    from tcw.front_matter import on_file_lines
+    return on_file_lines(error, shift)
 
 
 def _front_matter_findings(f: Path, raw: str, project_root: Path

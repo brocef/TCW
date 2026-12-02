@@ -246,7 +246,8 @@ top-level `record-layout` key of its `.tcw/tcw-config.yaml`:
   the record's `description.md`, which holds the description alone.
 - `front-matter`: the fields are **front matter**, a block of YAML at the top
   of `description.md` between two lines that are exactly `---`, and the
-  description follows after one blank line. The record is that one file.
+  description, when there is one, follows after one blank line. The record is
+  that one file.
 
 The same term in the `front-matter` layout:
 

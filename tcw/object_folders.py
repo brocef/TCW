@@ -383,7 +383,8 @@ def folder_parent(root: Path, namespace: str, id_path: str, *,
     return above if above and is_object(root, namespace, above, layout=layout) else None
 
 
-def removal_blockers(folder: Path, store_root: Path) -> list[tuple[str, str]]:
+def removal_blockers(folder: Path, store_root: Path, *, layout: str = DEFAULT_LAYOUT
+                     ) -> list[tuple[str, str]]:
     """What a removal of `folder` must refuse on (Design 2.5): every file
     below it, not in `folder` itself, named as any namespace's state file or
     a 3.x one, wherever it is, hidden folders, fixed folders and
@@ -393,7 +394,10 @@ def removal_blockers(folder: Path, store_root: Path) -> list[tuple[str, str]]:
 
     A `description.md` that is a front-matter record counts as a state file,
     whatever the project's layout (TCW-183 Design 3.4): refusing on a stray
-    one is safe, deleting a record kept that way is not."""
+    one is safe, deleting a record kept that way is not. Under
+    `front-matter` every `description.md` outside a `resources/` folder
+    counts, since each makes its folder a record, even one whose front
+    matter is missing or broken (review round 1, F1)."""
     names = {*STATE_FILES.values()}
     legacy = {*LEGACY_STATE_FILES.values()}
     found: set[tuple[str, str]] = set()
@@ -402,8 +406,13 @@ def removal_blockers(folder: Path, store_root: Path) -> list[tuple[str, str]]:
             continue
         if not path.is_file():
             continue
-        if path.name == DESCRIPTION and not _front_matter_record(path.parent):
-            continue
+        if path.name == DESCRIPTION:
+            inside = path.parent.relative_to(folder).parts
+            if RESOURCES in inside:
+                if not _front_matter_record(path.parent):
+                    continue
+            elif layout != FRONT_MATTER and not _front_matter_record(path.parent):
+                continue
         where = path.parent.relative_to(store_root).as_posix()
         found.add((where, path.name if path.name in legacy else "state"))
     return sorted(found)
@@ -568,8 +577,10 @@ def read_record(folder: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT,
     with no front matter is a missing version. A record that is not there
     reads as `({}, None, <marker file>)`. `load` reads a state file, as for
     `read_state`, and `load_text` parses front matter's YAML text, given the
-    file it came from (`yaml.safe_load` of the text by default); what either
-    raises, as for a state file that does not parse, is the caller's."""
+    file it came from (`yaml.safe_load` of the text, naming the file, by
+    default); what either raises, as for a state file that does not parse, is
+    the caller's, a front-matter error with its lines counted from the
+    file's first."""
     folder = Path(folder)
     state = folder / STATE_FILES[namespace]
 
@@ -595,7 +606,14 @@ def read_record(folder: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT,
     found = parse(desc.read_text(encoding="utf-8"))
     if found is None:
         return None, no_front_matter_message(), desc
-    data = (load_text or (lambda text, _: yaml.safe_load(text)))(found.yaml_text, desc)
+    from tcw.front_matter import on_file_lines
+    from tcw.store.yaml_source import load as load_named
+    try:
+        data = (load_text or (lambda text, path: load_named(text, path, yaml.SafeLoader)))(
+            found.yaml_text, desc)
+    except yaml.YAMLError as error:
+        # Lines counted from the file's first, the opening `---` (Design 3.3).
+        raise on_file_lines(error) from None
     problem_free, problem = _versioned(data)
     return problem_free, problem, desc
 

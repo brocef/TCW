@@ -40,7 +40,7 @@ from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
 from tcw.front_matter import compose as compose_front_matter
 from tcw.front_matter import parse as parse_front_matter
-from tcw.object_folders import (EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
+from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
                                 layout_of, length_problems, marker,
@@ -783,9 +783,10 @@ def load_yaml(path: Path, unique: bool = False) -> dict:
 
 
 def _load_yaml_text(text: str, path: Path) -> dict:
-    """`load_yaml` of YAML text read from `path`, such as a record's front
-    matter (TCW-183 Design 2.4): `{}` for no content, `NotAMapping` for a
-    document that is not a mapping."""
+    """`load_yaml` of a record's front matter, the YAML `text` read from
+    `path` (TCW-183 Design 2.4): `{}` for no content, `NotAMapping` for a
+    document that is not a mapping. `read_record`, its one caller, moves a
+    YAML error's lines to the file's (Design 3.3)."""
     data = _load_named_yaml(text, path, yaml.SafeLoader)
     if data is None:
         return {}
@@ -912,13 +913,14 @@ def _check_reserved(id_path: str, namespace: str, label: str) -> None:
                              f"the {namespace} store")
 
 
-def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str) -> None:
+def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
+                     layout: str = DEFAULT_LAYOUT) -> None:
     """Refuse the removal of the object folder `d` while anything below it is
     an object of any store, or a TCW 3.x one (TCW-111 Design 2.5, review
     decision 16): `Refused`, before anything is deleted. The search is of the
     folder itself, not the walk, because `git rm -rf` deletes hidden folders,
     fixed folders and `resources/` all the same."""
-    blockers = removal_blockers(d, root)
+    blockers = removal_blockers(d, root, layout=layout)
     legacy = [(where, name) for where, name in blockers if name != "state"]
     if legacy:
         where, name = legacy[0]
@@ -2340,8 +2342,11 @@ class _View:
         file or folder it names."""
         member = self.stores[project_id]
         folder = member.root / id_path
+        # Its own: the folder (half converted) or one of its record files,
+        # never a child's folder below it (review round 1, F4).
+        own = {DESCRIPTION, *STATE_FILES.values()}
         for path, problem in member.unreadable.items():
-            if path == folder or path.parent == folder:
+            if path == folder or (path.parent == folder and path.name in own):
                 return StateFileProblem(path, problem)
         return StateFileProblem(member._record_file(folder), "cannot be read")
 
@@ -2715,7 +2720,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # on its own, files git has never seen — goes with it. The search is
         # the folder's own, not the walk's, which skips hidden folders and
         # `resources/` that the removal deletes all the same.
-        _blocked_removal(d, self.root, "taxonomy", slug)
+        _blocked_removal(d, self.root, "taxonomy", slug, layout=self.layout)
         referrers = self._referrers(d) + self._capability_referrers(d, slug)
         if referrers:
             raise Refused(f"cannot remove '{slug}': still referenced by "
@@ -3311,7 +3316,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         target = self.removal_target(identifier)
         d = self.root / target.id_path
         # Refused, never cascaded: `_rm` deletes the whole folder.
-        _blocked_removal(d, self.root, "capabilities", target.id_path)
+        _blocked_removal(d, self.root, "capabilities", target.id_path,
+                         layout=self.layout)
         referrers = self._referrers(d)
         if referrers:
             raise Refused(f"cannot remove '{target.id_path}': still referenced by "
@@ -3324,7 +3330,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         itself rather than `_object_dirs`, which skips dot-directories,
         `resources/` and unreadable entries that `git rm -rf` would delete all
         the same."""
-        return [where for where, _ in removal_blockers(d, self.root)]
+        return [where for where, _ in removal_blockers(d, self.root, layout=self.layout)]
 
     def _referrers(self, target: Path) -> list[str]:
         """`<full id> (<field>)` for every other capability of this project

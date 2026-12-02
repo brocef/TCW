@@ -122,3 +122,16 @@ def has_document_marker(yaml_text: str) -> bool:
     document marker, which as front matter would end it early (Design 5.3)."""
     return any(line.rstrip("\r") in (DELIMITER, "...")
                for line in yaml_text.split("\n"))
+
+
+def on_file_lines(error, shift: int = 1):
+    """`error`, a `yaml.YAMLError` raised by loading front matter's YAML
+    alone, with each position it names moved `shift` lines down, so that its
+    lines count from the file's first, the opening `---` (TCW-183 Design
+    3.3). Returned for raising."""
+    # The two names can hold one mark, which must move once.
+    marks = {id(m): m for m in (getattr(error, "context_mark", None),
+                                getattr(error, "problem_mark", None)) if m is not None}
+    for mark in marks.values():
+        mark.line += shift
+    return error

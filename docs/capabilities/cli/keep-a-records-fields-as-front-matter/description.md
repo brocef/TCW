@@ -8,7 +8,8 @@ top, instead of a state file beside it. I choose with the top-level
   description alone.
 - `front-matter`: `description.md` starts with a line that is exactly `---`,
   then the same YAML a state file would hold, `tcw-version` first, then a line
-  that is exactly `---`; the description follows, after one blank line.
+  that is exactly `---`; the description, when there is one, follows after
+  one blank line.
 
 ```markdown
 ---

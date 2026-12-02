@@ -4,4 +4,4 @@ Removing a term deletes its files, and each folder above it that the removal lea
 
 A removal is refused while anything it would delete holds a state file, or a TCW 3.x `meta.yaml` or `item.yaml`, which names tcw migrate.
 
-Under `record-layout: front-matter` a `description.md` with front matter below the folder counts as a state file.
+Under `record-layout: front-matter` every `description.md` below the folder, outside a `resources/` folder, counts as a state file, even one whose front matter is missing or does not parse, since each makes its folder a record.

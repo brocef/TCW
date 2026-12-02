@@ -141,9 +141,12 @@ def _record(folder: Path, namespace: str, target: str, current: str,
             body = body[1:]
         text = front_matter.compose(_with_newline(state_text), body, bom=bom)
         return [Step("write", desc, text), Step("remove", state)]
+    if not is_front and current != FRONT_MATTER:
+        # Under state-file, a `description.md` with no state file beside it,
+        # and no record's front matter, is a folder's own description: no
+        # record, so nothing to convert (review round 1, F2).
+        return []
     if found is None:
-        if current != FRONT_MATTER:
-            return []           # a folder's description under state-file, no record
         # Under front-matter, a `description.md` with no front matter.
         refusals.append(f"{desc}: has no front matter, so it is no record to convert; "
                         f"give it its fields, or move it into the folder's resources/")

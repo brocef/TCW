@@ -353,3 +353,37 @@ def test_an_unreadable_record_is_refused(tmp_path, tcw, running_ahead):
     ran = _refused(tcw, app, f"docs/taxonomy/invoice/{TAXONOMY_STATE}",
                    f"docs/taxonomy/paid/{TAXONOMY_STATE}")
     assert "newer than this TCW" in ran.err
+
+
+# -- Review round 1, F2: a folder's own description is not a record -----------------------
+
+
+def _grouped(tmp_path: Path, version: str) -> Path:
+    """A state-file project whose organising folder `group` has a
+    `description.md` with front matter that is no record's."""
+    app = layout_project(tmp_path, "app", layout=None)
+    _write(app / "docs/taxonomy/group" / DESCRIPTION, "---\ntitle: Notes\n---\n\nAbout.\n")
+    _write(app / "docs/taxonomy/group/inner" / TAXONOMY_STATE,
+           f"tcw-version: {version}\nname: Inner\nkind: Vocabulary\n")
+    return app
+
+
+@pytest.mark.parametrize("argv", [(), ("--to", "state-file")])
+def test_an_organising_folders_description_is_not_converted_to_state_file(
+        tmp_path, tcw, running_ahead, argv):
+    app = _grouped(tmp_path, running_ahead)
+    assert tcw(app, "taxonomy", "list").code == 0
+    before = _files(app)
+    ran = tcw(app, *CONVERT, *argv)
+    assert ran.code == 0, ran
+    assert "refused" not in ran.err and "tcw-version" not in ran.err, ran
+    assert ran.err.strip() == "nothing to convert; records are already state-file"
+    assert _files(app) == before
+
+
+def test_an_organising_folders_description_is_refused_as_not_a_record(
+        tmp_path, tcw, running_ahead):
+    app = _grouped(tmp_path, running_ahead)
+    ran = _refused(tcw, app, "docs/taxonomy/group/description.md")
+    assert "this folder is not a record" in ran.err, ran
+    assert "tcw-version" not in ran.err, ran

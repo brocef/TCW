@@ -254,3 +254,44 @@ def test_ac10_the_state_file_layout_still_reports_a_missing_description(tmp_path
     ran = tcw(app, "validate")
     assert any("incomplete" in line and "description.md" in line
                for line in findings(ran)), findings(ran)
+
+
+# -- Review round 1, F3: every reader counts the file's lines -----------------------------
+
+
+@pytest.mark.parametrize("argv", [("taxonomy", "list"), ("taxonomy", "show", "bad"),
+                                  ("taxonomy", "rm", "bad"),
+                                  ("taxonomy", "rename", "bad", "worse")])
+def test_a_yaml_error_names_the_line_in_description_md(tmp_path, tcw, running_ahead, argv):
+    """Not only `tcw validate` (Design 3.3): the opening `---` is line 1, so
+    an unclosed quote on the file's third line is reported there."""
+    app = layout_project(tmp_path, "app", layout="front-matter")
+    folder = app / "docs" / "taxonomy" / "bad"
+    folder.mkdir(parents=True)
+    (folder / DESCRIPTION).write_text(
+        f"---\ntcw-version: {running_ahead}\nname: 'unclosed\n---\n\nBody.\n")
+    ran = tcw(app, *argv)
+    assert ran.code != 0, ran
+    assert "line 3, column 7" in ran.err, ran
+    assert "line 2, column 7" not in ran.err, ran
+    assert "<unicode string>" not in ran.err, ran
+
+
+def test_an_objects_problem_is_never_its_childs(tmp_path):
+    """Review round 1, F4: a half-converted child's problem is recorded at the
+    child's folder, whose parent is the parent's folder; asked for the
+    parent's problem, the view must give the parent's own."""
+    from types import SimpleNamespace
+
+    from tcw.store.fs import _View
+    root = tmp_path / "docs" / "taxonomy"
+    member = SimpleNamespace(
+        root=root,
+        unreadable={root / "parent" / "child": "this record is half converted",
+                    root / "parent" / DESCRIPTION: "newer than this TCW"},
+        _record_file=lambda folder: folder / DESCRIPTION)
+    view = SimpleNamespace(stores={"app": member})
+    got = _View.unreadable_problem(view, "parent", "app")
+    assert "newer than this TCW" in str(got) and "half converted" not in str(got), got
+    child = _View.unreadable_problem(view, "parent/child", "app")
+    assert "half converted" in str(child), child
