@@ -33,3 +33,5 @@ item on from implementation is refused while that path still resolves (see
 capability is my own step, not something completing the item does for me.
 
 A removal is refused while anything it would delete holds a state file, or a TCW 3.x `meta.yaml` or `item.yaml`, which names tcw migrate.
+
+Under `record-layout: front-matter` a `description.md` with front matter below the folder counts as a state file.

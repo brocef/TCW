@@ -53,6 +53,35 @@ FOLDER_README = "README.md"
 #: A work item's comments folder.
 COMMENTS = "comments"
 
+#: How a project keeps a term's or capability's fields (TCW-183 Design 1.1):
+#: in the state file beside `description.md`, or as YAML front matter at the
+#: top of `description.md`. A work item always has its state file.
+STATE_FILE, FRONT_MATTER = "state-file", "front-matter"
+LAYOUTS = (STATE_FILE, FRONT_MATTER)
+DEFAULT_LAYOUT = STATE_FILE
+#: The top-level key of `.tcw/tcw-config.yaml` that chooses it.
+LAYOUT_KEY = "record-layout"
+#: The first TCW that reads the key (Design 6). A project under `front-matter`
+#: whose shared file records an older version could be misread by an older
+#: TCW, which `tcw validate` reports (Design 6.2).
+LAYOUT_SINCE = "4.3.0"
+
+
+def layout_of(config: dict) -> str:
+    """The layout a project's own `.tcw/tcw-config.yaml`, read as `config`,
+    chooses: `state-file` when the key is absent. Any other value is a
+    `ValueError` naming the key and both values (Design 1.1)."""
+    value = config.get(LAYOUT_KEY, DEFAULT_LAYOUT) if isinstance(config, dict) \
+        else DEFAULT_LAYOUT
+    if value in LAYOUTS:
+        return value
+    return _bad_layout(value)
+
+
+def _bad_layout(value) -> str:
+    raise ValueError(f"{LAYOUT_KEY} must be '{STATE_FILE}' or '{FRONT_MATTER}', "
+                     f"not {value!r}")
+
 
 def fixed_files(namespace: str) -> frozenset[str]:
     """The files an object's folder holds besides its children and
@@ -172,8 +201,48 @@ def _holds_file(folder: Path, name: str) -> bool:
     return (folder / name).is_file()
 
 
+def _description_text(folder: Path) -> str | None:
+    """The text of `folder`'s `description.md`, or None when it is not a
+    file or cannot be read as UTF-8."""
+    try:
+        return (folder / DESCRIPTION).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _front_matter_record(folder: Path) -> bool:
+    """Whether `folder`'s `description.md` is a front-matter record: front
+    matter that is a mapping holding `tcw-version` (Design 3.2)."""
+    from tcw.front_matter import is_record_text
+    text = _description_text(folder)
+    return text is not None and is_record_text(text)
+
+
+def marker(namespace: str, layout: str = DEFAULT_LAYOUT) -> str:
+    """The file whose presence makes a folder an object under `layout`
+    (Design 3.1): the state file, or `description.md` for a term or
+    capability under `front-matter`. A work item's is always its state file."""
+    if layout == FRONT_MATTER and namespace != "work":
+        return DESCRIPTION
+    return STATE_FILES[namespace]
+
+
+def _marked(folder: Path, namespace: str, layout: str) -> bool:
+    """Whether `folder` is an object folder under `layout`: the one test the
+    walk and `is_object` share, so they always agree (Design 3.1). A folder
+    holding the other layout's record is an object too, so that it is
+    reported as one that cannot be read rather than taken for an organising
+    folder (Design 3.2)."""
+    if _holds_file(folder, STATE_FILES[namespace]):
+        return True
+    if namespace == "work" or not _holds_file(folder, DESCRIPTION):
+        return False
+    return layout == FRONT_MATTER or _front_matter_record(folder)
+
+
 def walk(root: Path, namespace: str, *,
-         item_named: Callable[[str], bool] | None = None) -> Walk:
+         item_named: Callable[[str], bool] | None = None,
+         layout: str = DEFAULT_LAYOUT) -> Walk:
     """Every object folder in the store at `root`, and how every other folder
     and file it met is placed. The only code in TCW that lists a store's
     folders to find objects (Design 2.5).
@@ -184,9 +253,13 @@ def walk(root: Path, namespace: str, *,
     entered; every other folder is, so a misplaced folder hides nothing.
     `item_named`, a work backend's rule for an item folder's name, marks a
     folder named as an item but holding no state file (row h); it changes no
-    object.
+    object. `layout` is the store's `record-layout`, which decides what marks
+    an object (TCW-183 Design 3.1).
     """
     state, legacy = STATE_FILES[namespace], LEGACY_STATE_FILES[namespace]
+    # What the root may not hold: its state file, or the file marking an
+    # object under this layout (Design 3.1, last sentence).
+    root_markers = {state, marker(namespace, layout)}
     fixed_f = fixed_files(namespace)
     objects: list[str] = []
     folders: list[tuple[str, str, str]] = []
@@ -207,8 +280,8 @@ def walk(root: Path, namespace: str, *,
                 if not entry.is_file():
                     continue
                 if context in ("root", ORGANISING):
-                    kind = ROOT_STATE if (context == "root" and entry.name == state) \
-                        else LOOSE
+                    kind = ROOT_STATE if (context == "root"
+                                          and entry.name in root_markers) else LOOSE
                     files.append((path, kind, ""))
                 elif context == "object" and entry.name not in fixed_f:
                     files.append((path, EXTRA, owner))
@@ -218,7 +291,7 @@ def walk(root: Path, namespace: str, *,
                 if entry.name == RESOURCES:
                     resources.append(path)
                 continue
-            if _holds_file(child, state):
+            if _marked(child, namespace, layout):
                 objects.append(path)
                 if is_reserved(entry.name, namespace):
                     folders.append((path, RESERVED, ""))
@@ -254,9 +327,10 @@ def walk(root: Path, namespace: str, *,
     return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources))
 
 
-def object_paths(root: Path, namespace: str) -> list[str]:
+def object_paths(root: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT
+                 ) -> list[str]:
     """The id-paths of every object in the store at `root`, in name order."""
-    return list(walk(root, namespace).objects)
+    return list(walk(root, namespace, layout=layout).objects)
 
 
 def id_path_refused(id_path: str) -> bool:
@@ -268,15 +342,15 @@ def id_path_refused(id_path: str) -> bool:
                or "\x00" in part for part in id_path.split("/"))
 
 
-def is_object(root: Path, namespace: str, id_path: str) -> bool:
+def is_object(root: Path, namespace: str, id_path: str, *,
+              layout: str = DEFAULT_LAYOUT) -> bool:
     """Whether `id_path` is an object of the store at `root`, by the walk's
     rule but without listing the store (Design 2.5, last paragraph): each
     part spelled exactly as given; no folder on the way down a symbolic link,
     or a fixed folder or `resources/` of an object above it; and the last
-    folder holding the state file as a file. So it agrees with `walk`."""
+    folder marked as an object under `layout`. So it agrees with `walk`."""
     if id_path_refused(id_path):
         return False
-    state = STATE_FILES[namespace]
     folder = Path(root)
     above_is_object = False                 # the store root is never an object
     for part in id_path.split("/"):
@@ -287,23 +361,26 @@ def is_object(root: Path, namespace: str, id_path: str) -> bool:
         folder = folder / part
         if folder.is_symlink() or not folder.is_dir():
             return False
-        above_is_object = _holds_file(folder, state)
+        above_is_object = _marked(folder, namespace, layout)
     return above_is_object
 
 
-def objects_below(root: Path, namespace: str, id_path: str) -> list[str]:
+def objects_below(root: Path, namespace: str, id_path: str, *,
+                  layout: str = DEFAULT_LAYOUT) -> list[str]:
     """The id-paths of the objects nested anywhere below `id_path`, from one
     walk: what a rename of a work item refuses on (Design 5, row 7)."""
     prefix = id_path + "/"
-    return [p for p in walk(root, namespace).objects if p.startswith(prefix)]
+    return [p for p in walk(root, namespace, layout=layout).objects
+            if p.startswith(prefix)]
 
 
-def folder_parent(root: Path, namespace: str, id_path: str) -> str | None:
+def folder_parent(root: Path, namespace: str, id_path: str, *,
+                  layout: str = DEFAULT_LAYOUT) -> str | None:
     """The id-path of the object whose folder directly holds `id_path`'s
     folder, or None: when it sits in the store root, or in any folder that
     holds no state file (Design 3.2)."""
     above = id_path.rpartition("/")[0]
-    return above if above and is_object(root, namespace, above) else None
+    return above if above and is_object(root, namespace, above, layout=layout) else None
 
 
 def removal_blockers(folder: Path, store_root: Path) -> list[tuple[str, str]]:
@@ -312,17 +389,23 @@ def removal_blockers(folder: Path, store_root: Path) -> list[tuple[str, str]]:
     a 3.x one, wherever it is, hidden folders, fixed folders and
     `resources/` included. Each as `(its folder relative to the store root,
     "state" or the 3.x file's name)`, sorted. This lists nothing: it searches
-    everything the removal would delete."""
+    everything the removal would delete.
+
+    A `description.md` that is a front-matter record counts as a state file,
+    whatever the project's layout (TCW-183 Design 3.4): refusing on a stray
+    one is safe, deleting a record kept that way is not."""
     names = {*STATE_FILES.values()}
     legacy = {*LEGACY_STATE_FILES.values()}
     found: set[tuple[str, str]] = set()
     for path in folder.rglob("*"):
-        if path.parent == folder or path.name not in names | legacy:
+        if path.parent == folder or path.name not in names | legacy | {DESCRIPTION}:
             continue
         if not path.is_file():
             continue
+        if path.name == DESCRIPTION and not _front_matter_record(path.parent):
+            continue
         where = path.parent.relative_to(store_root).as_posix()
-        found.add((where, "state" if path.name in names else path.name))
+        found.add((where, path.name if path.name in legacy else "state"))
     return sorted(found)
 
 
@@ -333,13 +416,16 @@ def removal_blockers(folder: Path, store_root: Path) -> list[tuple[str, str]]:
 def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
                    where: Callable[[Path], str] = str,
                    skip: Iterable[Path] = (),
-                   unmade_message: str | None = None) -> list[Finding]:
+                   unmade_message: str | None = None,
+                   layout: str = DEFAULT_LAYOUT) -> list[Finding]:
     """Rows a to h of Design 2.6 for one walk, each folder reported once: a
     3.x folder (f) before an unmade one (h), before a misplaced (b) or
     reserved (c) one. `skip` holds files another check already reports, which
     row d leaves out. `unmade_message` is row h's message, at the folder's
-    state file; a backend that names no rule for items gives none."""
+    state file; a backend that names no rule for items gives none. The
+    messages name the file that marks an object under `layout`."""
     state = STATE_FILES[namespace]
+    marks = marker(namespace, layout)
     skipped = {Path(p) for p in skip}
     root = Path(root)
     problems: list[Finding] = []
@@ -374,7 +460,7 @@ def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
         elif kind == MISPLACED:
             problems.append(Finding("error", where(at),
                                     f"is not a child object of {full(detail)}: it has "
-                                    f"no {state}; give it one, or move it into "
+                                    f"no {marks}; give it one, or move it into "
                                     f"{RESOURCES}/"))
         elif kind == RESERVED:
             message = f"'{name}' is reserved in the {namespace} store"
@@ -392,13 +478,14 @@ def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
 
 
 def length_problems(id_paths: Iterable[str], root: Path, namespace: str, project: str,
-                    *, where: Callable[[Path], str] = str) -> list[Finding]:
+                    *, where: Callable[[Path], str] = str,
+                    layout: str = DEFAULT_LAYOUT) -> list[Finding]:
     """Row n of Design 2.6: each object of `id_paths` whose full identifier is
     longer than `ID_LIMIT`, as an error at its state file. The limit is kept by
     what makes objects; one placed by hand beyond it is still listed and read,
     and reported here (TCW-111 Design 4.2)."""
     from tcw.ids import length_problem
-    state = STATE_FILES[namespace]
+    state = marker(namespace, layout)
     found = []
     for id_path in id_paths:
         problem = length_problem(FullId(project, namespace, id_path))
@@ -445,11 +532,88 @@ def parse_state_text(text: str, file: Path) -> tuple[dict | None, str | None]:
     return _versioned(yaml.safe_load(text))
 
 
+CONVERT_HINT = "run 'tcw project convert-records'"
+
+
+def other_layout_message(layout: str) -> str:
+    """Design 3.2's message for a record kept in the layout other than
+    `layout`, the project's, without the file it is about."""
+    other = FRONT_MATTER if layout == STATE_FILE else STATE_FILE
+    return (f"this record is in the {other} layout, but the project's {LAYOUT_KEY} "
+            f"is {layout}; {CONVERT_HINT}")
+
+
+HALF_CONVERTED = f"this record is half converted between layouts; {CONVERT_HINT}"
+
+
+def no_front_matter_message() -> str:
+    """Design 3.3's message for a `description.md` with no front matter."""
+    return (f"has no front matter: its first line must be '---', followed by "
+            f"'{version_line().strip()}'")
+
+
+def read_record(folder: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT,
+                load: Callable[[Path], object] | None = None,
+                load_text: Callable[[str, Path], object] | None = None
+                ) -> tuple[dict | None, str | None, Path]:
+    """`read_state` for the record in `folder`, kept as `layout` says
+    (TCW-183 Design 2.4, 3.2, 3.3): its mapping without `tcw-version` and
+    None, or None and the problem's message. The third value is the file
+    the message is about: the state file or `description.md`, or the folder
+    itself when it is half converted.
+
+    A folder holding a state file and a front-matter `description.md` is
+    half converted under either layout; a record kept only in the other
+    layout is reported as that; under `front-matter`, a `description.md`
+    with no front matter is a missing version. A record that is not there
+    reads as `({}, None, <marker file>)`. `load` reads a state file, as for
+    `read_state`, and `load_text` parses front matter's YAML text, given the
+    file it came from (`yaml.safe_load` of the text by default); what either
+    raises, as for a state file that does not parse, is the caller's."""
+    folder = Path(folder)
+    state = folder / STATE_FILES[namespace]
+
+    def from_state() -> tuple[dict | None, str | None, Path]:
+        found, problem = read_state(state, load)
+        return found, problem, state
+
+    if namespace == "work":
+        return from_state()
+    has_state = state.is_file()
+    if has_state and _front_matter_record(folder):
+        return None, HALF_CONVERTED, folder
+    desc = folder / DESCRIPTION
+    if layout != FRONT_MATTER:
+        if has_state or not _front_matter_record(folder):
+            return from_state()
+        return None, other_layout_message(layout), desc
+    if has_state:
+        return None, other_layout_message(layout), state
+    if not desc.is_file():
+        return {}, None, desc
+    from tcw.front_matter import parse
+    found = parse(desc.read_text(encoding="utf-8"))
+    if found is None:
+        return None, no_front_matter_message(), desc
+    data = (load_text or (lambda text, _: yaml.safe_load(text)))(found.yaml_text, desc)
+    problem_free, problem = _versioned(data)
+    return problem_free, problem, desc
+
+
 def _versioned(data) -> tuple[dict | None, str | None]:
     problem = version_problem(data, state=True)
     if problem is not None:
         return None, problem
     return without_version(data), None
+
+
+def version_line_in(text: str) -> str | None:
+    """The `tcw-version` line of the YAML `text`, exactly as written and
+    wherever it stands, or None."""
+    for line in text.splitlines():
+        if _VERSION_LINE.match(line):
+            return line + "\n"
+    return None
 
 
 def existing_version_line(path: Path) -> str | None:
@@ -459,20 +623,26 @@ def existing_version_line(path: Path) -> str | None:
         text = Path(path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
-    for line in text.splitlines():
-        if _VERSION_LINE.match(line):
-            return line + "\n"
-    return None
+    return version_line_in(text)
 
 
-def state_text(path: Path, mapping: dict) -> str:
-    """What a writer writes to the state file at `path`: its existing
-    `tcw-version` line exactly as written, or `version_line()` for a new
-    file (Design 1.4), then `mapping` without `tcw-version`."""
-    first = existing_version_line(path) or version_line()
+def fields_text(existing: str | None, mapping: dict) -> str:
+    """The YAML a writer writes for `mapping`: the `tcw-version` line of
+    `existing`, the YAML it replaces, exactly as written, or
+    `version_line()` when there is none (Design 1.4), then `mapping`
+    without `tcw-version`. For a front-matter record `existing` is its
+    front matter's text alone, never its body (TCW-183 Design 2.3)."""
+    first = (version_line_in(existing) if existing is not None else None) \
+        or version_line()
     body = without_version(mapping)
     return first + (yaml.safe_dump(body, sort_keys=False, allow_unicode=True)
                     if body else "")
+
+
+def state_text(path: Path, mapping: dict) -> str:
+    """What a writer writes to the state file at `path`: `fields_text` over
+    the file's present text."""
+    return fields_text(existing_version_line(path), mapping)
 
 
 def id_problem(mapping: dict, id_path: str) -> str | None:

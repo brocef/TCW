@@ -22,3 +22,5 @@ The override is files and nothing else: each file written is named on standard
 error, and nothing is staged or committed. A write that fails part-way removes
 the override folder it had just made, rather than leaving an empty one behind;
 an override that already existed keeps what the write put in it.
+
+Under `record-layout: front-matter` an override is one `description.md` too, its fields as front matter; the override is read, reset and removed the same way.

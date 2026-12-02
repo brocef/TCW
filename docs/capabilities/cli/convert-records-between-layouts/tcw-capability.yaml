@@ -1,0 +1,7 @@
+tcw-version: 4.0.0
+name: Convert records between layouts
+Status: Supported
+Subject:
+    - tcw.taxonomy/record-layout
+    - tcw.taxonomy/format-version
+Feature: tcw.taxonomy/project-registry

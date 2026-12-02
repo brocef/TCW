@@ -1,1 +1,3 @@
 In any of the three stores, a folder with no state file may group objects. It is not an object and is never listed, but its name is part of the full identifier of every object inside it. It may hold a `README.md` describing the objects in it, which `tcw validate` accepts, as it does one in the store's root; any other file directly in it, or in the store's root, is reported as not part of any object.
+
+Under `record-layout: front-matter` a folder holding `description.md` is a term or capability, so an organising folder in those stores holds none; `tcw project convert-records` refuses to convert while one does.

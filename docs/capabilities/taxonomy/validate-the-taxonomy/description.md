@@ -17,3 +17,5 @@ the rest still run. The checks of inheritance cycles and of a project ID
 colliding with a top-level entry are gone.
 
 It checks every term's `labels:` in the declaration that holds it: a value that is not a mapping, a key that is not lowercase words joined by single hyphens, and a value that is empty, spans lines, or is not text (YAML reads an unquoted `yes`, number or date as something else, and the message says to quote it) are each an error naming the term's state file. A `null` value is not an error: it clears an inherited label. A malformed declaration does not stop a listing: its usable labels are still read, and the rest are left out.
+
+Under `record-layout: front-matter` the fields are read from the front matter of `description.md`, and the description is what follows it.

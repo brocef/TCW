@@ -9,3 +9,5 @@ A term is a folder holding `tcw-taxonomy.yaml`. `tcw taxonomy add --parent` writ
 At a path my project already inherits a term at, `add` writes an override (see [Override an inherited term](tcw://tcw.capabilities/taxonomy/override-an-inherited-term)): my own term there, holding only what differs from the inherited term, never `relatesTo`, and standard error says `<new full id> overrides <inherited full id>`. When nothing given differs, it is refused (exit 3) and writes nothing.
 
 `--label K=V` (repeat it for more) writes labels with the new entry (see [Label a term](tcw://tcw.capabilities/taxonomy/label-a-term)); a malformed one, or a key given twice, is a usage error (exit 2) and nothing is written. At an inherited path, only the labels that differ from the inherited entry's are written.
+
+Under `record-layout: front-matter` a term is a folder holding `description.md` alone, its fields as front matter at the top, and `add` writes that one file.

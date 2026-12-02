@@ -62,6 +62,13 @@ class Target:
     store: object = None       # a tree store, for check g
 
 
+def _layout(target: Target) -> str:
+    """How the target's store keeps its records (TCW-183 Design 4.2a): its
+    project's `record-layout`, and the state file for a work item."""
+    from tcw.object_folders import DEFAULT_LAYOUT
+    return getattr(target.store, "layout", DEFAULT_LAYOUT)
+
+
 def _stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
@@ -103,7 +110,7 @@ def _tree_target(namespace: str, source: str) -> Target:
     except (IdError, UsageError, NotFound, ValueError):
         # Design 5.5: a folder whose name breaks the grammar is the object
         # when the walk lists exactly that folder.
-        if source not in walk(store.root, namespace).objects:
+        if source not in walk(store.root, namespace, layout=store.layout).objects:
             raise
         full_id = FullId(store.project_id, namespace, source)
     return Target(full_id, Path(store.root), Path(root), store.move, None, store=store)
@@ -251,7 +258,8 @@ def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> st
             raise UsageError(f"{into}: {rel} would be a folder inside an object's "
                              f"folder that is not an object")
         folder = folder / part
-        in_object = exists and is_object(target.store_root, namespace, rel)
+        in_object = exists and is_object(target.store_root, namespace, rel,
+                                         layout=_layout(target))
     new = f"{joined}/{last}"
     if new == old:
         raise Refused(f"{target.full_id} is already in {joined}; nothing was changed")
@@ -273,7 +281,7 @@ def _split_full(text: str) -> tuple[str, str, str]:
 
 def _pairs(target: Target, namespace: str, new_path: str) -> list[tuple[FullId, FullId]]:
     old = target.full_id.id_path
-    nested = objects_below(target.store_root, namespace, old)
+    nested = objects_below(target.store_root, namespace, old, layout=_layout(target))
     return [(target.full_id.with_id_path(p), target.full_id.with_id_path(new_path + p[len(old):]))
             for p in [old, *nested]]
 
@@ -486,16 +494,25 @@ def _own_id(target: Target, namespace: str, old_path: str, new_path: str,
             lines: list[str]) -> None:
     """A renamed term's or capability's own `id`, when it holds the old
     last part (Design 5.2): written with the repository's references."""
-    from tcw.object_folders import STATE_FILES
-    from tcw.rewrite import rewrite_own_id
+    from tcw.object_folders import FRONT_MATTER, marker
+    from tcw.rewrite import read_record_text, rewrite_own_id, yaml_span
     from tcw.store.fs import _atomic_write_all
     old_last, new_last = old_path.rpartition("/")[2], new_path.rpartition("/")[2]
     if old_last == new_last:
         return
-    path = target.store_root / old_path / STATE_FILES[namespace]
-    text = path.read_text(encoding="utf-8")
-    new_text, own = rewrite_own_id(text, old_last, new_last)
+    layout = _layout(target)
+    front = layout == FRONT_MATTER
+    path = target.store_root / old_path / marker(namespace, layout)
+    text = read_record_text(path, front)
+    # Under `front-matter` the `id` is looked for in the front matter alone
+    # (TCW-183 Design 2.5); a record with none was refused before.
+    span = yaml_span(text, front)
+    if span is None:
+        return
+    start, end = span
+    new_yaml, own = rewrite_own_id(text[start:end], old_last, new_last)
     if own == "changed":
+        new_text = text[:start] + new_yaml + text[end:]
         _atomic_write_all([(path, new_text)])
         line = f"wrote {shown(path)}: id {old_last} -> {new_last}"
         lines.append(line)
@@ -506,14 +523,16 @@ def _folder_warning(target: Target, namespace: str, new: FullId) -> str | None:
     """TCW-111 Design 3.2's warning, when the moved object's folder now sits
     in another object's folder that its `parent` does not name."""
     from tcw.object_folders import disagreement, folder_parent
-    above = folder_parent(target.store_root, namespace, new.id_path)
+    above = folder_parent(target.store_root, namespace, new.id_path,
+                          layout=_layout(target))
     parent = None
     try:
         if namespace == "work":
             parent = target.reporter.read(new.id_path).parent
         else:
-            from tcw.object_folders import read_state, STATE_FILES
-            data, _ = read_state(target.store_root / new.id_path / STATE_FILES[namespace])
+            from tcw.object_folders import read_record
+            data, _, _ = read_record(target.store_root / new.id_path, namespace,
+                                     layout=_layout(target))
             value = (data or {}).get("parent")
             if isinstance(value, str):
                 from tcw.ids import parse_full_id

@@ -29,6 +29,8 @@ the read is bounded, so a stalled producer is refused rather than stored half-wr
 and nothing piped simply means no body),
 and set status/fields with `tcw capabilities set` where needed. Each capability is
 a folder at its path, holding `tcw-capability.yaml` (its name and status) and
-`description.md` (its body); later capabilities in the same namespace are folders
+`description.md` (its body), or, when the project sets
+`record-layout: front-matter`, `description.md` alone with the name and status
+as front matter at its top; later capabilities in the same namespace are folders
 beside it (`<namespace>/<slug>`). `add` prints the new capability's full
 identifier, `<project>.capabilities/<path>`. Finish with `tcw validate`.

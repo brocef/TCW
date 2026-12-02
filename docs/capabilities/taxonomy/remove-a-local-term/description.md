@@ -3,3 +3,5 @@ As a user, I run `tcw taxonomy rm <path>` to delete one of my project's own term
 Removing a term deletes its files, and each folder above it that the removal leaves empty, and nothing else: each file and folder removed is named on standard error, nothing is staged or committed, and a term whose files git has never seen is removed like any other.
 
 A removal is refused while anything it would delete holds a state file, or a TCW 3.x `meta.yaml` or `item.yaml`, which names tcw migrate.
+
+Under `record-layout: front-matter` a `description.md` with front matter below the folder counts as a state file.

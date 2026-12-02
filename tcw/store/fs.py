@@ -38,11 +38,14 @@ from tcw.labels import LABELS_KEY, labels_problems, usable
 from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
                      id_path_problem, length_problem, parse_address, parse_stored, sort_input)
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
-from tcw.object_folders import (EXTRA, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
+from tcw.front_matter import compose as compose_front_matter
+from tcw.front_matter import parse as parse_front_matter
+from tcw.object_folders import (EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
-                                length_problems,
-                                object_paths, read_state, removal_blockers, remove_emptied,
+                                layout_of, length_problems, marker,
+                                fields_text, object_paths, read_record, read_state,
+                                removal_blockers, remove_emptied,
                                 shape_problems,
                                 state_text, walk)
 from tcw.output import shown as _shown
@@ -779,6 +782,18 @@ def load_yaml(path: Path, unique: bool = False) -> dict:
     return data
 
 
+def _load_yaml_text(text: str, path: Path) -> dict:
+    """`load_yaml` of YAML text read from `path`, such as a record's front
+    matter (TCW-183 Design 2.4): `{}` for no content, `NotAMapping` for a
+    document that is not a mapping."""
+    data = _load_named_yaml(text, path, yaml.SafeLoader)
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise NotAMapping(f"{path}: expected a mapping, found {type(data).__name__}")
+    return data
+
+
 def load_config(path: Path) -> dict:
     """The project sentinel, read as a mapping, refusing as a `ValueError`.
 
@@ -1161,6 +1176,13 @@ class FsTreeStore:
         # family only to learn what that one file holds.
         project_id = self._config().get("id")
         self.project_id = project_id if isinstance(project_id, str) else ""
+        # How this store's own project keeps its records' fields (TCW-183
+        # Design 1.2): read from that project's shared file, like `config`,
+        # so each member of an inheritance chain is read by its own setting.
+        try:
+            self.layout = layout_of(self._config())
+        except ValueError as bad:
+            raise StoreDeclarationError(f"{self._config_path()}: {bad}") from None
         # The project the command acts on: this store's own unless it was
         # opened for another (`active_root`), as a source of the active
         # project's view or an owner's store read by `Locator.read` is. Such a
@@ -1256,7 +1278,7 @@ class FsTreeStore:
         agrees with the folder: the folder parent is its override (TCW-112
         Design 6.7)."""
         id_path = getattr(obj, "slug", None) or obj.path
-        above = folder_parent(self.root, self.COMPONENT, id_path)
+        above = folder_parent(self.root, self.COMPONENT, id_path, layout=self.layout)
         parent = obj.parent
         if above is not None and isinstance(parent, FullId) \
                 and parent.id_path == above and parent.project != self.project_id \
@@ -1299,8 +1321,8 @@ class FsTreeStore:
                         out.append(Finding(problem[0], where, problem[1]))
             warning = self.folder_disagreement(obj)
             if warning:
-                out.append(Finding("warning", self._where(self.root / id_path /
-                                                          self.STATE_FILE), warning))
+                out.append(Finding("warning", self._where(
+                    self._record_file(self.root / id_path)), warning))
         def parent_of(id_path: str) -> str | None:
             # A scoped check reads only the objects up the selected one's
             # chain, never the whole store, which may hold a broken file.
@@ -1430,17 +1452,31 @@ class FsTreeStore:
         second open, and an escaped meta reads as `{}`, which `_term` would turn
         into a *phantom* term named after its own slug rather than a miss.
         """
-        return self._within_store(d) and self._within_store(d / self.STATE_FILE)
+        return self._within_store(d) and self._within_store(self._record_file(d))
+
+    @property
+    def marker_name(self) -> str:
+        """The file that makes a folder one of this store's objects: its
+        state file, or `description.md` under `record-layout: front-matter`
+        (TCW-183 Design 3.1)."""
+        return marker(self.COMPONENT, self.layout)
+
+    def _record_file(self, d: Path) -> Path:
+        """The file holding the fields of the object folder `d`, which
+        findings about those fields name (TCW-183 Design 4.2a)."""
+        return d / self.marker_name
 
     def _state(self, d: Path) -> dict:
-        """The object folder `d`'s state file, without `tcw-version`: `{}`
-        when it has none or the file escapes the store, and `StateFileProblem`
+        """The object folder `d`'s fields, without `tcw-version`, from its
+        state file or its front matter as the store's layout says: `{}` when
+        it has none or the file escapes the store, and `StateFileProblem`
         (exit 1) when its version is one this TCW cannot read, so such a file
-        is never interpreted or rewritten (TCW-111 Design 1.5)."""
-        path = d / self.STATE_FILE
-        if not self._within_store(path):
+        is never interpreted or rewritten (TCW-111 Design 1.5), or when it is
+        kept in the other layout or half converted (TCW-183 Design 3.2)."""
+        if not self._within_store(self._record_file(d)):
             return {}
-        data, problem = read_state(path, load_yaml)
+        data, problem, path = read_record(d, self.COMPONENT, layout=self.layout,
+                                          load=load_yaml, load_text=_load_yaml_text)
         if problem is not None:
             raise StateFileProblem(path, problem)
         return data
@@ -1678,7 +1714,7 @@ class FsTreeStore:
         directly inside that object's own folder (a, b, c and f), which is how
         `tcw serve` checks the object it just wrote. Row d leaves out the
         leftover config file `_legacy_config_problems` already reports."""
-        found = walk(self.root, self.COMPONENT)
+        found = walk(self.root, self.COMPONENT, layout=self.layout)
         if id_path is not None:
             def own(path: str) -> bool:
                 return path.rpartition("/")[0] == id_path
@@ -1690,9 +1726,9 @@ class FsTreeStore:
         skip = {self.root / self.LEGACY_CONFIG_NAME} if self.LEGACY_CONFIG_NAME else set()
         named = [p for p in found.objects if id_path is None or p == id_path]
         return shape_problems(found, self.root, self.COMPONENT, self.project_id,
-                              where=self._where, skip=skip) + \
+                              where=self._where, skip=skip, layout=self.layout) + \
             length_problems(named, self.root, self.COMPONENT, self.project_id,
-                            where=self._where)
+                            where=self._where, layout=self.layout)
 
     def _where(self, path: Path | str) -> str:
         """A finding's `where`: `path`, or an entry's slug joined onto the store
@@ -1800,7 +1836,7 @@ class FsTreeStore:
     def own_paths(self) -> list[str]:
         """The id-paths of this project's own objects (TCW-112 choice 1), in
         name order. Reads no other project."""
-        return [p for p in object_paths(self.root, self.COMPONENT)
+        return [p for p in object_paths(self.root, self.COMPONENT, layout=self.layout)
                 if self._entry_readable(self.root / p)]
 
     def has_own(self, id_path: str) -> bool:
@@ -1815,15 +1851,25 @@ class FsTreeStore:
         # The cheap stat first, so a miss pays no `resolve()`; containment
         # second; the spelling, read from the listings, third.
         return d.is_dir() and self._entry_readable(d) \
-            and is_object(self.root, self.COMPONENT, id_path)
+            and is_object(self.root, self.COMPONENT, id_path, layout=self.layout)
 
     def _declared_description(self, d: Path) -> str | None:
         """The object folder `d`'s declared description (Design 2.3): its
-        `description.md`, possibly empty, or None when it has none."""
+        `description.md`, possibly empty, or None when it has none. Under
+        `front-matter`, the body below the front matter, which every record
+        has, so never None there (TCW-183 Design 2.6)."""
         desc = d / "description.md"
         if desc.is_file() and self._within_store(desc):
-            return desc.read_text(encoding="utf-8")
+            return self._body(desc.read_text(encoding="utf-8"))
         return None
+
+    def _body(self, text: str) -> str:
+        """The description `description.md`'s `text` holds: all of it, or
+        under `front-matter` what follows the front matter."""
+        if self.layout != FRONT_MATTER:
+            return text
+        found = parse_front_matter(text)
+        return found.body if found is not None else text
 
     def _declarations(self) -> dict[str, "Declaration | None"]:
         """This project's own declarations, by id-path (Design 2.2, 2.3):
@@ -2051,7 +2097,8 @@ class FsTreeStore:
         fails."""
         from tcw.object_folders import move_object_folder, objects_below
         report = report or (lambda line: None)
-        moved = [id_path, *objects_below(self.root, self.COMPONENT, id_path)]
+        moved = [id_path, *objects_below(self.root, self.COMPONENT, id_path,
+                                         layout=self.layout)]
         pairs = [(FullId(self.project_id, self.COMPONENT, p),
                   FullId(self.project_id, self.COMPONENT, new_id_path + p[len(id_path):]))
                  for p in moved]
@@ -2166,9 +2213,36 @@ class FsTreeStore:
         files this call never wrote.
         """
         owned = _mkdir_owned(d)
-        self._write_files(
-            [(d / self.STATE_FILE, state_text(d / self.STATE_FILE, meta))],
-            owned_dir=d if owned else None, removed=removed)
+        self._write_files(self._record_writes(d, meta, None),
+                          owned_dir=d if owned else None, removed=removed)
+
+    def _record_writes(self, d: Path, meta: dict, description: str | None
+                       ) -> list[tuple[Path, str]]:
+        """The files and texts that write the object folder `d` with the
+        fields `meta` and, unless None, the description (TCW-183 Design 2.3,
+        4.2). Under `state-file`, the state file, keeping its version line,
+        and `description.md` when a description is given. Under
+        `front-matter`, `description.md` alone: its version line, body and
+        byte-order mark kept as they are unless replaced, read without
+        changing a line ending."""
+        if self.layout != FRONT_MATTER:
+            state = d / self.STATE_FILE
+            writes = [(state, state_text(state, meta))]
+            if description is not None:
+                writes.append((d / "description.md", description))
+            return writes
+        desc = d / "description.md"
+        existing = None
+        if desc.is_file() and self._within_store(desc):
+            existing = desc.read_text(encoding="utf-8", newline="")
+        found = parse_front_matter(existing) if existing is not None else None
+        if description is None:
+            description = found.body if found is not None else (existing or "")
+        bom = found.bom if found is not None else False
+        text = compose_front_matter(
+            fields_text(found.yaml_text if found is not None else None, meta),
+            description, bom=bom)
+        return [(desc, text)]
 
     def _object_modified(self, d: Path, fields: dict) -> str:
         """When an object folder's files last changed."""
@@ -2189,7 +2263,7 @@ class FsTreeStore:
         # and a taxonomy entry with no kind is not a term.
         meta = self._state(d)
         desc = d / "description.md"
-        description = (desc.read_text(encoding="utf-8")
+        description = (self._body(desc.read_text(encoding="utf-8"))
                        if desc.exists() and self._within_store(desc) else "")
         return meta, description, self._resource_files(d)
 
@@ -2207,10 +2281,8 @@ class FsTreeStore:
         # probe carried, where a second writer creating the entry between our
         # check and our failure would have had its directory removed.
         owned = _mkdir_owned(d)
-        self._write_files(
-            [(d / self.STATE_FILE, state_text(d / self.STATE_FILE, meta)),
-             (d / "description.md", description)],
-            owned_dir=d if owned else None)
+        self._write_files(self._record_writes(d, meta, description),
+                          owned_dir=d if owned else None)
 
 
 class _View:
@@ -2263,10 +2335,15 @@ class _View:
         return self._combined[key]
 
     def unreadable_problem(self, id_path: str, project_id: str) -> StateFileProblem:
-        """The version problem of `project_id`'s object at `id_path`."""
+        """The problem of `project_id`'s object at `id_path` that a listing
+        recorded: its version, or its layout (TCW-183 Design 3.2), at the
+        file or folder it names."""
         member = self.stores[project_id]
-        path = member.root / id_path / member.STATE_FILE
-        return StateFileProblem(path, member.unreadable.get(path, "cannot be read"))
+        folder = member.root / id_path
+        for path, problem in member.unreadable.items():
+            if path == folder or path.parent == folder:
+                return StateFileProblem(path, problem)
+        return StateFileProblem(member._record_file(folder), "cannot be read")
 
 
 #: Design 6.4's message for a TCW 3.x override pointer.
@@ -2482,7 +2559,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # advertise what `show`/`rm` refuse, so a state file reached through
         # a symbolic link out of the store is left out too; the walk never
         # enters a symlinked folder, but the file itself can be one.
-        return [p for p in object_paths(self.root, "taxonomy")
+        return [p for p in object_paths(self.root, "taxonomy", layout=self.layout)
                 if self._entry_readable(self.root / p) and self._listable(self.root / p)]
 
     def list_all(self, local_only: bool = False) -> list[Term]:
@@ -2578,8 +2655,8 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         d, meta = self._write_target(own)
         meta = dict(meta)
         stored = meta.get(LABELS_KEY)
-        meta[LABELS_KEY] = _laid_labels(stored, changes, _shown(d / self.STATE_FILE))
-        state = d / self.STATE_FILE
+        meta[LABELS_KEY] = _laid_labels(stored, changes, _shown(self._record_file(d)))
+        state = self._record_file(d)
         # Nothing changed is judged on what the stored labels say, so a
         # second clear of one key writes nothing (D4.2), and neither does a
         # hand-written file whose labels already say it, in whatever style.
@@ -2795,7 +2872,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             records.append(term)
             declared_parents[slug] = _stored_parent(decl.fields.get("parent"), "taxonomy")
             where = self._where(slug)
-            state = self._where(self.root / slug / self.STATE_FILE)
+            state = self._where(self._record_file(self.root / slug))
             if (problem := _bad_name(slug)):
                 problems.append(Finding("error", where, problem))
             if (problem := id_problem(decl.fields, slug)):
@@ -2840,7 +2917,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # Labels are checked in the declaration that holds them (TCW-179
         # spec D7), at its state file; an inherited term's are its owner's.
         if LABELS_KEY in fields:
-            state_file = self._where(self.root / where_slug / self.STATE_FILE)
+            state_file = self._where(self._record_file(self.root / where_slug))
             problems += [Finding("error", state_file, problem)
                          for problem in labels_problems(fields[LABELS_KEY])]
         for ref in fields.get("relatesTo") or []:
@@ -2951,7 +3028,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             meta["kind"] = new_kind if provided["kind"] is not None else "Vocabulary"
         if provided.get("labels"):
             meta[LABELS_KEY] = _laid_labels(meta.get(LABELS_KEY), provided["labels"],
-                                            _shown(d / self.STATE_FILE))
+                                            _shown(self._record_file(d)))
 
         # A Feature names at least one Vocabulary entry. Checked on the term as
         # the project will see it, its own new declaration combined over its
@@ -3044,13 +3121,13 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             rel = d.relative_to(self.root).as_posix()
         except ValueError:
             return False
-        return is_object(self.root, "capabilities", rel)
+        return is_object(self.root, "capabilities", rel, layout=self.layout)
 
     def _object_dirs(self) -> list[str]:
         """The id-path of every object the walk finds, minus those whose state
         file is reached through a symbolic link out of the store or whose
         version cannot be read."""
-        return [p for p in object_paths(self.root, "capabilities")
+        return [p for p in object_paths(self.root, "capabilities", layout=self.layout)
                 if self._entry_readable(self.root / p) and self._listable(self.root / p)]
 
     def _compose_body(self, path: str, found: Combined, stores: dict) -> str:
@@ -3587,7 +3664,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             declared_parents[path] = _stored_parent(decl.fields.get("parent"),
                                                     "capabilities")
             where = self._where(path)
-            state = self._where(self.root / path / self.STATE_FILE)
+            state = self._where(self._record_file(self.root / path))
 
             def error(message: str, at: str = where) -> None:
                 problems.append(Finding("error", at, message))
@@ -3638,7 +3715,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         and retired fields and invalid values, and, on the fields as the
         project sees them (`combined`), the fields one value requires. Each
         is at the state file, which holds the fields (AC 16)."""
-        where = self._where(self.root / path / self.STATE_FILE)
+        where = self._where(self._record_file(self.root / path))
         out: list[Finding] = []
 
         def found(message: str) -> None:

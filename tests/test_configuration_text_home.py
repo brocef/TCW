@@ -36,7 +36,7 @@ PERSONAL = REFERENCES / "personal.md"
 # Every configuration key path (criterion 7). `*` is a name the project
 # chooses: a stage, a procedure or a project ID.
 KEY_PATHS = (
-    "id", "user.name",
+    "id", "user.name", "record-layout",
     "taxonomy.path", "taxonomy.repository",
     "capabilities.path", "capabilities.repository",
     "work.path", "work.repository", "work.backend", "work.tags",
@@ -54,7 +54,7 @@ LABELS = ("Shared", "Overridable", "Personal only")
 
 
 def test_the_key_path_list_has_no_repeats():
-    assert len(KEY_PATHS) == len(set(KEY_PATHS)) == 33
+    assert len(KEY_PATHS) == len(set(KEY_PATHS)) == 34
 
 
 # ── criterion 6: the router and its references ───────────────────────────────

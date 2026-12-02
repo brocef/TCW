@@ -281,6 +281,7 @@ to another is written `tcw://` followed by the full identifier, and
 | `tcw validate [--remote]` | checks every file, reference and link in the project; in a Jira-mode project the item references, stages and declared record changes are checked only with `--remote`, which also checks the Jira workflow |
 | `tcw project list`        | lists this project and every project related to it                                                                                                                                                         |
 | `tcw project config`      | prints the configuration commands run with; `--origin` says where each value came from                                                                                                                     |
+| `tcw project convert-records` | moves this project's terms and capabilities to the other record layout (fields in a state file, or as front matter in `description.md`), then sets `record-layout`                                     |
 | `tcw serve`               | starts a local web app for reading and editing all three axes                                                                                                                                              |
 | `tcw taxonomy`            | the vocabulary and features                                                                                                                                                                                |
 | `tcw capabilities`        | what a user can do                                                                                                                                                                                         |
@@ -460,6 +461,24 @@ registered in the taxonomy before a capability names it.
 Creating the ledger's folder is `tcw project new capabilities`, and checking it is
 `tcw validate`. Which projects capabilities are inherited from is set by the
 project's parent links (`parents:` in `.tcw/tcw-config.yaml`).
+
+#### Where a record's fields are kept
+
+Each taxonomy entry and each capability is a folder. By default its fields
+(name, kind or status, links) are in a state file, `tcw-taxonomy.yaml` or
+`tcw-capability.yaml`, beside a `description.md` holding its text. A project
+can instead keep the fields as YAML front matter, a block between two `---`
+lines at the top of `description.md`, so each record is one Markdown file, by
+setting `record-layout: front-matter` in `.tcw/tcw-config.yaml`. Every command
+works the same either way; work items always keep their state file. Switch
+with `tcw project convert-records`, which converts every record and then sets
+the key; editing the key by hand converts nothing. See
+[Where a record's fields are kept](docs/guide/taxonomy-and-capabilities.md#where-a-records-fields-are-kept).
+
+```sh
+tcw project convert-records --to front-matter --dry-run   # what it would change
+tcw project convert-records --to front-matter
+```
 
 ```sh
 tcw capabilities add billing/invoices "Download an invoice as PDF" < invoices.md

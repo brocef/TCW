@@ -35,6 +35,7 @@ import yaml
 from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
 from tcw.findings import Finding
 from tcw.errors import TcwError
+from tcw.front_matter import parse as parse_front_matter
 from tcw.object_folders import STATE_FILES, walk
 from tcw.project_files import LEGACY_SENTINEL, SENTINEL
 from tcw.locate import UNRESOLVED
@@ -410,14 +411,72 @@ def _resource_folders(project_root: Path) -> list[Path]:
     found: list[Path] = []
     for comp in ("taxonomy", "capabilities"):
         try:
-            root = STORE_CLASSES[comp].open(project_root).root
+            store = STORE_CLASSES[comp].open(project_root)
         except (ValueError, TcwError):
             continue
-        found += [(root / p).resolve() for p in walk(root, comp).resources]
+        found += [(store.root / p).resolve()
+                  for p in walk(store.root, comp, layout=store.layout).resources]
     work_root = _work_root(project_root)
     if work_root is not None:
         found += [(work_root / p).resolve() for p in walk(work_root, "work").resources]
     return found
+
+
+def _front_matter_records(project_root: Path) -> set[Path]:
+    """Every object's `description.md`, resolved, in this project's stores
+    that keep their records' fields as front matter (TCW-183 Design 8.1). A
+    store that will not open has none here; its own check reports why."""
+    from tcw.object_folders import DESCRIPTION, FRONT_MATTER
+    found: set[Path] = set()
+    for comp in ("taxonomy", "capabilities"):
+        try:
+            store = STORE_CLASSES[comp].open(project_root)
+        except (ValueError, TcwError):
+            continue
+        if store.layout != FRONT_MATTER:
+            continue
+        for id_path in walk(store.root, comp, layout=store.layout).objects:
+            file = store.root / id_path / DESCRIPTION
+            if file.is_file():
+                found.add(file.resolve())
+    return found
+
+
+def _on_file_lines(error: yaml.YAMLError, shift: int) -> yaml.YAMLError:
+    """`error` with each position it names moved `shift` lines down: front
+    matter's lines counted from the file's first, the opening `---`
+    (TCW-183 Design 3.3)."""
+    # The two names can hold one mark, which must move once.
+    marks = {id(m): m for m in (getattr(error, "context_mark", None),
+                                getattr(error, "problem_mark", None)) if m is not None}
+    for mark in marks.values():
+        mark.line += shift
+    return error
+
+
+def _front_matter_findings(f: Path, raw: str, project_root: Path
+                           ) -> tuple[list[Finding], bool]:
+    """The YAML findings for a front-matter record's `description.md` whose
+    text is `raw`, as the scan makes them for a state file (TCW-183 Design
+    8.1): a syntax error, a duplicate key, or front matter that is not a
+    mapping, each at the file. Also whether the component checks must be
+    skipped. A file with no front matter is the store's to report."""
+    found = parse_front_matter(raw)
+    if found is None:
+        return [], False
+    where = _rel(f, project_root)
+    try:
+        data = _load_named_yaml(found.yaml_text, f, _UniqueKeyLoader)
+    except yaml.YAMLError as e:
+        marked = isinstance(e, yaml.MarkedYAMLError)
+        if marked:
+            # Counted from the YAML's first line; the opening `---` is above it.
+            e = _on_file_lines(e, 1)
+        return [Finding("error", where, str(e))], marked
+    if data is not None and not isinstance(data, dict):
+        return [Finding("error", where,
+                        f"expected a mapping, found {type(data).__name__}")], True
+    return [], False
 
 
 def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding], bool]:
@@ -479,10 +538,19 @@ def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding]
                 # re-reads this file through `load_yaml`, which now raises on it.
                 yaml_syntax_error = True
 
-    # (b) tcw:// link resolution
+    # (a) again, for records whose fields are a description's front matter
+    # (TCW-183 Design 8.1), and (b) tcw:// link resolution, in their bodies only.
+    fronts = _front_matter_records(project_root)
     for root in roots:
         for f in _iter(root, "*.md"):
             raw, unreadable = _read_text(f)
+            if unreadable is None and f.resolve() in fronts:
+                found, stops = _front_matter_findings(f, raw, project_root)
+                problems += found
+                yaml_syntax_error = yaml_syntax_error or stops
+                parsed = parse_front_matter(raw)
+                if parsed is not None:
+                    raw = parsed.body
             if unreadable is not None:
                 # A resource that cannot be read as text is still a resource:
                 # said, not counted against the project.
@@ -547,6 +615,7 @@ def config_findings(project_root: Path) -> list[Finding]:
         findings.append(Finding("warning", LOCAL_FILE, TRACKED_PERSONAL_FILE))
     if personal_file_tracked(project_root, LOCAL_MANIFEST):         # TCW-107 1.9
         findings.append(Finding("warning", LOCAL_MANIFEST, TRACKED_PERSONAL_FILE))
+    findings += _layout_version_findings(project_root)
     from tcw.migrate.progress import PROGRESS
     if (project_root / PROGRESS).is_file():
         # Every command reads the half-migrated tree as finished, so this is
@@ -556,6 +625,32 @@ def config_findings(project_root: Path) -> list[Finding]:
     elif (project_root / LEGACY_SENTINEL).is_file():
         findings.append(Finding("warning", LEGACY_SENTINEL, LEFTOVER_LEGACY_FILE))
     return findings
+
+
+def _layout_version_findings(project_root: Path) -> list[Finding]:
+    """TCW-183 Design 6.2: `record-layout: front-matter` in a shared file
+    whose `tcw-version` is older than the first TCW that reads the key, which
+    an older TCW would read as a project with no records. A file that cannot
+    be read, or a value that is neither layout, is reported elsewhere."""
+    from tcw.object_folders import FRONT_MATTER, LAYOUT_KEY, LAYOUT_SINCE, layout_of
+    from tcw.project_files import VERSION_KEY, _pair
+    from tcw.store.fs import load_config
+    path = project_root / SENTINEL
+    try:
+        layout = layout_of(load_config(path))
+        # `load_config` leaves out the version, which is about the file.
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        version = raw.get(VERSION_KEY) if isinstance(raw, dict) else None
+        older = isinstance(version, str) and _pair(version) < _pair(LAYOUT_SINCE)
+    except (ValueError, OSError, yaml.YAMLError):
+        return []
+    if layout != FRONT_MATTER or not older:
+        return []
+    return [Finding("error", SENTINEL,
+                    f"{LAYOUT_KEY} is {FRONT_MATTER}, but {VERSION_KEY} is {version}: "
+                    f"a TCW older than {LAYOUT_SINCE} would read this project as having "
+                    f"no taxonomy or capabilities; run 'tcw project convert-records', "
+                    f"which records the version that reads them")]
 
 
 def validate(project_root: Path, *, target: ValidationTarget | None = None,

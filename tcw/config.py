@@ -325,8 +325,9 @@ def built_in_values() -> dict:
     from tcw.store.base import PROCEDURE_IDS
     from tcw.work.config import DEFAULT_BACKEND, HookLimits
     from tcw.work.model import STAGES
+    from tcw.object_folders import DEFAULT_LAYOUT, LAYOUT_KEY
     limits = HookLimits()
-    return {"work": {
+    return {LAYOUT_KEY: DEFAULT_LAYOUT, "work": {
         "backend": DEFAULT_BACKEND,
         "hooks": {"timeout": limits.timeout, "output-cap": limits.output_cap},
         "stages": {s.name: {"prompt": [{"builtin": True}]} for s in STAGES if s.prompt},

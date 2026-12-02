@@ -26,7 +26,7 @@ from pathlib import Path
 from tcw.migrate.legacy import (ROOT_CONFIG, STATE_3X, extends_3x, ledger_3x,
                                 override_target_3x, parse_mapping_3x)
 from tcw.migrate.model import Blocker, Report
-from tcw.object_folders import STATE_FILES
+from tcw.object_folders import DEFAULT_LAYOUT, DESCRIPTION, STATE_FILES, is_object, layout_of
 from tcw.store.config_edit import read_text
 
 B9_FIX = ("move the folder to the original's path and delete the overrides key by hand, "
@@ -107,11 +107,23 @@ def _sources(mapping: dict, family) -> dict[str, _Source]:
         recorded = read_record(member.folder)
         ids = recorded.get("capability-ids")
         ids = {str(k): str(v) for k, v in ids.items()} if isinstance(ids, dict) else {}
+        layout = member_layout(member)
         gone = {path for path in ids.values()
                 if folder is None
-                or not (folder / path / STATE_FILES["capabilities"]).is_file()}
+                or not is_object(folder, "capabilities", path, layout=layout)}
         out[pid] = _Source(ids, gone, folder, bool(recorded))
     return out
+
+
+def member_layout(member) -> str:
+    """How a 4.x related project keeps its records (TCW-183 Design 7): the
+    `record-layout` of its own shared file, read as `member.raw`. A value
+    that is neither layout is that project's to report; read here as the
+    default."""
+    try:
+        return layout_of(member.raw)
+    except ValueError:
+        return DEFAULT_LAYOUT
 
 
 def plan_overrides(store, convert: list[str], kept: set[str], mapping: dict, family,
@@ -215,15 +227,21 @@ def _documents(meta: dict) -> bool:
 
 
 def original_meta(override: Override) -> dict:
-    """The original's state file, in either form, or `{}`."""
+    """The original's fields, from its state file in either form, or from
+    the front matter of its `description.md` (TCW-183 Design 7), or `{}`."""
+    from tcw.front_matter import is_record_text, parse
     if override.source_folder is None:
         return {}
-    for name in (STATE_3X["capabilities"], STATE_FILES["capabilities"]):
+    for name in (STATE_3X["capabilities"], STATE_FILES["capabilities"], DESCRIPTION):
         path = override.source_folder / override.target / name
         try:
             text = read_text(path)
         except (OSError, UnicodeDecodeError):
             continue
+        if text is not None and name == DESCRIPTION:
+            if not is_record_text(text):
+                continue
+            text = parse(text).yaml_text
         if text is not None:
             data, _ = parse_mapping_3x(text, path)
             return data if isinstance(data, dict) else {}
@@ -261,7 +279,7 @@ def ancestor_paths(namespace: str, pid: str, family) -> set[str]:
     if folder is None or not folder.is_dir():
         return set()
     if not member.three_x:
-        return set(walk(folder, namespace).objects)
+        return set(walk(folder, namespace, layout=member_layout(member)).objects)
     if namespace == "capabilities":
         return set(ledger_3x(folder).capabilities)
     return {p for p in objects_3x(folder, namespace)

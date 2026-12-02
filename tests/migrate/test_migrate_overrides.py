@@ -365,3 +365,67 @@ def test_every_stop_of_a_capabilities_move_with_a_record(tcw, tmp_path):
     assert total == 3
     assert record(made[0])["capability-ids"] == {"cap-aaa111": "tool/y"}
     assert record(made[0])["moved"] == {"ov/y": "tool/y"}
+
+
+# ── TCW-183 AC 20: a 4.x source whose records are front matter ──────────────
+
+
+def to_front_matter(root: Path) -> None:
+    """A migrated project's records converted by hand to `record-layout:
+    front-matter`: each state file's text moved, as written, to the top of
+    its `description.md`, and the setting added to the shared file."""
+    from tcw.front_matter import compose
+    for name in ("tcw-capability.yaml", "tcw-taxonomy.yaml"):
+        for state in sorted(root.rglob(name)):
+            desc = state.parent / "description.md"
+            body = desc.read_text() if desc.is_file() else ""
+            desc.write_text(compose(state.read_text(), body))
+            state.unlink()
+    config = root / ".tcw/tcw-config.yaml"
+    config.write_text(config.read_text() + "record-layout: front-matter\n")
+
+
+@pytest.mark.parametrize("layout", ["state-file", "front-matter"])
+def test_ac20_a_migrated_source_under_either_layout_is_read_the_same(
+        tcw, tmp_path, layout):
+    base = core(tmp_path)
+    migrate(tcw, base)
+    if layout == "front-matter":
+        to_front_matter(base)
+        assert not list(base.rglob("tcw-capability.yaml"))
+    root = app(tmp_path, {f"{C}/ov/login/meta.yaml": OV.format(pointer="cap-aaa111")})
+    migrate(tcw, root)
+    assert state(root, "auth/login")["Status"] == "Experimental"
+
+
+@pytest.mark.parametrize("layout", ["state-file", "front-matter"])
+def test_ac20_d3_from_a_migrated_source_under_either_layout(tcw, tmp_path, layout):
+    base = core(tmp_path, {f"{C}/auth/login/meta.yaml":
+                           CORE_LOGIN + "appendedDocs:\n- more.md\n",
+                           f"{C}/auth/login/more.md": "More.\n"})
+    migrate(tcw, base)
+    if layout == "front-matter":
+        to_front_matter(base)
+    root = app(tmp_path, {f"{C}/ov/login/meta.yaml": OV.format(pointer="cap-aaa111")})
+    done = migrate(tcw, root)
+    where = f"  D3 {C}/auth/login/tcw-capability.yaml: lists no prependedDocs or " \
+            f"appendedDocs while the original, auth/login of project 'core', does"
+    assert any(line.startswith(where) for line in said(done)), done.err
+
+
+@pytest.mark.parametrize("layout", ["state-file", "front-matter"])
+def test_ac20_d2_for_a_migrated_parent_under_either_layout(tcw, tmp_path, layout):
+    parent = make(tmp_path / "ws", {"tcw-config.yaml": "id: ws\n",
+                                    f"{C}/cli/x/meta.yaml": "name: X\nStatus: Supported\n",
+                                    f"{T}/auth/meta.yaml": "name: Auth\nkind: Vocabulary\n"})
+    migrate(tcw, parent)
+    if layout == "front-matter":
+        to_front_matter(parent)
+    root = make(tmp_path / "ws/app", {
+        "tcw-config.yaml": "id: app\nprojects:\n  parent:\n    ws: ..\n",
+        f"{C}/cli/x/meta.yaml": "name: Mine\nStatus: Supported\n",
+        f"{T}/auth/meta.yaml": "name: Auth here\nkind: Vocabulary\n"})
+    done = migrate(tcw, root)
+    assert (f"  D2 {C}/cli/x/tcw-capability.yaml: 'ws' also has cli/x; in TCW 4 this one "
+            f"overrides it and is merged with it field by field") in said(done)
+    assert f"  D2 {T}/auth/tcw-taxonomy.yaml: 'ws' also has auth;" in done.err

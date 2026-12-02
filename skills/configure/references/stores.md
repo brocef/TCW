@@ -83,6 +83,41 @@ Shared: personal configuration cannot set it.
 
 The folder holding the capabilities store, `docs/capabilities` by default.
 
+### `record-layout`
+
+Shared: personal configuration and environment variables cannot set it, and a
+parent's value never reaches a child.
+
+A top-level key saying where the fields of the project's terms and
+capabilities are kept:
+
+- `state-file`, the default: in a state file, `tcw-taxonomy.yaml` or
+  `tcw-capability.yaml`, beside the record's `description.md`, which holds
+  the description alone.
+- `front-matter`: as YAML front matter at the top of `description.md`,
+  between a first line `---` and the next line `---`, with the description
+  after it. The record is that one file.
+
+```yaml
+id: my-project
+record-layout: front-matter
+```
+
+It describes the project's own files, so each project of a family is read by
+its own value, and a family can mix the two. Work items are not affected: they
+always keep `tcw-work-item.yaml`.
+
+**Do not change it by hand.** Changing the key converts nothing: the records
+already written stay in the old layout, and every command then reports them
+as kept in the other layout. Run `tcw project convert-records --to <layout>`
+(`--dry-run` first to see what it would do): it converts every term and
+capability of the project's own stores, writes the key last, and, towards
+`front-matter`, sets the file's `tcw-version` to the running TCW's when it is
+older than 4.3, so that an older TCW refuses the project instead of finding no
+records in it. A run that stops part way is finished by running the command
+again; without `--to` it converts to the layout the key already names, which
+also repairs a key someone changed by hand.
+
 ## Where a store comes from
 
 A store can also say where it comes from, so a machine that does not have it

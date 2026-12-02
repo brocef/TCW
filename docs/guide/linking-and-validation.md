@@ -99,7 +99,10 @@ These are ordinary inline Markdown links, so any Markdown viewer shows them as
 links, and [the local web viewer](web-viewer.md) follows them inside the app.
 They are additional to the structured references (a capability's `Subject`
 and `Feature`, an object's `parent`, a work item's `blocked-by`), not a
-replacement for them. TCW never rewrites stored Markdown.
+replacement for them. TCW never rewrites stored Markdown. In a project that
+keeps its records' fields as front matter at the top of `description.md`
+([the record layouts](taxonomy-and-capabilities.md#where-a-records-fields-are-kept)),
+links are read in the description below the front matter only.
 
 **A link may name an object in any project TCW can locate**, not only the
 project itself or one it inherits from: a parent, a child, or any other
@@ -191,7 +194,11 @@ stops after the configuration findings and that problem.
 - **Store locations.** A store path that is absolute or starts with `~`, and
   stores that lie inside one another, share a folder, or whose folder
   addresses loop.
-- **YAML files** in the stores load cleanly, duplicate keys included.
+- **YAML files** in the stores load cleanly, duplicate keys included. In a
+  project whose `record-layout` is `front-matter`, so does the front matter
+  of each record's `description.md`: front matter that does not parse,
+  repeats a key or is not a mapping is reported at `description.md`, with
+  the line counted from the file's first line, the opening `---`.
 - **Records of the wrong shape**: see below.
 - **The shape of each store**: each object's folder holds only its own files
   (its **state file**, the YAML file that holds its fields and marks the
@@ -199,7 +206,14 @@ stops after the configuration findings and that problem.
   `tcw-work-item.yaml`, and a `description.md` or a work item's
   `capabilities.yaml`), its child objects, a work item's stage and comment
   folders, and its `resources/` folder for anything else; see the table
-  below.
+  below. In a project whose `record-layout` is `front-matter`, a term's or
+  capability's folder is marked by its `description.md` instead, which holds
+  its fields as front matter and is its one fixed file.
+- **Record layouts**: a term or capability kept in the layout the project's
+  `record-layout` does not name, a folder caught half way through
+  `tcw project convert-records` (holding both a state file and front matter),
+  and `record-layout: front-matter` in a `.tcw/tcw-config.yaml` whose
+  `tcw-version` is older than 4.3; see the table below.
 - **`tcw://` links** in every Markdown file of the stores resolve, including
   the Markdown in an object's `resources/` folder. Links inside code spans and
   fenced code are ignored, so documents that teach the scheme do not fail
@@ -255,12 +269,16 @@ path.
 | What is found                                                                                         | Severity     | The message                                                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A file in an object's folder that is not one of its own files                                         | `error`      | `is not one of <full identifier>'s files; move it into resources/`                                                                                                                                                                                                                                                                                                                |
-| A folder in an object's folder that is not a child object (it has no state file) and not `resources/` | `error`      | `is not a child object of <full identifier>: it has no <state file>; give it one, or move it into resources/`                                                                                                                                                                                                                                                                     |
+| A folder in an object's folder that is not a child object (it has no state file, or, under `front-matter`, no `description.md`) and not `resources/` | `error`      | `is not a child object of <full identifier>: it has no <state file, or description.md>; give it one, or move it into resources/`                                                                                                                                                                                                                                                                     |
 | A folder with a reserved name outside its own place, such as `resources` at a store's root            | `error`      | `'resources' is reserved in the taxonomy store`                                                                                                                                                                                                                                                                                                                                   |
 | A file directly in a store's root, or in a folder that only groups objects, other than that root's or folder's `README.md` | `warning`    | `is not part of any object`                                                                                                                                                                                                                                                                                                                                                       |
 | A folder that groups objects with no object anywhere below it                                         | `warning`    | `holds no TCW object`                                                                                                                                                                                                                                                                                                                                                             |
 | A folder holding a 3.x `meta.yaml` or `item.yaml` and no state file, which `tcw migrate` converts     | `error`      | `holds a TCW 3.x meta.yaml; run 'tcw migrate' in this project`                                                                                                                                                                                                                                                                                                                    |
-| A state file in a store's root                                                                        | `error`      | `the store's root is not an object; move this file into an object's folder`                                                                                                                                                                                                                                                                                                       |
+| A state file in a store's root (under `front-matter`, a `description.md` there)                       | `error`      | `the store's root is not an object; move this file into an object's folder`                                                                                                                                                                                                                                                                                                       |
+| A term or capability kept in the record layout the project's `record-layout` does not name             | `error`      | `this record is in the <other layout> layout, but the project's record-layout is <layout>; run 'tcw project convert-records'`                                                                                                                                                                                                                                                       |
+| A folder holding both a state file and a `description.md` with front matter, left by a conversion that stopped | `error`      | `this record is half converted between layouts; run 'tcw project convert-records'`                                                                                                                                                                                                                                                                                           |
+| Under `front-matter`, a record's `description.md` with no front matter                                 | `error`      | `has no front matter: its first line must be '---', followed by 'tcw-version: <running version>'`                                                                                                                                                                                                                                                                                   |
+| `record-layout: front-matter` in a `.tcw/tcw-config.yaml` whose `tcw-version` is older than 4.3       | `error`      | `record-layout is front-matter, but tcw-version is <version>: a TCW older than 4.3.0 would read this project as having no taxonomy or capabilities; run 'tcw project convert-records', which records the version that reads them`                                                                                                                                                   |
 | A work item folder, named as the backend names items, with no state file                              | `error`      | `is missing; it holds the item's properties and stage` (in Jira mode, `is missing; it holds the ticket's key`)                                                                                                                                                                                                                                                                    |
 | A folder holding a work item's state file whose name breaks the backend's rule                        | `error`      | `is not an item folder: its name must be a date, then title words`                                                                                                                                                                                                                                                                                                                |
 | A state file with no `tcw-version`, which 3.x never wrote under a 4.0 name, so `tcw migrate` is not named | `error`      | `has no tcw-version: add 'tcw-version: 4.0.0' as its first line`                                                                                                                                                                                                                                                                                                                  |
@@ -312,6 +330,10 @@ name:
 ```
 error: docs/capabilities/billing/invoices/tcw-capability.yaml: expected a mapping, found list
 ```
+
+The same holds for the front matter of a record's `description.md` in a
+project whose `record-layout` is `front-matter`, reported at
+`description.md`.
 
 A work item's `tcw-work-item.yaml` that is not a mapping is reported as
 unreadable, and standard error says that the references in it were not

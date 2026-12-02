@@ -40,6 +40,16 @@ active project, the project whose folder the command runs in. Listings print
 full identifiers, one per line; `--json` gives records with `full-id`, `owner`,
 `parent` and `overrides`.
 
+**Where a term's fields are kept.** A term is a folder holding
+`tcw-taxonomy.yaml` (its fields: name, kind, links, labels) and
+`description.md` (its description). A project whose `.tcw/tcw-config.yaml` sets
+`record-layout: front-matter` keeps those fields instead as YAML front matter
+at the top of `description.md`, between two `---` lines, with no
+`tcw-taxonomy.yaml`; every command behaves the same either way. So when this
+skill says to edit a field in `tcw-taxonomy.yaml`, edit it in the front matter
+in such a project. Never change the layout by editing `record-layout`: run
+`tcw project convert-records`, which converts every record and then sets it.
+
 **The taxonomy tree is not necessarily `docs/taxonomy`.** `taxonomy.path` in
 `.tcw/tcw-config.yaml` can put it anywhere, and a `taxonomy.repository` block
 can put it in another repository entirely, fetched here by
@@ -97,7 +107,7 @@ a `removed` one gone.
   so a symlink planted inside the store would otherwise carry it out. Every
   lookup, listing, write and validation resolves the path first and refuses one
   that lands outside — and the same holds for the files _inside_ an entry, so an
-  entry whose `tcw-taxonomy.yaml` or `description.md` is a symlink out is not
+  entry whose `tcw-taxonomy.yaml` or `description.md` (whichever it has) is a symlink out is not
   read. Such an entry does not resolve, does not appear in `list`, and cannot be
   written to; a stored ref of that shape reports as **dangling**. Inheriting
   from a parent project (below) is the supported way to reference another
@@ -189,7 +199,7 @@ records carry `overrides` (the full identifier of the term overridden, or
 `null`), and `show` prints an `overrides:` line.
 
 A term that overrides nothing must be complete — a name and a `description.md`,
-which may be empty — or `tcw validate` reports it; that is how an override whose
+which may be empty (under `front-matter` it always has one) — or `tcw validate` reports it; that is how an override whose
 original was moved or removed is caught. When two parents that do not inherit
 from each other both have a term at one path, the one that comes later in the
 project's load order (the order in which TCW reads its parents) is used whole,

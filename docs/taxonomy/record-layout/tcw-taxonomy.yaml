@@ -1,0 +1,7 @@
+tcw-version: 4.0.0
+name: Record layout
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/state-file
+    - tcw.taxonomy/object-folder
+    - tcw.taxonomy/format-version

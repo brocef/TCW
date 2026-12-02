@@ -23,3 +23,5 @@ capabilities cannot be read, the checks that need them are one could-not-check
 finding, and the rest still run. The checks of override pointers, of
 inheritance cycles, of a capability's `id` and of a project ID colliding with a
 top-level entry are gone.
+
+Under `record-layout: front-matter` the fields are read from the front matter of `description.md`, and the description is what follows it.

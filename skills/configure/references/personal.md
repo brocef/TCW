@@ -213,6 +213,7 @@ unless it is added to the allowed list.
 | `parents`                         | Shared         | [`projects.md`](projects.md#parents)              |
 | `children`                        | Shared         | [`projects.md`](projects.md#children)             |
 | `user.name`                       | Personal only  | [`personal.md`](#username)                        |
+| `record-layout`                   | Shared         | [`stores.md`](stores.md#record-layout)            |
 | `taxonomy.path`                   | Shared         | [`stores.md`](stores.md#taxonomypath)             |
 | `taxonomy.repository`             | Shared         | [`stores.md`](stores.md#taxonomyrepository)       |
 | `capabilities.path`               | Shared         | [`stores.md`](stores.md#capabilitiespath)         |

@@ -50,6 +50,10 @@ WRITER_CALLERS = {
     "taxonomy/cli.py:_add": (CREATOR, "tcw taxonomy add writes only the active "
                                       "project's store"),
     "taxonomy/cli.py:_rm": (CHECKED, _TREE),
+    # TCW-183: converting records rewrites only the active project's own
+    # taxonomy and capabilities stores, never a parent's or a child's.
+    "convert_records.py:apply": (CREATOR, "tcw project convert-records writes only "
+                                          "the active project's stores"),
     # TCW-179: `set_labels` finds its own target, by the rule capabilities'
     # `set` uses, before it writes.
     "taxonomy/cli.py:_set": (CHECKED, "the store's set_labels, through "

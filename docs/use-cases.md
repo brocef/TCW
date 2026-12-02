@@ -727,6 +727,14 @@ plugin updated while the CLI on the PATH stayed old.
   (`scripts/session_bootstrap.sh`), so keeping the plugin at a version keeps
   the CLI there too. Codex and Pi run the same script by hand, as the `setup`
   skill says.
+- A project whose `record-layout` is `front-matter` (TCW 4.3) keeps its terms'
+  and capabilities' fields in `description.md`, which a TCW older than 4.3
+  does not read as a record: it would see a project with no taxonomy or
+  capabilities. So `tcw project convert-records --to front-matter` sets the
+  shared `.tcw/tcw-config.yaml`'s `tcw-version` to its own when that is older
+  than 4.3, and an older TCW then refuses the project, saying to upgrade.
+  A key set by hand on a file stamped older is reported by `tcw validate`,
+  not by the older TCW itself.
 
 **Known gaps**
 
@@ -762,6 +770,11 @@ plugin updated while the CLI on the PATH stayed old.
 - A project's own `docs/` holds documents TCW does not own beside the stores.
   TCW must touch only its stores, and treat an object folder as a bounded set
   of files ([`lifecycle/abstraction.md`](lifecycle/abstraction.md)).
+- In a project whose `record-layout` is `front-matter`, a `description.md`
+  marks a folder as a record, so a `description.md` that a person keeps in a
+  folder that only groups records, or at a store's root, would make that
+  folder one. `tcw project convert-records --to front-matter` refuses while
+  such a file exists, naming it; move or rename it before converting.
 
 ### S-11 Version control
 

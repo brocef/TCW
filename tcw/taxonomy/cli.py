@@ -206,7 +206,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pset = command(g, "set", help="change an entry's labels; at an inherited "
                                   "entry, writes this project's override",
                    prints="nothing",
-                   writes="the entry's state file, named on stderr",
+                   writes="the entry's state file (its description.md under record-layout: front-matter), named on stderr",
                    examples=["taxonomy set invoice --label audience=public",
                              "taxonomy set invoice --label tier="])
     pset.add_argument("path", help="the entry: its full identifier or its path here")

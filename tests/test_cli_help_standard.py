@@ -37,6 +37,8 @@ SURFACE = {
     # TCW 4.0's `tcw project` group (TCW-115 Design 1.1).
     "project new", "project list", "project config", "project provision", "project path",
     "project info",
+    # TCW-183: converting a project's records between the two layouts.
+    "project convert-records",
 }
 
 REMOVED = {
@@ -80,7 +82,7 @@ def leaves(commands):
 
 
 def test_the_surface_is_exactly_the_3_0_column(leaves):
-    assert len(SURFACE) == 48
+    assert len(SURFACE) == 49
     assert set(leaves) == SURFACE
 
 

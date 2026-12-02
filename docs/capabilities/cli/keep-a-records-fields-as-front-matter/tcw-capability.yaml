@@ -1,0 +1,7 @@
+tcw-version: 4.0.0
+name: Keep a record's fields as front matter
+Status: Supported
+Subject:
+    - tcw.taxonomy/record-layout
+    - tcw.taxonomy/state-file
+Feature: tcw.taxonomy/project-registry

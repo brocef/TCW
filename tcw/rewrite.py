@@ -30,7 +30,9 @@ from typing import Callable, Iterable, Iterator, Mapping
 import yaml
 
 from tcw.ids import FullId, IdError, parse_address, parse_full_id
-from tcw.object_folders import STATE_FILES, read_state, walk
+from tcw.front_matter import parse as parse_front_matter
+from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE_FILES,
+                                read_record, walk)
 from tcw.reference_fields import Field, fields_of
 
 #: `(old, new)` pairs of full identifiers a move changes.
@@ -73,42 +75,73 @@ class RewriteStopped(OSError):
 def store_roots(active_root: Path) -> dict[str, Path]:
     """The active project's own store folders, by namespace, those that
     exist. Its own: what it inherits is another project's (Design 6.5)."""
+    return {namespace: root for namespace, (root, _) in _stores(active_root).items()}
+
+
+def _stores(active_root: Path) -> dict[str, tuple[Path, str]]:
+    """`store_roots`, each with the layout its records are kept in
+    (TCW-183 Design 4.6): the project's `record-layout`, and always the
+    state file for work items."""
     from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
     from tcw.work.open import work_path
-    roots: dict[str, Path] = {}
+    roots: dict[str, tuple[Path, str]] = {}
     for namespace, cls in (("taxonomy", FsTaxonomyStore),
                            ("capabilities", FsCapabilitiesStore)):
         try:
-            root = Path(cls.open(Path(active_root)).root)
+            store = cls.open(Path(active_root))
         except Exception:     # no such store here, or one validate reports
             continue
+        root = Path(store.root)
         if root.is_dir():
-            roots[namespace] = root
+            roots[namespace] = (root, store.layout)
     try:
         root = work_path(Path(active_root))
     except Exception:
         root = None
     if root is not None and root.is_dir():
-        roots["work"] = root
+        roots["work"] = (root, DEFAULT_LAYOUT)
     return roots
 
 
-def _records(roots: Mapping[str, Path]) -> Iterator[tuple[Path, tuple[Field, ...]]]:
-    """Every YAML record the rewrite reads, with the table's rows for it:
-    each term's and capability's state file, and each item's
+def _records(stores: Mapping[str, tuple[Path, str]]
+             ) -> Iterator[tuple[Path, tuple[Field, ...], bool]]:
+    """Every YAML record the rewrite reads, with the table's rows for it and
+    whether its YAML is the front matter of a `description.md`: each term's
+    and capability's state file, or its `description.md` under
+    `front-matter` (TCW-183 Design 2.5), and each item's
     `capabilities.yaml`. Never an item's state file (the backend's)."""
     for namespace, record in _RECORDS.items():
-        if namespace not in roots:
+        if namespace not in stores:
             continue
+        root, layout = stores[namespace]
         rows = fields_of(record)
-        for id_path in walk(roots[namespace], namespace).objects:
-            yield roots[namespace] / id_path / STATE_FILES[namespace], rows
-    if "work" in roots:
+        front = layout == FRONT_MATTER
+        name = DESCRIPTION if front else STATE_FILES[namespace]
+        for id_path in walk(root, namespace, layout=layout).objects:
+            yield root / id_path / name, rows, front
+    if "work" in stores:
         rows = fields_of("capabilities-yaml")
-        for id_path in walk(roots["work"], "work").objects:
-            path = roots["work"] / id_path / _CAPABILITIES_FILE
+        root = stores["work"][0]
+        for id_path in walk(root, "work").objects:
+            path = root / id_path / _CAPABILITIES_FILE
             if path.is_file():
-                yield path, rows
+                yield path, rows, False
+
+
+def read_record_text(path: Path, front: bool) -> str:
+    """A record's text, to rewrite: a front-matter `description.md` read
+    with its line endings as they are, so that its body is written back
+    byte for byte (TCW-183 Design 2.3)."""
+    return path.read_text(encoding="utf-8", newline="" if front else None)
+
+
+def yaml_span(text: str, front: bool) -> tuple[int, int] | None:
+    """Where a record's YAML lies in its `text`: all of it, or a
+    `description.md`'s front matter, or None when that has none."""
+    if not front:
+        return 0, len(text)
+    found = parse_front_matter(text)
+    return None if found is None else (found.yaml_start, found.yaml_end)
 
 
 def _text_files(roots: Mapping[str, Path]) -> Iterator[Path]:
@@ -349,29 +382,51 @@ def rewrite_references(active_root: Path, changes: Changes) -> list[Rewritten]:
     migrated later still finds the capability its override names."""
     from tcw.store.fs import _atomic_write_all
     changes = list(changes)
-    roots = store_roots(active_root)
+    stores = _stores(active_root)
+    roots = {namespace: root for namespace, (root, _) in stores.items()}
     plans: dict[Path, tuple[str, Rewritten]] = {}
     record = _migration_record(Path(active_root), changes)
     if record is not None:
         plans[record[1].path] = record
-    for path, rows in _records(roots):
+    fronts: set[Path] = set()
+    for path, rows, front in _records(stores):
+        if front:
+            fronts.add(path)
         try:
-            text = path.read_text(encoding="utf-8")
-            new, changed, done = rewrite_yaml(text, rows, changes)
+            text = read_record_text(path, front)
+            span = yaml_span(text, front)
+            if span is None:
+                continue             # `unreadable_records` refused it before
+            start, end = span
+            new, changed, done = rewrite_yaml(text[start:end], rows, changes)
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             continue                 # `unreadable_records` refused it before
         if changed or done:
-            plans[path] = (new if changed else text, Rewritten(path, changed, done))
+            new = text[:start] + new + text[end:] if changed else text
+            plans[path] = (new, Rewritten(path, changed, done))
     for path in _text_files(roots):
         if path.suffix != ".md":
             continue
+        # A front-matter record's links are in its body, and a field rewrite
+        # planned for the same file is the text they are made in, so the one
+        # write carries both (TCW-183 Design 4.5).
+        planned = plans.get(path)
         try:
-            text = path.read_text(encoding="utf-8")
+            text = planned[0] if planned is not None else \
+                read_record_text(path, path in fronts)
         except (OSError, UnicodeDecodeError):
             continue
-        new, changed, done = rewrite_links(text, changes)
+        body_start = 0
+        if path in fronts:
+            found = parse_front_matter(text)
+            if found is None:
+                continue
+            body_start = found.body_start
+        new, changed, done = rewrite_links(text[body_start:], changes)
         if changed or done:
-            plans[path] = (new if changed else text, Rewritten(path, changed, done))
+            before = planned[1] if planned is not None else Rewritten(path)
+            plans[path] = (text[:body_start] + new if changed else text,
+                           Rewritten(path, before.changed + changed, before.done + done))
     results: list[Rewritten] = []
     for path, (text, result) in plans.items():
         if result.changed:
@@ -429,14 +484,16 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
     `conditions/`. Named by field and record."""
     changes = dict(changes)
     problems = []
-    roots = store_roots(active_root)
-    for path, rows in _records(roots):
+    for path, rows, front in _records(_stores(active_root)):
         grouped = [r for r in rows if r.group]
         if not grouped:
             continue
         try:
-            text = path.read_text(encoding="utf-8")
-            data = yaml.safe_load(text)
+            text = read_record_text(path, front)
+            span = yaml_span(text, front)
+            if span is None:
+                continue
+            data = yaml.safe_load(text[span[0]:span[1]])
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             continue
         from tcw.reference_fields import tokens
@@ -457,15 +514,18 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
 
 def unreadable_records(active_root: Path) -> list[str]:
     """Every record that could hold a reference and cannot be read (Design
-    5.4 e): any object's state file in the three stores, and any item's
-    `capabilities.yaml`, each with why."""
+    5.4 e): any object's state file in the three stores, or its front matter
+    under `front-matter`, and any item's `capabilities.yaml`, each with why.
+    A record kept in the other layout, or half converted, is one that
+    cannot be read (TCW-183 Design 3.2, 4.6)."""
     out = []
-    roots = store_roots(active_root)
-    for namespace, root in roots.items():
-        for id_path in walk(root, namespace).objects:
-            path = root / id_path / STATE_FILES[namespace]
+    for namespace, (root, layout) in _stores(active_root).items():
+        for id_path in walk(root, namespace, layout=layout).objects:
+            folder = root / id_path
+            path = folder / (DESCRIPTION if layout == FRONT_MATTER and namespace != "work"
+                             else STATE_FILES[namespace])
             try:
-                data, problem = read_state(path)
+                data, problem, path = read_record(folder, namespace, layout=layout)
             except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
                 out.append(f"{path}: cannot be read: {error}")
                 continue

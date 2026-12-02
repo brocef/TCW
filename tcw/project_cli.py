@@ -1,8 +1,9 @@
 """`tcw project` — everything about a project itself, rather than its records
 (TCW-115 Design 1): making it (`new`), the projects it is connected to
 (`list`), the configuration it runs with (`config`), fetching what it
-names but does not have here (`provision`), where a project is on this
-machine (`path`), and how this one is assembled (`info`).
+names but does not have here (`provision`), the layout its records are kept
+in (`convert-records`), where a project is on this machine (`path`), and how
+this one is assembled (`info`).
 
 The verbs' code stays where it was written: `run_init` and `run_provision` in
 `tcw/cli.py`, `connected` and `_list` in `tcw/projects_cli.py`, `render` and
@@ -118,6 +119,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p_provision.add_argument("--dry-run", action="store_true",
                              help="print the plan; contact nothing")
     p_provision.set_defaults(own_config=True, func=_cmd_provision)
+
+    from tcw import convert_records
+    convert_records.add_subparser(verbs)
 
     p_path = command(
         verbs, "path", help="the folder a project is in on this machine",

@@ -45,7 +45,9 @@ tcw taxonomy path                  # the taxonomy store's folder
 ```
 
 An entry is a folder holding `tcw-taxonomy.yaml` (its name, kind and links)
-and `description.md`. Its description is read from **standard input**, and may
+and `description.md`, or, in a project that keeps its records as front matter,
+`description.md` alone, with those fields at its top (see
+[Where a record's fields are kept](#where-a-records-fields-are-kept)). Its description is read from **standard input**, and may
 be left empty. Without `--slug`, the last part of the path is made from the
 name. A `--slug` you give must already be in that form: lowercase letters and
 digits, in words joined by single hyphens, such as `memo` or `credit-note`.
@@ -85,7 +87,8 @@ tcw taxonomy set log-batch --label tier=        # clear one label
 tcw taxonomy list --label audience=public       # only the public terms
 ```
 
-Labels are kept in the entry's `tcw-taxonomy.yaml`, under `labels:`:
+Labels are kept with the entry's other fields (in its `tcw-taxonomy.yaml`, or
+its front matter), under `labels:`:
 
 ```yaml
 labels:
@@ -148,9 +151,12 @@ and writes it.
 
 A capability is a folder under `docs/capabilities/`, holding
 `tcw-capability.yaml` (its name and metadata) and `description.md` (its body),
-and a `resources/` folder when it has attached documents. Its path is its
-identity: the folder's name is its ID, and no other identifier is stored in
-its file. Its `tcw-capability.yaml` carries metadata fields from a fixed list:
+and a `resources/` folder when it has attached documents. In a project that
+keeps its records as front matter, the name and metadata are at the top of
+`description.md` instead, and there is no `tcw-capability.yaml` (see
+[Where a record's fields are kept](#where-a-records-fields-are-kept)). Its path
+is its identity: the folder's name is its ID, and no other identifier is stored
+in its files. Its metadata fields come from a fixed list:
 
 - **`Status`**, one of `Supported`, `Partial`, `Missing`, `Blocked`, `Omitted`;
 - **`Subject`**, a loose, **multi-valued** pointer to taxonomy entries;
@@ -229,6 +235,86 @@ that does not resolve is named at once, and a refused write changes nothing.
 So **register a taxonomy Feature before the capability that names it**, and a
 `roles/…` capability before the one that lists it.
 
+## Where a record's fields are kept
+
+A term's or a capability's fields (its name, kind, status, links and so on)
+are kept in one of two **record layouts**, chosen for the whole project by the
+top-level `record-layout` key of its `.tcw/tcw-config.yaml`:
+
+- `state-file`, the default, and TCW's only layout before 4.3: the fields are
+  in a **state file**, `tcw-taxonomy.yaml` or `tcw-capability.yaml`, beside
+  the record's `description.md`, which holds the description alone.
+- `front-matter`: the fields are **front matter**, a block of YAML at the top
+  of `description.md` between two lines that are exactly `---`, and the
+  description follows after one blank line. The record is that one file.
+
+The same term in the `front-matter` layout:
+
+```markdown
+---
+tcw-version: 4.3.0
+name: Invoice
+kind: Vocabulary
+labels:
+  audience: public
+---
+
+A bill sent to a customer.
+```
+
+The front matter holds exactly what the state file would, `tcw-version`
+first. Every command behaves the same under either layout and prints the same
+output; only the files differ. A change to the fields alone leaves the
+description as written, and a change to the description leaves the fields.
+
+**The setting belongs to the project's own files.** It is a shared key: a
+personal file (`.tcw/tcw-config.local.yaml`) or an environment variable cannot
+set it, and a parent's value never reaches a child, so each project of a
+family is read by its own setting and a family can mix the two layouts. Work
+items are not affected: they always keep `tcw-work-item.yaml`.
+
+**A line that is exactly `---` inside a field's value ends the front matter
+early.** That can only happen in a value written across several lines (a YAML
+block scalar, written after `|` or `>`). TCW never writes one; when writing
+such a value by hand, quote it, or keep `---` on a line with more text.
+
+**Converting.** Change the layout with `tcw project convert-records`, not by
+editing the setting:
+
+```sh
+tcw project convert-records --to front-matter --dry-run   # list what it would do
+tcw project convert-records --to front-matter
+tcw project convert-records --to state-file               # and back
+tcw project convert-records                               # finish a run that stopped
+```
+
+It converts every term and capability of the active project's own stores, and
+never touches a parent, a child or a work item. The fields move as written,
+comments, quoting and key order included, so converting there and back gives
+the same files (a record with no `description.md` gains an empty one). It
+reads everything before writing anything, and refuses, changing nothing and
+naming each file, when a record cannot be read, when a state file holds a line
+that is only `---` or `...`, when a folder that is not a record (or the
+store's own folder) holds a `description.md` that would turn it into one, or
+when a folder holds both a state file and front matter that disagree. Each
+record is converted on its own and the setting is written last; if a run
+stops part way, run the command again, with or without `--to`, to finish it.
+Without `--to` it converts to the layout the setting already names, which
+also finishes a setting someone changed by hand. Each file it writes or
+removes, then a count, goes to standard error; `--dry-run` prints the same
+lines prefixed `would` and changes nothing.
+
+Converting to `front-matter` also sets the `tcw-version` of
+`.tcw/tcw-config.yaml` to the running TCW's version when it is older than
+4.3, so that an older TCW refuses the project and names the version to
+upgrade to, rather than finding no records in it.
+
+A record in the other layout, or a folder holding both a state file and front
+matter (a conversion that stopped part way), is reported by every command
+that reads it, naming the file and `tcw project convert-records`.
+[Linking and validation](linking-and-validation.md#the-findings-of-a-tcw-4-project)
+lists what `tcw validate` reports about records in either layout.
+
 ## Renaming and moving
 
 `rename` changes the last part of a local object's path, and `move` puts its
@@ -247,7 +333,8 @@ those projects reports them, so pass the printed identifiers on. A move
 changes no `parent`: an object moved into another's folder without that parent
 gets a warning, from the move and from `tcw validate`, saying `parent: decides`.
 Set the parent with `tcw capabilities set <path> --parent <parent>`, or, for a
-term, by writing `parent: <full identifier>` in its `tcw-taxonomy.yaml`. An
+term, by writing `parent: <full identifier>` among its fields (in its
+`tcw-taxonomy.yaml`, or its front matter). An
 override (see below) is never renamed or moved, since its path is the
 inherited object's: `rename` and `move` refuse it with exit code 3.
 
@@ -273,8 +360,8 @@ at the same path is what makes it an override. Write one exactly as you would
 change a local object:
 
 - `tcw capabilities set auth/login --status Omitted` at an inherited path
-  writes this project's own `tcw-capability.yaml` there, holding only the
-  fields given;
+  writes this project's own record there (its `tcw-capability.yaml`, or its
+  `description.md` with front matter), holding only the fields given;
 - `tcw taxonomy add` at an inherited path writes an override holding what
   differs from the inherited entry, and says on standard error what it
   overrides, such as `app.taxonomy/user overrides top.taxonomy/user`. It
@@ -303,7 +390,7 @@ body:
 field: each field the override holds replaces the original's, a field it
 leaves out keeps the original's value, a YAML `null` clears the field, and a
 list such as `Subject` or `appendedDocs` is replaced whole. The description is
-the override's `description.md` when it has text, and the inherited one
+the override's description when it has text, and the inherited one
 otherwise. A capability's body is composed as the documents `prependedDocs`
 lists, then that description, then the documents `appendedDocs` lists, each
 read from the `resources/` folder of the project that declared the list, for
@@ -334,7 +421,9 @@ says what the path shows afterwards, such as
 
 **An override whose original moved.** An object that overrides nothing must be
 complete on its own: a name, for a capability a `Status`, and a
-`description.md`, which may be empty. When the original is moved or removed in
+`description.md`, which may be empty. (In the `front-matter` layout every
+record has a `description.md`, so only a missing name or `Status` is
+reported.) When the original is moved or removed in
 its own project, the override is left overriding nothing, and `tcw validate`
 reports it as incomplete:
 

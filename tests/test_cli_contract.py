@@ -54,6 +54,7 @@ ROWS: dict[str, tuple[list[str], int]] = {
     "project list": (["project", "list"], 1),
     "project config": (["project", "config"], 1),
     "project provision": (["project", "provision", "--dry-run"], 1),
+    "project convert-records": (["project", "convert-records", "--dry-run"], 1),
     "project path": (["project", "path"], 1),
     "project info": (["project", "info"], 1),
     "taxonomy list": (["taxonomy", "list"], 1),

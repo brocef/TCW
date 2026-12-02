@@ -100,7 +100,9 @@ assumption the model depends on. Where a folder sits never declares a parent;
       its state file and fixed files (for a work item, `tcw-work-item.yaml`,
       `capabilities.yaml`, stage folders holding `<stage>.md`, `round-N.md`
       and handoffs, and `comments/`; for a taxonomy entry or a capability,
-      its state file and `description.md`), the folders of its child objects,
+      its state file and `description.md`, or, when the project's
+      `record-layout` is `front-matter`, `description.md` alone, holding its
+      fields as front matter), the folders of its child objects,
       and one `resources/` folder for anything else;_
     - hard-coded paths in references — _use slugs and paths within the store,
       resolved through the store;_
