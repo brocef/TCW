@@ -77,11 +77,18 @@ def _raw(path: Path) -> str:
 
 
 def _mapping(text: str, path: Path) -> tuple[dict | None, str | None]:
-    """A record's YAML `text` read as a state file is, or None and why it
-    cannot be converted: it does not parse, is not a mapping, or has a
-    version this TCW cannot read."""
+    """A record's YAML `text`, read from `path`, as a state file is, or None
+    and why it cannot be converted: it does not parse, is not a mapping, or
+    has a version this TCW cannot read. A YAML error names `path`, and when
+    `path` is a `description.md` the text is its front matter, so the
+    error's lines are moved to the file's (Design 3.3)."""
+    from tcw.store.yaml_source import load
     try:
-        data = yaml.safe_load(text)
+        try:
+            data = load(text, path, yaml.SafeLoader)
+        except yaml.YAMLError as error:
+            raise (front_matter.on_file_lines(error) if path.name == DESCRIPTION
+                   else error)
     except yaml.YAMLError as error:
         return None, f"{path}: cannot be read: {' '.join(str(error).split())}"
     problem = version_problem(data, state=True)
@@ -213,7 +220,9 @@ def plan(project_root: Path, to: str | None) -> Conversion:
         root = Path(cls.open(Path(project_root)).root)
         if not root.is_dir():
             continue
-        if target == FRONT_MATTER:
+        if target == FRONT_MATTER and current != FRONT_MATTER:
+            # Under front-matter every `description.md` already makes its
+            # folder a record; this check is for a project about to convert.
             _not_records(root, namespace, refusals)
         for id_path in walk(root, namespace, layout=other(target)).objects:
             steps = _record(root / id_path, namespace, target, current, refusals)

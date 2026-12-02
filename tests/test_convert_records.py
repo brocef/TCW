@@ -387,3 +387,31 @@ def test_an_organising_folders_description_is_refused_as_not_a_record(
     ran = _refused(tcw, app, "docs/taxonomy/group/description.md")
     assert "this folder is not a record" in ran.err, ran
     assert "tcw-version" not in ran.err, ran
+
+
+def test_a_refusal_names_front_matters_error_at_the_files_line(tmp_path, tcw, running_ahead):
+    """Review round 2, N1: the conversion reports a YAML error in front
+    matter as every other reader does, at the file and the file's line."""
+    app = layout_project(tmp_path, "app", layout="front-matter")
+    _write(app / "docs/taxonomy/bad" / DESCRIPTION,
+           f"---\ntcw-version: {running_ahead}\nname: 'unclosed\n---\n\nBody.\n")
+    before = _files(app)
+    ran = tcw(app, *CONVERT, "--to", "state-file")
+    assert ran.code == 1, ran
+    assert "docs/taxonomy/bad/description.md" in ran.err, ran
+    assert "line 3, column 7" in ran.err and "line 2, column 7" not in ran.err, ran
+    assert "<unicode string>" not in ran.err, ran
+    assert _files(app) == before
+
+
+def test_a_front_matter_project_never_calls_a_record_not_a_record(tmp_path, tcw, running_ahead):
+    """Under front-matter every `description.md` makes its folder a record,
+    so Design 5.3's "not a record" refusal, which is for a state-file
+    project about to convert, never applies; a record already in the target
+    layout whose YAML is broken is left alone (review round 1, F5)."""
+    app = layout_project(tmp_path, "app", layout="front-matter")
+    _write(app / "docs/taxonomy/bad" / DESCRIPTION,
+           f"---\ntcw-version: {running_ahead}\nname: 'unclosed\n---\n\nBody.\n")
+    ran = tcw(app, *CONVERT, "--to", "front-matter")
+    assert "not a record" not in ran.err, ran
+    assert ran.code == 0 and "nothing to convert" in ran.err, ran

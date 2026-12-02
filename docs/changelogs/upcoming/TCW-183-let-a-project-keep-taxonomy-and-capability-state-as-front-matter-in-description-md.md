@@ -46,10 +46,11 @@
   either layout, and under `front-matter` (its new keyword `layout`) every
   `description.md` outside a `resources/` folder, whatever its front matter
   holds, so `rm` never deletes a child record whose front matter is broken.
-- `read_record` reports a YAML error in front matter at the file's own line
-  numbers, counting the opening `---` as line 1, and names the file, for
-  every reader: the store, `rename`, `move` and `tcw validate` alike
-  (`tcw.front_matter.on_file_lines`).
+- A YAML error in front matter is reported at the file's own line numbers,
+  counting the opening `---` as line 1, and names the file, by every reader:
+  `read_record` for the store, `rename` and `move`; `tcw validate`'s own scan;
+  and `tcw project convert-records`, each through
+  `tcw.front_matter.on_file_lines`.
 - `tcw/store/fs.py`: each store reads its layout from its own project
   (`layout`, `marker_name`), and every reader and writer of terms and
   capabilities goes through `_record_file`, `_body` and `_record_writes`, so
