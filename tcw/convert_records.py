@@ -38,7 +38,8 @@ import yaml
 
 from tcw import front_matter
 from tcw.object_folders import (DESCRIPTION, FRONT_MATTER, LAYOUT_KEY, LAYOUT_SINCE,
-                                LAYOUTS, STATE_FILE, STATE_FILES, layout_of, walk)
+                                LAYOUTS, STATE_FILE, STATE_FILES, layout_of,
+                                no_front_matter_message, walk)
 from tcw.project_files import VERSION_KEY, version_problem
 
 #: The stores this command converts: a work item always has its state file.
@@ -155,8 +156,8 @@ def _record(folder: Path, namespace: str, target: str, current: str,
         return []
     if found is None:
         # Under front-matter, a `description.md` with no front matter.
-        refusals.append(f"{desc}: has no front matter, so it is no record to convert; "
-                        f"give it its fields, or move it into the folder's resources/")
+        refusals.append(f"{desc}: {no_front_matter_message(desc_text or '')}; or, if it is "
+                        f"no record, move it into an object's resources/")
         return []
     _, problem = _mapping(found.yaml_text, desc)
     if problem:
@@ -246,25 +247,35 @@ def plan(project_root: Path, to: str | None) -> Conversion:
 def apply(conversion: Conversion, say) -> None:
     """Carry out `conversion`: each record's steps in order, then the shared
     file. `say` is told of each file as it is written or removed. A failure
-    stops the run with an `OSError`; what is done stays done."""
+    stops the run with a `BackendError` naming the file; what is done stays
+    done."""
+    from tcw.errors import BackendError
+    from tcw.output import shown
     from tcw.store import fs
-    for steps in conversion.records:
-        for step in steps:
+    steps = [step for record in conversion.records for step in record]
+    if conversion.config_text is not None:
+        steps.append(Step("write", conversion.config_path, conversion.config_text))
+    for step in steps:
+        try:
             if step.kind == "write":
                 fs._atomic_write_all([(step.path, step.text)])
-                say("wrote", step.path)
             else:
                 os.remove(step.path)
-                say("removed", step.path)
-    if conversion.config_text is not None:
-        fs._atomic_write_all([(conversion.config_path, conversion.config_text)])
-        say("wrote", conversion.config_path)
+        except OSError as error:
+            raise BackendError(
+                f"stopped at {shown(step.path)}: {error.strerror or error}; the records "
+                f"converted so far stay converted and {LAYOUT_KEY} is unchanged: run the "
+                f"same command again to finish") from None
+        say("wrote" if step.kind == "write" else "removed", step.path)
+
+
+def _records(count: int) -> str:
+    return "1 record" if count == 1 else f"{count} records"
 
 
 def run(args: argparse.Namespace) -> int:
     """`tcw project convert-records [--to <layout>] [--dry-run]`."""
     from tcw import exit as codes
-    from tcw.errors import BackendError
     from tcw.output import shown
     from tcw.work.cli import project_root
     root = project_root()
@@ -290,15 +301,10 @@ def run(args: argparse.Namespace) -> int:
                 say("write" if step.kind == "write" else "remove", step.path)
         if conversion.config_text is not None:
             say("write", conversion.config_path)
-        print(f"would convert {count} records to {conversion.target}", file=sys.stderr)
+        print(f"would convert {_records(count)} to {conversion.target}", file=sys.stderr)
         return codes.OK
-    try:
-        apply(conversion, say)
-    except OSError as error:
-        raise BackendError(f"stopped: {error}; the records converted so far stay "
-                           f"converted and {LAYOUT_KEY} is unchanged: run the same "
-                           f"command again to finish") from None
-    print(f"converted {count} records to {conversion.target}", file=sys.stderr)
+    apply(conversion, say)
+    print(f"converted {_records(count)} to {conversion.target}", file=sys.stderr)
     return codes.OK
 
 

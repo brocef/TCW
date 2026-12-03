@@ -70,8 +70,8 @@ def test_ac2_a_command_refuses_the_personal_file_rather_than_read_by_it(
 
 
 def test_ac2_no_environment_variable_sets_it(tmp_path, tcw, monkeypatch):
-    """No variable names the key: TCW refuses the variable as it refuses
-    every name that is no key, and reads no record by it."""
+    """TCW refuses the variable as it refuses one for any shared key, saying
+    so, and reads no record by it."""
     app = layout_project(tmp_path, "app", layout=None)
     write_record(app, "taxonomy", "invoice", layout="state-file", description="",
                  name="Invoice", kind="Vocabulary")
@@ -79,7 +79,9 @@ def test_ac2_no_environment_variable_sets_it(tmp_path, tcw, monkeypatch):
     monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
     ran = tcw(app, "taxonomy", "list")
     assert ran.code == 1, ran
-    assert "no configuration key is written RECORD_LAYOUT" in ran.err, ran
+    assert "record-layout is a shared key; an environment variable cannot set it" \
+        in ran.err, ran
+    assert "no configuration key is written" not in ran.err, ran
     assert ran.out == ""
 
 

@@ -78,14 +78,17 @@ def test_the_state_file_layout_reads_as_before_with_the_key_set(tmp_path, tcw):
 # -- AC 5: no front matter, or unclosed --------------------------------------------------
 
 
-@pytest.mark.parametrize("text", ["Only a description.\n", "---\nname: A\nkind: Vocabulary\n"],
-                         ids=["none", "unclosed"])
-def test_ac5_a_description_with_no_front_matter_is_left_out_of_list(tmp_path, tcw, text):
+@pytest.mark.parametrize("text,words", [
+    ("Only a description.\n", "has no front matter: its first line must be '---'"),
+    ("---\nname: A\nkind: Vocabulary\n", "its front matter is not closed"),
+], ids=["none", "unclosed"])
+def test_ac5_a_description_with_no_front_matter_is_left_out_of_list(tmp_path, tcw, text,
+                                                                    words):
     app = layout_project(tmp_path, "app", layout="front-matter")
     _term(app, "good", layout="front-matter")
     file = _broken(app, "bad", text)
     _unreadable_in_list(tcw, app, shown=["app.taxonomy/good"], file=file,
-                        words="has no front matter: its first line must be '---'")
+                        words=words)
 
 
 # -- AC 6: versions ---------------------------------------------------------------------
@@ -295,3 +298,19 @@ def test_an_objects_problem_is_never_its_childs(tmp_path):
     assert "newer than this TCW" in str(got) and "half converted" not in str(got), got
     child = _View.unreadable_problem(view, "parent/child", "app")
     assert "half converted" in str(child), child
+
+
+@pytest.mark.parametrize("start", ["---\n", "\ufeff---\r\n"])
+def test_front_matter_that_is_never_closed_says_so(tmp_path, tcw, running_ahead, start):
+    """QA scenario 4: the first line is right, so the message must name the
+    line that is missing, not ask for the one that is there."""
+    app = layout_project(tmp_path, "app", layout="front-matter")
+    folder = app / "docs" / "taxonomy" / "bad"
+    folder.mkdir(parents=True)
+    (folder / DESCRIPTION).write_text(
+        f"{start}tcw-version: {running_ahead}\nname: Bad\n\nBody.\n", encoding="utf-8",
+        newline="")
+    ran = tcw(app, "taxonomy", "list")
+    assert ran.code == 1, ran
+    assert "front matter is not closed" in ran.err, ran
+    assert "its first line must be" not in ran.err, ran

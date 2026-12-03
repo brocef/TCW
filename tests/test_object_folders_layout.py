@@ -200,15 +200,18 @@ def test_read_record_reads_the_front_matter_without_its_version(tmp_path):
     assert where == folder / DESCRIPTION
 
 
-@pytest.mark.parametrize("text", ["Just a description.\n", "---\nname: A\n"])
-def test_design_3_3_no_front_matter_is_a_version_problem(tmp_path, text):
+@pytest.mark.parametrize("text,words", [
+    ("Just a description.\n", "has no front matter: its first line must be '---'"),
+    ("---\nname: A\n", "its front matter is not closed"),
+])
+def test_design_3_3_no_front_matter_is_a_version_problem(tmp_path, text, words):
     root = _store(tmp_path)
     folder = root / "a"
     folder.mkdir()
     (folder / DESCRIPTION).write_text(text)
     data, problem, where = of.read_record(folder, NS, layout=of.FRONT_MATTER)
     assert data is None and where == folder / DESCRIPTION
-    assert problem.startswith("has no front matter: its first line must be '---'"), problem
+    assert problem.startswith(words), problem
 
 
 def test_design_2_4_a_newer_version_in_front_matter_is_the_version_problem(tmp_path):

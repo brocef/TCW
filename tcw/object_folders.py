@@ -555,8 +555,13 @@ def other_layout_message(layout: str) -> str:
 HALF_CONVERTED = f"this record is half converted between layouts; {CONVERT_HINT}"
 
 
-def no_front_matter_message() -> str:
-    """Design 3.3's message for a `description.md` with no front matter."""
+def no_front_matter_message(text: str) -> str:
+    """Design 3.3's message for a `description.md` whose `text` has no front
+    matter, or has front matter that is never closed."""
+    from tcw.front_matter import opens
+    if opens(text):
+        return ("its front matter is not closed: add a line that is exactly '---' after "
+                "the last field")
     return (f"has no front matter: its first line must be '---', followed by "
             f"'{version_line().strip()}'")
 
@@ -603,9 +608,10 @@ def read_record(folder: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT,
     if not desc.is_file():
         return {}, None, desc
     from tcw.front_matter import parse
-    found = parse(desc.read_text(encoding="utf-8"))
+    text = desc.read_text(encoding="utf-8")
+    found = parse(text)
     if found is None:
-        return None, no_front_matter_message(), desc
+        return None, no_front_matter_message(text), desc
     from tcw.front_matter import on_file_lines
     from tcw.store.yaml_source import load as load_named
     try:

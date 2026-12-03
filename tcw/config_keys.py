@@ -47,7 +47,8 @@ def known_keys() -> dict[KeyPath, str]:
     from tcw.work.config import HOOK_KEYS, SIDE_STAGE_KEYS, STAGE_KEYS
     from tcw.work.model import SIDE, STAGES
     table: dict[KeyPath, str] = {("id",): TEXT, ("parents",): LIST,
-                                 ("children",): LIST, ("user",): MAPPING,
+                                 ("children",): LIST, ("record-layout",): TEXT,
+                                 ("user",): MAPPING,
                                  ("user", "name"): TEXT}
 
     def repository(at: KeyPath) -> None:

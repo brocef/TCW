@@ -415,3 +415,32 @@ def test_a_front_matter_project_never_calls_a_record_not_a_record(tmp_path, tcw,
     ran = tcw(app, *CONVERT, "--to", "front-matter")
     assert "not a record" not in ran.err, ran
     assert ran.code == 0 and "nothing to convert" in ran.err, ran
+
+
+def test_one_record_is_counted_as_one(tmp_path, tcw, running_ahead):
+    app = layout_project(tmp_path, "app", layout=None)
+    _write(app / "docs/taxonomy/invoice" / TAXONOMY_STATE,
+           f"tcw-version: {running_ahead}\nname: Invoice\nkind: Vocabulary\n")
+    dry = tcw(app, *CONVERT, "--to", "front-matter", "--dry-run")
+    assert dry.err.splitlines()[-1] == "would convert 1 record to front-matter", dry
+    ran = tcw(app, *CONVERT, "--to", "front-matter")
+    assert ran.err.splitlines()[-1] == "converted 1 record to front-matter", ran
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into a read-only folder")
+def test_a_stopped_run_names_the_record_file_and_the_reason(tmp_path, tcw, running_ahead):
+    """QA scenario 7: the file that could not be written, not the temporary
+    file beside it, and no Python error number."""
+    app = layout_project(tmp_path, "app", layout=None)
+    folder = app / "docs/taxonomy/invoice"
+    _write(folder / TAXONOMY_STATE,
+           f"tcw-version: {running_ahead}\nname: Invoice\nkind: Vocabulary\n")
+    folder.chmod(0o555)
+    try:
+        ran = tcw(app, *CONVERT, "--to", "front-matter")
+    finally:
+        folder.chmod(0o755)
+    assert ran.code == 1, ran
+    assert "stopped at docs/taxonomy/invoice/description.md: Permission denied" in ran.err, ran
+    assert "Errno" not in ran.err and ".tmp" not in ran.err, ran
+    assert "run the same command again" in ran.err, ran

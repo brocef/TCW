@@ -64,6 +64,13 @@ def _line(text: str, start: int) -> tuple[str, int]:
     return line, after
 
 
+def opens(text: str) -> bool:
+    """Whether `text` starts as front matter does: its first line, after an
+    optional byte-order mark, is exactly `---`. When `parse` finds none in
+    such a text, the closing line is what is missing."""
+    return _line(text, 1 if text.startswith(BOM) else 0)[0] == DELIMITER
+
+
 def parse(text: str) -> FrontMatter | None:
     """The front matter of `text`, or None when it has none: its first line,
     after an optional byte-order mark, is not exactly `---`, or no later line

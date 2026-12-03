@@ -158,8 +158,9 @@ every command that opens a taxonomy or capabilities store and from
 
 1.2. It is **shared only**. Not in `PERSONAL_KEYS` (`tcw/config.py:50-57`), so
 the personal and user-wide files refuse it as they refuse every shared key
-(`config.py:610-640`); not in `config_keys.known_keys`, so no environment
-variable sets it; not in `INHERITED_KEYS` (`config.py:69`), so a parent's value
+(`config.py:610-640`); in `config_keys.known_keys` as `parents` is, so an
+override variable for it is refused as one for a shared key (corrected at qa:
+left out of the table, the key was reported as not existing); not in `INHERITED_KEYS` (`config.py:69`), so a parent's value
 never reaches a child. It describes the project's own files, which every
 person must read the same way.
 
@@ -273,7 +274,9 @@ handled as the matching state-file problem is today:
   - `description.md` with no front matter (first line not `---`, or no
     closing `---`): treated as a missing `tcw-version`, a version problem —
     left out of `list` (Problem 6a), with "has no front matter: its first line
-    must be `---`, followed by '<version line>'".
+    must be `---`, followed by '<version line>'". When the first line is
+    `---` and only the closing line is missing, the message says that instead
+    (corrected at qa: the first wording asked for a line that was there).
   - Front matter that does not parse, has a duplicate key, or is not a
     mapping: as a state file that does not parse — it stays listed, the
     readers that parse it report it, and `tcw validate` reports it (Design
