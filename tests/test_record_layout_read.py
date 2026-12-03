@@ -314,3 +314,24 @@ def test_front_matter_that_is_never_closed_says_so(tmp_path, tcw, running_ahead,
     assert ran.code == 1, ran
     assert "front matter is not closed" in ran.err, ran
     assert "its first line must be" not in ran.err, ran
+
+
+# -- The last review before release ------------------------------------------------------
+
+
+@pytest.mark.parametrize("date", ["0000-00-00", "2024-02-30"])
+@pytest.mark.parametrize("where", ["docs/taxonomy/alpha", "docs/taxonomy/group"])
+def test_a_description_with_an_impossible_date_stops_nothing(tmp_path, tcw, date, where):
+    """In a project that never set `record-layout`, a description may start
+    with any YAML-like block: PyYAML raises a plain `ValueError` for an
+    impossible date, which must not stop the store from listing."""
+    app = layout_project(tmp_path, "app", layout=None)
+    write_record(app, "taxonomy", "alpha", layout="state-file", description="Alpha.\n",
+                 name="Alpha", kind="Vocabulary")
+    write_record(app, "taxonomy", "group/inner", layout="state-file",
+                 description="Inner.\n", name="Inner", kind="Vocabulary")
+    (app / where / DESCRIPTION).write_text(f"---\ntitle: Alpha\ndate: {date}\n---\n\nText.\n")
+    ran = tcw(app, "taxonomy", "list")
+    assert ran.code == 0, ran
+    assert ran.out.split() == ["app.taxonomy/alpha", "app.taxonomy/group/inner"], ran
+    assert tcw(app, "taxonomy", "show", "alpha").code == 0

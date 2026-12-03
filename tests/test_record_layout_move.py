@@ -29,7 +29,7 @@ def test_a_rename_rewrites_a_field_and_a_link_in_one_description(tmp_path, tcw):
     file = app / "docs" / "capabilities" / "billing" / "charge" / DESCRIPTION
     ran = tcw(app, "taxonomy", "rename", "invoice", "bill")
     assert ran.code == 0, ran
-    text = file.read_text(encoding="utf-8", newline="")
+    text = file.read_bytes().decode("utf-8")
     assert "- app.taxonomy/bill\n" in text, text
     assert "app.taxonomy/invoice" not in text, text
     assert text.endswith(BODY.replace("app.taxonomy/invoice", "app.taxonomy/bill")), text

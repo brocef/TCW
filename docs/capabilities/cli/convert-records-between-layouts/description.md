@@ -23,10 +23,14 @@ nothing and naming each file, when:
 - under `front-matter`, a `description.md` has no front matter;
 - a folder holds both a state file and front matter that say different
   things;
+- a file of a record to convert is a symbolic link, or is spelled in other
+  letter case, such as `Description.md`;
 - `.tcw/tcw-config.yaml` cannot be written, or cannot be edited without
   rewriting it.
 
-**A run that stops part-way is finished by running it again.** Each record is
+**A run that stops part-way is finished by running it again.** It stops when a
+file cannot be written, and when one was edited after the run read it, which it
+leaves as edited. Each record is
 converted on its own, its new file written before the old one is removed, and
 the setting is written last; a folder caught between the two steps holds both
 files with the same fields, which every command reports as half converted and

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from tcw.project_files import version_line
-from tests.recordlayout import DESCRIPTION, layout_project
+from tests.recordlayout import DESCRIPTION, layout_project, write_record
 from tests.statefiles import CAPABILITY_STATE, STATE_OF
 from tests.test_tree_inheritance import home, inherits, record, tcw  # noqa: F401
 
@@ -98,7 +98,7 @@ def test_ac3_a_label_edit_keeps_the_body_and_the_quoted_version_line(tmp_path, t
                          "tcw-version: '4.0.0'\nname: Invoice\nkind: Vocabulary\n", TRICKY)
     ran = tcw(app, "taxonomy", "set", "invoice", "--label", "team=billing")
     assert ran.code == 0, ran
-    text = file.read_text(encoding="utf-8", newline="")
+    text = file.read_bytes().decode("utf-8")
     assert text.startswith("---\ntcw-version: '4.0.0'\nname: Invoice\n"), text
     assert "team: billing" in text
     assert text.endswith("---\n\n" + TRICKY), text
@@ -161,3 +161,18 @@ def test_an_override_written_in_a_front_matter_project_is_one_file(tmp_path, tcw
     cap = record(tcw(app, "capabilities", "show", "cli/x", "--json"), "capability")
     assert cap["status"] == "Supported" and cap["body"] == "Core's words."
     assert not (folder / CAPABILITY_STATE).exists()
+
+
+@pytest.mark.parametrize("layout", ["state-file", "front-matter"])
+def test_an_edit_of_a_terms_name_keeps_the_bodys_line_endings(tmp_path, layout):
+    """Last review, finding 6: the store's edit of one field, which the web
+    app uses, leaves the description's bytes alone (AC 3)."""
+    from tcw.store.fs import FsTaxonomyStore
+    app = layout_project(tmp_path, "app", layout=layout)
+    folder = write_record(app, "taxonomy", "invoice", layout=layout, description="",
+                          name="Invoice", kind="Vocabulary")
+    body = b"One.\r\n\r\nTwo, no final newline"
+    file = folder / DESCRIPTION
+    file.write_bytes((file.read_bytes() + b"\n" if layout == "front-matter" else b"") + body)
+    FsTaxonomyStore.open(app).update_term("invoice", name="Bill")
+    assert file.read_bytes().endswith(body), file.read_bytes()

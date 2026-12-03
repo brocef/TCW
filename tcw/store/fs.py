@@ -39,7 +39,7 @@ from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
                      id_path_problem, length_problem, parse_address, parse_stored, sort_input)
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
 from tcw.front_matter import compose as compose_front_matter
-from tcw.front_matter import parse as parse_front_matter
+from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
@@ -2236,7 +2236,7 @@ class FsTreeStore:
         desc = d / "description.md"
         existing = None
         if desc.is_file() and self._within_store(desc):
-            existing = desc.read_text(encoding="utf-8", newline="")
+            existing = read_exact(desc)
         found = parse_front_matter(existing) if existing is not None else None
         if description is None:
             description = found.body if found is not None else (existing or "")
@@ -3008,8 +3008,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
 
         # Read the project's own declaration
         meta = self._state(d)
-        declared = self._declared_description(d)
-        desc_text = declared or ""
+        desc_text = ""
 
         # Apply changes
         if "name" in provided:
@@ -3055,9 +3054,9 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
                     if problem:
                         raise UsageError(problem[1])
 
-        # Write atomically; an override that never declared a description
-        # gains one only when this edit gives it.
-        if declared is None and "description" not in provided:
+        # Write atomically; an edit that gives no description leaves it as it
+        # is, its line endings included, and absent where it was.
+        if "description" not in provided:
             self._write_meta(d, meta)
         else:
             self._write_entry(d, meta, desc_text)

@@ -30,7 +30,7 @@ from typing import Callable, Iterable, Iterator, Mapping
 import yaml
 
 from tcw.ids import FullId, IdError, parse_address, parse_full_id
-from tcw.front_matter import parse as parse_front_matter
+from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE_FILES,
                                 read_record, walk)
 from tcw.reference_fields import Field, fields_of
@@ -132,7 +132,7 @@ def read_record_text(path: Path, front: bool) -> str:
     """A record's text, to rewrite: a front-matter `description.md` read
     with its line endings as they are, so that its body is written back
     byte for byte (TCW-183 Design 2.3)."""
-    return path.read_text(encoding="utf-8", newline="" if front else None)
+    return read_exact(path) if front else path.read_text(encoding="utf-8")
 
 
 def yaml_span(text: str, front: bool) -> tuple[int, int] | None:

@@ -21,6 +21,8 @@
   written last. Towards `front-matter` it also sets the shared file's
   `tcw-version` to the running version when that is older than 4.3. Without
   `--to` it converts to the layout the key names, finishing an interrupted run.
+  It refuses a record file that is a symbolic link or is spelled in other letter
+  case, and `apply` stops at a file that changed since `plan` read it.
   Output on standard error only.
 - `tcw/object_folders.py`: `marker(namespace, layout)` (the file that makes a
   folder an object: the state file, or `description.md` under

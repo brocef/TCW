@@ -23,6 +23,7 @@ separate, looser reader: it does not keep line endings or give positions.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import yaml
 
@@ -49,6 +50,12 @@ class FrontMatter:
         """The line of the file, counting the opening `---` as line 1, on
         which the YAML's own line `yaml_line` (counted from 1) stands."""
         return yaml_line + 1
+
+
+def read_exact(path: Path) -> str:
+    """The text of the file at `path` with its line endings as they are.
+    `Path.read_text` can be told that only from Python 3.13."""
+    return path.read_bytes().decode("utf-8")
 
 
 def _line(text: str, start: int) -> tuple[str, int]:
@@ -113,15 +120,18 @@ def compose(yaml_text: str, body: str, *, bom: bool = False) -> str:
 def is_record_text(text: str) -> bool:
     """Whether `text` is a front-matter record: it has front matter, and that
     front matter is a mapping holding `tcw-version` (Design 3.2, 3.4). Front
-    matter that does not parse counts as not a record here."""
+    matter that does not parse counts as not a record here. Only the keys are
+    looked at and no value is built: this reads any `description.md`, records
+    or not, and building a date such as 2024-02-30 raises a `ValueError`."""
     found = parse(text)
     if found is None:
         return False
     try:
-        data = yaml.safe_load(found.yaml_text)
+        node = yaml.compose(found.yaml_text, Loader=yaml.SafeLoader)
     except yaml.YAMLError:
         return False
-    return isinstance(data, dict) and VERSION_KEY in data
+    return isinstance(node, yaml.MappingNode) and any(
+        key.value == VERSION_KEY for key, _ in node.value)
 
 
 def has_document_marker(yaml_text: str) -> bool:

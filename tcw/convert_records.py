@@ -38,8 +38,8 @@ import yaml
 
 from tcw import front_matter
 from tcw.object_folders import (DESCRIPTION, FRONT_MATTER, LAYOUT_KEY, LAYOUT_SINCE,
-                                LAYOUTS, STATE_FILE, STATE_FILES, layout_of,
-                                no_front_matter_message, walk)
+                                LAYOUTS, STATE_FILE, STATE_FILES, exact_child, layout_of,
+                                no_front_matter_message, object_paths, walk)
 from tcw.project_files import VERSION_KEY, version_problem
 
 #: The stores this command converts: a work item always has its state file.
@@ -56,14 +56,24 @@ class Step:
 
 
 @dataclass
+class Record:
+    """One record's file changes, in order, and the texts they were worked
+    out from (None for a file that was not there)."""
+
+    steps: list[Step]
+    read: dict[Path, str | None]
+
+
+@dataclass
 class Conversion:
-    """What one run would do: the steps of each record, in order, the new
-    text of the shared file (None when it does not change), and every reason
-    it cannot run."""
+    """What one run would do: each record's changes, the new text of the
+    shared file (None when it does not change), and every reason it cannot
+    run."""
 
     target: str
-    records: list[list[Step]] = field(default_factory=list)
+    records: list[Record] = field(default_factory=list)
     config_path: Path | None = None
+    config_read: str | None = None
     config_text: str | None = None
     refusals: list[str] = field(default_factory=list)
 
@@ -72,9 +82,10 @@ def other(layout: str) -> str:
     return FRONT_MATTER if layout == STATE_FILE else STATE_FILE
 
 
-def _raw(path: Path) -> str:
-    """A file's text exactly as stored, line endings included."""
-    return path.read_text(encoding="utf-8", newline="")
+def _raw(path: Path) -> str | None:
+    """A file's text exactly as stored, line endings included, or None when
+    there is no such file."""
+    return front_matter.read_exact(path) if path.is_file() else None
 
 
 def _mapping(text: str, path: Path) -> tuple[dict | None, str | None]:
@@ -90,7 +101,7 @@ def _mapping(text: str, path: Path) -> tuple[dict | None, str | None]:
         except yaml.YAMLError as error:
             raise (front_matter.on_file_lines(error) if path.name == DESCRIPTION
                    else error)
-    except yaml.YAMLError as error:
+    except (yaml.YAMLError, ValueError) as error:    # ValueError: an impossible date
         return None, f"{path}: cannot be read: {' '.join(str(error).split())}"
     problem = version_problem(data, state=True)
     if problem is not None:
@@ -110,8 +121,7 @@ def _record(folder: Path, namespace: str, target: str, current: str,
     state = folder / STATE_FILES[namespace]
     desc = folder / DESCRIPTION
     try:
-        state_text = _raw(state) if state.is_file() else None
-        desc_text = _raw(desc) if desc.is_file() else None
+        state_text, desc_text = _raw(state), _raw(desc)
     except (OSError, UnicodeDecodeError) as error:
         refusals.append(f"{folder}: cannot be read: {error}")
         return []
@@ -169,17 +179,32 @@ def _record(folder: Path, namespace: str, target: str, current: str,
             Step("write", desc, ("﻿" if found.bom else "") + found.body)]
 
 
+def _misplaced(files: tuple[Path, ...]) -> str | None:
+    """Why one of a record's `files` cannot be replaced or removed: it is a
+    symbolic link, or is spelled in other letter case, which only some disks
+    read as the same file."""
+    for path in files:
+        if path.is_symlink():
+            return (f"{path}: is a symbolic link, which converting would replace; put the "
+                    f"file itself here")
+        spelled = exact_child(path.parent, path.name)
+        if isinstance(spelled, str):
+            return (f"{path.parent / spelled}: is not spelled as TCW reads it; rename it to "
+                    f"{path.name}")
+    return None
+
+
 def _not_records(root: Path, namespace: str, refusals: list[str]) -> None:
     """Design 5.3, towards front matter: a `description.md` in the store's
     root or in any folder that is not a record would make that folder an
     object, so it must be moved first."""
-    found = walk(root, namespace, layout=STATE_FILE)
+    records = set(object_paths(root, namespace, layout=STATE_FILE))
     if (root / DESCRIPTION).is_file():
         refusals.append(f"{root / DESCRIPTION}: the store's root would become a record "
                         f"under front-matter; move this file out of the store, or into "
                         f"an object's resources/")
-    for path, _, _ in found.folders:
-        if (root / path / DESCRIPTION).is_file():
+    for path in object_paths(root, namespace, layout=FRONT_MATTER):
+        if path not in records:
             refusals.append(f"{root / path / DESCRIPTION}: this folder is not a record, "
                             f"and under front-matter this file would make it one; move "
                             f"the file into an object's resources/, or out of the store")
@@ -226,10 +251,24 @@ def plan(project_root: Path, to: str | None) -> Conversion:
             # folder a record; this check is for a project about to convert.
             _not_records(root, namespace, refusals)
         for id_path in walk(root, namespace, layout=other(target)).objects:
-            steps = _record(root / id_path, namespace, target, current, refusals)
-            if steps:
-                conversion.records.append(steps)
-    text = config_edit.read_text(config_path)
+            folder = root / id_path
+            files = (folder / STATE_FILES[namespace], folder / DESCRIPTION)
+            # Read before the changes are worked out, so that an edit made in
+            # between is noticed as a change too.
+            try:
+                read = {file: _raw(file) for file in files}
+            except (OSError, UnicodeDecodeError) as error:
+                refusals.append(f"{folder}: cannot be read: {error}")
+                continue
+            steps = _record(folder, namespace, target, current, refusals)
+            if not steps:
+                continue
+            problem = _misplaced(files)
+            if problem is not None:
+                refusals.append(problem)
+                continue
+            conversion.records.append(Record(steps, read))
+    text = conversion.config_read = config_edit.read_text(config_path)
     raw = yaml.safe_load(text) if text else {}
     edits = _config_edits(config, raw, target, config.get(LAYOUT_KEY))
     if edits:
@@ -248,25 +287,39 @@ def apply(conversion: Conversion, say) -> None:
     """Carry out `conversion`: each record's steps in order, then the shared
     file. `say` is told of each file as it is written or removed. A failure
     stops the run with a `BackendError` naming the file; what is done stays
-    done."""
+    done. So does a file that changed since it was read, which is left as it
+    is: its new text was worked out from the old."""
     from tcw.errors import BackendError
     from tcw.output import shown
     from tcw.store import fs
-    steps = [step for record in conversion.records for step in record]
+
+    def stopped(path: Path, why: object) -> BackendError:
+        return BackendError(
+            f"stopped at {shown(path)}: {why}; the records converted so far stay "
+            f"converted and {LAYOUT_KEY} is unchanged: run the same command again to finish")
+
+    records = list(conversion.records)
     if conversion.config_text is not None:
-        steps.append(Step("write", conversion.config_path, conversion.config_text))
-    for step in steps:
-        try:
-            if step.kind == "write":
-                fs._atomic_write_all([(step.path, step.text)])
-            else:
-                os.remove(step.path)
-        except OSError as error:
-            raise BackendError(
-                f"stopped at {shown(step.path)}: {error.strerror or error}; the records "
-                f"converted so far stay converted and {LAYOUT_KEY} is unchanged: run the "
-                f"same command again to finish") from None
-        say("wrote" if step.kind == "write" else "removed", step.path)
+        config = conversion.config_path
+        records.append(Record([Step("write", config, conversion.config_text)],
+                              {config: conversion.config_read}))
+    for record in records:
+        for path, text in record.read.items():
+            try:
+                same = _raw(path) == text
+            except (OSError, UnicodeDecodeError):
+                same = False
+            if not same:
+                raise stopped(path, "it changed while the records were being converted")
+        for step in record.steps:
+            try:
+                if step.kind == "write":
+                    fs._atomic_write_all([(step.path, step.text)])
+                else:
+                    os.remove(step.path)
+            except OSError as error:
+                raise stopped(step.path, error.strerror or error) from None
+            say("wrote" if step.kind == "write" else "removed", step.path)
 
 
 def _records(count: int) -> str:
@@ -296,8 +349,8 @@ def run(args: argparse.Namespace) -> int:
         print(f"{prefix}{kind} {shown(path)}", file=sys.stderr)
 
     if args.dry_run:
-        for steps in conversion.records:
-            for step in steps:
+        for record in conversion.records:
+            for step in record.steps:
                 say("write" if step.kind == "write" else "remove", step.path)
         if conversion.config_text is not None:
             say("write", conversion.config_path)

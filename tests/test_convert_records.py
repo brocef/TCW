@@ -444,3 +444,61 @@ def test_a_stopped_run_names_the_record_file_and_the_reason(tmp_path, tcw, runni
     assert "stopped at docs/taxonomy/invoice/description.md: Permission denied" in ran.err, ran
     assert "Errno" not in ran.err and ".tmp" not in ran.err, ran
     assert "run the same command again" in ran.err, ran
+
+
+# -- The last review before release ------------------------------------------------------
+
+
+def _one_term(tmp_path: Path, version: str) -> tuple[Path, Path]:
+    app = layout_project(tmp_path, "app", layout=None)
+    folder = app / "docs/taxonomy/invoice"
+    _write(folder / TAXONOMY_STATE, f"tcw-version: {version}\nname: Invoice\nkind: Vocabulary\n")
+    _write(folder / DESCRIPTION, "A bill.\n")
+    return app, folder
+
+
+@pytest.mark.parametrize("name", [TAXONOMY_STATE, DESCRIPTION, CONFIG])
+def test_an_edit_made_while_converting_is_never_lost(tmp_path, running_ahead, name):
+    """Finding 3: what is written was worked out from the texts read at the
+    start, so a file changed since stops the run before it is replaced."""
+    from tcw import convert_records
+    from tcw.errors import BackendError
+    app, folder = _one_term(tmp_path, running_ahead)
+    plan = convert_records.plan(app, "front-matter")
+    file = app / CONFIG if name == CONFIG else folder / name
+    edited = file.read_text() + "# Edited meanwhile.\n"
+    file.write_text(edited)
+    with pytest.raises(BackendError, match="changed while"):
+        convert_records.apply(plan, lambda *_: None)
+    assert file.read_text() == edited
+    assert "record-layout" not in (app / CONFIG).read_text()
+
+
+def test_a_misspelled_description_is_refused(tmp_path, tcw, running_ahead):
+    """Finding 4: on a disk that ignores letter case, the fields would go into
+    `Description.md`, which is no record on a disk that does not."""
+    app, folder = _one_term(tmp_path, running_ahead)
+    (folder / DESCRIPTION).rename(folder / "Description.md")
+    ran = _refused(tcw, app, "docs/taxonomy/invoice/Description.md")
+    assert "rename it to description.md" in ran.err, ran
+
+
+def test_a_description_nested_in_a_misplaced_folder_is_refused(tmp_path, tcw, running_ahead):
+    """Finding 5: every folder that would become a record, however deep."""
+    app, folder = _one_term(tmp_path, running_ahead)
+    _write(folder / "stuff/deep" / DESCRIPTION, "Notes.\n")
+    ran = _refused(tcw, app, "docs/taxonomy/invoice/stuff/deep/description.md")
+    assert "this folder is not a record" in ran.err, ran
+
+
+@pytest.mark.parametrize("name", [TAXONOMY_STATE, DESCRIPTION])
+def test_a_record_file_that_is_a_symbolic_link_is_refused(tmp_path, tcw, running_ahead, name):
+    """Finding 7: converting would replace the link, and copy in text TCW
+    refuses to read when the link leaves the store."""
+    app, folder = _one_term(tmp_path, running_ahead)
+    outside = tmp_path / "outside.txt"
+    (folder / name).rename(outside)
+    (folder / name).symlink_to(outside)
+    ran = _refused(tcw, app, f"docs/taxonomy/invoice/{name}")
+    assert "symbolic link" in ran.err, ran
+    assert (folder / name).is_symlink()

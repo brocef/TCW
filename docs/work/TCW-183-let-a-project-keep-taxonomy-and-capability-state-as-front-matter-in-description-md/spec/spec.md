@@ -262,8 +262,9 @@ the other's record and reports it rather than misreading it:
     converted (Design 5.5), with the message
     `<folder>: this record is half converted between layouts; run 'tcw project convert-records'`.
   Such a folder is treated as an object whose state cannot be read: it is
-  left out of `list` with a line on standard error and exit 1, `show`/`set`/
-  `rm` of it exit 1, a move or rename anywhere in the project is refused
+  left out of `list` with a line on standard error and exit 1, `show`/`set` of
+  it exit 1, `rm` of it removes it, as `rm` removes a record whose version
+  cannot be read (corrected before release: this said `rm` exits 1), a move or rename anywhere in the project is refused
   (Design 4.6), `tcw validate` reports an error at the file, and every object
   inside it is still listed (the same path as a state file with a version
   problem, `fs.py:1448-1468`, `tcw/output.py:53`). The message is:
@@ -367,7 +368,12 @@ cannot be edited, and, listing each one:
     (Design 3.1);
   - converting to `front-matter`: a state file containing a line that is
     exactly `---` or `...` (a YAML document marker), which would end the
-    front matter early.
+    front matter early;
+  - a record to convert whose state file or `description.md` is a symbolic
+    link, or is spelled in other letter case (added before release).
+  Each record's files, and the shared file, are read again just before they
+  are written; one that changed since stops the run as a failed write does
+  (5.5), so an edit made meanwhile is never replaced (added before release).
 
 5.4. **Per record**, the state text moves verbatim: the YAML text of the state
 file becomes the front matter (or the reverse), comments, quoting, key order

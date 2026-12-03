@@ -296,10 +296,12 @@ the same files (a record with no `description.md` gains an empty one). It
 reads everything before writing anything, and refuses, changing nothing and
 naming each file, when a record cannot be read, when a state file holds a line
 that is only `---` or `...`, when a folder that is not a record (or the
-store's own folder) holds a `description.md` that would turn it into one, or
-when a folder holds both a state file and front matter that disagree. Each
-record is converted on its own and the setting is written last; if a run
-stops part way, run the command again, with or without `--to`, to finish it.
+store's own folder) holds a `description.md` that would turn it into one,
+when a folder holds both a state file and front matter that disagree, or when
+a record's file is a symbolic link or is spelled in other letter case, such as
+`Description.md`. Each record is converted on its own and the setting is
+written last. A run stops, leaving the file as it is, when one was edited after
+the run read it; if a run stops part way, run the command again, with or without `--to`, to finish it.
 Without `--to` it converts to the layout the setting already names, which
 also finishes a setting someone changed by hand. Each file it writes or
 removes, then a count, goes to standard error; `--dry-run` prints the same
