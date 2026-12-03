@@ -238,6 +238,8 @@ With the plugin installed, you use TCW by asking an agent. In Claude Code:
 /tcw:commands-drive-work-to-completion <item>
 ```
 
+`<item>` is the work item's identifier, as `tcw work list` prints it.
+
 [Using TCW from an AI harness](docs/guide/ai-harness.md) goes through the
 everyday workflows, lists every skill and agent, and says what differs in Codex
 and Pi.

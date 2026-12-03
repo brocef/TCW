@@ -92,9 +92,9 @@ its front matter), under `labels:`:
 
 ```yaml
 labels:
-  audience: public
-  tier: core
-  since: "2024"
+    audience: public
+    tier: core
+    since: "2024"
 ```
 
 A key is lowercase letters and digits in words joined by single hyphens. A
@@ -141,6 +141,10 @@ filter keeps the row when the entry shown or any one of those projects'
 entries matches. The [multi-repo guide](multi-repo.md) says more.
 
 ## Bootstrapping a taxonomy or a capabilities ledger
+
+A project can start with one axis, such as work, and add the others later:
+`tcw project new taxonomy` and `tcw project new capabilities` each create that
+axis's folder.
 
 To **bootstrap** a taxonomy or capabilities ledger (the project's set of
 capability records) on a project newly adopting TCW, ask for the `setup` skill:
@@ -257,7 +261,7 @@ tcw-version: 4.3.0
 name: Invoice
 kind: Vocabulary
 labels:
-  audience: public
+    audience: public
 ---
 
 A bill sent to a customer.

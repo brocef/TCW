@@ -39,7 +39,8 @@ ask. Typing the name makes sure you get the one you mean.
 | have several items done without you | `/tcw:extras-autonomous-work <items>`              |
 
 `<item>` is a work item's identifier, as `tcw work list` prints it. In a project
-that uses Jira, the ticket's key, such as `SHOP-42`, is enough.
+that uses Jira, the ticket's key, such as `SHOP-42`, is enough once the ticket
+has been taken on as a work item, which processing the inbox does.
 
 ### Plan a change
 
@@ -47,13 +48,19 @@ that uses Jira, the ticket's key, such as `SHOP-42`, is enough.
 /tcw:commands-plan-work Let customers export their invoices as PDF
 ```
 
-The agent checks whether the work is already tracked, creates a work item if
-not, and asks you about anything unclear. It then writes the request (what is
+The agent checks whether the work is already tracked. If it is, the agent may stop
+and tell you which item covers it. Otherwise it creates a work item, and asks you
+about anything unclear. It then writes the request (what is
 wanted), the spec (what to build) and the plan (how to build it), and stops
 before any code. Read the plan and ask for changes.
 
 To plan an item that already exists, name it:
 `/tcw:commands-plan-work SHOP-42`.
+
+**In a project that uses Jira**, the request is the ticket's description, which
+belongs to the person who asked for the work. The agent suggests changes to it in
+a comment and stops there. When the request is right, tell the agent to move the
+item on, and it writes the spec and the plan.
 
 ### Drive it to completion
 
@@ -76,8 +83,8 @@ Jira, and in any other project that asks for it.
 ```
 
 The agent decides on each arrival: accept it, split it, turn it away, or leave it
-for a person. It writes the request for each one accepted, and leaves the
-planning to `/tcw:commands-plan-work`.
+for a person. It writes the request for each one accepted (in Jira, it suggests
+changes in a comment on the ticket), and leaves the planning to `/tcw:commands-plan-work`.
 
 ### Pause and resume
 
@@ -96,8 +103,8 @@ message. Paste that message into a new session to carry on.
 
 The agent confirms the list with you once, then works through it. Where it would
 have asked you, it asks independent advisors instead: by default Codex and a
-second, read-only agent. It never decides for you what a person must decide in
-Jira: it leaves those items waiting and moves on.
+second, read-only agent. Where a person must decide, as in a project that
+uses Jira, it leaves the item waiting and moves on.
 
 ## Every skill
 
@@ -121,11 +128,11 @@ Jira: it leaves those items waiting and moves on.
 
 **Setting up and configuring**
 
-| Skill                                                            | What it does                                                                                                          |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [`setup`](../../skills/setup/SKILL.md)                           | Gets TCW working where it does not work yet.                                                                          |
-| [`configure`](../../skills/configure/SKILL.md)                   | Changes a working project's settings: its stages, the text and commands attached to them, Jira, and related projects. |
-| [`documentation-sync`](../../skills/documentation-sync/SKILL.md) | Decides which documents a finished change must update, and cuts a new version when you ask for one.                   |
+| Skill                                                            | What it does                                                                                                                                                                                   |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`setup`](../../skills/setup/SKILL.md)                           | Gets TCW working where it does not work yet.                                                                                                                                                   |
+| [`configure`](../../skills/configure/SKILL.md)                   | Changes a working project's settings: its stages, the text and commands attached to them, Jira, documentation entries, where its files are kept, related projects, and your personal settings. |
+| [`documentation-sync`](../../skills/documentation-sync/SKILL.md) | Decides which documents a finished change must update, and cuts a new version when you ask for one.                                                                                            |
 
 **Extras**
 
