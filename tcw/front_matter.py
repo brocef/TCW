@@ -127,11 +127,11 @@ def is_record_text(text: str) -> bool:
     if found is None:
         return False
     try:
-        node = yaml.compose(found.yaml_text, Loader=yaml.SafeLoader)
+        mapping = yaml.compose(found.yaml_text, Loader=yaml.SafeLoader)
     except yaml.YAMLError:
         return False
-    return isinstance(node, yaml.MappingNode) and any(
-        key.value == VERSION_KEY for key, _ in node.value)
+    return isinstance(mapping, yaml.MappingNode) and any(
+        key.value == VERSION_KEY for key, _ in mapping.value)
 
 
 def has_document_marker(yaml_text: str) -> bool:
