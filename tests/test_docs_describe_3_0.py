@@ -81,6 +81,7 @@ def test_the_scans_read_exactly_the_owned_documents():
     assert set(OWNED) == {
         AGENTS,
         "README.md",
+        "docs/guide/ai-harness.md",
         "docs/guide/cli.md",
         "docs/guide/configuration.md",
         "docs/guide/jira.md",

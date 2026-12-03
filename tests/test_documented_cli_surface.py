@@ -38,7 +38,6 @@ REPO = Path(__file__).resolve().parent.parent
 ARCHIVAL = (
     "docs/work/",           # lifecycle artifacts, frozen once written
     "docs/plan/",           # the retired build-phase specs
-    "docs/superpowers/",    # archived specs and plans from a prior workflow
     "docs/changelogs/",     # historical entries, correct as of their version
     "docs/release-notes/",  # same
     # A migration guide's "before" column names the command being migrated away

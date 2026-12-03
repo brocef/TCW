@@ -94,6 +94,20 @@ runs.
 | `discarded`  | terminal | nothing                                  | no                |
 | `postmortem` | side     | one document, `postmortem/postmortem.md` | yes               |
 
+What each stage is for:
+
+- `inbox`: a raw request waits to be taken on.
+- `request`: what is asked for, and why.
+- `spec`: what to build, with acceptance criteria.
+- `plan`: how to build it, as ordered tasks.
+- `implement`: build it, and change the records.
+- `review`: check the change against the spec and plan.
+- `qa`: check the product's behavior against the request.
+- `completed`: finished work.
+- `discarded`: abandoned work, with the reason.
+- `postmortem`: for a finished item, which stage could first have caught a
+  problem.
+
 The columns mean:
 
 - **Kind.** A **flow** stage is on the path an item takes from the inbox to the

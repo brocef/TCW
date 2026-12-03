@@ -1,0 +1,168 @@
+# Using TCW from an AI harness
+
+An **AI harness** is the program you talk to a coding agent through, such as
+Claude Code, Codex or Pi. TCW's plugin gives the agent **skills**: instructions
+for one kind of task, such as planning a change. You ask for a skill, and the
+agent runs the `tcw` commands and writes the documents for you.
+
+**This guide uses Claude Code's syntax**, `/tcw:<skill>`. In another harness,
+start the same skill the way that harness does; see
+[Differences between harnesses](#differences-between-harnesses).
+
+## Before you start
+
+1. Install the plugin, as the [README](../../README.md#installation) says, and
+   start a new session.
+2. In a repository that does not use TCW yet, run:
+
+    ```
+    /tcw:setup start using TCW in this repository
+    ```
+
+    The same skill repairs a missing `tcw` command, gets a cloned project
+    working on a new machine, connects a project to Jira, and drafts a first
+    taxonomy or list of capabilities from your code.
+
+You do not have to type a skill's name. "Plan a change that exports invoices as
+PDF" starts the planning skill too, because the agent picks skills from what you
+ask. Typing the name makes sure you get the one you mean.
+
+## Everyday work
+
+| You want to                         | Type                                               |
+| ----------------------------------- | -------------------------------------------------- |
+| note an idea for later              | `/tcw:work-create <the idea>`                      |
+| decide on what is in the inbox      | `/tcw:commands-process-inbox`                      |
+| plan a change                       | `/tcw:commands-plan-work <the change, or an item>` |
+| build it, through to the end        | `/tcw:commands-drive-work-to-completion <item>`    |
+| stop for now                        | `/tcw:commands-pause-work`                         |
+| have several items done without you | `/tcw:extras-autonomous-work <items>`              |
+
+`<item>` is a work item's identifier, as `tcw work list` prints it. In a project
+that uses Jira, the ticket's key, such as `SHOP-42`, is enough.
+
+### Plan a change
+
+```
+/tcw:commands-plan-work Let customers export their invoices as PDF
+```
+
+The agent checks whether the work is already tracked, creates a work item if
+not, and asks you about anything unclear. It then writes the request (what is
+wanted), the spec (what to build) and the plan (how to build it), and stops
+before any code. Read the plan and ask for changes.
+
+To plan an item that already exists, name it:
+`/tcw:commands-plan-work SHOP-42`.
+
+### Drive it to completion
+
+```
+/tcw:commands-drive-work-to-completion SHOP-42
+```
+
+The agent takes the item on from wherever it stands: it writes the code, has the
+change reviewed, and checks the result against the request. It may ask whether
+to do all of this itself or hand parts to other agents.
+
+Where a person decides whether the result is accepted, the agent shows you what
+it found and waits for your answer. That is always so in a project that uses
+Jira, and in any other project that asks for it.
+
+### Process the inbox
+
+```
+/tcw:commands-process-inbox
+```
+
+The agent decides on each arrival: accept it, split it, turn it away, or leave it
+for a person. It writes the request for each one accepted, and leaves the
+planning to `/tcw:commands-plan-work`.
+
+### Pause and resume
+
+```
+/tcw:commands-pause-work
+```
+
+The agent stops at a sensible point, saves what resuming needs, and gives you one
+message. Paste that message into a new session to carry on.
+
+### Work without you
+
+```
+/tcw:extras-autonomous-work SHOP-42 SHOP-43
+```
+
+The agent confirms the list with you once, then works through it. Where it would
+have asked you, it asks independent advisors instead: by default Codex and a
+second, read-only agent. It never decides for you what a person must decide in
+Jira: it leaves those items waiting and moves on.
+
+## Every skill
+
+**The three parts of TCW.** The agent usually starts these by itself.
+
+| Skill                                                | What it does                                                                         |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [`taxonomy`](../../skills/taxonomy/SKILL.md)         | Declares the project's vocabulary and features, and links them.                      |
+| [`capabilities`](../../skills/capabilities/SKILL.md) | Keeps the record of what users can do in step with a change.                         |
+| [`work`](../../skills/work/SKILL.md)                 | Works on a single stage of an item, splits large items, and searches or audits work. |
+
+**Everyday workflows**
+
+| Skill                                                                                          | What it does                                                                   |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it. |
+| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                         |
+| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                       |
+| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                           |
+| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                          |
+
+**Setting up and configuring**
+
+| Skill                                                            | What it does                                                                                                          |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [`setup`](../../skills/setup/SKILL.md)                           | Gets TCW working where it does not work yet.                                                                          |
+| [`configure`](../../skills/configure/SKILL.md)                   | Changes a working project's settings: its stages, the text and commands attached to them, Jira, and related projects. |
+| [`documentation-sync`](../../skills/documentation-sync/SKILL.md) | Decides which documents a finished change must update, and cuts a new version when you ask for one.                   |
+
+**Extras**
+
+| Skill                                                                    | What it does                                                             |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) | Drives items to completion without you.                                  |
+| [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | Turns your project's GitHub issues that are worth doing into work items. |
+| [`extras-report`](../../skills/extras-report/SKILL.md)                   | Reports a bug or suggestion about TCW itself.                            |
+
+**Agents.** Claude Code also gets two agents that only read and report. A skill
+starts them when they help; you can also ask for one by name.
+
+| Agent             | What it does                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `reviewer`        | Checks a finished change against its spec and plan, and recommends a verdict.           |
+| `backlog-auditor` | Checks whether one unfinished item is still right, by comparing its claims to the code. |
+
+A project can change what most of these do by attaching its own instructions; see
+[Configuration](configuration.md#stages-and-their-bindings).
+
+## Differences between harnesses
+
+The skills and the `tcw` command are the same everywhere, so the work comes out
+the same. What differs is how much happens by itself:
+
+|                                             | Claude Code                          | Codex                                      | Pi                                         |
+| ------------------------------------------- | ------------------------------------ | ------------------------------------------ | ------------------------------------------ |
+| Start a skill                               | `/tcw:work`                          | type `$` and choose it, or run `/skills`   | `/skill:work`                              |
+| Text after the skill's name                 | passed to the skill as its arguments | not an argument: part of your message      | added to the skill as your request         |
+| Instructions a skill reads from `tcw`       | put into the skill as it loads       | the agent runs the command the skill names | the agent runs the command the skill names |
+| Installing and updating the `tcw` command   | done when a session starts           | ask for the `setup` skill                  | run `/skill:setup`                         |
+| Check that `tcw` and the skills match       | done when a session starts           | the agent runs it once per session         | the agent runs it once per session         |
+| The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
+
+Claude Code calls the third row **dynamic context injection**: a command's output
+becomes part of the skill before the agent reads it. Only Claude Code does this.
+
+Where a harness cannot start other agents, the agent you are talking to does every
+stage itself. `extras-autonomous-work` is the exception: it still needs its
+advisors.
