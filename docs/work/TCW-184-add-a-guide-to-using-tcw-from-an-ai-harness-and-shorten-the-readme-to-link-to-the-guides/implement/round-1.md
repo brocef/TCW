@@ -1,7 +1,6 @@
 # Implement round 1
 
-- Wrote `docs/guide/ai-harness.md`, and shortened `README.md` from 914 lines to
-  494.
+- Wrote `docs/guide/ai-harness.md`, and shortened `README.md` from 914 lines to 494.
 - What each stage is for was explained only in the README, so it moved to
   `docs/guide/work.md`.
 - Deleted `docs/superpowers/`. `docs/plan/`, the migration log and finished
