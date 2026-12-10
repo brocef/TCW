@@ -301,3 +301,144 @@ def test_33_tcw_links(tcw, bookshelf):
     broken = tcw(["validate"], bookshelf)
     assert broken.code == 1, broken.out + broken.err
     assert "no-such-entry" in broken.out + broken.err
+
+
+def new_item(tcw, project: Path, title: str, *options: str,
+             request: str = "") -> str:
+    """Make a work item with `tcw work new`; its id-path."""
+    made = tcw(["work", "new", title, *options], project, stdin=request)
+    assert made.code == 0, made.err
+    return made.out.strip().split("/", 1)[1]
+
+
+def test_05_stage_prompt_bindings(tcw, bookshelf):
+    """Row 5: `blob`, `file`, `generate`, `skill` and `inherit: true`
+    bindings, two limited by `when:`, and the `{{tcw:request}}` marker."""
+    bug = new_item(tcw, bookshelf, "Overdue list shows returned books",
+                   "--tag", "bug", request="Returned books stay on the list.")
+    other = new_item(tcw, bookshelf, "Show new arrivals",
+                     request="Members want to see what came in this week.")
+    spec_bug = tcw(["work", "stage", "prompt", "spec", bug], bookshelf)
+    spec_other = tcw(["work", "stage", "prompt", "spec", other], bookshelf)
+    assert spec_bug.code == 0 and spec_other.code == 0, spec_bug.err
+    reproduce = "For a bug, start with the steps that reproduce it."
+    for_whom = "Name the member or librarian the change is for."
+    assert reproduce in spec_bug.out and for_whom not in spec_bug.out
+    assert for_whom in spec_other.out and reproduce not in spec_other.out
+    spec_file = (bookshelf / ".tcw/prompts/spec.md").read_text().strip()
+    assert spec_file.splitlines()[0] in spec_bug.out
+    assert spec_file.splitlines()[0] in spec_other.out
+    assert "# Stage: spec" in spec_other.out  # TCW's own text: inherit: true
+    plan = tcw(["work", "stage", "prompt", "plan", other], bookshelf)
+    assert ("Prompt files in .tcw/prompts: create-work.md implement.md "
+            "spec.md") in plan.out, plan.out
+    review = tcw(["work", "stage", "prompt", "review", other], bookshelf)
+    assert "Invoke the code-review skill." in review.out
+    implement = tcw(["work", "stage", "prompt", "implement", other], bookshelf)
+    assert "Members want to see what came in this week." in implement.out
+    assert "No request was written." not in implement.out
+    lifecycle = tcw(["work", "lifecycle"], bookshelf)
+    assert lifecycle.code == 0, lifecycle.err
+    for shown in ("generate", "code-review", ".tcw/prompts/spec.md",
+                  "require-acceptance-criteria.sh", "log-move.sh"):
+        assert shown in lifecycle.out, shown
+
+
+def _item_folder(project: Path, id_path: str) -> Path:
+    return project / "docs" / "work" / id_path
+
+
+def test_06_pre_and_post_hooks(tcw, bookshelf):
+    """Row 6: a `pre` hook that refuses a move, with no side effect on a dry
+    run, and a `post` hook whose effect is visible."""
+    item = new_item(tcw, bookshelf, "Fix the due date on renewals",
+                    "--tag", "bug", request="Renewals use the wrong day.")
+    assert tcw(["work", "advance", item], bookshelf).code == 0  # -> spec
+    folder = _item_folder(bookshelf, item)
+    spec = folder / "spec" / "spec.md"
+    spec.parent.mkdir(parents=True, exist_ok=True)
+    spec.write_text("# Spec\n\nCount the renewal from the old due date.\n")
+    refused = tcw(["work", "advance", item], bookshelf)
+    assert refused.code == 3, refused.out + refused.err
+    assert "the spec has no '## Acceptance criteria' section" in refused.err
+    spec.write_text(spec.read_text() + "\n## Acceptance criteria\n\n1. x\n")
+    log = folder / "resources" / "moves.log"
+    log.unlink()  # the post hook logged the move into spec; start afresh
+    dry = tcw(["work", "advance", item, "--dry-run"], bookshelf)
+    assert dry.code == 0, dry.out + dry.err
+    assert not log.exists()
+    moved = tcw(["work", "advance", item], bookshelf)
+    assert moved.code == 0, moved.out + moved.err
+    assert log.read_text().splitlines()[-1] == "spec -> plan"
+
+
+def test_07_procedure_extended(tcw, bookshelf):
+    """Row 7: a procedure extended with the project's text after TCW's."""
+    shown = tcw(["work", "procedure", "create-work"], bookshelf)
+    assert shown.code == 0, shown.err
+    builtin = (REPO / "tcw/work/procedures/create-work.md").read_text()
+    first = next(line for line in builtin.splitlines() if line.strip())
+    own = (bookshelf / ".tcw/prompts/create-work.md").read_text().strip()
+    assert first in shown.out
+    assert own.splitlines()[0] in shown.out
+    assert shown.out.index(first) < shown.out.index(own.splitlines()[0])
+
+
+def test_08_tags_and_documentation(tcw, bookshelf):
+    """Row 8: tags, documentation entries, and `{{tcw:documentation}}`."""
+    tags = tcw(["work", "tags", "list"], bookshelf)
+    assert tags.code == 0, tags.err
+    assert set(tags.out.split()) >= {"bug", "feature", "docs"}
+    docs = tcw(["work", "docs"], bookshelf)
+    assert docs.code == 0, docs.err
+    assert "README.md" in docs.out and "docs/changelog.md" in docs.out
+    item = new_item(tcw, bookshelf, "Add a large-print flag", request="x")
+    implement = tcw(["work", "stage", "prompt", "implement", item], bookshelf)
+    assert "{{tcw:documentation}}" not in implement.out
+    # once from TCW's own implement text, once from .tcw/prompts/implement.md
+    assert implement.out.count("`docs/changelog.md`") >= 2, implement.out
+    assert "This project declares no documentation entries." \
+        not in implement.out
+
+
+def _config(project: Path) -> dict:
+    return yaml.safe_load((project / ".tcw/tcw-config.yaml").read_text())
+
+
+def _write_config(project: Path, data: dict) -> None:
+    (project / ".tcw/tcw-config.yaml").write_text(
+        yaml.safe_dump(data, sort_keys=False))
+
+
+def test_09_hook_limits(tcw, bookshelf):
+    """Row 9: `work.hooks` limits; a hook past its timeout is stopped."""
+    origin = tcw(["project", "config", "--origin"], bookshelf)
+    assert origin.code == 0, origin.err
+    assert re.search(r"(?m)^\s*timeout: 60\s+# bookshelf, project", origin.out)
+    assert re.search(r"(?m)^\s*output-cap: 16384\s+# bookshelf, project",
+                     origin.out)
+    (bookshelf / ".tcw/hooks/slow.sh").write_text("sleep 5\n")
+    config = _config(bookshelf)
+    config["work"]["hooks"]["timeout"] = 1
+    config["work"]["stages"]["spec"]["pre"] = [
+        {"command": "sh .tcw/hooks/slow.sh"}]
+    _write_config(bookshelf, config)
+    item = new_item(tcw, bookshelf, "Slow check", request="x")
+    stopped = tcw(["work", "advance", item], bookshelf)
+    assert stopped.code == 3, stopped.out + stopped.err
+    assert "exceeded the 1s timeout" in stopped.err
+
+
+def test_11_environment_override(tcw, bookshelf, monkeypatch):
+    """Row 11: `TCW_<KEY>__<PROJECT>` sets a key of the allowed list for one
+    project; a shared key cannot be set that way."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")
+    monkeypatch.setenv("TCW_USER_NAME__BOOKSHELF", "Sam Example")
+    origin = tcw(["project", "config", "--origin"], bookshelf)
+    assert origin.code == 0, origin.err
+    assert re.search(r"(?m)^\s*name: Sam Example\s+# bookshelf, environment "
+                     r"TCW_USER_NAME__BOOKSHELF$", origin.out), origin.out
+    monkeypatch.setenv("TCW_WORK_HOOKS_TIMEOUT__BOOKSHELF", "1")
+    refused = tcw(["project", "config"], bookshelf)
+    assert refused.code == 1
+    assert "work.hooks.timeout is a shared key" in refused.err

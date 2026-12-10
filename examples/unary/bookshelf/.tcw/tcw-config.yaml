@@ -1,2 +1,67 @@
 tcw-version: 4.3.0
 id: bookshelf
+work:
+    tags: [bug, feature, docs]
+    hooks:
+        timeout: 60
+        output-cap: 16384
+    documentation:
+        - path: README.md
+          trigger: Public-API
+          description: >-
+              What the library system does for members and librarians. Update
+              when what a member or librarian can do changes.
+        - path: docs/changelog.md
+          trigger: Any-Code-Change
+          description: >-
+              One line per change, newest first, under the date it shipped.
+    stages:
+        request:
+            prompt:
+                - inherit: true
+                - blob: Write the request in the words a member or librarian would use.
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        spec:
+            prompt:
+                - inherit: true
+                - file: .tcw/prompts/spec.md
+                - blob: For a bug, start with the steps that reproduce it.
+                  when: { tags: [bug] }
+                - blob: Name the member or librarian the change is for.
+                  when: { not-tags: [bug] }
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        plan:
+            pre:
+                - command: sh .tcw/hooks/require-acceptance-criteria.sh
+            prompt:
+                - inherit: true
+                - generate: sh .tcw/prompts/plan-context.sh
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        implement:
+            prompt:
+                - inherit: true
+                - file: .tcw/prompts/implement.md
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        review:
+            prompt:
+                - inherit: true
+                - skill: code-review
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        qa:
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        completed:
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+        discarded:
+            post:
+                - command: sh .tcw/hooks/log-move.sh
+    procedures:
+        create-work:
+            - inherit: true
+            - file: .tcw/prompts/create-work.md

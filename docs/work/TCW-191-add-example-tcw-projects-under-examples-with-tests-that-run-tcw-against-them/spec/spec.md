@@ -295,11 +295,15 @@ suite's existing isolation in `tests/conftest.py`: `TCW_PROJECT_*` and
    commands a reader would run and checks the exit code and a specific piece
    of output or file content. Some rows change the copy first:
    - row 9 adds a script that sleeps, binds it as a `pre`, and sets a
-     one-second timeout through the row-11 override, then checks that the
-     move is refused because the hook was stopped;
+     one-second `work.hooks.timeout` in the copy's configuration, then
+     checks that the move is refused because the hook was stopped (an
+     override variable cannot set it: `work.hooks.timeout` is a shared key,
+     and only keys of the allowed list may be overridden);
    - row 10 removes `TCW_NO_PERSONAL_CONFIG` and copies the template into
      place;
-   - row 11 sets the override variable;
+   - row 11 turns personal configuration on and sets
+     `TCW_USER_NAME__BOOKSHELF`, and checks that a variable naming a shared
+     key is refused;
    - row 13 also copies `recipes-mobile` alone and checks that
      `tcw validate` reports its parent as unresolved and exits 0 (UC-6);
    - row 24 removes `shop`'s own object (Design 2.1);

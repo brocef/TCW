@@ -176,9 +176,10 @@ Files:
   appends `<TCW_FROM_STAGE> -> <TCW_STAGE>` and a newline to
   `"$TCW_ITEM_PATH/resources/moves.log"`.
 - `.tcw/prompts/spec.md`: two sentences of project spec guidance.
-- `.tcw/prompts/plan-context.sh`: prints "Prompt files for this project are
-  in" followed by the base name of `$TCW_CONFIG_DIR`'s folder and
-  `/prompts`, so the output names no absolute path (R5).
+- `.tcw/prompts/plan-context.sh`: prints "Prompt files in .tcw/prompts:"
+  followed by the file name of each `*.md` file in
+  `$TCW_CONFIG_DIR/.tcw/prompts`, so the output uses the variable and names
+  no absolute path (R5).
 - `.tcw/prompts/implement.md`: one paragraph, then
   `{{tcw:request}}No request was written.{{/tcw:request}}` and
   `{{tcw:documentation}}` … `{{/tcw:documentation}}` around a sentence (R5,
@@ -208,16 +209,23 @@ own copy, so it does not depend on step 4's items.
   tags; `tcw work docs` prints both entries; `stage prompt implement` shows
   the documentation entries in place of the marker.
 - `test_09_hook_limits`: `tcw project config --origin` names
-  `work.hooks.timeout` as 60; then, in the copy, add `.tcw/hooks/slow.sh`
-  (`sleep 5`) as an extra `plan.pre` binding, set
-  `TCW_WORK_HOOKS_TIMEOUT__BOOKSHELF=1`, and assert `advance` to `plan`
-  exits 3 with a message that the hook was stopped (R9, R11).
-- `test_11_environment_override`: with
-  `TCW_WORK_HOOKS_TIMEOUT__BOOKSHELF=120` set, `tcw project config --origin`
-  reports 120 and names the variable as where it came from.
+  `work.hooks.timeout` as 60 and `output-cap` as 16384; then, in the copy,
+  add `.tcw/hooks/slow.sh` (`sleep 5`) as a `spec.pre` binding, set
+  `work.hooks.timeout: 1` in the copy's `.tcw/tcw-config.yaml`, and assert
+  `advance` to `spec` exits 3 with "exceeded the 1s timeout" (R9).
+- `test_11_environment_override`: with personal configuration on and
+  `TCW_USER_NAME__BOOKSHELF="Sam Example"` set, `tcw project config
+  --origin` reports `user.name` as Sam Example and names the variable as
+  where it came from; `TCW_WORK_HOOKS_TIMEOUT__BOOKSHELF=1` makes
+  `project config` exit 1 saying `work.hooks.timeout is a shared key` (R11).
 
-Confirm the exact variable name with `tcw project config --origin` before
-writing either test, since the key path is `work.hooks.timeout`.
+(Corrected at implement: the first draft set the timeout through
+`TCW_WORK_HOOKS_TIMEOUT__BOOKSHELF`. An override variable may set only a key
+of the allowed list, and `work.hooks.timeout` is a shared key
+(`skills/configure/references/personal.md`, the key table), so that variable
+stops every command with exit 1. Row 9's test sets the timeout in the copy's
+configuration instead, and row 11 uses `user.name`, which is on the allowed
+list, and shows the refusal of a shared key as well.)
 
 Done when: these tests pass, and the guard test on `bookshelf` in place
 still passes.
