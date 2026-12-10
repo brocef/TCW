@@ -93,6 +93,14 @@ holds:
 - **What "subject: this repository" means**: a file describing how TCW itself
   is built, released or run as a project. A file describing how to use TCW
   is about the product.
+- **The rule for files TCW reads on this repository's behalf** (decided by the
+  user, 2026-12-10): anything used only by this repository's own TCW setup
+  (its bound prompt files, its `pre` and `post` scripts) belongs in `.tcw/`;
+  anything users of the plugin and library need lives elsewhere (`skills/`,
+  `agents/`, `tcw/`, `scripts/` for what the plugin runs, `docs/guide/`). This
+  is the rule that sends the prompt files to `.tcw/prompts/` and the two hook
+  scripts to `.tcw/hooks/` (Design 4, 5 and 5a). It applies to Markdown and
+  non-Markdown files alike, though the map (Design 2) covers Markdown only.
 
 ### 2. The folder map
 
@@ -170,7 +178,9 @@ they describe or serve as test data for (today `tests/cli/README.md`, two
 definitions, loaded by Claude Code.
 
 The hook script folder, `.tcw/hooks/`, is named in the rules document but has
-no row, because the map covers Markdown only.
+no row, because the map covers Markdown only; it holds
+`require_artifact.py` (Design 5a) and, if moved, `commit-item-after-move.sh`
+(Design 5).
 
 ### 3. The coverage test
 
@@ -210,8 +220,11 @@ Moves use `git mv`, so history follows. `docs/lifecycle/` and
 
 `docs/guide/examples/commit-item-after-move.sh` → `.tcw/hooks/commit-item-after-move.sh`.
 
-The user approved this move in this item's conversation (2026-12-10). The
-user also told the TCW-190 session to leave the script alone "for now". At
+The user approved this move in this item's conversation (2026-12-10), and it
+follows the rule in Design 1: this repository's config runs it as a `post`
+command, and users are shown it as an example to copy, which TCW-196 handles
+by linking to wherever it lives. The only reason to confirm is that the user
+also told the TCW-190 session to leave the script alone "for now". At
 implement, **ask the user to confirm before moving it**.
 
 - **If moved:** the `post:` command at `.tcw/tcw-config.yaml:99` (the `&commit-after-move`
@@ -226,6 +239,42 @@ implement, **ask the user to confirm before moving it**.
 
 In both cases `tests/test_migration_guide.py:799` is unchanged, because it
 checks what the 2.8 to 3.0 guide's step 3 says.
+
+### 5a. Moving `require_artifact.py`
+
+`scripts/require_artifact.py` → `.tcw/hooks/require_artifact.py`, with
+`git mv`. Decided by the user (2026-12-10), with no confirmation step: it is a
+`pre` check used only by this repository's TCW setup, bound at
+`.tcw/tcw-config.yaml:119` (plan) and `:128-129` (implement) as
+`python scripts/require_artifact.py <stage>`. Nothing the plugin or library
+ships runs it. It runs from the project root (`tcw/work/hooks.py:79`), so the
+bindings become `python .tcw/hooks/require_artifact.py <stage>`; the script
+reads only `TCW_SLUG` and runs `tcw work path`, so it needs no change of its
+own.
+
+Every reference outside `docs/work/**`, `docs/changelogs/**` and
+`docs/release-notes/**`, checked with `git grep` on 2026-12-10:
+
+| Reference | What it is | Action |
+| --- | --- | --- |
+| `.tcw/tcw-config.yaml:119`, `:128`, `:129` | this repository's bindings | change |
+| `tests/test_repo_lifecycle.py:108` | asserts this repository's config runs it | change |
+| `tests/test_require_artifact.py:1` (docstring) and `:24` (`SCRIPT`) | the script's own test, locating it by path | change |
+| `tests/test_migration_guide.py:798` | asserts what the 2.8 to 3.0 guide's step 3 says | keep |
+| `docs/migration-guide-2.8-to-3.0.0.md:410` | the guide's description of this repository then | keep (moves to `docs/upgrading/` unedited, Design 8) |
+| `docs/tcw-3.0-migration-log.md` (about 20 lines) | history | keep (moves to `docs/development/history/` unedited, Design 7) |
+| `tests/fixtures/tcw-config-2.8.yaml:92`, `:98`, `:99` and `tests/migrate/data/repo-tcw-config-3x.yaml:118`, `:127`, `:128` | frozen old configurations | keep (Non-goals) |
+
+No reference exists in `AGENTS.md`, `README.md`, `docs/guide/`, `skills/` or
+`docs/lifecycle/`. The script is Python, so no Markdown row changes.
+
+**The other scripts in `scripts/` stay**, because something other than this
+repository's TCW setup uses each: `check_versions.sh` and
+`session_bootstrap.sh` are run by the plugin for users (`hooks/hooks.json`,
+the skills' version check); `remote_session_setup.sh` is contributor
+provisioning wired to Claude Code's `SessionStart`; `cut_version.py` is release
+tooling a person runs; `build_web.mjs` and `check_web_build.mjs` build the web
+app. None is bound in `.tcw/tcw-config.yaml`.
 
 ### 6. Moving contributor documents
 
@@ -330,7 +379,8 @@ stays.
 Repository-wide, excluding `docs/work/**` and `.claude/worktrees/**`:
 
 1. **`.tcw/tcw-config.yaml`**: the seven `file:` bindings (Design 4), the hook
-   command if moved (Design 5), and the documentation entry `path:
+   command if moved (Design 5), the three `require_artifact.py` commands
+   (Design 5a), and the documentation entry `path:
    docs/use-cases.md` (`:73`), which becomes `docs/development/use-cases.md`.
 2. **`AGENTS.md`**: the stage table (`:29-32`), the hook sentence (`:37`, if
    moved), the prime-directive link (`:72`) and the use-cases link (`:75`).
@@ -368,8 +418,8 @@ Repository-wide, excluding `docs/work/**` and `.claude/worktrees/**`:
    docstring at `tests/test_migration_guide_4_0.py:10` (Design 8).
 7. **Tests that read moved files by path**: `tests/test_docs_describe_3_0.py`
    (`:66-67`, `:92-94`, `:327`, `:332-336`, `:355`, `:448-450`, `:476`),
-   `tests/test_falsification_rule.py:74`, `tests/test_repo_lifecycle.py:24-25`
-   and `:50`, `tests/test_documented_cli_surface.py:40` and `:49`
+   `tests/test_falsification_rule.py:74`, `tests/test_repo_lifecycle.py:24-25`,
+   `:50` and `:108`, `tests/test_require_artifact.py:1` and `:24` (Design 5a), `tests/test_documented_cli_surface.py:40` and `:49`
    (`ARCHIVAL`, now `docs/development/history/`).
 
 ### 11. Documentation entries
@@ -416,8 +466,9 @@ So:
 1. Implement works in a git worktree with its own virtual environment, as
    `AGENTS.md`'s "Working in a git worktree" describes, never in the main
    checkout.
-2. The configuration change (`.tcw/tcw-config.yaml`'s bindings) and the file
-   moves land in **one commit**, so no commit on `main` has one without the
+2. The configuration change (`.tcw/tcw-config.yaml`'s bindings and `pre`
+   commands) and the file moves, `require_artifact.py` included, land in
+   **one commit**, so no commit on `main` has one without the
    other.
 3. Because implement changes `tcw/` (Design 8), it works the lifecycle by hand
    from that edit on and says so, as `AGENTS.md` requires.
@@ -432,7 +483,8 @@ So this item adds its own entry files, named by its folder name:
   `docs/upgrading/`; the old addresses still lead there; the message that
   names the 2.8 to 3.0 guide prints the new path.
 - `docs/changelogs/upcoming/<folder>.md`: the same, under `Changed`, plus the
-  contributor-facing moves (prompt files into `.tcw/prompts/`, the new
+  contributor-facing moves (prompt files into `.tcw/prompts/`,
+  `require_artifact.py` into `.tcw/hooks/`, the new
   `CONTRIBUTING.md` and `docs/development/`) under `Internal`.
 
 `tests/test_upcoming_entries.py` checks the entries' shape.
@@ -465,8 +517,8 @@ which no command reads or writes anything different.
    row matches no file.
 3. No tracked file exists under `docs/lifecycle/`, `docs/procedures/` or
    `docs/plan/`; `docs/releasing.md`, `docs/use-cases.md` and
-   `docs/tcw-3.0-migration-log.md` do not exist; each file in Design 4, 6, 7
-   and 8 exists at its new path, and `git log --follow` on it shows its
+   `docs/tcw-3.0-migration-log.md` and `scripts/require_artifact.py` do not
+   exist; each file in Design 4, 5a, 6, 7 and 8 exists at its new path, and `git log --follow` on it shows its
    history from before the move.
 4. A pytest in `tests/test_repo_lifecycle.py` loads this repository's
    configuration as that file's `config` fixture does (with
@@ -500,14 +552,15 @@ which no command reads or writes anything different.
    `CONTRIBUTING.md`, and keeps `## Reporting problems` and `## License`.
 9. The link check (Design 12) passes over every tracked Markdown file outside
    `docs/work/**`, with at most the two known exceptions it names.
-10. `git grep -nE 'docs/(lifecycle|procedures|plan)/|docs/(releasing|use-cases)\.md|docs/tcw-3\.0-migration-log'`
+10. `git grep -nE 'docs/(lifecycle|procedures|plan)/|docs/(releasing|use-cases)\.md|docs/tcw-3\.0-migration-log|scripts/require_artifact'`
     outside `docs/work/`, `docs/changelogs/`, `docs/release-notes/`,
     `docs/development/history/`, `docs/upgrading/` and the two frozen
     configuration files named in Non-goals finds nothing, except these
     listed exceptions, each of which the test or check names with its reason:
     - **Tests that assert old text on purpose**:
       `tests/test_migration_guide.py:222`, `:224` and `:797` (what the 2.8 to
-      3.0 guide says), and `tests/test_capabilities_cli_contract.py:130`
+      3.0 guide says), `:798` (the same guide's `scripts/require_artifact.py`),
+      and `tests/test_capabilities_cli_contract.py:130`
       (made-up 2.x data, `Planning doc: docs/plan/x.md`).
     - **Example paths for a user's own project, only while TCW-196 has not
       landed**: `docs/capabilities/work/configure-procedures/description.md:9`,
@@ -529,6 +582,15 @@ which no command reads or writes anything different.
 14. `docs/release-notes/upcoming/<folder>.md` and
     `docs/changelogs/upcoming/<folder>.md` exist with the content of Design 14,
     and `tests/test_upcoming_entries.py` passes.
+15. `tcw work lifecycle` shows `python .tcw/hooks/require_artifact.py spec` as
+    the `plan` stage's `pre` and `python .tcw/hooks/require_artifact.py spec`
+    and `... plan` as `implement`'s; `tests/test_require_artifact.py` and
+    `tests/test_repo_lifecycle.py::test_every_hook_script_exists` pass against
+    the new path; and moving a test item from `spec` to `plan` with no spec
+    written is still refused (`tests/test_require_artifact.py`'s
+    `test_no_spec_refuses_the_move`). `docs/development/documentation.md`
+    states the rule of Design 1 for files TCW reads on this repository's
+    behalf.
 
 ### Coverage
 
@@ -537,7 +599,7 @@ Rows are the Design parts; a cell names the criterion that checks it, or
 
 | Design part | Criterion |
 | --- | --- |
-| 1 rules document | 1 |
+| 1 rules document | 1, 15 (the rule for files TCW reads on this repository's behalf) |
 | 2 folder map | 1, 2 |
 | 2 whole-path matching, exact pointer rows | 2 (the `docs/stray.md` and `migration-guide-4.X` cases) |
 | 3 coverage test, rule 1 (one row per file, unstaged files included) | 2 |
@@ -546,6 +608,7 @@ Rows are the Design parts; a cell names the criterion that checks it, or
 | 4 prompt moves | 3, 4, 10, 13 |
 | 5 hook script, moved | 5, 10 |
 | 5 hook script, not moved | 5 |
+| 5a `require_artifact.py` move, and the rule in Design 1 | 3, 10, 12, 13, 15 |
 | 6 contributor documents | 3, 9, 10, 11 |
 | 7 history | 3, 9, 10 |
 | 8 upgrade guides and the nine pointers | 3, 6, 9 |
@@ -611,5 +674,9 @@ Rows are the Design parts; a cell names the criterion that checks it, or
   rule". This spec now makes that row `docs/guide/**` (Design 2), so the claim
   holds once this item lands; TCW-197's spec should cite this item's map
   rather than assume the row.
+- Decided by the user, 2026-12-10: anything used only by this repository's
+  own TCW setup belongs in `.tcw/`, and anything the plugin's and library's
+  users need lives elsewhere (Design 1). Applied as Design 5a; no other script
+  in `scripts/` qualifies.
 - Deferred, as before: making links in prompt files relative to the
   repository root, and building `ARCHIVAL` from the map.

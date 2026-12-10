@@ -73,7 +73,9 @@ folder holds names only TCW's own files (`docs/guide/configuration.md:29-46`).
   no later release creates, reads or lists anything under them on its own,
   only what a project's configuration names. TCW does add files to `.tcw/`
   over time (the migration progress and record files did), so this is the one
-  part of the item that is hard to undo. *Pending the user's confirmation.*
+  part of the item that is hard to undo. *Decided by the user, 2026-12-10:*
+  where a project keeps its prompts and hooks is up to its maintainer; TCW's
+  own repository uses `.tcw/` and encourages others to, and never requires it.
 
 ## Design
 
@@ -88,25 +90,31 @@ lists what TCW itself keeps there. After that list it gains a short part,
   templates. The guide suggests, without requiring it, `.tcw/prompts/lifecycle/`
   for text bound to stages (with `lifecycle/templates/` for outlines) and
   `.tcw/prompts/procedures/` for procedure text: the layout TCW's own
-  repository uses after TCW-195 and TCW-191's examples use. *Suggesting
-  subfolders at all is pending the user's answer; without it the guide says
-  "how you divide it is up to you" and the examples in Design 5 drop the
-  subfolder.*
+  repository uses after TCW-195 and TCW-191's examples use. *Decided by the
+  user, 2026-12-10: the guide suggests these subfolders, as a suggestion and
+  not a rule.*
 - `.tcw/hooks/` is the recommended place for the scripts TCW runs for you: the
   commands in a stage's `pre` and `post` lists, and `generate:` scripts. TCW
   treats a `generate:` script as a hook already: it receives the
   `TCW_HOOK_ROLE`, `TCW_HOOK_KIND`, `TCW_HOOK_ID` and `TCW_HOOK_PHASE`
   variables (`docs/guide/configuration.md:344-346`), and `work.hooks` limits
-  apply to it. *Including `generate:` scripts is pending the user's
-  confirmation.*
+  apply to it. *Decided by the user, 2026-12-10: `generate:` scripts are
+  included.*
 - Keeping them there shows a reader that changing them changes how TCW and the
   agents working in the project behave, and keeps them apart from
   documentation that only people read.
 - It is a recommendation. A `file:` may name any file inside the project's
   folder, and a command may run anything, inside the project or not
   (`_confinement`, `tcw/config.py:817-848`, checks only `file`).
-- TCW itself never creates or reads anything under these two names; they are
-  yours (Non-goals; pending the user's confirmation).
+- **Who `.tcw/` is for** (the user's framing, 2026-12-10, used in the guide
+  text): a project's `.tcw/` folder is for the people developing that project
+  and the projects related to it (its parents, siblings and children), not for
+  people who install TCW and use it as a tool. So it is the natural home for
+  the files that shape how that project is developed.
+- Where to keep these files is the project maintainer's choice; the guide
+  encourages `.tcw/` and never requires it.
+- TCW itself never creates or reads anything under these two names, only the
+  files a project's configuration names; they are yours (Non-goals; decided).
 
 ### 2. Why it works (said in the guide, in a sentence each)
 
@@ -333,8 +341,12 @@ advice in a parent and child linked by `parents:`, not only a single project.
    `.tcw/prompts/` for files bound with `file:` and `.tcw/hooks/` for
    `command:` and `generate:` scripts, says it is a recommendation, says
    `tcw project new` does not create the folders, says a `file:` must stay
-   inside the project while a command may run anything, and says TCW never
-   uses the two names itself.
+   inside the project while a command may run anything, says TCW never
+   uses the two names itself, suggests (as a suggestion) the
+   `.tcw/prompts/lifecycle/` and `.tcw/prompts/procedures/` subfolders, and
+   says a project's `.tcw/` folder is for the people developing that project
+   and its related projects, not for people who only install and use TCW, and
+   that where to keep these files is the maintainer's choice.
 2. The same part says, one sentence each, the four facts of Design 2:
    committed by default, `file:` read from the project root, scripts run from
    the project root, nothing in TCW objects to the folders.
@@ -430,7 +442,7 @@ advice in a parent and child linked by `parents:`, not only a single project.
   browser; the guide's `.tcw/` section is where a reader looks for them, and
   that is where the advice goes.
 - **TCW gives up two names inside its own folder** (Non-goals). The one part
-  that is hard to undo; it waits on the user's confirmation.
+  that is hard to undo; the user confirmed it on 2026-12-10.
 - **An agent moves working files unasked** when applying the advice. Design
   6a's sentence in the `configure` skill covers agents; the guide's wording
   covers people.
@@ -446,6 +458,11 @@ two are open at once, whichever lands second rebases.
 Revised 2026-12-10 after an adversarial review (review-196): personal hook
 example, test 9, key references named by role, suggested subfolders, the
 two-name commitment, the agent sentence, the broken table, the UC-3 gap, and
-corrected wording and citations. Waiting on the user: suggesting subfolders
-(Design 1, 5), `generate:` scripts in `.tcw/hooks/` (Design 1), and TCW never
-using the two names (Non-goals).
+corrected wording and citations. Decided by the user later on 2026-12-10:
+the guide suggests the `lifecycle/` and `procedures/` subfolders (Design 1,
+5); `generate:` scripts belong in `.tcw/hooks/` too (Design 1); TCW never uses
+the two names itself, and where a project keeps these files is its
+maintainer's choice (Non-goals, Design 1). Nothing in this spec still waits on
+the user. TCW-195 also moves this repository's `require_artifact.py` `pre`
+script to `.tcw/hooks/`; no user-facing text names that script, so nothing
+here changes for it.
