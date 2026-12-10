@@ -1,0 +1,7 @@
+tcw-version: 4.3.0
+name: Catalogue
+kind: Feature
+relatesTo: []
+vocabulary:
+- bookshelf.taxonomy/book
+- bookshelf.taxonomy/shelf

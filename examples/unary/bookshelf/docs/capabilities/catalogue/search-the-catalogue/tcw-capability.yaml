@@ -1,0 +1,5 @@
+tcw-version: 4.3.0
+name: Search the catalogue
+Status: Supported
+Lifecycle: Deprecated
+Superseded by: bookshelf.capabilities/catalogue/find-a-book

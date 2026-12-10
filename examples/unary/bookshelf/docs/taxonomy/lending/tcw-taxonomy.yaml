@@ -1,0 +1,8 @@
+tcw-version: 4.3.0
+name: Lending
+kind: Feature
+relatesTo: []
+vocabulary:
+- bookshelf.taxonomy/loan
+- bookshelf.taxonomy/book
+- bookshelf.taxonomy/member

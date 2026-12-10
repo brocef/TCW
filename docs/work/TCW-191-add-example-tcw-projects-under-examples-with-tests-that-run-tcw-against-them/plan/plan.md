@@ -80,22 +80,28 @@ different 4.x version. Add `examples/unary/bookshelf/.gitignore` holding
 
 Taxonomy (`tcw taxonomy add`):
 
-| Path | Kind | Label | Notes |
+| Path | Kind | Name | Notes |
 | --- | --- | --- | --- |
-| `book` | vocabulary | Book | |
-| `member` | vocabulary | Member | |
-| `shelf` | vocabulary | Shelf | |
-| `loan` | vocabulary | Loan | |
-| `loan/due-date` | vocabulary | Due date | under `loan` (`--parent loan`) |
+| `book` | vocabulary | Book | `--label area=catalogue` |
+| `member` | vocabulary | Member | `--label area=lending` |
+| `shelf` | vocabulary | Shelf | `--label area=catalogue` |
+| `loan` | vocabulary | Loan | `--label area=lending` |
+| `loan/due-date` | vocabulary | Due date | under `loan` (`--parent loan`); `--label area=lending` |
 | `lending` | feature | Lending | `--vocab loan --vocab book --vocab member` |
 | `catalogue` | feature | Catalogue | `--vocab book --vocab shelf` |
+
+(Corrected at implement: the first draft's "Label" column was the entry's
+name, and no entry carried a label, which row 1 asks for. The vocabulary
+terms now carry an `area` label.)
 
 Capabilities (`tcw capabilities add <path> "<name>" --status <s>`, body on
 stdin, then `tcw capabilities set --field` for the other fields):
 
 | Path | Name | Status | Other fields |
 | --- | --- | --- | --- |
-| `lending/borrow-a-book` | Borrow a book | Supported | Subject [loan, book]; Feature lending; Priority P0; Lifecycle Stable; Roles member; When "the book is on its shelf" |
+| `roles/member` | Member | Supported | the role `Roles` points at |
+| `conditions/book-on-shelf` | The book is on its shelf | Supported | the condition `When` points at |
+| `lending/borrow-a-book` | Borrow a book | Supported | Subject [loan, book]; Feature lending; Priority P0; Lifecycle Stable; Roles `roles/member`; When `conditions/book-on-shelf` |
 | `lending/borrow-a-book/renew` | Renew a loan | Partial | under `lending/borrow-a-book`; Gaps "a loan can be renewed only once" |
 | `lending/reserve-a-book` | Reserve a book | Missing | Priority P2; Feature lending |
 | `lending/fines` | Pay a late fine | Blocked | Blocked by `lending/reserve-a-book` |
@@ -107,12 +113,22 @@ stdin, then `tcw capabilities set --field` for the other fields):
 is set (the gap the spec's Notes name), so set `Gaps` straight after, and
 likewise `Blocked by` for `Blocked`.
 
+(Corrected at implement: `Roles` and `When` are references, not free text.
+`set` refuses a `Roles` value that is not a `roles/…` capability and a `When`
+value that is not a `conditions/…` capability (`_ref_input`,
+`tcw/store/fs.py`), so the first draft's "Roles member; When 'the book is on
+its shelf'" was refused. The two capabilities they point at are added above.
+`Superseded by` must name a capability that already exists, so
+`catalogue/find-a-book` is added before `search-the-catalogue`'s field is
+set.)
+
 Tests (`tests/test_examples.py`; each on a copy of `unary` unless it says
 "in place"): add `bookshelf` to `PROJECTS`, add `test_examples_present`
 (step 1), and
 
 - `test_01_taxonomy`: `tcw taxonomy list` names all seven paths; `tcw
-  taxonomy show loan/due-date` names its parent.
+  taxonomy show loan/due-date` names its parent; `show lending` says it is
+  a feature; `taxonomy list --label area=lending` includes `loan`.
 - `test_02_capabilities`: `tcw capabilities list --status <s>` returns at
   least one path for each of the five statuses; `show
   lending/borrow-a-book/renew` prints `Gaps`; `show lending/fines` prints

@@ -1,0 +1,5 @@
+tcw-version: 4.3.0
+name: Find a book
+Status: Supported
+Lifecycle: Experimental
+Feature: bookshelf.taxonomy/catalogue

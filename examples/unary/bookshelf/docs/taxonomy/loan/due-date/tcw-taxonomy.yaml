@@ -1,0 +1,7 @@
+tcw-version: 4.3.0
+name: Due date
+kind: Vocabulary
+relatesTo: []
+parent: bookshelf.taxonomy/loan
+labels:
+  area: lending

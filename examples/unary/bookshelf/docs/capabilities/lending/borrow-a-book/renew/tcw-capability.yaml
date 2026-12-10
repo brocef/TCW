@@ -1,0 +1,5 @@
+tcw-version: 4.3.0
+name: Renew a loan
+Status: Partial
+parent: bookshelf.capabilities/lending/borrow-a-book
+Gaps: a loan can be renewed only once

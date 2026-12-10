@@ -32,7 +32,9 @@ REPO = Path(__file__).resolve().parent.parent
 EXAMPLES = REPO / "examples"
 
 # Project ID -> its folder, relative to `examples/`. Each setup adds its own.
-PROJECTS: dict[str, str] = {}
+PROJECTS: dict[str, str] = {
+    "bookshelf": "unary/bookshelf",
+}
 
 
 def copy_setup(setup: str, dest: Path) -> Path:
@@ -93,7 +95,7 @@ def test_project_ids_unique_and_not_tcw():
     seen: dict[str, Path] = {}
     for config in _config_files():
         root = config.parent.parent
-        project_id = yaml.safe_load(config.read_text())["project"]["id"]
+        project_id = yaml.safe_load(config.read_text())["id"]
         assert project_id != "tcw", root
         assert project_id not in seen, (root, seen.get(project_id))
         assert root.name == project_id, root
@@ -221,3 +223,81 @@ def test_tcw_versions():
                     and tuple(int(p) for p in version.split(".")) < (4, 3, 0)):
                 problems.append(f"{path}: {version} (shop-web needs 4.3.0)")
     assert not problems, problems
+
+
+def test_examples_present():
+    """`examples/` exists, and every project folder under it is in
+    `PROJECTS`, so a project added without an entry fails here."""
+    assert EXAMPLES.is_dir()
+    found = {config.parent.parent.relative_to(EXAMPLES).as_posix()
+             for config in _config_files()}
+    assert found == set(PROJECTS.values())
+
+
+# ---------------------------------------------------------------------------
+# unary: bookshelf
+
+
+@pytest.fixture
+def bookshelf(tmp_path):
+    """A copy of the `unary` setup; its `bookshelf` project's folder."""
+    return copy_setup("unary", tmp_path / "unary") / "bookshelf"
+
+
+def test_01_taxonomy(tcw, bookshelf):
+    """Row 1: vocabulary terms and features, labels, a nested entry."""
+    listed = tcw(["taxonomy", "list"], bookshelf)
+    assert listed.code == 0, listed.err
+    paths = {line.split("/", 1)[1] for line in listed.out.split()}
+    assert paths == {"book", "member", "shelf", "loan", "loan/due-date",
+                     "lending", "catalogue"}
+    nested = tcw(["taxonomy", "show", "loan/due-date"], bookshelf)
+    assert nested.code == 0, nested.err
+    assert re.search(r"(?m)^parent:\s*bookshelf\.taxonomy/loan\s*$",
+                     nested.out), nested.out
+    feature = tcw(["taxonomy", "show", "lending"], bookshelf)
+    assert re.search(r"(?m)^kind: Feature$", feature.out), feature.out
+    assert "bookshelf.taxonomy/loan" in feature.out
+    labelled = tcw(["taxonomy", "list", "--label", "area=lending"], bookshelf)
+    assert labelled.code == 0, labelled.err
+    assert "bookshelf.taxonomy/loan" in labelled.out.split()
+
+
+STATUSES = ("Supported", "Partial", "Missing", "Blocked", "Omitted")
+
+
+def test_02_capabilities(tcw, bookshelf):
+    """Row 2: every status, the fields two of them require, the other
+    fields, and a capability under another."""
+    for status in STATUSES:
+        listed = tcw(["capabilities", "list", "--status", status], bookshelf)
+        assert listed.code == 0, listed.err
+        assert listed.out.split(), status
+    renew = tcw(["capabilities", "show", "lending/borrow-a-book/renew"],
+                bookshelf)
+    assert renew.code == 0, renew.err
+    assert "Gaps" in renew.out
+    assert "bookshelf.capabilities/lending/borrow-a-book" in renew.out
+    fines = tcw(["capabilities", "show", "lending/fines"], bookshelf)
+    assert "Blocked by" in fines.out
+    borrow = tcw(["capabilities", "show", "lending/borrow-a-book"], bookshelf)
+    for field in ("Subject", "Feature", "Priority", "Lifecycle", "Roles",
+                  "When"):
+        assert field in borrow.out, field
+    old = tcw(["capabilities", "show", "catalogue/search-the-catalogue"],
+              bookshelf)
+    assert "Superseded by" in old.out
+
+
+def test_33_tcw_links(tcw, bookshelf):
+    """Row 33: `tcw://` links between objects, which `validate` checks."""
+    assert tcw(["validate"], bookshelf).code == 0
+    body = next((bookshelf / "docs" / "capabilities").rglob(
+        "find-a-book/description.md"))
+    text = body.read_text()
+    assert "tcw://bookshelf.taxonomy/book" in text
+    body.write_text(text.replace("tcw://bookshelf.taxonomy/book",
+                                 "tcw://bookshelf.taxonomy/no-such-entry", 1))
+    broken = tcw(["validate"], bookshelf)
+    assert broken.code == 1, broken.out + broken.err
+    assert "no-such-entry" in broken.out + broken.err

@@ -1,0 +1,6 @@
+tcw-version: 4.3.0
+name: Book
+kind: Vocabulary
+relatesTo: []
+labels:
+  area: catalogue
