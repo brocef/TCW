@@ -164,10 +164,15 @@ at once, rather than "Loading...", while A is read again. The page key does
 not include the scope, so if the scope changed in between, the answer shown
 for that moment is the earlier scope's, with its `children` and `blocks`,
 until the reread answers; today an in-place scope change already does the
-same. A third, after a listed entry failed: returning to it while the list
-data is unchanged shows "Select an entry." rather than "Loading..." while it is
-read again (found by the code review's confirmation round, and left as it is:
-it needs a failed read, then leaving and returning before any list reload).
+same. A third, for another project's entry the list holds, whose empty answer
+records no list data (its effect does not depend on it): once its read has
+failed and the list's error line has been cleared, reading it again (on
+returning to it, or after a scope change) shows "Select an entry." rather
+than "Loading..." until that read answers (found by the code review's
+confirmation rounds, and left as it is: it needs another project's entry to
+fail, and it ends when the read answers). The served project's entries cannot
+reach it, because everything that clears the list's error line also replaces
+the list data, which stops their empty answer counting.
 
 **D5 (E6).** Work out the parent paths not yet seen during render (memoized
 on the tree), and when there are any, set `seenPaths` and `expanded` during
