@@ -1,15 +1,12 @@
 # Spec — Give each fact in the guides and skills one owner, and remove the copies
 
-> **Read this first: this request reverses an earlier, tested decision.**
-> TCW-75 made `skills/configure/references/` "the one place a configuration
-> key is documented" (`tests/test_configuration_text_home.py:1-14`). The guides
-> say so and link there for every key (`docs/guide/configuration.md:9-23`,
-> `docs/guide/multi-repo.md:18-21`, `docs/guide/jira.md:167-169`), and so does
-> the README's table of guides (`README.md:398`, "Configuration reference").
-> This request, and the parent's `design.md`, put configuration keys in
-> `docs/guide/` instead. This spec follows the request (Design 2). Plan must
-> not start until the user confirms that reversal. Question 1 under Notes sets
-> out the alternative and what it would cost.
+> **Decided by the user, 2026-12-10:** the configuration-key reference stays
+> in `skills/configure/references/`, as TCW-75 decided
+> (`tests/test_configuration_text_home.py:1-14`). No skill's main reference
+> has ever lived outside `skills/`; the `configure` skill's links into
+> `docs/guide/` are supporting detail. This spec therefore moves no file
+> between `skills/` and `docs/guide/`: it removes copies in place, so each fact
+> is written once and the other side links to it.
 
 ## Capability changes
 
@@ -17,7 +14,7 @@ None. Every capability keeps its meaning. The `configure` skill's record
 (`tcw.capabilities/skills/configure`) says the skill "points me to the
 document that covers each area of configuration … Each document says what the
 setting does, shows its shape, and names the check to run afterwards". That
-stays true wherever the documents live, so its wording does not change.
+stays true, so its wording does not change.
 `capabilities.yaml` declares nothing.
 
 ## Problem
@@ -119,6 +116,9 @@ Two rules in this repo encourage copies:
 - The `ai-harness.md` table of skills (`docs/guide/ai-harness.md:109-152`). A
   one-line summary per skill, linking to the skill, is a pointer, not a copy.
 - Moving files into `.tcw/prompts/` or `docs/development/`. That is TCW-195's.
+- Moving the configuration-key reference out of `skills/configure/references/`
+  (the user's decision, above). `tests/test_configuration_text_home.py` stays
+  as it is.
 
 ## Design
 
@@ -131,7 +131,8 @@ numbered so the criteria below can refer to them.
 | ---- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | R1   | A command's options, and what each option does                                                                       | the command's `--help`                                                                | the command's name, and at most the option that decides which command to run |
 | R2   | Rules every command shares: output, exit codes, naming an object                                                     | `docs/guide/cli.md`                                                                   | a link                                                                        |
-| R3   | Concepts, configuration keys (shape, default, who may set it, error messages), and how TCW behaves                  | `docs/guide/`. Configuration keys go in the key reference of Design 2                 | a link, or one sentence and a link                                            |
+| R3   | Concepts and how TCW behaves                                                                                         | `docs/guide/`                                                                         | a link, or one sentence and a link                                            |
+| R3k  | Each configuration key: its shape, values, default, who may set it, and its exact error messages                    | the key reference, `skills/configure/references/*.md`, read by people and agents (TCW-75) | a link, or one sentence and a link                                            |
 | R4   | What only an agent needs: when to act, what to ask the user, what to decide, in what order, what to do on each exit code | the skill                                                                         | nothing. Guides do not hold agent procedure                                   |
 | R5   | The pitch, installation, and the list of guides                                                                      | `README.md`                                                                           | a link                                                                        |
 | R6   | Sample `tcw` output shown in the README and guides                                                                   | the example projects under `examples/`, once TCW-192 and TCW-193 have landed         | the sample block TCW-193 checks                                               |
@@ -142,70 +143,44 @@ change" or "exit 7 means a parent is not on this machine". The sentence states
 no detail that could go stale on its own: no default value, error text, list
 of options, or list of cases.
 
-### 2. Where the configuration key reference goes
+### 2. The configuration key reference and the topic guides
 
-The key-by-key sections of the six `skills/configure/references/*.md` files
-move into `docs/guide/configuration-keys/`, one file per area, keeping the
-same file names and the same `##` and `###` headings:
+The key reference stays where it is: the six `skills/configure/references/*.md`
+files, one entry per key, each with its `Shared:`, `Overridable:` or
+`Personal only:` line, as `tests/test_configuration_text_home.py` enforces.
+The guides already say so and link there for every key
+(`docs/guide/configuration.md:9-23`, `docs/guide/multi-repo.md:18-21`,
+`docs/guide/jira.md:167-169`, `README.md:398`). TCW-195's folder map gives the
+folder its own row, as the one place under `skills/` that people read too
+(TCW-195 Design 2).
 
-| From                                         | To                                                |
-| -------------------------------------------- | ------------------------------------------------- |
-| `skills/configure/references/work.md`        | `docs/guide/configuration-keys/work.md`           |
-| `skills/configure/references/jira.md`        | `docs/guide/configuration-keys/jira.md`           |
-| `skills/configure/references/stores.md`      | `docs/guide/configuration-keys/stores.md`         |
-| `skills/configure/references/projects.md`    | `docs/guide/configuration-keys/projects.md`       |
-| `skills/configure/references/personal.md`    | `docs/guide/configuration-keys/personal.md`       |
-| `skills/configure/references/docs-sync.md`   | `docs/guide/configuration-keys/documentation.md`  |
+The overlaps O1–O6 and O8–O14 are pairs of a key reference file and a topic
+guide. Each is settled in place, by two rules:
 
-Keeping the headings keeps every anchor, such as `#workstagesprompt`, so a
-link changes only its path. Every rule `tests/test_configuration_text_home.py`
-enforces still holds, aimed at the new folder:
+- **The topic guide keeps the concept**: why the setting exists, how it fits
+  with the others, a short example. Where it restates a key's exact rules
+  (its shape, values, default, who may set it, an error message), those go and
+  a link to the key's heading in the reference takes their place (R3k).
+- **The key reference keeps the exact rules**: shape, values, default, who
+  may set it, and exact error text. Where it explains a concept the topic
+  guide already explains, the explanation goes and a link to the guide's
+  section takes its place (R3).
 
-- each of the 34 key paths has its own heading in exactly one file;
-- each section's first line says `Shared:`, `Overridable:` or `Personal only:`;
-- `personal.md` holds the table of every key, matching `tcw.config.PERSONAL_KEYS`.
-
-**What leaves the moved files.** Where a moved file explains a concept the
-topic guide already explains, the explanation goes and a link takes its
-place: O1–O6 and O8–O14 in the Problem table. For each such pair, the topic
-guide keeps the concept: why, how it fits, a short example. The key reference
-keeps the exact rules: shape, values, default, who may set it, and the exact
-error text. When one side has a fact the other lacks, the fact moves to the
-side that owns it, so nothing is lost. For example,
+When one side has a fact the other lacks, the fact moves to the side that
+owns it, so nothing is lost. For example,
 `skills/configure/references/projects.md:66-69` gives a `parents[1].inherit`
-error message that `multi-repo.md` does not. It stays in the key reference,
-and `multi-repo.md` links to it.
+error message that `multi-repo.md` does not; it stays in the reference, and
+`multi-repo.md` links to it. The three close copies named in the Problem
+(`work.md:45` and `configuration.md:87`; `projects.md:173` and
+`multi-repo.md:273`; `projects.md:126` and `multi-repo.md:176`) are each
+reduced to one copy this way.
 
-**What stays in `skills/configure/`.** `SKILL.md` keeps its routing table
-(`skills/configure/SKILL.md:25-32`), now pointing into
-`docs/guide/configuration-keys/`, plus the agent procedure (R4) that sits in
-the references today:
-
-- `docs-sync.md:38-49`, setting the entries up with the user;
-- `docs-sync.md:50-56`, creating tracked files that do not exist yet;
-- `docs-sync.md:57-62`, deferred follow-up work becomes a work item;
-- `docs-sync.md:63-`, common mistakes;
-- `projects.md:221-`, after editing any of this;
-- `stores.md:184-`, after changing a store's location.
-
-Plan decides whether these stay as short files under
-`skills/configure/references/` or move into `SKILL.md`.
-
-**What else follows the move.** All of these name the files by path:
-- the guides' links (`docs/guide/configuration.md:13-21`, `:115`, `:122`,
-  `:299`, `:316`, `:360`, `:415`, `:522`, `:582`;
-  `docs/guide/multi-repo.md:20-21`; `docs/guide/jira.md:168`, `:277`;
-  `docs/guide/work.md:124`, `:221`; `README.md:398`);
-- the documentation entry `skills/configure/references/<document>.md`
-  (`.tcw/tcw-config.yaml:68-72`), and the line in `tests/test_repo_lifecycle.py:49`
-  that pins it;
-- `tests/test_shipped_text.py:42-59`, `:94-99`, `:176`;
-- `tests/test_docs_describe_3_0.py:62-72`, `:80-100`;
-- the per-document rows in `skills/README.md`, checked by
-  `tests/test_dynamic_skill_marker.py`;
-- eval case B11's check that the agent opened
-  `configure/references/docs-sync.md` (`evals/evals.json:960`), and B12's
-  check that it opened no `configure/references/` file (`evals/evals.json:1010`).
+No file moves and no heading is renamed, so every existing link and anchor
+into the reference keeps working, and nothing outside the edited paragraphs
+changes: not the `Configuration-Key-Change` documentation entry's path
+(`.tcw/tcw-config.yaml:68-72`), not `tests/test_shipped_text.py`, not the rows
+in `skills/README.md`, and not the eval cases' path checks
+(`evals/evals.json:960`, `:1010`).
 
 ### 3. The command reference
 
@@ -233,8 +208,8 @@ and option still named in a skill exists.
   past it, do not retry), in one sentence, and link to the guide for the rules
   themselves. That removes D2.
 - **O15, documentation entries:** `docs/guide/configuration.md:362-415` owns
-  the concept, and `docs/guide/configuration-keys/documentation.md` owns the
-  key. `skills/documentation-sync/SKILL.md` keeps only how to run the
+  the concept, and `skills/configure/references/docs-sync.md` owns the
+  keys. `skills/documentation-sync/SKILL.md` keeps only how to run the
   procedure.
 - **O19, inheritance and overrides:** `docs/guide/taxonomy-and-capabilities.md:348-516`
   owns the rules. The two skills keep what an agent decides: when to write an
@@ -258,7 +233,7 @@ Three guards, each for a different failure:
    an "owned" document reaches a file and a heading. Today that set leaves out
    most skills and `docs/guide/web-viewer.md` (`:62-72`). The check covers
    instead every file under `skills/` and `agents/`, every file under
-   `docs/guide/` (the new key reference included), and `README.md`. A link from
+   `docs/guide/`, and `README.md`. A link from
    a skill to a guide is written as a relative path, as the skills already do
    (for example `skills/configure/references/projects.md:17`). Installed copies
    of the plugin contain `docs/guide/`, so the path resolves there too (Use
@@ -275,8 +250,10 @@ Three guards, each for a different failure:
    `Skill-Driven-Component` entry (`.tcw/tcw-config.yaml:61-67`) is reworded:
    update the matching skill when what an agent must *do* changes, and link to
    `--help` or a guide for what a command or key *is*. The
-   `Guide-Topic-Change` entry (`:40-48`) gains the key reference folder, and
-   the `Configuration-Key-Change` entry points at it.
+   `Guide-Topic-Change` entry (`:40-48`) gains one clause: link to the key
+   reference for a key's exact rules rather than restating them. The
+   `Configuration-Key-Change` entry (`:68-72`) gains the matching clause: link
+   to the topic guide for a concept rather than restating it.
 
 Rejected:
 - **No guard.** Five disagreements (D1–D5) already exist between copies that
@@ -292,12 +269,13 @@ Rejected:
   files. R6 makes the example projects the owner of sample output, so this
   item never brings hand-written output back.
 - **TCW-195 should land first.** It writes the folder-to-category map and its
-  coverage test. `docs/guide/configuration-keys/` then falls under the
-  existing `docs/guide/**` rule (users, people, how to use TCW), so the map
-  needs no new rule. If this item lands first, the new folder is still covered
-  by that rule once TCW-195 lands.
+  coverage test. This item adds no Markdown file, so it needs no new row; the
+  key reference is covered by TCW-195's own row for
+  `skills/configure/references/*.md` (TCW-195 Design 2), and the guides by its
+  `docs/guide/**` row. If this item lands first, nothing in it depends on the
+  map.
 - **TCW-41** fixes defects inside the same guides. Its edits are to sentences
-  this item does not move, apart from the `configuration.md` tail it names
+  this item does not cut, apart from the `configuration.md` tail it names
   (its item 1, under "Declaring which documents track which changes"). That
   section is O15. Whichever item lands second rebases onto the first. They do
   not block each other.
@@ -310,38 +288,43 @@ Rejected:
   is the same mistake in `commands.md`, so it is fixed here, and TCW-94 does
   not need to cover `commands.md`.
 
-### 7. This is too large for one item
+### 7. Still too large for one item
 
-The work covers 21 overlaps across 14 skill documents and 8 guides, three
-eval and test updates, and a guard. Plan should split it into child items
-that can each be reviewed alone, in this order:
+Keeping the key reference in place removes the move, its link rewrites and
+its test and eval path changes, but not the editing: 21 overlaps across 14
+skill documents and 8 guides, five disagreements, and three guards. Each
+overlap needs both sides read and one side cut, which is the part that takes
+review time. Plan should split it into child items that can each be reviewed
+alone, in this order:
 
 1. **The guards** (Design 5), with the allowed list holding today's three
-   close copies. This makes every later child show its effect as allowed pairs
+   close copies. Every later child then shows its effect as allowed pairs
    removed and links still resolving.
-2. **The configuration key reference** (Design 2, O1–O6, O8–O14), fixing D1
-   and D4. This is the largest child.
+2. **The configuration reference against the topic guides** (Design 2,
+   O1–O6, O8–O14), fixing D1 and D4. Still the largest child, now edits in
+   place only.
 3. **Command facts** (Design 3, O16–O18), fixing D5.
 4. **The rest** (Design 4: O7, O15, O19, O20, O21), fixing D2 and D3.
 
+Children 3 and 4 are small enough to merge if plan prefers three children.
 Each child runs the evals named in AC-9 for the skills it touches.
 
 ## Abstraction litmus test
 
-No new operation, and no operation changes. This item moves documentation and
-changes tests and one configuration file's documentation entries. The backend
+No new operation, and no operation changes. This item edits documentation in
+place and changes tests and one configuration file's documentation entries. The backend
 interface (`tcw/work/backend.py`) and every command are untouched.
 
 ## Use cases
 
 - **UC-1 (a single project):** no cost. Nothing a project configures, runs or
-  sees from the CLI changes. A person reading the docs finds every key in one
-  place instead of two.
+  sees from the CLI changes. A person reading the docs finds each key's rules
+  in one place, the key reference, instead of two.
 - **UC-2, UC-3, UC-4, UC-6 (related projects):** the guidance on parent links,
-  manifests, stores and provisioning (O3–O9) is what moves. After the change,
+  manifests, stores and provisioning (O3–O9) is what gets cut to one copy. After the change,
   the facts each setup depends on are stated once, so D2-style gaps cannot
   open between copies.
-- **UC-5 (a shared Jira project):** the Jira key reference moves (O11–O13),
+- **UC-5 (a shared Jira project):** the Jira overlaps are cut to one copy (O11–O13),
   and D1, the one disagreement about which tickets are listed, is removed.
 - **S-2 (which agent harness):** a skill that links to a guide works only if
   the guide is installed beside it. The installed plugin copies were checked
@@ -369,11 +352,15 @@ changes. 6: answered under S-2 above.
 - **AC-2.** D1–D5 are gone. For each one, the remaining copy says what the
   "Which is right" column says, and no other skill, guide or README states the
   fact differently. D1 counts as done if TCW-95 has already fixed it.
-- **AC-3.** `docs/guide/configuration-keys/` holds the six files of Design 2.
-  `tests/test_configuration_text_home.py`, aimed at that folder, passes:
-  34 key paths, each with one heading in exactly one file, each with its
-  label, and the `personal.md` table matching `PERSONAL_KEYS`. No file under
-  `skills/configure/` has a heading naming a key path.
+- **AC-3.** No file is added to or removed from `skills/configure/references/`
+  or `docs/guide/`, and no heading in the key reference changes.
+  `tests/test_configuration_text_home.py` passes unchanged: each of the 34 key
+  paths has its own heading in exactly one reference file, with its label, and
+  the `personal.md` table matches `PERSONAL_KEYS`. For each pair O1–O6 and
+  O8–O14, no guide paragraph states a key's default, allowed values or error
+  text without linking to the key's heading (R3k), and no reference paragraph
+  explains a concept the guide's linked section explains (R3); the reviewer
+  checks this pair by pair.
 - **AC-4.** No skill file lists a command's options beyond the one that
   decides which command to run (R1). The reviewer checks
   `skills/work/references/commands.md`, `skills/taxonomy/SKILL.md` and
@@ -388,13 +375,13 @@ changes. 6: answered under S-2 above.
 - **AC-7.** The `Skill-Driven-Component`, `Guide-Topic-Change` and
   `Configuration-Key-Change` entries in `.tcw/tcw-config.yaml` say what
   Design 5.3 says. `tcw validate` passes, and `tcw work docs` prints them.
-- **AC-8.** Every test that named a moved or emptied file names its new place:
-  `test_shipped_text.py`, `test_docs_describe_3_0.py`, `test_repo_lifecycle.py`,
-  `test_exit_code_tables.py` and `test_dynamic_skill_marker.py`, with the rows
-  in `skills/README.md`. The whole suite passes when run as CI runs it (bare
+- **AC-8.** The tests that pin text this item cuts are updated to the one
+  remaining copy: `test_exit_code_tables.py` drops `commands.md` (Design 3),
+  and `test_docs_describe_3_0.py`'s link set widens (Design 5.1). No test that
+  names a file path changes, because no file moves. The whole suite passes when run as CI runs it (bare
   `pytest`).
-- **AC-9.** Eval cases B11 (configure) and B12 (setup), with their path checks
-  updated to the new files, are run in both arms before and after the change.
+- **AC-9.** Eval cases B11 (configure) and B12 (setup), whose path checks
+  need no change, are run in both arms before and after the change.
   The with-skill arm passes at least the assertions it passed before. Cases
   B1, B2, B9 (work), B3 (capabilities) and B4 (taxonomy) are run the same way
   for the skills Design 3 and 4 shorten. The before and after results are
@@ -406,19 +393,19 @@ changes. 6: answered under S-2 above.
 
 ### Coverage
 
-The axes are the ownership rules R1–R6 (Design 1) and the guards G1–G3
+The axes are the ownership rules R1–R6 (Design 1; the R3 column covers R3 and R3k) and the guards G1–G3
 (Design 5).
 
 | AC    | R1                      | R2                 | R3                 | R4                 | R5                    | R6                                                   | G1 links     | G2 near-copy | G3 entries    |
 | ----- | ----------------------- | ------------------ | ------------------ | ------------------ | --------------------- | ---------------------------------------------------- | ------------ | ------------ | ------------- |
-| AC-1  | O17                     | O16, O18           | O1–O15, O19, O21   | O7, O15, O19, O21  | O20                   | n/a: no overlap is sample output (Problem table)     | —            | —            | —             |
+| AC-1  | O17                     | O16, O18           | O7, O15, O19, O21; O1–O14 with R3k | O7, O15, O19, O21  | O20                   | n/a: no overlap is sample output (Problem table)     | —            | —            | —             |
 | AC-2  | —                       | D5                 | D1, D2, D4         | —                  | D3                    | n/a: no D concerns sample output                     | —            | —            | —             |
-| AC-3  | —                       | —                  | key reference test | —                  | —                     | —                                                    | —            | —            | —             |
+| AC-3  | —                       | —                  | `test_configuration_text_home.py` (R3k), pair review (R3) | — | —                 | —                                                    | —            | —            | —             |
 | AC-4  | review + `test_documented_cli_surface.py` | —     | —                  | —                  | —                     | —                                                    | —            | —            | —             |
 | AC-5  | —                       | —                  | —                  | —                  | —                     | —                                                    | link test    | —            | —             |
 | AC-6  | —                       | —                  | —                  | —                  | —                     | —                                                    | —            | near-copy test | —           |
 | AC-7  | —                       | —                  | —                  | —                  | —                     | —                                                    | —            | —            | `tcw validate`, `tcw work docs` |
-| AC-8  | —                       | `test_exit_code_tables.py` | `test_shipped_text.py`, `test_docs_describe_3_0.py` | — | —            | —                                                    | —            | —            | `test_repo_lifecycle.py` |
+| AC-8  | —                       | `test_exit_code_tables.py` | `test_docs_describe_3_0.py` | — | —                     | —                                                    | —            | —            | `test_repo_lifecycle.py` |
 | AC-9  | evals B1–B4, B9         | —                  | eval B11           | evals B11, B12     | eval B12              | —                                                    | —            | —            | —             |
 | AC-10 | —                       | —                  | —                  | —                  | —                     | review of the diff                                   | —            | —            | —             |
 
@@ -437,12 +424,12 @@ AC-1's review and AC-9's evals are what check it.
 - **R2. Pi, assumed rather than checked.** If a Pi install carried only the
   files `package.json` names, every link from a skill to a guide would be
   broken under Pi. The README says Pi installs from a git clone, which brings
-  the whole repository, but this was not checked on a real Pi install. Check
-  it at plan, before the key reference leaves `skills/`.
-- **R3. Reversing TCW-75.** Design 2 undoes a decision made deliberately and
-  backed by a test. If the user does not confirm the reversal (Notes,
-  question 1), Design 2 is replaced by the alternative there, and the rest of
-  the spec still holds.
+  the whole repository, but this was not checked on a real Pi install. The
+  `configure` skill already links into `docs/guide/` today, so this item adds
+  links of a kind that already exists; check Pi at plan all the same.
+- **R3. The key reference's double audience.** It sits under `skills/` but is
+  read by people too. TCW-195 names it as the one exception in its folder map,
+  so a later contributor does not move it into `docs/guide/` by rule.
 - **R4. The overlap list may be incomplete.** It came from a paragraph
   similarity scan plus reading section by section. A fact restated in a
   single sentence can be missed. The guards catch only close copies, so a
@@ -455,21 +442,11 @@ AC-1's review and AC-9's evals are what check it.
 
 ## Notes
 
-### Open questions for the user
+### Decided
 
-1. **Confirm the reversal of TCW-75** (Design 2). The alternative: keep
-   `skills/configure/references/` as the one home of the key reference, which
-   it already is, and still apply everything else here (O7 and O15–O21, all
-   five disagreement fixes, and all three guards). Then only the concept
-   copies inside those six files are removed, by linking to the guides. The
-   alternative costs less: no move, no link rewrites, no eval path changes.
-   The cost is an exception in TCW-195's folder map, because those six files
-   would be read by people and agents alike while sitting under `skills/`,
-   which the map labels as for agents. The spec follows the request. The
-   alternative is the smaller change.
-2. **Folder name.** `docs/guide/configuration-keys/` was picked to sit apart
-   from the existing `docs/guide/configuration.md`. Another name is fine. The
-   only cost is the link rewrites in Design 2.
+- 2026-12-10, the user: the key reference stays in
+  `skills/configure/references/` (no reversal of TCW-75); no folder is created
+  under `docs/guide/`.
 
 ### How the overlap scan was run
 
@@ -485,7 +462,8 @@ that its headings name.
 
 - `tests/test_configuration_text_home.py`, `tests/test_exit_code_tables.py`
   and `tests/test_documented_cli_surface.py` pass (607 tests). They are the
-  starting point for AC-3, AC-4 and AC-8.
+  starting point for AC-3, AC-4 and AC-8; AC-3 expects the first to keep
+  passing unchanged.
 - The link tests in `tests/test_docs_describe_3_0.py` pass. Running
   `link_problems` over the wider set of AC-5 (43 files: every Markdown file
   under `skills/`, `agents/` and `docs/guide/`, plus `README.md`) found no

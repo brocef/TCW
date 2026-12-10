@@ -93,6 +93,11 @@ holds:
 - **What "subject: this repository" means**: a file describing how TCW itself
   is built, released or run as a project. A file describing how to use TCW
   is about the product.
+- **The one named exception**: the configuration reference under
+  `skills/configure/references/` is read by people as well as agents, but stays
+  in the `configure` skill's folder (TCW-75; kept by the user's decision of
+  2026-12-10, TCW-197). The decision steps name it, so a reader does not
+  conclude from "`skills/` is for agents" that it belongs in `docs/guide/`.
 - **The rule for files TCW reads on this repository's behalf** (decided by the
   user, 2026-12-10): anything used only by this repository's own TCW setup
   (its bound prompt files, its `pre` and `post` scripts) belongs in `.tcw/`;
@@ -136,7 +141,12 @@ The rows. The four descriptive columns are taken from the tree in TCW-194's
 | `AGENTS.md` | Agent working rules | contributors | agent | rules | this repository | Codex and Pi load it at session start |
 | `CLAUDE.md` | Link to the agent working rules | contributors | agent | rules | this repository | Claude Code loads it at session start |
 | `skills/README.md` | Plugin skills index | contributors | person | reference | TCW | no |
-| `skills/*/**` | Plugin skills | users | agent | instructions | TCW | the plugin loaders of Claude Code, Codex and Pi |
+| `skills/*/SKILL.md` | Plugin skills | users | agent | instructions | TCW | the plugin loaders of Claude Code, Codex and Pi |
+| `skills/configure/references/*.md` | Configuration reference | users | both | reference | TCW | the plugin harness, through the `configure` skill |
+| `skills/documentation-sync/references/*.md` | Plugin skill references | users | agent | instructions | TCW | the plugin harness, through the skill that links them |
+| `skills/setup/references/*.md` | Plugin skill references | users | agent | instructions | TCW | the plugin harness, through the skill that links them |
+| `skills/work/references/*.md` | Plugin skill references | users | agent | instructions | TCW | the plugin harness, through the skill that links them |
+| `skills/work-create/references/*.md` | Plugin skill references | users | agent | instructions | TCW | the plugin harness, through the skill that links them |
 | `agents/*.md` | Plugin agents | users | agent | instructions | TCW | Claude Code's plugin loader |
 | `tcw/**` | TCW's built-in prompts and procedures | users | agent | text given to an agent | TCW | `tcw`, as package data |
 | `.tcw/prompts/**` | This repository's stage and procedure prompts | contributors | both | rules, given to an agent | this repository | `tcw`, through `.tcw/tcw-config.yaml` |
@@ -162,10 +172,21 @@ The rows. The four descriptive columns are taken from the tree in TCW-194's
 | `evals/**` | Eval data | contributors | agent | test data | this repository | the eval harness |
 | `examples/**` | Example projects | users and contributors | person | instructions, by example | TCW | `tcw` and `tests/test_examples.py` |
 
-`docs/guide/**` (not `docs/guide/*.md`) is deliberate: TCW-197 may add a
-subfolder of the guides (its Design 6 proposes `docs/guide/configuration-keys/`),
-and those files belong to the same category. The row also covers any `*.md`
+`docs/guide/**` (not `docs/guide/*.md`) is deliberate: any later subfolder of
+the guides belongs to the same category, and the row also covers any `*.md`
 under `docs/guide/examples/`, of which there are none today.
+
+**The configuration reference is the one named exception to "`skills/` is for
+agents".** `skills/configure/references/*.md` is the one place each
+configuration key is documented (decided in TCW-75, enforced by
+`tests/test_configuration_text_home.py:1-14`), and the guides link there for
+every key (`docs/guide/configuration.md:9-23`). People and agents both read it,
+so it has its own row; the user decided on 2026-12-10 to keep it there
+(TCW-197). Because patterns have no way to exclude a folder, the skills are
+covered by `skills/*/SKILL.md` plus one row per skill's `references/` folder,
+rather than one `skills/*/**` row, so no file matches two rows. A new skill that
+adds a `references/` folder needs its own row; the coverage test names the file
+until it has one.
 
 `examples/**` is one row for the whole folder, because each example project
 follows its own layout (its own `.tcw/`, work documents and READMEs), not
@@ -513,7 +534,8 @@ which no command reads or writes anything different.
 2. `pytest tests/test_documentation_layout.py` passes, and fails: naming the
    file, when an **unstaged** Markdown file is created at `docs/stray.md`;
    naming the file, when an unstaged `docs/migration-guide-4.X-to-5.0.0.md` is
-   created; naming both patterns, when a row `docs/**` is added; and when a
+   created; naming the file, when an unstaged
+   `skills/new-skill/references/x.md` is created; naming both patterns, when a row `docs/**` is added; and when a
    row matches no file.
 3. No tracked file exists under `docs/lifecycle/`, `docs/procedures/` or
    `docs/plan/`; `docs/releasing.md`, `docs/use-cases.md` and
@@ -565,9 +587,9 @@ which no command reads or writes anything different.
     - **Example paths for a user's own project, only while TCW-196 has not
       landed**: `docs/capabilities/work/configure-procedures/description.md:9`,
       `docs/guide/configuration.md:282`, and four lines of the
-      configuration-key reference for the work section (today
-      `skills/configure/references/work.md:203`, `:239`, `:257` and `:441`;
-      wherever that reference lives if TCW-197 has moved it). These name a
+      configuration-key reference for the work section
+      (`skills/configure/references/work.md:203`, `:239`, `:257` and `:441`;
+      that reference stays where it is, by the user's decision on TCW-197). These name a
       user's files, not this repository's, and TCW-196 rewrites them. If
       TCW-196 has landed first, they are gone and the exception is dropped.
       Line numbers are those of 2026-12-10; the check matches them by
@@ -602,6 +624,7 @@ Rows are the Design parts; a cell names the criterion that checks it, or
 | 1 rules document | 1, 15 (the rule for files TCW reads on this repository's behalf) |
 | 2 folder map | 1, 2 |
 | 2 whole-path matching, exact pointer rows | 2 (the `docs/stray.md` and `migration-guide-4.X` cases) |
+| 2 the configuration-reference row and the per-skill rows | 2 (every tracked file matches exactly one row, and the unstaged `skills/new-skill/references/x.md` case) |
 | 3 coverage test, rule 1 (one row per file, unstaged files included) | 2 |
 | 3 coverage test, rule 2 (no empty row) | 2 |
 | 3 coverage test, rule 3 (parser on a broken map) | 2 (the parser tests are part of that file) |
@@ -669,11 +692,9 @@ Rows are the Design parts; a cell names the criterion that checks it, or
   the top of `docs/`. When `v5` merges after this item, that guide belongs in
   `docs/upgrading/`; left where it is, the coverage test fails on it by design
   (criterion 2).
-- **For TCW-197:** its Design 6 says new files under
-  `docs/guide/configuration-keys/` fall under "the existing `docs/guide/**`
-  rule". This spec now makes that row `docs/guide/**` (Design 2), so the claim
-  holds once this item lands; TCW-197's spec should cite this item's map
-  rather than assume the row.
+- **For TCW-197:** the user decided on 2026-12-10 that the configuration
+  reference stays in `skills/configure/references/`; TCW-197 moves no file into
+  `docs/guide/`. This map gives that folder its own row (Design 2).
 - Decided by the user, 2026-12-10: anything used only by this repository's
   own TCW setup belongs in `.tcw/`, and anything the plugin's and library's
   users need lives elsewhere (Design 1). Applied as Design 5a; no other script
