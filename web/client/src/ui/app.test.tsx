@@ -1329,6 +1329,46 @@ test("another project's capability that failed shows once a reread answers", asy
     expect(screen.queryByText(/not found/)).toBeNull()
 })
 
+test("a listed term whose read failed is not left loading once the board answers", async () => {
+    const fake = serve({ scopes: FAMILY }, [
+        [
+            "/api/taxonomy?scope=down$",
+            200,
+            {
+                terms: [
+                    term(
+                        "thing",
+                        { name: "Thing", kind: "Vocabulary" },
+                        "desktop"
+                    ),
+                ],
+            },
+        ],
+        [
+            /^GET \/api\/taxonomy\/desktop\.taxonomy%2Fthing/,
+            500,
+            { error: "broke" },
+        ],
+    ])
+    // The board answers only after the term's read has failed.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+        release = resolve
+    })
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (String(input).startsWith("/api/work?")) await held
+        return (fake as unknown as typeof globalThis.fetch)(
+            input as RequestInfo,
+            init
+        )
+    }) as unknown as typeof globalThis.fetch
+    renderApp("/taxonomy/desktop.taxonomy/thing?scope=down")
+    expect(await screen.findByText(/broke/)).toBeInTheDocument()
+    release()
+    await waitFor(() => expect(screen.queryByText(/broke/)).toBeNull())
+    expect(screen.queryByText("Loading...")).toBeNull()
+})
+
 test("a capability's error does not follow back to the board", async () => {
     serve({ scopes: FAMILY })
     renderApp(
