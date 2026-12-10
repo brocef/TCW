@@ -141,7 +141,10 @@ keeping the stale guard. After a Jira key is replaced by the folder
 A term or capability that fails while the list holds it keeps today's path:
 it sets `loadError` (`app.tsx:528`), and its slot stores an empty answer
 (`{ page, detail: null, message: "" }`), so the page counts as answered and
-is not shown as loading. A board answer can clear `loadError` afterwards
+is not shown as loading. For the served project's entries the empty answer
+also records the list data it answered for (`against`), and stops counting
+once that data is replaced: a new list reads the entry again (the effect
+depends on the data), and the page shows that read as "Loading...", as today. A board answer can clear `loadError` afterwards
 without rereading the term; the pane then falls through to "Select an
 entry.", as today, where an empty slot would leave "Loading..." on screen
 for good (corrected at implement, after the code review: first written as
@@ -153,7 +156,7 @@ error path rather than leaving the page loading.
 
 The explicit `setDetail(null)` and `setWorkDetail(null)` calls in
 `navigateTo` (`app.tsx:619-622`) and in the path adoption go, since the
-comparison does their job. Two visible differences, both minor: a reread of
+comparison does their job. Three visible differences, all minor: a reread of
 the same page after a failure keeps the error shown until the new answer
 arrives, rather than clearing it first; and returning to a page whose answer
 is still in its axis's slot (A, then the board or B, then A) shows that answer
@@ -161,7 +164,10 @@ at once, rather than "Loading...", while A is read again. The page key does
 not include the scope, so if the scope changed in between, the answer shown
 for that moment is the earlier scope's, with its `children` and `blocks`,
 until the reread answers; today an in-place scope change already does the
-same.
+same. A third, after a listed entry failed: returning to it while the list
+data is unchanged shows "Select an entry." rather than "Loading..." while it is
+read again (found by the code review's confirmation round, and left as it is:
+it needs a failed read, then leaving and returning before any list reload).
 
 **D5 (E6).** Work out the parent paths not yet seen during render (memoized
 on the tree), and when there are any, set `seenPaths` and `expanded` during
@@ -215,9 +221,9 @@ No file format or key changes (S-9).
    prints nothing.
 4. `pnpm exec tsc --noEmit` exits 0, and `pnpm test` passes every existing test.
 5. New vitest tests. 5.1, 5.3 and 5.5 fail before the change and pass after.
-   5.2, 5.4 and 5.6 pass before and after, guarding behavior the change must
-   keep; 5.6 failed against the first implementation, before the code
-   review's fix (corrected at implement: 5.4 was first listed as failing
+   5.2, 5.4, 5.6 and 5.7 pass before and after, guarding behavior the change
+   must keep; 5.6 and 5.7 failed against earlier rounds of this change, before
+   the code review's fixes (corrected at implement: 5.4 was first listed as failing
    before):
     1. `WorkDocumentTabs` on a rounds stage, the first round's file shown,
        choosing the second round whose read is pending: the first render after
@@ -236,6 +242,9 @@ No file format or key changes (S-9).
     6. App, another project's listed term whose read fails, the board answering
        after it and clearing the list's error line: "Loading..." is not shown
        (added after the code review).
+    7. App, a listed term of the served project whose first read fails and
+       whose next read is pending: "Loading..." is shown, not "Select an
+       entry." (added after the code review's confirmation round).
 6. `pnpm check:build` exits 0 on the committed tree.
 7. CI's `pytest` and `web-build` jobs pass on the pull request.
 
@@ -246,7 +255,7 @@ No file format or key changes (S-9).
 | D1     | 2, 3 (lint); 4 (existing route tests, e.g. `app.test.tsx` "a capability's error does not follow back to the board") |
 | D2     | 2, 3; 5.5                                                                                                           |
 | D3     | 2, 3; 5.3, 5.4                                                                                                      |
-| D4     | 2, 3; 4 (existing detail and error tests in `app.test.tsx`); 5.2, 5.6                                               |
+| D4     | 2, 3; 4 (existing detail and error tests in `app.test.tsx`); 5.2, 5.6, 5.7                                          |
 | D5     | 2, 3; 4 (existing tree tests)                                                                                       |
 | D6     | 2, 3; 4 (`declaration-form.test.tsx`, and the app tests that save a declaration)                                    |
 | D7     | 2, 3; 4 (`reference-input.test.tsx`)                                                                                |

@@ -140,8 +140,15 @@ type TBoardState = {
     projects?: TScopeProject[]
 }
 
-/** A detail read's answer and the page it was read for (`pageKey`). */
-type TAnswer<T> = { page: string; detail: T | null; message: string }
+/** A detail read's answer and the page it was read for (`pageKey`).
+ * `against`, when set, is the list data the read answered for: the answer
+ * stops counting once that data is replaced, since that reads it again. */
+type TAnswer<T> = {
+    page: string
+    detail: T | null
+    message: string
+    against?: unknown
+}
 
 /** The key of one page: its axis and its selection. */
 function pageKey(axis: Axis, key: string): string {
@@ -620,7 +627,9 @@ export function App() {
               ? workAnswer?.page === detailPage
                   ? workAnswer
                   : null
-              : recordAnswer?.page === detailPage
+              : recordAnswer?.page === detailPage &&
+                  (recordAnswer.against === undefined ||
+                      recordAnswer.against === data)
                 ? recordAnswer
                 : null
     const workDetail =
@@ -638,20 +647,27 @@ export function App() {
                 `/api/${axis}/${encodeRef(selected)}`,
                 detailScope(scopeChoice, selectedOwner ?? projectId)
             )
-        ).then(
-            (found) => {
+        )
+            .then((found) => {
                 if (!stale)
                     setRecordAnswer({ page, detail: found, message: "" })
-            },
-            (error: unknown) => {
+            })
+            .catch((error: unknown) => {
                 if (stale) return
                 // An object the list holds failed alone: say so in the list's
                 // error line, and leave the list standing; one it does not
                 // hold says so where its page would be.
                 // The listed one's answer is stored empty, so its page is not
                 // shown as loading once something else clears that line.
+                // Tied to the list data it answered for: a new list reads the
+                // entry again, and the page shows that read loading.
                 if (listed) {
-                    setRecordAnswer({ page, detail: null, message: "" })
+                    setRecordAnswer({
+                        page,
+                        detail: null,
+                        message: "",
+                        against: elsewhere ? undefined : data,
+                    })
                     setLoadError(String(error))
                 } else
                     setRecordAnswer({
@@ -659,8 +675,7 @@ export function App() {
                         detail: null,
                         message: errorText(error),
                     })
-            }
-        )
+            })
         return () => {
             stale = true
         }

@@ -1369,6 +1369,41 @@ test("a listed term whose read failed is not left loading once the board answers
     expect(screen.queryByText("Loading...")).toBeNull()
 })
 
+test("a listed term read again after it failed shows loading, not unselected", async () => {
+    const fake = serve({}, [
+        [
+            "/api/taxonomy$",
+            200,
+            { terms: [term("thing", { name: "Thing", kind: "Vocabulary" })] },
+        ],
+    ])
+    // The term's first read fails; the next one (a list change, such as the
+    // board's answer, reads it again) never answers.
+    let reads = 0
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (String(input).startsWith("/api/taxonomy/thing")) {
+            reads += 1
+            if (reads === 1)
+                return {
+                    ok: false,
+                    status: 500,
+                    statusText: "500",
+                    json: async () => ({ error: "broke" }),
+                }
+            return new Promise(() => {})
+        }
+        return (fake as unknown as typeof globalThis.fetch)(
+            input as RequestInfo,
+            init
+        )
+    }) as unknown as typeof globalThis.fetch
+    renderApp("/taxonomy/thing")
+    await waitFor(() => expect(reads).toBe(2))
+    await waitFor(() => expect(screen.queryByText(/broke/)).toBeNull())
+    expect(screen.getByText("Loading...")).toBeInTheDocument()
+    expect(screen.queryByText("Select an entry.")).toBeNull()
+})
+
 test("a capability's error does not follow back to the board", async () => {
     serve({ scopes: FAMILY })
     renderApp(
