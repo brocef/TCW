@@ -593,3 +593,25 @@ def test_37_rename_and_move(tcw, bookshelf):
     assert "/" not in id_path(moved)
     assert moved["parent"] == items["Reserve a book"]["full-id"]
     assert ok("validate").code == 0
+
+
+def test_10_personal_configuration(tcw, bookshelf, monkeypatch):
+    """Row 10: a personal-configuration template; copied into place, it
+    names the person `--assign-me` uses and adds to a stage's prompt. The
+    project's `.tcw/.gitignore` keeps the copy out of git."""
+    template = bookshelf / "personal-config.example.yaml"
+    personal = bookshelf / ".tcw" / "tcw-config.local.yaml"
+    assert "/tcw-config.local.yaml" in (
+        bookshelf / ".tcw" / ".gitignore").read_text().split()
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")
+    shutil.copy(template, personal)
+    item = id_path(items_by_title(tcw, bookshelf)["Show a book's shelf on its page"])
+    assigned = tcw(["work", "edit", item, "--assign-me"], bookshelf)
+    assert assigned.code == 0, assigned.err
+    shown = tcw(["work", "show", item], bookshelf)
+    assert re.search(r"(?m)^assignee: Robin Example$", shown.out), shown.out
+    prompt = tcw(["work", "stage", "prompt", "implement", item], bookshelf)
+    assert prompt.code == 0, prompt.err
+    assert "Before you start, read the notes in my-notes.md." in prompt.out
+    assert "Keep each change small" in prompt.out  # the project's, kept
+    assert "# Stage: implement" in prompt.out      # and TCW's own

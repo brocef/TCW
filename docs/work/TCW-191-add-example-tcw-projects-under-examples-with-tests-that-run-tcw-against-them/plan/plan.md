@@ -301,12 +301,17 @@ with no warning.
   `user.name: Robin Example`, and a personal `work.stages.implement.prompt`
   of `inherit: true` plus a `blob:`. A comment at its top says to copy it to
   `.tcw/tcw-config.local.yaml`.
-- `examples/unary/README.md`: what the setup is (UC-1), a table of R1-R12
-  and R33-R37 with the file to open and a command to try for each (written
-  as `cd examples/unary/bookshelf` then `tcw …`), the note that only tags
-  are inherited does not apply here, the note that writing commands change
-  checked-in files (copy first, or `git checkout -- examples/` after), and
-  that `tcw serve` shows the project in a browser.
+- `examples/unary/README.md`: what the setup is (UC-1), one short section
+  per row of R1-R12 and R33-R37 naming the file to open, with a fenced
+  block of commands to try that starts `cd examples/unary/bookshelf`, the
+  note that writing commands change checked-in files (copy first, or `git
+  checkout -- examples/` after), and that `tcw serve` shows the project in
+  a browser.
+
+(Corrected at implement: the first draft asked for a table. A table cell
+cannot hold a code block, and C12 asks that every command follow a `cd` in
+the same code block, so each row has a short section instead. The note
+that only tags are inherited is left to the setups that have parents.)
 - `test_10_personal_configuration`: in a copy, remove
   `TCW_NO_PERSONAL_CONFIG`, copy the template to
   `.tcw/tcw-config.local.yaml`; `tcw work edit <item> --assign-me` then

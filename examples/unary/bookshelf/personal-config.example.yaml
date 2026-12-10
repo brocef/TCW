@@ -1,0 +1,22 @@
+# A personal configuration file, as one person on the team might write it.
+#
+# To try it, copy it into place from this folder:
+#
+#     cp personal-config.example.yaml .tcw/tcw-config.local.yaml
+#
+# .tcw/.gitignore keeps .tcw/tcw-config.local.yaml out of git, so your copy is
+# never committed. A personal file may set only a few keys: your name, the
+# names of the variables holding your Jira credentials, a stage's prompt and
+# post lists, and procedures.
+tcw-version: 4.3.0
+user:
+    # The name `--assign-me` puts on an item.
+    name: Robin Example
+work:
+    stages:
+        implement:
+            prompt:
+                # Keep the project's prompt (and TCW's own text inside it)...
+                - inherit: true
+                # ...and add one line for yourself.
+                - blob: Before you start, read the notes in my-notes.md.
