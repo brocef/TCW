@@ -1,4 +1,5 @@
 import {
+    act,
     fireEvent,
     render,
     screen,
@@ -6,7 +7,12 @@ import {
     within,
 } from "@testing-library/react"
 import { vi } from "vitest"
-import { MemoryRouter, useLocation, useNavigate } from "react-router"
+import {
+    RouterProvider,
+    createMemoryRouter,
+    useLocation,
+    useNavigate,
+} from "react-router"
 import { ThemeProvider } from "../theme"
 import {
     capability,
@@ -35,13 +41,29 @@ function Where() {
     )
 }
 
-function renderApp(path = "/work") {
+/** The app as `main.tsx` mounts it, on a data router, so `useBlocker`
+ * works, with `Where` showing the location beside it. */
+function renderApp(path: string | string[] = "/work", initialIndex?: number) {
+    const router = createMemoryRouter(
+        [
+            {
+                path: "*",
+                Component: () => (
+                    <>
+                        <App />
+                        <Where />
+                    </>
+                ),
+            },
+        ],
+        {
+            initialEntries: Array.isArray(path) ? path : [path],
+            initialIndex,
+        }
+    )
     return render(
         <ThemeProvider>
-            <MemoryRouter initialEntries={[path]}>
-                <App />
-                <Where />
-            </MemoryRouter>
+            <RouterProvider router={router} />
         </ThemeProvider>
     )
 }
@@ -386,6 +408,56 @@ test("unsaved comment text is asked about before a form replaces the page", asyn
         expect(
             await screen.findByRole("combobox", { name: "Parent" })
         ).toBeInTheDocument()
+    } finally {
+        confirm.mockRestore()
+    }
+})
+
+test("browser back with unsaved work, refused, stays and keeps history", async () => {
+    serve({}, [["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")]])
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+        renderApp(["/work", "/work/2026-10-01-a"], 1)
+        fireEvent.change(
+            await screen.findByRole("textbox", { name: "New comment" }),
+            { target: { value: "Half a thought" } }
+        )
+        fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
+        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-01-a"
+        )
+        expect(
+            screen.getByRole("textbox", { name: "New comment" })
+        ).toHaveValue("Half a thought")
+        // History is as it was: going back again asks again.
+        fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
+        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2))
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-01-a"
+        )
+    } finally {
+        confirm.mockRestore()
+    }
+})
+
+test("browser back with unsaved work, accepted, goes back", async () => {
+    serve({}, [["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")]])
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        renderApp(["/work", "/work/2026-10-01-a"], 1)
+        fireEvent.change(
+            await screen.findByRole("textbox", { name: "New comment" }),
+            { target: { value: "Half a thought" } }
+        )
+        fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
+        await waitFor(() =>
+            expect(screen.getByTestId("where").textContent).toBe("/work")
+        )
+        expect(confirm).toHaveBeenCalledTimes(1)
+        expect(
+            screen.queryByRole("textbox", { name: "New comment" })
+        ).toBeNull()
     } finally {
         confirm.mockRestore()
     }
@@ -779,6 +851,45 @@ test("choosing down asks for the three lists with scope=down and puts it in the 
     expect(screen.getByTestId("search")).toHaveTextContent("?scope=down")
 })
 
+test("a list read the scope has moved past does not replace the newer one", async () => {
+    const fake = serve({ scopes: FAMILY }, [
+        [
+            "/api/taxonomy$",
+            200,
+            { terms: [term("old", { name: "Old term", kind: "Vocabulary" })] },
+        ],
+        [
+            /^GET \/api\/taxonomy\?scope=down$/,
+            200,
+            { terms: [term("new", { name: "New term", kind: "Vocabulary" })] },
+        ],
+    ])
+    // The first read, under the default scope, answers only when released,
+    // after the read the scope change starts.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+        release = resolve
+    })
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (String(input) === "/api/taxonomy") await held
+        return (fake as unknown as typeof globalThis.fetch)(
+            input as RequestInfo,
+            init
+        )
+    }) as unknown as typeof globalThis.fetch
+    renderApp("/taxonomy")
+    fireEvent.click(await screen.findByRole("combobox", { name: "Scope" }))
+    fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    expect(await screen.findByText(/New term/)).toBeInTheDocument()
+    release()
+    await act(async () => {
+        await held
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.getByText(/New term/)).toBeInTheDocument()
+    expect(screen.queryByText(/Old term/)).toBeNull()
+})
+
 test("a link naming a scope and a project asks with both", async () => {
     const fetch = serve({ scopes: FAMILY })
     renderApp("/work?scope=down&project=desktop")
@@ -1160,21 +1271,72 @@ test("a capability's error does not follow to the board", async () => {
     expect(screen.queryByText(/not found/)).toBeNull()
 })
 
+test("a work item's failed reread replaces its page with the error", async () => {
+    const fake = serve({}, [
+        [/^POST .*comments/, 201, { folder: "2026-10-01-a" }],
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+    ])
+    // The first read answers; the reread after the save fails.
+    let reads = 0
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const read =
+            String(input) === "/api/work/2026-10-01-a" &&
+            (init?.method ?? "GET") === "GET"
+        if (read && ++reads > 1)
+            return {
+                ok: false,
+                status: 500,
+                statusText: "500",
+                json: async () => ({ error: "reread broke" }),
+            }
+        return (fake as unknown as typeof globalThis.fetch)(
+            input as RequestInfo,
+            init
+        )
+    }) as unknown as typeof globalThis.fetch
+    renderApp("/work/2026-10-01-a")
+    fireEvent.change(
+        await screen.findByRole("textbox", { name: "New comment" }),
+        { target: { value: "Saved" } }
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
+    expect(await screen.findByText(/reread broke/)).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "New comment" })).toBeNull()
+})
+
+test("another project's capability that failed shows once a reread answers", async () => {
+    serve({ scopes: FAMILY }, [
+        [
+            /^GET \/api\/capabilities\/desktop\.capabilities%2Fthing\?scope=all$/,
+            200,
+            {
+                capability: capability(
+                    "thing",
+                    { name: "Thing from desktop", body: "" },
+                    "desktop"
+                ),
+                coreRevision: "r1",
+            },
+        ],
+    ])
+    renderApp("/capabilities/desktop.capabilities/thing?scope=down")
+    expect(await screen.findByText(/not found/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+    fireEvent.click(await screen.findByRole("option", { name: /^all/ }))
+    expect(
+        (await screen.findAllByText(/Thing from desktop/)).length
+    ).toBeGreaterThan(0)
+    expect(screen.queryByText(/not found/)).toBeNull()
+})
+
 test("a capability's error does not follow back to the board", async () => {
     serve({ scopes: FAMILY })
-    render(
-        <ThemeProvider>
-            <MemoryRouter
-                initialEntries={[
-                    "/work?scope=down",
-                    "/capabilities/desktop.capabilities/nosuch?scope=down",
-                ]}
-                initialIndex={1}
-            >
-                <App />
-                <Where />
-            </MemoryRouter>
-        </ThemeProvider>
+    renderApp(
+        [
+            "/work?scope=down",
+            "/capabilities/desktop.capabilities/nosuch?scope=down",
+        ],
+        1
     )
     expect(await screen.findByText(/not found/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Browser back" }))

@@ -2,7 +2,6 @@ import {
     useCallback,
     useEffect,
     useMemo,
-    useRef,
     useState,
     type CSSProperties,
     type KeyboardEvent as ReactKeyboardEvent,
@@ -17,7 +16,14 @@ import {
     Text,
     TextField,
 } from "@radix-ui/themes"
-import { useBeforeUnload, useLocation, useNavigate } from "react-router"
+import {
+    NavigationType,
+    useBeforeUnload,
+    useBlocker,
+    useLocation,
+    useNavigate,
+    type BlockerFunction,
+} from "react-router"
 import {
     encodePath,
     encodeRef,
@@ -134,16 +140,34 @@ type TBoardState = {
     projects?: TScopeProject[]
 }
 
+/** A detail read's answer and the page it was read for (`pageKey`). */
+type TAnswer<T> = { page: string; detail: T | null; message: string }
+
+/** The key of one page: its axis and its selection. */
+function pageKey(axis: Axis, key: string): string {
+    return `${axis}\u0000${key}`
+}
+
+/** What a failed read says, for the page's error line. */
+function errorText(error: unknown): string {
+    return error instanceof Error ? error.message : String(error)
+}
+
 export function App() {
     const location = useLocation()
     const navigate = useNavigate()
-    const initialRoute = useRef(parsePath(location.pathname)).current
     // The scope and the project the page covers, kept in the URL's query
     // string on every path (TCW-113 Design 6.6, plan choice 14).
     const scopeKey = scopeSearch(scopeParams(location.search))
     const scopeChoice = useMemo(() => scopeParams(scopeKey), [scopeKey])
-    const [axis, setAxis] = useState<Axis>(initialRoute.axis)
-    const [selected, setSelected] = useState<string | null>(initialRoute.key)
+    // Seeded from the path the page loaded with; later paths are adopted
+    // where `shownPath` is compared below.
+    const [axis, setAxis] = useState<Axis>(
+        () => parsePath(location.pathname).axis
+    )
+    const [selected, setSelected] = useState<string | null>(
+        () => parsePath(location.pathname).key
+    )
     const [project, setProject] = useState<TProject | null>(null)
     const projectId = project?.id ?? ""
     const [data, setData] = useState<Data>({
@@ -182,11 +206,17 @@ export function App() {
             ? stored
             : 0.28
     })
-    const [detail, setDetail] = useState<Detail | null>(null)
-    const [workDetail, setWorkDetail] = useState<WorkDetail | null>(null)
-    const [detailError, setDetailError] = useState("")
+    // The last answer read for a page, one slot per axis: the page's detail
+    // or why it could not be read. Storing either replaces the other, and
+    // what is shown is worked out below by comparing `page` with the page
+    // now shown, so an answer for another page is never drawn.
+    const [workAnswer, setWorkAnswer] = useState<TAnswer<WorkDetail> | null>(
+        null
+    )
+    const [recordAnswer, setRecordAnswer] = useState<TAnswer<Detail> | null>(
+        null
+    )
     const [detailVersion, setDetailVersion] = useState(0)
-    const [loadingDetail, setLoadingDetail] = useState(false)
     const [editor, setEditor] = useState<Editor | null>(null)
     // What holds unsaved work: "form" for the open editor or form, and a
     // part of the item page each (the declaration, blocks, a comment), so
@@ -285,34 +315,48 @@ export function App() {
         [stageFilter, stages, tagFilter]
     )
 
-    const loadProject = useCallback(async () => {
-        const found = await fetchJson<TProject>("/api/project")
+    // Each list is read by a reader, which sets no state, and stored by an
+    // applier. The effects below apply an answer only while it is still the
+    // one asked for, so a read the scope has moved past is dropped; the
+    // `load*` compositions serve the event handlers, which read once.
+    const readProject = useCallback(
+        () => fetchJson<TProject>("/api/project"),
+        []
+    )
+    const applyProject = useCallback((found: TProject) => {
         setProject(found)
         setStageFilter((current) =>
             Object.keys(current).length
                 ? current
                 : defaultStageFilter(found.stages)
         )
-        return found
     }, [])
+    const loadProject = useCallback(async () => {
+        const found = await readProject()
+        applyProject(found)
+        return found
+    }, [readProject, applyProject])
 
-    const loadBoard = useCallback(
-        async (search: string) => {
-            const found = await fetchJson<TBoard>(
-                withScope(`/api/work${search}`, scopeChoice)
-            )
-            setData((old) => ({ ...old, work: boardRows(found) }))
-            setBoard({
-                people: found.people,
-                fallback: found.fallback,
-                unavailable: found.unavailable,
-                projects: found.projects,
-            })
-        },
+    const readBoard = useCallback(
+        (search: string) =>
+            fetchJson<TBoard>(withScope(`/api/work${search}`, scopeChoice)),
         [scopeChoice]
     )
+    const applyBoard = useCallback((found: TBoard) => {
+        setData((old) => ({ ...old, work: boardRows(found) }))
+        setBoard({
+            people: found.people,
+            fallback: found.fallback,
+            unavailable: found.unavailable,
+            projects: found.projects,
+        })
+    }, [])
+    const loadBoard = useCallback(
+        async (search: string) => applyBoard(await readBoard(search)),
+        [readBoard, applyBoard]
+    )
 
-    const loadRecords = useCallback(
+    const readRecords = useCallback(
         async (found: TProject) => {
             // The lists shown, and apart from them what the pickers offer: the
             // served project's view, `scope=up`, whatever the lists show
@@ -342,6 +386,17 @@ export function App() {
                           )
                         : Promise.resolve(none),
                 ])
+            return { taxonomy, capabilities, taxonomyUp, capabilitiesUp }
+        },
+        [scopeChoice]
+    )
+    const applyRecords = useCallback(
+        ({
+            taxonomy,
+            capabilities,
+            taxonomyUp,
+            capabilitiesUp,
+        }: Awaited<ReturnType<typeof readRecords>>) => {
             setData((old) => ({
                 ...old,
                 taxonomy: taxonomy.terms,
@@ -356,7 +411,11 @@ export function App() {
                 capabilities: capabilitiesUp.capabilities,
             })
         },
-        [scopeChoice]
+        []
+    )
+    const loadRecords = useCallback(
+        async (found: TProject) => applyRecords(await readRecords(found)),
+        [readRecords, applyRecords]
     )
 
     const load = useCallback(async () => {
@@ -365,7 +424,7 @@ export function App() {
             await loadRecords(found)
             setLoadError("")
         } catch (error) {
-            setLoadError(error instanceof Error ? error.message : String(error))
+            setLoadError(errorText(error))
         }
     }, [loadProject, loadRecords])
 
@@ -377,16 +436,47 @@ export function App() {
             await loadBoard(query)
             setLoadError("")
         } catch (error) {
-            setLoadError(error instanceof Error ? error.message : String(error))
+            setLoadError(errorText(error))
         }
     }, [loadBoard, project, query])
 
+    // The project and its lists, again whenever the scope changes.
     useEffect(() => {
-        void load()
-    }, [load])
+        let stale = false
+        readProject()
+            .then((found) => {
+                if (stale) return
+                applyProject(found)
+                return readRecords(found).then((lists) => {
+                    if (stale) return
+                    applyRecords(lists)
+                    setLoadError("")
+                })
+            })
+            .catch((error: unknown) => {
+                if (!stale) setLoadError(errorText(error))
+            })
+        return () => {
+            stale = true
+        }
+    }, [readProject, applyProject, readRecords, applyRecords])
     useEffect(() => {
-        void reloadBoard()
-    }, [reloadBoard])
+        if (!project?.axes.work) return
+        let stale = false
+        readBoard(query).then(
+            (found) => {
+                if (stale) return
+                applyBoard(found)
+                setLoadError("")
+            },
+            (error: unknown) => {
+                if (!stale) setLoadError(errorText(error))
+            }
+        )
+        return () => {
+            stale = true
+        }
+    }, [readBoard, applyBoard, project, query])
     useEffect(() => {
         localStorage.setItem(
             "tcw.treeExpanded",
@@ -403,37 +493,48 @@ export function App() {
     useEffect(() => {
         localStorage.setItem("tcw.listWidth", String(listWidth))
     }, [listWidth])
+    // The browser's back and forward buttons. With unsaved work they are
+    // held before they happen and asked about; `navigateTo` asks before its
+    // own moves, so only a move from history (`POP`) is held here. Refusing
+    // undoes nothing, since nothing has moved.
+    const blocker = useBlocker(
+        useCallback<BlockerFunction>(
+            ({ currentLocation, nextLocation, historyAction }) =>
+                dirty &&
+                historyAction === NavigationType.Pop &&
+                currentLocation.pathname !== nextLocation.pathname,
+            [dirty]
+        )
+    )
     useEffect(() => {
+        if (blocker.state !== "blocked") return
+        if (confirmLeave()) blocker.proceed()
+        else blocker.reset()
+    }, [blocker, confirmLeave])
+    // A path the page did not move to itself (back, forward, a held move let
+    // through) is adopted while rendering: the page it names is shown, and
+    // what belonged to the page left is dropped. A path `navigateTo` pushed
+    // already matches `axis` and `selected`, so only `shownPath` moves.
+    const [shownPath, setShownPath] = useState(location.pathname)
+    if (location.pathname !== shownPath) {
+        setShownPath(location.pathname)
         const route = parsePath(location.pathname)
         if (route.axis !== axis || route.key !== selected) {
-            if (!confirmLeave()) {
-                navigate(pathFor(axis, selected) + scopeKey, { replace: true })
-                return
-            }
             setProblem("")
             setEditor(null)
             setWorkMode(null)
             setDirty(false)
-            setDetail(null)
-            setWorkDetail(null)
             setAxis(route.axis)
             setSelected(route.key)
         }
-    }, [location.pathname]) // eslint-disable-line react-hooks/exhaustive-deps
+    }
 
     // A work item is read by its folder whether or not the board holds it:
     // the filters may hide it, and a Jira key in the URL names it too. The
     // answer carries the folder, and a key is replaced by it.
     useEffect(() => {
-        if (axis !== "work" || !selected) {
-            setWorkDetail(null)
-            // The board with no item chosen: no other page's error stays.
-            if (axis === "work") setDetailError("")
-            return
-        }
+        if (axis !== "work" || !selected) return
         let stale = false
-        setLoadingDetail(true)
-        setDetailError("")
         // The scope decides its `children` and `blocks` (Design 3.3).
         void fetchJson<WorkDetail>(
             withScope(
@@ -443,34 +544,38 @@ export function App() {
                     parseFullId(selected)?.project ?? projectId
                 )
             )
-        )
-            .then((found) => {
+        ).then(
+            (found) => {
                 if (stale) return
-                setWorkDetail(found)
                 // The key the page is kept at: the folder of this project's
-                // item, the full identifier of another's (Design 6.3).
+                // item, the full identifier of another's (Design 6.3). The
+                // answer is stored under it, so the page shows it at once.
                 const owner = parseFullId(selected)?.project ?? projectId
                 const key =
                     owner === projectId
                         ? found.folder
                         : fullIdText(owner, "work", found.folder)
+                setWorkAnswer({
+                    page: pageKey("work", key),
+                    detail: found,
+                    message: "",
+                })
                 if (key !== selected) {
                     setSelected(key)
                     navigate(pathFor("work", key) + scopeKey, {
                         replace: true,
                     })
                 }
-            })
-            .catch((error: unknown) => {
+            },
+            (error: unknown) => {
                 if (stale) return
-                setWorkDetail(null)
-                setDetailError(
-                    error instanceof Error ? error.message : String(error)
-                )
-            })
-            .finally(() => {
-                if (!stale) setLoadingDetail(false)
-            })
+                setWorkAnswer({
+                    page: pageKey("work", selected),
+                    detail: null,
+                    message: errorText(error),
+                })
+            }
+        )
         return () => {
             stale = true
         }
@@ -499,42 +604,63 @@ export function App() {
         (data[axis] as AxisItem[]).some(
             (item) => itemKey(axis, item, projectId) === selected
         )
+    // The page a detail is read for, or none: a work item whenever one is
+    // chosen; a term or capability when the list holds it or it is another
+    // project's (above).
+    const detailPage =
+        selected === null
+            ? null
+            : axis === "work"
+              ? pageKey("work", selected)
+              : listed || elsewhere
+                ? pageKey(axis, selected)
+                : null
+    const shownAnswer =
+        detailPage === null
+            ? null
+            : axis === "work"
+              ? workAnswer?.page === detailPage
+                  ? workAnswer
+                  : null
+              : recordAnswer?.page === detailPage
+                ? recordAnswer
+                : null
+    const workDetail =
+        axis === "work" ? ((shownAnswer?.detail as WorkDetail) ?? null) : null
+    const detail =
+        axis !== "work" ? ((shownAnswer?.detail as Detail) ?? null) : null
+    const detailError = shownAnswer?.message ?? ""
+    const loadingDetail = detailPage !== null && shownAnswer === null
     useEffect(() => {
-        if (axis === "work") {
-            setDetail(null)
-            return
-        }
-        if (!selected || !(listed || elsewhere)) {
-            setDetail(null)
-            setDetailError("")
-            return
-        }
+        if (axis === "work" || !selected || !(listed || elsewhere)) return
         let stale = false
-        setLoadingDetail(true)
-        setDetailError("")
+        const page = pageKey(axis, selected)
         void fetchJson<Detail>(
             withScope(
                 `/api/${axis}/${encodeRef(selected)}`,
                 detailScope(scopeChoice, selectedOwner ?? projectId)
             )
-        )
-            .then((found) => {
-                if (!stale) setDetail(found)
-            })
-            .catch((error: unknown) => {
+        ).then(
+            (found) => {
+                if (!stale)
+                    setRecordAnswer({ page, detail: found, message: "" })
+            },
+            (error: unknown) => {
                 if (stale) return
-                setDetail(null)
-                // An object the list does not hold failed alone: say so
-                // where its page would be, and leave the list standing.
-                if (listed) setLoadError(String(error))
-                else
-                    setDetailError(
-                        error instanceof Error ? error.message : String(error)
-                    )
-            })
-            .finally(() => {
-                if (!stale) setLoadingDetail(false)
-            })
+                // An object the list holds failed alone: say so in the list's
+                // error line, and leave the list standing; one it does not
+                // hold says so where its page would be.
+                if (listed) {
+                    setRecordAnswer(null)
+                    setLoadError(String(error))
+                } else
+                    setRecordAnswer({
+                        page,
+                        detail: null,
+                        message: errorText(error),
+                    })
+            }
+        )
         return () => {
             stale = true
         }
@@ -606,9 +732,6 @@ export function App() {
         saved = false
     ): boolean => {
         if (!saved && !confirmLeave()) return false
-        // The page already shown is kept: nothing would read it again,
-        // since the axis and the selection the reads depend on stay put.
-        const same = nextAxis === axis && key === selected
         setFileStage(null)
         setProblem("")
         setEditor(null)
@@ -616,10 +739,6 @@ export function App() {
         setDirty(false)
         setErrors([])
         setConflict(null)
-        if (!same) {
-            setDetail(null)
-            setWorkDetail(null)
-        }
         setAxis(nextAxis)
         setSelected(key)
         navigate(pathFor(nextAxis, key) + scopeKey)
@@ -749,7 +868,10 @@ export function App() {
         () => new Set([...expanded[axis], ...tree.forced]),
         [axis, expanded, tree.forced]
     )
-    useEffect(() => {
+    // A parent row opens the first time it appears, and is remembered as
+    // seen so a later collapse sticks. Done while rendering, so the tree is
+    // never drawn with it closed; the next render finds nothing unseen.
+    const unseenParents = useMemo(() => {
         const parents: string[] = []
         const collect = (nodes: Array<TreeNode<AxisItem>>) =>
             nodes.forEach((node) => {
@@ -759,17 +881,18 @@ export function App() {
                 }
             })
         collect(tree.nodes)
-        const unseen = parents.filter((path) => !seenPaths[axis].has(path))
-        if (!unseen.length) return
+        return parents.filter((path) => !seenPaths[axis].has(path))
+    }, [axis, seenPaths, tree.nodes])
+    if (unseenParents.length) {
         setSeenPaths((old) => ({
             ...old,
-            [axis]: new Set([...old[axis], ...unseen]),
+            [axis]: new Set([...old[axis], ...unseenParents]),
         }))
         setExpanded((old) => ({
             ...old,
-            [axis]: new Set([...old[axis], ...unseen]),
+            [axis]: new Set([...old[axis], ...unseenParents]),
         }))
-    }, [axis, seenPaths, tree.nodes])
+    }
 
     const stageKind = useMemo(
         () => new Map(stages.map((row) => [row.name, row.kind])),
@@ -1598,6 +1721,13 @@ export function App() {
                                     ) : undefined,
                                     declaration: (
                                         <DeclarationSection
+                                            // Prefixed: WorkDocumentTabs, a sibling in
+                                            // WorkPage, is keyed on the folder.
+                                            key={`declaration:${
+                                                ownsItem
+                                                    ? workDetail.folder
+                                                    : (selected ?? "")
+                                            }`}
                                             folder={
                                                 ownsItem
                                                     ? workDetail.folder

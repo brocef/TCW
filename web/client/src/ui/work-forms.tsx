@@ -667,7 +667,6 @@ export function TicketsView({
     const [busy, setBusy] = useState("")
     const [attempt, setAttempt] = useState(0)
     useEffect(() => {
-        setError("")
         fetchJson<{ tickets: TTicket[] }>("/api/tickets")
             .then((found) => setTickets(found.tickets))
             .catch((failure: unknown) =>
@@ -709,7 +708,10 @@ export function TicketsView({
                             size="1"
                             variant="soft"
                             type="button"
-                            onClick={() => setAttempt((count) => count + 1)}
+                            onClick={() => {
+                                setError("")
+                                setAttempt((count) => count + 1)
+                            }}
                         >
                             Retry
                         </Button>

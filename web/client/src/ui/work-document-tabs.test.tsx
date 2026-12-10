@@ -167,3 +167,28 @@ test("switching tabs shows that stage's files", async () => {
         expect(screen.getByText("No rounds yet.")).toBeInTheDocument()
     )
 })
+
+test("choosing another round never shows the previous round's text", async () => {
+    const detail = workDetail("x")
+    detail.files[2].rounds = [
+        { path: "judge/round-2.md", revision: "b", number: 2 },
+        { path: "judge/round-1.md", revision: "a", number: 1 },
+    ]
+    // What the page showed when the second file's read began: the render
+    // committed for the new choice, before any answer.
+    let shownAtRead: string | null = null
+    const read = (path: string) => {
+        if (path === "judge/round-2.md")
+            return Promise.resolve({ content: `# ${path}`, revision: "b" })
+        shownAtRead = document.querySelector(".file-view")?.textContent ?? ""
+        return new Promise<{ content: string; revision: string }>(() => {})
+    }
+    renderTabs(detail, { current: "judge", read })
+    await screen.findByRole("heading", { name: "judge/round-2.md" })
+    fireEvent.click(screen.getByRole("button", { name: "Round 1" }))
+    expect(shownAtRead).toBe("")
+    expect(screen.getByText("Loading judge/round-1.md...")).toBeInTheDocument()
+    expect(
+        screen.queryByRole("heading", { name: "judge/round-2.md" })
+    ).toBeNull()
+})
