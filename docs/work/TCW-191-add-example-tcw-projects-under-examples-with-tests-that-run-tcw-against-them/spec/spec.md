@@ -280,12 +280,16 @@ suite's existing isolation in `tests/conftest.py`: `TCW_PROJECT_*` and
      (`tcw/store/project.py:381-467`), none of which a copy outside git
      reaches. `validate` writes nothing.
    - **On a copy, for everything else.** A test that writes, or that needs a
-     changed setup, copies the setup's **tracked** files, as `git ls-files
-     examples/<setup>` lists them, into `tmp_path`. Copying tracked files
-     only keeps out what a developer's own trying-out left in the working
-     tree, such as a `.tcw/tcw-config.local.yaml` (ignored by the example's
-     `.tcw/.gitignore`) or a `resources/moves.log` written by the row-6 hook.
-     The copy is what a fresh clone holds. The sibling search then sees only
+     changed setup, copies the setup's files as git lists them, into
+     `tmp_path`: tracked files, plus new files git does not ignore (`git
+     ls-files --cached --others --exclude-standard examples/<setup>`, the
+     listing `tests/test_documented_cli_surface.py:63-70` already uses), so
+     that a test works before its files are first committed. That keeps out
+     what a developer's own trying-out leaves in the working tree: a
+     `.tcw/tcw-config.local.yaml` is ignored by the example's
+     `.tcw/.gitignore`, and each project's own `.gitignore` ignores
+     `resources/moves.log`, which the row-6 hook writes. In CI, where every
+     file is tracked, the copy is what a fresh clone holds. The sibling search then sees only
      that setup's projects, as it does for a reader.
 2. **One test per row of Design 2**, named `test_<row>_<what>`. Each runs the
    commands a reader would run and checks the exit code and a specific piece
