@@ -139,35 +139,48 @@ keeping the stale guard. After a Jira key is replaced by the folder
 (`app.tsx:455-462`), the effect reads the folder again, as it does today.
 
 A term or capability that fails while the list holds it keeps today's path:
-it sets `loadError` (`app.tsx:528`) and clears the slot, as today's
-`setDetail(null)` does (corrected at implement: first written as "stores
-nothing in the slot"). That
-relies on the `loadError` branch (`app.tsx:1461`) being drawn before
-"Loading..." (`app.tsx:1506`), which this change keeps.
+it sets `loadError` (`app.tsx:528`), and its slot stores an empty answer
+(`{ page, detail: null, message: "" }`), so the page counts as answered and
+is not shown as loading. A board answer can clear `loadError` afterwards
+without rereading the term; the pane then falls through to "Select an
+entry.", as today, where an empty slot would leave "Loading..." on screen
+for good (corrected at implement, after the code review: first written as
+"stores nothing in the slot", then as "clears the slot").
+
+Each effect keeps the `.then(...).catch(...)` form, so an exception thrown
+while storing an answer (a malformed server answer, say) still reaches the
+error path rather than leaving the page loading.
 
 The explicit `setDetail(null)` and `setWorkDetail(null)` calls in
 `navigateTo` (`app.tsx:619-622`) and in the path adoption go, since the
 comparison does their job. Two visible differences, both minor: a reread of
 the same page after a failure keeps the error shown until the new answer
-arrives, rather than clearing it first; and going from page A to B and back to
-A before B answers shows A's earlier answer at once, rather than
-"Loading...", while A is read again.
+arrives, rather than clearing it first; and returning to a page whose answer
+is still in its axis's slot (A, then the board or B, then A) shows that answer
+at once, rather than "Loading...", while A is read again. The page key does
+not include the scope, so if the scope changed in between, the answer shown
+for that moment is the earlier scope's, with its `children` and `blocks`,
+until the reread answers; today an in-place scope change already does the
+same.
 
 **D5 (E6).** Work out the parent paths not yet seen during render (memoized
 on the tree), and when there are any, set `seenPaths` and `expanded` during
 render, conditionally, so the tree is never drawn with them collapsed. The
 condition is false on the next render, so it settles.
 
-**D6 (E7).** Key `DeclarationSection` on `folder` at its render site
+**D6 (E7).** Key `DeclarationSection` on `declaration:` and `folder` at its
+render site (the prefix because `WorkDocumentTabs`, a sibling in `WorkPage`,
+is keyed on the bare folder, and siblings must not share a key)
 (`app.tsx:1600`), so a new folder starts from fresh state, and move the
 clearing of `error` into `reload`, the handler that starts every reread
 (Retry, Refresh and after a save). The effect then sets state only in its
 callbacks.
 
 **D7 (E8).** The effect stops clearing; the field shows the remote suggestions
-only while it is searching, and none otherwise. When a search resumes, options
-from an earlier search can show, filtered against the new text as today's
-results already are between keystrokes, until the new answer arrives.
+only while it is searching, and none otherwise. When a search resumes,
+options from an earlier search can show, filtered against the new text, and
+count as known choices when the field checks what was typed, until the new
+answer arrives; today's results already behave this way between keystrokes.
 
 **D8 (E9).** Delete the effect.
 
@@ -201,9 +214,11 @@ No file format or key changes (S-9).
 3. `git grep -nE "eslint-disable.*react-hooks/(set-state-in-effect|refs|set-state-in-render)" web`
    prints nothing.
 4. `pnpm exec tsc --noEmit` exits 0, and `pnpm test` passes every existing test.
-5. New vitest tests. 5.1, 5.3 and 5.5 fail before the change and pass after;
-   5.2 and 5.4 pass before and after, guarding behavior the change must keep
-   (corrected at implement: 5.4 was first listed as failing before):
+5. New vitest tests. 5.1, 5.3 and 5.5 fail before the change and pass after.
+   5.2, 5.4 and 5.6 pass before and after, guarding behavior the change must
+   keep; 5.6 failed against the first implementation, before the code
+   review's fix (corrected at implement: 5.4 was first listed as failing
+   before):
     1. `WorkDocumentTabs` on a rounds stage, the first round's file shown,
        choosing the second round whose read is pending: the first render after
        the choice shows `Loading <second path>...`, never the first file's
@@ -218,6 +233,9 @@ No file format or key changes (S-9).
        the previous entry's.
     5. App, a scope change while the first records read is pending, the first
        read answering last: the lists show the second read's answer.
+    6. App, another project's listed term whose read fails, the board answering
+       after it and clearing the list's error line: "Loading..." is not shown
+       (added after the code review).
 6. `pnpm check:build` exits 0 on the committed tree.
 7. CI's `pytest` and `web-build` jobs pass on the pull request.
 
@@ -228,7 +246,7 @@ No file format or key changes (S-9).
 | D1     | 2, 3 (lint); 4 (existing route tests, e.g. `app.test.tsx` "a capability's error does not follow back to the board") |
 | D2     | 2, 3; 5.5                                                                                                           |
 | D3     | 2, 3; 5.3, 5.4                                                                                                      |
-| D4     | 2, 3; 4 (existing detail and error tests in `app.test.tsx`); 5.2                                                    |
+| D4     | 2, 3; 4 (existing detail and error tests in `app.test.tsx`); 5.2, 5.6                                               |
 | D5     | 2, 3; 4 (existing tree tests)                                                                                       |
 | D6     | 2, 3; 4 (`declaration-form.test.tsx`, and the app tests that save a declaration)                                    |
 | D7     | 2, 3; 4 (`reference-input.test.tsx`)                                                                                |

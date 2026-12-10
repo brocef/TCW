@@ -463,16 +463,15 @@ export function App() {
     useEffect(() => {
         if (!project?.axes.work) return
         let stale = false
-        readBoard(query).then(
-            (found) => {
+        readBoard(query)
+            .then((found) => {
                 if (stale) return
                 applyBoard(found)
                 setLoadError("")
-            },
-            (error: unknown) => {
+            })
+            .catch((error: unknown) => {
                 if (!stale) setLoadError(errorText(error))
-            }
-        )
+            })
         return () => {
             stale = true
         }
@@ -544,8 +543,8 @@ export function App() {
                     parseFullId(selected)?.project ?? projectId
                 )
             )
-        ).then(
-            (found) => {
+        )
+            .then((found) => {
                 if (stale) return
                 // The key the page is kept at: the folder of this project's
                 // item, the full identifier of another's (Design 6.3). The
@@ -566,16 +565,15 @@ export function App() {
                         replace: true,
                     })
                 }
-            },
-            (error: unknown) => {
+            })
+            .catch((error: unknown) => {
                 if (stale) return
                 setWorkAnswer({
                     page: pageKey("work", selected),
                     detail: null,
                     message: errorText(error),
                 })
-            }
-        )
+            })
         return () => {
             stale = true
         }
@@ -650,8 +648,10 @@ export function App() {
                 // An object the list holds failed alone: say so in the list's
                 // error line, and leave the list standing; one it does not
                 // hold says so where its page would be.
+                // The listed one's answer is stored empty, so its page is not
+                // shown as loading once something else clears that line.
                 if (listed) {
-                    setRecordAnswer(null)
+                    setRecordAnswer({ page, detail: null, message: "" })
                     setLoadError(String(error))
                 } else
                     setRecordAnswer({
@@ -1108,7 +1108,7 @@ export function App() {
             setDirty(false)
             if (project) await loadRecords(project)
         } catch (error) {
-            setErrors([error instanceof Error ? error.message : String(error)])
+            setErrors([errorText(error)])
         } finally {
             setSaving(false)
         }
@@ -1199,9 +1199,7 @@ export function App() {
             )
             setFileStage({ folder: selected, stage })
         } catch (error) {
-            showToast(
-                `Could not open ${path}: ${error instanceof Error ? error.message : String(error)}`
-            )
+            showToast(`Could not open ${path}: ${errorText(error)}`)
         }
     }
     const newFile = async (stage: string, kind: TNewFileKind) => {
