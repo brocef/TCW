@@ -8,11 +8,14 @@
 > between `skills/` and `docs/guide/`: it removes copies in place, so each fact
 > is written once and the other side links to it.
 >
-> **Pending the user's decision: how much to do now.** The Design below is the
-> full sweep of every overlap. "Smaller alternative", after Design, is the
-> option of fixing only the real disagreements and adding the guards, and
-> applying the rules whenever a section is next edited. Plan adopts whichever
-> the user chooses; everything else in this spec holds either way.
+> **Decided by the user, 2026-12-10: the smaller scope.** This item fixes the
+> five disagreements (D1–D5), adds the guards against new copies, writes the
+> ownership rules into the contributor documentation, and rewords the
+> documentation entries. It does **not** sweep the overlaps O1–O25 now. Design
+> 1–4 describe where each fact belongs; they are applied to a section the next
+> time that section is edited for another reason, steered by the reworded
+> documentation entries. "Scope", after Design, records the choice and the
+> comparison it was made on.
 
 ## Capability changes
 
@@ -107,9 +110,11 @@ Two rules in this repo encourage copies:
 
 ## Goals
 
-1. Each kind of fact has exactly one owner (Design 1), and the repo follows
-   that rule for every overlap in O1–O25.
-2. The disagreements D1–D5 are gone, and the copy left is the correct one.
+1. Each kind of fact has exactly one owner (Design 1), and those rules are
+   written down in the contributor documentation, where whoever next edits an
+   overlapping section finds them. The existing overlaps O1–O25 are brought
+   into line as their sections are next edited, not by this item.
+2. The disagreements D1–D5 are gone, and the text left says the correct thing.
 3. Every link from a skill, an agent definition or a guide to another document
    is checked by the suite, headings included.
 4. New close copies fail the suite, and the documentation entries say that a
@@ -137,6 +142,10 @@ Two rules in this repo encourage copies:
 - Moving the configuration-key reference out of `skills/configure/references/`
   (the user's decision, above). `tests/test_configuration_text_home.py` stays
   as it is.
+- Sweeping the overlaps O1–O25 now (the user's decision, above). The one
+  exception is O7, whose skill copies are cut to fix D2. The rest are brought
+  into line by whoever next edits each section; no follow-up item is filed for
+  them.
 - The "Version check" paragraph shared by 14 `SKILL.md` files. Each skill must
   stand alone in every harness (`docs/lifecycle/harness.md`), so the copy is
   deliberate; the near-copy check allows it by name.
@@ -146,7 +155,12 @@ Two rules in this repo encourage copies:
 ### 1. Who owns each kind of fact
 
 These are the rules from the parent's `design.md`, "One owner per fact",
-numbered so the criteria below can refer to them.
+numbered so the criteria below can refer to them. This item writes them,
+with the test for R3 against R3x, the defaults rule, the "one sentence and a
+link" rule and the table in 1a, into `docs/development/documentation.md`, the
+rules document TCW-195 creates. That is where a contributor editing a guide,
+a skill or the key reference is sent to by the documentation entries
+(Design 5.3).
 
 | Rule | Kind of fact                                                                                                         | Owner                                                                                 | Any other place holds                                                         |
 | ---- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -200,6 +214,14 @@ assigned by the test above:
 | `stores.md` "A different folder" (`:16`), "Where a store comes from" (`:121`)    | reference: the order a location is found from `path` and `repository` (R3x)                      | `multi-repo.md:398-476` keeps the concept, and a link  |
 | `stores.md` "What a project inherits is not a store key" (`:175`)                | guide (R3)                                                                                       | one sentence and a link                                |
 | `docs-sync.md` "Two forms", "Setting the entries up with the user", "Common Mistakes" | skill: agent procedure (R4)                                                                  | —                                                      |
+
+### Designs 2–4: where each overlap ends up
+
+Designs 2, 3 and 4 describe where each overlap ends up once its section is
+brought into line. Under the chosen scope this item carries out only the O7
+part of Design 4 (which fixes D2); the rest is the target that a later edit
+of each section applies. Nothing in 2–4 other than O7 is an acceptance
+criterion of this item.
 
 ### 2. The configuration key reference and the topic guides
 
@@ -336,7 +358,12 @@ Three guards, each for a different failure:
    - **Threshold:** 0.8. Today's scores fall 1.00, 0.84, 0.83, 0.82, then
      0.76, 0.75, 0.70; 0.8 sits in the widest gap near the top.
    - **Allowed pairs:** a list in the test, each with its reason. It holds
-     the "Version check" paragraph of the 14 `SKILL.md` files (Non-goals).
+     the "Version check" paragraph of the 14 `SKILL.md` files (Non-goals),
+     and the four close copies of the Problem section, each with the reason
+     "not yet swept: removed when its section is next edited". Whoever
+     removes one of those copies removes its entry; the test fails on an
+     allowed pair that no longer reaches the threshold, so a stale entry
+     cannot linger.
    - **Runtime budget:** under 5 seconds. Measured on 2026-12-10 over 998
      paragraphs: 0.03 seconds, using an index from each run of words to the
      paragraphs that hold it, so only paragraphs sharing a run are compared.
@@ -355,6 +382,9 @@ Three guards, each for a different failure:
      holds O11–O13.
    - `Configuration-Key-Change` (`:68-72`) gains the matching clause: link
      to the topic guide for a concept rather than restating it.
+   - Each reworded entry names `docs/development/documentation.md` as where
+     the ownership rules are, and says to bring a section that already holds
+     a copy into line when editing it.
    - `tests/test_repo_lifecycle.py` checks each new clause by a phrase, as it
      already checks one phrase of `Guide-Topic-Change` (`:131-136`).
 
@@ -374,12 +404,15 @@ Rejected:
   inside `README.md` and `docs/guide/*.md`, and this item starts from those
   files. R6 makes the example projects the owner of sample output, so this
   item never brings hand-written output back.
-- **TCW-195 should land first.** It writes the folder map and its coverage
-  test. This item adds Markdown only in `tests/`, which TCW-195's
+- **TCW-195 lands first.** It creates `docs/development/documentation.md`,
+  which this item adds the ownership rules to, and writes the folder map and
+  its coverage test. This item adds Markdown only in `tests/`, which TCW-195's
   `tests/**` row covers; the key reference is covered by its row for
   `skills/configure/references/*.md`, and the guides by its `docs/guide/**`
-  row. If TCW-195 has not landed, the owned-paths list names the lifecycle
-  files at `docs/lifecycle/`; whichever lands second updates it.
+  row. Child 2 waits for TCW-195, because the rules document is TCW-195's
+  file; child 1 does not. If guard 1 is written before TCW-195's move of the
+  lifecycle prompt files, the owned-paths list names them at
+  `docs/lifecycle/`, and whichever lands second updates it.
 - **TCW-41** fixes defects inside the same guides. Its part 5 (a reference
   in `multi-repo.md` whose earlier sentence moved) and part 6 (splitting long
   headings in `multi-repo.md` and `work.md`) fall inside the O3–O9 ranges,
@@ -388,55 +421,41 @@ Rejected:
   second fixes any link the check reports. TCW-41's request is out of date
   (Notes).
 - **TCW-95** decides whether the documentation or the code for `inbox-query`
-  changes. If it lands first, D1 is already fixed in one copy, and this item
-  removes the other. If this item lands first, only one copy is left for
-  TCW-95 to fix.
+  changes. If it lands first and has corrected the reference, D1 is done.
+  If this item lands first, child 1 corrects the reference's sentence to say
+  what the code does today, and adds a comment to TCW-95 saying so, which
+  leaves TCW-95 only the question of whether the code should change.
 - **TCW-94** fixes the `<date>` mistake in
   `skills/documentation-sync/references/release-notes-and-changelogs.md`. D5
   is the same mistake in `commands.md`, so it is fixed here.
 
 ### 7. Split into child items
 
-The full sweep is too large for one item: 25 overlaps across 15 skill
-documents and 8 guides, five disagreements, and three guards. Plan splits it
-into these children, in this order:
+Plan splits the chosen scope into two children, in this order:
 
-1. **The three fixes that need no ownership decision:** D3 (README wording),
-   D4 (the broken table), D5 (the folder name in `commands.md`).
-2. **The guards** (Design 5), with the allowed list holding the "Version
-   check" paragraph and, until later children remove them, the four close
-   copies of the Problem section, each marked with the child that removes it.
-3. **The key reference against the topic guides,** one child per reference
-   file group:
-   - 3a. `work.md` and `personal.md` against `configuration.md` (O1, O2, O14,
-     the defaults rule);
-   - 3b. `projects.md` and `stores.md` against `multi-repo.md` and
-     `taxonomy-and-capabilities.md` (O3–O6, O8–O10);
-   - 3c. `jira.md` against `docs/guide/jira.md` (O11–O13), fixing D1 unless
-     TCW-95 has.
-4. **Command facts** (Design 3: O16–O18, O24).
-5. **The rest** (Design 4: O7, O15, O19–O23, O25), fixing D2.
+1. **The disagreements:** D3 (README wording), D4 (the broken table in
+   `skills/configure/references/work.md`), D5 (the folder name in
+   `skills/work/references/commands.md`), D1 (in
+   `skills/configure/references/jira.md`, unless TCW-95 has fixed it), and
+   D2, by cutting the three skill copies of O7 (`skills/configure/SKILL.md`,
+   `skills/configure/references/projects.md`, `skills/work/SKILL.md`) to one
+   sentence and a link to `docs/guide/multi-repo.md`, as Design 4 says. It
+   keeps the list of removed sentences (AC-11) and runs the evals of AC-9.
+2. **The rules and the guards:** the ownership rules written into
+   `docs/development/documentation.md` (Design 1), the three guards (Design
+   5), and the reworded documentation entries (Design 5.3). It changes no
+   skill text, so it runs no evals.
 
-Plan may merge 4 and 5. Each child keeps a list of removed sentences
-(AC-11) and runs the evals of AC-9 for the skills it touches.
+## Scope (decided by the user, 2026-12-10)
 
-## Smaller alternative (pending the user's decision)
+Two scopes were offered: the full sweep, which carries out Designs 2–4 for
+every overlap in about seven children, and the smaller one, which fixes only
+the disagreements, adds the guards and writes the rules down. The user chose
+the smaller one. What it leaves: about 20 reworded overlaps, and the four
+close copies on guard 2's allowed list, which can still drift until their
+sections are next edited.
 
-Do only what stops the problem growing, and fix the overlaps when each
-section is next edited for another reason:
-
-- **Kept:** children 1 (D3, D4, D5) and 2 (the guards), the D1 and D2 fixes
-  (D1 in `jira.md`, unless TCW-95 has; D2 by making the three skill copies
-  of O7 one sentence and a link), the ownership rules R1–R6 and R3x written
-  into `docs/development/documentation.md` (TCW-195's rules document), and
-  the reworded documentation entries, which then tell whoever next edits a
-  section to apply the rules.
-- **Dropped:** children 3a–3c, 4 and 5 except the O7 change; AC-1; AC-3's
-  pair-by-pair review (its test part stays); AC-4; AC-9 except for the
-  skills the kept children change. The allowed list of guard 2 keeps the
-  four close copies, each with the reason "not yet swept".
-
-**Cost and benefit, compared honestly:**
+**Cost and benefit, as compared when the choice was made:**
 
 - **Full sweep.** Cost: about seven child items of reading both sides of 25
   overlaps and cutting one side; around 21 paid eval runs (seven cases,
@@ -461,14 +480,14 @@ untouched.
 ## Use cases
 
 - **UC-1 (a single project):** no cost. Nothing a project configures, runs or
-  sees from the CLI changes. A person reading the docs finds each key's rules
-  in one place, the key reference, instead of two.
-- **UC-2, UC-3, UC-4, UC-6 (related projects):** the guidance on parent links,
-  manifests, stores and provisioning (O3–O9) is what gets cut to one copy.
-  After the change, the facts each setup depends on are stated once, so
-  D2-style gaps cannot open between copies.
-- **UC-5 (a shared Jira project):** the Jira overlaps are cut to one copy
-  (O11–O13), and D1 is removed.
+  sees from the CLI changes. The disagreements a reader could hit are gone;
+  each key's rules are still stated in two places until their sections are
+  next edited.
+- **UC-2, UC-3, UC-4, UC-6 (related projects):** the provisioning guidance
+  (O7) is cut to one copy, which removes D2. The other guidance on parent
+  links, manifests and stores (O3–O6, O8, O9) keeps its two copies for now.
+- **UC-5 (a shared Jira project):** D1 is removed. The Jira overlaps
+  (O11–O13) keep their two copies for now.
 - **S-2 (which agent harness):** a skill that links to a guide works only if
   the guide is installed beside it. The installed plugin copies were checked
   on 2026-12-10: Claude Code (`~/.claude/plugins/cache/tcw/tcw/4.1.0/docs/guide`)
@@ -488,26 +507,21 @@ changes. 6: answered under S-2 above.
 
 ## Acceptance criteria
 
-- **AC-1.** Each overlap O1–O25 is resolved as Design 1a–4 says. The owner
-  holds the fact, and the other place holds a link, or one sentence and a link
-  (Design 1). The reviewer checks this pair by pair against the Problem table
-  and the table in Design 1a.
+The numbering is kept from the reviewed spec, so the review's references
+still hold. AC-1 and AC-4 were dropped with the full sweep.
+
+- **AC-1.** Dropped: the overlaps are not swept by this item (Scope).
 - **AC-2.** D1–D5 are gone. For each one, the remaining text says what the
   "Which is right" column says, and no other skill, guide or README states the
-  fact differently. D1 counts as done if TCW-95 has already fixed it.
+  fact differently. D1 counts as done if TCW-95 has already fixed it. For D2,
+  `skills/configure/SKILL.md`, `skills/configure/references/projects.md` and
+  `skills/work/SKILL.md` each hold one sentence on a provisioning refusal and
+  a link to `docs/guide/multi-repo.md`, and list none of the cases (Design 4,
+  O7).
 - **AC-3.** No file is added to or removed from `skills/configure/references/`
   or `docs/guide/`, and no heading in the key reference changes.
-  `tests/test_configuration_text_home.py` passes unchanged. For each pair
-  O1–O6, O8–O14 and O22, and each row of Design 1a: no guide paragraph states
-  a default value, an allowed value, an error text, or an exact rule of
-  behavior a key controls (R3k, R3x), with or without a link; and no
-  reference paragraph explains a concept the guide's linked section explains
-  (R3). The reviewer checks this pair by pair.
-- **AC-4.** No skill file lists a command's options beyond those the row's
-  goal requires (R1). The reviewer checks
-  `skills/work/references/commands.md`, `skills/taxonomy/SKILL.md` and
-  `skills/capabilities/SKILL.md`. `tests/test_documented_cli_surface.py`
-  passes.
+  `tests/test_configuration_text_home.py` passes unchanged.
+- **AC-4.** Dropped: command option lists are not cut by this item (Scope).
 - **AC-5.** `owned_paths()` holds every Markdown file under `skills/` and
   `agents/`, every file under `docs/guide/`, and everything it held before
   (Design 5.1); `test_the_scans_read_exactly_the_owned_documents` pins the
@@ -515,38 +529,44 @@ changes. 6: answered under S-2 above.
   when a skill links to a guide file that does not exist, and when it links
   to a heading that does not exist.
 - **AC-6.** The near-copy test of Design 5.2, with every parameter as stated
-  there, passes with an allowed list holding only the "Version check"
-  paragraph (in the Smaller alternative: that and the four close copies). A
+  there, passes with an allowed list holding the "Version check" paragraph
+  and the four close copies of the Problem section, each with its reason. A
   test shows it failing on a skill paragraph copied from a guide, on one
-  copied from another skill, and on a copy wrapped inside a longer
-  paragraph. It runs in under 5 seconds.
+  copied from another skill, on a copy wrapped inside a longer paragraph, and
+  on an allowed pair that no longer reaches the threshold. It runs in under 5
+  seconds.
 - **AC-7.** The `Skill-Driven-Component`, `Guide-Topic-Change`, `Jira-Change`
-  and `Configuration-Key-Change` entries say what Design 5.3 says, and
-  `tests/test_repo_lifecycle.py` checks each new clause by a phrase.
-  `tcw validate` passes, and `tcw work docs` prints them.
-- **AC-8.** The tests that pin text this item cuts are updated to the one
-  remaining copy: `test_exit_code_tables.py` drops `commands.md` (Design 3),
-  and `test_docs_describe_3_0.py`'s owned set widens (Design 5.1). No test
-  that names a file path changes, because no file moves. The whole suite
-  passes when run as CI runs it (bare `pytest`).
-- **AC-9.** Each child runs, before and after its change, the eval cases for
-  the skills it changes: B11 (configure), B12 (setup), B10
-  (documentation-sync), B1, B2, B9 (work), B3 (capabilities) and B4
-  (taxonomy). Only the with-skill arm is run, because the no-skill arm never
-  reads skill text. Each case runs at least three times before and three
-  times after, since one run gives no variance (`evals/run_evals.py:293`);
-  the harness runs a case once per invocation, so this means three
-  invocations. After passes at least as many runs per assertion as before.
-  The results are recorded in the implement round. These runs cost money, so
-  each child says so before running them.
+  and `Configuration-Key-Change` entries say what Design 5.3 says, including
+  where the ownership rules are, and `tests/test_repo_lifecycle.py` checks
+  each new clause by a phrase. `tcw validate` passes, and `tcw work docs`
+  prints them.
+- **AC-8.** `test_docs_describe_3_0.py`'s owned set widens (Design 5.1).
+  `test_exit_code_tables.py` is unchanged, because `commands.md` keeps its
+  exit-code table until it is next edited. No test that names a file path
+  changes, because no file moves. The whole suite passes when run as CI runs
+  it (bare `pytest`).
+- **AC-9.** Child 1 runs, before and after its change, the eval cases for the
+  skills it changes: B11 (configure) and B1, B2, B9 (work). Only the
+  with-skill arm is run, because the no-skill arm never reads skill text.
+  Each case runs at least three times before and three times after, since one
+  run gives no variance (`evals/run_evals.py:293`); the harness runs a case
+  once per invocation, so this means three invocations. After passes at least
+  as many runs per assertion as before. The results are recorded in the
+  implement round. These runs cost money, so the child says so before running
+  them. Child 2 changes no skill text and runs none.
 - **AC-10.** No sample `tcw` output in `README.md` or `docs/guide/` was
   written by this item (R6). The diff adds no fenced output block that TCW-193
   does not check.
-- **AC-11.** Each child's implement round lists every sentence it removed
-  from a skill, and for each, where the fact now lives (a heading in a guide,
-  the key reference or `cli.md`) or why it is no longer true. Review checks
-  each entry against the files. This is the main check that nothing an agent
-  relied on was lost; AC-9 is the secondary one.
+- **AC-11.** Child 1's implement round lists every sentence it removed from a
+  skill, and for each, where the fact now lives (a heading in a guide, the key
+  reference or `cli.md`) or why it is no longer true. Review checks each entry
+  against the files. This is the main check that nothing an agent relied on
+  was lost; AC-9 is the secondary one.
+- **AC-12.** `docs/development/documentation.md` states the rules R1–R6 and
+  R3x, the test for R3 against R3x, the defaults rule, the "one sentence and
+  a link" rule, and the table of Design 1a, and says that a section holding a
+  copy is brought into line when it is next edited. The reviewer checks it
+  against Design 1 and 1a.
 
 ### Coverage
 
@@ -555,29 +575,34 @@ R3k and R3x) and the guards G1–G3 (Design 5).
 
 | AC    | R1                      | R2                 | R3                 | R4                 | R5                    | R6                                                   | G1 links     | G2 near-copy | G3 entries    |
 | ----- | ----------------------- | ------------------ | ------------------ | ------------------ | --------------------- | ---------------------------------------------------- | ------------ | ------------ | ------------- |
-| AC-1  | O17                     | O16, O18, O24      | O1–O15, O19, O21–O23, O25; Design 1a | O7, O15, O19, O21–O25 | O20             | n/a: no overlap is sample output (Problem table)     | —            | —            | —             |
-| AC-2  | —                       | D5                 | D1, D2, D4         | —                  | D3                    | n/a: no D concerns sample output                     | —            | —            | —             |
-| AC-3  | —                       | —                  | `test_configuration_text_home.py` (R3k), pair review (R3, R3x) | — | —     | —                                                    | —            | —            | —             |
-| AC-4  | review + `test_documented_cli_surface.py` | —     | —                  | —                  | —                     | —                                                    | —            | —            | —             |
+| AC-2  | —                       | D5                 | D1, D2, D4         | O7's one sentence  | D3                    | n/a: no D concerns sample output                     | —            | —            | —             |
+| AC-3  | —                       | —                  | `test_configuration_text_home.py` (R3k) | — | —            | —                                                    | —            | —            | —             |
 | AC-5  | —                       | —                  | —                  | —                  | —                     | —                                                    | link tests, owned-set test | — | —           |
 | AC-6  | —                       | —                  | —                  | —                  | —                     | —                                                    | —            | near-copy tests | —          |
 | AC-7  | —                       | —                  | —                  | —                  | —                     | —                                                    | —            | —            | `test_repo_lifecycle.py`, `tcw validate`, `tcw work docs` |
-| AC-8  | —                       | `test_exit_code_tables.py` | `test_docs_describe_3_0.py` | — | —                     | —                                                    | —            | —            | —             |
-| AC-9  | evals B1–B4, B9         | —                  | eval B11           | evals B10–B12      | eval B12              | —                                                    | —            | —            | —             |
+| AC-8  | —                       | —                  | `test_docs_describe_3_0.py` | — | —                     | —                                                    | —            | —            | —             |
+| AC-9  | —                       | evals B1, B2, B9   | eval B11           | evals B1, B2, B9, B11 | —                  | —                                                    | —            | —            | —             |
 | AC-10 | —                       | —                  | —                  | —                  | —                     | review of the diff                                   | —            | —            | —             |
-| AC-11 | removed-sentence list   | removed-sentence list | removed-sentence list | removed-sentence list | removed-sentence list | —                                         | —            | —            | —             |
+| AC-11 | —                       | removed-sentence list | removed-sentence list | removed-sentence list | —           | —                                                    | —            | —            | —             |
+| AC-12 | rules document          | rules document     | rules document     | rules document     | rules document        | rules document                                       | —            | —            | —             |
 
-A dash means that criterion has nothing to say about that rule. R4 has no
-test of its own: whether a sentence is agent procedure is a judgment, so
-AC-1's review, AC-11's list and AC-9's evals are what check it.
+A dash means that criterion has nothing to say about that rule. R1 is
+checked only by AC-12, because this item cuts no option list. R4 has no test
+of its own: whether a sentence is agent procedure is a judgment, so AC-11's
+list and AC-9's evals are what check it.
 
 ## Risks
 
-- **R1. Removing text can drop something an agent relied on.** A sentence that
-  looked like a copied fact may have been what steered an agent. Mitigation:
-  AC-11's list of removed sentences, checked at review, and AC-9's evals as a
-  second check. No eval exercises provisioning refusals (O7) or most of the
-  Jira configuration, so for those the list is the only check.
+- **R1. Removing text can drop something an agent relied on.** Under the
+  chosen scope, only the O7 copies in three skills are cut, plus the D1 and D5
+  corrections. Mitigation: AC-11's list of removed sentences, checked at
+  review, and AC-9's evals as a second check. No eval exercises provisioning
+  refusals (O7), so for that change the list is the only check.
+- **R1a. The overlaps left in place can still drift.** About 20 reworded
+  overlaps and four close copies stay until their sections are next edited.
+  Mitigation: the reworded documentation entries send whoever edits one of
+  those sections to the ownership rules; guard 2 stops new close copies. The
+  record so far is three drifts across 25 overlaps.
 - **R2. Pi, assumed rather than checked.** If a Pi install carried only the
   files `package.json` names, every link from a skill to a guide would be
   broken under Pi. The README says Pi installs from a git clone, which brings
@@ -605,9 +630,12 @@ AC-1's review, AC-11's list and AC-9's evals are what check it.
   `skills/configure/references/` (no reversal of TCW-75); no folder is created
   under `docs/guide/`.
 
+- 2026-12-10, the user: the smaller scope (Scope). The overlaps are brought
+  into line as their sections are next edited.
+
 ### Pending
 
-- The scope: the full sweep (Design) or the Smaller alternative.
+- Nothing.
 
 ### Answers to the review's questions
 
@@ -662,3 +690,9 @@ and extended by the review.
   with-skill arm only, three runs, and B10; the removed-sentence list
   (AC-11); O22–O25; D3 and D4 reclassified; the TCW-41 order corrected; the
   split by reference file; and the Smaller alternative.
+- 2026-12-10, after the user chose the smaller scope: the Smaller
+  alternative section became Scope; Goals, Non-goals, Use cases, Risks and the
+  split into children follow it; AC-1 and AC-4 are dropped, AC-3, AC-6, AC-8,
+  AC-9 and AC-11 narrowed, and AC-12 (the rules document) added; guard 2 fails
+  on an allowed pair that no longer reaches the threshold; Designs 2–4 are the
+  target for later edits, except O7.
