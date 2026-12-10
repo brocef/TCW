@@ -1,0 +1,7 @@
+new: []
+changed:
+    - tcw.capabilities/cli/validate-a-project
+    - tcw.capabilities/capabilities/validate-capabilities
+    - tcw.capabilities/work/configure-the-work-lifecycle
+    - tcw.capabilities/cli/override-the-team-configuration-for-myself
+removed: []

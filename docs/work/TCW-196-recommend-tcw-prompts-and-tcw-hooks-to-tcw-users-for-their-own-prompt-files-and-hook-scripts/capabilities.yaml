@@ -1,0 +1,5 @@
+new: []
+changed:
+    - tcw.capabilities/work/configure-the-work-lifecycle
+    - tcw.capabilities/work/configure-procedures
+removed: []

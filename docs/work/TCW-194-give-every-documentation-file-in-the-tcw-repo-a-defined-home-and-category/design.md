@@ -79,7 +79,11 @@ Agreed with the session planning TCW-190 on 2026-12-10; this item is done after
 that work is merged, on `main`.
 
 - **No change to the configuration format.** TCW-191 adds only `examples/**`
-  and `tests/test_examples.py`, and leaves the files TCW-195 moves unchanged.
+  and `tests/test_examples.py`, and leaves the files TCW-195 moves unchanged,
+  except one new `work.documentation` entry in `.tcw/tcw-config.yaml`
+  (`examples/<setup>/README.md`, trigger `Public-API`; TCW-191 Design 6,
+  commit b618b26e). TCW-195 edits the same list afterwards. Each example
+  project sits in `examples/<setup>/<project-id>/`.
 - **`examples/` gets one rule, "example projects"** (above), so the coverage
   test passes over the examples' READMEs and work documents.
 - **The examples already use `.tcw/prompts/` and `.tcw/hooks/`**, the folders
@@ -120,8 +124,11 @@ that work is merged, on `main`.
   prompt, and in its new place it shows users the layout TCW recommends.
 - **TCW users are encouraged to do the same (TCW-196).** `.tcw/.gitignore`
   excludes only the two personal files, so `.tcw/prompts/` and `.tcw/hooks/`
-  are committed by default, and configuration paths resolve from the project
-  root, so a parent's bindings still resolve for its children. It is advice,
+  are committed by default, and `file:` paths resolve from the project root.
+  (Corrected 2026-12-10: stage and procedure bindings do not cross a parent
+  link at all; only `work.tags` and `work.jira` do, `tcw/config.py:69`. So in a
+  monorepo each project keeps its own `.tcw/prompts/`, and shared text is
+  copied or produced by a `generate:` script; TCW-196's spec, Design 4.) It is advice,
   not a requirement, and `tcw project new` does not create the empty folders.
 
 ## One owner per fact (TCW-197)
