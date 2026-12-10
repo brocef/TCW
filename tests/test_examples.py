@@ -17,6 +17,7 @@ Never run `tcw` in `examples/` or a setup folder: neither holds a `.tcw/`, so
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -442,3 +443,153 @@ def test_11_environment_override(tcw, bookshelf, monkeypatch):
     refused = tcw(["project", "config"], bookshelf)
     assert refused.code == 1
     assert "work.hooks.timeout is a shared key" in refused.err
+
+
+def items_by_title(tcw, project: Path) -> dict[str, dict]:
+    """Every item in the project, ended ones included, by title."""
+    listed = tcw(["work", "list", "--all", "--json"], project)
+    assert listed.code == 0, listed.err
+    return {item["title"]: item
+            for item in json.loads(listed.out)["items"]}
+
+
+def id_path(item: dict) -> str:
+    return item["full-id"].split("/", 1)[1]
+
+
+ALL_STAGES = {"inbox", "request", "spec", "plan", "implement", "review", "qa",
+              "completed", "discarded"}
+
+
+def test_03_items_at_every_stage(tcw, bookshelf):
+    """Row 3: an item at every stage, and a postmortem."""
+    items = items_by_title(tcw, bookshelf)
+    assert {item["stage"] for item in items.values()} == ALL_STAGES
+    done = Path(items["Borrow a book"]["path"])
+    assert (done / "postmortem" / "postmortem.md").is_file()
+
+
+def test_04_item_details(tcw, bookshelf):
+    """Row 4: a nested child item, `blocked-by`, priority, effort,
+    complexity, tags, an assignee, comments, a handoff, rounds and
+    `capabilities.yaml`."""
+    items = items_by_title(tcw, bookshelf)
+    reserve = items["Reserve a book"]
+    child = items["Notify a member when a reserved book is back"]
+    assert Path(child["path"]).parent == Path(reserve["path"])
+    shown = tcw(["work", "show", id_path(reserve)], bookshelf)
+    assert shown.code == 0, shown.err
+    for line in ("priority: high", "effort: medium", "complexity: high",
+                 "tags: feature", "assignee: Robin Example",
+                 f"children: {child['full-id']}"):
+        assert re.search(rf"(?m)^{re.escape(line)}$", shown.out), line
+    comments = shown.out.split("\ncomments:\n", 1)[1]
+    assert len(re.findall(r"(?m)^- \d{4}-\d{2}-\d{2}T", comments)) == 2
+    search = tcw(["work", "show", id_path(items["Search by author"])],
+                 bookshelf)
+    assert re.search(rf"(?m)^blocked-by: {re.escape(reserve['full-id'])}$",
+                     search.out), search.out
+    handoff = tcw(["work", "path", id_path(reserve), "implement",
+                   "--handoff"], bookshelf)
+    assert handoff.code == 0, handoff.err
+    assert any(Path(reserve["path"], "implement").glob("handoff-*.md"))
+    assert (Path(reserve["path"]) / "implement" / "round-1.md").is_file()
+    done = Path(items["Borrow a book"]["path"])
+    declared = yaml.safe_load((done / "capabilities.yaml").read_text())
+    assert "bookshelf.capabilities/lending/borrow-a-book" in str(declared)
+    for stage in ("review", "qa"):
+        assert "verdict: accepted" in (done / stage / "round-1.md").read_text()
+
+
+def test_34_built_in_gates(tcw, bookshelf):
+    """Row 34: the completion gate and the records gate refuse a move."""
+    items = items_by_title(tcw, bookshelf)
+    at_qa = Path(items["Renew a loan online"]["path"])
+    (at_qa / "qa").mkdir(exist_ok=True)
+    (at_qa / "qa" / "round-1.md").write_text(
+        "---\nverdict: accepted\njudges: 1\n---\n\nTried it; it works.\n")
+    (at_qa / "review" / "round-1.md").unlink()
+    completion = tcw(["work", "advance", id_path(items["Renew a loan online"])],
+                     bookshelf)
+    assert completion.code == 3, completion.out + completion.err
+    assert "completion gate" in completion.err
+    assert "review" in completion.err
+    at_implement = items["Reserve a book"]
+    (Path(at_implement["path"]) / "capabilities.yaml").write_text(
+        "changed:\n"
+        "  - bookshelf.capabilities/lending/no-such-capability\n")
+    records = tcw(["work", "advance", id_path(at_implement)], bookshelf)
+    assert records.code == 3, records.out + records.err
+    assert "records gate" in records.err
+    assert "no-such-capability" in records.err
+
+
+def test_35_forced_move(tcw, bookshelf):
+    """Row 35: `--force --reason` moves past a refusing check, and the
+    comment it records says so."""
+    item = id_path(items_by_title(tcw, bookshelf)[
+        "Fix renewals counting the wrong day"])
+    refused = tcw(["work", "advance", item], bookshelf)
+    assert refused.code == 3, refused.out + refused.err
+    reason = "the reporter agreed the criteria by phone"
+    forced = tcw(["work", "advance", item, "--force", "--reason", reason],
+                 bookshelf)
+    assert forced.code == 0, forced.out + forced.err
+    assert forced.out.strip() == "plan"
+    shown = tcw(["work", "show", item], bookshelf)
+    assert reason in shown.out
+    assert "require-acceptance-criteria.sh" in shown.out  # what it went past
+
+
+def test_36_discard_and_reopen(tcw, bookshelf):
+    """Row 36: a discarded item shows its reason; reopening one needs a
+    reason and moves it back."""
+    item = items_by_title(tcw, bookshelf)["Barcode scanner support"]
+    assert item["stage"] == "discarded"
+    shown = tcw(["work", "show", id_path(item)], bookshelf)
+    assert "the library has no scanners" in shown.out
+    bare = tcw(["work", "advance", id_path(item), "--to", "request"],
+               bookshelf)
+    assert bare.code == 3, bare.out + bare.err
+    assert "needs a --reason" in bare.err
+    reopened = tcw(["work", "advance", id_path(item), "--to", "request",
+                    "--reason", "the library bought two scanners"], bookshelf)
+    assert reopened.code == 0, reopened.out + reopened.err
+    assert items_by_title(tcw, bookshelf)[
+        "Barcode scanner support"]["stage"] == "request"
+
+
+def test_37_rename_and_move(tcw, bookshelf):
+    """Row 37: renaming and moving an object in each component; references
+    to it follow."""
+    def ok(*argv):
+        result = tcw(list(argv), bookshelf)
+        assert result.code == 0, (argv, result.out, result.err)
+        return result
+
+    ok("taxonomy", "rename", "shelf", "bookcase")
+    ok("taxonomy", "move", "loan/due-date", "--top")
+    terms = ok("taxonomy", "list").out.split()
+    assert "bookshelf.taxonomy/bookcase" in terms
+    assert "bookshelf.taxonomy/due-date" in terms
+    assert "bookcase" in ok("taxonomy", "show", "catalogue").out
+
+    ok("capabilities", "rename", "lending/fines", "late-fines")
+    ok("capabilities", "move", "catalogue/print-labels", "--into", "lending")
+    caps = ok("capabilities", "list").out.split()
+    assert "bookshelf.capabilities/lending/late-fines" in caps
+    assert "bookshelf.capabilities/lending/print-labels" in caps
+
+    items = items_by_title(tcw, bookshelf)
+    renamed = ok("work", "rename", id_path(items["Search by author"]),
+                 "search-by-author-or-title")
+    assert "search-by-author-or-title" in renamed.out
+    child = items["Notify a member when a reserved book is back"]
+    ok("work", "move", id_path(child), "--top")
+    after = items_by_title(tcw, bookshelf)
+    assert after["Search by author"]["full-id"].endswith(
+        "-search-by-author-or-title")
+    moved = after["Notify a member when a reserved book is back"]
+    assert "/" not in id_path(moved)
+    assert moved["parent"] == items["Reserve a book"]["full-id"]
+    assert ok("validate").code == 0

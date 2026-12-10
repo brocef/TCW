@@ -1,0 +1,5 @@
+tcw-version: 4.3.0
+title: Notify a member when a reserved book is back
+stage: request
+priority: medium
+parent: bookshelf.work/2026-12-10-reserve-a-book

@@ -1,0 +1,8 @@
+tcw-version: 4.3.0
+title: Search by author
+stage: review
+priority: medium
+tags:
+- feature
+blocked-by:
+- bookshelf.work/2026-12-10-reserve-a-book

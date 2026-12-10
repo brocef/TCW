@@ -1,0 +1,6 @@
+tcw-version: 4.3.0
+title: Barcode scanner support
+stage: discarded
+priority: low
+tags:
+- feature

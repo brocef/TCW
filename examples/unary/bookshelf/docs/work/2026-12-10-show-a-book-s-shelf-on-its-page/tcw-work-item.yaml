@@ -1,0 +1,6 @@
+tcw-version: 4.3.0
+title: Show a book's shelf on its page
+stage: plan
+priority: medium
+tags:
+- feature

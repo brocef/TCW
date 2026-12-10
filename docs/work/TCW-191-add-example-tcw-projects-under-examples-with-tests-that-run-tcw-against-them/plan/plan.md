@@ -244,11 +244,11 @@ round judged>` (`tcw/work/layout.py:61-78`).
 | Email a reminder before a loan is due | request | tag `feature`; priority high |
 | Fix renewals counting the wrong day | spec | tag `bug`; `spec.md` **without** `## Acceptance criteria`, so it cannot move to plan |
 | Show a book's shelf on its page | plan | tag `feature`; spec and plan |
-| Reserve a book | implement | tag `feature`; effort medium, complexity high; assignee `Robin Example`; spec, plan, `implement/round-1.md`; a handoff (`tcw work path … implement --handoff`); two comments (`tcw work comment`) |
+| Reserve a book | implement | tag `feature`; priority high, effort medium, complexity high; assignee `Robin Example`; spec, plan, `implement/round-1.md`; a handoff (`tcw work path … implement --handoff`); two comments (`tcw work comment`) |
 | Notify a member when a reserved book is back | request | `--parent` the item above, nested in its folder |
 | Search by author | review | `--blocked-by` "Reserve a book"; spec, plan, `implement/round-1.md` |
 | Renew a loan online | qa | spec, plan, implement round 1, review round 1 `accepted` |
-| Borrow a book | completed | spec, plan, implement round 1, review and qa round 1 `accepted`; `capabilities.yaml` with `changed: [lending/borrow-a-book]`; `postmortem/postmortem.md` |
+| Borrow a book | completed | spec, plan, implement round 1, review and qa round 1 `accepted`; `capabilities.yaml` with `changed: [bookshelf.capabilities/lending/borrow-a-book]`, written before the move out of implement, where the records gate reads it; `postmortem/postmortem.md` |
 | Barcode scanner support | discarded | `tcw work discard … --reason "the library has no scanners"` |
 
 Tests:
@@ -260,19 +260,34 @@ Tests:
   priority, effort, complexity, assignee and two comments, and lists the
   nested item under `children`; `show` of "Search by author" names it under
   `blocked-by`; `tcw work path … implement --handoff` folder holds a handoff.
-- `test_34_built_in_gates`: in a copy, "Renew a loan online" with its qa
-  round removed refuses `advance --to completed` (exit 3, naming the
-  verdict); an implement-stage item whose `capabilities.yaml` names a
-  missing capability refuses the move out of implement (exit 3).
-- `test_35_forced_move`: `advance --force --reason "…"` on the refused move
-  of `test_06` exits 0, and `tcw work show` prints a comment carrying the
-  reason.
+- `test_34_built_in_gates`: in a copy, "Renew a loan online" given an
+  accepted qa round and with its review round removed refuses `advance` to
+  completed (exit 3, "completion gate", naming review); "Reserve a book",
+  at implement, given a `capabilities.yaml` naming a missing capability,
+  refuses the move out of implement (exit 3, "records gate").
+- `test_35_forced_move`: "Fix renewals counting the wrong day", at spec
+  with no acceptance criteria, is refused the move to plan (exit 3); with
+  `--force --reason "…"` it moves (exit 0, prints `plan`), and `tcw work
+  show` prints a comment carrying the reason and naming the hook it went
+  past.
 - `test_36_discard_and_reopen`: `show` of the discarded item prints its
-  reason; `advance <it> --to request --reason "…"` reopens it (exit 0).
-- `test_37_rename_and_move`: `tcw taxonomy rename shelf bookcase`, `tcw
-  capabilities move catalogue/print-labels lending/print-labels` (or the
-  forms `--help` gives), and `tcw work rename` on one item each exit 0 and
-  `list` shows the new names.
+  reason; `advance <it> --to request` with no reason is refused (exit 3);
+  with `--reason "…"` it reopens (exit 0).
+- `test_37_rename_and_move`: in each component, a rename and a move, each
+  exit 0, then `list` shows the new paths and `validate` passes:
+  `tcw taxonomy rename shelf bookcase`, `tcw taxonomy move loan/due-date
+  --top`, `tcw capabilities rename lending/fines late-fines`, `tcw
+  capabilities move catalogue/print-labels --into lending`, `tcw work rename
+  <id-path> search-by-author-or-title`, and `tcw work move <id-path> --top`
+  on the nested item, which keeps its `parent`.
+
+(Corrected at implement: an item at qa has no qa round to remove, so the
+completion gate is shown by an accepted qa round over a missing review
+round. `capabilities move` takes `--into <folder>` or `--top`, not a
+destination path, and row 37 asks for both a rename and a move in each
+component, which the first draft did not test. A `capabilities.yaml` holds
+no `tcw-version` line, and an item without one passes the records gate, so
+only the completed item carries one.)
 
 Confirm each command's exact form with its `--help` before writing the
 test.
