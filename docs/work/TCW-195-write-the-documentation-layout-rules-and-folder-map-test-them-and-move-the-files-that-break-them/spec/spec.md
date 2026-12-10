@@ -594,6 +594,11 @@ which no command reads or writes anything different.
       TCW-196 has landed first, they are gone and the exception is dropped.
       Line numbers are those of 2026-12-10; the check matches them by
       content.
+    - **A stale exception fails the check.** Each exception is matched by
+      its text, and the check reports any listed exception that matches no
+      line, so an exception whose text was removed (by TCW-196, or by
+      TCW-197 cutting a paragraph) is deleted from the list, not carried
+      silently.
 11. `.tcw/tcw-config.yaml`'s documentation entries match Design 11, and
     `tcw validate` passes.
 12. The whole suite passes as CI runs it (bare `pytest`).

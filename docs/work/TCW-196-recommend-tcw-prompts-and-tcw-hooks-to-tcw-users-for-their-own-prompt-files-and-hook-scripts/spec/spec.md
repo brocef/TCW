@@ -146,8 +146,8 @@ from the project's root (`tcw/config.py:108-109`), so a personal prompt file
 put in `.tcw/prompts/` would be committed unless ignored. The full text goes in
 the guide's personal-configuration part ("Keeping it to yourself",
 `docs/guide/configuration.md:561-583`, and the layers section it links to);
-the personal-configuration reference (today
-`skills/configure/references/personal.md`) gets one sentence and a link to it
+the personal-configuration reference
+(`skills/configure/references/personal.md`) gets one sentence and a link to it
 (TCW-197's rule that a skill may keep one sentence and a link). It says:
 
 - keep a personal file out of those two folders. If it must sit inside the
@@ -216,12 +216,11 @@ to users follows the advice:
 `skills/configure/references/work.md:160`) stays: it checks a project
 document, it does not run a script.
 
-The "work-lifecycle key reference" is wherever the configuration-key
-reference for `work.stages` and `work.procedures` lives at implement time:
-today `skills/configure/references/work.md`, or the matching file under
-`docs/guide/configuration-keys/` if TCW-197 has moved it (that move is not yet
-decided). Line numbers are today's. The same applies to the
-personal-configuration reference (Design 3).
+The "work-lifecycle key reference" is `skills/configure/references/work.md`,
+and the "personal-configuration reference" is
+`skills/configure/references/personal.md`. Both stay where they are: the user
+decided on 2026-12-10 that the configuration-key reference stays in
+`skills/configure/references/` (TCW-75). Line numbers are today's.
 
 The paragraph at `skills/configure/references/work.md:237-240`, which explains
 that a `file:` path is read from the project's root, keeps its point with the
@@ -286,9 +285,8 @@ This item edits no file TCW-195 moves, so either may land first; Design 6 is
 the one place the meaning depends on the order, and it says what to do in
 each. Both items edit `docs/guide/configuration.md` (TCW-195 changes the link
 at `:427`) and TCW-195 restructures `README.md`, whose guide-table row this
-item edits; whichever lands second rebases. TCW-197 may move the
-configuration-key reference files; Design 5 names them by role so this item
-holds either way.
+item edits; whichever lands second rebases. TCW-197 edits paragraphs in
+the same reference files in place and moves none of them.
 TCW-191's example projects already keep hook scripts in
 `<project>/.tcw/hooks/` and `file:` prompt files in `<project>/.tcw/prompts/`
 (`docs/work/TCW-191-…/spec/spec.md`, Design 3, "Where the files live"); the
@@ -352,9 +350,8 @@ advice in a parent and child linked by `parents:`, not only a single project.
    the project root, nothing in TCW objects to the folders.
 3. The following check passes: every named file exists, and the `grep` exits
    with code 1 (no match). A missing file makes it fail (`test -f` fails, or
-   `grep` exits 2), so it cannot pass by checking nothing. `<key-refs>` is the
-   work-lifecycle and personal-configuration key references, wherever they
-   live at implement time (Design 5).
+   `grep` exits 2), so it cannot pass by checking nothing. `<key-refs>` is
+   `skills/configure/references/work.md skills/configure/references/personal.md`.
    ```sh
    files="docs/guide/configuration.md <key-refs> docs/capabilities/work/configure-procedures/description.md"
    for f in $files; do test -f "$f" || { echo "missing $f"; exit 1; }; done
@@ -417,7 +414,7 @@ advice in a parent and child linked by `parents:`, not only a single project.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | review of guide text | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | 2 | n/a | review of guide text; test 9 runs all four claims | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
-| 3 | n/a | n/a | n/a | n/a | the check | n/a: the grep excludes `command: test -f`, Design 5 | n/a | n/a | n/a | key references named by role, Design 5 |
+| 3 | n/a | n/a | n/a | n/a | the check | n/a: the grep excludes `command: test -f`, Design 5 | n/a | n/a | n/a | key references named directly, Design 5 |
 | 4 | n/a | n/a | personal block | n/a | n/a | `test_git_example.py` (first `yaml` block only, `:220-224`) + link check | n/a | n/a | n/a | D9: link target chosen at implement |
 | 5 | n/a | n/a | review of both texts | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | 6 | n/a | n/a | n/a | review; test 9 | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -431,11 +428,11 @@ advice in a parent and child linked by `parents:`, not only a single project.
 
 ## Risks
 
-- **TCW-197 may move the files this item edits.** If it moves the
-  configuration-key reference to `docs/guide/configuration-keys/`, the edits
-  apply there; criteria 3 and 5 name those files by role and fail when a
-  named file is missing. The full advice already sits in the guide only, with
-  one sentence and a link in the skill, so TCW-197 has nothing to remove.
+- **TCW-197 edits the same reference files in place.** It moves none of
+  them (the user's decision). Criteria 3 and 5 still fail when a named file is
+  missing, so a later move could not make them pass by checking nothing. The
+  full advice sits in the guide only, with one sentence and a link in the
+  skill, so TCW-197 has nothing to remove.
 - **A reader takes the advice as a requirement** and moves working files for
   nothing. The guide says plainly that existing locations keep working.
 - **Hidden folder.** Files starting with a dot are easy to miss in a file
@@ -466,3 +463,7 @@ maintainer's choice (Non-goals, Design 1). Nothing in this spec still waits on
 the user. TCW-195 also moves this repository's `require_artifact.py` `pre`
 script to `.tcw/hooks/`; no user-facing text names that script, so nothing
 here changes for it.
+
+Revised again 2026-12-10 after the TCW-197 review: the user decided the
+configuration-key reference stays in `skills/configure/references/`, so this
+spec names `work.md` and `personal.md` there directly instead of by role.
