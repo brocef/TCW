@@ -91,11 +91,11 @@ export function ReferenceInput({
     // The name of a committed choice is not a new search.
     const showingChoice = chosen !== null && query === chosen.displayName
 
+    // Whether the field asks the source: its suggestions are shown only
+    // while it does, so stopping needs nothing cleared.
+    const searching = Boolean(source && searchQuery.trim() && !showingChoice)
     useEffect(() => {
-        if (!source || !searchQuery.trim() || showingChoice) {
-            setRemote([])
-            return
-        }
+        if (!source || !searching) return
         let stale = false
         const timer = window.setTimeout(() => {
             source(searchQuery.trim())
@@ -110,16 +110,18 @@ export function ReferenceInput({
             stale = true
             window.clearTimeout(timer)
         }
-    }, [source, searchQuery, showingChoice])
+    }, [source, searchQuery, searching])
 
     const candidates = useMemo(() => {
         const seen = new Set<string>()
-        return [...options, ...remote].filter((candidate) => {
-            if (seen.has(candidate.identifier)) return false
-            seen.add(candidate.identifier)
-            return true
-        })
-    }, [options, remote])
+        return [...options, ...(searching ? remote : [])].filter(
+            (candidate) => {
+                if (seen.has(candidate.identifier)) return false
+                seen.add(candidate.identifier)
+                return true
+            }
+        )
+    }, [options, remote, searching])
     const results = useMemo(
         () =>
             rankReferenceOptions(

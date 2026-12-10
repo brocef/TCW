@@ -139,7 +139,9 @@ keeping the stale guard. After a Jira key is replaced by the folder
 (`app.tsx:455-462`), the effect reads the folder again, as it does today.
 
 A term or capability that fails while the list holds it keeps today's path:
-it sets `loadError` (`app.tsx:528`) and stores nothing in the slot. That
+it sets `loadError` (`app.tsx:528`) and clears the slot, as today's
+`setDetail(null)` does (corrected at implement: first written as "stores
+nothing in the slot"). That
 relies on the `loadError` branch (`app.tsx:1461`) being drawn before
 "Loading..." (`app.tsx:1506`), which this change keeps.
 
@@ -199,8 +201,9 @@ No file format or key changes (S-9).
 3. `git grep -nE "eslint-disable.*react-hooks/(set-state-in-effect|refs|set-state-in-render)" web`
    prints nothing.
 4. `pnpm exec tsc --noEmit` exits 0, and `pnpm test` passes every existing test.
-5. New vitest tests. 5.1, 5.3, 5.4 and 5.5 fail before the change and pass
-   after; 5.2 passes before and after, guarding behavior D4 must keep:
+5. New vitest tests. 5.1, 5.3 and 5.5 fail before the change and pass after;
+   5.2 and 5.4 pass before and after, guarding behavior the change must keep
+   (corrected at implement: 5.4 was first listed as failing before):
     1. `WorkDocumentTabs` on a rounds stage, the first round's file shown,
        choosing the second round whose read is pending: the first render after
        the choice shows `Loading <second path>...`, never the first file's

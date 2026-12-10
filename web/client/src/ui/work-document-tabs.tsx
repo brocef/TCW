@@ -39,8 +39,9 @@ export function WorkDocumentTabs({
     const rows = project.stages.filter((row) => row.artifact !== "none")
     const first =
         rows.find((row) => row.name === current)?.name ?? rows[0]?.name ?? ""
+    // A new folder remounts this component (its render site keys it on the
+    // folder), so the first tab is chosen once, here.
     const [selected, setSelected] = useState(first)
-    useEffect(() => setSelected(first), [detail.folder]) // eslint-disable-line react-hooks/exhaustive-deps
     if (!rows.length) return null
     return (
         <Tabs.Root
@@ -184,6 +185,7 @@ function DocumentPart({
         )
     return (
         <FileView
+            key={`${document.path}\u0000${document.revision}`}
             file={document}
             readFile={readFile}
             onEdit={onEditFile && (() => onEditFile(row.name, document.path))}
@@ -309,6 +311,7 @@ function FileList({
             )}
             {shown && (
                 <FileView
+                    key={`${shown.path}\u0000${shown.revision}`}
                     file={shown}
                     readFile={readFile}
                     onEdit={onEditFile && (() => onEditFile(stage, shown.path))}
@@ -332,9 +335,10 @@ export function FileView({
 }) {
     const [loaded, setLoaded] = useState<TLoaded>({})
     const [attempt, setAttempt] = useState(0)
+    // Another file or revision gets a fresh FileView (both render sites key
+    // it on them), so only Retry has an earlier answer to clear.
     useEffect(() => {
         let stale = false
-        setLoaded({})
         readFile(file.path)
             .then((found) => {
                 if (!stale) setLoaded({ content: found.content })
@@ -362,7 +366,10 @@ export function FileView({
                     size="1"
                     variant="soft"
                     type="button"
-                    onClick={() => setAttempt((count) => count + 1)}
+                    onClick={() => {
+                        setLoaded({})
+                        setAttempt((count) => count + 1)
+                    }}
                 >
                     Retry
                 </Button>

@@ -42,7 +42,10 @@ in the page's address (`?scope=down&project=app`, say), so a link reproduces
 the view, and Back and Forward step through it. A scope that does not cover
 the project the filter holds drops it, back to **All of them**. Changing
 either choice while a form or editor holds unsaved changes asks first:
-"You have unsaved changes. Leave without saving?"
+"You have unsaved changes. Leave without saving?" The browser's Back and
+Forward buttons ask the same question when they would leave the page; choosing
+to stay keeps the page, its unsaved changes and the browser's history as they
+were.
 
 Under the default scope the lists hold the served project's own objects only;
 an inherited taxonomy entry or capability is listed under `up` or `all`. How

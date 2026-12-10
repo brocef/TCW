@@ -51,8 +51,9 @@ export function DeclarationSection({
     const [editing, setEditing] = useState(false)
     const [attempt, setAttempt] = useState(0)
     const url = `/api/work/${encodeRef(folder)}/declaration`
+    // Another folder gets a fresh section (its render site keys it on the
+    // folder), so only a reread has an earlier error to clear.
     useEffect(() => {
-        setError("")
         fetchJson<TDeclaration>(url)
             .then(setFound)
             .catch((failure: unknown) =>
@@ -61,7 +62,10 @@ export function DeclarationSection({
                 )
             )
     }, [url, attempt])
-    const reload = () => setAttempt((count) => count + 1)
+    const reload = () => {
+        setError("")
+        setAttempt((count) => count + 1)
+    }
     /** The conflict banner's "Refresh from server": the file is read again,
      * and the form, keyed on the revision, starts over from it, so the
      * draft and the stale flag go and the next save carries the new
