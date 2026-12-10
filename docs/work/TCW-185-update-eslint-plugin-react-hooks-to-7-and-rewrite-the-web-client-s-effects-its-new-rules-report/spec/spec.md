@@ -36,7 +36,7 @@ the called function).
 | E4  | `app.tsx:427-476`                                   | Reads the selected work item. Clears `workDetail` and `detailError` when there is no selection, and sets `loadingDetail` and clears `detailError` before each read.                                                                                                                                                            |
 | E5  | `app.tsx:502-540`                                   | Reads the selected term or capability. Clears `detail` (and `detailError`) when the axis is `work` or the list no longer holds the selection, and sets `loadingDetail` and clears `detailError` before each read.                                                                                                              |
 | E6  | `app.tsx:752-772`                                   | Expands every parent row of the tree the first time it appears, recording it in `seenPaths` so a later collapse sticks. The rows are drawn collapsed for one frame before the effect expands them.                                                                                                                             |
-| E7  | `declaration-form.tsx:54-63` (`DeclarationSection`) | Clears `error` before reading the declaration. The section is not remounted when `folder` changes, so the previous item's declaration stays on screen until the new one arrives.                                                                                                                                               |
+| E7  | `declaration-form.tsx:54-63` (`DeclarationSection`) | Clears `error` before reading the declaration. No visible defect: moving between items clears `workDetail` (`app.tsx:620-621`, `417-418`), which unmounts `WorkPage` and this section with it; `folder` changes in place only when a Jira key is replaced by the folder of the same item (`app.tsx:455-462`).                  |
 | E8  | `reference-input.tsx:94-113`                        | Clears the remote suggestions when the field stops searching.                                                                                                                                                                                                                                                                  |
 | E9  | `work-document-tabs.tsx:43`                         | Resets the selected tab when `detail.folder` changes. Dead code: the only render site, `work-views.tsx:368-369`, already keys `WorkDocumentTabs` on `detail.folder`, so a new folder remounts it with the right tab. **This corrects the request**, which said the tabs draw the previous item's tab for a frame; they do not. |
 | E10 | `work-document-tabs.tsx:335-353` (`FileView`)       | Clears `loaded` before reading a file. `FileView` is not remounted when its `file` changes (`work-document-tabs.tsx:311` shows a different round's file in the same element), so the previous file's text is drawn for a frame.                                                                                                |
@@ -49,8 +49,8 @@ the called function).
 2. Each of the 13 places rewritten to a pattern the React documentation
    recommends, keeping today's visible behavior except where the table above
    names a defect, and fixing those defects: E1 and E2's missing stale guard,
-   E3's overwritten history entry, E6's collapsed frame, E7's and E10's
-   previous content.
+   E3's overwritten history entry, E6's collapsed frame, and E10's previous
+   content.
 3. The committed bundle in `tcw/serve/dist` rebuilt to match.
 
 ## Non-goals
@@ -81,8 +81,10 @@ effects call the readers and apply the answers in `.then` and `.catch`
 callbacks, guarded by a `stale` flag that the cleanup sets, so a superseded
 read is dropped. `load` and `reloadBoard` stay as the composition of the two
 halves for their event-handler callers (`app.tsx:986, 1005, 1043, 1323, 1470,
-1471, 1521, 1533`), unchanged in behavior. The project is still applied before
-the records are read, as today.
+1471, 1521, 1533`), unchanged in behavior, and so does `loadRecords` for its
+two callers (`app.tsx:986, 1005`). Those event-handler calls keep having no
+stale guard, as today. The project is still applied before the records are
+read, as today.
 
 **D3 (E3).** Two parts:
 
@@ -93,6 +95,11 @@ the records are read, as today.
    pushes), and the path changes. An effect on `blocker.state === "blocked"`
    asks `confirmLeave()` and calls `blocker.proceed()` or `blocker.reset()`;
    neither is a state setter. A refusal now leaves history as it was.
+   react-router's `unstable_usePrompt` is this same pattern, but it is marked
+   unstable, so the code uses `useBlocker` directly, which is stable. One
+   edge: a back or forward the router cannot undo (an entry with no index,
+   which `createBrowserRouter` never makes) is let through without asking,
+   where today's effect asked; the path adoption below never asks.
 2. _Adopting a new path_ moves into render: a `shownPath` state remembers the
    path last adopted; when `location.pathname` differs, render sets
    `shownPath` and, when the route differs from `axis` and `selected`, makes
@@ -107,37 +114,53 @@ the records are read, as today.
 **D4 (E4, E5).** Replace `workDetail`, `detail`, `detailError` and
 `loadingDetail` as stored state with keyed answers:
 
-- `detailPage` is the key of the page being read, worked out during render:
-  for `work`, `selected` when it is set; for the other axes, `axis` and
-  `selected` when the list holds the selection or it is another project's
-  (`listed || elsewhere`, as today); otherwise none.
-- `workAnswer` and `recordAnswer` hold `{ page, detail }`; `workDetail` and
-  `detail` are the stored detail when its `page` equals `detailPage`, and
-  `null` otherwise.
-- `detailFailure` holds `{ page, message }`; `detailError` is its message when
-  its `page` equals `detailPage`, and `""` otherwise.
+- `detailPage` is the key of the page being read, worked out during render,
+  and always includes the axis: for `work`, `work` and `selected` when
+  `selected` is set; for the other axes, the axis and `selected` when the list
+  holds the selection or it is another project's (`listed || elsewhere`, as
+  today); otherwise none.
+- **One slot per axis**, `workAnswer` and `recordAnswer`, each holding either
+  `{ page, detail }` or `{ page, message }`, so storing an answer replaces a
+  failure for the same page and the other way round. `workDetail` and
+  `detail` are the slot's detail when its `page` equals `detailPage`;
+  `detailError` is the current axis's slot's message when its `page` equals
+  `detailPage`; otherwise `null` and `""`. A failed reread of a page already
+  shown therefore shows the error, and a successful reread after a failure
+  shows the page, as today.
 - `loadingDetail` is `detailPage` set, with no detail and no error shown.
 
-The effects read only when `detailPage` is set, and set the answer or the
-failure in their callbacks, keeping the stale guard. A work item's answer is
-stored under the key `selected` takes after it (`app.tsx:455-462` replaces a
-Jira key with the folder), so the page does not reread. The explicit
-`setDetail(null)` and `setWorkDetail(null)` calls in `navigateTo`
-(`app.tsx:619-622`) and in the path adoption go, since the comparison does
-their job. One visible difference: rereading the same page after a save keeps
-an earlier error shown until the new answer arrives, rather than clearing it
-first.
+The effects keep their dependencies as they are, so the same things trigger a
+reread as today: `axis`, `selected`, `detailVersion` and `scopeChoice` for a
+work item (`app.tsx:477`); `axis`, `selected`, the list data unless the page
+is another project's, `projectId` and `scopeChoice` for a term or capability
+(`app.tsx:540`, which is how a save refreshes that page). They read only when
+`detailPage` is set, and store the answer or the failure in their callbacks,
+keeping the stale guard. After a Jira key is replaced by the folder
+(`app.tsx:455-462`), the effect reads the folder again, as it does today.
+
+A term or capability that fails while the list holds it keeps today's path:
+it sets `loadError` (`app.tsx:528`) and stores nothing in the slot. That
+relies on the `loadError` branch (`app.tsx:1461`) being drawn before
+"Loading..." (`app.tsx:1506`), which this change keeps.
+
+The explicit `setDetail(null)` and `setWorkDetail(null)` calls in
+`navigateTo` (`app.tsx:619-622`) and in the path adoption go, since the
+comparison does their job. Two visible differences, both minor: a reread of
+the same page after a failure keeps the error shown until the new answer
+arrives, rather than clearing it first; and going from page A to B and back to
+A before B answers shows A's earlier answer at once, rather than
+"Loading...", while A is read again.
 
 **D5 (E6).** Work out the parent paths not yet seen during render (memoized
 on the tree), and when there are any, set `seenPaths` and `expanded` during
 render, conditionally, so the tree is never drawn with them collapsed. The
 condition is false on the next render, so it settles.
 
-**D6 (E7).** `DeclarationSection` stores `{ url, found }` and
-`{ url, attempt, message }`. `found` is shown only when its `url` is the
-current one, so another item's declaration is never shown; the error only when
-both its `url` and `attempt` are current, so Retry hides it as today. A reread
-after a save keeps the found declaration on screen, as today.
+**D6 (E7).** Key `DeclarationSection` on `folder` at its render site
+(`app.tsx:1600`), so a new folder starts from fresh state, and move the
+clearing of `error` into `reload`, the handler that starts every reread
+(Retry, Refresh and after a save). The effect then sets state only in its
+callbacks.
 
 **D7 (E8).** The effect stops clearing; the field shows the remote suggestions
 only while it is searching, and none otherwise. When a search resumes, options
@@ -146,13 +169,13 @@ results already are between keystrokes, until the new answer arrives.
 
 **D8 (E9).** Delete the effect.
 
-**D9 (E10).** `FileView` stores its answer with the key `path`, `revision` and
-`attempt`, and shows it only when the key is current; otherwise it shows
-`Loading <path>...`, as it does today on a first read and on Retry.
+**D9 (E10).** Key `FileView` on `file.path` and `file.revision` at both
+render sites (`work-document-tabs.tsx:186` and `311`), so another file starts
+from fresh state and shows `Loading <path>...`; move `setLoaded({})` into the
+Retry click handler (`work-document-tabs.tsx:365`).
 
-**D10 (E11).** `TicketsView` stores its error with the `attempt` it came from,
-and shows it only for the current one. The ticket list is kept across Retry,
-as today.
+**D10 (E11).** Move `setError("")` into the Retry click handler
+(`work-forms.tsx:712`), the only thing that changes `attempt`.
 
 ## Abstraction litmus test
 
@@ -176,11 +199,16 @@ No file format or key changes (S-9).
 3. `git grep -nE "eslint-disable.*react-hooks/(set-state-in-effect|refs|set-state-in-render)" web`
    prints nothing.
 4. `pnpm exec tsc --noEmit` exits 0, and `pnpm test` passes every existing test.
-5. New vitest tests, each failing before the change and passing after:
-    1. `FileView` given a new `file`: the first render after the change shows
-       `Loading <new path>...`, never the previous file's text.
-    2. `DeclarationSection` given a new `folder`, with the new read pending:
-       the previous folder's declaration is not shown.
+5. New vitest tests. 5.1, 5.3, 5.4 and 5.5 fail before the change and pass
+   after; 5.2 passes before and after, guarding behavior D4 must keep:
+    1. `WorkDocumentTabs` on a rounds stage, the first round's file shown,
+       choosing the second round whose read is pending: the first render after
+       the choice shows `Loading <second path>...`, never the first file's
+       text.
+    2. App, a term whose first read fails, then a scope change whose reread
+       succeeds: the term's page shows and the error does not (D4's case (b)).
+       And a work item read once, then a save whose reread fails: the error
+       shows and the earlier page does not (case (a)).
     3. App with an unsaved comment, Browser back, confirm refused: the path is
        unchanged, the comment text kept, and a second Browser back asks again.
     4. App with an unsaved comment, Browser back, confirm accepted: the path is
@@ -197,9 +225,9 @@ No file format or key changes (S-9).
 | D1     | 2, 3 (lint); 4 (existing route tests, e.g. `app.test.tsx` "a capability's error does not follow back to the board") |
 | D2     | 2, 3; 5.5                                                                                                           |
 | D3     | 2, 3; 5.3, 5.4                                                                                                      |
-| D4     | 2, 3; 4 (existing detail and error tests in `app.test.tsx`)                                                         |
+| D4     | 2, 3; 4 (existing detail and error tests in `app.test.tsx`); 5.2                                                    |
 | D5     | 2, 3; 4 (existing tree tests)                                                                                       |
-| D6     | 2, 3; 5.2                                                                                                           |
+| D6     | 2, 3; 4 (`declaration-form.test.tsx`, and the app tests that save a declaration)                                    |
 | D7     | 2, 3; 4 (`reference-input.test.tsx`)                                                                                |
 | D8     | 2, 3; 4 (`work-document-tabs.test.tsx`)                                                                             |
 | D9     | 2, 3; 5.1                                                                                                           |
@@ -216,8 +244,22 @@ No file format or key changes (S-9).
   "Loading..." forever or an empty pane. The existing app tests exercise
   selection, Jira-key replacement, errors and back navigation; they must all
   pass unchanged.
+- **Rules beyond the two.** The recommended set also turns on
+  `immutability`, `purity` and `preserve-manual-memoization` as errors; new
+  code can trip them, so expect a round of lint fixes.
 - **D5 sets state during render.** It must be conditional and settle in one
   extra render, or React reports too many re-renders.
 - The rule's treatment of `await` (above) means a later edit that calls a
   state-setting async function from an effect body is reported again; D2's
   split into reader and applier is the shape to follow.
+
+## Notes
+
+- TCW-122 (back and forward leave the file stage selection in place) belongs
+  in D3's path adoption during render, the block that replaces today's route
+  effect. Its fix should be built there, not against the removed effect.
+- The spec was reviewed by the `adversarial-spec-reviewer` agent on
+  2026-12-10. Accepted: the D4 two-slot defect (now one slot per axis), D4's
+  reread triggers, the wrong "does not reread" claim, the `listed` error
+  path, E7's claimed defect (it does not occur), the D3 edge and the
+  `unstable_usePrompt` note, and the simpler keyed fixes for E7, E10 and E11.
