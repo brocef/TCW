@@ -67,8 +67,36 @@ docs/
     releasing.md, use-cases.md, coding guidelines, runbooks
     history/               plan/phase-*, tcw-3.0-migration-log.md
 tests/**/*.md, evals/**/*.md   contributors · next to the code they describe or serve as test data for
-examples/**                to be given a rule once TCW-190 settles its shape
+examples/**                example projects · users and contributors · person · browsable TCW projects
+                           that are also test data for tests/test_examples.py (TCW-191); one rule
+                           covers the whole folder, because each example follows its own project's
+                           layout (its own .tcw/prompts/, .tcw/hooks/, work documents), not this repo's
 ```
+
+## Work that lands before this (TCW-190 to TCW-193)
+
+Agreed with the session planning TCW-190 on 2026-12-10; this item is done after
+that work is merged, on `main`.
+
+- **No change to the configuration format.** TCW-191 adds only `examples/**`
+  and `tests/test_examples.py`, and leaves the files TCW-195 moves unchanged.
+- **`examples/` gets one rule, "example projects"** (above), so the coverage
+  test passes over the examples' READMEs and work documents.
+- **The examples already use `.tcw/prompts/` and `.tcw/hooks/`**, the folders
+  TCW-196 recommends. If those names ever change, tell the TCW-190 work so the
+  examples follow.
+- **TCW-192 edits the sample commands and output in `README.md` and
+  `docs/guide/*.md`**, not their structure. TCW-195 (moving README's
+  "Development" section) and TCW-197 (removing copies from the guides) start
+  from those edited files.
+- **Sample output gets an owner too:** once TCW-192 and TCW-193 land, the
+  example projects own every sample of `tcw` output shown in the README and
+  guides, and TCW-193's test keeps them matching. TCW-197 must not reintroduce
+  hand-written output.
+- **The hook script:** the user told the TCW-190 session to leave
+  `commit-item-after-move.sh` alone for now, and told this one to move it to
+  `.tcw/hooks/` in TCW-195. Both hold, since TCW-195 comes after; confirm with
+  the user before moving it.
 
 ## Decisions and the reasons for them
 
@@ -105,6 +133,8 @@ examples/**                to be given a rule once TCW-190 settles its shape
   decide, in what order), linking to the guide or `--help` for facts.
 - README: the pitch, installation and links; the reason the guides were split
   out of it still holds.
+- Sample `tcw` output in the README and guides: the example projects under
+  `examples/`, kept matching by TCW-193's test.
 
 Checked on 2026-12-10: the installed Claude Code and Codex plugin copies include
 `docs/guide/`, and Pi installs from a full git clone, so skills can link to the
