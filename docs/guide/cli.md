@@ -167,18 +167,30 @@ parent `core` has that capability, answers
 a listing shows it once, as the project the command runs in sees it, or, when
 that project has nothing there, as the covered project that the others'
 objects replace; its record says what each project makes of it (the
-`statuses` and `overridden-by` keys below). `tcw capabilities show billing/refund --scope down`, run in `core`
-whose child `app` sets its own status, prints:
+`statuses` and `overridden-by` keys below). In `shop`, a project of
+[the complex example](../../examples/complex/README.md), once its child
+`shop-mobile` sets its own status for `checkout/pay`,
+`tcw capabilities show checkout/pay --scope down` prints the following. The
+first command writes a file, so run these in a copy of the example
+([how the samples were run](../../examples/README.md#samples-in-the-guides)):
 
-```text
-full-id: core.capabilities/billing/refund
-owner: core
-overridden by: app.capabilities/billing/refund
-name: Refund a payment
-Status: Missing
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
+wrote docs/capabilities/checkout/pay/tcw-capability.yaml
+$ tcw capabilities show checkout/pay --scope down
+full-id: shop.capabilities/checkout/pay
+owner: shop
+overrides: payments.capabilities/checkout/pay
+overridden by: shop-mobile.capabilities/checkout/pay
+name: Pay at checkout
+Status: Supported
 status by project:
-  Missing: core, other (inherited)
-  Supported: app
+  Supported: shop, shop-web (inherited)
+  Partial: shop-mobile
+
+body:
+  A customer pays for an order at the end of checkout, by card or with a gift card.
 ```
 
 **`--project <id>`** keeps only one covered project's own objects, such as
@@ -206,11 +218,18 @@ command needs that project's content.
 - **When it does not, the project is left out.** One warning line on stderr
   says what that leaves out and why, and the command exits 0. A work listing
   is one such command, whichever scope covers the missing project, and so is
-  any `--scope down` view whose missing project is a child (the reason is
-  shortened here):
+  any `--scope down` view whose missing project is a child. Here, in a copy
+  of [the complex example](../../examples/complex/README.md), `shop`'s child
+  `shop-mobile` is moved where `shop` cannot find it; `<clone>` stands for the
+  folder TCW was cloned into:
 
-    ```text
-    warning: 'core' is unavailable, so its work items are not listed: project 'core' is not on this machine: …
+    <!-- tcw-example: complex/shop -->
+    ```console
+    $ mv ../shop-mobile ../libraries/
+    $ tcw work list --scope down
+    warning: 'shop-mobile' is unavailable, so its work items are not listed: project 'shop-mobile' is not on this machine: no manifest lists it, and no folder next to <clone>/examples/complex/shop or enclosing it declares it; add it to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml
+    shop.work/2026-12-10-launch-the-new-storefront
+    shop-web.work/2026-12-10-build-the-product-page
     ```
 
 - **When the active project's own entries need it, the command stops with
@@ -273,76 +292,144 @@ where they apply:
   project read from its own declaration alone because what it inherits could
   not be read, so whether it overrides anything is not known.
 
-`tcw capabilities list --scope down --json`, run in `core`, whose children are
-`app` (which sets its own status) and `other` (which does not):
+`tcw capabilities list --scope down --json`, run in `shop` of
+[the complex example](../../examples/complex/README.md), whose children are
+`shop-web` (which sets no status of its own) and `shop-mobile` (which does,
+in the first command), with `--namespace checkout` to keep the listing short:
 
-```json
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
+wrote docs/capabilities/checkout/pay/tcw-capability.yaml
+$ tcw capabilities list --scope down --namespace checkout --json
 {
-    "schema": 2,
-    "capabilities": [
+  "schema": 2,
+  "capabilities": [
+    {
+      "full-id": "shop.capabilities/checkout/pay",
+      "owner": "shop",
+      "parent": null,
+      "overrides": "payments.capabilities/checkout/pay",
+      "name": "Pay at checkout",
+      "status": "Supported",
+      "statuses": [
         {
-            "full-id": "core.capabilities/billing/refund",
-            "owner": "core",
-            "parent": null,
-            "overrides": null,
-            "name": "Refund a payment",
-            "status": "Missing",
-            "statuses": [
-                {
-                    "project": "core",
-                    "status": "Missing",
-                    "inherited": false,
-                    "full-id": "core.capabilities/billing/refund"
-                },
-                {
-                    "project": "app",
-                    "status": "Supported",
-                    "inherited": false,
-                    "full-id": "app.capabilities/billing/refund"
-                },
-                {
-                    "project": "other",
-                    "status": "Missing",
-                    "inherited": true,
-                    "full-id": "core.capabilities/billing/refund"
-                }
-            ],
-            "overridden-by": ["app.capabilities/billing/refund"]
+          "project": "shop",
+          "status": "Supported",
+          "inherited": false,
+          "full-id": "shop.capabilities/checkout/pay"
+        },
+        {
+          "project": "shop-web",
+          "status": "Supported",
+          "inherited": true,
+          "full-id": "shop.capabilities/checkout/pay"
+        },
+        {
+          "project": "shop-mobile",
+          "status": "Partial",
+          "inherited": false,
+          "full-id": "shop-mobile.capabilities/checkout/pay"
         }
-    ],
-    "projects": [
-        { "id": "core", "relation": "current" },
-        { "id": "app", "relation": "descendant" },
-        { "id": "other", "relation": "descendant" }
-    ]
+      ],
+      "overridden-by": [
+        "shop-mobile.capabilities/checkout/pay"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "shop",
+      "relation": "current"
+    },
+    {
+      "id": "shop-web",
+      "relation": "descendant"
+    },
+    {
+      "id": "shop-mobile",
+      "relation": "descendant"
+    }
+  ]
 }
 ```
 
-The same command with `--project app` lists `app`'s own record alone, with
-no `statuses` and no `overridden-by`:
+The same command with `--project shop-mobile` lists `shop-mobile`'s own
+record alone, with no `statuses` and no `overridden-by`:
 
-```json
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
+wrote docs/capabilities/checkout/pay/tcw-capability.yaml
+$ tcw capabilities list --scope down --namespace checkout --project shop-mobile --json
 {
-    "full-id": "app.capabilities/billing/refund",
-    "owner": "app",
-    "parent": null,
-    "overrides": "core.capabilities/billing/refund",
-    "name": "Refund a payment",
-    "status": "Supported"
+  "schema": 2,
+  "capabilities": [
+    {
+      "full-id": "shop-mobile.capabilities/checkout/pay",
+      "owner": "shop-mobile",
+      "parent": null,
+      "overrides": "shop.capabilities/checkout/pay",
+      "name": "Pay at checkout",
+      "status": "Partial"
+    }
+  ],
+  "projects": [
+    {
+      "id": "shop",
+      "relation": "current"
+    },
+    {
+      "id": "shop-web",
+      "relation": "descendant"
+    },
+    {
+      "id": "shop-mobile",
+      "relation": "descendant"
+    }
+  ]
 }
 ```
 
-And `tcw capabilities list --json` in `app` when `core` is not on this machine
-gives `app`'s record from its own declaration alone:
+And `tcw capabilities list --json` in `recipes-mobile`, of
+[the simple-inheritance example](../../examples/simple-inheritance/README.md),
+when its parent `recipes` is not on this machine (moved away in a copy) gives
+each of `recipes-mobile`'s records from its own declaration alone:
 
-```json
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+```console
+$ mkdir ../elsewhere
+$ mv ../recipes ../elsewhere/
+$ tcw capabilities list --json
+warning: 'recipes-mobile' inherits its capabilities from project 'recipes', which is not on this machine: no manifest lists it, and no folder next to <clone>/examples/simple-inheritance/recipes-mobile or enclosing it declares it; add it to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml; showing only the declarations of project 'recipes-mobile' itself
 {
-    "full-id": "app.capabilities/billing/refund",
-    "owner": "app",
-    "parent": null,
-    "partial": true,
-    "name": "Refund",
-    "status": "Supported"
+  "schema": 2,
+  "capabilities": [
+    {
+      "full-id": "recipes-mobile.capabilities/mobile/cook-offline",
+      "owner": "recipes-mobile",
+      "parent": null,
+      "partial": true,
+      "name": "Cook offline",
+      "status": "Supported"
+    },
+    {
+      "full-id": "recipes-mobile.capabilities/recipes/add-a-recipe",
+      "owner": "recipes-mobile",
+      "parent": null,
+      "partial": true,
+      "name": "Add A Recipe",
+      "status": "Partial"
+    },
+    {
+      "full-id": "recipes-mobile.capabilities/recipes/view-a-recipe",
+      "owner": "recipes-mobile",
+      "parent": null,
+      "partial": true,
+      "name": "View A Recipe",
+      "status": null
+    }
+  ]
 }
 ```
 
@@ -383,9 +470,18 @@ Text too long for a command line is piped in on stdin:
 - `tcw taxonomy add` reads the entry's description;
 - `tcw capabilities add` reads the capability's body.
 
-```sh
-tcw work new "Refund a payment" < request.md
-tcw work comment app.work/2026-10-15-refund-a-payment < note.md
+In a copy of `bookshelf`, of [the unary example](../../examples/unary/README.md),
+`printf` stands in for a file or another program:
+
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'Members leave books on the shelf for others to borrow.\n' | tcw work new "Accept donated books"
+created docs/work/2026-12-11-accept-donated-books/
+wrote docs/work/2026-12-11-accept-donated-books/tcw-work-item.yaml
+wrote docs/work/2026-12-11-accept-donated-books/request/request.md
+bookshelf.work/2026-12-11-accept-donated-books
+$ printf 'The desk asks for the notice in large type.\n' | tcw work comment bookshelf.work/2026-12-10-search-by-author
+wrote docs/work/2026-12-10-search-by-author/comments/20261211T183011Z.md
 ```
 
 A command waits only a short time for piped text to start arriving (two
@@ -400,11 +496,16 @@ written.
 records the new object's parent and, when the parent is one of this project's
 own objects, puts the new folder inside the parent's folder. A new work item's
 id-path (its folder's path in the work store) then becomes
-`<epic folder>/<new folder>`:
+`<epic folder>/<new folder>`, as in this run in a copy of `bookshelf`, of
+[the unary example](../../examples/unary/README.md):
 
-```text
-$ tcw work new 'A part' --parent 2026-10-24-app-epic < request.md
-app.work/2026-10-24-app-epic/2026-10-24-a-part
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'Tell the member by email as well as on the shelf slip.\n' | tcw work new "Send the notice by email" --parent 2026-12-10-reserve-a-book
+created docs/work/2026-12-10-reserve-a-book/2026-12-11-send-the-notice-by-email/
+wrote docs/work/2026-12-10-reserve-a-book/2026-12-11-send-the-notice-by-email/tcw-work-item.yaml
+wrote docs/work/2026-12-10-reserve-a-book/2026-12-11-send-the-notice-by-email/request/request.md
+bookshelf.work/2026-12-10-reserve-a-book/2026-12-11-send-the-notice-by-email
 ```
 
 A capability's path is read inside the parent's folder, unless it already
