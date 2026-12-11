@@ -297,10 +297,31 @@ The project's language. **Vocabulary** entries are its basic terms, such as
 `Invoice` or `Customer`; **Feature** entries are the parts of the product that
 work on them.
 
-```sh
-echo "A bill issued to a customer." | tcw taxonomy add Invoice
-tcw taxonomy add "PDF Export" --kind feature --vocab invoice
-tcw taxonomy list
+In `bookshelf`, the project of [the unary example](examples/unary/README.md),
+adding a term and a feature and listing the terms prints this. These commands
+write files, so run them in a copy of the example
+([how the samples were run](examples/README.md#samples-in-the-guides)):
+
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'A book a member gives to the shelf.\n' | tcw taxonomy add Donation
+wrote docs/taxonomy/donation/tcw-taxonomy.yaml
+wrote docs/taxonomy/donation/description.md
+bookshelf.taxonomy/donation
+$ tcw taxonomy add "Book Donations" --kind feature --vocab donation
+wrote docs/taxonomy/book-donations/tcw-taxonomy.yaml
+wrote docs/taxonomy/book-donations/description.md
+bookshelf.taxonomy/book-donations
+$ tcw taxonomy list
+bookshelf.taxonomy/book
+bookshelf.taxonomy/book-donations
+bookshelf.taxonomy/catalogue
+bookshelf.taxonomy/donation
+bookshelf.taxonomy/lending
+bookshelf.taxonomy/loan
+bookshelf.taxonomy/loan/due-date
+bookshelf.taxonomy/member
+bookshelf.taxonomy/shelf
 ```
 
 More in [Taxonomy and Capabilities](docs/guide/taxonomy-and-capabilities.md).
@@ -311,10 +332,21 @@ What a user can do, such as "Download an invoice as PDF". Each capability has a
 **status**, which says what the product does today: `Supported`, `Partial`,
 `Missing`, `Blocked` or `Omitted`.
 
-```sh
-tcw capabilities add billing/invoices "Download an invoice as PDF" < invoices.md
-tcw capabilities list --status Missing
-tcw capabilities set billing/invoices --status Supported
+In the same `bookshelf` project ([the unary example](examples/unary/README.md)),
+in a copy, adding a capability, listing the missing ones and changing its
+status:
+
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'A member asks the desk for a book by its title.\n' | tcw capabilities add lending/request-a-book "Request a book" --status Missing
+wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
+wrote docs/capabilities/lending/request-a-book/description.md
+bookshelf.capabilities/lending/request-a-book
+$ tcw capabilities list --status Missing
+bookshelf.capabilities/lending/request-a-book
+bookshelf.capabilities/lending/reserve-a-book
+$ tcw capabilities set lending/request-a-book --status Supported
+wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
 ```
 
 More in [Taxonomy and Capabilities](docs/guide/taxonomy-and-capabilities.md).
@@ -353,10 +385,30 @@ flowchart LR
 Dashed boxes are stages a project can turn off; an item then moves straight
 past them. Any item can be moved to `discarded`, with a reason.
 
-```sh
-tcw work new "Export invoices as PDF" < request.md   # prints the new item's identifier
-tcw work advance <item>                              # moves it to its next stage
-tcw work list
+In a copy of `bookshelf` ([the unary example](examples/unary/README.md)),
+creating an item, moving a checked-in item from `request` to its next stage,
+and listing the unfinished items:
+
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'Members leave books on the shelf for others to borrow.\n' | tcw work new "Accept donated books"
+created docs/work/2026-12-11-accept-donated-books/
+wrote docs/work/2026-12-11-accept-donated-books/tcw-work-item.yaml
+wrote docs/work/2026-12-11-accept-donated-books/request/request.md
+bookshelf.work/2026-12-11-accept-donated-books
+$ tcw work advance 2026-12-10-email-a-reminder-before-a-loan-is-due
+wrote docs/work/2026-12-10-email-a-reminder-before-a-loan-is-due/tcw-work-item.yaml
+spec
+$ tcw work list
+bookshelf.work/2026-12-10-email-a-reminder-before-a-loan-is-due
+bookshelf.work/2026-12-10-fix-renewals-counting-the-wrong-day
+bookshelf.work/2026-12-10-let-members-donate-books
+bookshelf.work/2026-12-10-renew-a-loan-online
+bookshelf.work/2026-12-10-reserve-a-book
+bookshelf.work/2026-12-10-reserve-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back
+bookshelf.work/2026-12-10-search-by-author
+bookshelf.work/2026-12-10-show-a-book-s-shelf-on-its-page
+bookshelf.work/2026-12-11-accept-donated-books
 ```
 
 A project keeps its work items in one of two places. Specs, plans, taxonomy and
