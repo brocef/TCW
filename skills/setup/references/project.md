@@ -130,20 +130,10 @@ current repository's own setting): TCW leaves it alone, so ssh may still ask.
 **Never run `tcw project new` to get past a declared store that is missing
 here.** That creates a second, empty store where the real one should be.
 
-**Where a clone may go.** The active project's own two manifests may place a
-clone anywhere. Any other manifest, such as one in a parent's repository, may
-place a clone only in a folder directly inside the folder holding that
-manifest's owner's repository, never in a folder whose name starts with `.`,
-and never when that folder is the home folder, a folder above it, or a hidden
-folder below it. Anything else is refused (exit 1), and the refusal names the two
-ways out: run the command as the manifest's owner,
-`tcw -C <folder> project provision <id>` with the owner's folder as
-`<folder>`, which makes that manifest the active project's own; or add an
-entry for the project, with both its `path` and its `repository`, to the
-owner's `.tcw/tcw-manifest.local.yaml`, and run the same command. The cases
-these rules leave out are in the guide on related projects,
-`docs/guide/multi-repo.md` in the TCW repository, under "Where a clone may be
-placed".
+**Where a clone may go** is limited. When provisioning refuses (exit 1),
+report the refusal, do not retry, and offer the user the ways past it that
+[Where a clone may be placed](../../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) in the TCW
+repository lists.
 
 If `tcw project provision` is about to fetch a copy of a project that is
 already on this machine in another folder, stop: the fix is an entry for it in

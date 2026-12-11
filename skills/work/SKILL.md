@@ -150,20 +150,11 @@ every arrival it names.
   manifest entry to add (a manifest is the file in `.tcw/` that says where
   each related project's folder is); report which project the command needs
   and pass that on. `tcw project provision <id>` fetches it when a manifest
-  entry gives its repository. Where the fetched copy may go is limited.
-  This project's own two manifests (`.tcw/tcw-manifest.yaml` and
-  `.tcw/tcw-manifest.local.yaml`) may place it anywhere. Any other manifest
-  may place it only in a folder directly inside the folder that holds the
-  repository of that manifest's owner (the project whose `.tcw/` holds the
-  manifest), and not in a folder whose name starts with `.`. Even that is
-  refused when the folder holding the owner's repository is the home folder,
-  a folder above it, or a hidden folder below it. There are two ways past a
-  refusal: run `tcw -C <folder> project provision <id>`, where `<folder>` is
-  the owner's folder; or add an entry for the project, with a `repository`
-  as well as a `path`, to this project's own manifests or to the owner's
-  `.tcw/tcw-manifest.local.yaml`. The guide on related projects,
-  `docs/guide/multi-repo.md` in the TCW repository, gives the cases this
-  leaves out.
+  entry gives its repository. Where the fetched copy may go is limited:
+  when provisioning refuses, report the refusal, do not retry, and offer the
+  user the ways past it that
+  [Where a clone may be placed](../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) in the
+  TCW repository lists.
 - **Exit 7, `inherits its`:** something this project inherits through a
   parent link is not available here, because that parent is not on this
   machine or its own parent links cannot be read. Report which project the

@@ -52,13 +52,11 @@ parents are read), its stores and its overrides.
 
 An item for another project is made in that project, by running the command
 there with `tcw -C <folder>`; the `work` skill covers it. Where a related
-project is missing, `tcw project provision` fetches it, but a manifest other
-than the active project's own two may place a clone only in a non-hidden
-folder directly inside the folder holding its owner's repository, never in
-or above the home folder; `tcw -C <folder> project provision <id>`, or an
-entry in that project's `.tcw/tcw-manifest.local.yaml`, is the way out, and
-the guide [Related projects](../../docs/guide/multi-repo.md) in the TCW
-repository has the rest.
+project is missing, `tcw project provision` fetches it. Where it may place a
+clone is limited: when it refuses, report the refusal, do not retry, and
+offer the user the ways past it that
+[Where a clone may be placed](../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) in the TCW
+repository lists.
 
 After any change, run `tcw validate`. The document you opened says which
 mistakes it reports and which it cannot see.

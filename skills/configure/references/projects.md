@@ -197,14 +197,10 @@ the search's limits.
 A command that needs a related project that is not on this machine says so
 and names `tcw project provision <id>` when the deciding manifest entry gives
 a `repository`. `tcw project provision` clones each missing project and store
-it can, and never updates one that is already here. A manifest other than the
-active project's own two may place a clone only in a folder directly inside
-the folder holding its owner's repository, never in a hidden folder and never
-in or above the home folder; `tcw -C <folder> project provision <id>`, run in
-the owner's folder, or an entry with a `repository` in that project's own
-`.tcw/tcw-manifest.local.yaml`, is the way out. The guide
-[Related projects](../../../docs/guide/multi-repo.md) has the cases this
-sentence leaves out and the exit codes.
+it can, and never updates one that is already here. Where it may place a
+clone is limited: when it refuses, report the refusal, do not retry, and
+offer the user the ways past it that
+[Where a clone may be placed](../../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) lists.
 
 ## A project moved over from 3.x
 
