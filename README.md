@@ -101,8 +101,10 @@ For a development checkout, use `pi install /absolute/path/to/TCW`.
 Start a new Pi session, then run `/skill:setup` to install or check the `tcw`
 CLI. You can also install it yourself with `pipx install tcw-cli`.
 
-Git installation also installs the repository's Node.js package dependencies,
-which support the TCW web app; local-path installation uses the checkout directly.
+Git installation also installs the Node.js packages the repository lists, which
+are used only to rebuild the web app from its sources; TCW itself, `tcw serve`
+included, does not need Node.js (see [CLI](#cli) below). Local-path installation
+uses the checkout directly.
 
 How the three differ is in
 [Using TCW from an AI harness](docs/guide/ai-harness.md#differences-between-harnesses).
