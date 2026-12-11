@@ -24,7 +24,10 @@ the fixes itself. One commit on branch `impl-196`: `9885eb51`.
    `tcw/config.py` changed to pass `stages` as well as `tags` (so stage
    bindings cross the parent link), `test_a_move_runs_only_the_projects_own_hook`
    fails ("spec post hook `sh .tcw/hooks/parent.sh` ... failed (exit 127)"),
-   as do the prompt test and the two `file:` tests. `tcw/config.py` was then
+   as does the prompt test. (An earlier version of this round said the two
+   `file:` tests failed too; in that run they failed only because their
+   calls had not yet been given the new argument. Review round 2 reran the
+   mutation: exactly the hook test and the prompt test fail.) `tcw/config.py` was then
    restored from a copy; `git status` shows it unchanged.
 
 2. **What the guide says `tcw validate` checks** (`docs/guide/configuration.md`,
