@@ -136,6 +136,9 @@ work:
       - command: python scripts/require_artifact.py plan
       prompt:
       - blob: *pull-text
+      - blob: >-
+          Do this stage's work in a git worktree and only merge to the
+          primary checkout after completion or on explicit request.
       - inherit: true
       - file: docs/lifecycle/implementation.md
       - file: docs/lifecycle/harness.md
