@@ -335,7 +335,13 @@ check reads: the listing of `markdown_files()`
 outside fenced code, a line is reported when
 
 1. it starts, after any spaces, with `|` (a table row);
-2. the line before it is not blank and does not start with `|`; and
+2. the line before it does not start with `|` (it may be blank, a paragraph,
+   or the start of the file); and
+
+(Revised at review, 2026-12-11: the first wording said "is not blank and does
+not start with `|`", which missed a paragraph with blank lines around it in
+the middle of a table, the commonest way to split one. The wider rule still
+reports nothing today and still reports lines 241 and 319 at `67bbd3d6^`.)
 3. the line after it is not a separator row (a line made only of `|`, `-`,
    `:` and spaces, holding at least one `-`), which would make it the header
    of a new table.
