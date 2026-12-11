@@ -137,16 +137,35 @@ three rules:
 - **A project reached twice is loaded once.** When `core` also names
   `workspace` as a parent, `workspace` is still in the order once.
 
-`tcw project info` shows the order:
+`tcw project info` shows the order. In
+[the complex example](../../examples/complex/README.md), `shop` lists
+`company` and then `payments` as its parents, so `payments` comes later and
+wins where both have something; `<clone>` stands for the folder TCW was
+cloned into:
 
-```text
-id: app
-path: /home/me/src/app
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw project info
+id: shop
+path: <clone>/examples/complex/shop
 parents:
-  workspace (inherit: all)
-  core (inherit: taxonomy, capabilities)
-children: none
-load order: workspace, core, app
+  company (inherit: all)
+  payments (inherit: all)
+children:
+  shop-web
+  shop-mobile
+load order: company, payments, shop
+settings:
+  work.backend: filesystem (built-in)
+stores:
+  taxonomy: <clone>/examples/complex/shop/docs/taxonomy
+  capabilities: <clone>/examples/complex/shop/docs/capabilities
+  work: <clone>/examples/complex/shop/docs/work
+overrides:
+  taxonomy: none
+  capabilities:
+    shop.capabilities/checkout/pay overrides payments.capabilities/checkout/pay
+same path in two unrelated projects: taxonomy 0, capabilities 0
 ```
 
 Sometimes no order keeps every project's own order of parents, for example
@@ -252,10 +271,18 @@ first answer of these:
    find, or stops the lookup.
 
 When the search finds two folders declaring the same ID, the lookup is an
-error naming both, and an entry decides between them:
+error naming both, and an entry decides between them. Here a copy of
+`recipes`, the parent in
+[the simple-inheritance example](../../examples/simple-inheritance/README.md),
+is made beside it, in a copy of the example
+([how the samples were run](../../examples/README.md#samples-in-the-guides)),
+and its child `recipes-mobile` then exits 1:
 
-```text
-project 'core' is declared by more than one folder near this one: /home/me/src/core and /home/me/src/core-copy; add an entry for 'core' to .tcw/tcw-manifest.local.yaml (this machine) or .tcw/tcw-manifest.yaml (everyone)
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+```console
+$ cp -R ../recipes ../recipes-copy
+$ tcw capabilities list
+tcw capabilities list: <clone>/examples/simple-inheritance/recipes-mobile/.tcw/tcw-config.yaml: project 'recipes' is declared by more than one folder near this one: <clone>/examples/simple-inheritance/recipes and <clone>/examples/simple-inheritance/recipes-copy; add an entry for 'recipes' to .tcw/tcw-manifest.local.yaml (this machine) or .tcw/tcw-manifest.yaml (everyone)
 ```
 
 An entry in an ancestor's manifest must also agree with what the search from
@@ -285,10 +312,18 @@ needs:
   the filesystem backend (work items kept as files), listing, creating,
   editing and moving its own work items all work without the missing parent.
 - **A listing of the active project's own taxonomy or capabilities**, under
-  the default scope, shows only the project's own entries, warns, and exits 0:
+  the default scope, shows only the project's own entries, warns, and exits 0.
+  Here `recipes-mobile`, of
+  [the simple-inheritance example](../../examples/simple-inheritance/README.md),
+  is run after its parent `recipes` is moved away in a copy of the example:
 
-    ```text
-    warning: 'app' inherits its taxonomy from project 'workspace', which is not on this machine: …; showing only the declarations of project 'app' itself
+    <!-- tcw-example: simple-inheritance/recipes-mobile -->
+    ```console
+    $ mkdir ../elsewhere
+    $ mv ../recipes ../elsewhere/
+    $ tcw taxonomy list
+    warning: 'recipes-mobile' inherits its taxonomy from project 'recipes', which is not on this machine: no manifest lists it, and no folder next to <clone>/examples/simple-inheritance/recipes-mobile or enclosing it declares it; add it to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml; showing only the declarations of project 'recipes-mobile' itself
+    recipes-mobile.taxonomy/recipe
     ```
 
 - **A command that needs what the missing project passes down exits 7**: a
@@ -297,10 +332,14 @@ needs:
   through `config`. The commands that read or register tags
   (`tcw work tags list`, `tcw work tags add`, `tcw work tags rm`, and
   `--tag` on `tcw work new` and `tcw work edit`) exit 7 when a parent that passes `config` is missing,
-  since that parent may hold `work.tags`:
+  since that parent may hold `work.tags`, as in the same copy:
 
-    ```text
-    tcw work tags list: 'app' inherits its configuration (work.tags) from project 'workspace', which is not on this machine: /home/me/src/app/.tcw/tcw-manifest.yaml places it at /home/me/src/workspace, from https://example.com/acme/workspace.git; fetch it with 'tcw project provision workspace'
+    <!-- tcw-example: simple-inheritance/recipes-mobile -->
+    ```console
+    $ mkdir ../elsewhere
+    $ mv ../recipes ../elsewhere/
+    $ tcw work tags list
+    tcw work tags list: 'recipes-mobile' inherits its configuration (work.tags) from project 'recipes', which is not on this machine: no manifest lists it, and no folder next to <clone>/examples/simple-inheritance/recipes-mobile or enclosing it declares it; add it to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml
     ```
 
     In a project that keeps its work items in Jira, whose Jira settings could
@@ -365,10 +404,14 @@ child's own labelling is never hidden by its parent's.
 them**, the project it runs as. An object's full identifier says which project
 owns it. An inherited object is never changed from below, and a child's
 object never from above. Asked to change another project's object, a command
-refuses with exit code 3 and names the folder to run it in:
+refuses with exit code 3 and names the folder to run it in. Here, in
+`shop-web` of [the complex example](../../examples/complex/README.md), an item
+of its parent `shop` is named; nothing is written:
 
-```text
-tcw work edit: workspace.work/2026-10-15-plan-billing belongs to project 'workspace'; run the command there: tcw -C /home/me/src/workspace …
+<!-- tcw-example: complex/shop-web -->
+```console
+$ tcw work edit shop.work/2026-12-10-launch-the-new-storefront --priority high
+tcw work edit: shop.work/2026-12-10-launch-the-new-storefront belongs to project 'shop'; run the command there: tcw -C <clone>/examples/complex/shop …
 ```
 
 To change it, run the command as the owning project. `tcw project path <id>`
@@ -376,11 +419,20 @@ prints that project's folder, and `tcw -C <folder>`, given straight after
 `tcw`, runs any command as if `tcw` had been started there, with that
 project's own configuration, personal settings, checks and hooks. The folder
 can also be given as a folder address, which TCW finds the way it finds any
-related project:
+related project. Run from `shop-web`, in a copy of the complex example, the
+first command changes `shop`'s item and the second creates an item in
+`shop-mobile` whose parent is that item:
 
-```sh
-tcw -C tcw://workspace.path/ work edit workspace.work/2026-10-15-plan-billing --priority high
-tcw -C ../core work new "Add refunds" --parent workspace.work/2026-10-15-plan-billing
+<!-- tcw-example: complex/shop-web -->
+```console
+$ tcw -C tcw://shop.path/ work edit shop.work/2026-12-10-launch-the-new-storefront --priority high
+wrote docs/work/2026-12-10-launch-the-new-storefront/tcw-work-item.yaml
+$ printf 'Show the total before the customer pays.\n' | tcw -C ../shop-mobile work new "Show the order total" --parent shop.work/2026-12-10-launch-the-new-storefront
+not nested: shop.work/2026-12-10-launch-the-new-storefront belongs to project 'shop', so the item's folder is made at the top of this project's work folder
+created docs/work/2026-12-11-show-the-order-total/
+wrote docs/work/2026-12-11-show-the-order-total/tcw-work-item.yaml
+wrote docs/work/2026-12-11-show-the-order-total/request/request.md
+shop-mobile.work/2026-12-11-show-the-order-total
 ```
 
 Overriding an inherited taxonomy entry or capability is allowed, since the
