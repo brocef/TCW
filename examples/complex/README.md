@@ -86,11 +86,9 @@ neither inherits it from the other (`payments` takes only `company`'s
 taxonomy). A project that lists both as parents has two candidates for
 that path. TCW uses the one from the parent that comes later in the load
 order, `payments`, and `tcw validate` warns, because that may not be what
-the project wants:
-
-```text
-warning: .tcw/tcw-config.yaml: capabilities checkout/pay: 'company' and 'payments' each have an object at this path, and neither inherits it from the other; 'shop' uses the one from 'payments', which comes later in its load order, and nothing from 'company'; to choose for yourself, give 'shop' a complete object of its own at checkout/pay (a name, a Status and a description), holding every field you want
-```
+the project wants. The warning names both parents and the path, says
+which one `shop` uses, and gives the remedy: give `shop` a complete object
+of its own at `checkout/pay`, with a name, a `Status` and a description.
 
 `shop` has made that choice: `shop/docs/capabilities/checkout/pay/` holds
 a complete object of its own, "Pay at checkout", with a name, a `Status`
@@ -141,7 +139,11 @@ project on this machine, before any manifest is read. If `payments` were
 moved out of this folder, `TCW_PROJECT_PAYMENTS` would tell `shop` where it
 went. `payments`' own manifest would then place `company` relative to the
 old folder, which TCW refuses, so `TCW_PROJECT_COMPANY` is needed as well.
-Writing it with a folder that holds this example's `payments`:
+Here the manifest already places `payments`, so the command below prints
+the same as plain `tcw project info`; it shows how the variable is written.
+To see it matter, move `libraries/payments` elsewhere in a copy, delete
+`shop/.tcw/tcw-manifest.yaml`, and set `TCW_PROJECT_PAYMENTS` to the
+folder it moved to and `TCW_PROJECT_COMPANY` to `company`'s folder.
 
 ```sh
 cd examples/complex/shop

@@ -77,8 +77,9 @@ tcw capabilities show catalogue/search-the-catalogue
 
 ### 3 and 4. Work items at every stage, and their details
 
-Open `bookshelf/docs/work/`. There is one item at each stage: inbox,
-request, spec, plan, implement, review, qa, completed and discarded. The
+Open `bookshelf/docs/work/`. There is at least one item at each stage:
+inbox, request (two), spec, plan, implement, review, qa, completed and
+discarded. The
 completed one, "Borrow a book", also has a postmortem document
 (`postmortem/postmortem.md`), since `postmortem` is a side stage no item is
 moved into, and a `capabilities.yaml` naming the capability it changed.
@@ -86,7 +87,8 @@ moved into, and a `capabilities.yaml` naming the capability it changed.
 "Reserve a book" shows an item's details: its priority, effort, complexity,
 tag and assignee, two comments (in `comments/`), an implement round and a
 handoff (in `implement/`), and a child item nested in its folder. "Search by
-author" is blocked by it.
+author" is blocked by it. The last command below does not print the
+handoff: it prints the path at which the next handoff would be written.
 
 ```sh
 cd examples/unary/bookshelf
@@ -159,7 +161,10 @@ tcw work procedure create-work
 `work.tags` registers `bug`, `feature` and `docs`. `work.documentation`
 lists the documents a change must keep up to date, and
 `.tcw/prompts/implement.md` puts them in the implement instructions with the
-`{{tcw:documentation}}` marker.
+`{{tcw:documentation}}` marker. The two entries name the library system's
+own `README.md` and `docs/changelog.md`, which this example leaves out
+because it has no code for them to describe; TCW does not require a listed
+document to exist.
 
 ```sh
 cd examples/unary/bookshelf
@@ -237,13 +242,24 @@ Two checks are built in. Moving an item out of `implement` checks that what
 its `capabilities.yaml` declares is in the records. Moving an item into
 `completed` checks that every verdict it needs is `accepted`. Before
 either, an item at a stage that takes a verdict cannot leave it until that
-verdict is written: "Renew a loan online" is at `qa` with no qa verdict yet,
-so asking whether it may move shows a refusal:
+verdict is written. "Renew a loan online" is at `qa` with no qa verdict
+yet. Asking whether it may move to its next stage shows the first refusal
+("qa has no usable verdict"); asking whether it may go straight to
+`completed` shows the completion check's own ("qa is none, not accepted").
+"Reserve a book" is at `implement` and declares no records, so the records
+check lets it through:
 
 ```sh
 cd examples/unary/bookshelf
 tcw work advance 2026-12-10-renew-a-loan-online --dry-run
+tcw work advance 2026-12-10-renew-a-loan-online --to completed --dry-run
+tcw work advance 2026-12-10-reserve-a-book --dry-run
 ```
+
+To see the records check refuse, copy the setup elsewhere, add to "Reserve
+a book" a `capabilities.yaml` whose `new:` names a capability that does not exist,
+by its full identifier (`bookshelf.capabilities/catalogue/no-such-thing`),
+and run the last command in the copy.
 
 ### 35. Forcing a move
 

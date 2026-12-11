@@ -284,17 +284,25 @@ def test_02_capabilities(tcw, bookshelf):
     renew = tcw(["capabilities", "show", "lending/borrow-a-book/renew"],
                 bookshelf)
     assert renew.code == 0, renew.err
-    assert "Gaps" in renew.out
-    assert "bookshelf.capabilities/lending/borrow-a-book" in renew.out
+    renew_lines = renew.out.splitlines()
+    assert any(line.startswith("Gaps: ") for line in renew_lines), renew.out
+    # The parent's identifier is also a prefix of renew's own `full-id`
+    # line, so only the `parent:` line itself proves the link.
+    assert ("parent: bookshelf.capabilities/lending/borrow-a-book"
+            in renew_lines), renew.out
     fines = tcw(["capabilities", "show", "lending/fines"], bookshelf)
-    assert "Blocked by" in fines.out
+    assert ("Blocked by: bookshelf.capabilities/lending/reserve-a-book"
+            in fines.out.splitlines()), fines.out
     borrow = tcw(["capabilities", "show", "lending/borrow-a-book"], bookshelf)
+    borrow_lines = borrow.out.splitlines()
     for field in ("Subject", "Feature", "Priority", "Lifecycle", "Roles",
                   "When"):
-        assert field in borrow.out, field
+        assert any(line.startswith(f"{field}: ") for line in borrow_lines), \
+            field
     old = tcw(["capabilities", "show", "catalogue/search-the-catalogue"],
               bookshelf)
-    assert "Superseded by" in old.out
+    assert ("Superseded by: bookshelf.capabilities/catalogue/find-a-book"
+            in old.out.splitlines()), old.out
 
 
 def test_33_tcw_links(tcw, bookshelf):
@@ -657,7 +665,8 @@ def test_13_parent_found_next_door(tcw, mobile, tmp_path):
     checked = tcw(["validate"], alone)
     assert checked.code == 0, checked.out + checked.err
     report = checked.out + checked.err
-    assert "recipes" in report and "unresolved" in report, report
+    assert "0 errors, 0 warnings, 1 unresolved" in report, report
+    assert "project 'recipes' is not on this machine" in report, report
 
 
 def test_14_inherited_records(tcw, mobile):
@@ -758,7 +767,9 @@ def test_20_add_at_inherited_path_refused(tcw, mobile):
                    "Share a recipe", "--status", "Supported"], mobile,
                   stdin="Send a recipe to a friend.")
     assert refused.code == 3, refused.out + refused.err
-    assert "set" in refused.err
+    assert "'recipes-mobile' already inherits" in refused.err, refused.err
+    assert "tcw capabilities set recipes/share-a-recipe" in refused.err, \
+        refused.err
 
 
 def test_21_drift(tcw, mobile):
@@ -860,7 +871,8 @@ def test_25_manifest(tcw, complex_setup):
     (shop / ".tcw/tcw-manifest.yaml").unlink()
     checked = tcw(["validate"], shop)
     report = checked.out + checked.err
-    assert "payments" in report and "unresolved" in report, report
+    assert "0 errors, 0 warnings, 1 unresolved" in report, report
+    assert "project 'payments' is not on this machine" in report, report
 
 
 def test_26_project_variable(tcw, complex_setup, tmp_path, monkeypatch):
@@ -961,6 +973,8 @@ def test_31_change_to_another_project_refused(tcw, complex_setup):
     web = complex_setup / "shop-web"
     refused = tcw(["capabilities", "rm", "checkout/pay"], web)
     assert refused.code == 3, refused.out + refused.err
+    assert ("shop.capabilities/checkout/pay belongs to project 'shop'"
+            in refused.err), refused.err
     assert (complex_setup / "shop/docs/capabilities/checkout/pay").is_dir()
 
 

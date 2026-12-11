@@ -4,7 +4,7 @@
   names what it shows, the file to open and a command to try, and an index in
   `examples/README.md`:
   - `unary/bookshelf`, one project on its own: taxonomy, capabilities and
-    `tcw.link` entries, work items at every stage, stage prompt bindings
+    `tcw://` links, work items at every stage, stage prompt bindings
     (including `file:` and `when: {tags: …}`), a `pre` and a `post` hook,
     procedures, tags, documentation entries, hook limits, a personal
     configuration template, and the built-in gates, forced moves, discarding,
