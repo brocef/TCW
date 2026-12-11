@@ -1,5 +1,15 @@
 # Plan — Write the documentation layout rules and folder map, test them, and move the files that break them
 
+> **Decided by the user, 2026-12-11: TCW-192 no longer blocks this item.**
+> Nothing here depends on what TCW-192 produces; the blocker only fixed the
+> order of two items that both edit `README.md` and `docs/guide/*.md`. The two
+> now run at the same time, and whichever merges into `main` second rebases
+> onto the other and resolves the text conflicts. Where this spec or its plan
+> says TCW-192 must be merged first, or that this item stops until it is,
+> that no longer applies; sample blocks in the README and guides may still be
+> the hand-written ones when this item runs, and this item leaves their
+> content alone.
+
 > **Answered by the user, 2026-12-11** (these replace the matching parts of
 > the steps below):
 >
