@@ -90,6 +90,7 @@ DOC_FILES = _doc_files()
 INVOCATION = re.compile(r"\btcw(?=[ \t])")
 BACKTICKS = re.compile(r"`+")
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
+PIPED = re.compile(r"\|\s*(?=tcw )")
 WORD = re.compile(r"[a-z][a-z0-9-]*$")
 FLAG = re.compile(r"--[a-z][a-z-]*")
 
@@ -120,7 +121,19 @@ def _invocations(text: str) -> list[str]:
     """
     found = [span for span in code_spans(text) if INVOCATION.search(span)]
     for block in FENCE.findall(text):
-        for line in block.splitlines()[1:-1]:
+        lines = [line.strip() for line in block.splitlines()[1:-1]]
+        # A block written as a terminal session, with each command after a
+        # `$ ` prompt, holds output too; only its `$ ` lines are commands. Its
+        # output can itself start `tcw `, such as an error naming the command.
+        prompted = any(line.startswith("$ ") for line in lines)
+        for line in lines:
+            if prompted:
+                if not line.startswith("$ "):
+                    continue
+                line = line[2:]
+                # Text given on standard input is piped in from `printf`.
+                if (piped := PIPED.search(line)) is not None:
+                    line = line[piped.end():]
             line = line.split("#", 1)[0].strip()      # drop trailing comments
             if line.startswith("tcw "):
                 found.append(line)
@@ -226,6 +239,17 @@ def _check(span: str, tree: dict[tuple, set[str]]) -> str | None:
         ("`pipx install tcw-cli` then `tcw work list`", ["tcw work list"]),
         ("the `tcw-cli` distribution", []),
         ("`tcw work list --status active`", ["tcw work list --status active"]),
+        # A terminal session: the command after `$ ` is read, its output is not.
+        ("```console\n$ tcw work list --all\nbookshelf.work/x\n```\n",
+         ["tcw work list --all"]),
+        ("```console\n$ tcw work tags rm bug\n"
+         "tcw work tags rm: tag 'bug' is inherited\n```\n",
+         ["tcw work tags rm bug"]),
+        ("```console\n$ printf 'A note.\\n' | tcw work comment x\n```\n",
+         ["tcw work comment x"]),
+        ("```console\n$ mv ../a ../b/\n```\n", []),
+        # A block with no `$ ` line keeps reading lines that start `tcw `.
+        ("```sh\ntcw work list\n```\n", ["tcw work list"]),
     ],
 )
 def test_only_real_invocations_are_parsed(text, spans):
