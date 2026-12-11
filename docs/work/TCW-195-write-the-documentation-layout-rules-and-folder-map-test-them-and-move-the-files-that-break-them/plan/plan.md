@@ -11,6 +11,9 @@
 >   both accepted, just before the move to `completed`, so that move's
 >   `tcw validate` checks the merged files. qa runs in the worktree. This
 >   replaces the "merge after review, before qa" order of Steps 13 and 14.
+> - This item adds `.claude/worktrees/` to `.gitignore` (in Step 9 or wherever
+>   the coverage test first lists untracked files), so the worktrees the
+>   implement stage asks for never show up as untracked files on a fresh clone.
 
 This plan carries out the spec (`spec/spec.md` in this folder). "Design N" and
 "criterion N" below refer to that spec's Design parts and acceptance criteria.
