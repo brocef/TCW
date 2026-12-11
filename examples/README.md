@@ -54,3 +54,45 @@ inside the TCW repository, so a hook that committed would write to TCW's own
 history. For a hook that commits each item after it moves, see "Example:
 keeping git in step with each stage change" in
 [`docs/guide/configuration.md`](../docs/guide/configuration.md).
+
+## Samples in the guides
+
+Some command samples in the TCW [`README.md`](../README.md) and in
+[`docs/guide/`](../docs/guide/) were run in these examples, and show exactly
+what `tcw` printed. Each is marked by an HTML comment on the line before it,
+which GitHub does not display: `<!-- tcw-example: <folder> -->`, where
+`<folder>` is the project folder under `examples/` that the sample ran in,
+such as `unary/bookshelf` or `complex/shop`. A sample with no such comment is
+not a recorded run: it shows how a command is written, a template of a
+message, or an invented illustration.
+
+A marked sample is a `console` block. A line starting `$ ` is a command, and
+every other line is what the commands before it printed, standard output and
+standard error together, in the order a terminal shows them. Each sample was
+run like this:
+
+- from a **fresh copy of its setup**: the files git lists under
+  `examples/<setup>/`, copied to another folder keeping their paths, as
+  `copy_setup` in `tests/test_examples.py` copies them. Each sample starts from
+  its own copy, so no sample depends on another;
+- starting in the named project folder, running each `$ ` line in order with
+  `sh`. A `cd` line changes the folder for the lines after it. Text a command
+  reads from standard input is given on the same line with `printf '...' |`;
+- with personal configuration turned off (`TCW_NO_PERSONAL_CONFIG=1`) and no
+  other `TCW_` variable set, and with the `tcw` of the TCW checkout the
+  samples belong to.
+
+Besides `tcw` commands, a sample may only move or copy a whole project folder
+in its copy (`mkdir`, `mv`, `cp -R`), to show a project that is not on this
+machine or one that two folders declare; no sample edits a file by hand.
+
+Nothing in the output is shortened, reordered or reworded, with one
+exception: where `tcw` printed an absolute folder, the folder that held the
+copy's `examples/` is written `<clone>`, so a path reads
+`<clone>/examples/complex/shop`. On your machine `<clone>` is the folder you
+cloned TCW into. A date or time that a command wrote when it ran, such as a
+new work item's folder name or a comment's time, shows the day the sample
+was captured, and will differ when you run it.
+
+Many samples change files. Run them in a copy of the setup, as
+[Before you run anything](#before-you-run-anything) says, not in your clone.
