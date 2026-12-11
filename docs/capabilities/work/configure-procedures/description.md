@@ -12,7 +12,7 @@ work:
             - blob: "Also update docs/guide/ when a CLI flag changes."
 ```
 
-A `generate:` script runs under the same `work.hooks.timeout` and `work.hooks.output-cap` as any other, and sees `TCW_HOOK_ROLE=procedure` and `TCW_HOOK_ID=<procedure id>` so one script can serve a stage and a procedure.
+A `generate:` script runs under the same `work.hooks.timeout` and `work.hooks.output-cap` as any other, and sees `TCW_HOOK_ROLE=procedure` and `TCW_HOOK_ID=<procedure id>` so one script can serve a stage and a procedure. `TCW_HOOK_AXIS` (and `axis` in the script's JSON payload) is `work` here, and `capabilities` or `taxonomy` when the same script serves `capabilities.procedures` or `taxonomy.procedures` (see [Give agents my project's own rules for writing a capability record](tcw://tcw.capabilities/capabilities/configure-writing-instructions)).
 
 `tcw validate` rejects an unknown procedure id (naming the known ones), a value that is not a list, an empty list, a bare string, a blank or duplicated reference, `command:` (naming `generate:` instead), a malformed `when:`, and a `file:` that does not exist or resolves outside my project. An empty list is refused because it reads like an opt-out and is not one; to make a procedure say nothing I write `[{blob: ""}]`. A mistake in the block never breaks reading the board — it is reported by `tcw validate` and ignored elsewhere.
 

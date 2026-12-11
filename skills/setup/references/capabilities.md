@@ -23,7 +23,9 @@ one-line "As a user, I …" body and a status: `Supported` for what already ship
 ## 3. Refine + write
 
 Present the draft; run the lightweight add / cut / rename / regroup loop with the
-user. Then write each agreed capability:
+user. Before writing, read the project's instructions for wording a capability
+with `tcw capabilities procedure create` and follow them, within the rules of
+the `capabilities-create` skill. Then write each agreed capability:
 `tcw capabilities add <namespace/path> "<Name>" --status <Status>` (pipe the body;
 the read is bounded, so a stalled producer is refused rather than stored half-written,
 and nothing piped simply means no body),

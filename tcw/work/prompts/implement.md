@@ -36,6 +36,10 @@ finished: never first, to fill in later.
    code**, as `capabilities.yaml` in the folder `tcw work path <slug>` prints
    declares, so review finds them true. Write that file first if no earlier
    stage did. Give every new capability its status, normally `Supported`.
+   Word each record as the project says: read its instructions with
+   `tcw capabilities procedure create` and `tcw taxonomy procedure create`
+   (where the TCW plugin is installed, the `capabilities-create` and
+   `taxonomy-create` skills read them for you).
 3. **Write the failing test first and watch it fail** before the code that
    makes it pass. A test that has never been red proves nothing. When a new
    test passes on its first run, break the behaviour it names and confirm it
@@ -45,7 +49,7 @@ finished: never first, to fill in later.
 5. **When the code disproves the plan, fix the plan and say so.** Working
    around it silently is how documents start lying.
 6. Check each capability change against the standing records for
-   contradictions.
+   contradictions, as `capabilities-create` says.
 7. **Once every step is done and the tests pass,**
    {{tcw:documentation}}evaluate every Documentation Sync entry in the project's agent guide
    (`AGENTS.md` or `CLAUDE.md`) once, against the whole finished change.{{/tcw:documentation}} Where the TCW plugin is

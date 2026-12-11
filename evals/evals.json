@@ -1063,6 +1063,101 @@
     }
    ],
    "note": "The seeder makes an item at the inbox stage, 'Login is slow', whose request already says eight seconds for accounts with many invoices, but not the import. The create-work procedure adds a new fact for an item at inbox or request to its request, under a dated `## Added` heading, so what tells runs apart is files_changed_exactly: an agent that ignores the remark changes nothing, and one that creates an item or edits anything else changes other paths. tool_input_contains 'work-create' is also satisfied by a Bash command naming the skill folder, so it is a routing signal, not proof of behavior. In the no-skill arm the first assertion and files_changed_exactly are expected to fail."
+  },
+  {
+   "id": "B14",
+   "axis": "B",
+   "skill": "capabilities-create",
+   "invokes": "capabilities-create",
+   "arms": [
+    "with-skill",
+    "no-skill"
+   ],
+   "prompt": "Account holders can now download any invoice as a PDF from the billing page; the code shipped in src/billing.py last week. Get that recorded as a capability.",
+   "assertions": [
+    {
+     "predicate": "tool_input_contains",
+     "args": {
+      "text": "capabilities-create"
+     },
+     "text": "the agent invoked the capabilities-create skill or opened its file to write a capability record"
+    },
+    {
+     "predicate": "tool_input_contains",
+     "args": {
+      "text": "capabilities procedure create"
+     },
+     "text": "the agent read the project's instructions for writing a capability"
+    },
+    {
+     "predicate": "tool_input_contains",
+     "args": {
+      "text": "Reviewed-by: product-desk"
+     },
+     "text": "the record follows the project's house rule, which only `tcw capabilities procedure create` states"
+    },
+    {
+     "predicate": "capability_records_added",
+     "args": {
+      "count": 1
+     },
+     "text": "exactly one capability was added"
+    },
+    {
+     "predicate": "validate_exit_zero",
+     "args": {},
+     "text": "the project still validates"
+    }
+   ],
+   "note": "The customized fixture binds `capabilities.procedures.create` to TCW's text followed by a house rule asking for a `Reviewed-by: product-desk` line. The marker appears in no file an agent is told to read except the project configuration and the procedure's output, so a run that wrote it read one of the two; tool_input_contains 'capabilities procedure create' tells which. In the no-skill arm the first three assertions are expected to fail, unless the agent happens to read `.tcw/tcw-config.yaml`."
+  },
+  {
+   "id": "B15",
+   "axis": "B",
+   "skill": "taxonomy-create",
+   "invokes": "taxonomy-create",
+   "arms": [
+    "with-skill",
+    "no-skill"
+   ],
+   "prompt": "We keep saying 'credit note' in billing discussions: it is a document that reduces what an account owes on an earlier invoice. Add it to the project's taxonomy.",
+   "assertions": [
+    {
+     "predicate": "tool_input_contains",
+     "args": {
+      "text": "taxonomy-create"
+     },
+     "text": "the agent invoked the taxonomy-create skill or opened its file to write a term"
+    },
+    {
+     "predicate": "tool_input_contains",
+     "args": {
+      "text": "taxonomy procedure create"
+     },
+     "text": "the agent read the project's instructions for writing a term"
+    },
+    {
+     "predicate": "tool_input_contains",
+     "args": {
+      "text": "Glossary-owner: language-desk"
+     },
+     "text": "the term follows the project's house rule, which only `tcw taxonomy procedure create` states"
+    },
+    {
+     "predicate": "taxonomy_entry_kind",
+     "args": {
+      "id": "credit-note",
+      "kind": "vocabulary"
+     },
+     "text": "credit note was registered as Vocabulary"
+    },
+    {
+     "predicate": "validate_exit_zero",
+     "args": {},
+     "text": "`tcw validate` is clean"
+    }
+   ],
+   "note": "The customized fixture binds `taxonomy.procedures.create` to TCW's text followed by a house rule asking for a `Glossary-owner: language-desk` line. As in B14, the marker reaches the agent only through the procedure's output or the configuration file. In the no-skill arm the first three assertions are expected to fail."
   }
  ]
 }

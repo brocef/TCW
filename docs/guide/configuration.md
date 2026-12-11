@@ -413,6 +413,14 @@ always pass.
 composed the same way; the ids are listed in
 [`work.md`](../../skills/configure/references/work.md#workprocedures).
 
+Your own rules for how a capability record or a taxonomy term is worded go in
+`capabilities.procedures.create` and `taxonomy.procedures.create`, printed by
+`tcw capabilities procedure create` and `tcw taxonomy procedure create` and read
+by the `capabilities-create` and `taxonomy-create` skills; see
+[`work.md`](../../skills/configure/references/work.md#capabilitiesprocedures).
+Like every procedure, they are each project's own and never reach a child
+project.
+
 ## How hooks run
 
 A **hook** is a `command` binding in a `pre` or `post` list.

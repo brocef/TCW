@@ -475,7 +475,7 @@ capabilities:
 
 The text is the project's own: a parent's list never reaches a child. An
 agent writing a record in another project reads that project's text, with
-`tcw -C <its folder> capabilities procedure create`. The rules that protect the
+`tcw -C <folder> capabilities procedure create`. The rules that protect the
 records stay in the skill whatever the text says.
 
 ### `taxonomy.procedures.*`
