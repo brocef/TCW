@@ -315,13 +315,13 @@ environment variables:
 | `TCW_ITEM_PATH`    | the item's folder                                                                          |
 | `TCW_PROJECT_ROOT` | the project's root folder                                                                  |
 | `TCW_CONFIG_DIR`   | the folder of the file that declared the hook, so a personal hook can reach its own script |
+| `TCW_FORCED`       | `1`, on a forced move only                                                                 |
+| `TCW_REASON`       | the `--reason` text, on a forced move only                                                 |
 
 `TCW_SLUG` keeps the name slug, a nickname for the full identifier. For a hook
 declared in `.tcw/tcw-config.yaml`, `.tcw/tcw-config.local.yaml` or an
 override variable, `TCW_CONFIG_DIR` is the project's folder; for one in the
 user-wide file, that file's folder.
-| `TCW_FORCED` | `1`, on a forced move only |
-| `TCW_REASON` | the `--reason` text, on a forced move only |
 
 A hook that runs longer than `work.hooks.timeout` is stopped and counts as
 failed.
