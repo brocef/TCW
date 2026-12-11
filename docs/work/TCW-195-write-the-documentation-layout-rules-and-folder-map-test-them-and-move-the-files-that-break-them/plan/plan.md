@@ -11,6 +11,12 @@
 >   both accepted, just before the move to `completed`, so that move's
 >   `tcw validate` checks the merged files. qa runs in the worktree. This
 >   replaces the "merge after review, before qa" order of Steps 13 and 14.
+> - Learned on TCW-196 (2026-12-11): `tcw work advance` reads the item's
+>   implement and review rounds from the primary checkout, so write them
+>   there (through `tcw work path <item> implement --next`), not on the
+>   worktree's branch; a round only on the branch makes a review verdict
+>   count as stale. Code and documentation changes still go on the branch.
+>   Rebase the branch onto `main` and merge with `--ff-only`.
 > - This item adds `.claude/worktrees/` to `.gitignore` (in Step 9 or wherever
 >   the coverage test first lists untracked files), so the worktrees the
 >   implement stage asks for never show up as untracked files on a fresh clone.
