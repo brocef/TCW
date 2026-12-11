@@ -113,8 +113,8 @@ is developed. Four facts make the layout work:
 - **Scripts run from the project's root**, so
   `command: sh .tcw/hooks/notify-team.sh` works as written.
 - **Nothing in TCW objects to extra files there.** `tcw validate` checks your
-  configuration and the stores, not the other files in `.tcw/`, and TCW never
-  lists what `.tcw/` holds.
+  configuration and the stores, and does not look at files you add to
+  `.tcw/`; TCW never lists what `.tcw/` holds.
 
 **It is a recommendation, not a rule.** Where to keep these files is the
 choice of the people who maintain the project; TCW encourages `.tcw/` and

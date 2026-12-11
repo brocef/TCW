@@ -268,12 +268,13 @@ When no item is named, a `when:` that lists `tags` never matches.
 
 ### Keeping the layer below: `inherit: true`
 
-A `prompt`, `pre` or `post` list, and a procedure's list, starts from what
-the layer below set: TCW's own text, for `.tcw/tcw-config.yaml`, and the team's
-list, for a personal file. A list that is written replaces it. The entry
+A `prompt`, `pre` or `post` list, and a procedure's list, starts from what the
+layer below set: TCW's own text, for `.tcw/tcw-config.yaml` (TCW has no `pre`
+or `post` entries of its own, so below those lists there is nothing), and the
+team's list, for a personal file. A list that is written replaces it. The entry
 `- inherit: true` keeps it, at that position. A list holds at most one such
-entry, the entry has no other key, and it is accepted only in those lists.
-The same entry written twice in one list is reported.
+entry, the entry has no other key, and it is accepted only in those lists. The
+same entry written twice in one list is reported.
 
 ## How hooks run
 
