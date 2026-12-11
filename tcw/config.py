@@ -52,6 +52,8 @@ PERSONAL_KEYS = (
     "work.stages.*.prompt",
     "work.stages.*.post",
     "work.procedures.*",
+    "capabilities.procedures.*",
+    "taxonomy.procedures.*",
     "work.jira.credentials.email-env",
     "work.jira.credentials.token-env",
 )
@@ -198,7 +200,10 @@ class Config:
     values: dict
     origins: dict
     work: Any  # tcw.work.config.WorkConfig
-    jira: Any = None  # the parsed `work.jira` in Jira mode
+    jira: Any = None
+    #: `{axis: {procedure id: bindings}}` for the taxonomy and capabilities
+    #: axes' procedures, where the configuration sets one (TCW-199).
+    axis_procedures: dict = field(default_factory=dict)  # the parsed `work.jira` in Jira mode
     problems: list = field(default_factory=list)
     skipped: list = field(default_factory=list)
     refused: list = field(default_factory=list)
@@ -322,12 +327,15 @@ def built_in_values() -> dict:
     """TCW's own defaults: the `built-in` layer. A stage whose table row has a
     prompt and every procedure get one built-in entry, `{builtin: true}`,
     which stands for TCW's packaged text. Empty lists are not written."""
+    from tcw.axis_procedures import AXIS_PROCEDURE_IDS
     from tcw.store.base import PROCEDURE_IDS
     from tcw.work.config import DEFAULT_BACKEND, HookLimits
     from tcw.work.model import STAGES
     from tcw.object_folders import DEFAULT_LAYOUT, LAYOUT_KEY
     limits = HookLimits()
-    return {LAYOUT_KEY: DEFAULT_LAYOUT, "work": {
+    axes = {axis: {"procedures": {name: [{"builtin": True}] for name in ids}}
+            for axis, ids in AXIS_PROCEDURE_IDS.items()}
+    return {LAYOUT_KEY: DEFAULT_LAYOUT, **axes, "work": {
         "backend": DEFAULT_BACKEND,
         "hooks": {"timeout": limits.timeout, "output-cap": limits.output_cap},
         "stages": {s.name: {"prompt": [{"builtin": True}]} for s in STAGES if s.prompt},
@@ -458,11 +466,14 @@ def _file_problems(path: Path, data: dict, root: Path | None, *,
 
 
 def _is_chain(key_path: KeyPath) -> bool:
-    """A stage's `prompt`, `pre` or `post` list, or a procedure's list."""
+    """A stage's `prompt`, `pre` or `post` list, or a procedure's list: a
+    work procedure's, or one of the taxonomy and capabilities axes' (TCW-199)."""
+    from tcw.axis_procedures import AXES
     p = key_path
     return ((len(p) == 4 and p[:2] == ("work", "stages")
              and p[3] in ("prompt", "pre", "post"))
-            or (len(p) == 3 and p[:2] == ("work", "procedures")))
+            or (len(p) == 3 and p[1] == "procedures"
+                and p[0] in ("work", *AXES)))
 
 
 def _takes_inherit(key_path: KeyPath) -> bool:
@@ -549,7 +560,9 @@ def _list_problems(mapping: dict, origin: Origin, root: Path) -> list[Problem]:
             if isinstance(entry, dict) and "inherit" in entry:
                 if not takes:
                     add(here, "'inherit' is allowed only in work.tags, a stage's "
-                              "prompt, pre or post list, or a procedure's list")
+                              "prompt, pre or post list, or a procedure's list "
+                              "(work.procedures, capabilities.procedures or "
+                              "taxonomy.procedures)")
                 elif entry["inherit"] is not True:
                     add(here, "'inherit' takes only the value true; to replace "
                               "the list below, leave the entry out")
@@ -886,6 +899,7 @@ def load_config(project_root: Path, *, personal: bool = True,
     `text`, when given, is read as the shared file's text in place of the
     file on disk (`parse_project_file_text`).
     """
+    from tcw.axis_procedures import parse_axis_procedures
     from tcw.work.config import parse_work_config
     root = Path(project_root).absolute()
     # The acting project's files are named relative to it; another project's
@@ -910,6 +924,7 @@ def load_config(project_root: Path, *, personal: bool = True,
     if raw is None:
         config.unreadable = True
         config.work, _ = parse_work_config(values.get("work"), origins)
+        config.axis_procedures, _ = parse_axis_procedures(values, origins)
         return config
     own_id = raw.get("id") if isinstance(raw.get("id"), str) else None
     work = raw.get("work")
@@ -994,6 +1009,8 @@ def load_config(project_root: Path, *, personal: bool = True,
     config.problems += _confinement(values, origins, shown)
     work, parsed = parse_work_config(values.get("work"), origins)
     config.work = work
+    config.axis_procedures, axis_problems = parse_axis_procedures(values, origins)
+    parsed = [*parsed, *axis_problems]
     if work.backend == "jira":
         from tcw.work.jira.config import parse_jira_config
         config.jira, jira_problems = parse_jira_config(work.jira)

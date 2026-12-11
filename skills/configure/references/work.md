@@ -449,3 +449,47 @@ An empty list makes the procedure print nothing. An unknown id is reported,
 and so is an id TCW has removed, with where its text went. Check the result
 with `tcw work procedure <id>`, or `tcw work procedure <id> --no-exec` to see
 which bindings would be used without running any.
+
+A `generate:` binding in a procedure's list sees `TCW_HOOK_ROLE=procedure`,
+`TCW_HOOK_ID=<id>` and `TCW_HOOK_AXIS=work`, and the same `axis` in its
+payload's `hook` object, so one script can serve the lists below as well.
+
+### `capabilities.procedures.*`
+
+Overridable: personal configuration may set it.
+
+The instructions for writing one capability record, printed by
+`tcw capabilities procedure create` and read by the `capabilities-create`
+skill. The only id is `create`. Its list takes the same bindings as a work
+procedure's, layered the same way, except `when:`, which is refused: the
+command takes no work item, so a condition could never match. A `generate:`
+script sees `TCW_HOOK_AXIS=capabilities`.
+
+```yaml
+capabilities:
+    procedures:
+        create:
+            - inherit: true
+            - file: .tcw/prompts/procedures/create-capability.md
+```
+
+The text is the project's own: a parent's list never reaches a child. An
+agent writing a record in another project reads that project's text, with
+`tcw -C <its folder> capabilities procedure create`. The rules that protect the
+records stay in the skill whatever the text says.
+
+### `taxonomy.procedures.*`
+
+Overridable: personal configuration may set it.
+
+The same for writing one taxonomy term: printed by
+`tcw taxonomy procedure create`, read by the `taxonomy-create` skill, with
+`create` as the only id, `when:` refused, and `TCW_HOOK_AXIS=taxonomy` for a
+`generate:` script.
+
+```yaml
+taxonomy:
+    procedures:
+        create:
+            - file: .tcw/prompts/procedures/create-term.md
+```

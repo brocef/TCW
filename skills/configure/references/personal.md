@@ -231,6 +231,8 @@ unless it is added to the allowed list.
 | `work.tags`                       | Shared         | [`work.md`](work.md#worktags)                     |
 | `work.documentation`              | Shared         | [`docs-sync.md`](docs-sync.md#workdocumentation)  |
 | `work.procedures.*`               | Overridable    | [`work.md`](work.md#workprocedures)               |
+| `capabilities.procedures.*`       | Overridable    | [`work.md`](work.md#capabilitiesprocedures)       |
+| `taxonomy.procedures.*`           | Overridable    | [`work.md`](work.md#taxonomyprocedures)           |
 | `work.stages.*.enabled`           | Shared         | [`work.md`](work.md#workstagesenabled)            |
 | `work.stages.*.status`            | Shared         | [`work.md`](work.md#workstagesstatus)             |
 | `work.stages.*.prompt`            | Overridable    | [`work.md`](work.md#workstagesprompt)             |

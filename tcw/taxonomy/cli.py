@@ -253,3 +253,6 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                      help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                           'scope is not own')
     pse.set_defaults(func=_search)
+
+    from tcw.axis_procedures import add_procedure_command
+    add_procedure_command(g, "taxonomy")

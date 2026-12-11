@@ -39,6 +39,7 @@ KEY_PATHS = (
     "id", "user.name", "record-layout",
     "taxonomy.path", "taxonomy.repository",
     "capabilities.path", "capabilities.repository",
+    "capabilities.procedures.*", "taxonomy.procedures.*",
     "work.path", "work.repository", "work.backend", "work.tags",
     "work.documentation", "work.procedures.*",
     *(f"work.stages.*.{key}" for key in ("enabled", "status", "prompt", "pre", "post")),
@@ -54,7 +55,7 @@ LABELS = ("Shared", "Overridable", "Personal only")
 
 
 def test_the_key_path_list_has_no_repeats():
-    assert len(KEY_PATHS) == len(set(KEY_PATHS)) == 34
+    assert len(KEY_PATHS) == len(set(KEY_PATHS)) == 36
 
 
 # ── criterion 6: the router and its references ───────────────────────────────
