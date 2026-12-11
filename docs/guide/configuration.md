@@ -292,10 +292,18 @@ A parent that passes `config` may not be on this machine, for example in a
 fresh clone of a child. A command stops only when it reads a setting that
 missing parent could have given and that no later project decides; it exits
 with code 7, before it writes anything or contacts Jira, and names the key and
-the parent:
+the parent. Here `recipes-mobile`, the child in
+[the simple-inheritance example](../../examples/simple-inheritance/README.md),
+lists its tags after its parent `recipes` is moved away in a copy of the
+example ([how the samples were run](../../examples/README.md#samples-in-the-guides));
+`<clone>` stands for the folder TCW was cloned into:
 
-```text
-tcw work tags list: 'app' inherits its configuration (work.tags) from project 'lib', which is not on this machine: <folder>/.tcw/tcw-manifest.yaml places it at <parent folder>/lib, from https://example.com/lib.git; fetch it with 'tcw project provision lib'
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+```console
+$ mkdir ../elsewhere
+$ mv ../recipes ../elsewhere/
+$ tcw work tags list
+tcw work tags list: 'recipes-mobile' inherits its configuration (work.tags) from project 'recipes', which is not on this machine: no manifest lists it, and no folder next to <clone>/examples/simple-inheritance/recipes-mobile or enclosing it declares it; add it to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml
 ```
 
 There are two remedies:
@@ -488,11 +496,31 @@ own, so a change that touches only one of them updates only that entry's
 material.
 
 `tcw work docs` prints them; `--json` adds `source`, which is `config` when you
-have declared entries and `agent-guide` when you have not:
+have declared entries and `agent-guide` when you have not. In `bookshelf`, of
+[the unary example](../../examples/unary/README.md):
 
-```sh
-tcw work docs                          # path, trigger, and what to write
-tcw work docs --json                   # {"schema", "source", "entries"}
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ tcw work docs
+README.md          [Public-API]       What the library system does for members and librarians. Update when what a member or librarian can do changes.
+docs/changelog.md  [Any-Code-Change]  One line per change, newest first, under the date it shipped.
+$ tcw work docs --json
+{
+  "schema": 2,
+  "source": "config",
+  "entries": [
+    {
+      "path": "README.md",
+      "trigger": "Public-API",
+      "description": "What the library system does for members and librarians. Update when what a member or librarian can do changes."
+    },
+    {
+      "path": "docs/changelog.md",
+      "trigger": "Any-Code-Change",
+      "description": "One line per change, newest first, under the date it shipped."
+    }
+  ]
+}
 ```
 
 `tcw work stage prompt plan` and `tcw work stage prompt implement` include the
