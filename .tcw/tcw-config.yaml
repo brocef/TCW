@@ -58,6 +58,13 @@ work:
       `##` Added/Changed/Fixed/Removed/Internal headings. One file per work item,
       named by the item's folder name, never its full slug; never edit another
       item's file.
+  - path: examples/<setup>/README.md
+    trigger: Public-API
+    description: The README of each example setup under examples/, and the index
+      in examples/README.md. Each names the feature rows its setup shows, the file
+      to open and a command to try. Update an example's README when a command or
+      behavior it lists changes; tests/test_examples.py keeps the examples themselves
+      working.
   - path: skills/<component>/SKILL.md
     trigger: Skill-Driven-Component
     description: The driving skills (`work`, `capabilities`, …) that teach
