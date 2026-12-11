@@ -115,7 +115,7 @@ every arrival it names.
 - **Moving and renaming keep nested items together.**
   `tcw work move <slug> --into <id-path>` puts an item's folder inside
   another (`--top` brings it back out), and `tcw work rename <slug> <new-name>`
-  changes the words after the date; the items nested in the folder go with
+  changes the words after the date or ticket key; the items nested in the folder go with
   it. A move changes only the folder: the `parent` field still decides whose
   part it is, so set it with `tcw work edit <slug> --parent <epic>` when that
   changes too. Both print one `<old> -> <new>` line per changed identifier

@@ -17,7 +17,7 @@ details through `--json`; everything said to a person goes to standard error.
 | abandon an item                          | `tcw work discard <slug> --reason "<why>"`                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | add a comment                            | `tcw work comment <slug>`, with the text on stdin                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | change properties                        | `tcw work edit <slug> [--title <t>] [--priority <p>] [--effort <e>] [--complexity <c>] [--tag <t>] [--untag <t>] [--assignee <name> \| --assign-me] [--parent <slug>] [--blocked-by <slug>] [--unblocked-by <slug>]`; an empty value clears a single-valued property. A parent or blocker may be another project's item, named by its full identifier                                                                                                                |
-| rename the folder                        | `tcw work rename <slug> <new-name>`, the words after the date; the items nested in it move with it. Prints one `<old> -> <new>` line per changed identifier                                                                                                                                                                                                                                                                                                          |
+| rename the folder                        | `tcw work rename <slug> <new-name>`, the words after the date or ticket key; the items nested in it move with it. Prints one `<old> -> <new>` line per changed identifier                                                                                                                                                                                                                                                                                            |
 | move the folder                          | `tcw work move <slug> --into <id-path>` · `tcw work move <slug> --top`; the items nested in it move with it, and the `parent` field is not changed. Prints one `<old> -> <new>` line per changed identifier                                                                                                                                                                                                                                                          |
 | a stage's instructions                   | `tcw work stage prompt <stage> [<slug>] [--no-exec]`; runs no checks                                                                                                                                                                                                                                                                                                                                                                                                 |
 | a procedure                              | `tcw work procedure <id> [<slug>] [--no-exec]`, one of `documentation-sync`, `create-work`, `audit-backlog`, `search`, `triage-issues`, `unattended-work`, `pause-work`. Outside a TCW project, TCW's own text                                                                                                                                                                                                                                                       |
@@ -51,7 +51,8 @@ reason because a person will read it.
 
 An item's **full identifier** is `<project>.work/<id-path>`: the ID of the
 project that owns it, its work store, and its id-path, the path of its folder
-in that store. The folder is `<date>-<words>`, and a part nested in its
+in that store. The folder is its date (filesystem) or its ticket key
+(Jira), then the words of its title, and a part nested in its
 epic's folder has the id-path `<epic folder>/<part folder>`. TCW's help calls
 the name `slug`, a nickname for the full identifier. Wherever a command takes
 an item, it accepts:
@@ -118,8 +119,8 @@ comment instead, first line `Added <YYYY-MM-DD>`.
 
 ## Renaming and moving an item
 
-`tcw work rename <slug> <new-name>` changes the words after the date, keeping
-the date. `tcw work move <slug> --into <id-path>` puts the item's folder inside
+`tcw work rename <slug> <new-name>` changes the words after the date or ticket
+key, keeping it. `tcw work move <slug> --into <id-path>` puts the item's folder inside
 another item's folder, or an organising folder it makes when missing (never
 one named like a tracker key, such as `TCW-1`: that is refused with exit 2;
 or a folder typed in other letter case than one that exists: that is refused
