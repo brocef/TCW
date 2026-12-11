@@ -1,7 +1,7 @@
 # TCW 3.0 migration log
 
 The record of TCW's own migration from 2.8 to 3.0.0, made by following
-[the migration guide](../../migration-guide-2.8-to-3.0.0.md) (TCW-76, Tasks B4 to
+[the migration guide](../../upgrading/migration-guide-2.8-to-3.0.0.md) (TCW-76, Tasks B4 to
 B16). It is kept outside the work path, as the guide's rule 7 says. What
 TCW-76 did before the freeze (the filesystem rehearsal, the guide's review,
 the Jira checklist for the owner) is in TCW-76's own `outcome.md`, which

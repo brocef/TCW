@@ -23,7 +23,7 @@ What changes, in short:
 - **TCW never changes git state.** It does not commit, push, branch, make
   worktrees or delete finished items. A project that wants commits adds a
   hook (an example is in
-  [Configuration](guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)).
+  [Configuration](../guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)).
 - **The configuration is reshaped**: `work.lifecycle` and `work.tracker` give
   way to `work.stages`, `work.hooks`, `work.backend` and `work.jira`, and
   several keys are removed.
@@ -189,7 +189,7 @@ make you look for it. 3.0 drops all of it:
   `work.auto-commit-transitions` was on unless a project turned it off. A
   project that never set the key still got a commit per move. 3.0 never
   commits, so such a project silently stops committing unless it adopts the
-  [git example](guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds).
+  [git example](../guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds).
   The plan asks.
 - **Publishing.** `work.publish-transitions` was on by default too: 2.x pushed
   the board after a move. 3.0 never pushes; the git example has an optional
@@ -1269,8 +1269,8 @@ no such list; each entry becomes a check or an instruction:
 ### Configuration
 
 Every key 2.x accepted. The 3.0 keys are described in full in the `configure`
-skill's [`work.md`](../skills/configure/references/work.md) and
-[`jira.md`](../skills/configure/references/jira.md).
+skill's [`work.md`](../../skills/configure/references/work.md) and
+[`jira.md`](../../skills/configure/references/jira.md).
 
 | 2.x key | 3.0 |
 | --- | --- |
@@ -1302,7 +1302,7 @@ skill's [`work.md`](../skills/configure/references/work.md) and
 | `work.tracker.timeout-seconds` | `work.jira.timeout`, in seconds (default 15, as before) |
 | `work.tracker.create.issue-types`, `work.tracker.create.components`, `work.tracker.create.on-new`, `work.tracker.comments`, `work.tracker.link` | removed. A child's type follows its parent's level in Jira's hierarchy, and a bug is a tag. TCW sets no components, so a project that relied on them sets them in Jira (the plan lists them). Creating an item always creates its ticket. A move's reason always travels with its transition as a comment. The `TCW Item` field names the item on every ticket, in place of a link |
 | `work.retain` | removed: 3.0 never deletes an item. A project that prunes finished items does it itself |
-| `work.auto-commit-transitions`, `work.publish-transitions` | removed, whether set or left at their default (see [2.x behavior that had no key](#2x-behavior-that-had-no-key)); a project that wants commits adopts the [git example](guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds) |
+| `work.auto-commit-transitions`, `work.publish-transitions` | removed, whether set or left at their default (see [2.x behavior that had no key](#2x-behavior-that-had-no-key)); a project that wants commits adopts the [git example](../guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds) |
 | `work.trunk-branch` | removed: TCW writes files only in the checkout it runs in |
 | `work.tags`, `work.documentation`, `work.path`, `work.repository` | kept. Read each `documentation` entry for 2.x wording |
 | `work.procedures.<id>` | kept for the procedures 3.0 keeps: `documentation-sync`, `create-work`, `audit-backlog`, `search`, `triage-issues` and `unattended-work` (all but the first rewritten), plus the new `pause-work`. A binding for a deleted procedure is removed and its text reviewed: see [Removed procedures](#removed-procedures) |

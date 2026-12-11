@@ -81,7 +81,7 @@ def test_a_reference_found_in_another_project_is_fine(tmp_path):
     assert findings(p) == ([], None)
 
 
-GUIDE = "see docs/migration-guide-2.8-to-3.0.0.md for the work store layout"
+GUIDE = "see docs/upgrading/migration-guide-2.8-to-3.0.0.md for the work store layout"
 
 
 def test_an_inbox_folder_is_a_reserved_name(tmp_path):
@@ -100,7 +100,8 @@ def test_a_2x_item_under_a_stage_folder_names_the_guide(tmp_path, capsys, monkey
     (p / "docs" / "work" / "inbox" / "x").mkdir(parents=True)
     code, text = run_validate(capsys, monkeypatch, p)
     assert code == 1
-    assert "docs/migration-guide-2.8-to-3.0.0.md" in text, text
+    assert "docs/upgrading/migration-guide-2.8-to-3.0.0.md" in text, text
+    assert "docs/migration-guide-2.8-to-3.0.0.md" not in text, text
 
 
 def test_a_bad_capabilities_file_on_an_unfinished_item_fails(tmp_path):

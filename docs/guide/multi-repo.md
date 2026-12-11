@@ -662,5 +662,5 @@ links are `parents:` and `children:` by ID, locations are in manifests, a
 library its readers name as a parent replaces an upstream entry, inheritance
 follows the parent links, and an item for another project is made in that
 project, by running the command with `tcw -C <folder>`. `tcw migrate`
-converts a 3.x project's files; the [migration guide](../migration-guide-3.X-to-4.0.0.md) maps every
+converts a 3.x project's files; the [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) maps every
 3.x name to its 4.0 replacement.

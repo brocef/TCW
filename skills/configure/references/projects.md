@@ -211,7 +211,7 @@ and capabilities sections listed the projects it inherited from under
 by ID under `parents:` (a library read by other projects becomes their
 parent), list the children under `children:`, and say where each project is
 in a manifest. `tcw migrate` makes these changes to a 3.x project's files;
-the migration guide, `docs/migration-guide-3.X-to-4.0.0.md` in the TCW
+the migration guide, `docs/upgrading/migration-guide-3.X-to-4.0.0.md` in the TCW
 repository, maps every 3.x name to its replacement.
 
 ## After editing any of this

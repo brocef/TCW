@@ -153,7 +153,8 @@ def test_a_retired_capability_field_is_an_error(project, run):
     code, out, _ = run(project)
     [line] = about(out, "Planning doc")
     assert line.startswith("error: docs/capabilities/ns/thing/tcw-capability.yaml: ")
-    assert "docs/migration-guide-2.8-to-3.0.0.md" in line and code == 1
+    assert "docs/upgrading/migration-guide-2.8-to-3.0.0.md" in line and code == 1
+    assert "docs/migration-guide-2.8-to-3.0.0.md" not in line
 
 
 def test_an_unparsable_item_does_not_stop_the_other_checks(project, run):

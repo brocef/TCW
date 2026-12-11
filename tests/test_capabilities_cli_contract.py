@@ -129,7 +129,9 @@ def test_a_record_carrying_a_retired_field_is_a_check_error(thing):
     meta = thing / "docs" / "capabilities" / "ns" / "do-a-thing" / CAPABILITY_STATE
     write_state(meta, meta.read_text() + "Planning doc: docs/plan/x.md\nTracker: X-1\n")
     findings = FsCapabilitiesStore.open(thing).check()
-    retired = [f for f in findings if "migration-guide-2.8-to-3.0.0.md" in f.message]
+    retired = [f for f in findings
+               if "docs/upgrading/migration-guide-2.8-to-3.0.0.md" in f.message]
+    assert not [f for f in findings if "docs/migration-guide-2.8-to-3.0.0.md" in f.message], findings
     assert {f.severity for f in retired} == {"error"} and len(retired) == 2, findings
 
 

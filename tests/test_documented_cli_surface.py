@@ -42,8 +42,10 @@ ARCHIVAL = (
     "docs/changelogs/",     # historical entries, correct as of their version
     "docs/release-notes/",  # same
     # A migration guide's "before" column names the command being migrated away
-    # from, so it documents a surface that by definition no longer exists. Not a
-    # trailing-slash tree: these are files directly under `docs/`.
+    # from, so it documents a surface that by definition no longer exists.
+    "docs/upgrading/",
+    # The pointer files left at the guides' old paths, directly under `docs/`
+    # (TCW-195). Not a trailing-slash tree.
     "docs/migration-guide-",
 )
 

@@ -15,7 +15,7 @@ from tests.work.removed_2x import REMOVED_2X_COMMANDS
 from tests.work.projects import make_project
 
 TODAY = date.today().isoformat()
-GUIDE = "docs/migration-guide-2.8-to-3.0.0.md"
+GUIDE = "docs/upgrading/migration-guide-2.8-to-3.0.0.md"
 
 
 @dataclass
@@ -64,6 +64,7 @@ def test_a_removed_key_refuses_every_command(tcw, tmp_path):
     r = tcw(["list"], root)
     assert r.code == 1
     assert "work.tracker" in r.err and GUIDE in r.err
+    assert "docs/migration-guide-2.8-to-3.0.0.md" not in r.err
 
 
 # -- AC 21: which bindings compose --------------------------------------------------------

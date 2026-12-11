@@ -6,7 +6,7 @@ A binding declares one **kind** explicitly — a bare string is rejected rather 
 
 TCW recommends, and never requires, that I keep the files my bindings name in `.tcw/prompts/` and the scripts they run, `generate:` scripts included, in `.tcw/hooks/`; TCW itself never creates or reads anything under those two folders except what my configuration names.
 
-A stage I write no `prompt:` for gets TCW's own text. A list without `inherit: true` replaces it, and an empty list says nothing at all. `builtin:` written in a file is an error naming `docs/migration-guide-2.8-to-3.0.0.md`; a person's own files can add to a stage's `prompt` and `post` lists the same way (see [Override the team configuration for myself](tcw://tcw.capabilities/cli/override-the-team-configuration-for-myself)).
+A stage I write no `prompt:` for gets TCW's own text. A list without `inherit: true` replaces it, and an empty list says nothing at all. `builtin:` written in a file is an error naming `docs/upgrading/migration-guide-2.8-to-3.0.0.md`; a person's own files can add to a stage's `prompt` and `post` lists the same way (see [Override the team configuration for myself](tcw://tcw.capabilities/cli/override-the-team-configuration-for-myself)).
 
 Any binding may carry `when: {tags, not-tags}`, so a bug gets different instructions than a feature; the TCW 3.x spelling with an underscore is refused with a message saying to write `not-tags` (`tcw migrate` converts it), and `tcw work lifecycle --json` prints `not-tags`. Anything harder belongs in a `generate:` script, which is real code and can decide anything. Work items have no type, so `when: {type}` is refused. An artifact template is a `file:` binding with a `when:` in the stage's `prompt` list.
 

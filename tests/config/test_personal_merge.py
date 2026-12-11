@@ -116,7 +116,8 @@ def test_builtin_in_any_file_is_one_problem_naming_the_guide(personal, layer):
     lines = problem_lines(load_config(personal.root))
     assert len(lines) == 1, lines
     assert "inherit: true" in lines[0]
-    assert "docs/migration-guide-2.8-to-3.0.0.md" in lines[0]
+    assert "docs/upgrading/migration-guide-2.8-to-3.0.0.md" in lines[0]
+    assert "docs/migration-guide-2.8-to-3.0.0.md" not in lines[0]
     assert "work.stages.spec.prompt[0]" in lines[0]
 
 

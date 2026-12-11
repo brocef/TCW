@@ -81,9 +81,9 @@ Moving a project over is the user's decision, not a step to take for them:
 once it is done, TCW 3.x cannot read the project, so everyone who works on it
 upgrades at the same time, and its files are saved first (in version control,
 or as a copy) so the change can be undone. Before running anything, read the
-migration guide with the user: `docs/migration-guide-3.X-to-4.0.0.md` in the
+migration guide with the user: `docs/upgrading/migration-guide-3.X-to-4.0.0.md` in the
 TCW repository, at
-https://github.com/brocef/TCW/blob/main/docs/migration-guide-3.X-to-4.0.0.md.
+https://github.com/brocef/TCW/blob/main/docs/upgrading/migration-guide-3.X-to-4.0.0.md.
 It says what to check first, how to read what `tcw migrate --dry-run` prints,
 the order for related projects (parents before children), and what replaces
 each 3.x command, setting and file.

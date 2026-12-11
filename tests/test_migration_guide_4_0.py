@@ -7,7 +7,7 @@ read at qa checks that (spec Design 9.7).
 
 A **mapping table** is a table whose header's first cell begins with `3.x`:
 its first column holds a 3.x form, its second what replaces it. The guide's
-path starts `docs/migration-guide-`, which `test_documented_cli_surface`
+path starts `docs/upgrading/`, which `test_documented_cli_surface`
 treats as archival and skips, so its commands are checked here instead:
 every one outside a mapping table's first column and the epic-parts table's
 3.x column must resolve in the surface 4.0 shows in `--help`.
@@ -23,7 +23,7 @@ from tests.test_documented_cli_surface import REPO, _check, _invocations, _walk
 from tests.test_migration_guide import cells, section, sections, tables
 from tests.test_shipped_text import command_problem
 
-GUIDE_REL = "docs/migration-guide-3.X-to-4.0.0.md"
+GUIDE_REL = "docs/upgrading/migration-guide-3.X-to-4.0.0.md"
 GUIDE = (REPO / GUIDE_REL).read_text(encoding="utf-8")
 
 SECTIONS = [

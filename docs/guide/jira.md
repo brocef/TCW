@@ -395,7 +395,7 @@ tcw work edit: app.work/2026-10-01-checkout belongs to project 'app'; run the co
 In 3.x, a project's entry for another project could carry a `jira` block,
 used to create tickets in that project from here; in 4.0 there is no such
 block, and `tcw migrate` drops it from the configuration and reports it (the
-[migration guide](../migration-guide-3.X-to-4.0.0.md) has the details). The
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) has the details). The
 item is made in that project, with `tcw -C`.
 
 `-C` works only for a project on this machine. Reading another project's
@@ -434,7 +434,7 @@ one warning that names their keys and `tcw migrate`, and `tcw validate
 contacts Jira, and the run that finishes; and after a run that stopped part
 way through the tickets, which says `run 'tcw migrate' again to finish`.
 Running `tcw migrate` again edits the tickets still left. The
-[migration guide](../migration-guide-3.X-to-4.0.0.md) walks through the whole
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) walks through the whole
 move.
 
 ## What needs the network

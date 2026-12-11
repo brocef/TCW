@@ -21,7 +21,7 @@ import pytest
 from tests.test_docs_describe_3_0 import link_problems
 
 REPO = Path(__file__).resolve().parent.parent
-GUIDE_REL = "docs/migration-guide-2.8-to-3.0.0.md"
+GUIDE_REL = "docs/upgrading/migration-guide-2.8-to-3.0.0.md"
 GUIDE = (REPO / GUIDE_REL).read_text(encoding="utf-8")
 
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)

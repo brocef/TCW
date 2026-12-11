@@ -167,9 +167,9 @@ every arrival it names.
   3.x, which every command refuses until `tcw migrate` moves it over. Moving
   a project over rewrites its files, so it is the user's decision: pass the
   message on, offer `tcw migrate --dry-run` to show what would change, and
-  name the migration guide, `docs/migration-guide-3.X-to-4.0.0.md` in the TCW
+  name the migration guide, `docs/upgrading/migration-guide-3.X-to-4.0.0.md` in the TCW
   repository
-  (https://github.com/brocef/TCW/blob/main/docs/migration-guide-3.X-to-4.0.0.md).
+  (https://github.com/brocef/TCW/blob/main/docs/upgrading/migration-guide-3.X-to-4.0.0.md).
 
 On exits 1, 5 and 7, do not retry: the same command fails the same way until
 something on this machine changes.

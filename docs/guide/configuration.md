@@ -54,7 +54,7 @@ which converts the project in place:
 tcw work list: <folder> is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/ folder); run 'tcw migrate' in it to move it to TCW 4
 ```
 
-The [migration guide](../migration-guide-3.X-to-4.0.0.md) explains what
+The [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) explains what
 `tcw migrate` changes and how to run it.
 
 ### Your own files in `.tcw/`
@@ -210,7 +210,7 @@ personal files and every such variable; the name rule, how values are read,
 and the examples are in
 [`personal.md`](../../skills/configure/references/personal.md), and what a
 3.x project's credential variable names need is in the
-[migration guide](../migration-guide-3.X-to-4.0.0.md).
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md).
 
 ## What a project takes from its parents
 

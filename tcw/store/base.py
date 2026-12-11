@@ -1286,7 +1286,7 @@ RETIRED_PROJECTS_KEY = "connected-projects"
 # The keys that once named other projects, which TCW 4.0 refuses (TCW-108
 # Design 3.5): parent links are `parents:` and `children:`.
 REMOVED_LINK_KEYS = ("projects", RETIRED_PROJECTS_KEY)
-MIGRATION_GUIDE = "docs/migration-guide-2.8-to-3.0.0.md"  # removed keys and fields
+MIGRATION_GUIDE = "docs/upgrading/migration-guide-2.8-to-3.0.0.md"  # removed keys and fields
 
 
 def retired_key_problem(config: object,

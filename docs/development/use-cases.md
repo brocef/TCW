@@ -707,9 +707,9 @@ partway.
 
 ### S-9 Upgrades: an old tcw, a new tcw, mixed versions
 
-**Seen.** The 2.x to 3.0 migration ([`migration-guide-2.8-to-3.0.0.md`](../migration-guide-2.8-to-3.0.0.md));
+**Seen.** The 2.x to 3.0 migration ([`migration-guide-2.8-to-3.0.0.md`](../upgrading/migration-guide-2.8-to-3.0.0.md));
 the 3.x to 4.0 migration, made with `tcw migrate`
-([`migration-guide-3.X-to-4.0.0.md`](../migration-guide-3.X-to-4.0.0.md)); a
+([`migration-guide-3.X-to-4.0.0.md`](../upgrading/migration-guide-3.X-to-4.0.0.md)); a
 plugin updated while the CLI on the PATH stayed old.
 
 **Requirements**

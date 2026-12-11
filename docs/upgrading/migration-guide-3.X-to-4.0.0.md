@@ -84,7 +84,7 @@ is a 3.x file, and TCW 4.0 reads only 4.0 files.
     ```
 
     or, where it is not installed yet, `pipx install tcw-cli`. The plugin is
-    updated the way it was installed (the [README's Installation](../README.md#installation)
+    updated the way it was installed (the [README's Installation](../../README.md#installation)
     section has the commands for Claude Code, Codex and Pi); in Claude Code the
     plugin then installs the matching `tcw` at the start of the next session.
     `tcw --version` prints `tcw 4.0.0` once it is in place.
@@ -302,7 +302,7 @@ Some of the reports need a word more:
 - **D8** says that, once converted, no order of the family's projects keeps
   every project's own order of parents. The **load order** is the order a
   project's parents are read in, a later one winning over an earlier one (the
-  [Related projects guide](guide/multi-repo.md#the-load-order) explains it);
+  [Related projects guide](../guide/multi-repo.md#the-load-order) explains it);
   the order of each `parents:` list sets it. TCW 4.0 then uses another order
   and `tcw validate` warns, in this project and every project below it.
   When a converted `parents:` list would warn, `tcw migrate` tries moving
@@ -367,7 +367,7 @@ not yet `completed` or `discarded`, except an item whose ticket is at a
 status no stage uses. An entry naming a term or capability
 that is not made yet is not reported then; it is reported when the item
 moves past implementation. See
-[Linking and validation](guide/linking-and-validation.md).
+[Linking and validation](../guide/linking-and-validation.md).
 
 `tcw migrate` does not check git and commits nothing. It runs whether or not
 the working tree has changes, and leaves committing to you.
@@ -535,7 +535,7 @@ Projects are **related** when one names another as its parent; a **family** is
 a project with every project related to it. A 3.x family was connected under
 the `projects:` key; `tcw migrate` converts that into 4.0's parent links
 (`parents:` and `children:`) and manifests, which say where each related
-project is on this machine. The [Related projects guide](guide/multi-repo.md)
+project is on this machine. The [Related projects guide](../guide/multi-repo.md)
 explains them.
 
 1. **Each project is migrated by running `tcw migrate` in it**, from its own
@@ -645,7 +645,7 @@ commands works in 4.0.
 | `tcw projects list`                 | `tcw project list`                                                                                                               |
 | `tcw config show`                   | `tcw project config`; `--origin` says where each value comes from                                                                |
 | `tcw provision`                     | `tcw project provision`                                                                                                          |
-| `tcw taxonomy extends add <id>`     | a parent link to `<id>` whose `inherit` includes `taxonomy`, in `.tcw/tcw-config.yaml` ([Related projects](guide/multi-repo.md)) |
+| `tcw taxonomy extends add <id>`     | a parent link to `<id>` whose `inherit` includes `taxonomy`, in `.tcw/tcw-config.yaml` ([Related projects](../guide/multi-repo.md)) |
 | `tcw taxonomy extends rm <id>`      | `taxonomy` left out of that parent link's `inherit`, or the link removed                                                         |
 | `tcw capabilities extends add <id>` | a parent link to `<id>` whose `inherit` includes `capabilities`                                                                  |
 | `tcw capabilities extends rm <id>`  | `capabilities` left out of that parent link's `inherit`, or the link removed                                                     |
@@ -716,7 +716,7 @@ A **full identifier** names one object in any project:
 `core.taxonomy/invoice`. "Slug" is a nickname for it. Every command prints full
 identifiers, and accepts one, its `tcw://` address, a ticket key, or an
 id-path in the active project. The
-[Linking and validation guide](guide/linking-and-validation.md) has the
+[Linking and validation guide](../guide/linking-and-validation.md) has the
 grammar.
 
 ### Output a script reads
@@ -757,16 +757,16 @@ grammar.
 
 | Command or option                                  | What it does                                         | Where it is explained                                           |
 | -------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------- |
-| `tcw project path <id>`                            | prints a related project's folder on this machine    | [Related projects](guide/multi-repo.md)                         |
-| `tcw project info`                                 | shows the project's parents, children and load order | [Related projects](guide/multi-repo.md)                         |
-| `tcw -C <folder>`                                  | runs any command as if started in that folder        | [The command line](guide/cli.md)                                |
-| `--scope own\|up\|down\|all`                       | how much of the family a listing or `show` covers    | [The command line](guide/cli.md)                                |
-| `--project <id>`                                   | keeps one project's results                          | [The command line](guide/cli.md)                                |
-| `tcw work move`                                    | moves an item to another place in its store          | [The Work component](guide/work.md)                             |
-| `tcw taxonomy rename`, `tcw taxonomy move`         | renames or moves a taxonomy entry                    | [Taxonomy and Capabilities](guide/taxonomy-and-capabilities.md) |
-| `tcw capabilities rename`, `tcw capabilities move` | renames or moves a capability                        | [Taxonomy and Capabilities](guide/taxonomy-and-capabilities.md) |
-| `--parent` on `work new` and the two `add`s        | puts the new folder inside its parent's folder       | [The command line](guide/cli.md)                                |
-| `--flat` on `work new` and the two `add`s          | keeps the new folder out of its parent's folder      | [The command line](guide/cli.md)                                |
+| `tcw project path <id>`                            | prints a related project's folder on this machine    | [Related projects](../guide/multi-repo.md)                         |
+| `tcw project info`                                 | shows the project's parents, children and load order | [Related projects](../guide/multi-repo.md)                         |
+| `tcw -C <folder>`                                  | runs any command as if started in that folder        | [The command line](../guide/cli.md)                                |
+| `--scope own\|up\|down\|all`                       | how much of the family a listing or `show` covers    | [The command line](../guide/cli.md)                                |
+| `--project <id>`                                   | keeps one project's results                          | [The command line](../guide/cli.md)                                |
+| `tcw work move`                                    | moves an item to another place in its store          | [The Work component](../guide/work.md)                             |
+| `tcw taxonomy rename`, `tcw taxonomy move`         | renames or moves a taxonomy entry                    | [Taxonomy and Capabilities](../guide/taxonomy-and-capabilities.md) |
+| `tcw capabilities rename`, `tcw capabilities move` | renames or moves a capability                        | [Taxonomy and Capabilities](../guide/taxonomy-and-capabilities.md) |
+| `--parent` on `work new` and the two `add`s        | puts the new folder inside its parent's folder       | [The command line](../guide/cli.md)                                |
+| `--flat` on `work new` and the two `add`s          | keeps the new folder out of its parent's folder      | [The command line](../guide/cli.md)                                |
 
 ## The epic-parts flow, step by step
 
@@ -819,7 +819,7 @@ says so. Within one project, `--flat` keeps a part at the top instead.
   keys a person may choose for themselves; a shared key, such as
   `work.jira.site` or a store's location, is refused with
   `work.jira.site is a shared key; an environment variable cannot set it`. The
-  [personal settings reference](../skills/configure/references/personal.md)
+  [personal settings reference](../../skills/configure/references/personal.md)
   lists the allowed keys.
 - **`TCW_NO_PERSONAL_CONFIG=1`** turns off the variables as well as the
   personal files.
@@ -836,7 +836,7 @@ says so. Within one project, `--flat` keeps a part at the top instead.
 this machine, by cloning their repositories into the folders the manifests
 give. A manifest fetched from someone else's repository could otherwise place
 a clone anywhere, so 4.0 limits where each manifest may place one. The
-[Related projects guide](guide/multi-repo.md#where-a-clone-may-be-placed)
+[Related projects guide](../guide/multi-repo.md#where-a-clone-may-be-placed)
 states the rules in full; in short:
 
 1. The active project's own two manifests, `.tcw/tcw-manifest.yaml` and

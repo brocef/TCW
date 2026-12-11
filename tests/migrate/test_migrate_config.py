@@ -217,7 +217,8 @@ def test_connected_projects_is_b2_naming_the_3_0_guide(tcw, tmp_path):
     done = tcw(["migrate"], app)
     assert done.code == 3
     assert "B2 tcw-config.yaml: connected-projects:" in done.err
-    assert "docs/migration-guide-2.8-to-3.0.0.md" in done.err
+    assert "docs/upgrading/migration-guide-2.8-to-3.0.0.md" in done.err
+    assert "docs/migration-guide-2.8-to-3.0.0.md" not in done.err
 
 
 def test_an_unreadable_file_is_b14(tcw, tmp_path):

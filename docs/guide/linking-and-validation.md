@@ -120,7 +120,7 @@ links, with its other files, into 4.0 addresses. For a link written
 `tcw://C/billing/pay`, it prints
 `tcw://C/billing/pay is a TCW 3.x reference; TCW 4 writes tcw://<project>.<namespace>/<id-path> (run 'tcw migrate' in this project)`.
 
-The [migration guide](../migration-guide-3.X-to-4.0.0.md) describes the move
+The [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) describes the move
 from 3.x.
 
 ## `tcw validate`: one check of the whole project

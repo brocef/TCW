@@ -40,7 +40,7 @@ project rather than one of its three axes.
 
 Four commands of TCW 3.x are gone in 4.0, and each is answered with the
 command that replaces it. The
-[3.x-to-4.0 migration guide](../migration-guide-3.X-to-4.0.0.md) lists the
+[3.x-to-4.0 migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) lists the
 exact line each one prints.
 
 | The verb of a 3.x command 4.0 removed | Its replacement in 4.0  |
@@ -498,7 +498,7 @@ runs as; where `core` is on this machine, the message names the folder to
 give `tcw -C` to make the change there, and a new item for `core` is
 made the same way, with `tcw -C <folder> work new`. A TCW 3.x project could
 file an item into another project from its own folder; the
-[migration guide](../migration-guide-3.X-to-4.0.0.md) says what replaces that
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) says what replaces that
 in 4.0.
 
 ## Using the rules from a script
