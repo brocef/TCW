@@ -63,6 +63,20 @@ in its own worktree with its own virtual environment.
   rules, unlike `configurable-work-lifecycle` for work, so the four
   `configure-…` and `read-…` capabilities use the new `…-create-skill`
   Features, with `Subject` `capability` or `term`.
+- **The implement prompt names the two commands, not the two skills**
+  (criterion 16 asked every Design 5.3 file to name its new skill). The prompt
+  was already at its 60-line limit (`tests/test_shipped_prompts.py`), and it
+  must work without the plugin, so the instruction went into step 6 in place of
+  its old wording, with no line added. Its recorded bytes in
+  `tests/fixtures/prompt_fallback/unconfigured.json` were changed for that step
+  only, and the test's docstring says so.
+- **Tests the plan did not list** pinned what this change extends and were
+  updated: `tests/test_cli_contract.py` (two command rows),
+  `tests/test_ownership_sweep.py` (`axis_procedures.py:run` reads the current
+  folder, as `tcw work procedure` does), `tests/config/test_personal_allowlist.py`
+  (the two personal keys), and the payload tests in
+  `tests/work/test_cli_config.py` and `tests/work/test_compose.py` (`axis`).
+  `skills/configure/references/work.md` documents `axis` in the payload.
 - **The two skills' shared paragraphs are worded differently**, because
   TCW-201's near-copy test refuses two skills repeating a paragraph.
 
@@ -79,4 +93,5 @@ examples' READMEs.
 
 ## Test suite
 
-SUITE_RESULT
+Bare `pytest` from the worktree's own environment, as CI runs it, on commit
+`bb0404b9`: **9439 passed, 115 skipped**, 0 failed, in 19 minutes.
