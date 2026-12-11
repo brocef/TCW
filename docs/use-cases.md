@@ -4,7 +4,7 @@ TCW is used in very different project setups. A change that is right for one
 can quietly break another, and the defects found so far have mostly been of
 that kind: code that assumed the work store sits inside the project's own
 repository (issues #15-18, described in
-[`lifecycle/implementation.md`](lifecycle/implementation.md)), and instructions
+[`.tcw/prompts/lifecycle/implementation.md`](../.tcw/prompts/lifecycle/implementation.md)), and instructions
 that never considered a requester talking to the agent directly (TCW-100) or an
 epic whose parts live in other repositories (TCW-101).
 
@@ -267,7 +267,7 @@ repository (UC-4).
 - Several projects share one git index. A hook that commits after a move must
   commit only the moved item's files, or one project's move includes
   another's unrelated changes. The shipped example,
-  `docs/guide/examples/commit-item-after-move.sh`, does this.
+  `.tcw/hooks/commit-item-after-move.sh`, does this.
 
 **Known gaps**
 
@@ -343,7 +343,7 @@ and code in repository B, committed separately.
   that.
 - **A test of anything in this list needs two real git repositories in the
   fixture.** A single-repository fixture reproduces none of it
-  ([`lifecycle/implementation.md`](lifecycle/implementation.md)).
+  ([`.tcw/prompts/lifecycle/implementation.md`](../.tcw/prompts/lifecycle/implementation.md)).
 
 **Known gaps**
 
@@ -514,7 +514,7 @@ that share one ID (copies and worktrees of the same project).
 ### S-2 Which agent harness
 
 **Seen.** Claude Code, Codex and Pi load the same `skills/` folder; people
-also run `tcw` by hand ([`lifecycle/harness.md`](lifecycle/harness.md)).
+also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../.tcw/prompts/lifecycle/harness.md)).
 
 **Requirements**
 
@@ -535,7 +535,7 @@ also run `tcw` by hand ([`lifecycle/harness.md`](lifecycle/harness.md)).
 
 **Requirements**
 
-- The abstraction litmus test ([`lifecycle/abstraction.md`](lifecycle/abstraction.md)):
+- The abstraction litmus test ([`.tcw/prompts/lifecycle/abstraction.md`](../.tcw/prompts/lifecycle/abstraction.md)):
   any operation on what a backend owns must be one a non-file store could
   implement.
 - Text that differs by backend goes in backend passages, marked
@@ -777,7 +777,7 @@ plugin updated while the CLI on the PATH stayed old.
   shipped text. Searches for wording that must be gone should exclude it.
 - A project's own `docs/` holds documents TCW does not own beside the stores.
   TCW must touch only its stores, and treat an object folder as a bounded set
-  of files ([`lifecycle/abstraction.md`](lifecycle/abstraction.md)).
+  of files ([`.tcw/prompts/lifecycle/abstraction.md`](../.tcw/prompts/lifecycle/abstraction.md)).
 - In a project whose `record-layout` is `front-matter`, a `description.md`
   marks a folder as a record, so a `description.md` that a person keeps in a
   folder that only groups records, or at a store's root, would make that

@@ -1,6 +1,6 @@
 """The opt-in git example works (TCW-75 spec, acceptance criterion 5).
 
-`docs/guide/examples/commit-item-after-move.sh` is the `post` hook a project
+`.tcw/hooks/commit-item-after-move.sh` is the `post` hook a project
 can copy to commit a work item's folder after TCW moves it. TCW itself never
 changes git state; this script is the project's own. Each case runs it the
 way the example binds it, `sh <script>`, with the three variables `advance`
@@ -27,7 +27,7 @@ from tests.projectfiles import write_config
 from tests.statefiles import ITEM_STATE
 
 REPO = Path(__file__).resolve().parent.parent
-SCRIPT = REPO / "docs/guide/examples/commit-item-after-move.sh"
+SCRIPT = REPO / ".tcw/hooks/commit-item-after-move.sh"
 
 
 def _environment(**extra: str) -> dict[str, str]:

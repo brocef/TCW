@@ -63,8 +63,8 @@ def owned_paths() -> set[str]:
     """Every owned document's path, by glob, whether rewritten yet or not:
     the documents whose headings an `#anchor` link is checked against."""
     found = {"README.md", AGENTS,
-             "docs/lifecycle/abstraction.md", "docs/lifecycle/implementation.md",
-             "docs/lifecycle/harness.md", "skills/configure/SKILL.md"}
+             ".tcw/prompts/lifecycle/abstraction.md", ".tcw/prompts/lifecycle/implementation.md",
+             ".tcw/prompts/lifecycle/harness.md", "skills/configure/SKILL.md"}
     found |= {p.relative_to(REPO).as_posix() for p in (REPO / "docs/guide").glob("*.md")
               if p.name != "web-viewer.md"}
     found |= {p.relative_to(REPO).as_posix()
@@ -89,9 +89,9 @@ def test_the_scans_read_exactly_the_owned_documents():
         "docs/guide/multi-repo.md",
         "docs/guide/taxonomy-and-capabilities.md",
         "docs/guide/work.md",
-        "docs/lifecycle/abstraction.md",
-        "docs/lifecycle/harness.md",
-        "docs/lifecycle/implementation.md",
+        ".tcw/prompts/lifecycle/abstraction.md",
+        ".tcw/prompts/lifecycle/harness.md",
+        ".tcw/prompts/lifecycle/implementation.md",
         "skills/configure/SKILL.md",
         "skills/configure/references/docs-sync.md",
         "skills/configure/references/jira.md",
@@ -112,7 +112,7 @@ def test_a_retired_document_is_gone(rel):
 
 
 @pytest.mark.parametrize("rel", ("docs/guide/cli.md",
-                                 "docs/guide/examples/commit-item-after-move.sh",
+                                 ".tcw/hooks/commit-item-after-move.sh",
                                  "skills/configure/references/personal.md"))
 def test_a_new_document_exists(rel):
     assert (REPO / rel).is_file(), f"{rel} is missing"
@@ -324,16 +324,16 @@ def test_the_agents_section_must_exist():
 
 # ── criterion 9: the lifecycle documents ──────────────────────────────────────
 
-ABSTRACTION = REPO / "docs/lifecycle/abstraction.md"
+ABSTRACTION = REPO / ".tcw/prompts/lifecycle/abstraction.md"
 
 # The four phrases `tests/test_repo_lifecycle.py` checked until TCW-70 deleted
 # it (TCW-75 spec, Design 11): module docstrings cite the first.
 MOVED_PHRASES = (
-    ("docs/lifecycle/abstraction.md",
+    (".tcw/prompts/lifecycle/abstraction.md",
      "Could a non-filesystem store implement this operation, even if less elegantly?"),
-    ("docs/lifecycle/abstraction.md", "Abstract spine, filesystem leverage"),
-    ("docs/lifecycle/implementation.md", "don't pre-abstract"),
-    ("docs/lifecycle/harness.md", "Agentskills specification"),
+    (".tcw/prompts/lifecycle/abstraction.md", "Abstract spine, filesystem leverage"),
+    (".tcw/prompts/lifecycle/implementation.md", "don't pre-abstract"),
+    (".tcw/prompts/lifecycle/harness.md", "Agentskills specification"),
 )
 
 BACKEND_OPERATIONS = ("create", "read", "list", "update", "set stage", "comment",
@@ -352,10 +352,10 @@ def test_harness_points_at_where_a_subagent_is_never_required():
     subagent is never required, and that section says so. The link check
     above reads anchors only in owned documents, and the work skill is not
     one, so the anchor is checked here."""
-    text = " ".join((REPO / "docs/lifecycle/harness.md").read_text(encoding="utf-8").split())
+    text = " ".join((REPO / ".tcw/prompts/lifecycle/harness.md").read_text(encoding="utf-8").split())
     assert ("a subagent is permitted, never required: a session that cannot dispatch runs "
             "the same stage itself (the `work` skill's [Rules no project text changes]"
-            "(../../skills/work/SKILL.md#rules-no-project-text-changes))") in text
+            "(../../../skills/work/SKILL.md#rules-no-project-text-changes))") in text
     skill = (REPO / "skills/work/SKILL.md").read_text(encoding="utf-8")
     assert "rules-no-project-text-changes" in anchors(skill)
     rules = skill.split("\n## Rules no project text changes\n", 1)[1].split("\n## ", 1)[0]
@@ -473,7 +473,7 @@ def test_the_backend_docstring_counts_twelve_operations():
 
 def test_abstraction_names_move_and_no_rename_and_no_uncommitted_check():
     """TCW-114 Design 9.3, AC 23."""
-    text = " ".join((REPO / "docs/lifecycle/abstraction.md").read_text(
+    text = " ".join((REPO / ".tcw/prompts/lifecycle/abstraction.md").read_text(
         encoding="utf-8").split())
     assert "- **move**: change an item's id-path" in text
     assert "- **rename**:" not in text

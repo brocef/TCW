@@ -86,7 +86,7 @@ work:
   procedures:
     create-work:
     - inherit: true
-    - file: docs/procedures/create-work.md
+    - file: .tcw/prompts/procedures/create-work.md
   stages:
     inbox:
       status: Triage
@@ -103,19 +103,19 @@ work:
           you have.
       - inherit: true
       post: &commit-after-move
-      - command: sh docs/guide/examples/commit-item-after-move.sh
+      - command: sh .tcw/hooks/commit-item-after-move.sh
     spec:
       status: Specifying
       prompt:
       - blob: *pull-text
       - inherit: true
-      - file: docs/lifecycle/abstraction.md
-      - file: docs/lifecycle/harness.md
-      - file: docs/lifecycle/templates/spec-bug.md
+      - file: .tcw/prompts/lifecycle/abstraction.md
+      - file: .tcw/prompts/lifecycle/harness.md
+      - file: .tcw/prompts/lifecycle/templates/spec-bug.md
         when:
           tags:
           - bug
-      - file: docs/lifecycle/templates/spec.md
+      - file: .tcw/prompts/lifecycle/templates/spec.md
         when:
           not-tags:
           - bug
@@ -123,32 +123,32 @@ work:
     plan:
       status: Planning
       pre:
-      - command: python scripts/require_artifact.py spec
+      - command: python .tcw/hooks/require_artifact.py spec
       prompt:
       - blob: *pull-text
       - inherit: true
-      - file: docs/lifecycle/abstraction.md
+      - file: .tcw/prompts/lifecycle/abstraction.md
       post: *commit-after-move
     implement:
       status: In Progress
       pre:
-      - command: python scripts/require_artifact.py spec
-      - command: python scripts/require_artifact.py plan
+      - command: python .tcw/hooks/require_artifact.py spec
+      - command: python .tcw/hooks/require_artifact.py plan
       prompt:
       - blob: *pull-text
       - blob: >-
           Do this stage's work in a git worktree and only merge to the
           primary checkout after completion or on explicit request.
       - inherit: true
-      - file: docs/lifecycle/implementation.md
-      - file: docs/lifecycle/harness.md
+      - file: .tcw/prompts/lifecycle/implementation.md
+      - file: .tcw/prompts/lifecycle/harness.md
       post: *commit-after-move
     review:
       status: In Review
       prompt:
       - blob: *pull-text
       - inherit: true
-      - file: docs/lifecycle/review.md
+      - file: .tcw/prompts/lifecycle/review.md
       post: *commit-after-move
     qa:
       status: In QA

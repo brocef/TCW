@@ -26,15 +26,15 @@ and moves nothing.
 
 | Stage       | What this repo adds to TCW's own instructions                                                                                                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec`      | [`docs/lifecycle/abstraction.md`](docs/lifecycle/abstraction.md) · [`docs/lifecycle/harness.md`](docs/lifecycle/harness.md) · the spec outline, [`spec.md`](docs/lifecycle/templates/spec.md) or, for an item tagged `bug`, [`spec-bug.md`](docs/lifecycle/templates/spec-bug.md) |
-| `plan`      | [`docs/lifecycle/abstraction.md`](docs/lifecycle/abstraction.md) — and the move into `plan` refuses until the spec is written                                                                                                                                                     |
-| `implement` | [`docs/lifecycle/implementation.md`](docs/lifecycle/implementation.md) · [`docs/lifecycle/harness.md`](docs/lifecycle/harness.md) — and the move into `implement` refuses until the spec and plan are written                                                                     |
-| `review`    | [`docs/lifecycle/review.md`](docs/lifecycle/review.md): the suite run as CI runs it, and the documentation entries, before an accepted verdict                                                                                                                                    |
+| `spec`      | [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) · [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) · the spec outline, [`spec.md`](.tcw/prompts/lifecycle/templates/spec.md) or, for an item tagged `bug`, [`spec-bug.md`](.tcw/prompts/lifecycle/templates/spec-bug.md) |
+| `plan`      | [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) — and the move into `plan` refuses until the spec is written                                                                                                                                                     |
+| `implement` | [`.tcw/prompts/lifecycle/implementation.md`](.tcw/prompts/lifecycle/implementation.md) · [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) — and the move into `implement` refuses until the spec and plan are written                                                                     |
+| `review`    | [`.tcw/prompts/lifecycle/review.md`](.tcw/prompts/lifecycle/review.md): the suite run as CI runs it, and the documentation entries, before an accepted verdict                                                                                                                                    |
 | `completed` | the move into `completed` runs `tcw validate`, and refuses unless it passes                                                                                                                                                                                                       |
 
 Every stage's instructions from `request` on start by asking for
 `git pull --ff-only`, and every move to a stage after `inbox` runs
-`docs/guide/examples/commit-item-after-move.sh`, which commits the item's
+`.tcw/hooks/commit-item-after-move.sh`, which commits the item's
 folder when the move changed a file in it. The bindings are in
 `.tcw/tcw-config.yaml`; `tcw work lifecycle` lists them.
 
@@ -69,7 +69,7 @@ ever posted to an issue without the exact text being approved first.
 **The prime directive is the abstraction litmus test** — _"could a non-filesystem
 store implement this operation, even if less elegantly?"_ It governs every change
 to an operation, not only the ones made at a lifecycle stage, and it lives in
-full in [`docs/lifecycle/abstraction.md`](docs/lifecycle/abstraction.md).
+full in [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md).
 
 **Check every change against the setups TCW is used in**:
 [`docs/use-cases.md`](docs/use-cases.md) lists them (a single project, a

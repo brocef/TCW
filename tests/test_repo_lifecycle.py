@@ -24,8 +24,8 @@ from tcw.work.resolve import procedure_prompt, stage_prompt
 from tcw.work.jira.config import parse_jira_config
 
 REPO = Path(__file__).resolve().parent.parent
-TEMPLATES = ("docs/lifecycle/templates/spec.md",
-             "docs/lifecycle/templates/spec-bug.md")
+TEMPLATES = (".tcw/prompts/lifecycle/templates/spec.md",
+             ".tcw/prompts/lifecycle/templates/spec-bug.md")
 
 
 
@@ -109,8 +109,8 @@ def test_every_hook_script_exists(config):
             scripts.append(words[1])
             assert (REPO / words[1]).is_file(), (
                 f"{stage}.{role} runs {value!r}, but {words[1]} does not exist")
-    assert "scripts/require_artifact.py" in scripts
-    assert "docs/guide/examples/commit-item-after-move.sh" in scripts
+    assert ".tcw/hooks/require_artifact.py" in scripts
+    assert ".tcw/hooks/commit-item-after-move.sh" in scripts
 
 
 def test_plan_binds_no_spec_template(config):
@@ -148,22 +148,22 @@ def test_the_documentation_entries_are_those_of_design_6_4(config):
 # that the table names exactly the files the configuration binds, so a new
 # binding cannot be left out of it.
 SENTENCES = {
-    "docs/lifecycle/abstraction.md":
+    ".tcw/prompts/lifecycle/abstraction.md":
         "Who owns this fact: the backend, or the repository?",
-    "docs/lifecycle/harness.md":
+    ".tcw/prompts/lifecycle/harness.md":
         "A requirement carried only by a Claude-only mechanism is a "
         "requirement a Codex or Pi user does not get.",
-    "docs/lifecycle/implementation.md": "## Tests that cannot narrow a criterion",
-    "docs/lifecycle/review.md": "# Review rules for this repository",
-    "docs/lifecycle/templates/spec.md": "A blank cell is the finding.",
-    "docs/lifecycle/templates/spec-bug.md":
+    ".tcw/prompts/lifecycle/implementation.md": "## Tests that cannot narrow a criterion",
+    ".tcw/prompts/lifecycle/review.md": "# Review rules for this repository",
+    ".tcw/prompts/lifecycle/templates/spec.md": "A blank cell is the finding.",
+    ".tcw/prompts/lifecycle/templates/spec-bug.md":
         "_The steps that produce the defect, and what happens instead of what should._",
-    "docs/procedures/create-work.md":
+    ".tcw/prompts/procedures/create-work.md":
         "## This project: say why the work is worth doing",
 }
 
-SPEC = "docs/lifecycle/templates/spec.md"
-SPEC_BUG = "docs/lifecycle/templates/spec-bug.md"
+SPEC = ".tcw/prompts/lifecycle/templates/spec.md"
+SPEC_BUG = ".tcw/prompts/lifecycle/templates/spec-bug.md"
 
 
 def _flat(text: str) -> str:
@@ -219,4 +219,4 @@ def test_spec_carries_one_outline_chosen_by_the_bug_tag(config, tags, present, a
 
 def test_the_create_work_procedure_carries_its_file(config):
     text = _composed(config, procedure="create-work")
-    assert _flat(SENTENCES["docs/procedures/create-work.md"]) in text
+    assert _flat(SENTENCES[".tcw/prompts/procedures/create-work.md"]) in text

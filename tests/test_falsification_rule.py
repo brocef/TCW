@@ -66,12 +66,12 @@ def test_the_implement_stage_composes_the_message_assertion_rule():
 
     It is about error-message tests specifically, and the pattern it names is
     already this codebase's idiom rather than a general TCW rule — so it lives in
-    `docs/lifecycle/implementation.md`, which `tcw-config.yaml` composes after the
+    `.tcw/prompts/lifecycle/implementation.md`, which `tcw-config.yaml` composes after the
     shipped prompt, and it earns its way upstream separately or not at all.
     """
     from pathlib import Path
 
-    bound = Path("docs/lifecycle/implementation.md").read_text(encoding="utf-8")
+    bound = Path(".tcw/prompts/lifecycle/implementation.md").read_text(encoding="utf-8")
 
     assert "assert that the message it replaces" in bound, bound[-800:]
     assert "another program owns" in bound, bound[-800:]

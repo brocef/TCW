@@ -513,7 +513,7 @@ the same under Claude Code and Codex, and with either backend.
 ### The commit hook
 
 The hook is a short script. TCW's repository ships it as
-[`docs/guide/examples/commit-item-after-move.sh`](examples/commit-item-after-move.sh);
+[`.tcw/hooks/commit-item-after-move.sh`](../../.tcw/hooks/commit-item-after-move.sh);
 copy it into your own repository as `.tcw/hooks/commit-item-after-move.sh`,
 where TCW recommends keeping the scripts it runs (see
 [Your own files in `.tcw/`](#your-own-files-in-tcw)). It commits whatever is in the item's folder when

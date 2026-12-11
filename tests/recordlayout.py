@@ -3,7 +3,7 @@
 A project here says its layout explicitly: every helper that builds a project
 or a record takes `layout` with no default, so a test can never fall into the
 layout that happened to be easiest to set up (the rule in
-`docs/lifecycle/implementation.md`, "A shared fixture may not default an axis
+`.tcw/prompts/lifecycle/implementation.md`, "A shared fixture may not default an axis
 the code branches on"). `None` writes no `record-layout` key at all, which is
 how a project from before this change looks.
 

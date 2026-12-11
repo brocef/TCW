@@ -398,7 +398,7 @@ More in [The local web viewer](docs/guide/web-viewer.md).
 | [Linking and validation](docs/guide/linking-and-validation.md)       | `tcw://` references between objects, and `tcw validate` as a CI check                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [The local web viewer](docs/guide/web-viewer.md)                     | Everything about `tcw serve`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | [Configuration reference](skills/configure/SKILL.md)                 | Every configuration key, and which ones a person may override                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| [The abstraction rules](docs/lifecycle/abstraction.md)               | Why every operation must work for a backend that is not a filesystem, in full                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| [The abstraction rules](.tcw/prompts/lifecycle/abstraction.md)               | Why every operation must work for a backend that is not a filesystem, in full                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | [Release notes](docs/release-notes/)                                 | What changed for users in each version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Migration guides                                                     | Upgrading across a breaking release: [3.x → 4.0](docs/migration-guide-3.X-to-4.0.0.md), [0.10 → 0.11](docs/migration-guide-0.10.X-to-0.11.0.md), [0.12 → 0.13](docs/migration-guide-0.12.X-to-0.13.0.md), [0.14 → 0.15](docs/migration-guide-0.14.X-to-0.15.0.md), [0.15 → 0.16](docs/migration-guide-0.15.X-to-0.16.0.md), [0.21 → 1.0](docs/migration-guide-0.21.X-to-1.0.0.md), [1.x → 2.0](docs/migration-guide-1.X-to-2.0.0.md), [2.4 → 2.5](docs/migration-guide-2.4.X-to-2.5.0.md), [2.8 → 3.0](docs/migration-guide-2.8-to-3.0.0.md) |
 
@@ -452,9 +452,9 @@ TCW tracks its own development with `tcw work`: every change is a work item unde
 `docs/work/`, and `tcw work list` shows what is in progress. The working rules for
 contributors, human or agent, are in [`AGENTS.md`](AGENTS.md). This repository
 adds its own instructions to three stages:
-[`docs/lifecycle/abstraction.md`](docs/lifecycle/abstraction.md) at `spec` and
-`plan`, [`docs/lifecycle/harness.md`](docs/lifecycle/harness.md) at `spec` and
-`implement`, and [`docs/lifecycle/implementation.md`](docs/lifecycle/implementation.md)
+[`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) at `spec` and
+`plan`, [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) at `spec` and
+`implement`, and [`.tcw/prompts/lifecycle/implementation.md`](.tcw/prompts/lifecycle/implementation.md)
 at `implement`.
 
 Older design history lives in [`docs/plan/`](docs/plan/) (the original designs
@@ -492,7 +492,7 @@ Apache License 2.0; see [`LICENSE`](LICENSE).
 ## Further Reading
 
 - [`AGENTS.md`](AGENTS.md): the working rules for contributing. Read it first.
-- [`docs/lifecycle/abstraction.md`](docs/lifecycle/abstraction.md): the rule that
+- [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md): the rule that
   keeps TCW's model independent of the filesystem, in full.
 - [`docs/plan/`](docs/plan/): the original design documents for each component.
 - `tcw work list`: what is being changed in this repository right now.

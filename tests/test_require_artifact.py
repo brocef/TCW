@@ -1,4 +1,4 @@
-"""`scripts/require_artifact.py` as a 3.0 `pre` hook (TCW-76 criterion 20).
+"""`.tcw/hooks/require_artifact.py` as a 3.0 `pre` hook (TCW-76 criterion 20).
 
 The script is bound in a fixture project's `plan.pre`, and an item is moved
 from spec to plan through `tcw work advance`, in-process. The hook runs the
@@ -21,7 +21,7 @@ from tcw.cli import main
 from tests.work.projects import commit_all, make_project, write_item
 from tests.statefiles import ITEM_STATE
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "require_artifact.py"
+SCRIPT = Path(__file__).resolve().parent.parent / ".tcw" / "hooks" / "require_artifact.py"
 FOLDER = "2026-10-01-a"
 SPEC = Path("docs") / "work" / FOLDER / "spec" / "spec.md"
 
