@@ -139,6 +139,16 @@ def test_the_vocabulary_scan_sees_a_removed_command():
     assert vocabulary_problems("x.md", "Run `tcw work start <slug>` first.")
 
 
+def test_the_vocabulary_scan_sees_a_removed_capabilities_check():
+    assert vocabulary_problems("x.md", "Run `tcw capabilities check` first.")
+
+
+def test_the_vocabulary_scan_passes_a_capability_path_starting_check():
+    """Real output names a path after `capabilities`, such as `checkout/pay`."""
+    assert not vocabulary_problems(
+        "x.md", "warning: capabilities checkout/pay: 'company' and 'payments' ...")
+
+
 def test_the_vocabulary_scan_passes_builtin_true():
     assert not vocabulary_problems("x.md", "- builtin: true  # built-in")
 

@@ -25,8 +25,10 @@ PATTERNS: tuple[tuple[str, str], ...] = (
     (r"tcw work (start|submit|rework|complete|drop|inbox|tracker|delegate|escalate"
      r"|reconcile|nodes|tombstone|delete|scaffold)\b",
      "removed or merged commands (TCW-73)"),
-    (r"stage gate|stage validate|taxonomy init|capabilities init|taxonomy check"
-     r"|capabilities check",
+    # Whole words only: TCW's own output names a path, as in
+    # `warning: capabilities checkout/pay: ...`, which is not the old command.
+    (r"(?:stage gate|stage validate|taxonomy init|capabilities init|taxonomy check"
+     r"|capabilities check)\b",
      "removed or merged commands (TCW-73)"),
     (r"graveyard|dod\.yaml|definition of done|renames\.yaml",
      "removed store files (TCW-70)"),

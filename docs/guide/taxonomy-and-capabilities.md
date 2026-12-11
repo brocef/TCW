@@ -28,20 +28,83 @@ two kinds: **Vocabulary** for the fundamental language of the project, and
 **Feature** for the user- or application-facing features that operate on or
 involve vocabulary.
 
-```sh
-echo "A bill issued to a customer." | tcw taxonomy add Invoice   # vocabulary by default
-tcw taxonomy add Admin < admin.md
-tcw taxonomy add Permission --parent admin                       # -> admin/permission
-tcw taxonomy add Note --parent invoice --slug memo               # -> invoice/memo
-tcw taxonomy add Receipt --parent invoice --flat                 # -> receipt
-tcw taxonomy add User < user.md
-tcw taxonomy add "User Authentication" --kind feature --vocab user
+Here they are added and read in `bookshelf`, the project of [the unary example](../../examples/unary/README.md). The `add`
+commands write files, so run them in a copy of the example
+([how the samples were run](../../examples/README.md#samples-in-the-guides)); `<clone>` stands for the folder TCW was cloned into:
 
-tcw taxonomy list                  # this project's own entries, one per line
-tcw taxonomy list --scope up       # and the entries it inherits
-tcw taxonomy show admin/permission # read one entry
-tcw taxonomy search invoice        # match names and descriptions
-tcw taxonomy path                  # the taxonomy store's folder
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'A book a member gives to the shelf.\n' | tcw taxonomy add Donation
+wrote docs/taxonomy/donation/tcw-taxonomy.yaml
+wrote docs/taxonomy/donation/description.md
+bookshelf.taxonomy/donation
+$ printf 'Someone who runs the shelf.\n' | tcw taxonomy add Volunteer
+wrote docs/taxonomy/volunteer/tcw-taxonomy.yaml
+wrote docs/taxonomy/volunteer/description.md
+bookshelf.taxonomy/volunteer
+$ tcw taxonomy add Rota --parent volunteer
+wrote docs/taxonomy/volunteer/rota/tcw-taxonomy.yaml
+wrote docs/taxonomy/volunteer/rota/description.md
+bookshelf.taxonomy/volunteer/rota
+$ tcw taxonomy add Note --parent loan --slug memo
+wrote docs/taxonomy/loan/memo/tcw-taxonomy.yaml
+wrote docs/taxonomy/loan/memo/description.md
+bookshelf.taxonomy/loan/memo
+$ tcw taxonomy add Receipt --parent loan --flat
+wrote docs/taxonomy/receipt/tcw-taxonomy.yaml
+wrote docs/taxonomy/receipt/description.md
+bookshelf.taxonomy/receipt
+$ tcw taxonomy add "Book Donations" --kind feature --vocab donation
+wrote docs/taxonomy/book-donations/tcw-taxonomy.yaml
+wrote docs/taxonomy/book-donations/description.md
+bookshelf.taxonomy/book-donations
+$ tcw taxonomy list
+bookshelf.taxonomy/book
+bookshelf.taxonomy/book-donations
+bookshelf.taxonomy/catalogue
+bookshelf.taxonomy/donation
+bookshelf.taxonomy/lending
+bookshelf.taxonomy/loan
+bookshelf.taxonomy/loan/due-date
+bookshelf.taxonomy/loan/memo
+bookshelf.taxonomy/member
+bookshelf.taxonomy/receipt
+bookshelf.taxonomy/shelf
+bookshelf.taxonomy/volunteer
+bookshelf.taxonomy/volunteer/rota
+$ tcw taxonomy list --scope up
+bookshelf.taxonomy/book
+bookshelf.taxonomy/book-donations
+bookshelf.taxonomy/catalogue
+bookshelf.taxonomy/donation
+bookshelf.taxonomy/lending
+bookshelf.taxonomy/loan
+bookshelf.taxonomy/loan/due-date
+bookshelf.taxonomy/loan/memo
+bookshelf.taxonomy/member
+bookshelf.taxonomy/receipt
+bookshelf.taxonomy/shelf
+bookshelf.taxonomy/volunteer
+bookshelf.taxonomy/volunteer/rota
+$ tcw taxonomy show loan/due-date
+full-id: bookshelf.taxonomy/loan/due-date
+owner: bookshelf
+parent: bookshelf.taxonomy/loan
+name: Due date
+kind: Vocabulary
+labels:
+  area: lending
+
+description:
+  The day a loan ends and the book must be back on its shelf.
+$ tcw taxonomy search shelf
+bookshelf.taxonomy/book
+bookshelf.taxonomy/donation
+bookshelf.taxonomy/loan/due-date
+bookshelf.taxonomy/shelf
+bookshelf.taxonomy/volunteer
+$ tcw taxonomy path
+<clone>/examples/unary/bookshelf/docs/taxonomy
 ```
 
 An entry is a folder holding `tcw-taxonomy.yaml` (its name, kind and links)
@@ -78,13 +141,25 @@ still names.
 An entry can carry **labels**: key and value pairs that TCW stores, shows and
 filters on, but gives no meaning. The project decides what they mean. A common
 use is telling product terms, written for readers outside the team, from
-internal technical ones:
+internal technical ones. In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)), whose terms
+already carry an `area` label, adding, changing, clearing and filtering on
+labels:
 
-```sh
-tcw taxonomy add Invoice --label audience=public < invoice.md
-tcw taxonomy set log-batch --label audience=internal --label tier=core
-tcw taxonomy set log-batch --label tier=        # clear one label
-tcw taxonomy list --label audience=public       # only the public terms
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'What a member owes for a late book.\n' | tcw taxonomy add Fine --label area=lending
+wrote docs/taxonomy/fine/tcw-taxonomy.yaml
+wrote docs/taxonomy/fine/description.md
+bookshelf.taxonomy/fine
+$ tcw taxonomy set shelf --label area=catalogue --label tier=core
+wrote docs/taxonomy/shelf/tcw-taxonomy.yaml
+$ tcw taxonomy set shelf --label tier=
+wrote docs/taxonomy/shelf/tcw-taxonomy.yaml
+$ tcw taxonomy list --label area=lending
+bookshelf.taxonomy/fine
+bookshelf.taxonomy/loan
+bookshelf.taxonomy/loan/due-date
+bookshelf.taxonomy/member
 ```
 
 Labels are kept with the entry's other fields (in its `tcw-taxonomy.yaml`, or
@@ -176,22 +251,68 @@ A capability never points at a work item. Work items point at capabilities,
 through each item's `capabilities.yaml` (see
 [From a request to the records](#from-a-request-to-the-records)).
 
-```sh
-tcw capabilities add billing/invoices "Download an invoice as PDF" --status Supported < invoices.md
-tcw capabilities add bulk "Download many at once" --status Missing --parent billing/invoices  # -> billing/invoices/bulk
+In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)), adding, reading, changing and removing
+capabilities:
 
-tcw capabilities list                      # this project's own capabilities
-tcw capabilities list --status Missing     # filter by status
-tcw capabilities list --scope up           # and the capabilities it inherits
-tcw capabilities show billing/invoices     # read one capability by path
-tcw capabilities search pdf
-tcw capabilities drift                     # see "Drift" below
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'A member asks the desk for a book by its title.\n' | tcw capabilities add lending/request-a-book "Request a book" --status Supported
+wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
+wrote docs/capabilities/lending/request-a-book/description.md
+bookshelf.capabilities/lending/request-a-book
+$ tcw capabilities add bulk "Request several books at once" --status Missing --parent lending/request-a-book
+wrote docs/capabilities/lending/request-a-book/bulk/tcw-capability.yaml
+wrote docs/capabilities/lending/request-a-book/bulk/description.md
+bookshelf.capabilities/lending/request-a-book/bulk
+$ tcw capabilities list
+bookshelf.capabilities/catalogue/find-a-book
+bookshelf.capabilities/catalogue/print-labels
+bookshelf.capabilities/catalogue/search-the-catalogue
+bookshelf.capabilities/conditions/book-on-shelf
+bookshelf.capabilities/lending/borrow-a-book
+bookshelf.capabilities/lending/borrow-a-book/renew
+bookshelf.capabilities/lending/fines
+bookshelf.capabilities/lending/request-a-book
+bookshelf.capabilities/lending/request-a-book/bulk
+bookshelf.capabilities/lending/reserve-a-book
+bookshelf.capabilities/roles/member
+$ tcw capabilities list --status Missing
+bookshelf.capabilities/lending/request-a-book/bulk
+bookshelf.capabilities/lending/reserve-a-book
+$ tcw capabilities list --scope up
+bookshelf.capabilities/catalogue/find-a-book
+bookshelf.capabilities/catalogue/print-labels
+bookshelf.capabilities/catalogue/search-the-catalogue
+bookshelf.capabilities/conditions/book-on-shelf
+bookshelf.capabilities/lending/borrow-a-book
+bookshelf.capabilities/lending/borrow-a-book/renew
+bookshelf.capabilities/lending/fines
+bookshelf.capabilities/lending/request-a-book
+bookshelf.capabilities/lending/request-a-book/bulk
+bookshelf.capabilities/lending/reserve-a-book
+bookshelf.capabilities/roles/member
+$ tcw capabilities show lending/fines
+full-id: bookshelf.capabilities/lending/fines
+owner: bookshelf
+name: Pay a late fine
+Status: Blocked
+Blocked by: bookshelf.capabilities/lending/reserve-a-book
 
-tcw capabilities set billing/invoices --status Supported
-tcw capabilities set billing/invoices --field "Subject=invoice,user"   # multi-valued
-tcw capabilities set billing/invoices --field "Gaps="                  # clear a field
-
-tcw capabilities rm billing/invoices/bulk  # delete a local capability
+body:
+  A member pays the fine for a book returned late.
+$ tcw capabilities search renew
+bookshelf.capabilities/lending/borrow-a-book/renew
+bookshelf.capabilities/roles/member
+$ tcw capabilities drift
+$ tcw capabilities set lending/request-a-book --status Partial --field "Gaps=Not at the weekend desk"
+wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
+$ tcw capabilities set lending/request-a-book --field "Subject=book,member"
+wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
+$ tcw capabilities set lending/request-a-book --status Supported --field "Gaps="
+wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
+$ tcw capabilities rm lending/request-a-book/bulk
+removed docs/capabilities/lending/request-a-book/bulk/description.md
+removed docs/capabilities/lending/request-a-book/bulk/tcw-capability.yaml
 ```
 
 A new capability's body is read from standard input. Give its status with
@@ -327,11 +448,19 @@ lists what `tcw validate` reports about records in either layout.
 `rename` changes the last part of a local object's path, and `move` puts its
 folder inside another folder (`--into`) or at the top of the store (`--top`).
 Both work on the two axes, carry the objects nested in it along, and rewrite
-every reference to them in this project's records and documents:
+every reference to them in this project's records and documents. In a copy
+of `bookshelf` ([the unary example](../../examples/unary/README.md)):
 
-```sh
-tcw taxonomy rename invoice bill
-tcw capabilities move billing/invoices --into payments
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ tcw taxonomy rename loan/due-date return-date
+moved docs/taxonomy/loan/due-date to docs/taxonomy/loan/return-date
+references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
+bookshelf.taxonomy/loan/due-date -> bookshelf.taxonomy/loan/return-date
+$ tcw capabilities move lending/fines --into catalogue
+moved docs/capabilities/lending/fines to docs/capabilities/catalogue/fines
+references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
+bookshelf.capabilities/lending/fines -> bookshelf.capabilities/catalogue/fines
 ```
 
 Each prints one `<old full id> -> <new full id>` line per identifier it
@@ -379,18 +508,25 @@ inherited path is refused with exit code 3 and points at `set`, since it would
 write a full copy.
 
 `show` names the object an override replaces on its `overrides:` line. This is
-an override in project `mobile` of a capability it inherits from `top`, after
-`tcw capabilities set auth/login --status Partial`:
+an override in project `recipes-mobile`, of [the simple-inheritance example](../../examples/simple-inheritance/README.md), of a capability it inherits
+from its parent `recipes`, written by `tcw capabilities set`:
 
-```text
-full-id: mobile.capabilities/auth/login
-owner: mobile
-overrides: top.capabilities/auth/login
-name: Sign in
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+```console
+$ tcw capabilities show recipes/add-a-recipe
+full-id: recipes-mobile.capabilities/recipes/add-a-recipe
+owner: recipes-mobile
+overrides: recipes.capabilities/recipes/add-a-recipe
+name: Add a recipe
 Status: Partial
+Gaps: no photo editing yet
 
 body:
-  Sign in with a password.
+  Before you start, have the list of ingredients to hand.
+
+  A cook writes a new recipe: its name, ingredients and steps.
+
+  …or take a photo of the dish with the camera.
 ```
 
 **How the two combine.** The override and the original are combined field by
@@ -404,10 +540,24 @@ read from the `resources/` folder of the project that declared the list, for
 example a mobile app appending "…or take a photo with the camera." An override
 that does not list `prependedDocs` or `appendedDocs` keeps the original's.
 
-**Undoing an override.** `reset` drops the override and inherits again:
+**Undoing an override.** `reset` drops the override and inherits again, as
+here in a copy of the same `recipes-mobile`:
 
-```sh
-tcw capabilities reset auth/login   # drop the local override, inherit again
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+```console
+$ tcw capabilities reset recipes/add-a-recipe
+removed docs/capabilities/recipes/add-a-recipe/resources/camera.md
+removed docs/capabilities/recipes/add-a-recipe/tcw-capability.yaml
+$ tcw capabilities show recipes/add-a-recipe --scope up
+full-id: recipes.capabilities/recipes/add-a-recipe
+owner: recipes
+name: Add a recipe
+Status: Supported
+
+body:
+  Before you start, have the list of ingredients to hand.
+
+  A cook writes a new recipe: its name, ingredients and steps.
 ```
 
 `reset` removes only your project's own capability at that path, never the
@@ -432,10 +582,18 @@ complete on its own: a name, for a capability a `Status`, and a
 record has a `description.md`, so only a missing name or `Status` is
 reported.) When the original is moved or removed in
 its own project, the override is left overriding nothing, and `tcw validate`
-reports it as incomplete:
+reports it as incomplete (exit code 1). Here, in a copy of [the simple-inheritance example](../../examples/simple-inheritance/README.md), the parent
+`recipes` removes a capability that `recipes-mobile` overrides:
 
-```text
-error: docs/capabilities/billing/invoices/tcw-capability.yaml: app.capabilities/billing/invoices is incomplete: it overrides nothing, and has no name, Status or description.md; if it overrode an object that moved or was removed, complete it or remove it
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+```console
+$ tcw -C ../recipes capabilities rm recipes/view-a-recipe
+removed docs/capabilities/recipes/view-a-recipe/description.md
+removed docs/capabilities/recipes/view-a-recipe/resources/allergies.md
+removed docs/capabilities/recipes/view-a-recipe/tcw-capability.yaml
+$ tcw validate
+error: docs/capabilities/recipes/view-a-recipe/tcw-capability.yaml: recipes-mobile.capabilities/recipes/view-a-recipe is incomplete: it overrides nothing, and has no name, Status or description.md; if it overrode an object that moved or was removed, complete it or remove it
+1 error, 0 warnings, 0 unresolved
 ```
 
 **Two unrelated parents at one path.** When two projects the active project
@@ -443,10 +601,23 @@ inherits from each have an object at the same path, and neither inherits it
 from the other, the active project uses the one that comes later in its load
 order (the order its sources are read in, which
 [Related projects](multi-repo.md) explains), and warns when it lists the
-path (`tcw capabilities list --scope up`, for example) and in `tcw validate`:
+path (`tcw capabilities list --scope up`, for example) and in `tcw validate`.
+In [the complex example](../../examples/complex/README.md), `shop` has two parents, `company` and `payments`, that each have
+`checkout/pay`, and `shop` keeps its own object there; once that is removed,
+in a copy of the example:
 
-```text
-warning: capabilities web/search: 'left' and 'right' each have an object at this path, and neither inherits it from the other; 'both' uses the one from 'right', which comes later in its load order, and nothing from 'left'; to choose for yourself, give 'both' a complete object of its own at web/search (a name, a Status and a description), holding every field you want
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw capabilities rm checkout/pay
+removed docs/capabilities/checkout/pay/description.md
+removed docs/capabilities/checkout/pay/tcw-capability.yaml
+removed docs/capabilities/checkout
+checkout/pay now shows payments.capabilities/checkout/pay
+$ tcw capabilities list --scope up
+warning: capabilities checkout/pay: 'company' and 'payments' each have an object at this path, and neither inherits it from the other; 'shop' uses the one from 'payments', which comes later in its load order, and nothing from 'company'; to choose for yourself, give 'shop' a complete object of its own at checkout/pay (a name, a Status and a description), holding every field you want
+company.capabilities/accounts/sign-in
+payments.capabilities/checkout/pay
+payments.capabilities/payments/refund
 ```
 
 **A parent not on this machine.** Finding a parent's folder is about this
@@ -480,34 +651,96 @@ A capability inherited by several projects can have a different status in
 each, when some of them override its `Status`. Under `--scope down` (the
 active project and its descendants) and `--scope all` (its ancestors as well),
 the records say each project's status. The plain listing stays one identifier
-per line and shows none of it:
+per line and shows none of it. In a copy of [the complex example](../../examples/complex/README.md), after `shop`'s child
+`shop-mobile` sets its own status, run in `shop` (the `--json` listing kept to
+the `checkout` namespace to keep it short):
 
-```sh
-tcw capabilities list --scope down
-tcw capabilities list --scope down --json   # each record's "statuses"
-tcw capabilities show auth/login --scope down
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
+wrote docs/capabilities/checkout/pay/tcw-capability.yaml
+$ tcw capabilities list --scope down
+shop-web.capabilities/accounts/sign-in
+shop.capabilities/checkout/pay
+shop-web.capabilities/web/browse
+$ tcw capabilities list --scope down --namespace checkout --json
+{
+  "schema": 2,
+  "capabilities": [
+    {
+      "full-id": "shop.capabilities/checkout/pay",
+      "owner": "shop",
+      "parent": null,
+      "overrides": "payments.capabilities/checkout/pay",
+      "name": "Pay at checkout",
+      "status": "Supported",
+      "statuses": [
+        {
+          "project": "shop",
+          "status": "Supported",
+          "inherited": false,
+          "full-id": "shop.capabilities/checkout/pay"
+        },
+        {
+          "project": "shop-web",
+          "status": "Supported",
+          "inherited": true,
+          "full-id": "shop.capabilities/checkout/pay"
+        },
+        {
+          "project": "shop-mobile",
+          "status": "Partial",
+          "inherited": false,
+          "full-id": "shop-mobile.capabilities/checkout/pay"
+        }
+      ],
+      "overridden-by": [
+        "shop-mobile.capabilities/checkout/pay"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "shop",
+      "relation": "current"
+    },
+    {
+      "id": "shop-web",
+      "relation": "descendant"
+    },
+    {
+      "id": "shop-mobile",
+      "relation": "descendant"
+    }
+  ]
+}
 ```
 
 Read mixed status from `--json` or from `show`, never from a plain listing. In
 `--json`, each capability record carries `statuses`, one entry per covered
 project: its `project`, its `status`, whether it is `inherited` unchanged, and
 the `full-id` of the object that project sees there. `show` groups the same by
-status. Here project `top` declares `auth/login`, `shared` inherits it
-unchanged, and its children `app` and `mobile` override its status:
+status. Here, in a copy of [the complex example](../../examples/complex/README.md), `shop` inherits `checkout/pay` from
+`payments` and keeps its own object there; its child `shop-web` inherits it
+unchanged, and its child `shop-mobile` overrides its status:
 
-```text
-full-id: top.capabilities/auth/login
-owner: top
-overridden by: app.capabilities/auth/login, mobile.capabilities/auth/login
-name: Sign in
+<!-- tcw-example: complex/shop -->
+```console
+$ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
+wrote docs/capabilities/checkout/pay/tcw-capability.yaml
+$ tcw capabilities show checkout/pay --scope down
+full-id: shop.capabilities/checkout/pay
+owner: shop
+overrides: payments.capabilities/checkout/pay
+overridden by: shop-mobile.capabilities/checkout/pay
+name: Pay at checkout
 Status: Supported
 status by project:
-  Supported: top, shared (inherited)
-  Omitted: app
-  Partial: mobile
+  Supported: shop, shop-web (inherited)
+  Partial: shop-mobile
 
 body:
-  Sign in with a password.
+  A customer pays for an order at the end of checkout, by card or with a gift card.
 ```
 
 Taxonomy entries have no status, so their records under `down` and `all` carry
