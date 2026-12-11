@@ -42,6 +42,13 @@ has no copy of the file, since it is never shared; TCW then reads the main
 checkout's copy, unless a copy has been placed in that second folder, which is
 read instead.
 
+Keep personal prompt files and scripts out of `.tcw/prompts/` and
+`.tcw/hooks/`, which hold the team's shared files; the guide's
+[Keeping it to yourself](../../../docs/guide/configuration.md#keeping-it-to-yourself)
+says where they go instead, how to keep one that must sit inside the project
+out of version control without naming it in the team's files, and what a
+second working folder of the project needs.
+
 The project's own personal file may also add to its `children`, which no
 other personal layer can (`projects.md` has the rule). The user-wide file and
 the variables apply to the project a command runs as, and from each of its

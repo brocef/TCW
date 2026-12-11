@@ -160,7 +160,7 @@ work:
                 - command: test -f docs/plan-approved
         completed:
             post:
-                - command: sh scripts/notify-team.sh
+                - command: sh .tcw/hooks/notify-team.sh
 ```
 
 A side stage takes only `enabled` and `prompt`.
@@ -200,7 +200,7 @@ work:
     stages:
         plan:
             prompt:
-                - file: docs/lifecycle/planning-rules.md
+                - file: .tcw/prompts/lifecycle/planning-rules.md
                 - inherit: true
 ```
 
@@ -229,18 +229,21 @@ Every entry of a `prompt`, `pre`, `post` or procedure list is a **binding**: a
 mapping that names exactly one kind, plus an optional `when:`. A bare string
 is refused, never guessed at.
 
-| Kind   | Its value                                                                                               | `prompt` and procedures | `pre` | `post` |
-| ------ | ------------------------------------------------------------------------------------------------------- | ----------------------- | ----- | ------ |
-| `blob` | text, used as written; an empty `blob` says nothing                                                     | yes                     | no    | no     |
-| `file` | a path to a text file, read from the folder of the file that declares it, and never outside that folder | yes                     | no    | no     |
+| Kind       | Its value                                                                                               | `prompt` and procedures | `pre` | `post`                   |
+| ---------- | ------------------------------------------------------------------------------------------------------- | ----------------------- | ----- | ------------------------ |
+| `blob`     | text, used as written; an empty `blob` says nothing                                                     | yes                     | no    | no                       |
+| `file`     | a path to a text file, read from the folder of the file that declares it, and never outside that folder | yes                     | no    | no                       |
+| `generate` | a shell command whose output is the text                                                                | yes                     | no    | no                       |
+| `skill`    | a skill name (`plugin:skill` is allowed); prints "Invoke the … skill."                                  | yes                     | no    | yes: reported, never run |
+| `command`  | a shell command                                                                                         | no: use `generate`      | yes   | yes                      |
 
 For `.tcw/tcw-config.yaml` and `.tcw/tcw-config.local.yaml`, "the folder of
 the file that declares it" is the project's folder, not `.tcw/`, so
-`file: docs/lifecycle/planning-rules.md` names a file from the project's
-root.
-| `generate` | a shell command whose output is the text | yes | no | no |
-| `skill` | a skill name (`plugin:skill` is allowed); prints "Invoke the … skill." | yes | no | yes: reported, never run |
-| `command` | a shell command | no: use `generate` | yes | yes |
+`file: .tcw/prompts/lifecycle/planning-rules.md` names a file from the
+project's root. TCW recommends keeping the files a project binds in
+`.tcw/prompts/` and the scripts it runs in `.tcw/hooks/`; the guide's
+[Your own files in `.tcw/`](../../../docs/guide/configuration.md#your-own-files-in-tcw)
+says why, and that it is advice, not a rule.
 
 A `skill` is refused in a `pre` list: TCW cannot run a skill, so a check that
 is only reported would always pass. A `skill:` value is checked for its shape
@@ -254,7 +257,7 @@ a built-in entry. A file never writes that entry; it writes `inherit: true`.
 A binding with `when:` applies only to some items:
 
 ```yaml
-- file: docs/lifecycle/spec-bug.md
+- file: .tcw/prompts/lifecycle/spec-bug.md
   when: { tags: [bug], not-tags: [docs] }
 ```
 
@@ -438,7 +441,7 @@ work:
             - inherit: true
             - blob: Also update docs/guide/ when a command's options change.
         search:
-            - file: docs/procedures/search.md
+            - file: .tcw/prompts/procedures/search.md
 ```
 
 An empty list makes the procedure print nothing. An unknown id is reported,

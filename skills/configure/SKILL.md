@@ -34,6 +34,11 @@ whether one person may set it for themselves.
 `personal.md` also holds one table of every configuration key, with who may
 set it.
 
+When a change needs a new prompt file or hook script, put it in
+`.tcw/prompts/` (text bound with `file:`) or `.tcw/hooks/` (scripts TCW runs,
+`generate:` scripts included), and keep a project's existing bound files
+where they are unless the user asks to move them.
+
 Two settings are not changed here by hand. The project `id` is written once by
 `tcw project new` and is not changed afterwards. Tags are registered with
 `tcw work tags add` while filing work, which the `work` skill covers.
