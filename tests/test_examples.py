@@ -37,6 +37,11 @@ PROJECTS: dict[str, str] = {
     "bookshelf": "unary/bookshelf",
     "recipes": "simple-inheritance/recipes",
     "recipes-mobile": "simple-inheritance/recipes-mobile",
+    "company": "complex/company",
+    "payments": "complex/libraries/payments",
+    "shop": "complex/shop",
+    "shop-web": "complex/shop-web",
+    "shop-mobile": "complex/shop-mobile",
 }
 
 
@@ -782,3 +787,196 @@ def test_22_disabled_stage(tcw, mobile):
     folder = Path(done["path"])
     assert "verdict: accepted" in (folder / "review/round-1.md").read_text()
     assert not (folder / "qa").exists()
+
+
+# ---------------------------------------------------------------------------
+# complex: company, payments (a library), shop, and shop's two children
+
+
+@pytest.fixture
+def complex_setup(tmp_path):
+    """A copy of the `complex` setup; its folder."""
+    return copy_setup("complex", tmp_path / "complex")
+
+
+def _info_json(tcw, project: Path) -> dict:
+    info = tcw(["project", "info", "--json"], project)
+    assert info.code == 0, info.err
+    return json.loads(info.out)["project"]
+
+
+def test_23_three_levels_and_load_order(tcw, complex_setup):
+    """Row 23: `company` -> `shop` -> `shop-web`, three levels, and the load
+    order `project info` gives, a two-parent level included."""
+    info = tcw(["project", "info"], complex_setup / "shop-web")
+    assert info.code == 0, info.err
+    assert re.search(r"(?m)^load order: company, payments, shop, shop-web$",
+                     info.out), info.out
+
+
+def _remove(path: Path) -> None:
+    shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+
+def test_24_two_parents(tcw, complex_setup):
+    """Row 24 (Design 2.1): `company` and `payments` both hold
+    `checkout/pay`; `shop` keeps its own, so `validate` is clean. Without
+    it, `validate` warns and the last-listed parent's object is used."""
+    shop = complex_setup / "shop"
+    clean = tcw(["validate"], shop)
+    assert clean.code == 0, clean.out + clean.err
+    assert "neither inherits it" not in clean.out + clean.err
+    own = tcw(["capabilities", "show", "checkout/pay"], shop)
+    assert own.code == 0, own.err
+    assert "Pay at checkout" in own.out
+    _remove(shop / "docs/capabilities/checkout")  # `pay` is all it holds
+    warned = tcw(["validate"], shop)
+    report = warned.out + warned.err
+    assert warned.code == 0, report
+    assert "0 errors, 1 warning" in report, report
+    assert re.search(r"(?m)^warning:.*checkout/pay", report), report
+    assert "neither inherits it from the other" in report, report
+    assert "company" in report and "payments" in report, report
+    used = tcw(["capabilities", "show", "checkout/pay", "--scope", "up"], shop)
+    assert used.code == 0, used.err
+    assert "Pay by card" in used.out, used.out
+    assert "Pay for an order" not in used.out, used.out
+
+
+def _parent(info: dict, project_id: str) -> dict:
+    return next(p for p in info["parents"] if p["id"] == project_id)
+
+
+def test_25_manifest(tcw, complex_setup):
+    """Row 25: `shop`'s committed manifest places `payments`, which the
+    sibling search cannot find under `libraries/`."""
+    shop = complex_setup / "shop"
+    payments = _parent(_info_json(tcw, shop), "payments")
+    assert payments["present"] is True, payments
+    assert Path(payments["path"]).resolve() == (
+        complex_setup / "libraries/payments").resolve()
+    manifest = yaml.safe_load((shop / ".tcw/tcw-manifest.yaml").read_text())
+    assert manifest["projects"]["payments"] == "../libraries/payments"
+    (shop / ".tcw/tcw-manifest.yaml").unlink()
+    checked = tcw(["validate"], shop)
+    report = checked.out + checked.err
+    assert "payments" in report and "unresolved" in report, report
+
+
+def test_26_project_variable(tcw, complex_setup, tmp_path, monkeypatch):
+    """Row 26: `TCW_PROJECT_<ID>` places a project that has moved.
+
+    `payments` moves out of the setup, so neither `shop`'s manifest nor the
+    search finds it. Its own committed manifest still places `company` at
+    `../../company`, relative to where it used to be, so `company` is placed
+    by a variable too: TCW refuses a manifest and the search that disagree."""
+    moved = tmp_path / "elsewhere" / "payments"
+    moved.parent.mkdir()
+    shutil.move(complex_setup / "libraries/payments", moved)
+    shop = complex_setup / "shop"
+    (shop / ".tcw/tcw-manifest.yaml").unlink()
+    monkeypatch.setenv("TCW_PROJECT_PAYMENTS", str(moved))
+    monkeypatch.setenv("TCW_PROJECT_COMPANY", str(complex_setup / "company"))
+    payments = _parent(_info_json(tcw, shop), "payments")
+    assert payments["present"] is True
+    assert Path(payments["path"]).resolve() == moved.resolve()
+    assert tcw(["validate"], shop).code == 0
+
+
+def test_27_inherit_per_link(tcw, complex_setup):
+    """Row 27: `shop-web`'s link to `shop` takes taxonomy and capabilities
+    but not `config`, so `shop`'s tags do not reach it."""
+    web = complex_setup / "shop-web"
+    tags = tcw(["work", "tags", "list"], web)
+    assert tags.code == 0, tags.err
+    assert tags.out.split() == ["web"], tags.out
+    up = tcw(["capabilities", "list", "--scope", "up"], web)
+    assert up.code == 0, up.err
+    for full_id in ("shop.capabilities/checkout/pay",
+                    "payments.capabilities/payments/refund",
+                    "shop-web.capabilities/accounts/sign-in"):  # an override
+        assert full_id in up.out.split(), (full_id, up.out)
+    terms = tcw(["taxonomy", "list", "--scope", "up"], web)
+    assert "company.taxonomy/customer" in terms.out.split(), terms.out
+
+
+def test_28_children_and_scope_down(tcw, complex_setup):
+    """Row 28: `shop` lists its children, which name it back, and reaches
+    their records with `--scope down`."""
+    shop = complex_setup / "shop"
+    down = tcw(["capabilities", "list", "--scope", "down"], shop)
+    assert down.code == 0, down.err
+    assert "shop-web.capabilities/accounts/sign-in" in down.out.split(), \
+        down.out
+    config = complex_setup / "shop-mobile/.tcw/tcw-config.yaml"
+    data = yaml.safe_load(config.read_text())
+    del data["parents"]
+    config.write_text(yaml.safe_dump(data, sort_keys=False))
+    checked = tcw(["validate"], shop)
+    report = checked.out + checked.err
+    assert checked.code == 1, report
+    assert re.search(r"(?m)^error:.*shop-mobile", report), report
+
+
+def test_29_cross_project_items(tcw, complex_setup):
+    """Row 29: items that refer to another project's items: a `blocked-by`
+    naming a `payments` item, and a `parent` naming a `shop` item."""
+    refunds = items_by_title(tcw, complex_setup / "libraries/payments")[
+        "Support card refunds"]
+    storefront = items_by_title(tcw, complex_setup / "shop")[
+        "Launch the new storefront"]
+    mobile = complex_setup / "shop-mobile"
+    wallet = items_by_title(tcw, mobile)["Add Apple and Google Pay"]
+    shown = tcw(["work", "show", id_path(wallet)], mobile)
+    assert shown.code == 0, shown.err
+    assert re.search(rf"(?m)^blocked-by: {re.escape(refunds['full-id'])}$",
+                     shown.out), shown.out
+    web = complex_setup / "shop-web"
+    page = items_by_title(tcw, web)["Build the product page"]
+    shown = tcw(["work", "show", id_path(page)], web)
+    assert shown.code == 0, shown.err
+    assert re.search(rf"(?m)^parent: {re.escape(storefront['full-id'])}$",
+                     shown.out), shown.out
+
+
+def test_30_front_matter_layout(tcw, complex_setup):
+    """Row 30: `shop-web` keeps its records' fields as front matter in
+    `description.md`, with no state file."""
+    web = complex_setup / "shop-web"
+    shown = tcw(["capabilities", "show", "accounts/sign-in"], web)
+    assert shown.code == 0, shown.err
+    assert re.search(r"(?m)^Priority: P0$", shown.out), shown.out
+    assert re.search(r"(?m)^overrides: company\.capabilities/accounts/"
+                     r"sign-in$", shown.out), shown.out
+    checked = tcw(["validate"], web)
+    assert checked.code == 0, checked.out + checked.err
+    folder = web / "docs/capabilities/accounts/sign-in"
+    assert not (folder / "tcw-capability.yaml").exists()
+    assert (folder / "description.md").read_text().startswith("---\n")
+    assert _config(web)["record-layout"] == "front-matter"
+
+
+def test_31_change_to_another_project_refused(tcw, complex_setup):
+    """Row 31: `shop-web` cannot remove a record that belongs to `shop`."""
+    web = complex_setup / "shop-web"
+    refused = tcw(["capabilities", "rm", "checkout/pay"], web)
+    assert refused.code == 3, refused.out + refused.err
+    assert (complex_setup / "shop/docs/capabilities/checkout/pay").is_dir()
+
+
+def test_32_project_commands(tcw, complex_setup):
+    """Row 32: `project list`, `info` and `config --origin` in `shop`."""
+    shop = complex_setup / "shop"
+    listed = tcw(["project", "list"], shop)
+    assert listed.code == 0, listed.err
+    assert set(listed.out.split()) == {"company", "payments", "shop",
+                                       "shop-web", "shop-mobile"}, listed.out
+    info = tcw(["project", "info"], shop)
+    assert info.code == 0, info.err
+    assert re.search(r"(?m)^load order: company, payments, shop$", info.out)
+    origin = tcw(["project", "config", "--origin"], shop)
+    assert origin.code == 0, origin.err
+    assert re.search(r"(?m)^\s*- security\s+# company, project", origin.out), \
+        origin.out
+    assert re.search(r"(?m)^\s*- storefront\s+# shop, project", origin.out), \
+        origin.out

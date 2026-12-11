@@ -1,0 +1,7 @@
+tcw-version: 4.3.0
+title: Build the product page
+stage: request
+priority: medium
+tags:
+- web
+parent: shop.work/2026-12-10-launch-the-new-storefront

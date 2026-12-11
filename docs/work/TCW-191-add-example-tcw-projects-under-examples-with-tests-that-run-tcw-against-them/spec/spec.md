@@ -129,7 +129,9 @@ The setups:
   - A library outside the sibling search. `payments` is under `libraries/`,
     so `shop` has to find it through a committed manifest,
     `shop/.tcw/tcw-manifest.yaml` with a relative path. Manifests are read
-    before the search (`docs/guide/multi-repo.md:216-252`).
+    before the search (`docs/guide/multi-repo.md:216-252`). For the same
+    reason `payments` finds `company` through its own committed manifest,
+    `libraries/payments/.tcw/tcw-manifest.yaml`.
   - Per-link `inherit:` choices, `children:`, work items that refer to
     another project's items, and the `front-matter` record layout.
 
@@ -308,7 +310,9 @@ suite's existing isolation in `tests/conftest.py`: `TCW_PROJECT_*` and
      `tcw validate` reports its parent as unresolved and exits 0 (UC-6);
    - row 24 removes `shop`'s own object (Design 2.1);
    - row 26 moves `payments` out of the copied setup and sets
-     `TCW_PROJECT_PAYMENTS`.
+     `TCW_PROJECT_PAYMENTS`, and `TCW_PROJECT_COMPANY` too, since the moved
+     `payments`' own manifest still places `company` relative to its old
+     folder.
 3. **A guard test.** For every project in every setup, in place: `tcw -C
    <project> validate` exits 0 with no `error:` line and no `warning:` line
    (row 12). Every project ID under `examples/` is unique and is not `tcw`.

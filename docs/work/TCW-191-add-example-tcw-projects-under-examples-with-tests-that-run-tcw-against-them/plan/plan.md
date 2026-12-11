@@ -485,6 +485,47 @@ explanation of the two-parents warning and its remedy, and the note that
 `capabilities show checkout/pay` in a project that does not own it needs
 `--scope up`.
 
+(Corrected at implement:
+- `payments` also needs a committed `.tcw/tcw-manifest.yaml`, placing
+  `company` at `../../company`. The search tests the folders next to a
+  project and each folder above it, never the neighbours of those, so from
+  `libraries/payments` it does not reach `complex/company`; without the
+  manifest `validate` in `payments` reports `company` unresolved.
+- `payments` takes no configuration from `company`, so it has no tags; its
+  item is made untagged, with `--priority high`.
+- `shop`'s own `checkout/pay` cannot be made by one command: `capabilities
+  add` is refused at an inherited path, and `capabilities set` takes no
+  `name` field. It is made with `tcw capabilities set checkout/pay --status
+  Supported`, then its `name:` and `description.md` are written by hand,
+  which makes it the complete object D2.1's warning asks for.
+- `shop`'s item at `plan` also has a short `plan.md`, as bookshelf's item at
+  plan does.
+- `shop-web`'s tags are `- inherit: true` and `web`. `tcw work tags add web`
+  wrote only `web`, since the link passes no `config`; but a tags list
+  without `inherit: true` takes no parent's tags whatever the link says, so
+  row 27's Removal (dropping `inherit:` from the link) would not change the
+  tags and its test could not fail. The `inherit: true` line is written by
+  hand, so the link's `inherit:` is what keeps `shop`'s tags out.
+- `shop-web` also has its own `web/browse` capability, so the front-matter
+  layout shows a complete record as well as an override.
+- `tcw work new --parent shop.work/…` in `shop-web` makes the item at the top
+  of `shop-web`'s work folder: an item is nested only in its own project's
+  parent.
+- Row 26's test sets `TCW_PROJECT_COMPANY` as well. The moved `payments`
+  still carries its own manifest placing `company` at `../../company`,
+  relative to its old folder; TCW refuses a manifest entry that disagrees
+  with the search, so `company` must be placed too.
+- Row 27's test checks `shop.capabilities/checkout/pay`,
+  `payments.capabilities/payments/refund` and the override
+  `shop-web.capabilities/accounts/sign-in` under `--scope up`. A plain list
+  prints an override under its own identifier, so `company`'s
+  `accounts/sign-in` is not a line of its own.
+- Row 24's test removes the whole `shop/docs/capabilities/checkout/` folder,
+  since an empty `checkout/` left behind draws a second warning, and checks
+  that D2.1's warning is the only one.
+- All five projects validated clean in place before the tests were trusted:
+  no warning outside D2.1.)
+
 Done when: these pass, and the guard test passes in place for all eight
 projects.
 
