@@ -48,6 +48,13 @@ file you have not committed or ignored, such as a scratch `notes.md` at the
 root, fails the suite on your machine; CI is not affected. Commit it where the
 map says, ignore it, or move it out of the repository.
 
+Three checks keep each fact in one place: the suite fails when a skill repeats
+most of the wording of a guide, the README or another skill, when a link points
+at a heading that does not exist, and when a paragraph splits a table. Which
+document owns each kind of fact, and what to do when a copy is deliberate, is
+in
+[`docs/development/documentation.md`](docs/development/documentation.md#who-owns-each-kind-of-fact).
+
 ## How work is tracked here
 
 TCW tracks its own development with `tcw work`: every change is a work item under
