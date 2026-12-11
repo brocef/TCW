@@ -7,7 +7,8 @@ one of them, so what the READMEs show is what the current `tcw` does.
 ## Before you run anything
 
 **Run `tcw` only inside a project folder**, such as
-`examples/unary/bookshelf`, or point at one with `tcw -C <project folder>`.
+`examples/unary/bookshelf`, or point at one with `tcw -C`, as in
+`tcw -C examples/unary/bookshelf validate` run from the repository root.
 `examples/` and the setup folders under it (`unary/`, `simple-inheritance/`,
 `complex/` and `complex/libraries/`) are not TCW projects. A `tcw` command run
 in one of them looks upward for the nearest project and finds the TCW

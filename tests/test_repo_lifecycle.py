@@ -48,6 +48,7 @@ DOCUMENTATION = {
     ("skills/<component>/SKILL.md", "Skill-Driven-Component"),
     ("skills/configure/references/<document>.md", "Configuration-Key-Change"),
     ("docs/use-cases.md", "Project-Setup-Change"),
+    ("examples/<setup>/README.md", "Public-API"),
 }
 
 # Programs a `command:` hook runs a script with; the script is then its
