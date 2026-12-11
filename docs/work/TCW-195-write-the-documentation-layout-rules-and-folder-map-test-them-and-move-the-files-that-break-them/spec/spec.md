@@ -1,6 +1,6 @@
 # Spec — Write the documentation layout rules and folder map, test them, and move the files that break them
 
-Child of TCW-194. The agreed layout is in TCW-194's `design.md`; this spec
+Child of TCW-194. The agreed layout is in TCW-194's `resources/design.md`; this spec
 turns it into checkable changes. It assumes TCW-190 to TCW-193 are merged
 first (TCW-192 blocks this item): `examples/` exists, and the sample blocks in
 `README.md` and `docs/guide/*.md` have been rewritten from real output.
@@ -55,7 +55,7 @@ removed capabilities. No taxonomy changes.
 ## Non-goals
 
 - Moving the TCW stores (`docs/taxonomy/`, `docs/capabilities/`, `docs/work/`).
-  They stay at TCW's default location (TCW-194 `design.md`, "Decisions").
+  They stay at TCW's default location (TCW-194 `resources/design.md`, "Decisions").
 - Moving `docs/release-notes/` or `docs/changelogs/`. `scripts/cut_version.py:37-39`
   reads their `upcoming/` folders.
 - Rewriting the text of any moved document. Only link targets and paths
