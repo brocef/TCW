@@ -63,7 +63,9 @@ folder holds names only TCW's own files (`docs/guide/configuration.md:29-46`).
   vanish from every clone), no command's output or `--help` changes, and
   `tcw validate` gains no check.
 - **No migration step.** `tcw migrate` does not move anyone's files.
-- **This repository's own files** move in TCW-195, not here.
+- **This repository's own files** move in TCW-195, not here. The example
+  projects under `examples/` are the exception: they show users what the
+  advice looks like, so this item moves their files (Design 5a).
 - **One owner per fact** between guides and skills is TCW-197. This item
   changes the text both currently hold; it does not decide which keeps it.
 - **Where TCW's built-in text lives** (`tcw/work/prompts/`,
@@ -89,8 +91,10 @@ lists what TCW itself keeps there. After that list it gains a short part,
   configuration binds with `file:`: extra stage instructions, procedure text,
   templates. The guide suggests, without requiring it, `.tcw/prompts/lifecycle/`
   for text bound to stages (with `lifecycle/templates/` for outlines) and
-  `.tcw/prompts/procedures/` for procedure text: the layout TCW's own
-  repository uses after TCW-195 and TCW-191's examples use. *Decided by the
+  `.tcw/prompts/procedures/` for procedure text. It is the layout TCW's own
+  example project `examples/unary/bookshelf` uses once this item moves its
+  files (Design 5a), and the layout TCW's own repository uses after TCW-195;
+  until TCW-195 lands, the guide does not claim the latter. *Decided by the
   user, 2026-12-10: the guide suggests these subfolders, as a suggestion and
   not a rule.*
 - `.tcw/hooks/` is the recommended place for the scripts TCW runs for you: the
@@ -228,9 +232,67 @@ new path, and moves below the "Binding kinds" table: today it sits between
 the table's `file` row and its `generate` row, so the `generate`, `skill` and
 `command` rows render as stray text with no header.
 
-The stage examples show the suggested `lifecycle/` subfolder (Design 1). If
-the user declines suggesting subfolders, they become `.tcw/prompts/<name>.md`;
-procedures keep `procedures/` either way, as in TCW-191's examples.
+The stage examples show the suggested `lifecycle/` subfolder and the
+procedure example the `procedures/` subfolder (Design 1).
+
+### 5a. TCW's own example project follows the advice
+
+TCW-191's example projects already keep their hook scripts in
+`.tcw/hooks/` and their `file:` prompt files in `.tcw/prompts/`, but not in
+the layout Design 1 recommends. Only `examples/unary/bookshelf` binds prompt
+files or scripts (no other example's configuration holds a `file:` or
+`generate:` binding), and it differs in two ways:
+
+- its prompt files sit directly in `.tcw/prompts/` (`spec.md`,
+  `implement.md`, and the procedure text `create-work.md`), not in
+  `lifecycle/` and `procedures/`;
+- its `generate:` script is in the prompts folder:
+  `examples/unary/bookshelf/.tcw/tcw-config.yaml:40` runs
+  `generate: sh .tcw/prompts/plan-context.sh`, where Design 1 recommends
+  `.tcw/hooks/`.
+
+TCW-191's spec says the examples follow whatever folders this item settles
+on (`docs/work/TCW-191-…/spec/spec.md:257-266`, "Where the files live"), so
+this item moves them. A user reading the guide's advice and then the
+example would otherwise see two layouts.
+
+| Now (under `examples/unary/bookshelf/`) | Becomes |
+| --- | --- |
+| `.tcw/prompts/spec.md` | `.tcw/prompts/lifecycle/spec.md` |
+| `.tcw/prompts/implement.md` | `.tcw/prompts/lifecycle/implement.md` |
+| `.tcw/prompts/create-work.md` | `.tcw/prompts/procedures/create-work.md` |
+| `.tcw/prompts/plan-context.sh` | `.tcw/hooks/plan-context.sh` |
+
+The files move with `git mv`, so their history follows. Everything that
+names them follows too:
+
+- `examples/unary/bookshelf/.tcw/tcw-config.yaml`: the `file:` bindings at
+  `:28`, `:46` and `:67`, and the `generate:` binding at `:40`, which becomes
+  `generate: sh .tcw/hooks/plan-context.sh`.
+- `plan-context.sh` itself: today it lists `"$TCW_CONFIG_DIR"/.tcw/prompts/*.md`,
+  which finds nothing once the files are in subfolders. It lists
+  `"$TCW_CONFIG_DIR"/.tcw/prompts/*/*.md` instead, printing each path from
+  `.tcw/prompts/` (`lifecycle/implement.md`), so its output is
+  `Prompt files in .tcw/prompts: lifecycle/implement.md lifecycle/spec.md procedures/create-work.md`.
+  Its comment changes to match.
+- `examples/unary/README.md` rows 5 (`:108-113`), 7 (`:152`) and 8
+  (`:163`) name the new paths, and its folder tree (`:13-14`) shows
+  `prompts/lifecycle/` and `prompts/procedures/`, with `hooks/` described as
+  the scripts TCW runs, the `generate:` script among them.
+- `tests/test_examples.py`: `test_05_stage_prompt_bindings` (`:344`, the
+  script's expected output at `:349-350`, and `:358`),
+  `test_07_procedure_extended` (`:397`) and the comment at `:414` name the
+  new paths.
+- `tests/test_examples.py:186-206`, `test_prompt_files_under_prompts`, is
+  tightened: today a `command:` or `generate:` binding may run a script under
+  either `.tcw/hooks/` or `.tcw/prompts/`; after this item it must run one
+  under `.tcw/hooks/`. Its docstring and name say so
+  (`test_prompt_files_and_scripts_where_the_guide_recommends`).
+
+TCW-191's upcoming changelog file
+(`docs/changelogs/upcoming/TCW-191-…md:26`) says "prompt files live under
+`.tcw/prompts/`", which stays true; it is another item's file and is not
+edited. This item's own changelog entry records the move (Design 8).
 
 ### 6. The commit hook example
 
@@ -277,7 +339,21 @@ the guide, linked from the work-lifecycle key reference.
 - `docs/changelogs/upcoming/` file of the same name, under `## Changed`: the
   guide's `.tcw/` section, the binding examples, the two capability
   records, the `configure` skill's sentence, and the repaired "Binding kinds"
-  table.
+  table; and, under `## Internal`, the example project's moved files and the
+  tightened `test_prompt_files_under_prompts`.
+- The documentation entries this item fires, from `tcw work docs`:
+  `docs/guide/<topic>.md` (Guide-Topic-Change: the configuration guide),
+  `README.md` (Public-API: the guide-table row, Design 7), the two upcoming
+  files above (Public-API, Any-Code-Change),
+  `skills/configure/references/<document>.md` (the binding examples; no key
+  changes, so Configuration-Key-Change does not strictly fire, but these files
+  are edited), `docs/use-cases.md` (Project-Setup-Change: the UC-3 known gap,
+  Design 4), and **`examples/<setup>/README.md`** (Public-API:
+  `examples/unary/README.md` names the moved files, Design 5a; the index in
+  `examples/README.md` names no prompt file and is unchanged). `docs/guide/jira.md`
+  and `skills/<component>/SKILL.md` do not fire: no Jira behavior and no
+  component's command changes; `skills/configure/SKILL.md` is edited for
+  Design 6a.
 
 ### 9. Order with TCW-195 and TCW-191
 
@@ -287,11 +363,11 @@ each. Both items edit `docs/guide/configuration.md` (TCW-195 changes the link
 at `:427`) and TCW-195 restructures `README.md`, whose guide-table row this
 item edits; whichever lands second rebases. TCW-197 edits paragraphs in
 the same reference files in place and moves none of them.
-TCW-191's example projects already keep hook scripts in
-`<project>/.tcw/hooks/` and `file:` prompt files in `<project>/.tcw/prompts/`
-(`docs/work/TCW-191-…/spec/spec.md`, Design 3, "Where the files live"); the
-folder names here are the same, and if they ever change, TCW-191's examples
-follow.
+TCW-191's example projects use the same two folder names, but not yet the
+suggested subfolders, and one keeps a `generate:` script in the prompts
+folder; this item brings them into line (Design 5a). TCW-191 is completed,
+so nothing there is waiting on this. If the folder names ever change again,
+the examples follow.
 
 ## Abstraction litmus test
 
@@ -407,6 +483,16 @@ advice in a parent and child linked by `parents:`, not only a single project.
     script.
 13. No file under `tcw/` changes, and the full suite passes when run as CI
     runs it (bare `pytest`).
+14. `examples/unary/bookshelf` keeps its stage prompt files in
+    `.tcw/prompts/lifecycle/`, its procedure text in `.tcw/prompts/procedures/`
+    and its `generate:` script in `.tcw/hooks/`, as Design 5a's table says,
+    with `.tcw/prompts/` holding no file directly; `examples/unary/README.md`
+    names the new paths and no old one; and `test_prompt_files_under_prompts`
+    (renamed as Design 5a says) fails for a `command:` or `generate:` binding
+    that runs a script under `.tcw/prompts/`, which is checked by pointing the
+    bookshelf's `generate:` back at `.tcw/prompts/plan-context.sh` once, seeing
+    the test fail, and restoring it. `tests/test_examples.py` passes, including
+    `test_05_stage_prompt_bindings` with the script's new output.
 
 ### Coverage
 
@@ -425,6 +511,7 @@ advice in a parent and child linked by `parents:`, not only a single project.
 | 11 | n/a | n/a | n/a | n/a | table renders | n/a | n/a | n/a | n/a | n/a |
 | 12 | n/a | n/a | n/a | known gap recorded | n/a | n/a | n/a | n/a | n/a | n/a |
 | 13 | n/a | n/a | n/a | n/a | n/a | n/a | n/a | `git diff --stat -- tcw/` empty | n/a | n/a |
+| 14 | n/a | n/a | n/a | n/a | D5a: `tests/test_examples.py`, the tightened test, and a one-time failing check | n/a | n/a | n/a | n/a | D9: examples brought into line |
 
 ## Risks
 
@@ -467,3 +554,17 @@ here changes for it.
 Revised again 2026-12-10 after the TCW-197 review: the user decided the
 configuration-key reference stays in `skills/configure/references/`, so this
 spec names `work.md` and `personal.md` there directly instead of by role.
+
+Revised 2026-12-11 at plan: the spec said the suggested `lifecycle/` and
+`procedures/` subfolders were the layout TCW-191's examples use, and that the
+examples already matched. They do not: `examples/unary/bookshelf` keeps its
+prompt files directly in `.tcw/prompts/` and runs its `generate:` script from
+`.tcw/prompts/plan-context.sh`, where the user decided such scripts belong in
+`.tcw/hooks/`. TCW-191's spec says its examples follow this item's folders,
+and the guide would otherwise recommend one layout while TCW's own example
+shows another. Corrected Designs 1, 5 and 9; added Design 5a (move the
+example's files, update its configuration, script, README and tests, and
+tighten `test_prompt_files_under_prompts` so a script must be under
+`.tcw/hooks/`), criterion 14 with its coverage row, and the documentation
+entries in Design 8, `examples/<setup>/README.md` among them. Decided by the
+user, through the session lead, 2026-12-11.
