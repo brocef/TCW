@@ -14,10 +14,13 @@ from __future__ import annotations
 import re
 import shlex
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from tcw.config import load_config
+from tcw.work.advance import binding_applies
+from tcw.work.resolve import procedure_prompt, stage_prompt
 from tcw.work.jira.config import parse_jira_config
 
 REPO = Path(__file__).resolve().parent.parent
@@ -135,3 +138,85 @@ def test_the_documentation_entries_are_those_of_design_6_4(config):
     assert not [e for e in entries if "dod.yaml" in e.description]
     guide = next(e for e in entries if e.trigger == "Guide-Topic-Change")
     assert "Jira-Change" in guide.description
+
+
+# ── TCW-195 criterion 4: each stage's composed text carries each bound file ───
+
+# One sentence per file this repository binds, copied from that file and
+# written beside its path. `test_every_sentence_occurs_once_in_its_file` checks
+# each is in its file exactly once, and `test_the_sentence_table_names_every_bound_file`
+# that the table names exactly the files the configuration binds, so a new
+# binding cannot be left out of it.
+SENTENCES = {
+    "docs/lifecycle/abstraction.md":
+        "Who owns this fact: the backend, or the repository?",
+    "docs/lifecycle/harness.md":
+        "A requirement carried only by a Claude-only mechanism is a "
+        "requirement a Codex or Pi user does not get.",
+    "docs/lifecycle/implementation.md": "## Tests that cannot narrow a criterion",
+    "docs/lifecycle/review.md": "# Review rules for this repository",
+    "docs/lifecycle/templates/spec.md": "A blank cell is the finding.",
+    "docs/lifecycle/templates/spec-bug.md":
+        "_The steps that produce the defect, and what happens instead of what should._",
+    "docs/procedures/create-work.md":
+        "## This project: say why the work is worth doing",
+}
+
+SPEC = "docs/lifecycle/templates/spec.md"
+SPEC_BUG = "docs/lifecycle/templates/spec-bug.md"
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _stand_in(tags=()):
+    """What `binding_applies` reads of an item: its `tags`; and its `slug`,
+    which the prompt environment names."""
+    return SimpleNamespace(tags=list(tags), slug="tcw.work/TCW-0-stand-in")
+
+
+def _composed(config, stage=None, procedure=None, tags=()) -> str:
+    if procedure is not None:
+        return _flat(procedure_prompt(config.work, procedure, item=_stand_in(tags),
+                                      project_root=REPO).text)
+    return _flat(stage_prompt(config.work, stage, item=_stand_in(tags),
+                              project_root=REPO).text)
+
+
+def test_the_sentence_table_names_every_bound_file(config):
+    assert set(SENTENCES) == {value for _, _, value in _bindings(config, "file")}
+
+
+@pytest.mark.parametrize("rel", sorted(SENTENCES))
+def test_every_sentence_occurs_once_in_its_file(rel):
+    text = _flat((REPO / rel).read_text(encoding="utf-8"))
+    assert text.count(_flat(SENTENCES[rel])) == 1, (
+        f"{rel} does not hold its sentence exactly once: {SENTENCES[rel]!r}")
+
+
+@pytest.mark.parametrize("stage, tags", [
+    ("spec", ()), ("spec", ("bug",)), ("plan", ()), ("implement", ()),
+    ("review", ())])
+def test_each_stage_carries_the_text_of_every_file_it_binds(config, stage, tags):
+    text = _composed(config, stage=stage, tags=tags)
+    item = _stand_in(tags)
+    bound = [b.value for b in config.work.stage(stage).prompt or ()
+             if b.kind == "file" and binding_applies(b, item)]
+    assert bound, f"{stage} binds no file"
+    for rel in bound:
+        assert _flat(SENTENCES[rel]) in text, (
+            f"{stage} (tags {list(tags)}) does not carry {rel}")
+
+
+@pytest.mark.parametrize("tags, present, absent", [
+    (("bug",), SPEC_BUG, SPEC), ((), SPEC, SPEC_BUG)])
+def test_spec_carries_one_outline_chosen_by_the_bug_tag(config, tags, present, absent):
+    text = _composed(config, stage="spec", tags=tags)
+    assert _flat(SENTENCES[present]) in text, f"spec (tags {list(tags)}) lacks {present}"
+    assert _flat(SENTENCES[absent]) not in text, f"spec (tags {list(tags)}) carries {absent}"
+
+
+def test_the_create_work_procedure_carries_its_file(config):
+    text = _composed(config, procedure="create-work")
+    assert _flat(SENTENCES["docs/procedures/create-work.md"]) in text
