@@ -112,8 +112,9 @@ is developed. Four facts make the layout work:
   `.tcw/` is.
 - **Scripts run from the project's root**, so
   `command: sh .tcw/hooks/notify-team.sh` works as written.
-- **Nothing in TCW objects to extra files there.** `tcw validate` checks only
-  the stores, and TCW never lists what `.tcw/` holds.
+- **Nothing in TCW objects to extra files there.** `tcw validate` checks your
+  configuration and the stores, not the other files in `.tcw/`, and TCW never
+  lists what `.tcw/` holds.
 
 **It is a recommendation, not a rule.** Where to keep these files is the
 choice of the people who maintain the project; TCW encourages `.tcw/` and
@@ -369,7 +370,7 @@ work:
                 - blob: "In this repository, specs name the options they rejected."
                 - file: .tcw/prompts/lifecycle/spec-for-bugs.md
                   when: { tags: [bug] }
-                - generate: .tcw/hooks/spec-notes.sh
+                - generate: sh .tcw/hooks/spec-notes.sh
         implement:
             pre:
                 - command: test -f docs/plan-approved

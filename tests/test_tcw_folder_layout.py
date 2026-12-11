@@ -31,17 +31,23 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
                           capture_output=True, text=True)
 
 
-def _set_spec_bindings(root: Path, prompt_file: str) -> None:
+def _set_spec_bindings(root: Path, prompt_file: str, project_id: str) -> None:
     """Bind `prompt_file` to the spec stage with `file:`, after TCW's own
-    text, and run the project's `.tcw/hooks/x.sh` after every move into
-    spec."""
+    text, and run the project's `.tcw/hooks/<project_id>.sh` after every move
+    into spec.
+
+    The `post` list starts with `inherit: true`, so if stage bindings ever
+    crossed a parent link the parent's hook would be added, not replaced; and
+    each project's script has its own name, so the parent's command, run from
+    the child's root, would fail rather than run the child's script."""
     path = config_file(root)
     document = yaml.safe_load(path.read_text())
     work = document.setdefault("work", {}) or {}
     document["work"] = work
     work.setdefault("stages", {})["spec"] = {
         "prompt": [{"inherit": True}, {"file": prompt_file}],
-        "post": [{"command": "sh .tcw/hooks/x.sh"}],
+        "post": [{"inherit": True},
+                 {"command": f"sh .tcw/hooks/{project_id}.sh"}],
     }
     write_config_file(path, yaml.safe_dump(document, sort_keys=False))
 
@@ -58,9 +64,9 @@ def _make_project(root: Path, project_id: str, markers: Path) -> None:
     prompts.mkdir(parents=True)
     hooks.mkdir(parents=True)
     (prompts / "x.md").write_text(PROMPT_TEXT[project_id] + "\n")
-    (hooks / "x.sh").write_text(
+    (hooks / f"{project_id}.sh").write_text(
         f"#!/bin/sh\ntouch '{markers / f'ran-{project_id}'}'\n")
-    _set_spec_bindings(root, ".tcw/prompts/x.md")
+    _set_spec_bindings(root, ".tcw/prompts/x.md", project_id)
 
 
 @pytest.fixture
@@ -121,11 +127,11 @@ def test_a_move_runs_only_the_projects_own_hook(tcw, family):
 def test_a_child_file_binding_cannot_reach_its_parent(tcw, family, how):
     child = family["child"]
     if how == "relative path":
-        _set_spec_bindings(child, "../.tcw/prompts/x.md")
+        _set_spec_bindings(child, "../.tcw/prompts/x.md", "child")
     else:
         link = child / ".tcw" / "prompts" / "link.md"
         link.symlink_to(family["parent"] / ".tcw" / "prompts" / "x.md")
-        _set_spec_bindings(child, ".tcw/prompts/link.md")
+        _set_spec_bindings(child, ".tcw/prompts/link.md", "child")
     checked = tcw(["validate"], child)
     assert checked.code != 0, checked.out + checked.err
     assert "resolves outside" in checked.out + checked.err
@@ -142,7 +148,7 @@ def test_the_folders_are_committed_by_default(family):
     for name in ("parent", "child"):
         root = family[name]
         ignored = _git(root, "check-ignore", ".tcw/prompts/x.md",
-                       ".tcw/hooks/x.sh")
+                       f".tcw/hooks/{name}.sh")
         assert ignored.returncode == 1, ignored.stdout + ignored.stderr
         assert ignored.stdout == ""
         # The ignore file was written and is being read: the personal file
