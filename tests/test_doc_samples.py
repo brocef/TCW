@@ -38,6 +38,9 @@ def sample_problems(text: str, examples: Path) -> list[str]:
     for number, line in enumerate(lines, start=1):
         match = MARKER.match(line)
         if match is None:
+            if "tcw-example" in line:
+                problems.append(f"line {number}: a tcw-example marker not written "
+                                f"exactly as '<!-- tcw-example: <folder> -->'")
             continue
         indent, folder = match.groups()
         where = f"line {number}"
@@ -105,6 +108,12 @@ def test_a_marker_naming_a_missing_folder_is_reported():
 def test_a_marker_before_a_fence_that_is_not_console_is_reported():
     problems = sample_problems(GOOD.replace("```console", "```text"), EXAMPLES)
     assert problems == ["line 3: the next line is not '```console'"]
+
+
+def test_a_misspelled_marker_is_reported():
+    text = GOOD.replace("bookshelf -->", "bookshelf --> ")
+    problems = sample_problems(text, EXAMPLES)
+    assert problems and "not written exactly" in problems[0]
 
 
 def test_a_block_with_no_tcw_command_is_reported():

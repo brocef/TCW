@@ -541,7 +541,8 @@ example a mobile app appending "…or take a photo with the camera." An override
 that does not list `prependedDocs` or `appendedDocs` keeps the original's.
 
 **Undoing an override.** `reset` drops the override and inherits again, as
-here in a copy of the same `recipes-mobile`:
+here in a copy of the same `recipes-mobile` from
+[the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
 ```console

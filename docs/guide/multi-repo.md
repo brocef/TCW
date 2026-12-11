@@ -332,7 +332,8 @@ needs:
   through `config`. The commands that read or register tags
   (`tcw work tags list`, `tcw work tags add`, `tcw work tags rm`, and
   `--tag` on `tcw work new` and `tcw work edit`) exit 7 when a parent that passes `config` is missing,
-  since that parent may hold `work.tags`, as in the same copy:
+  since that parent may hold `work.tags`, as in the same copy of `recipes-mobile`
+  from [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
     <!-- tcw-example: simple-inheritance/recipes-mobile -->
     ```console
@@ -419,7 +420,8 @@ prints that project's folder, and `tcw -C <folder>`, given straight after
 `tcw`, runs any command as if `tcw` had been started there, with that
 project's own configuration, personal settings, checks and hooks. The folder
 can also be given as a folder address, which TCW finds the way it finds any
-related project. Run from `shop-web`, in a copy of the complex example, the
+related project. Run from `shop-web`, in a copy of
+[the complex example](../../examples/complex/README.md), the
 first command changes `shop`'s item and the second creates an item in
 `shop-mobile` whose parent is that item:
 

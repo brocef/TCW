@@ -354,7 +354,8 @@ $ tcw capabilities list --scope down --namespace checkout --json
 }
 ```
 
-The same command with `--project shop-mobile` lists `shop-mobile`'s own
+The same command with `--project shop-mobile`, in
+[the complex example](../../examples/complex/README.md), lists `shop-mobile`'s own
 record alone, with no `statuses` and no `overridden-by`:
 
 <!-- tcw-example: complex/shop -->

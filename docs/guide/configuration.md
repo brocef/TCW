@@ -308,9 +308,10 @@ tcw work tags list: 'recipes-mobile' inherits its configuration (work.tags) from
 
 There are two remedies:
 
-- **fetch the parent**: `tcw project provision lib` when a manifest entry says
-  where it comes from, as the message says, or add it to a manifest when it is
-  already on this machine somewhere TCW does not look;
+- **fetch the parent**: add it to a manifest, as the message says, when it is
+  already on this machine somewhere TCW does not look, or run
+  `tcw project provision recipes` when a manifest entry gives the repository
+  it comes from;
 - **leave `config` out of that link's `inherit`**, such as
   `inherit: [taxonomy, capabilities]`, when the project should not take its
   configuration from that parent; it then sets its own `work.tags` and
