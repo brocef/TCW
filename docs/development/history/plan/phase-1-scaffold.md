@@ -31,7 +31,7 @@ The bootstrap that turns this planning repo into a working Python project. (Fold
       work/             # Phase 5
     tests/              # pytest over tmp_path git repos
     ```
-    _(Per [`../lifecycle/implementation.md`](../../.tcw/prompts/lifecycle/implementation.md): do **not** pre-abstract a shared tree-store core now. `store/base.py` starts with only what Phase 2 needs; the common primitive is extracted in Phase 4 once two components are real.)_
+    _(Per [`../lifecycle/implementation.md`](../../../../.tcw/prompts/lifecycle/implementation.md): do **not** pre-abstract a shared tree-store core now. `store/base.py` starts with only what Phase 2 needs; the common primitive is extracted in Phase 4 once two components are real.)_
 
 ## CLI skeleton + `tcw init`
 

@@ -28,13 +28,13 @@ REPO = Path(__file__).resolve().parent.parent
 # link that no longer occurs fails `test_every_known_broken_link_still_occurs`,
 # so this list cannot go stale.
 KNOWN_BROKEN = {
-    ("docs/plan/phase-6-beyond.md",
-     "../work/active/2026-06-19-cross-node-recursion-work-spec-2/"):
+    ("docs/development/history/plan/phase-6-beyond.md",
+     "../../../work/active/2026-06-19-cross-node-recursion-work-spec-2/"):
         "the folder of the 2026 work item for \"Spec 2\"; work items of that "
         "time were deleted when completed, and no folder under docs/work/ "
         "holds it now",
-    ("docs/plan/phase-6-beyond.md",
-     "../work/active/2026-06-19-skill-layer-capabilities-process-work-spec-3/"):
+    ("docs/development/history/plan/phase-6-beyond.md",
+     "../../../work/active/2026-06-19-skill-layer-capabilities-process-work-spec-3/"):
         "the same, for \"Spec 3\"",
 }
 

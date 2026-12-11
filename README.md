@@ -457,7 +457,7 @@ adds its own instructions to three stages:
 `implement`, and [`.tcw/prompts/lifecycle/implementation.md`](.tcw/prompts/lifecycle/implementation.md)
 at `implement`.
 
-Older design history lives in [`docs/plan/`](docs/plan/) (the original designs
+Older design history lives in [`docs/development/history/plan/`](docs/development/history/plan/) (the original designs
 for each component); the developer changelog for each version is in [`docs/changelogs/`](docs/changelogs/).
 
 ### Measuring the skill layer
@@ -494,5 +494,4 @@ Apache License 2.0; see [`LICENSE`](LICENSE).
 - [`AGENTS.md`](AGENTS.md): the working rules for contributing. Read it first.
 - [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md): the rule that
   keeps TCW's model independent of the filesystem, in full.
-- [`docs/plan/`](docs/plan/): the original design documents for each component.
 - `tcw work list`: what is being changed in this repository right now.

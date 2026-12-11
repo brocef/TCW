@@ -37,16 +37,14 @@ REPO = Path(__file__).resolve().parent.parent
 # whose path begins `docs/work`, such as a `docs/work-<topic>.md`.
 ARCHIVAL = (
     "docs/work/",           # lifecycle artifacts, frozen once written
-    "docs/plan/",           # the retired build-phase specs
+    "docs/development/history/",  # the retired build-phase specs and the
+                                  # record of TCW's own migration to 3.0
     "docs/changelogs/",     # historical entries, correct as of their version
     "docs/release-notes/",  # same
     # A migration guide's "before" column names the command being migrated away
     # from, so it documents a surface that by definition no longer exists. Not a
     # trailing-slash tree: these are files directly under `docs/`.
     "docs/migration-guide-",
-    # The record of TCW's own migration to 3.0, which names every 2.x key and
-    # command it converted.
-    "docs/tcw-3.0-migration-log.md",
 )
 
 
