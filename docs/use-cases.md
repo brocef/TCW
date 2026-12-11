@@ -269,7 +269,15 @@ repository (UC-4).
   another's unrelated changes. The shipped example,
   `docs/guide/examples/commit-item-after-move.sh`, does this.
 
-**Known gaps**: none recorded.
+**Known gaps**
+
+- Stage and procedure text cannot be shared between the projects of one
+  family except by copying it into each, or by a `generate:` script that reads
+  the shared file. Stage and procedure bindings never cross a parent link, and
+  a `file:` binding must stay inside its own project, symlinks included
+  (`tcw/config.py`, `tcw/work/resolve.py`); a script is not confined, so it
+  can read a file anywhere. The configuration guide's "Your own files in
+  `.tcw/`" says so (TCW-196).
 
 ### UC-4 Many repositories and a planning workspace
 

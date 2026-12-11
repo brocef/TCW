@@ -6,7 +6,7 @@ As a user, I replace or extend the text of one of TCW's procedures in `.tcw/tcw-
 work:
     procedures:
         unattended-work:
-            - file: docs/procedures/unattended-work.md
+            - file: .tcw/prompts/procedures/unattended-work.md
         documentation-sync:
             - inherit: true
             - blob: "Also update docs/guide/ when a CLI flag changes."
