@@ -28,14 +28,9 @@ Codex, and Pi keep all three in step with the code.
     - [Jira](#jira)
 - [TCW Local Web App](#tcw-local-web-app)
 - [Documentation](#documentation)
-- [Development](#development)
-    - [Setting up](#setting-up)
-    - [Running the tests](#running-the-tests)
-    - [How work is tracked here](#how-work-is-tracked-here)
-    - [Measuring the skill layer](#measuring-the-skill-layer)
-    - [Releasing](#releasing)
-    - [Reporting problems](#reporting-problems)
-    - [License](#license)
+- [Contributing](#contributing)
+- [Reporting problems](#reporting-problems)
+- [License](#license)
 - [Further Reading](#further-reading)
 
 ## Problem Statement
@@ -404,88 +399,19 @@ More in [The local web viewer](docs/guide/web-viewer.md).
 
 Every command also has `--help`.
 
-## Development
+## Contributing
 
-This section is for working on TCW itself.
+Working on TCW itself (setting up a checkout, running the tests, how work is
+tracked in this repository, measuring the skill layer and releasing) is
+described in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-### Setting up
-
-```sh
-git clone https://github.com/brocef/TCW.git
-cd TCW
-pip install -e '.[dev]'     # or: scripts/remote_session_setup.sh --force
-```
-
-`scripts/remote_session_setup.sh` installs this checkout with its development
-dependencies and installs the `tcw` plugin from the checkout. In a Claude Code
-remote session it runs by itself: `.claude/settings.json` wires it to
-`SessionStart`, and also enables the `tcw` plugin for this repository. It is safe
-to run repeatedly and prints only when something failed. It is contributor
-tooling, not the install path for users (that is `scripts/session_bootstrap.sh`,
-which installs the released `tcw-cli`).
-
-TCW does not create git worktrees. If you make one with `git worktree add`, the
-editable install still runs the primary checkout's code, not the worktree's. How
-to give the worktree its own environment is in
-[`AGENTS.md`](AGENTS.md#working-in-a-git-worktree).
-
-### Running the tests
-
-```sh
-pytest                  # the Python suite; what CI runs (.github/workflows/test.yml)
-pnpm typecheck          # formatting check, then TypeScript
-pnpm lint               # ESLint over the web app
-pnpm test               # web app unit tests
-pnpm test:e2e           # Playwright end-to-end tests of the web app
-pnpm build              # rebuild the committed web assets
-pnpm prettify           # format source and documentation
-pnpm prettify:check     # check formatting without changing files
-```
-
-The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Python
-tests build their own throwaway git repositories and never read this
-repository's board.
-
-### How work is tracked here
-
-TCW tracks its own development with `tcw work`: every change is a work item under
-`docs/work/`, and `tcw work list` shows what is in progress. The working rules for
-contributors, human or agent, are in [`AGENTS.md`](AGENTS.md). This repository
-adds its own instructions to three stages:
-[`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) at `spec` and
-`plan`, [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) at `spec` and
-`implement`, and [`.tcw/prompts/lifecycle/implementation.md`](.tcw/prompts/lifecycle/implementation.md)
-at `implement`.
-
-Older design history lives in [`docs/development/history/plan/`](docs/development/history/plan/) (the original designs
-for each component); the developer changelog for each version is in [`docs/changelogs/`](docs/changelogs/).
-
-### Measuring the skill layer
-
-[`evals/`](evals/) holds a harness that measures whether this project's lifecycle
-instructions actually reach an agent, and what the plugin's skills add. The test
-suite cannot answer that: it can prove a skill file says the right words, but not
-that an agent read them. Running it starts real agent sessions and costs money;
-`python -m evals.run_evals --axis a --dry-run` shows what it would run.
-
-### Releasing
-
-`python scripts/cut_version.py <patch|minor|major|X.Y.Z>` bumps the version in all
-five files that carry it, combines the waiting changelog and release-note entries
-into that version's files, commits and tags. Each change adds its entries as its
-own file in `docs/changelogs/upcoming/` and `docs/release-notes/upcoming/`, named
-after its work item's folder name (`<folder>.md`), so changes finished on
-separate branches never edit the same file. Pushing the tag publishes the release to
-PyPI. Details, including the one-time PyPI setup, are in
-[`docs/development/releasing.md`](docs/development/releasing.md).
-
-### Reporting problems
+## Reporting problems
 
 File bugs and suggestions on
 [GitHub issues](https://github.com/brocef/TCW/issues). With the plugin installed,
 the `extras-report` skill gives you a ready-to-fill template.
 
-### License
+## License
 
 Apache License 2.0; see [`LICENSE`](LICENSE).
 

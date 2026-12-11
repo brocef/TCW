@@ -28,10 +28,23 @@ work:
   documentation:
   - path: README.md
     trigger: Public-API
-    description: 'Public-facing overview: what TCW is, installation, a short introduction
-      to each part with a link to its guide, and contributor setup; plain, high-readability.
-      What a guide covers belongs in the guide, not here. Update when installation or
-      what a part is for changes.'
+    description: 'Public-facing overview: what TCW is, installation, and a short introduction
+      to each part with a link to its guide; plain, high-readability. What a guide
+      covers belongs in the guide, not here, and material for people working on
+      TCW itself is in CONTRIBUTING.md. Update when installation or what a part is
+      for changes.'
+  - path: CONTRIBUTING.md
+    trigger: Contributor-Workflow-Change
+    description: How to work on TCW itself — setting up a checkout, running the tests,
+      how work is tracked in this repository, measuring the skill layer, and releasing;
+      plain language. Update when how to set up, test, track work in or release this
+      repository changes.
+  - path: docs/development/documentation.md
+    trigger: Documentation-Layout-Change
+    description: Where each kind of Markdown file in this repository goes, and the
+      folder map tests/test_documentation_layout.py checks every Markdown file against.
+      Update when a Markdown file is added where no row of the folder map matches,
+      or when a folder's purpose changes.
   - path: docs/guide/jira.md
     trigger: Jira-Change
     description: User-facing guide to the Jira backend; plain language. Update whenever

@@ -44,6 +44,8 @@ def _spec_headings() -> tuple[str, ...]:
 # named by the item's folder name.
 DOCUMENTATION = {
     ("README.md", "Public-API"),
+    ("CONTRIBUTING.md", "Contributor-Workflow-Change"),
+    ("docs/development/documentation.md", "Documentation-Layout-Change"),
     ("docs/guide/jira.md", "Jira-Change"),
     ("docs/guide/<topic>.md", "Guide-Topic-Change"),
     ("docs/release-notes/upcoming/<folder>.md", "Public-API"),
