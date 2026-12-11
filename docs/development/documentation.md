@@ -3,7 +3,7 @@
 This document is for anyone adding or moving a file in this repository, person
 or agent. It says where each kind of Markdown file belongs, and how to decide
 for a new one. The [folder map](#the-folder-map) below gives every Markdown
-file one place, and `tests/test_documentation_layout.py` fails when a file
+file one place, and [`tests/test_documentation_layout.py`](../../tests/test_documentation_layout.py) fails when a file
 matches no row of it, or more than one.
 
 Each file's place answers four questions about it:
@@ -32,7 +32,7 @@ Ask these questions in order, and stop at the first "yes":
    and `scripts/cut_version.py` reads the `upcoming/` folders of
    `docs/release-notes/` and `docs/changelogs/`.
 2. **Must every agent session in this repository have it?** Then it goes in
-   `AGENTS.md`, which is kept short because every session loads it.
+   [`AGENTS.md`](../../AGENTS.md), which is kept short because every session loads it.
    (`CLAUDE.md` is a link to it.)
 3. **Is it about how TCW itself is built, released or run as a project?** Then
    it is for contributors, and goes in `docs/development/`.
@@ -60,10 +60,12 @@ they belong in `docs/guide/`.
 
 Anything used only by this repository's own TCW setup belongs in `.tcw/`:
 
-- the files its stages and procedures bind as prompt text, in `.tcw/prompts/`
+- the files its stages and procedures bind as prompt text, in
+  [`.tcw/prompts/`](../../.tcw/prompts/)
   (`lifecycle/` for the stages, `lifecycle/templates/` for the spec outlines,
   `procedures/` for the procedures);
-- the scripts its stages run as `pre` and `post` commands, in `.tcw/hooks/`
+- the scripts its stages run as `pre` and `post` commands, in
+  [`.tcw/hooks/`](../../.tcw/hooks/)
   (`require_artifact.py` and `commit-item-after-move.sh`).
 
 Anything the users of the plugin and the library need lives elsewhere:

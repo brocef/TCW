@@ -24,6 +24,8 @@ venv/
 # Local artifacts
 logs/
 .worktrees/
+# The git worktrees agent sessions make for the implement stage.
+.claude/worktrees/
 
 # Working directory the fixture capture scripts build their throwaway nodes in.
 tests/fixtures/*/_scratch/

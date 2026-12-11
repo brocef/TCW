@@ -8,7 +8,11 @@ file checks:
   outside `docs/work/`, points at a file that exists (Design 12), with the
   known exceptions listed in `KNOWN_BROKEN` and each one's reason;
 - that the folder map's parser and matcher read the map as the rules
-  document says (Design 2 and 3).
+  document says (Design 2 and 3);
+- that every one of those Markdown files matches exactly one row of the map,
+  and every row matches at least one file (Design 3);
+- that no live file names a path this item moved files away from
+  (criterion 10), outside the folders that record history.
 """
 
 from __future__ import annotations
@@ -200,3 +204,78 @@ def test_a_file_matching_two_rows_names_both_patterns():
 def test_a_row_matching_nothing_is_reported():
     _, _, empty = coverage(["README.md", "nothing/**"], ["README.md"])
     assert empty == ["nothing/**"]
+
+
+# ── the whole repository against the map (Design 3, rules 1 and 2) ────────────
+
+
+def test_every_markdown_file_matches_exactly_one_row():
+    unmatched, doubled, _ = coverage(real_patterns(), markdown_files())
+    problems = [f"{path}: matches no row of the folder map in {RULES}"
+                for path in unmatched]
+    problems += [f"{path}: matches more than one row: {', '.join(hits)}"
+                 for path, hits in doubled.items()]
+    assert not problems, "\n  ".join(["misplaced Markdown files:", *problems])
+
+
+def test_every_row_of_the_map_matches_a_file():
+    _, _, empty = coverage(real_patterns(), markdown_files())
+    assert not empty, f"rows of the folder map that match no file: {empty}"
+
+
+# ── no live file names a moved path (criterion 10) ─────────────────────────────
+
+MOVED = (r"docs/(lifecycle|procedures|plan)/|docs/(releasing|use-cases)\.md"
+         r"|docs/tcw-3\.0-migration-log|scripts/require_artifact")
+
+# Folders and files that may name the old paths: records of what was true
+# then. The frozen configurations are compared byte for byte by
+# `tests/migrate/test_migrate_config.py`.
+HISTORY = ("docs/work", "docs/changelogs", "docs/release-notes",
+           "docs/development/history", "docs/upgrading",
+           "tests/fixtures/tcw-config-2.8.yaml",
+           "tests/migrate/data/repo-tcw-config-3x.yaml",
+           # This file, which names the old paths in order to check for them.
+           "tests/test_documentation_layout.py")
+
+# Lines that name an old path on purpose, matched by file and by text the
+# line holds, each with its reason. A listed line that no longer occurs fails
+# `test_no_live_file_names_a_moved_path`, so the list cannot go stale.
+NAMES_A_MOVED_PATH = {
+    ("tests/test_migration_guide.py", '"- file: docs/lifecycle/templates/spec-bug.md\\n"'):
+        "asserts what the 2.8 to 3.0 guide says this repository's configuration was",
+    ("tests/test_migration_guide.py", '"- file: docs/lifecycle/templates/spec.md\\n"'):
+        "the same",
+    ("tests/test_migration_guide.py", '"docs/lifecycle/templates/*.md", "docs/procedures/create-work.md"'):
+        "asserts what the 2.8 to 3.0 guide's step 3 says",
+    ("tests/test_migration_guide.py", '"scripts/require_artifact.py",'):
+        "the same",
+    ("tests/test_capabilities_cli_contract.py", "Planning doc: docs/plan/x.md"):
+        "made-up 2.x data in a record, not a path in this repository",
+}
+
+
+def lines_naming_a_moved_path() -> list[tuple[str, str]]:
+    """(file, line) for every line of a tracked or new file that names a
+    moved path, outside `HISTORY`."""
+    out = subprocess.run(
+        ["git", "-C", str(REPO), "grep", "--untracked", "-n", "-E", MOVED, "--",
+         ".", *(f":!{p}" for p in HISTORY)],
+        capture_output=True, text=True)
+    assert out.returncode in (0, 1), out.stderr
+    found = []
+    for hit in out.stdout.splitlines():
+        rel, _, rest = hit.partition(":")
+        _, _, line = rest.partition(":")
+        found.append((rel, line))
+    return found
+
+
+def test_no_live_file_names_a_moved_path():
+    found = lines_naming_a_moved_path()
+    unexpected = [f"{rel}: {line.strip()}" for rel, line in found
+                  if not any(rel == f and text in line for f, text in NAMES_A_MOVED_PATH)]
+    stale = [key for key in NAMES_A_MOVED_PATH
+             if not any(rel == key[0] and key[1] in line for rel, line in found)]
+    assert not unexpected, "lines naming a moved path:\n  " + "\n  ".join(unexpected)
+    assert not stale, f"listed exceptions that match no line any more: {stale}"
