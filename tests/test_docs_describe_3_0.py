@@ -11,7 +11,7 @@ headed `### Working in a git worktree` (`CLAUDE.md` is a symbolic link to
 - the 2.x vocabulary scan (criterion 2), with the table TCW-74 wrote in
   `tests/doc_vocabulary.py`, shared with its own scan of the skills;
 - the link check (criterion 3): every relative Markdown link points at a file
-  that exists, and an `#anchor` into an owned document at a heading in it;
+  that exists, and an `#anchor` into any Markdown file at a heading in it;
 - the command check: every `tcw …` invocation resolves in the 3.0 parser,
   procedure and stage names included, with the same `command_problem` TCW-74's
   scan of the skills uses. The argument parser alone accepts any word as a
@@ -214,7 +214,6 @@ def anchors(text: str) -> set[str]:
 
 def link_problems(rel: str, text: str) -> list[str]:
     """Every link in `text`, the document at `rel`, that points at nothing."""
-    owned = owned_paths()
     folder = (REPO / rel).parent
     problems = []
     for line, target in links(text):
@@ -232,8 +231,9 @@ def link_problems(rel: str, text: str) -> list[str]:
                 continue
         else:
             resolved, target_rel = REPO / rel, rel
-        # The document being scanned is owned, so its own anchors count too.
-        if not fragment or (target_rel != rel and target_rel not in owned):
+        # A link's heading is checked when it points into this document or
+        # into any Markdown file.
+        if not fragment or (target_rel != rel and resolved.suffix != ".md"):
             continue
         heading_text = text if target_rel == rel else resolved.read_text(encoding="utf-8")
         if fragment not in anchors(heading_text):
@@ -257,6 +257,37 @@ def test_the_link_check_reports_a_missing_heading():
                              "See [work](work.md#no-such-heading-anywhere).")
     assert problems == ["docs/guide/x.md:1: work.md#no-such-heading-anywhere: "
                         "no heading with that anchor"]
+
+
+def test_the_link_check_reports_a_skill_link_to_a_missing_guide_file():
+    problems = link_problems("skills/work/SKILL.md", "See [x](../../docs/guide/nowhere.md).")
+    assert problems == ["skills/work/SKILL.md:1: ../../docs/guide/nowhere.md: no such file"]
+
+
+def test_the_link_check_reports_a_skill_link_to_a_missing_guide_heading():
+    problems = link_problems("skills/work/SKILL.md",
+                             "See [x](../../docs/guide/multi-repo.md#no-such-heading).")
+    assert problems == ["skills/work/SKILL.md:1: ../../docs/guide/multi-repo.md#no-such-heading: "
+                        "no heading with that anchor"]
+
+
+def test_the_link_check_reports_a_missing_heading_in_another_skill():
+    problems = link_problems("skills/work/SKILL.md",
+                             "See [x](../taxonomy/SKILL.md#no-such-heading).")
+    assert problems == ["skills/work/SKILL.md:1: ../taxonomy/SKILL.md#no-such-heading: "
+                        "no heading with that anchor"]
+
+
+def test_the_link_check_reports_a_missing_heading_in_contributing():
+    problems = link_problems("docs/guide/x.md",
+                             "See [x](../../CONTRIBUTING.md#no-such-heading).")
+    assert problems == ["docs/guide/x.md:1: ../../CONTRIBUTING.md#no-such-heading: "
+                        "no heading with that anchor"]
+
+
+def test_the_link_check_ignores_the_fragment_of_a_link_to_a_file_that_is_not_markdown():
+    assert link_problems("docs/guide/x.md",
+                         "See [x](../../pyproject.toml#no-such-heading).") == []
 
 
 def test_the_link_check_reports_a_missing_heading_in_the_same_document():
@@ -360,8 +391,8 @@ def test_the_lifecycle_documents_keep_their_rules(rel, phrase):
 def test_harness_points_at_where_a_subagent_is_never_required():
     """TCW-76 review round 2, D3: `harness.md` names the section that says a
     subagent is never required, and that section says so. The link check
-    above reads anchors only in owned documents, and the work skill is not
-    one, so the anchor is checked here."""
+    above checks that the anchor exists; this test checks that the section it
+    names says what the sentence claims."""
     text = " ".join((REPO / ".tcw/prompts/lifecycle/harness.md").read_text(encoding="utf-8").split())
     assert ("a subagent is permitted, never required: a session that cannot dispatch runs "
             "the same stage itself (the `work` skill's [Rules no project text changes]"
