@@ -870,6 +870,7 @@ def test_25_manifest(tcw, complex_setup):
     assert manifest["projects"]["payments"] == "../libraries/payments"
     (shop / ".tcw/tcw-manifest.yaml").unlink()
     checked = tcw(["validate"], shop)
+    assert checked.code == 0, checked.out + checked.err
     report = checked.out + checked.err
     assert "0 errors, 0 warnings, 1 unresolved" in report, report
     assert "project 'payments' is not on this machine" in report, report
