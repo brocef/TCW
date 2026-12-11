@@ -85,7 +85,11 @@ Shared: personal configuration cannot set it.
 Optional. A Jira query (JQL) for more tickets to offer for adoption. By
 default, `tcw work tickets list` offers the tickets of this Jira project that
 are at the inbox stage's status and have no TCW Item yet. With
-`inbox-query`, it offers those and the tickets the query matches.
+`inbox-query`, the tickets the query matches are added to those. With or
+without it, a ticket is listed only if adopting it would be accepted: it is
+in this Jira project, at the status of the inbox or the request stage, with
+no TCW Item, not marked as another TCW project's, and with no folder already
+named for its key.
 
 ### `work.jira.timeout`
 
