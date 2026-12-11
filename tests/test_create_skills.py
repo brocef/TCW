@@ -94,8 +94,6 @@ def test_c16_moved_guidance_is_said_once(phrase, went, left):
     (TAX_SKILL, "taxonomy-create"),
     ("skills/work/SKILL.md", "capabilities-create"),
     ("skills/work/SKILL.md", "taxonomy-create"),
-    ("tcw/work/prompts/implement.md", "capabilities-create"),
-    ("tcw/work/prompts/implement.md", "taxonomy-create"),
     ("tcw/work/procedures/unattended-work.md", "capabilities-create"),
 ])
 def test_c16_every_place_a_record_is_written_names_the_new_skill(rel, skill):
@@ -109,6 +107,8 @@ def test_c16_the_axis_skills_require_the_new_skill(rel, skill):
 
 
 def test_c16_the_implement_prompt_names_the_commands_for_agents_without_skills():
+    """The prompt names the commands rather than the skills: it must work
+    without the plugin, and it is held to 60 lines."""
     text = _flat("tcw/work/prompts/implement.md")
     assert "tcw capabilities procedure create" in text
     assert "tcw taxonomy procedure create" in text

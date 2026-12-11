@@ -338,7 +338,8 @@ becomes the text. It gets:
   `TCW_FORCED` and `TCW_REASON` are absent: nothing is moving.
 - Four more variables, so a short script needs no JSON reader:
   `TCW_HOOK_ROLE` (`prompt` or `procedure`), `TCW_HOOK_KIND` (`generate`),
-  `TCW_HOOK_ID` (the stage or procedure name) and `TCW_HOOK_PHASE` (`prompt`).
+  `TCW_HOOK_ID` (the stage or procedure name), `TCW_HOOK_PHASE` (`prompt`) and
+  `TCW_HOOK_AXIS` (`work`, `capabilities` or `taxonomy`).
 - On standard input, one JSON object:
 
     ```json
@@ -356,7 +357,8 @@ becomes the text. It gets:
             "kind": "generate",
             "id": "spec",
             "phase": "prompt",
-            "body_truncated": false
+            "body_truncated": false,
+            "axis": "work"
         }
     }
     ```
@@ -368,7 +370,8 @@ becomes the text. It gets:
     item's full identifier, and `owner` the ID of the project that owns it;
     `parent`, `blocked-by`, `blocks` and `children` hold full identifiers too.
     `request` is the item's request, cut to 64 KiB, in which case
-    `body_truncated` is `true`, or `null`.
+    `body_truncated` is `true`, or `null`. `axis` is the same as
+    `TCW_HOOK_AXIS`.
 
 A script that runs longer than `work.hooks.timeout`, or prints more than
 `work.hooks.output-cap` bytes, is stopped, and nothing it printed is used. A

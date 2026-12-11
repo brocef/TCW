@@ -151,6 +151,10 @@ CURRENT_FOLDER_READS = {
     # address from when the project there is refused. The read is only for
     # that message, and runs before the folder is changed.
     "cli.py:_enter",
+    # TCW-199: `tcw capabilities procedure` and `tcw taxonomy procedure` find
+    # their project from the folder they run in, as `tcw work procedure` does,
+    # at call time, after `tcw -C` has changed it.
+    "axis_procedures.py:run",
 }
 
 
