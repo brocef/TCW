@@ -200,10 +200,10 @@ class Config:
     values: dict
     origins: dict
     work: Any  # tcw.work.config.WorkConfig
-    jira: Any = None
+    jira: Any = None  # the parsed `work.jira` in Jira mode
     #: `{axis: {procedure id: bindings}}` for the taxonomy and capabilities
     #: axes' procedures, where the configuration sets one (TCW-199).
-    axis_procedures: dict = field(default_factory=dict)  # the parsed `work.jira` in Jira mode
+    axis_procedures: dict = field(default_factory=dict)
     problems: list = field(default_factory=list)
     skipped: list = field(default_factory=list)
     refused: list = field(default_factory=list)

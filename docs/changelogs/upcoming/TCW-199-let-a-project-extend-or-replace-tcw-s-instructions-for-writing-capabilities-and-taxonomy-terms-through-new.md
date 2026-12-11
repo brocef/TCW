@@ -14,7 +14,8 @@
   composed text for the project the command runs in, or for the one `-C`
   names. Outside a project they print TCW's own text.
 - `TCW_HOOK_AXIS` (and `axis` in a `generate:` script's payload) says which
-  axis asked for a procedure: `work`, `capabilities` or `taxonomy`.
+  axis a script is serving: `work` for every stage and work procedure,
+  `capabilities` or `taxonomy` for the new lists.
 - Skills `capabilities-create` and `taxonomy-create`, which read those
   procedures (with a command fallback for harnesses that do not run injected
   commands) and keep fixed the rules that protect the ledger and the registry.
