@@ -45,8 +45,8 @@ links, full identifiers, ownership, inheritance, overrides and `--scope` are
 what every store keeps, whether it is a folder of files or Jira.
 
 It is written for people changing TCW. How to set up each arrangement is in the
-guides, chiefly [`guide/multi-repo.md`](../guide/multi-repo.md) and
-[`guide/jira.md`](../guide/jira.md).
+guides, chiefly [`docs/guide/multi-repo.md`](../guide/multi-repo.md) and
+[`docs/guide/jira.md`](../guide/jira.md).
 
 Each case is marked:
 
@@ -178,7 +178,7 @@ from the readers' side.
 
 - Nothing about a reader is written into the library: not its ID, its paths,
   or its work items. The parent link is declared by the reader alone
-  ([`guide/multi-repo.md`](../guide/multi-repo.md)); the library lists a reader
+  ([`docs/guide/multi-repo.md`](../guide/multi-repo.md)); the library lists a reader
   under `children:` only if its maintainers choose to.
 - Only the owning project changes an object. A command run in the reader that
   would create, change or delete one of the library's objects is refused with
@@ -356,7 +356,7 @@ and code in repository B, committed separately.
 **Seen.** The five projects of UC-3 and UC-4 (`workspace`, `app`, `server`,
 `mobile`, `shared`) all keep their items in one Jira project, here `APP`.
 Each ticket's `TCW Project` field says which TCW project it belongs to, and
-`TCW Item` holds its full identifier ([`guide/jira.md`](../guide/jira.md)).
+`TCW Item` holds its full identifier ([`docs/guide/jira.md`](../guide/jira.md)).
 
 **Requirements**
 
@@ -602,7 +602,7 @@ fresh clone.
 tracked, holds one person's additions, such as their own stage instructions or
 credential variable names, and `.tcw/tcw-manifest.local.yaml` says where
 projects are on their machine
-([`guide/configuration.md`](../guide/configuration.md)).
+([`docs/guide/configuration.md`](../guide/configuration.md)).
 
 **Requirements**
 

@@ -41,6 +41,13 @@ The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Python
 tests build their own throwaway git repositories and never read this
 repository's board.
 
+Every Markdown file must have a place in the folder map in
+[`docs/development/documentation.md`](docs/development/documentation.md), and
+`pytest` checks untracked files as well as committed ones. So a stray Markdown
+file you have not committed or ignored, such as a scratch `notes.md` at the
+root, fails the suite on your machine; CI is not affected. Commit it where the
+map says, ignore it, or move it out of the repository.
+
 ## How work is tracked here
 
 TCW tracks its own development with `tcw work`: every change is a work item under
