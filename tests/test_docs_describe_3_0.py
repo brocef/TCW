@@ -3,9 +3,9 @@ acceptance criteria 1, 2, 3 and 10). Criterion 4's check, that no owned
 document names an entry of the temporary documentation allowance, went with
 the allowance itself (TCW-76 Design 7).
 
-"Owned documents" are the README, every guide but `web-viewer.md`, the three
-lifecycle documents, the `configure` skill, and the section of `AGENTS.md`
-headed `### Working in a git worktree` (`CLAUDE.md` is a symbolic link to
+"Owned documents" are the README, every guide, every Markdown file under
+`skills/` and `agents/`, the three lifecycle documents, and the section of
+`AGENTS.md` headed `### Working in a git worktree` (`CLAUDE.md` is a symbolic link to
 `AGENTS.md`, so it is not read again). Three scans read them:
 
 - the 2.x vocabulary scan (criterion 2), with the table TCW-74 wrote in
@@ -60,15 +60,13 @@ def owned_text(rel: str) -> str:
 
 
 def owned_paths() -> set[str]:
-    """Every owned document's path, by glob, whether rewritten yet or not:
-    the documents whose headings an `#anchor` link is checked against."""
+    """Every document the vocabulary, link and command scans read, by glob."""
     found = {"README.md", AGENTS,
              ".tcw/prompts/lifecycle/abstraction.md", ".tcw/prompts/lifecycle/implementation.md",
-             ".tcw/prompts/lifecycle/harness.md", "skills/configure/SKILL.md"}
-    found |= {p.relative_to(REPO).as_posix() for p in (REPO / "docs/guide").glob("*.md")
-              if p.name != "web-viewer.md"}
-    found |= {p.relative_to(REPO).as_posix()
-              for p in (REPO / "skills/configure/references").glob("*.md")}
+             ".tcw/prompts/lifecycle/harness.md"}
+    found |= {p.relative_to(REPO).as_posix() for p in (REPO / "docs/guide").glob("*.md")}
+    found |= {p.relative_to(REPO).as_posix() for p in (REPO / "skills").rglob("*.md")}
+    found |= {p.relative_to(REPO).as_posix() for p in (REPO / "agents").glob("*.md")}
     return found
 
 
@@ -88,6 +86,7 @@ def test_the_scans_read_exactly_the_owned_documents():
         "docs/guide/linking-and-validation.md",
         "docs/guide/multi-repo.md",
         "docs/guide/taxonomy-and-capabilities.md",
+        "docs/guide/web-viewer.md",
         "docs/guide/work.md",
         ".tcw/prompts/lifecycle/abstraction.md",
         ".tcw/prompts/lifecycle/harness.md",
@@ -99,6 +98,32 @@ def test_the_scans_read_exactly_the_owned_documents():
         "skills/configure/references/projects.md",
         "skills/configure/references/stores.md",
         "skills/configure/references/work.md",
+        "agents/backlog-auditor.md",
+        "agents/reviewer.md",
+        "skills/README.md",
+        "skills/capabilities/SKILL.md",
+        "skills/commands-drive-work-to-completion/SKILL.md",
+        "skills/commands-pause-work/SKILL.md",
+        "skills/commands-plan-work/SKILL.md",
+        "skills/commands-process-inbox/SKILL.md",
+        "skills/documentation-sync/SKILL.md",
+        "skills/documentation-sync/references/cut-version.md",
+        "skills/documentation-sync/references/release-notes-and-changelogs.md",
+        "skills/extras-autonomous-work/SKILL.md",
+        "skills/extras-report/SKILL.md",
+        "skills/extras-triage-issues/SKILL.md",
+        "skills/setup/SKILL.md",
+        "skills/setup/references/capabilities.md",
+        "skills/setup/references/install.md",
+        "skills/setup/references/jira.md",
+        "skills/setup/references/project.md",
+        "skills/setup/references/taxonomy.md",
+        "skills/taxonomy/SKILL.md",
+        "skills/work-create/SKILL.md",
+        "skills/work-create/references/find-overlap.md",
+        "skills/work/SKILL.md",
+        "skills/work/references/commands.md",
+        "skills/work/references/tags.md",
     }
 
 
