@@ -362,9 +362,9 @@ in scope; running the paid harness is not, and is reported as not run.
 `tests/test_shipped_text.py` lists the new skill files and scans the new
 packaged folders; `tests/test_eval_coverage.py` passes through 5.6;
 `tests/test_dynamic_skill_marker.py`, `tests/test_plugin_manifests.py`,
-`tests/test_documentation_layout.py`; and TCW-201's
-`tests/test_one_owner_per_fact.py` if it is on main by review, otherwise run
-against this change from its branch before review.
+`tests/test_documentation_layout.py`; and TCW-201's checks, now on main:
+`tests/test_one_owner_per_fact.py`, `tests/test_markdown_tables.py`,
+`tests/test_docs_describe_3_0.py` and the heading-link check.
 
 ## Abstraction litmus test
 

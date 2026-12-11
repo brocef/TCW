@@ -210,12 +210,27 @@ Tests (new `tests/test_create_skills.py`):
   each axis skill and each Design 5.3 file names its new skill (criterion 16);
 - both setup references name the procedure command (criterion 17).
 
-Then run TCW-201's `tests/test_one_owner_per_fact.py` against this tree: from
-`main` if it has landed, otherwise copied in from branch `impl-201` for one run
-and not committed. Any overlap it finds is fixed in this step.
+TCW-201's checks are on `main` (pulled into the branch before this step) and
+apply to the new and changed Markdown:
 
-Done when: those tests, `test_dynamic_skill_marker`, `test_plugin_manifests`,
-`test_documentation_layout` and the suite are green.
+- `tests/test_one_owner_per_fact.py`: no skill paragraph of 20 or more words
+  may repeat most of a paragraph in a guide, the README or another skill. Each
+  fact is written once where `docs/development/documentation.md` ("Who owns
+  each kind of fact") puts it, and linked from elsewhere. This is why Design 4
+  links to the axis skill rather than restating it.
+- The heading-link check: every `#heading` in a link (the new skills' links
+  into the axis skills, `stores.md` anchors from the guides) must exist in the
+  target file.
+- `tests/test_markdown_tables.py`: every table starts with a header row and a
+  separator row, with no paragraph inside it.
+- `tests/test_docs_describe_3_0.py`: no removed vocabulary or unknown command in
+  any file under `skills/`, so `tcw capabilities procedure` and
+  `tcw taxonomy procedure` must exist (step 4) before the skills name them.
+
+Any finding is fixed in this step.
+
+Done when: those tests, the four above, `test_dynamic_skill_marker`,
+`test_plugin_manifests`, `test_documentation_layout` and the suite are green.
 
 ## Step 6 — Eval cases
 
