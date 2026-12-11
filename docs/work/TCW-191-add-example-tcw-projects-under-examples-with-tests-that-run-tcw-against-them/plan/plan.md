@@ -391,6 +391,28 @@ note that only `work.tags` and `work.jira` pass down a parent link
 (`tcw/config.py:69`), with the stages, hooks and procedures each project's
 own.
 
+(Corrected at implement:
+- Tags are registered with `tcw work tags add`, not by hand. In a project
+  with parents it writes `- inherit: true` itself, so the child's tags list
+  came out as the plan asks with no hand edit.
+- A taxonomy label is `K=V`, so the override is `tcw taxonomy set recipe
+  --label "shown-as=Recipe card"`.
+- `project info` names the parent as `recipes (inherit: all)` with no
+  folder; `project info --json` gives the folder under `parents[].path`, so
+  row 13's test reads it there.
+- Row 17: the parent's `recipes/view-a-recipe` listed no documents, so an
+  override "keeping the parent's" lists would show nothing. It now lists
+  `appendedDocs: [resources/allergies.md]`, and the test checks that the
+  child's Priority-only override still shows that text after the
+  description.
+- Row 18: after `capabilities reset` and `taxonomy rm` the path is no longer
+  the child's own, so `show` without `--scope up` exits 4 and says to add
+  it. The test shows that, then reads the parent's record with `--scope up`.
+- Row 21: `drift` lines are `unreviewed: <full identifier>: …`, so the test
+  matches `recipes.capabilities/recipes/scale-a-recipe` and
+  `…/share-a-recipe`. The Priority-only override of `view-a-recipe` is also
+  listed, since it never set a status.)
+
 Done when: these pass, and the guard test passes in place for both
 projects.
 

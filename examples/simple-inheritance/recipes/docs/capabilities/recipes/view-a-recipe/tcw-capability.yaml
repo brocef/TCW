@@ -1,0 +1,5 @@
+tcw-version: 4.3.0
+name: View a recipe
+Status: Supported
+appendedDocs:
+- resources/allergies.md

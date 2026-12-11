@@ -1,0 +1,10 @@
+tcw-version: 4.3.0
+id: recipes-mobile
+parents: [recipes]
+work:
+  tags:
+    - inherit: true
+    - offline
+  stages:
+    qa:
+      enabled: false

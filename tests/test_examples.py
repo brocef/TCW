@@ -35,6 +35,8 @@ EXAMPLES = REPO / "examples"
 # Project ID -> its folder, relative to `examples/`. Each setup adds its own.
 PROJECTS: dict[str, str] = {
     "bookshelf": "unary/bookshelf",
+    "recipes": "simple-inheritance/recipes",
+    "recipes-mobile": "simple-inheritance/recipes-mobile",
 }
 
 
@@ -615,3 +617,168 @@ def test_10_personal_configuration(tcw, bookshelf, monkeypatch):
     assert "Before you start, read the notes in my-notes.md." in prompt.out
     assert "Keep each change small" in prompt.out  # the project's, kept
     assert "# Stage: implement" in prompt.out      # and TCW's own
+
+
+# ---------------------------------------------------------------------------
+# simple-inheritance: recipes (the parent) and recipes-mobile (the child)
+
+
+@pytest.fixture
+def family(tmp_path):
+    """A copy of the `simple-inheritance` setup; its folder."""
+    return copy_setup("simple-inheritance", tmp_path / "simple-inheritance")
+
+
+@pytest.fixture
+def mobile(family):
+    """The copied child project, `recipes-mobile`."""
+    return family / "recipes-mobile"
+
+
+def test_13_parent_found_next_door(tcw, mobile, tmp_path):
+    """Row 13: the child finds its parent in the folder next to it, with no
+    manifest; copied alone, its parent is reported unresolved."""
+    info = tcw(["project", "info"], mobile)
+    assert info.code == 0, info.err
+    assert re.search(r"(?m)^\s+recipes \(inherit: all\)$", info.out), info.out
+    assert re.search(r"(?m)^load order: recipes, recipes-mobile$", info.out)
+    as_json = tcw(["project", "info", "--json"], mobile)
+    [parent] = json.loads(as_json.out)["project"]["parents"]
+    assert parent["id"] == "recipes" and parent["present"] is True
+    assert Path(parent["path"]).resolve() == (mobile.parent
+                                               / "recipes").resolve()
+    alone = tmp_path / "alone" / "recipes-mobile"
+    shutil.copytree(mobile, alone)
+    checked = tcw(["validate"], alone)
+    assert checked.code == 0, checked.out + checked.err
+    report = checked.out + checked.err
+    assert "recipes" in report and "unresolved" in report, report
+
+
+def test_14_inherited_records(tcw, mobile):
+    """Row 14: inherited taxonomy and capabilities, by full identifier,
+    with `--scope up`."""
+    own = tcw(["capabilities", "list"], mobile)
+    assert own.code == 0, own.err
+    assert "recipes.capabilities/recipes/share-a-recipe" not in own.out.split()
+    up = tcw(["capabilities", "list", "--scope", "up"], mobile)
+    assert up.code == 0, up.err
+    assert "recipes.capabilities/recipes/share-a-recipe" in up.out.split()
+    terms = tcw(["taxonomy", "list", "--scope", "up"], mobile)
+    assert terms.code == 0, terms.err
+    assert "recipes.taxonomy/ingredient" in terms.out.split()
+
+
+def test_15_capability_override(tcw, mobile):
+    """Row 15: a capability override written by `set`, shown by `show`."""
+    shown = tcw(["capabilities", "show", "recipes/add-a-recipe"], mobile)
+    assert shown.code == 0, shown.err
+    assert re.search(r"(?m)^overrides: recipes\.capabilities/recipes/"
+                     r"add-a-recipe$", shown.out), shown.out
+    assert re.search(r"(?m)^Status: Partial$", shown.out), shown.out
+    assert "no photo editing yet" in shown.out
+
+
+def test_16_taxonomy_override(tcw, mobile):
+    """Row 16: a taxonomy override holding only its labels."""
+    shown = tcw(["taxonomy", "show", "recipe"], mobile)
+    assert shown.code == 0, shown.err
+    assert "Recipe card" in shown.out, shown.out
+    assert re.search(r"(?m)^overrides: recipes\.taxonomy/recipe$",
+                     shown.out), shown.out
+
+
+def test_17_attached_documents(tcw, mobile, family):
+    """Row 17: the parent's `prependedDocs`, then the description, then the
+    child's `appendedDocs`; an override listing neither list keeps the
+    parent's (`view-a-recipe`'s `appendedDocs`)."""
+    shown = tcw(["capabilities", "show", "recipes/add-a-recipe"], mobile)
+    assert shown.code == 0, shown.err
+    before = (family / "recipes/docs/capabilities/recipes/add-a-recipe/"
+              "resources/before-you-start.md").read_text().strip()
+    description = (family / "recipes/docs/capabilities/recipes/add-a-recipe/"
+                   "description.md").read_text().strip()
+    out = shown.out
+    assert before.splitlines()[0] in out, out
+    assert description.splitlines()[0] in out, out
+    assert "take a photo" in out, out
+    assert (out.index(before.splitlines()[0])
+            < out.index(description.splitlines()[0])
+            < out.index("take a photo"))
+    view = tcw(["capabilities", "show", "recipes/view-a-recipe"], mobile)
+    assert view.code == 0, view.err
+    assert re.search(r"(?m)^overrides: recipes\.capabilities/recipes/"
+                     r"view-a-recipe$", view.out), view.out
+    assert re.search(r"(?m)^Priority: P1$", view.out), view.out
+    parent_view = family / "recipes/docs/capabilities/recipes/view-a-recipe"
+    view_text = (parent_view / "description.md").read_text().strip()
+    kept = (parent_view / "resources/allergies.md").read_text().strip()
+    assert view.out.index(view_text) < view.out.index(kept), view.out
+    assert before.splitlines()[0] not in view.out
+    assert "take a photo" not in view.out
+
+
+def test_18_undo_override(tcw, mobile):
+    """Row 18: `capabilities reset` and `taxonomy rm` undo an override."""
+    reset = tcw(["capabilities", "reset", "recipes/add-a-recipe"], mobile)
+    assert reset.code == 0, reset.err
+    # no longer this project's own: `show` without `--scope up` refuses
+    gone = tcw(["capabilities", "show", "recipes/add-a-recipe"], mobile)
+    assert gone.code == 4 and "--scope up" in gone.err, gone.err
+    shown = tcw(["capabilities", "show", "recipes/add-a-recipe", "--scope",
+                 "up"], mobile)
+    assert shown.code == 0, shown.err
+    assert re.search(r"(?m)^owner: recipes$", shown.out), shown.out
+    assert not re.search(r"(?m)^overrides:", shown.out), shown.out
+    assert re.search(r"(?m)^Status: Supported$", shown.out), shown.out
+    removed = tcw(["taxonomy", "rm", "recipe"], mobile)
+    assert removed.code == 0, removed.err
+    term = tcw(["taxonomy", "show", "recipe", "--scope", "up"], mobile)
+    assert term.code == 0, term.err
+    assert re.search(r"(?m)^owner: recipes$", term.out), term.out
+    assert "Recipe card" not in term.out
+    assert "Recipe" in term.out
+
+
+def test_19_inherited_tags(tcw, mobile):
+    """Row 19: `work.tags` with `- inherit: true` adds the parent's."""
+    tags = tcw(["work", "tags", "list"], mobile)
+    assert tags.code == 0, tags.err
+    assert set(tags.out.split()) == {"feature", "bug", "offline"}
+
+
+def test_20_add_at_inherited_path_refused(tcw, mobile):
+    """Row 20: `capabilities add` at an inherited path is refused."""
+    refused = tcw(["capabilities", "add", "recipes/share-a-recipe",
+                   "Share a recipe", "--status", "Supported"], mobile,
+                  stdin="Send a recipe to a friend.")
+    assert refused.code == 3, refused.out + refused.err
+    assert "set" in refused.err
+
+
+def test_21_drift(tcw, mobile):
+    """Row 21: `capabilities drift` names inherited capabilities the child
+    never ruled on, and exits 1."""
+    drift = tcw(["capabilities", "drift"], mobile)
+    assert drift.code == 1, drift.out + drift.err
+    found = {line.split(": ")[1] for line in drift.out.splitlines()
+             if line.startswith("unreviewed: ")}
+    assert {"recipes.capabilities/recipes/scale-a-recipe",
+            "recipes.capabilities/recipes/share-a-recipe"} <= found, drift.out
+    # the override that set a status has been ruled on
+    assert not any(f.endswith("/recipes/add-a-recipe") for f in found)
+
+
+def test_22_disabled_stage(tcw, mobile):
+    """Row 22: `qa` disabled, so a completed item needs only its review
+    verdict."""
+    lifecycle = tcw(["work", "lifecycle", "--json"], mobile)
+    assert lifecycle.code == 0, lifecycle.err
+    stages = {stage["name"]: stage
+              for stage in json.loads(lifecycle.out)["stages"]}
+    assert stages["qa"]["enabled"] is False
+    done = items_by_title(tcw, mobile)["Save recipes for offline use"]
+    assert done["stage"] == "completed"
+    folder = Path(done["path"])
+    assert "verdict: accepted" in (folder / "review/round-1.md").read_text()
+    assert not (folder / "qa").exists()

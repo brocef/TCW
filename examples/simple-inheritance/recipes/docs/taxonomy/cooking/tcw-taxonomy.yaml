@@ -1,0 +1,8 @@
+tcw-version: 4.3.0
+name: Cooking
+kind: Feature
+relatesTo: []
+vocabulary:
+- recipes.taxonomy/recipe
+- recipes.taxonomy/ingredient
+- recipes.taxonomy/step
