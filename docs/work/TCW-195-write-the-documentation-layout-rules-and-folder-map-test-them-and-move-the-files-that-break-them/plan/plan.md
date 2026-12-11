@@ -1,5 +1,17 @@
 # Plan — Write the documentation layout rules and folder map, test them, and move the files that break them
 
+> **Answered by the user, 2026-12-11** (these replace the matching parts of
+> the steps below):
+>
+> - Step 1, first question: `docs/guide/examples/commit-item-after-move.sh`
+>   moves to `.tcw/hooks/`.
+> - Step 1, second question: items move with `tcw work advance` from the
+>   primary checkout throughout; Design 13.3's hand moves are not used.
+> - Merge timing: the branch merges into `main` after review **and qa** have
+>   both accepted, just before the move to `completed`, so that move's
+>   `tcw validate` checks the merged files. qa runs in the worktree. This
+>   replaces the "merge after review, before qa" order of Steps 13 and 14.
+
 This plan carries out the spec (`spec/spec.md` in this folder). "Design N" and
 "criterion N" below refer to that spec's Design parts and acceptance criteria.
 Line numbers are those of 2026-12-11 and will drift; every step finds its
