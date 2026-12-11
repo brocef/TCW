@@ -8,6 +8,18 @@ decision of 2026-12-10 to fix only the disagreements now. This spec states
 what TCW-200 itself changes and how to check it. Line numbers are those of
 `main` at `e688125c` (2026-12-11).
 
+> **Decided by the user, 2026-12-11** (these override the text below where
+> they differ):
+>
+> - **The fourth provisioning copy is included.** `skills/setup/references/project.md:133-145`
+>   ("Where a clone may go") is cut to the same one sentence and link as the
+>   other three (Design and AC-2 cover four copies, not three; plan step 5's
+>   "if the user says yes" branch is taken).
+> - **The paid evals are skipped.** No eval case is run, before or after.
+>   AC-7 is waived by the user; the removed-sentence list (AC-8), checked at
+>   review, is the only check that nothing an agent relied on was lost. Plan
+>   steps 1 and 8 are not carried out.
+
 ## Capability changes
 
 None. No command, key or behavior changes; only text that describes them is
@@ -361,19 +373,15 @@ A dash means the criterion has nothing to say about that column.
 - 2026-12-11, the user: the paid eval runs (B11, B1, B2, B9; three before
   and three after; with-skill arm only; by calling the runner's `run_one`
   directly, with no new `--arm` option) are run only after asking the user,
-  at that step.
+  at that step. Superseded the same day: the user skipped the evals (AC-7
+  waived).
+- 2026-12-11, the user: the fourth provisioning copy,
+  `skills/setup/references/project.md:133-145`, is included.
 
 ### Open
 
-- **The fourth provisioning copy.** `skills/setup/references/project.md:133-145`
-  restates the placement rules and gives one of the ways past a refusal
-  incompletely (Problem, "Sweep"). Options: (a) leave it for now, as this
-  spec does, so the item stays to the request and the approved evals; or
-  (b) cut it to the same one sentence and link here, which adds eval case
-  B12 (three more runs before and after) and one more row group to the
-  removed-sentence list. Recommendation: (b), since it is the same fix and
-  the same kind of disagreement; but it needs the user's yes because it
-  widens the paid runs.
+- Nothing. The fourth provisioning copy and the evals were decided by the
+  user on 2026-12-11 (top of this spec).
 
 ### Corrections to TCW-197
 

@@ -5,6 +5,18 @@ corrections listed at the end. Line numbers are those of `main` at `e688125c`
 (2026-12-11); each step also quotes the text it changes, so it still finds its
 place after lines move.
 
+> **Decided by the user, 2026-12-11** (these override the text below where
+> they differ):
+>
+> - **The fourth provisioning copy is included.** `skills/setup/references/project.md:133-145`
+>   ("Where a clone may go") is cut to the same one sentence and link as the
+>   other three (Design and AC-2 cover four copies, not three; plan step 5's
+>   "if the user says yes" branch is taken).
+> - **The paid evals are skipped.** No eval case is run, before or after.
+>   AC-7 is waived by the user; the removed-sentence list (AC-8), checked at
+>   review, is the only check that nothing an agent relied on was lost. Plan
+>   steps 1 and 8 are not carried out.
+
 This item changes skill text and the README only, nothing under `tcw/`, so
 the rule against driving the lifecycle with `tcw` while TCW's own code is
 being changed does not apply. Lifecycle moves are made with
