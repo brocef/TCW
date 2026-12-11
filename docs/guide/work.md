@@ -298,13 +298,43 @@ Jira-mode project, leaving `qa`, whose verdict Jira keeps.
 saying why. Every check still runs, and what failed is recorded. Whenever a
 move carries a reason, TCW records a **trace comment** on the item saying where
 it moved from and to, whether it was forced, the reason, and any check it was
-forced past:
+forced past. In a copy of `bookshelf`, of [the unary example](../../examples/unary/README.md)
+([how the samples were run](../../examples/README.md#samples-in-the-guides)), the comment is the last part of what `tcw work show` prints;
+`<clone>` stands for the folder TCW was cloned into:
 
-```
-Moved from implement to completed (forced).
-Reason: agreed in the planning meeting
-Gate failures overridden:
-- completion gate: qa: the current verdict is none; …
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ tcw work advance 2026-12-10-show-a-book-s-shelf-on-its-page --to completed --force --reason "agreed at the volunteers' meeting"
+wrote docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/tcw-work-item.yaml
+wrote docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/comments/20261211T183129Z.md
+forced past: completion gate: review: the current verdict is none; it must be accepted for the latest implementation (write <clone>/examples/unary/bookshelf/docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/review/round-1.md); qa: the current verdict is none; it must be accepted for the latest implementation (write <clone>/examples/unary/bookshelf/docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/qa/round-1.md)
+completed
+$ tcw work show 2026-12-10-show-a-book-s-shelf-on-its-page
+full-id: bookshelf.work/2026-12-10-show-a-book-s-shelf-on-its-page
+owner: bookshelf
+title: Show a book's shelf on its page
+stage: completed
+created: 2026-12-10
+priority: medium
+effort: 
+complexity: 
+tags: feature
+assignee: 
+parent: 
+blocked-by: 
+blocks: 
+children: 
+path: <clone>/examples/unary/bookshelf/docs/work/2026-12-10-show-a-book-s-shelf-on-its-page
+
+request:
+  A book's page should say which shelf it is on, so a member can walk straight to it.
+
+comments:
+- 2026-12-11T18:31:29Z
+  Moved from plan to completed (forced).
+  Reason: agreed at the volunteers' meeting
+  Gate failures overridden:
+  - completion gate: review: the current verdict is none; it must be accepted for the latest implementation (write <clone>/examples/unary/bookshelf/docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/review/round-1.md); qa: the current verdict is none; it must be accepted for the latest implementation (write <clone>/examples/unary/bookshelf/docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/qa/round-1.md)
 ```
 
 ### `--dry-run`
@@ -379,12 +409,43 @@ written by anyone, and it becomes an item when it is adopted:
 
 ## Creating and changing items
 
-```sh
-tcw work new "Refund a payment" --priority high --tag billing < request.md
-tcw work new "Partial refunds" --parent 2026-10-01-payments
-tcw work list --stage implement --tag billing
-tcw work show demo.work/2026-10-15-refund-a-payment
-tcw work edit demo.work/2026-10-15-refund-a-payment --assignee sam --effort medium
+In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)):
+
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ printf 'A member can renew by replying to the reminder email.\n' | tcw work new "Renew from the reminder email" --priority high --tag feature
+created docs/work/2026-12-11-renew-from-the-reminder-email/
+wrote docs/work/2026-12-11-renew-from-the-reminder-email/tcw-work-item.yaml
+wrote docs/work/2026-12-11-renew-from-the-reminder-email/request/request.md
+bookshelf.work/2026-12-11-renew-from-the-reminder-email
+$ printf 'Count the days the shelf is closed.\n' | tcw work new "Skip closed days" --parent 2026-12-10-reserve-a-book
+created docs/work/2026-12-10-reserve-a-book/2026-12-11-skip-closed-days/
+wrote docs/work/2026-12-10-reserve-a-book/2026-12-11-skip-closed-days/tcw-work-item.yaml
+wrote docs/work/2026-12-10-reserve-a-book/2026-12-11-skip-closed-days/request/request.md
+bookshelf.work/2026-12-10-reserve-a-book/2026-12-11-skip-closed-days
+$ tcw work list --stage review --tag feature
+bookshelf.work/2026-12-10-search-by-author
+$ tcw work show bookshelf.work/2026-12-10-search-by-author
+full-id: bookshelf.work/2026-12-10-search-by-author
+owner: bookshelf
+title: Search by author
+stage: review
+created: 2026-12-10
+priority: medium
+effort: 
+complexity: 
+tags: feature
+assignee: 
+parent: 
+blocked-by: bookshelf.work/2026-12-10-reserve-a-book
+blocks: 
+children: 
+path: <clone>/examples/unary/bookshelf/docs/work/2026-12-10-search-by-author
+
+request:
+  Members want to find every book by one author, not only books whose title they know.
+$ tcw work edit bookshelf.work/2026-12-10-search-by-author --assignee robin --effort medium
+wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
 ```
 
 - **`tcw work new "<title>"`** creates an item at `request` (or at `inbox` with
@@ -444,11 +505,18 @@ and of every item nested in it, so both rewrite every reference to those
 identifiers in this project, such as another item's `parent` or `blocked-by`
 and a `tcw://` link in a document, and name each file they rewrote on
 standard error. Each prints one `<old full id> -> <new full id>` line per
-identifier it changed, the item first:
+identifier it changed, the item first. In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)),
+renaming an item that has a child:
 
-```
-demo.work/2026-10-01-payments -> demo.work/2026-10-01-refunds
-demo.work/2026-10-01-payments/2026-10-24-partial-refunds -> demo.work/2026-10-01-refunds/2026-10-24-partial-refunds
+<!-- tcw-example: unary/bookshelf -->
+```console
+$ tcw work rename 2026-12-10-reserve-a-book hold-a-book
+wrote docs/work/2026-12-10-reserve-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back/tcw-work-item.yaml: parent bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
+wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml: blocked-by bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
+moved docs/work/2026-12-10-reserve-a-book to docs/work/2026-12-10-hold-a-book
+references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
+bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
+bookshelf.work/2026-12-10-reserve-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back -> bookshelf.work/2026-12-10-hold-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back
 ```
 
 References in other projects are not rewritten: both commands end by saying
@@ -475,10 +543,13 @@ Jira stops part way).
     ```
 
     `tcw work tags rm` in a child removes only the child's own tags. A tag a
-    parent registers is refused with exit code 3:
+    parent registers is refused with exit code 3, as in `recipes-mobile`, the
+    child in [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
-    ```
-    tcw work tags rm: tag 'billing' is inherited from 'core'; to drop it, list this project's tags under work.tags in .tcw/tcw-config.yaml without an 'inherit: true' entry
+    <!-- tcw-example: simple-inheritance/recipes-mobile -->
+    ```console
+    $ tcw work tags rm bug
+    tcw work tags rm: tag 'bug' is inherited from 'recipes'; to drop it, list this project's tags under work.tags in .tcw/tcw-config.yaml without an 'inherit: true' entry
     ```
 
     When a parent that passes `config` is not on this machine, the tag
