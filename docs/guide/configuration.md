@@ -43,6 +43,8 @@ root, not from `.tcw/`. `tcw project new` creates the folder. It can hold:
 - `.tcw/.gitignore`, which `tcw project new` writes so that the two personal
   files, `/tcw-config.local.yaml` and `/tcw-manifest.local.yaml`, are never
   committed.
+- your project's own prompt files and hook scripts, if you keep them here
+  as [recommended below](#your-own-files-in-tcw).
 
 A 3.x project keeps its configuration in a `tcw-config.yaml` at its root and
 has no `.tcw/` folder. TCW 4.0 refuses to work in it, naming `tcw migrate`,
@@ -54,6 +56,92 @@ tcw work list: <folder> is a TCW 3.x project (tcw-config.yaml at its root, no .t
 
 The [migration guide](../migration-guide-3.X-to-4.0.0.md) explains what
 `tcw migrate` changes and how to run it.
+
+### Your own files in `.tcw/`
+
+Your configuration can name files of your own: text that a `file:` binding
+adds to a stage's instructions or to a procedure, and scripts that TCW runs
+(see [Stages and their bindings](#stages-and-their-bindings)). TCW recommends
+keeping them in two folders inside `.tcw/`:
+
+- **`.tcw/prompts/`** for the text files you bind with `file:`: extra stage
+  instructions, procedure text, and outlines (templates) for documents.
+- **`.tcw/hooks/`** for the scripts TCW runs for you: the commands in a
+  stage's `pre` and `post` lists, and `generate:` scripts. TCW already treats
+  a `generate:` script as a hook: it receives the `TCW_HOOK_*` variables and
+  the `work.hooks` limits apply to it (see [How hooks run](#how-hooks-run)).
+
+A layout for `.tcw/prompts/` that works well, as a suggestion and not a rule,
+is `.tcw/prompts/lifecycle/` for text bound to stages (with
+`.tcw/prompts/lifecycle/templates/` for outlines) and
+`.tcw/prompts/procedures/` for procedure text. TCW's example project
+[`examples/unary/bookshelf`](../../examples/unary/README.md) uses it:
+
+```yaml
+work:
+    stages:
+        spec:
+            prompt:
+                - inherit: true
+                - file: .tcw/prompts/lifecycle/spec.md
+        plan:
+            prompt:
+                - inherit: true
+                - generate: sh .tcw/hooks/plan-context.sh
+    procedures:
+        create-work:
+            - inherit: true
+            - file: .tcw/prompts/procedures/create-work.md
+```
+
+**Why there.** These files change how TCW, and the agents working in your
+project, behave. Keeping them in `.tcw/` shows a reader that, and keeps them
+apart from documentation that only people read. A project's `.tcw/` folder is
+for the people developing that project and the projects related to it (its
+parents, siblings and children), not for people who install TCW and use it as
+a tool, so it is the natural home for the files that shape how that project
+is developed. Four facts make the layout work:
+
+- **They are committed by default.** The `.tcw/.gitignore` that TCW writes
+  ignores only your personal files and, in a project converted by
+  `tcw migrate`, its migration progress file; each rule names one file, so
+  nothing else in `.tcw/` is ignored.
+- **The paths are short.** A `file:` in `.tcw/tcw-config.yaml` is read from
+  the project's root, not from `.tcw/`, so it is written
+  `file: .tcw/prompts/…`, and a `file:` must stay inside the project, which
+  `.tcw/` is.
+- **Scripts run from the project's root**, so
+  `command: sh .tcw/hooks/notify-team.sh` works as written.
+- **Nothing in TCW objects to extra files there.** `tcw validate` checks only
+  the stores, and TCW never lists what `.tcw/` holds.
+
+**It is a recommendation, not a rule.** Where to keep these files is the
+choice of the people who maintain the project; TCW encourages `.tcw/` and
+never requires it. A `file:` may name any file inside the project's folder,
+and a command may run anything, inside the project or outside it. A project
+that keeps its prompt files somewhere else, such as under `docs/`, keeps
+working unchanged, and nothing warns about it. `tcw project new` does not
+create the two folders, because git does not record an empty folder; make
+them when you add the first file. TCW itself never creates, reads or lists
+anything under `.tcw/prompts/` or `.tcw/hooks/`: it reads only the files your
+configuration names, so the two folders are yours.
+
+**Projects in a family.** Stage and procedure bindings are each project's
+own; they never cross a parent link (see
+[What a project takes from its parents](#what-a-project-takes-from-its-parents)).
+So each project keeps its own `.tcw/prompts/` and `.tcw/hooks/`, including
+each project of a monorepo (one repository holding several projects). A
+child's `file:` cannot name a file in its parent's folder, because a `file:`
+must stay inside its own project; a symlink inside the child that points at
+the parent's file is refused too, because TCW follows the link before it
+checks where the file is. Text that several projects share is either copied
+into each, or printed by a `generate:` script that reads the shared file:
+scripts are not confined to the project, so one can read it by a relative
+path such as `../../.tcw/prompts/shared.md`.
+
+**Personal files** do not belong in these two folders, which hold the team's
+committed files; [Keeping it to yourself](#keeping-it-to-yourself) says where
+they go instead.
 
 ## Every file says its format: `tcw-version`
 
@@ -279,15 +367,15 @@ work:
             prompt:
                 - inherit: true
                 - blob: "In this repository, specs name the options they rejected."
-                - file: docs/lifecycle/spec-for-bugs.md
+                - file: .tcw/prompts/lifecycle/spec-for-bugs.md
                   when: { tags: [bug] }
-                - generate: ./bin/spec-notes.sh
+                - generate: .tcw/hooks/spec-notes.sh
         implement:
             pre:
                 - command: test -f docs/plan-approved
         completed:
             post:
-                - command: sh scripts/notify-team.sh
+                - command: sh .tcw/hooks/notify-team.sh
                 - skill: release-notes
 ```
 
@@ -425,8 +513,9 @@ the same under Claude Code and Codex, and with either backend.
 
 The hook is a short script. TCW's repository ships it as
 [`docs/guide/examples/commit-item-after-move.sh`](examples/commit-item-after-move.sh);
-copy it into your own repository, for example as
-`scripts/tcw-commit-item.sh`. It commits whatever is in the item's folder when
+copy it into your own repository as `.tcw/hooks/commit-item-after-move.sh`,
+where TCW recommends keeping the scripts it runs (see
+[Your own files in `.tcw/`](#your-own-files-in-tcw)). It commits whatever is in the item's folder when
 the hook runs, including a document that is only half written, so it suits a
 project that moves an item on only when the stage's work is in the folder. An
 item nested in the moved item's folder is left out: its files are committed
@@ -499,7 +588,7 @@ work:
                       you have.
                 - inherit: true
             post: &commit-after-move
-                - command: sh scripts/tcw-commit-item.sh
+                - command: sh .tcw/hooks/commit-item-after-move.sh
         spec: { prompt: *pull-first, post: *commit-after-move }
         plan: { prompt: *pull-first, post: *commit-after-move }
         implement: { prompt: *pull-first, post: *commit-after-move }
@@ -531,7 +620,7 @@ Pushing is an optional second `post` entry:
 
 ```yaml
 post: &commit-and-push
-    - command: sh scripts/tcw-commit-item.sh
+    - command: sh .tcw/hooks/commit-item-after-move.sh
     - command: git -C "$TCW_ITEM_PATH" push --quiet
 ```
 
@@ -576,8 +665,30 @@ work:
                 - inherit: true
             post:
                 - inherit: true
-                - command: sh scripts/tcw-commit-item.sh
+                - command: sh ~/bin/tcw-commit-item.sh
 ```
+
+The script lives outside the project, in your home folder: a command is not
+confined to the project, so `sh ~/bin/tcw-commit-item.sh` works from every
+checkout and worktree of it, and your copy is never committed.
+
+Keep your personal prompt files and scripts out of `.tcw/prompts/` and
+`.tcw/hooks/`, which hold the team's committed files (see
+[Your own files in `.tcw/`](#your-own-files-in-tcw)):
+
+- **If a personal file must sit inside the project**, list it in
+  `.git/info/exclude` rather than in `.tcw/.gitignore`. `.git/info/exclude`
+  is git's own list of files to ignore in this copy of the repository: it is
+  never committed, and every linked worktree of the repository shares it.
+  `.tcw/.gitignore` is committed, so a line there would put your file's name
+  into the team's file.
+- **A linked git worktree** that has no personal file of its own uses the
+  main checkout's, but reads that file's `file:` paths and runs its commands
+  from the worktree. A file that is not committed must therefore exist in the
+  worktree too.
+- **Text that applies to every project you work in** goes in your user-wide
+  file: a `file:` there is read from that file's own folder, so the text can
+  sit beside it.
 
 [`personal.md`](../../skills/configure/references/personal.md) has the rules
 for personal files.
