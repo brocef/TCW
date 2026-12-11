@@ -50,7 +50,7 @@ DOCUMENTATION = {
     ("docs/changelogs/upcoming/<folder>.md", "Any-Code-Change"),
     ("skills/<component>/SKILL.md", "Skill-Driven-Component"),
     ("skills/configure/references/<document>.md", "Configuration-Key-Change"),
-    ("docs/use-cases.md", "Project-Setup-Change"),
+    ("docs/development/use-cases.md", "Project-Setup-Change"),
     ("examples/<setup>/README.md", "Public-API"),
 }
 

@@ -31,7 +31,7 @@ _and still has to be written._
 ## Use cases
 
 _Name each case (UC-) and situation (S-) in
-[`../../../../docs/use-cases.md`](../../../../docs/use-cases.md) this change touches, and say how it
+[`../../../../docs/development/use-cases.md`](../../../../docs/development/use-cases.md) this change touches, and say how it
 behaves in each; run that document's checklist. "None" needs a reason. A
 setup the document does not describe is added to it in this change._
 

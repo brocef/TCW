@@ -77,7 +77,7 @@ work:
     description: How to declare or change each configuration setting. Update the matching
       document whenever a key in `tcw-config.yaml`, a component config file, or a
       `TCW_PROJECT_<ID>`-style variable is added, removed, or changes meaning.
-  - path: docs/use-cases.md
+  - path: docs/development/use-cases.md
     trigger: Project-Setup-Change
     description: The project setups and working situations TCW must work in, each
       with its requirements and known gaps, for people changing TCW. Update when a

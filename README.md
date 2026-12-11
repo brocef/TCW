@@ -477,7 +477,7 @@ own file in `docs/changelogs/upcoming/` and `docs/release-notes/upcoming/`, name
 after its work item's folder name (`<folder>.md`), so changes finished on
 separate branches never edit the same file. Pushing the tag publishes the release to
 PyPI. Details, including the one-time PyPI setup, are in
-[`docs/releasing.md`](docs/releasing.md).
+[`docs/development/releasing.md`](docs/development/releasing.md).
 
 ### Reporting problems
 

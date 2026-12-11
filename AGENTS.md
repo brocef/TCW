@@ -72,7 +72,7 @@ to an operation, not only the ones made at a lifecycle stage, and it lives in
 full in [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md).
 
 **Check every change against the setups TCW is used in**:
-[`docs/use-cases.md`](docs/use-cases.md) lists them (a single project, a
+[`docs/development/use-cases.md`](docs/development/use-cases.md) lists them (a single project, a
 library others read, a monorepo of several projects, many repositories with a
 planning workspace, a Jira project shared by several projects, and the
 situations that cut across them), each with its requirements and known gaps.

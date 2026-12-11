@@ -4,7 +4,7 @@ TCW is used in very different project setups. A change that is right for one
 can quietly break another, and the defects found so far have mostly been of
 that kind: code that assumed the work store sits inside the project's own
 repository (issues #15-18, described in
-[`.tcw/prompts/lifecycle/implementation.md`](../.tcw/prompts/lifecycle/implementation.md)), and instructions
+[`.tcw/prompts/lifecycle/implementation.md`](../../.tcw/prompts/lifecycle/implementation.md)), and instructions
 that never considered a requester talking to the agent directly (TCW-100) or an
 epic whose parts live in other repositories (TCW-101).
 
@@ -45,8 +45,8 @@ links, full identifiers, ownership, inheritance, overrides and `--scope` are
 what every store keeps, whether it is a folder of files or Jira.
 
 It is written for people changing TCW. How to set up each arrangement is in the
-guides, chiefly [`guide/multi-repo.md`](guide/multi-repo.md) and
-[`guide/jira.md`](guide/jira.md).
+guides, chiefly [`guide/multi-repo.md`](../guide/multi-repo.md) and
+[`guide/jira.md`](../guide/jira.md).
 
 Each case is marked:
 
@@ -178,7 +178,7 @@ from the readers' side.
 
 - Nothing about a reader is written into the library: not its ID, its paths,
   or its work items. The parent link is declared by the reader alone
-  ([`guide/multi-repo.md`](guide/multi-repo.md)); the library lists a reader
+  ([`guide/multi-repo.md`](../guide/multi-repo.md)); the library lists a reader
   under `children:` only if its maintainers choose to.
 - Only the owning project changes an object. A command run in the reader that
   would create, change or delete one of the library's objects is refused with
@@ -343,7 +343,7 @@ and code in repository B, committed separately.
   that.
 - **A test of anything in this list needs two real git repositories in the
   fixture.** A single-repository fixture reproduces none of it
-  ([`.tcw/prompts/lifecycle/implementation.md`](../.tcw/prompts/lifecycle/implementation.md)).
+  ([`.tcw/prompts/lifecycle/implementation.md`](../../.tcw/prompts/lifecycle/implementation.md)).
 
 **Known gaps**
 
@@ -356,7 +356,7 @@ and code in repository B, committed separately.
 **Seen.** The five projects of UC-3 and UC-4 (`workspace`, `app`, `server`,
 `mobile`, `shared`) all keep their items in one Jira project, here `APP`.
 Each ticket's `TCW Project` field says which TCW project it belongs to, and
-`TCW Item` holds its full identifier ([`guide/jira.md`](guide/jira.md)).
+`TCW Item` holds its full identifier ([`guide/jira.md`](../guide/jira.md)).
 
 **Requirements**
 
@@ -514,7 +514,7 @@ that share one ID (copies and worktrees of the same project).
 ### S-2 Which agent harness
 
 **Seen.** Claude Code, Codex and Pi load the same `skills/` folder; people
-also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../.tcw/prompts/lifecycle/harness.md)).
+also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../../.tcw/prompts/lifecycle/harness.md)).
 
 **Requirements**
 
@@ -535,7 +535,7 @@ also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../.tcw/prompts/li
 
 **Requirements**
 
-- The abstraction litmus test ([`.tcw/prompts/lifecycle/abstraction.md`](../.tcw/prompts/lifecycle/abstraction.md)):
+- The abstraction litmus test ([`.tcw/prompts/lifecycle/abstraction.md`](../../.tcw/prompts/lifecycle/abstraction.md)):
   any operation on what a backend owns must be one a non-file store could
   implement.
 - Text that differs by backend goes in backend passages, marked
@@ -554,7 +554,7 @@ also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../.tcw/prompts/li
 ### S-4 Copies of a checkout: worktrees, clones, other machines
 
 **Seen.** Contributors to TCW use git worktrees, with a virtual environment
-per worktree ([`CLAUDE.md`](../CLAUDE.md), "Working in a git worktree").
+per worktree ([`CLAUDE.md`](../../CLAUDE.md), "Working in a git worktree").
 Claude Code keeps the worktrees it makes at `.claude/worktrees/<name>`, inside
 the main checkout, and a copy of several nested repositories is made there as
 linked worktrees one inside another.
@@ -602,7 +602,7 @@ fresh clone.
 tracked, holds one person's additions, such as their own stage instructions or
 credential variable names, and `.tcw/tcw-manifest.local.yaml` says where
 projects are on their machine
-([`guide/configuration.md`](guide/configuration.md)).
+([`guide/configuration.md`](../guide/configuration.md)).
 
 **Requirements**
 
@@ -707,9 +707,9 @@ partway.
 
 ### S-9 Upgrades: an old tcw, a new tcw, mixed versions
 
-**Seen.** The 2.x to 3.0 migration ([`migration-guide-2.8-to-3.0.0.md`](migration-guide-2.8-to-3.0.0.md));
+**Seen.** The 2.x to 3.0 migration ([`migration-guide-2.8-to-3.0.0.md`](../migration-guide-2.8-to-3.0.0.md));
 the 3.x to 4.0 migration, made with `tcw migrate`
-([`migration-guide-3.X-to-4.0.0.md`](migration-guide-3.X-to-4.0.0.md)); a
+([`migration-guide-3.X-to-4.0.0.md`](../migration-guide-3.X-to-4.0.0.md)); a
 plugin updated while the CLI on the PATH stayed old.
 
 **Requirements**
@@ -777,7 +777,7 @@ plugin updated while the CLI on the PATH stayed old.
   shipped text. Searches for wording that must be gone should exclude it.
 - A project's own `docs/` holds documents TCW does not own beside the stores.
   TCW must touch only its stores, and treat an object folder as a bounded set
-  of files ([`.tcw/prompts/lifecycle/abstraction.md`](../.tcw/prompts/lifecycle/abstraction.md)).
+  of files ([`.tcw/prompts/lifecycle/abstraction.md`](../../.tcw/prompts/lifecycle/abstraction.md)).
 - In a project whose `record-layout` is `front-matter`, a `description.md`
   marks a folder as a record, so a `description.md` that a person keeps in a
   folder that only groups records, or at a store's root, would make that
