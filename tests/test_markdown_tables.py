@@ -7,11 +7,13 @@ table. Two tables in `skills/configure/references/work.md` were broken this
 way and repaired by hand (the D4 problem of TCW-197's spec); the user decided
 on 2026-12-11 that a test should stop a third.
 
-The rule, outside fenced code blocks: a line is reported when it is a table
-row (it starts, after any spaces, with `|`), the line before it is neither
-blank nor a table row, and the line after it is not a separator row (which
-would make the line the header of a new table, one that simply starts with no
-blank line before it).
+The rule, outside fenced code blocks: every run of table rows must open with
+a header row and a separator row. A line is reported when it is a table row
+(it starts, after any spaces, with `|`), the line before it is not a table row
+(it is blank, a paragraph, or there is none), and the line after it is not a
+separator row. So a paragraph placed inside a table is caught whether or not
+blank lines surround it. (TCW-201's review widened this from the spec's first
+rule, which skipped a row after a blank line and so missed the commonest case.)
 
 Every Markdown file outside `docs/work/` is read. `docs/work/` is not, because
 its documents are records of past work: they are not edited to satisfy a later
@@ -56,10 +58,9 @@ def split_rows(text: str) -> list[int]:
             if stripped.startswith(fence):
                 fence = None
             continue
-        if i == 0 or not _is_row(line):
+        if not _is_row(line):
             continue
-        before = lines[i - 1]
-        if not before.strip() or _is_row(before):
+        if i > 0 and _is_row(lines[i - 1]):
             continue
         after = lines[i + 1] if i + 1 < len(lines) else ""
         if _is_separator(after):
@@ -107,5 +108,15 @@ def test_a_row_after_a_row_is_not_reported():
     assert split_rows(text) == []
 
 
-def test_the_first_line_is_never_reported():
-    assert split_rows("| a | b |\nA paragraph.\n") == []
+def test_a_row_after_a_paragraph_with_blank_lines_around_it_is_reported():
+    text = "| a | b |\n| --- | --- |\n| 1 | 2 |\n\nA paragraph.\n\n| 3 | 4 |\n"
+    assert split_rows(text) == [7]
+
+
+def test_a_table_after_a_blank_line_is_not_reported():
+    text = "A paragraph.\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n"
+    assert split_rows(text) == []
+
+
+def test_a_table_on_the_first_line_is_not_reported():
+    assert split_rows("| a | b |\n| - | - |\n| 1 | 2 |\n") == []

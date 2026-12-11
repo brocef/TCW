@@ -288,6 +288,12 @@ def test_no_skill_repeats_another_document():
         + "\n  ".join(f"{p.a}  ~  {p.b}  score {p.score:.2f}" for p in bad))
 
 
+def test_the_rules_link_in_the_failure_message_resolves():
+    from tests.test_docs_describe_3_0 import anchors
+    path, _, heading = RULES.partition("#")
+    assert heading in anchors((REPO / path).read_text(encoding="utf-8"))
+
+
 def test_every_allowed_phrase_matches_one_paragraph():
     problems = phrase_problems(documents())
     assert not problems, "\n".join(problems)

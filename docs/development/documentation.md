@@ -227,7 +227,8 @@ Some facts are written in two places today. Each one is not a failure; it is
 brought into line with these rules the next time its section is edited for
 another reason. The documentation entries in
 [`.tcw/tcw-config.yaml`](../../.tcw/tcw-config.yaml) send whoever edits a guide,
-a skill or the configuration reference to this section.
+a skill or the configuration reference to
+[Who owns each kind of fact](#who-owns-each-kind-of-fact).
 
 ### The checks
 
@@ -236,7 +237,9 @@ Three tests keep these rules from being broken by accident:
 - [`tests/test_one_owner_per_fact.py`](../../tests/test_one_owner_per_fact.py)
   fails when a paragraph of a skill repeats most of the wording of a paragraph
   in a guide, the README or another skill. It compares wording only, so it
-  catches a copy, not a fact restated in new words; that is for review. When a
+  catches a copy, not a fact restated in new words, and not a copied table, a
+  copied list of short items or a copied sentence of fewer than twenty words;
+  those are for review. When a
   copy is deliberate, add an entry to its `ALLOWED` list: a phrase from each
   paragraph and the reason the copy must stay. The "Version check" paragraph
   every skill opens with is allowed by a rule of its own, because each skill
