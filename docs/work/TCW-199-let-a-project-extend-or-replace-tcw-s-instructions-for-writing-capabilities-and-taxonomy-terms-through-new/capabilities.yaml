@@ -1,0 +1,18 @@
+new:
+    - tcw.capabilities/skills/capabilities-create
+    - tcw.capabilities/skills/taxonomy-create
+    - tcw.capabilities/capabilities/configure-writing-instructions
+    - tcw.capabilities/capabilities/read-the-writing-instructions
+    - tcw.capabilities/taxonomy/configure-writing-instructions
+    - tcw.capabilities/taxonomy/read-the-writing-instructions
+changed:
+    - tcw.capabilities/skills/capabilities
+    - tcw.capabilities/skills/taxonomy
+    - tcw.capabilities/cli/override-the-team-configuration-for-myself
+    - tcw.capabilities/cli/show-the-effective-configuration
+    - tcw.capabilities/work/configure-procedures
+removed: []
+taxonomy:
+    new:
+        - tcw.taxonomy/capabilities-create-skill
+        - tcw.taxonomy/taxonomy-create-skill
