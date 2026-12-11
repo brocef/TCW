@@ -41,15 +41,20 @@ work:
       repository changes.
   - path: docs/development/documentation.md
     trigger: Documentation-Layout-Change
-    description: Where each kind of Markdown file in this repository goes, and the
-      folder map tests/test_documentation_layout.py checks every Markdown file against.
-      Update when a Markdown file is added where no row of the folder map matches,
-      or when a folder's purpose changes.
+    description: Where each kind of Markdown file in this repository goes, the folder
+      map tests/test_documentation_layout.py checks every Markdown file against, and
+      which document owns each kind of documentation fact. Update when a Markdown
+      file is added where no row of the folder map matches, when a folder's purpose
+      changes, or when who owns a kind of fact changes.
   - path: docs/guide/jira.md
     trigger: Jira-Change
     description: User-facing guide to the Jira backend; plain language. Update whenever
       what a `tcw work` command does to a ticket, a `work.jira` key, a stage's `status`,
-      or `tcw work tickets list` or `tcw work tickets adopt` changes.
+      or `tcw work tickets list` or `tcw work tickets adopt` changes. Link to the
+      configuration reference for a key's exact rules, its default and the behavior
+      it controls, rather than restating them. The ownership rules are in docs/development/documentation.md ("Who owns each
+      kind of fact"); a section that already holds a copy is brought into line
+      when it is edited.
   - path: docs/guide/<topic>.md
     trigger: Guide-Topic-Change
     description: The long-form user guides, one per topic — taxonomy and capabilities,
@@ -58,7 +63,11 @@ work:
       CLI surface change — it also covers where a setting is declared, what a command
       writes to disk, and which files TCW treats as its own records, because a guide
       that names a file or a key goes stale silently when that moves. docs/guide/jira.md
-      has its own entry and is covered by Jira-Change instead.
+      has its own entry and is covered by Jira-Change instead. Link to the configuration
+      reference for a key's exact rules, its default and the behavior it controls,
+      rather than restating them. The ownership rules are in docs/development/documentation.md ("Who owns each
+      kind of fact"); a section that already holds a copy is brought into line
+      when it is edited.
   - path: docs/release-notes/upcoming/<folder>.md
     trigger: Public-API
     description: User-facing release notes for the next version; plain language, no
@@ -81,15 +90,22 @@ work:
   - path: skills/<component>/SKILL.md
     trigger: Skill-Driven-Component
     description: The driving skills (`work`, `capabilities`, …) that teach
-      agents to operate each component through its CLI. Always update the matching
-      skill whenever the component it drives changes — its CLI surface, model/fields,
-      lifecycle, or guardrails — so the skill never drifts from the tool. How to configure
-      a component goes to `configure`, not to the component's skill.
+      agents to operate each component through its CLI. Update the matching skill
+      when what an agent must do with the component changes (when to act, what to
+      decide or ask, and in what order). For what a command, option or key is, link
+      to its `--help`, a guide or the configuration reference rather than restating
+      it. The ownership rules are in docs/development/documentation.md ("Who owns each
+      kind of fact"); a section that already holds a copy is brought into line
+      when it is edited. How to configure a component goes
+      to `configure`, not to the component's skill.
   - path: skills/configure/references/<document>.md
     trigger: Configuration-Key-Change
     description: How to declare or change each configuration setting. Update the matching
       document whenever a key in `tcw-config.yaml`, a component config file, or a
-      `TCW_PROJECT_<ID>`-style variable is added, removed, or changes meaning.
+      `TCW_PROJECT_<ID>`-style variable is added, removed, or changes meaning. Link
+      to the topic guide for a concept rather than restating it. The ownership rules are in docs/development/documentation.md ("Who owns each
+      kind of fact"); a section that already holds a copy is brought into line
+      when it is edited.
   - path: docs/development/use-cases.md
     trigger: Project-Setup-Change
     description: The project setups and working situations TCW must work in, each

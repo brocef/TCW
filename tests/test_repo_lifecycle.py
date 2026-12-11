@@ -142,6 +142,29 @@ def test_the_documentation_entries_are_those_of_design_6_4(config):
     assert "Jira-Change" in guide.description
 
 
+def test_the_documentation_entries_send_editors_to_the_ownership_rules(config):
+    """TCW-201 Design 4: the entries say to link to a fact's owner rather than
+    restate it, and name where the ownership rules are."""
+    said = {e.trigger: " ".join(e.description.split()) for e in config.work.documentation}
+    clauses = {
+        "Skill-Driven-Component": ("when what an agent must do with the component changes",
+                                   "rather than restating it"),
+        "Guide-Topic-Change": ("for a key's exact rules, its default and the behavior it controls",),
+        "Jira-Change": ("for a key's exact rules, its default and the behavior it controls",),
+        "Configuration-Key-Change": ("for a concept rather than restating it",),
+        "Documentation-Layout-Change": ("owns each kind of documentation fact",),
+    }
+    rules = ("docs/development/documentation.md", "brought into line when it is edited")
+    missing = []
+    for trigger, phrases in clauses.items():
+        if trigger != "Documentation-Layout-Change":
+            phrases += rules
+        missing += [f"{trigger}: {p!r}" for p in phrases if p not in said[trigger]]
+    assert not missing, "entries missing a clause:\n  " + "\n  ".join(missing)
+    # The old wording asked for command options to be copied into skills.
+    assert "its CLI surface" not in said["Skill-Driven-Component"]
+
+
 # ── TCW-195 criterion 4: each stage's composed text carries each bound file ───
 
 # One sentence per file this repository binds, copied from that file and
