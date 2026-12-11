@@ -10,8 +10,11 @@ examples/unary/
 └── bookshelf/                      project `bookshelf`
     ├── .tcw/
     │   ├── tcw-config.yaml         the project's configuration
-    │   ├── hooks/                  scripts run when an item moves
-    │   └── prompts/                text added to the stage instructions
+    │   ├── hooks/                  scripts TCW runs: hooks, and the script
+    │   │                           whose output joins the plan instructions
+    │   └── prompts/
+    │       ├── lifecycle/          text added to the stage instructions
+    │       └── procedures/         text added to a procedure
     ├── docs/taxonomy/              the project's words and features
     ├── docs/capabilities/          what a member or librarian can do
     ├── docs/work/                  the work items
@@ -105,12 +108,13 @@ Open `bookshelf/.tcw/tcw-config.yaml`, under `work.stages`. Each stage's
 instructions, and then adds the project's:
 
 - `request`: a `blob:`, text written in place;
-- `spec`: a `file:` (`.tcw/prompts/spec.md`), and two `blob:` entries limited
-  with `when:`, one for items tagged `bug` and one for every other item;
-- `plan`: a `generate:` script, `.tcw/prompts/plan-context.sh`, whose output
+- `spec`: a `file:` (`.tcw/prompts/lifecycle/spec.md`), and two `blob:`
+  entries limited with `when:`, one for items tagged `bug` and one for every
+  other item;
+- `plan`: a `generate:` script, `.tcw/hooks/plan-context.sh`, whose output
   becomes text; it reads the `TCW_CONFIG_DIR` variable;
-- `implement`: a `file:`, `.tcw/prompts/implement.md`, which uses the
-  `{{tcw:request}}` marker to quote the item's request;
+- `implement`: a `file:`, `.tcw/prompts/lifecycle/implement.md`, which uses
+  the `{{tcw:request}}` marker to quote the item's request;
 - `review`: a `skill:`, `code-review`.
 
 ```sh
@@ -130,9 +134,10 @@ hook on `plan`: it refuses to let an item into `plan` unless its spec has an
 runs on `--dry-run`, it only reads. `log-move.sh` is a `post` hook on every
 stage: after each move it adds a line such as `spec -> plan` to
 `resources/moves.log` in the item's folder. The project's `.gitignore` keeps
-that log out of git.
+that log out of git. The folder also holds `plan-context.sh`, the
+`generate:` script of row 5: TCW runs it too, so it is kept with the hooks.
 
-Neither hook runs git. These examples sit inside the TCW repository, so a
+None of these scripts runs git. These examples sit inside the TCW repository, so a
 hook that committed would write to TCW's own history. For a hook that
 commits each item after it moves, see "Example: keeping git in step with each
 stage change" in `docs/guide/configuration.md`.
@@ -149,7 +154,8 @@ tcw work advance 2026-12-10-fix-renewals-counting-the-wrong-day --dry-run
 ### 7. A procedure extended with the project's own text
 
 `work.procedures.create-work` in `bookshelf/.tcw/tcw-config.yaml` keeps
-TCW's text (`inherit: true`) and adds `.tcw/prompts/create-work.md` after it.
+TCW's text (`inherit: true`) and adds
+`.tcw/prompts/procedures/create-work.md` after it.
 
 ```sh
 cd examples/unary/bookshelf
@@ -160,10 +166,10 @@ tcw work procedure create-work
 
 `work.tags` registers `bug`, `feature` and `docs`. `work.documentation`
 lists the documents a change must keep up to date, and
-`.tcw/prompts/implement.md` puts them in the implement instructions with the
-`{{tcw:documentation}}` marker. The two entries name the library system's
-own `README.md` and `docs/changelog.md`. The changelog is here, but the
-README is left out, because the example has no code for it to describe; TCW
+`.tcw/prompts/lifecycle/implement.md` puts them in the implement
+instructions with the `{{tcw:documentation}}` marker. The two entries name
+the library system's own `README.md` and `docs/changelog.md`. The changelog
+is here, but the README is left out, because the example has no code for it to describe; TCW
 does not require a listed document to exist.
 
 ```sh

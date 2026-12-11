@@ -183,10 +183,11 @@ def _bindings(config: dict):
                 yield binding
 
 
-def test_prompt_files_under_prompts():
-    """Criteria 5 and 11: every `file:` binding names a path under
-    `.tcw/prompts/`, and every `command:` and `generate:` binding runs `sh` on
-    a script under `.tcw/hooks/` or `.tcw/prompts/` that exists."""
+def test_prompt_files_and_scripts_where_the_guide_recommends():
+    """Criteria 5 and 11, tightened by TCW-196: every `file:` binding names a
+    path under `.tcw/prompts/`, and every `command:` and `generate:` binding
+    runs `sh` on a script under `.tcw/hooks/` that exists, which is where the
+    configuration guide recommends keeping the scripts TCW runs."""
     problems = []
     for path in _config_files():
         root = path.parent.parent
@@ -199,7 +200,7 @@ def test_prompt_files_under_prompts():
                     continue
                 words = str(binding[key]).split()
                 ok = (len(words) >= 2 and words[0] == "sh"
-                      and words[1].startswith((".tcw/hooks/", ".tcw/prompts/"))
+                      and words[1].startswith(".tcw/hooks/")
                       and (root / words[1]).is_file())
                 if not ok:
                     problems.append(f"{path}: {key} {binding[key]}")
@@ -341,13 +342,13 @@ def test_05_stage_prompt_bindings(tcw, bookshelf):
     for_whom = "Name the member or librarian the change is for."
     assert reproduce in spec_bug.out and for_whom not in spec_bug.out
     assert for_whom in spec_other.out and reproduce not in spec_other.out
-    spec_file = (bookshelf / ".tcw/prompts/spec.md").read_text().strip()
+    spec_file = (bookshelf / ".tcw/prompts/lifecycle/spec.md").read_text().strip()
     assert spec_file.splitlines()[0] in spec_bug.out
     assert spec_file.splitlines()[0] in spec_other.out
     assert "# Stage: spec" in spec_other.out  # TCW's own text: inherit: true
     plan = tcw(["work", "stage", "prompt", "plan", other], bookshelf)
-    assert ("Prompt files in .tcw/prompts: create-work.md implement.md "
-            "spec.md") in plan.out, plan.out
+    assert ("Prompt files in .tcw/prompts: lifecycle/implement.md "
+            "lifecycle/spec.md procedures/create-work.md") in plan.out, plan.out
     review = tcw(["work", "stage", "prompt", "review", other], bookshelf)
     assert "Invoke the code-review skill." in review.out
     implement = tcw(["work", "stage", "prompt", "implement", other], bookshelf)
@@ -355,7 +356,7 @@ def test_05_stage_prompt_bindings(tcw, bookshelf):
     assert "No request was written." not in implement.out
     lifecycle = tcw(["work", "lifecycle"], bookshelf)
     assert lifecycle.code == 0, lifecycle.err
-    for shown in ("generate", "code-review", ".tcw/prompts/spec.md",
+    for shown in ("generate", "code-review", ".tcw/prompts/lifecycle/spec.md",
                   "require-acceptance-criteria.sh", "log-move.sh"):
         assert shown in lifecycle.out, shown
 
@@ -394,7 +395,7 @@ def test_07_procedure_extended(tcw, bookshelf):
     assert shown.code == 0, shown.err
     builtin = (REPO / "tcw/work/procedures/create-work.md").read_text()
     first = next(line for line in builtin.splitlines() if line.strip())
-    own = (bookshelf / ".tcw/prompts/create-work.md").read_text().strip()
+    own = (bookshelf / ".tcw/prompts/procedures/create-work.md").read_text().strip()
     assert first in shown.out
     assert own.splitlines()[0] in shown.out
     assert shown.out.index(first) < shown.out.index(own.splitlines()[0])
@@ -411,7 +412,8 @@ def test_08_tags_and_documentation(tcw, bookshelf):
     item = new_item(tcw, bookshelf, "Add a large-print flag", request="x")
     implement = tcw(["work", "stage", "prompt", "implement", item], bookshelf)
     assert "{{tcw:documentation}}" not in implement.out
-    # once from TCW's own implement text, once from .tcw/prompts/implement.md
+    # once from TCW's own implement text, once from
+    # .tcw/prompts/lifecycle/implement.md
     assert implement.out.count("`docs/changelog.md`") >= 2, implement.out
     assert "This project declares no documentation entries." \
         not in implement.out

@@ -25,7 +25,7 @@ work:
         spec:
             prompt:
                 - inherit: true
-                - file: .tcw/prompts/spec.md
+                - file: .tcw/prompts/lifecycle/spec.md
                 - blob: For a bug, start with the steps that reproduce it.
                   when: { tags: [bug] }
                 - blob: Name the member or librarian the change is for.
@@ -37,13 +37,13 @@ work:
                 - command: sh .tcw/hooks/require-acceptance-criteria.sh
             prompt:
                 - inherit: true
-                - generate: sh .tcw/prompts/plan-context.sh
+                - generate: sh .tcw/hooks/plan-context.sh
             post:
                 - command: sh .tcw/hooks/log-move.sh
         implement:
             prompt:
                 - inherit: true
-                - file: .tcw/prompts/implement.md
+                - file: .tcw/prompts/lifecycle/implement.md
             post:
                 - command: sh .tcw/hooks/log-move.sh
         review:
@@ -64,4 +64,4 @@ work:
     procedures:
         create-work:
             - inherit: true
-            - file: .tcw/prompts/create-work.md
+            - file: .tcw/prompts/procedures/create-work.md
