@@ -7,12 +7,17 @@ file checks:
 - every relative link in every Markdown file git knows of, or would add,
   outside `docs/work/`, points at a file that exists (Design 12), with the
   known exceptions listed in `KNOWN_BROKEN` and each one's reason;
+- that the folder map's parser and matcher read the map as the rules
+  document says (Design 2 and 3).
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from tests.test_docs_describe_3_0 import link_problems
 
@@ -72,3 +77,126 @@ def test_every_known_broken_link_still_occurs():
     seen = {(rel, target) for rel, target, _ in _broken_links()}
     stale = [key for key in KNOWN_BROKEN if key not in seen]
     assert not stale, f"listed as broken, but no longer found: {stale}"
+
+
+# ── the folder map (Design 2 and 3) ───────────────────────────────────────────
+
+RULES = "docs/development/documentation.md"
+MAP_HEADING = "## The folder map"
+
+
+class MapError(ValueError):
+    """The folder map could not be read."""
+
+
+def map_patterns(text: str) -> list[str]:
+    """The pattern of every row of the table under `## The folder map`: the
+    backticked text in the row's first column. Raises `MapError` naming the
+    problem when the heading is missing, the table is, or a row has no
+    backticked pattern."""
+    lines = text.splitlines()
+    if MAP_HEADING not in (line.rstrip() for line in lines):
+        raise MapError(f"no heading {MAP_HEADING!r}")
+    start = [line.rstrip() for line in lines].index(MAP_HEADING) + 1
+    table = []
+    for line in lines[start:]:
+        if line.startswith("#"):
+            break
+        if line.startswith("|"):
+            table.append(line)
+        elif table:
+            break
+    if len(table) < 3:
+        raise MapError(f"no table with rows under {MAP_HEADING!r}")
+    patterns = []
+    for row in table[2:]:  # past the header and the separator line
+        first = row.strip().strip("|").split("|")[0].strip()
+        found = re.fullmatch(r"`([^`]+)`", first)
+        if not found:
+            raise MapError(f"a row has no backticked pattern: {row.strip()}")
+        patterns.append(found.group(1))
+    return patterns
+
+
+def pattern_regex(pattern: str) -> re.Pattern:
+    """`pattern` as a regular expression over a whole path: `**` is any
+    characters, `*` any characters but `/`, and nothing else is special."""
+    out = []
+    for part in re.split(r"(\*\*|\*)", pattern):
+        if part == "**":
+            out.append(".*")
+        elif part == "*":
+            out.append("[^/]*")
+        else:
+            out.append(re.escape(part))
+    return re.compile("".join(out))
+
+
+def matches(pattern: str, path: str) -> bool:
+    return pattern_regex(pattern).fullmatch(path) is not None
+
+
+def coverage(patterns: list[str], paths: list[str]):
+    """(paths matching no row, {path: patterns} for paths matching more than
+    one, rows matching no path)."""
+    unmatched, doubled, used = [], {}, set()
+    for path in paths:
+        hits = [p for p in patterns if matches(p, path)]
+        used.update(hits)
+        if not hits:
+            unmatched.append(path)
+        elif len(hits) > 1:
+            doubled[path] = hits
+    return unmatched, doubled, [p for p in patterns if p not in used]
+
+
+def real_patterns() -> list[str]:
+    return map_patterns((REPO / RULES).read_text(encoding="utf-8"))
+
+
+def test_the_map_parser_needs_its_heading():
+    with pytest.raises(MapError, match="no heading '## The folder map'"):
+        map_patterns("# Rules\n\n| Pattern | Category |\n| --- | --- |\n| `a` | b |\n")
+
+
+def test_the_map_parser_needs_a_backticked_pattern_in_every_row():
+    text = ("## The folder map\n\n| Pattern | Category |\n| --- | --- |\n"
+            "| `README.md` | entry |\n| docs/plain.md | no backticks |\n")
+    with pytest.raises(MapError, match=r"a row has no backticked pattern: \| docs/plain.md"):
+        map_patterns(text)
+
+
+def test_the_map_parser_reads_the_real_map():
+    patterns = real_patterns()
+    assert patterns[0] == "README.md"
+    assert "docs/upgrading/*.md" in patterns
+    assert len(patterns) == len(set(patterns)), "a pattern is listed twice"
+
+
+@pytest.mark.parametrize("path", ("docs/stray.md",
+                                  "docs/migration-guide-4.X-to-5.0.0.md",
+                                  "skills/new-skill/references/x.md"))
+def test_a_misplaced_file_matches_no_row(path):
+    unmatched, doubled, _ = coverage(real_patterns(), [path])
+    assert unmatched == [path] and not doubled
+
+
+def test_a_pattern_matches_the_whole_path():
+    assert matches("README.md", "README.md")
+    assert not matches("README.md", "tests/cli/README.md")
+    assert matches("docs/release-notes/**", "docs/release-notes/upcoming/x.md")
+    assert matches("skills/*/SKILL.md", "skills/work/SKILL.md")
+    assert not matches("skills/*/SKILL.md", "skills/work/references/SKILL.md")
+    assert not matches("docs/guide/x.md", "docs/guideXx.md")  # `.` is not special
+
+
+def test_a_file_matching_two_rows_names_both_patterns():
+    unmatched, doubled, _ = coverage(real_patterns() + ["docs/**"],
+                                     ["docs/guide/cli.md"])
+    assert not unmatched
+    assert doubled == {"docs/guide/cli.md": ["docs/guide/**", "docs/**"]}
+
+
+def test_a_row_matching_nothing_is_reported():
+    _, _, empty = coverage(["README.md", "nothing/**"], ["README.md"])
+    assert empty == ["nothing/**"]
