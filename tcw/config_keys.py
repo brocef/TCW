@@ -56,10 +56,14 @@ def known_keys() -> dict[KeyPath, str]:
         for key in ("url", "ref", "path", "checkout"):
             table[(*at, "repository", key)] = TEXT
 
+    from tcw.axis_procedures import AXIS_PROCEDURE_IDS
     for component in ("taxonomy", "capabilities"):
         table[(component,)] = MAPPING
         table[(component, "path")] = TEXT
         repository((component,))
+        table[(component, "procedures")] = MAPPING
+        for name in AXIS_PROCEDURE_IDS[component]:
+            table[(component, "procedures", name)] = LIST
     work = ("work",)
     table[work] = MAPPING
     table[(*work, "path")] = TEXT

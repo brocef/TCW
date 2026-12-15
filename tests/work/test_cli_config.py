@@ -177,7 +177,7 @@ def test_a_generate_binding_gets_one_record(generated):
     assert payload["item"]["full-id"] == f"p.work/{TODAY}-x"
     assert payload["request"] == "line one\n"
     assert set(payload["hook"]) == {"role", "kind", "id", "phase",
-                                    "body_truncated"}
+                                    "body_truncated", "axis"}
     assert payload["hook"]["body_truncated"] is False
     assert seen["cwd"] == str(root.resolve())
     assert seen["slug"] == f"p.work/{TODAY}-x"

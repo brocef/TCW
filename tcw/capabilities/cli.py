@@ -377,3 +377,6 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                         "when clean", writes="nothing",
                  examples=["capabilities drift"])
     pd.set_defaults(stores_written=(), func=_drift)
+
+    from tcw.axis_procedures import add_procedure_command
+    add_procedure_command(g, "capabilities")

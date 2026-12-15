@@ -176,7 +176,8 @@ def test_a_generate_binding_gets_the_record_request_and_environment(
     assert payload["item"] == record
     assert payload["request"] == "The request.\n"
     assert payload["hook"] == {"role": "prompt", "kind": "generate", "id": "spec",
-                               "phase": "prompt", "body_truncated": False}
+                               "phase": "prompt", "body_truncated": False,
+                               "axis": "work"}
     assert Path((out / "pwd").read_text().strip()).resolve() == root.resolve()
     env = dict(line.split("=", 1) for line in
                (out / "env").read_text().splitlines() if "=" in line)

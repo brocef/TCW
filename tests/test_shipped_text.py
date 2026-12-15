@@ -86,6 +86,7 @@ SHIPPED = {
     "agents/reviewer.md",
     "skills/README.md",
     "skills/capabilities/SKILL.md",
+    "skills/capabilities-create/SKILL.md",
     "skills/commands-drive-work-to-completion/SKILL.md",
     "skills/commands-pause-work/SKILL.md",
     "skills/commands-plan-work/SKILL.md",
@@ -111,6 +112,7 @@ SHIPPED = {
     "skills/setup/references/project.md",
     "skills/setup/references/taxonomy.md",
     "skills/taxonomy/SKILL.md",
+    "skills/taxonomy-create/SKILL.md",
     "skills/work-create/SKILL.md",
     "skills/work-create/references/find-overlap.md",
     "skills/work/SKILL.md",
@@ -126,7 +128,8 @@ def _rel(path: Path) -> str:
 
 
 def _shipped_text() -> list[Path]:
-    roots = ("skills", "agents", "tcw/work/prompts", "tcw/work/procedures")
+    roots = ("skills", "agents", "tcw/work/prompts", "tcw/work/procedures",
+             "tcw/capabilities/procedures", "tcw/taxonomy/procedures")
     return sorted(p for root in roots for p in (REPO / root).rglob("*.md"))
 
 

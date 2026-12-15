@@ -32,6 +32,8 @@ include = ["tcw*"]
 [tool.setuptools.package-data]
 "tcw.serve" = ["dist/*", "dist/**/*"]
 "tcw.work" = ["prompts/*.md", "procedures/*.md"]
+"tcw.capabilities" = ["procedures/*.md"]
+"tcw.taxonomy" = ["procedures/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

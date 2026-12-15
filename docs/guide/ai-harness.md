@@ -110,11 +110,13 @@ uses Jira, it leaves the item waiting and moves on.
 
 **The three parts of TCW.** The agent usually starts these by itself.
 
-| Skill                                                | What it does                                                                         |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| [`taxonomy`](../../skills/taxonomy/SKILL.md)         | Declares the project's vocabulary and features, and links them.                      |
-| [`capabilities`](../../skills/capabilities/SKILL.md) | Keeps the record of what users can do in step with a change.                         |
-| [`work`](../../skills/work/SKILL.md)                 | Works on a single stage of an item, splits large items, and searches or audits work. |
+| Skill                                                              | What it does                                                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| [`taxonomy`](../../skills/taxonomy/SKILL.md)                       | Declares the project's vocabulary and features, and links them.                      |
+| [`taxonomy-create`](../../skills/taxonomy-create/SKILL.md)         | Writes one term, worded as your project's own instructions say.                      |
+| [`capabilities`](../../skills/capabilities/SKILL.md)               | Keeps the record of what users can do in step with a change.                         |
+| [`capabilities-create`](../../skills/capabilities-create/SKILL.md) | Writes one capability record, worded as your project's own instructions say.         |
+| [`work`](../../skills/work/SKILL.md)                               | Works on a single stage of an item, splits large items, and searches or audits work. |
 
 **Everyday workflows**
 
