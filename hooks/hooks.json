@@ -9,6 +9,17 @@
                     }
                 ]
             }
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/stage_prompt_guard.py"
+                    }
+                ]
+            }
         ]
     }
 }

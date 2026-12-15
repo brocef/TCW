@@ -221,6 +221,20 @@ def test_hooks_manifest_wires_one_executable_session_start_script():
     assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
 
 
+def test_hooks_manifest_wires_the_stage_prompt_guard_on_bash():
+    """The guard that refuses a shortened stage prompt runs before every Bash
+    call, from an executable script in the plugin."""
+    entries = _load(REPO / "hooks" / "hooks.json")["hooks"]["PreToolUse"]
+    command = '"${CLAUDE_PLUGIN_ROOT}"/scripts/stage_prompt_guard.py'
+    wired = [e for e in entries if e.get("matcher") == "Bash"
+             and any(h.get("type") == "command" and h.get("command") == command
+                     for h in e["hooks"])]
+    assert len(wired) == 1, f"expected one Bash entry running the guard: {entries}"
+    script = REPO / command.replace('"${CLAUDE_PLUGIN_ROOT}"/', "")
+    assert script.is_file(), f"hook command is not a file: {script}"
+    assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
+
+
 def test_claude_marketplace_carries_publishable_metadata():
     """The server-side marketplace validator behind claude.ai and the desktop
     app is stricter than `claude plugin validate`, and reports every rejection
