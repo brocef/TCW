@@ -514,9 +514,9 @@ $ tcw work rename 2026-12-10-reserve-a-book hold-a-book
 wrote docs/work/2026-12-10-reserve-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back/tcw-work-item.yaml: parent bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
 wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml: blocked-by bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
 moved docs/work/2026-12-10-reserve-a-book to docs/work/2026-12-10-hold-a-book
-references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
 bookshelf.work/2026-12-10-reserve-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back -> bookshelf.work/2026-12-10-hold-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back
+references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 ```
 
 References in other projects are not rewritten: both commands end by saying
