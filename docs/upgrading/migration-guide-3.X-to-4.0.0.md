@@ -500,15 +500,47 @@ files. It holds personal values, so it is never committed; inside git,
 the project while it is there. While it is there, `tcw validate` reports it as
 an error, `an unfinished 'tcw migrate': run 'tcw migrate' again in this project
 to finish it`, and leaves out its warning about the 3.x `tcw-config.yaml` still
-at the root, which the run that finishes deletes.
+at the root, which the run that finishes deletes. When a file was changed after
+the run stopped, so that running again would be refused (below), the error
+says so instead, `an unfinished 'tcw migrate' whose progress record does not
+match the project:`, followed by the file and the same advice `tcw migrate`
+gives, word for word.
 
 - **Do not delete the progress record** while a run is unfinished. If it is
-  deleted, restore the project from the commit or backup of step 2 of
-  [Before you start](#before-you-start) first, then run `tcw migrate` again.
+  deleted, first copy the whole project folder, including files version
+  control does not track, outside it, so that nothing changed since the run
+  stopped is lost; then restore the project from the commit or backup of step
+  2 of [Before you start](#before-you-start), run `tcw migrate` again, and
+  re-apply your later changes by editing the files the migration made.
 - **Do not edit the files between a stopped run and its re-run.** A file the
-  run still has to rewrite or delete that was changed meanwhile stops the
-  re-run with blocker **B17**, naming the file: restore it as it was, or
-  restore the project, delete the progress record, and run again.
+  run still has to read, rewrite, move or delete that was changed meanwhile
+  stops the re-run with blocker **B17**, naming the file; nothing is written.
+  The advice that follows keeps your change, and is safe to follow word for
+  word:
+  1. Copy the changed file outside the project first, keeping its path within
+     the project (for example under a folder beside the project), and keep
+     every copy until the migration and your re-applied changes are finished.
+     If you deleted the file, note that you did.
+  2. Put back what the progress record expects there, which the message
+     names: the file as it was before the first run, from the commit or copy
+     of step 2 of [Before you start](#before-you-start); no file at all, when
+     the run created it; the moved files as they were before the run, when the
+     run had already moved them; or, for a file the run wrote before it wrote
+     the progress record, the text the record holds for that write.
+  3. Run `tcw migrate` again.
+  4. Re-apply your change by editing the file the migration made, never by
+     copying your kept copy over it: that copy is in the 3.x format. If your
+     change was deleting a file, delete the file the migration made from it.
+
+  Restoring the whole project or deleting the progress record would lose every
+  change made since the run stopped, so the advice does that only as a last
+  resort, and then first tells you to copy the whole project folder, including
+  files version control does not track, outside it; the same goes for a
+  progress record `tcw migrate` cannot read. The record holds only digests of
+  the files the run read, not their contents: if the advice needs a file as it
+  was before the run and no commit or copy holds it, it says to stop, and
+  running `tcw migrate` again will not bring it back. What is left then is to
+  finish the remaining steps by hand, from `tcw validate`'s findings.
 - **A store with a mount point inside it.** `tcw migrate` moves folders by
   renaming them, and does not copy across two filesystems. A move between two
   filesystems stops the run with

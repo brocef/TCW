@@ -1,0 +1,304 @@
+"""A file changed after `tcw migrate` stopped: the advice keeps the change
+(TCW-159). What a re-run refuses and writes is unchanged; only what it, and
+`tcw validate`, tell the person to do.
+
+Each run here is stopped the way `test_migrate_execute.py` stops one
+(`stop_at`), on its small 3.x tree and hand-made plan, and then a file is
+edited, deleted or removed by hand before the next run.
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import yaml
+
+from tcw.migrate import execute, progress
+from tcw.migrate.model import ABSENT, Delete, Move, Plan, Write, digest
+from tests.migrate.test_migrate_execute import (CONFIG_4, Ran, hand_plan, run,  # noqa: F401
+                                                stop_at, three_x, tree)
+
+OLD = "restore it as it was, or restore the project from version control"
+WHOLE = ("first copy the whole project folder, including files version control "
+         "does not track, to a place outside it")
+STOP = "stop here and do not run 'tcw migrate' again"
+LATER = "# later\n"
+
+
+def validate(root: Path, monkeypatch, capsys) -> Ran:
+    from tcw.cli import main
+    monkeypatch.chdir(root)
+    capsys.readouterr()
+    try:
+        code = main(["validate"])
+    except SystemExit as stop:
+        code = stop.code
+    out, err = capsys.readouterr()
+    return Ran(code, out, err)
+
+
+def stopped(tmp_path, monkeypatch, before: int) -> Path:
+    root = three_x(tmp_path / "app")
+    stop_at(root, hand_plan(root), monkeypatch, stopped_before=before)
+    return root
+
+
+def append(root: Path, rel: str) -> None:
+    with open(root / rel, "a") as handle:
+        handle.write(LATER)
+
+
+def b17(ran: Ran) -> str:
+    """The one B17 line of a refused run, without its indent."""
+    lines = [line.strip() for line in ran.err.splitlines() if line.strip().startswith("B17 ")]
+    assert len(lines) == 1, ran.err
+    return lines[0]
+
+
+def test_ac1_a_writes_input_edited_keeps_the_edit(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 4)
+    append(root, "docs/capabilities/x/meta.yaml")
+    before = tree(root)
+    again = run(root)
+    assert again.code == 3
+    assert tree(root) == before
+    line = b17(again)
+    assert line.startswith(
+        "B17 docs/capabilities/x/meta.yaml: is not as .tcw/tcw-migration-progress.yaml "
+        "recorded it; docs/capabilities/x/tcw-capability.yaml was planned from it; ")
+    assert OLD not in line
+    for phrase in ("copy docs/capabilities/x/meta.yaml, if it still exists, outside the "
+                   "project, keeping its path within the project",
+                   "keep every copy until the migration and your re-applied changes are "
+                   "finished",
+                   "as it was before 'tcw migrate' first ran",
+                   STOP,
+                   "not by copying your kept copy over it",
+                   "would lose every change made since the run stopped"):
+        assert phrase in line, phrase
+
+
+def test_ac2_a_file_the_run_created_edited_then_the_advice_followed(tmp_path,
+                                                                    monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 7)
+    append(root, ".tcw/tcw-config.yaml")
+    before = tree(root)
+    again = run(root)
+    assert again.code == 3
+    assert tree(root) == before
+    line = b17(again)
+    assert OLD not in line
+    assert ".tcw/tcw-config.yaml did not exist before the run" in line
+    assert "then remove .tcw/tcw-config.yaml from the project" in line
+    # Followed word for word: copied out keeping its path, removed, run again.
+    kept = tmp_path / "kept" / ".tcw/tcw-config.yaml"
+    kept.parent.mkdir(parents=True)
+    shutil.copy2(root / ".tcw/tcw-config.yaml", kept)
+    (root / ".tcw/tcw-config.yaml").unlink()
+    done = run(root)
+    assert done.code == 0, done.err
+    assert not (root / progress.PROGRESS).exists()
+    assert (root / ".tcw/tcw-config.yaml").read_text() == CONFIG_4
+    assert kept.read_text().endswith(LATER)
+
+
+def test_ac3_a_moved_file_edited_is_the_moved_advice(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 4)
+    append(root, "docs/capabilities/auth/description.md")
+    again = run(root)
+    assert again.code == 3
+    line = b17(again)
+    assert "docs/capabilities/auth changed after the run moved docs/capabilities/ov " \
+           "there" in line
+    assert "put the files in docs/capabilities/auth back as they were in " \
+           "docs/capabilities/ov before the run" in line
+    assert "copy docs/capabilities/auth, if it still exists" in line
+    assert OLD not in line
+
+
+def test_ac4_a_deletions_own_file_edited_is_before(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 5)
+    append(root, "docs/capabilities/x/meta.yaml")
+    again = run(root)
+    assert again.code == 3
+    line = b17(again)
+    assert "as it was before 'tcw migrate' first ran" in line
+    assert OLD not in line
+    assert (root / "docs/capabilities/x/meta.yaml").read_text().endswith(LATER)
+
+
+def test_ac5_a_move_with_both_places_present_is_the_last_resort(tmp_path):
+    (tmp_path / "a").write_text("one\n")
+    (tmp_path / "b").write_text("two\n")
+    step = Move("a", "b", "B", (("", digest("one\n")),))
+    assert execute._where(step, tmp_path) == (execute.CHANGED, "a")
+    fix = execute.advice(step, "a", tmp_path, [step])
+    assert WHOLE in fix
+    assert fix.index(WHOLE) < fix.index("restore the project")
+    assert "stop here" in fix
+
+
+def test_ac6_validate_repeats_migrates_advice(tmp_path, monkeypatch, capsys, run):
+    root = stopped(tmp_path, monkeypatch, 7)
+    append(root, ".tcw/tcw-config.yaml")
+    refused = run(root)
+    checked = validate(root, monkeypatch, capsys)
+    assert checked.code == 1
+    start = (f"error: {progress.PROGRESS}: an unfinished 'tcw migrate' whose progress "
+             f"record does not match the project: ")
+    lines = [line.strip() for line in (checked.out + checked.err).splitlines()
+             if line.strip().startswith(start)]
+    assert len(lines) == 1, checked.out + checked.err
+    assert lines[0] == start + b17(refused)[len("B17 "):]
+    assert ".tcw/tcw-config.yaml" in lines[0]
+    assert "run 'tcw migrate' again in this project to finish it" \
+        not in checked.out + checked.err
+
+
+def test_ac7_nothing_edited_is_said_as_before(tmp_path, monkeypatch, capsys, run):
+    root = stopped(tmp_path, monkeypatch, 7)
+    checked = validate(root, monkeypatch, capsys)
+    assert checked.code == 1
+    assert (f"error: {progress.PROGRESS}: an unfinished 'tcw migrate': run 'tcw migrate' "
+            f"again in this project to finish it") in checked.out + checked.err
+    assert "does not match the project" not in checked.out + checked.err
+    assert run(root).code == 0
+
+
+def test_ac9_a_dry_run_says_the_same(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 7)
+    append(root, ".tcw/tcw-config.yaml")
+    dry = run(root, dry_run=True)
+    assert dry.code == 3
+    assert b17(dry) == b17(run(root))
+
+
+def test_ac10_an_unreadable_record_copies_the_whole_folder_first(tmp_path, run):
+    plan = hand_plan(three_x(tmp_path))
+    data = yaml.safe_load(progress.dump(plan))
+    del data["project"]
+    (tmp_path / ".tcw").mkdir()
+    (tmp_path / progress.PROGRESS).write_text(yaml.safe_dump(data))
+    refused = run(tmp_path)
+    assert refused.code == 3
+    line = b17(refused)
+    assert WHOLE in line
+    assert line.index(WHOLE) < line.index("restore the project from version control")
+    assert "stop here" in line
+
+
+def test_ac13_copies_keep_their_path(tmp_path, run):
+    caps = "docs/capabilities"
+    for name in ("a", "b"):
+        (tmp_path / caps / name).mkdir(parents=True)
+        (tmp_path / caps / name / "meta.yaml").write_text(f"name: {name}\n")
+    steps = [Write(f"{caps}/{name}/tcw-capability.yaml", "C", ABSENT, f"id: {name}\n",
+                   ("C9",), ((f"{caps}/{name}/meta.yaml", digest(f"name: {name}\n")),))
+             for name in ("a", "b")]
+    (tmp_path / ".tcw").mkdir()
+    (tmp_path / progress.PROGRESS).write_text(
+        progress.dump(Plan("app", "filesystem", steps=steps)))
+    for name in ("a", "b"):
+        meta = tmp_path / caps / name / "meta.yaml"
+        meta.write_text(f"name: {name}\n" + LATER)
+        line = b17(run(tmp_path))
+        assert (f"copy {caps}/{name}/meta.yaml, if it still exists, outside the project, "
+                f"keeping its path within the project") in line
+        assert "keep every copy until the migration and your re-applied changes are " \
+               "finished" in line
+        meta.write_text(f"name: {name}\n")
+
+
+def test_ac14_a_file_deleted_after_the_stop(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 4)
+    (root / "docs/capabilities/x/meta.yaml").unlink()
+    before = tree(root)
+    again = run(root)
+    assert again.code == 3
+    assert tree(root) == before
+    line = b17(again)
+    for phrase in ("as it was before 'tcw migrate' first ran",
+                   "if it still exists",
+                   "if you deleted docs/capabilities/x/meta.yaml, note that you did",
+                   "if your change was deleting a file, delete the file the migration "
+                   "made from it"):
+        assert phrase in line, phrase
+
+
+def test_ac15_a_move_with_both_places_gone_is_before(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 4)            # ov already moved to auth
+    shutil.rmtree(root / "docs/capabilities/auth")
+    line = b17(run(root))
+    assert line.startswith("B17 docs/capabilities/ov: ")
+    assert "copy docs/capabilities/ov, if it still exists" in line
+    assert "as it was before 'tcw migrate' first ran" in line
+    assert "whole project folder" not in line
+    # Followed: the old place put back as it was before the run.
+    three_x(tmp_path / "fresh")
+    shutil.copytree(tmp_path / "fresh/docs/capabilities/ov", root / "docs/capabilities/ov")
+    done = run(root)
+    assert done.code == 0, done.err
+    assert not (root / progress.PROGRESS).exists()
+    assert sorted(p.name for p in (root / "docs/capabilities/auth").iterdir()) == \
+        ["description.md", "meta.yaml"]
+
+
+def gitignore_record(root: Path, first_phase: str) -> None:
+    """Two writes of one file, the first with nothing before it, as
+    `tcw/migrate/config.py`'s `plan_ignore` plans `.tcw/.gitignore`; the first
+    done, the run stopped before the second."""
+    steps = [Write(".tcw/.gitignore", first_phase, ABSENT, "one\n", ("C1",)),
+             Write(".tcw/.gitignore", "D", digest("one\n"), "one\ntwo\n", ("C1",))]
+    (root / ".tcw").mkdir()
+    (root / progress.PROGRESS).write_text(
+        progress.dump(Plan("app", "filesystem", steps=steps)))
+    (root / ".tcw/.gitignore").write_text("one\n" + LATER)
+
+
+def test_ac16_a_file_written_twice_its_first_write_walked_again_is_new(tmp_path, run):
+    """The first write is one a re-run walks: the advice is **new**, decided by
+    the first step that touches the path, and following it finishes."""
+    gitignore_record(tmp_path, "C")
+    line = b17(run(tmp_path))
+    assert ".tcw/.gitignore did not exist before the run" in line
+    (tmp_path / ".tcw/.gitignore").unlink()
+    done = run(tmp_path)
+    assert done.code == 0, done.err
+    assert (tmp_path / ".tcw/.gitignore").read_text() == "one\ntwo\n"
+
+
+def test_ac16_a_file_first_written_in_phase_a_is_put_back_as_the_run_wrote_it(tmp_path,
+                                                                             run):
+    """Phase A is not walked again, so neither "remove it" (new) nor "as it was
+    before the run" (before) lets the re-run go on: the record accepts the
+    file only as phase A wrote it, and the record holds that text."""
+    gitignore_record(tmp_path, "A")
+    line = b17(run(tmp_path))
+    assert "did not exist before the run" not in line
+    assert "as it was before 'tcw migrate' first ran" not in line
+    assert "put .tcw/.gitignore back exactly as the run wrote it" in line
+    assert "copy .tcw/.gitignore, if it still exists" in line
+    # Followed: the text the record holds for that write put back.
+    record = progress.load(tmp_path)
+    first = next(s for s in record.steps if s.phase == "A" and s.path == ".tcw/.gitignore")
+    (tmp_path / ".tcw/.gitignore").write_text(first.text)
+    done = run(tmp_path)
+    assert done.code == 0, done.err
+    assert (tmp_path / ".tcw/.gitignore").read_text() == "one\ntwo\n"
+
+
+def test_a_deletions_waited_for_file_nothing_writes_is_the_last_resort(tmp_path):
+    (tmp_path / "meta.yaml").write_text("m\n")
+    (tmp_path / "state.yaml").write_text("changed\n")
+    step = Delete("meta.yaml", "C", digest("m\n"), "state.yaml", digest("s\n"))
+    assert execute._where(step, tmp_path) == (execute.CHANGED, "state.yaml")
+    fix = execute.advice(step, "state.yaml", tmp_path, [step])
+    assert WHOLE in fix and "stop here" in fix
+
+
+def test_ac12_the_old_advice_is_gone_from_the_code():
+    """The old advice text is gone from the code (AC 12)."""
+    code = Path(execute.__file__).parent
+    for path in [*code.glob("*.py"), code.parent / "validate.py"]:
+        assert "restore it as it was" not in path.read_text(), path
