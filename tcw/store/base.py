@@ -1428,7 +1428,7 @@ class CapabilitiesStore(ABC):
     def add(self, identifier: str, name: str | None = None, status: str = "Missing",
             body: str = "", fields: dict[str, Any] | None = None,
             parent: str | None = None, *, flat: bool = False,
-            report=None) -> Capability:
+            report=None, allow_incomplete: bool = False) -> Capability:
         """Create a local capability folder at `identifier` (a path), with
         `parent` (command input naming a capability) written as its full
         identifier when given. With a parent of this project's own and `flat`
@@ -1437,7 +1437,11 @@ class CapabilitiesStore(ABC):
         part, else `UsageError`; with a parent that is
         not, it is the whole path, and a line says so to `report` (TCW-118).
         Refuse a collision. `fields` are validated as `set` validates them, before
-        anything is written, so a create carrying a bad field writes nothing."""
+        anything is written, so a create carrying a bad field writes nothing.
+        A status whose required field is missing (Partial without Gaps, Blocked
+        without Blocked by: `CAP_STATUS_REQUIRES`) is refused the same way,
+        unless `allow_incomplete` is true, which only a caller that saves and
+        reports the finding itself passes (the web create route, TCW-198)."""
 
     @writes
     @abstractmethod
