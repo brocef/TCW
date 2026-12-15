@@ -3,10 +3,15 @@ AC 15 to AC 21, AC 25's tree half; plan Step 19)."""
 
 from __future__ import annotations
 
+import json
 import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
+
+from tcw.move import OTHER_PROJECTS
 
 from tests.objectcli import findings, item, obj, project, tcw  # noqa: F401
 from tests.statefiles import CAPABILITY_STATE, TAXONOMY_STATE, write_state
@@ -48,6 +53,20 @@ def make_taxonomy(tmp_path):
 @pytest.fixture
 def taxonomy(tmp_path):
     return make_taxonomy(tmp_path)
+
+
+def test_the_closing_line_follows_the_json(taxonomy):
+    """TCW-202 AC 2: with --json and both streams in one pipe, the JSON object
+    comes first and the closing line last."""
+    result = subprocess.run([sys.executable, "-m", "tcw.cli", "taxonomy", "rename", "invoice",
+                             "bill", "--json"], cwd=taxonomy, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout
+    lines = result.stdout.splitlines()
+    assert lines[-1] == OTHER_PROJECTS, result.stdout
+    start = lines.index("{")
+    answer = json.loads("\n".join(lines[start:-1]))
+    assert "demo.taxonomy/invoice" in [m["from"] for m in answer["moved"]]
 
 
 def test_ac15_a_taxonomy_rename_rewrites_every_reference(tcw, taxonomy):

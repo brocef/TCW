@@ -455,12 +455,12 @@ of `bookshelf` ([the unary example](../../examples/unary/README.md)):
 ```console
 $ tcw taxonomy rename loan/due-date return-date
 moved docs/taxonomy/loan/due-date to docs/taxonomy/loan/return-date
-references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 bookshelf.taxonomy/loan/due-date -> bookshelf.taxonomy/loan/return-date
+references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 $ tcw capabilities move lending/fines --into catalogue
 moved docs/capabilities/lending/fines to docs/capabilities/catalogue/fines
-references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 bookshelf.capabilities/lending/fines -> bookshelf.capabilities/catalogue/fines
+references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 ```
 
 Each prints one `<old full id> -> <new full id>` line per identifier it
