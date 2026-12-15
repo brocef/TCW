@@ -21,7 +21,11 @@ It asks, in order, and the first answer decides:
 
 A project not found at all is not on this machine: commands that do not need
 it keep working, and one that does says where its manifest entry places it, or
-that no manifest lists it and which file to add it to. One command finds each
+that no manifest lists it and which file to add it to. When the only entry
+that places it is in the manifest of a project another manifest places, and
+the folder there holds a TCW 3.x copy, or a newer TCW's copy, of that very
+project, I am told so, and to run `tcw migrate` in it or to upgrade TCW,
+rather than that the project is unknown. One command finds each
 ID in one folder only: two lookups finding the ID in two folders are reported
 as a duplicate naming both. Each folder is read once per command, however many
 projects ask. `tcw project list --json` says, for each project, how it was

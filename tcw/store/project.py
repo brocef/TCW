@@ -652,6 +652,14 @@ class _Answer:
     # row b): a graph problem, except to the command that would fetch the
     # project there, which refuses that project alone (TCW-115 Design 7.6).
     occupied: Path | None = None
+    # The kind of copy, `legacy` (TCW 3.x) or `version` (a format this TCW
+    # cannot read), of the entry's own project that the entry's folder holds:
+    # the entry is right, and its message says what to do (TCW-169).
+    copy: str | None = None
+    # For such a copy reached only in passing: the problem, as (file,
+    # message), not yet recorded. A lookup that is not a graph link records
+    # nothing; `_follow` records it for a link (TCW-169 Design 3-4).
+    link_problem: tuple | None = None
 
 
 class GraphProblems(ValueError):
@@ -1181,6 +1189,8 @@ class FsProjectRegistry(ProjectRegistry):
                                cfg.path, role)
         if answer.problem is not None:
             self._settle(answer)
+            if answer.link_problem is not None:
+                self._problem(*answer.link_problem)
             return None
         if answer.folder is None:
             self._unreachable_edge(
@@ -2092,7 +2102,10 @@ class FsProjectRegistry(ProjectRegistry):
         (`_answer`), so they never overrule either. A manifest read only
         here that has a problem, or an entry in one that names a wrong
         folder, is passed over and not recorded: it names nothing this
-        lookup can use, and it is reported where it is part of the family."""
+        lookup can use, and it is reported where it is part of the family.
+        The one exception is in `_answer`: an entry whose folder holds a copy
+        of its own project that this TCW cannot read (3.x, or another
+        version) gives its message when nothing finds the project (TCW-169)."""
         seen = {self._identity(root) for root in roots}
         frontier = list(roots)
         while frontier:
@@ -2171,9 +2184,15 @@ class FsProjectRegistry(ProjectRegistry):
             # over, unrecorded, as a problem in the whole manifest is, so a
             # stale entry in an unrelated project's manifest cannot stop this
             # one (TCW-118, combined review). The first entry that finds the
-            # folder decides; failing that, the first that names a folder not
-            # on this machine, which provisioning can fill.
+            # folder decides; failing that, the first that places a copy of
+            # the very project it names that this TCW cannot read (3.x, or
+            # another version), whose message says to migrate or upgrade it
+            # (TCW-169); failing that, the first that names a folder not on
+            # this machine, which provisioning can fill. The copy's problem is
+            # returned unrecorded: an entry nobody links to must not fail
+            # `tcw validate`, and `_follow` records it for a link.
             not_here = None
+            copy = None
             for root in self._located_by(roots):
                 for _, base, entries in self._manifests_of(root, record=False) or []:
                     if project_id not in entries:
@@ -2182,8 +2201,14 @@ class FsProjectRegistry(ProjectRegistry):
                                                         record=False), owner=base)
                     if answer.folder is not None:
                         return answer
+                    if answer.copy is not None and copy is None:
+                        copy = answer
                     if answer.problem is None and not_here is None:
                         not_here = answer
+            if copy is not None:
+                file = copy.entry.file
+                return replace(copy, problem=f"{file}: {copy.problem}", deferred=None,
+                               link_problem=(file, copy.problem))
             if not_here is not None:
                 return not_here
         if problems and not matches and all(path.name == Path(SENTINEL).name
@@ -2239,6 +2264,9 @@ class FsProjectRegistry(ProjectRegistry):
         probe = self._probe(folder)
         if probe.kind == "project" and probe.id == entry.id:
             return _Answer(folder=folder, by="manifest", entry=entry)
+        # A copy of the entry's own project this TCW cannot read (TCW-169).
+        copy = probe.kind if probe.kind in ("legacy", "version") \
+            and probe.id == entry.id else None
         if probe.kind == "project":
             wrong = f"places it at {folder}, which declares '{probe.id}', not '{entry.id}'"
         elif probe.kind == "version":
@@ -2274,11 +2302,13 @@ class FsProjectRegistry(ProjectRegistry):
             # A gap in an ancestor (TCW-109 Design 1.6), so recorded when
             # settled, where it is a graph problem.
             if not record:
-                return _Answer(entry=entry, problem=f"{named} {wrong}", unreadable=folder)
+                return _Answer(entry=entry, problem=f"{named} {wrong}", unreadable=folder,
+                               copy=copy)
             return _Answer(entry=entry, problem=f"{entry.file}: {named} {wrong}",
-                           unreadable=folder, deferred=(entry.file, f"{named} {wrong}"))
+                           unreadable=folder, deferred=(entry.file, f"{named} {wrong}"),
+                           copy=copy)
         return _Answer(entry=entry, problem=self._recorded(entry.file, f"{named} {wrong}")
-                       if record else f"{named} {wrong}")
+                       if record else f"{named} {wrong}", copy=copy)
 
     def manifest_files(self) -> set:
         """The active project's two manifests, as TCW names them: the personal

@@ -17,9 +17,10 @@ from pathlib import Path
 import pytest
 
 from tcw.errors import ProjectGraphError, UnknownProject
+from tcw.project_files import LEGACY_PROJECT
 from tcw.store.project import LEGACY_SENTINEL, FsProjectRegistry
 from tests.families import Family, _project, build_family, item_folder
-from tests.projectfiles import write_manifest
+from tests.projectfiles import write_config, write_manifest
 from tests.test_project_lookup import lookup, proj, reads  # noqa: F401  (a fixture)
 
 MISSING = "no project with ID 'zz' is known or found near this one; check the spelling"
@@ -254,3 +255,158 @@ def test_forty_projects_read_each_manifest_once(tmp_path, reads):
     manifests = [p for p in reads["read"] if p.name.startswith("tcw-manifest")]
     assert len(manifests) == len(set(manifests))
     assert len(reads["read"]) <= 8 * (size + 2)
+
+
+# -- TCW-169: a copy of the project reached in passing says what to do ------------------
+
+
+def passing_layout(tmp_path: Path, *, cli: bool = False) -> dict[str, Path]:
+    """The layout of TCW-169's Reproduction: `app` and `sib`, unrelated 4.0
+    projects side by side, `app`'s manifest placing `sib`, and `sib`'s
+    placing `lib` at `../x/lib`, a folder the search from `app` does not
+    reach. The caller puts what it wants at `x/lib`. With `cli`, both are
+    whole projects (stores, a git repository) that `tcw` can run in."""
+    if cli:
+        app, sib = _project(tmp_path, "app"), _project(tmp_path, "sib")
+    else:
+        app, sib = proj(tmp_path / "app", "app"), proj(tmp_path / "sib", "sib")
+    write_manifest(app, {"sib": "../sib"})
+    manifest = write_manifest(sib, {"lib": "../x/lib"})
+    lib = tmp_path / "x" / "lib"
+    lib.mkdir(parents=True)
+    return {"app": app.resolve(), "sib": sib.resolve(), "lib": lib.resolve(),
+            "manifest": manifest.resolve()}
+
+
+def legacy_copy(folder: Path, project_id: str = "lib") -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / LEGACY_SENTINEL).write_text(f"id: {project_id}\n")
+    return folder.resolve()
+
+
+def legacy_message(manifest: Path, folder: Path) -> str:
+    return (f"{manifest}: entry for 'lib' in {manifest} places it at {folder}, "
+            f"which is {LEGACY_PROJECT}")
+
+
+def test_a_3x_copy_reached_in_passing_says_to_migrate(tmp_path):
+    at = passing_layout(tmp_path)
+    legacy_copy(at["lib"])
+    registry = FsProjectRegistry.open(at["app"])
+    with pytest.raises(ProjectGraphError) as raised:
+        registry.project_folder("lib", at["app"])
+    assert str(raised.value) == legacy_message(at["manifest"], at["lib"])
+    assert "tcw migrate" in str(raised.value)
+
+
+def test_a_newer_copy_reached_in_passing_says_to_upgrade(tmp_path):
+    at = passing_layout(tmp_path)
+    write_config(at["lib"], "tcw-version: 99.0.0\nid: lib\n")
+    with pytest.raises(ProjectGraphError) as raised:
+        FsProjectRegistry.open(at["app"]).project_folder("lib", at["app"])
+    assert f"places it at {at['lib']}" in str(raised.value)
+    assert "upgrade TCW" in str(raised.value)
+    assert "check the spelling" not in str(raised.value)
+
+
+def test_a_3x_copy_of_another_project_reached_in_passing_is_passed_over(tmp_path):
+    at = passing_layout(tmp_path)
+    legacy_copy(at["lib"], "zzz")
+    registry = FsProjectRegistry.open(at["app"])
+    with pytest.raises(UnknownProject, match="check the spelling"):
+        registry.project_folder("lib", at["app"])
+    assert registry.check() == []
+
+
+def test_another_tools_root_file_reached_in_passing_is_passed_over(tmp_path):
+    """A root `tcw-config.yaml` with no `id` is not a 3.x copy (TCW-171), so
+    it is never told to migrate."""
+    at = passing_layout(tmp_path)
+    (at["lib"] / LEGACY_SENTINEL).write_text("theme: dark\n")
+    with pytest.raises(UnknownProject, match="check the spelling"):
+        FsProjectRegistry.open(at["app"]).project_folder("lib", at["app"])
+
+
+def test_a_copy_reached_in_passing_comes_before_a_folder_not_here(tmp_path):
+    at = passing_layout(tmp_path)
+    sib0 = proj(tmp_path / "sib0", "sib0")
+    write_manifest(at["app"], {"sib0": "../sib0", "sib": "../sib"})
+    write_manifest(sib0, {"lib": "../nowhere/lib"})
+    legacy_copy(at["lib"])
+    with pytest.raises(ProjectGraphError) as raised:
+        FsProjectRegistry.open(at["app"]).project_folder("lib", at["app"])
+    assert str(raised.value) == legacy_message(at["manifest"], at["lib"])
+
+
+def test_a_folder_found_in_passing_comes_before_a_copy(tmp_path):
+    at = passing_layout(tmp_path)
+    sib0 = proj(tmp_path / "sib0", "sib0")
+    write_manifest(at["app"], {"sib0": "../sib0", "sib": "../sib"})
+    write_manifest(sib0, {"lib": "../y/lib"})
+    legacy_copy(tmp_path / "y" / "lib")
+    proj(at["lib"], "lib")
+    registry = FsProjectRegistry.open(at["app"])
+    assert registry.project_folder("lib", at["app"]) == at["lib"]
+    assert registry.check() == []
+
+
+def test_the_search_decides_over_a_copy_reached_in_passing(tmp_path):
+    at = passing_layout(tmp_path)
+    legacy_copy(at["lib"])
+    beside = proj(tmp_path / "lib", "lib")
+    registry = FsProjectRegistry.open(at["app"])
+    assert registry.project_folder("lib", at["app"]) == beside
+    assert registry.check() == []
+
+
+def test_a_copy_reached_in_passing_is_not_recorded_for_a_plain_lookup(tmp_path):
+    at = passing_layout(tmp_path)
+    legacy_copy(at["lib"])
+    registry = FsProjectRegistry.open(at["app"])
+    with pytest.raises(ProjectGraphError):
+        registry.project_folder("lib", at["app"])
+    assert registry.check() == []
+    # Asked again, the same answer, still unrecorded.
+    with pytest.raises(ProjectGraphError):
+        registry.project_folder("lib", at["app"])
+    assert registry.check() == []
+
+
+def test_a_parent_link_reports_a_copy_reached_in_passing(tmp_path):
+    at = passing_layout(tmp_path)
+    proj(at["app"], "app", parent=["lib"])
+    legacy_copy(at["lib"])
+    registry = FsProjectRegistry.open(at["app"])
+    messages = [f"{f.where}: {f.message}" for f in registry.check()]
+    assert messages.count(legacy_message(at["manifest"], at["lib"])) == 1
+
+
+def test_project_path_reports_a_copy_reached_in_passing(tmp_path):
+    at = passing_layout(tmp_path, cli=True)
+    legacy_copy(at["lib"])
+    family = Family(tmp_path, {"app": at["app"]})
+    result = family.run("app", "project", "path", "lib")
+    assert result.code == 1
+    assert legacy_message(at["manifest"], at["lib"]) in result.err
+    assert "check the spelling" not in result.err
+
+
+def test_validate_runs_to_the_end_with_an_unused_copy_reached_in_passing(tmp_path):
+    at = passing_layout(tmp_path, cli=True)
+    family = Family(tmp_path, {"app": at["app"]})
+    without = family.run("app", "validate")
+    legacy_copy(at["lib"])
+    with_copy = family.run("app", "validate")
+    assert without.code == with_copy.code == 0, with_copy.out + with_copy.err
+    assert (with_copy.out, with_copy.err) == (without.out, without.err)
+    assert str(at["lib"]) not in with_copy.out + with_copy.err
+
+
+def test_validate_reports_a_parent_that_is_a_copy_reached_in_passing(tmp_path):
+    at = passing_layout(tmp_path, cli=True)
+    family = Family(tmp_path, {"app": at["app"]})
+    family.write_config("app", {**family.config("app"), "parents": ["lib"]})
+    legacy_copy(at["lib"])
+    result = family.run("app", "validate")
+    assert result.code == 1
+    assert f"places it at {at['lib']}, which is {LEGACY_PROJECT}" in result.out + result.err
