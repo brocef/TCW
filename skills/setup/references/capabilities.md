@@ -26,7 +26,9 @@ Present the draft; run the lightweight add / cut / rename / regroup loop with th
 user. Then write each agreed capability:
 `tcw capabilities add <namespace/path> "<Name>" --status <Status>` (pipe the body;
 the read is bounded, so a stalled producer is refused rather than stored half-written,
-and nothing piped simply means no body),
+and nothing piped simply means no body; a `Partial` status needs its gap given
+in the same command with `--field Gaps=<text>`, and `Blocked` needs
+`--field "Blocked by=<capability>"`, or `add` refuses it),
 and set status/fields with `tcw capabilities set` where needed. Each capability is
 a folder at its path, holding `tcw-capability.yaml` (its name and status) and
 `description.md` (its body), or, when the project sets

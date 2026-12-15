@@ -1275,6 +1275,20 @@ CAP_FIELDS = {
     "Status", "Priority", "Lifecycle", "Superseded by", "Subject",
     "Feature", "Roles", "When", "Gaps", "Blocked by",
 }
+# The field each of these statuses requires (TCW-198 Design 1). Written once,
+# so `check` and the capabilities store's `add` cannot disagree on it.
+CAP_STATUS_REQUIRES = {"Partial": "Gaps", "Blocked": "Blocked by"}
+
+
+def status_requirement_problems(fields: dict) -> list[str]:
+    """`["<Status> requires <field>"]` when the fields' `Status` requires a
+    field that is not among them, else `[]`. The key's presence is the test:
+    a write turns an empty value into "clear", so none reaches a record."""
+    status = fields.get("Status")
+    required = CAP_STATUS_REQUIRES.get(status) if isinstance(status, str) else None
+    if required is not None and required not in fields:
+        return [f"{status} requires {required}"]
+    return []
 # Fields 2.x accepted that 3.0 retired (TCW-73 Design 8.6): both pointed from
 # the ledger into the work axis, which now links the other way, through each
 # work item's `capabilities.yaml`. A record still carrying one is a check error
@@ -1414,7 +1428,7 @@ class CapabilitiesStore(ABC):
     def add(self, identifier: str, name: str | None = None, status: str = "Missing",
             body: str = "", fields: dict[str, Any] | None = None,
             parent: str | None = None, *, flat: bool = False,
-            report=None) -> Capability:
+            report=None, allow_incomplete: bool = False) -> Capability:
         """Create a local capability folder at `identifier` (a path), with
         `parent` (command input naming a capability) written as its full
         identifier when given. With a parent of this project's own and `flat`
@@ -1423,7 +1437,11 @@ class CapabilitiesStore(ABC):
         part, else `UsageError`; with a parent that is
         not, it is the whole path, and a line says so to `report` (TCW-118).
         Refuse a collision. `fields` are validated as `set` validates them, before
-        anything is written, so a create carrying a bad field writes nothing."""
+        anything is written, so a create carrying a bad field writes nothing.
+        A status whose required field is missing (Partial without Gaps, Blocked
+        without Blocked by: `CAP_STATUS_REQUIRES`) is refused the same way,
+        unless `allow_incomplete` is true, which only a caller that saves and
+        reports the finding itself passes (the web create route, TCW-198)."""
 
     @writes
     @abstractmethod

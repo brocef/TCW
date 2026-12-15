@@ -185,3 +185,106 @@ def test_reset_goes_ahead_once_the_nested_capability_is_gone(overridden, run):
     code, _, err = run(project, "capabilities", "reset", "auth/login")
     assert code == 0, err
     assert not folder.exists()
+
+
+# -- TCW-198: `add --field`, and a status that requires a field ----------------------
+
+
+def _state(root, path):
+    from tests.statefiles import read_state
+    return read_state(root / "docs" / "capabilities" / path / CAPABILITY_STATE)
+
+
+def _assert_refused_leaving_nothing(root, result, *, message, folder):
+    code, out, err = result
+    assert (code, out) == (2, "")
+    assert message in err
+    assert not (root / "docs" / "capabilities" / folder).exists()
+    # The record is never written, so nothing is named as written either.
+    assert "wrote " not in err
+
+
+def test_add_partial_without_gaps_is_refused(project, run):
+    result = run(project, "capabilities", "add", "area/thing", "A thing", "--status", "Partial")
+    _assert_refused_leaving_nothing(project, result, message="Partial requires Gaps",
+                                    folder="area")
+    assert "--field 'Gaps=" in result[2]
+
+
+def test_add_blocked_without_blocked_by_is_refused(project, run):
+    result = run(project, "capabilities", "add", "area/b", "--status", "Blocked")
+    _assert_refused_leaving_nothing(project, result, message="Blocked requires Blocked by",
+                                    folder="area/b")
+    assert "--field 'Blocked by=" in result[2]
+
+
+def test_add_partial_and_blocked_with_their_fields_pass_validate(project, run):
+    code, out, _ = run(project, "capabilities", "add", "area/thing", "A thing",
+                       "--status", "Partial", "--field", "Gaps=Only in English")
+    assert (code, out) == (0, "fx.capabilities/area/thing\n")
+    state = _state(project, "area/thing")
+    assert (state["Status"], state["Gaps"]) == ("Partial", "Only in English")
+    code, out, _ = run(project, "capabilities", "add", "area/b", "--status", "Blocked",
+                       "--field", "Blocked by=area/thing")
+    assert code == 0
+    assert _state(project, "area/b")["Blocked by"] == "fx.capabilities/area/thing"
+    code, out, err = run(project, "validate")
+    assert code == 0, out + err
+    assert "requires" not in out + err
+
+
+def test_add_with_a_dangling_blocked_by_is_the_dangling_error(project, run):
+    result = run(project, "capabilities", "add", "area/c", "--status", "Blocked",
+                 "--field", "Blocked by=nowhere")
+    _assert_refused_leaving_nothing(project, result,
+                                    message="Blocked by → dangling identifier 'nowhere'",
+                                    folder="area")
+    assert "requires" not in result[2]
+
+
+def test_add_with_an_empty_gaps_is_refused(project, run):
+    result = run(project, "capabilities", "add", "area/d", "--status", "Partial",
+                 "--field", "Gaps=")
+    _assert_refused_leaving_nothing(project, result, message="Partial requires Gaps",
+                                    folder="area")
+
+
+def test_add_status_given_as_a_field(project, run):
+    code, _, _ = run(project, "capabilities", "add", "area/e",
+                     "--field", "Status=Partial", "--field", "Gaps=x")
+    assert code == 0
+    state = _state(project, "area/e")
+    assert (state["Status"], state["Gaps"]) == ("Partial", "x")
+    result = run(project, "capabilities", "add", "area/f", "--status", "Partial",
+                 "--field", "Status=Supported")
+    _assert_refused_leaving_nothing(project, result,
+                                    message="field 'Status' given more than once",
+                                    folder="area/f")
+
+
+@pytest.mark.parametrize("argv, status", [
+    ((), "Missing"),
+    (("--status", "Missing"), "Missing"),
+    (("--status", "Supported"), "Supported"),
+    (("--status", "Omitted"), "Omitted"),
+])
+def test_add_other_statuses_are_unchanged(project, run, argv, status):
+    code, out, _ = run(project, "capabilities", "add", "area/g", *argv)
+    assert (code, out) == (0, "fx.capabilities/area/g\n")
+    assert _state(project, "area/g")["Status"] == status
+
+
+def test_add_takes_any_field(project, run):
+    code, _, _ = run(project, "capabilities", "add", "area/h", "--status", "Supported",
+                     "--field", "Priority=P1")
+    assert code == 0 and _state(project, "area/h")["Priority"] == "P1"
+    result = run(project, "capabilities", "add", "area/i", "--field", "Bogus=1")
+    _assert_refused_leaving_nothing(project, result, message="unknown field 'Bogus'",
+                                    folder="area/i")
+
+
+def test_add_help_lists_field_and_the_default_status(run, project):
+    code, out, _ = run(project, "capabilities", "add", "--help")
+    assert code == 0
+    assert "--field K=V" in out
+    assert "default: Missing" in out

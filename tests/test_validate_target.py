@@ -98,8 +98,8 @@ def test_axis_semantics_are_object_local(tmp_path):
         write_state(d / TAXONOMY_STATE, f"name: {slug}\nkind: Feature\nrelatesTo: []\n")
         (d / "description.md").write_text("")
     capability = FsCapabilitiesStore.open(root)
-    capability.add("bad", status="Partial")
-    capability.add("other", status="Blocked")
+    capability.add("bad", status="Partial", allow_incomplete=True)
+    capability.add("other", status="Blocked", allow_incomplete=True)
     assert any("Feature requires" in problem for problem in map(str, validate(root, target=ValidationTarget("taxonomy", "feature"))))
     assert not any("other" in problem for problem in map(str, validate(root, target=ValidationTarget("taxonomy", "feature"))))
     cap_problems = [str(f) for f in validate(root, target=ValidationTarget("capabilities", "bad"))]

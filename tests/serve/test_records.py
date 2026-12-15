@@ -209,7 +209,8 @@ def test_text_that_is_not_valid_utf8_is_refused_and_writes_nothing(records):
 
 
 def test_a_clean_save_has_no_warnings(records):
-    FsCapabilitiesStore.open(records.root).add("unrelated", status="Partial")
+    FsCapabilitiesStore.open(records.root).add("unrelated", status="Partial",
+                                               allow_incomplete=True)
     answer = records.post("/api/taxonomy", {"name": "Clean", "slug": "clean"})
     assert answer.status == 201 and "warnings" not in answer.json
 
@@ -221,6 +222,14 @@ def test_a_saved_object_problem_is_a_finding(records):
     warnings = answer.json["warnings"]
     assert all(set(w) == {"severity", "where", "message"} for w in warnings)
     assert any("Partial requires Gaps" in w["message"] for w in warnings)
+
+
+def test_a_blocked_capability_is_saved_with_its_finding(records):
+    # The create route opts out of the store's refusal (TCW-198 Design 3).
+    answer = records.post("/api/capabilities", {"path": "stuck", "status": "Blocked"})
+    assert answer.status == 201
+    assert any(w["message"] == "Blocked requires Blocked by"
+               for w in answer.json["warnings"])
 
 
 def test_a_failed_check_never_fails_the_save(records, monkeypatch):
