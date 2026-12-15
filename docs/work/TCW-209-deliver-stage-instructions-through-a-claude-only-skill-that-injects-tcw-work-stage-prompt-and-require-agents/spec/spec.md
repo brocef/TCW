@@ -95,7 +95,7 @@ set in the user's settings, using scratch plugins.
   whole string, so notes after the item reached the subagent. It worked when
   the main session invoked it and when a named teammate invoked it.
 - **Arguments reach a shell unescaped.** Invoked with `implement TCW-209;whoami`,
-  the unquoted injection line ran `whoami`, and its output (`brian`) appeared
+  the unquoted injection line ran `whoami`, and its output (the account name) appeared
   in the text. This happened even under `allowed-tools: Bash(tcw *)` and
   `--permission-mode acceptEdits`. With the arguments in single quotes
   (`'$stage' '$item'`), neither `TCW-209;whoami` nor the attempt to break out
