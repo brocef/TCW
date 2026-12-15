@@ -512,7 +512,23 @@ def _move(args, *, to=None, force=False, reason=None, dry_run=False) -> int:
     outcome = advance_item(backend, backend.config, _layout(backend), reader, root,
                            slug, to=to, force=force, reason=reason,
                            dry_run=dry_run)
-    return _report(outcome)
+    code = _report(outcome)
+    if not dry_run and outcome.code in (codes.OK, codes.MOVED_WITH_PROBLEM):
+        _say_next(slug, outcome.stage)
+    return code
+
+
+def _say_next(slug, name: str | None) -> None:
+    """After a move, on stderr: how to load the instructions of the stage the
+    item landed on, when it has any. Stdout stays the stage name alone."""
+    from tcw.work.model import is_stage
+    if not is_stage(name) or not table_stage(name).prompt:
+        return
+    command = (f"tcw work stage prompt {name}" if name == inbox_stage() else
+               f"tcw work stage prompt {name} {slug}")
+    _say(f"next: before working the `{name}` stage, load its instructions in "
+         f"full with `{command}` (where the TCW plugin is installed, the "
+         f"`stage-prompt` skill).")
 
 
 def _report(outcome) -> int:

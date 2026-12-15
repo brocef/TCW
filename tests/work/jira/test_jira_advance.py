@@ -4,6 +4,9 @@ and AC 3's `advance` case). The qa rules are TCW-69's `advance`, unchanged."""
 import pytest
 
 from tcw.work.jira.mapping import document_text
+from tests.fullids import wid
+from tests.work.jira.conftest import JiraProject, jira_config
+from tests.work.projects import make_project
 
 
 def at(project, status, words="x"):
@@ -83,3 +86,73 @@ def test_typing_a_key_to_advance(jira_project, tcw):
     assert result.code == 0, result.err
     assert jira_project.fake.tickets[key].status == "Specifying"
     assert jira_project.fake.writes() == [("POST", f"/rest/api/3/issue/{key}/transitions")]
+
+
+NEXT = "next: before working the "
+
+
+def next_lines(err: str) -> list[str]:
+    return [line for line in err.splitlines() if line.startswith(NEXT)]
+
+
+def test_a_move_names_the_next_stage_instructions(jira_project, tcw):
+    key, folder = at(jira_project, "Specifying")
+    result = tcw(["advance", folder], jira_project.root)
+    assert result.code == 0, result.err
+    assert result.out == "plan\n"
+    item = wid(jira_project.id, folder)
+    assert next_lines(result.err) == [
+        f"next: before working the `plan` stage, load its instructions in full "
+        f"with `tcw work stage prompt plan {item}` (where the TCW plugin is "
+        f"installed, the `stage-prompt` skill)."]
+
+
+def test_a_move_with_a_failed_post_hook_still_names_them(tmp_path, fake, tcw):
+    config = jira_config()
+    config["stages"]["plan"]["post"] = [{"command": "exit 1"}]
+    project = JiraProject(make_project(tmp_path, "tcw", config=config), "tcw", fake)
+    key, folder = at(project, "Specifying")
+    result = tcw(["advance", folder], project.root)
+    assert result.code == 6, result.err
+    assert result.out == "plan\n"
+    assert len(next_lines(result.err)) == 1
+    assert f"`tcw work stage prompt plan {wid(project.id, folder)}`" in next_lines(
+        result.err)[0]
+
+
+def test_a_dry_run_names_nothing(jira_project, tcw):
+    key, folder = at(jira_project, "Specifying")
+    result = tcw(["advance", folder, "--dry-run"], jira_project.root)
+    assert result.code == 0, result.err
+    assert "would move" in result.err
+    assert next_lines(result.err) == []
+
+
+def test_a_refused_move_names_nothing(jira_project, tcw):
+    key, folder = at(jira_project, "In QA")
+    result = tcw(["advance", folder], jira_project.root)
+    assert result.code == 3, result.err
+    assert next_lines(result.err) == []
+
+
+def test_a_move_to_completed_names_nothing(jira_project, tcw):
+    key, folder = at(jira_project, "In QA")
+    accept_review(jira_project, folder)
+    result = tcw(["advance", folder, "--to", "completed", "--reason", "QA passed"],
+                 jira_project.root)
+    assert result.code == 0, result.err
+    assert result.out == "completed\n"
+    assert next_lines(result.err) == []
+
+
+def test_an_error_names_nothing(jira_project, tcw, monkeypatch):
+    """The backend reported a stage other than the one asked for."""
+    from tcw import exit as codes
+    from tcw.work import cli as work_cli
+    from tcw.work.advance import Outcome
+    key, folder = at(jira_project, "Specifying")
+    monkeypatch.setattr(work_cli, "advance_item", lambda *a, **k: Outcome(
+        codes.ERROR, "spec", ("asked the backend to move it, but it reports spec",)))
+    result = tcw(["advance", folder], jira_project.root)
+    assert result.code == codes.ERROR
+    assert next_lines(result.err) == []
