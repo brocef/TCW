@@ -629,6 +629,10 @@ def _stage_prompt(args) -> int:
     if not step.prompt:
         raise UsageError(f"'{step.name}' has no instructions; it is where an item "
                          f"ends, not a stage worked in")
+    if args.slug == "":
+        # An empty argument names no item, so a caller that always passes
+        # the item, quoted, can run a stage that takes none.
+        args.slug = None
     if step.name == inbox_stage() and args.slug is not None:
         raise UsageError(f"'{step.name}' runs before an item exists and takes no "
                          f"work item; run it with no argument")
@@ -642,11 +646,14 @@ def _stage_prompt(args) -> int:
     _personal_note(project, root, ("work", "stages", step.name, "prompt"))
     label = f"stage {step.name}"
     if not args.no_exec and res.text:
-        parts = [stage_header("<slug>"), res.text]
+        parts = [res.text]
         footer = stage_footer(step, external, "<slug>")
         if footer is not None:
             parts.append(footer)
-        res.text = "\n\n".join(parts)
+        body = "\n\n".join(parts)
+        # The header is one line, and the blank line under it is another.
+        lines = len(body.splitlines()) + 2
+        res.text = "\n\n".join([stage_header("<slug>", lines), body])
         if item is not None:
             # Every `<slug>` in the output names this item (TCW-74 Design
             # 4.2): the same full identifier hooks receive as TCW_SLUG.

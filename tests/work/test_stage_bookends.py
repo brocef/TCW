@@ -99,7 +99,7 @@ def test_without_a_reference_slug_stays_literal(project, monkeypatch, capsys):
 
 
 def test_the_header_says_no_checks_ran():
-    header = stage_header("p/x")
+    header = stage_header("p/x", 7)
     assert "ran no checks" in header and "`tcw work advance p/x --dry-run`" in header
 
 
@@ -166,3 +166,43 @@ def test_no_shipped_file_uses_the_body_token_and_templates_are_gone():
                                      ).read_text(encoding="utf-8")
     assert not (REPO / "tcw" / "work" / "templates.py").exists()
     assert not hasattr(resolve, "resolve_artifact")
+
+
+SUBAGENT_SENTENCE = ("A subagent you hand this stage to loads it the same way "
+                     "itself, and is never given a summary, an excerpt or a "
+                     "file in its place.")
+
+
+@pytest.mark.parametrize("name", [s.name for s in STAGES if s.prompt])
+def test_the_header_says_how_long_the_text_is(name, project, monkeypatch, capsys):
+    """Line 1 counts the lines the command printed, header and footer
+    included, and says a subagent loads the text itself."""
+    root, slug = project
+    argv = ["work", "stage", "prompt", name] + ([] if name == "inbox" else [slug])
+    code, out, _ = run(argv, root, monkeypatch, capsys)
+    assert code == 0
+    first = out.splitlines()[0]
+    assert first.startswith("> **This text ran no checks.**")
+    assert f"It is {len(out.splitlines())} lines long: read all of it" in first
+    assert SUBAGENT_SENTENCE in first
+
+
+def test_a_silenced_stage_prints_nothing_not_even_the_header(tmp_path, monkeypatch,
+                                                             capsys):
+    root = make_project(tmp_path, "p", config={"stages": {
+        "spec": {"enabled": True, "prompt": []}}})
+    code, out, _ = run(["work", "stage", "prompt", "spec"], root, monkeypatch, capsys)
+    assert code == 0
+    assert out == ""
+
+
+@pytest.mark.parametrize("name", ["inbox", "spec"])
+def test_an_empty_item_argument_reads_as_no_item(name, project, monkeypatch, capsys):
+    root, _ = project
+    code, bare, err = run(["work", "stage", "prompt", name], root, monkeypatch, capsys)
+    assert code == 0, err
+    code, empty, err = run(["work", "stage", "prompt", name, ""], root, monkeypatch,
+                           capsys)
+    assert code == 0, err
+    assert "takes no work item" not in err
+    assert empty == bare

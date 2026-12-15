@@ -40,6 +40,12 @@ the file was touched.
 now says to word each record as the two `procedure create` commands say. The
 recorded step was replaced by the new one, text for text, and nothing else in
 the file was touched.
+
+**Re-captured again by TCW-209**, for the header line only: it now says how
+many lines the text is, to read all of it, and that a subagent loads the text
+itself. A comparison of the old and new bytes showed that line 1 of each
+stage's output changed, the old line 1 being a prefix of the new, and that no
+other line, exit code or standard error moved.
 """
 
 import json
