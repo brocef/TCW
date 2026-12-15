@@ -1,0 +1,4 @@
+changed:
+    - tcw.capabilities/capabilities/validate-capabilities
+    - tcw.capabilities/taxonomy/validate-the-taxonomy
+    - tcw.capabilities/taxonomy/override-an-inherited-term
