@@ -56,7 +56,9 @@ The rules for every `<component>.path`:
   related projects, and their locations may not loop, such as `app`'s
   `work.path` naming a folder in `core`'s work store while `core`'s names one
   in `app`'s. `tcw validate` reports a nested or shared store as an error,
-  and every command that opens a store refuses a loop, naming it. The guide
+  every command or web save that would write to one is refused (exit 3)
+  naming the configuration to change, and every command that opens a store
+  refuses a loop, naming it. The guide
   [Related projects](../../../docs/guide/multi-repo.md) in the TCW repository
   shows both messages.
 - A store path is about files only. The project's ID and its configuration
