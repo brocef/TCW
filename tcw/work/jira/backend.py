@@ -1446,6 +1446,7 @@ class JiraBackend:
     # -- set_stage (Design 5) --------------------------------------------------------------
 
     def set_stage(self, folder: str, stage: str, note: str | None) -> str | None:
+        self._clear()
         key = self._key(folder)
         slug = Slug(self.project, folder)
         table_stage(stage)
