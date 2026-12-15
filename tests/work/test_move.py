@@ -5,10 +5,14 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
+
+from tcw.move import OTHER_PROJECTS
 
 from tests.objectcli import findings, item, project, tcw  # noqa: F401
 from tests.statefiles import ITEM_STATE, read_state, write_state
@@ -96,6 +100,21 @@ def test_ac11_json(tcw, demo):
     answer = json.loads(result.out)
     assert answer["schema"] == 2
     assert [f"{m['from']} -> {m['to']}" for m in answer["moved"]] == three_lines()
+
+
+def test_the_closing_line_follows_the_identifiers(demo):
+    """TCW-202 AC 1: run as its own process with both streams in one pipe, the
+    line asking to pass on "the identifiers above" comes after them. A pipe
+    makes Python hold standard output back, so this also checks the flush."""
+    result = subprocess.run([sys.executable, "-m", "tcw.cli", "work", "rename", EPIC,
+                             "new-words"], cwd=demo, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout
+    lines = result.stdout.splitlines()
+    assert lines[-1] == OTHER_PROJECTS, result.stdout
+    assert [line for line in lines if line in three_lines()] == three_lines()
+    first = lines.index(three_lines()[0])
+    assert all(line in three_lines() for line in lines[first:-1]), result.stdout
 
 
 def test_ac11_the_renamed_items_own_id_follows(tcw, demo):

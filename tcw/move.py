@@ -8,8 +8,8 @@ one order everywhere (Design 5.8):
 2. the work backend's or tree store's `move`, which writes what it owns,
    calls back `before_folder` (the repository's references, `tcw.rewrite`)
    and moves the folder last;
-3. the tidy step: empty folders removed, mentions listed, and the changed
-   identifiers printed.
+3. the tidy step: empty folders removed, mentions listed, the changed
+   identifiers printed, then the closing line.
 
 A stop in step 2 leaves the object at its old place, and its message names
 what was written so far, where the folder is, and what to do next. Nothing
@@ -474,12 +474,16 @@ def move_object(namespace: str, source: str, *, command: str,
         warning = _folder_warning(target, namespace, moved[0][1])
         if warning:
             _stderr(f"warning: {warning}")
-    _stderr(OTHER_PROJECTS)
     if as_json:
         print_json(None, {"moved": [{"from": str(a), "to": str(b)} for a, b in moved]})
     else:
         for old, new in moved:
             print(f"{old} -> {new}")
+    # The closing line names "the identifiers above", so it is written after
+    # them; standard output is pushed out first, because a pipe holds it back
+    # and the closing line would otherwise land before it (TCW-202).
+    sys.stdout.flush()
+    _stderr(OTHER_PROJECTS)
     return codes.OK
 
 
