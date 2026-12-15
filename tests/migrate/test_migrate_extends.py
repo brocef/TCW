@@ -327,6 +327,77 @@ def test_a_reorder_that_would_change_a_grandchild_s_load_order_is_not_written(tc
     assert [e["id"] for e in shared(p)["parents"]] == ["n0", "n2"]
 
 
+def _reorder_family_with(tcw, base: Path, g_upstream: bool) -> tuple[Path, Path]:
+    for name in ("n1", "n2"):
+        migrate(tcw, project(base / f"far/{name}", f"id: {name}\n", git=True))
+    migrate(tcw, project(base / "far/n0", "id: n0\nprojects:\n  upstream:\n"
+                                          "    n1: ../n1\n    n2: ../n2\n", git=True))
+    p = project(base / "ws", "id: p\nprojects:\n  children:\n    g: g\n"
+                             "  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+                git=True)
+    g = project(base / "ws/g", "id: g\nprojects:\n  parent:\n    p: ..\n"
+                + ("  upstream:\n    n2: ../../far/n2\n" if g_upstream else ""))
+    return p, g
+
+
+def _plan_links_of(root: Path):
+    """What planning `root`'s migration predicts: its links and its family."""
+    from tcw.migrate.plan import _links, read_project
+    mapping = yaml.safe_load((root / "tcw-config.yaml").read_text())
+    return _links(read_project(root), mapping)
+
+
+def test_a_related_parents_reorder_that_would_change_the_migrated_projects_order_is_not_predicted(
+        tcw, tmp_path):
+    """TCW-165: migrating g must not predict that p's own migration lists n2
+    before n0, since that would change g's load order and so p's migration
+    will not make it. g's D8 then names the order TCW 4 uses, which
+    `tcw validate` reports once p is migrated as well."""
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=True)
+    done = migrate(tcw, g)
+    [d8] = [l for l in done.err.splitlines() if l.startswith("  D8 ")]
+    assert "using depth-first order n1, n2, n0, p, g" in d8, d8
+    migrate(tcw, p)
+    assert [e["id"] for e in shared(p)["parents"]] == ["n0", "n2"]
+    checked = tcw(["validate"], g)
+    assert "using depth-first order n1, n2, n0, p, g" in checked.out + checked.err, \
+        checked.out + checked.err
+
+
+def test_the_active_project_is_not_left_among_the_predictions(tcw, tmp_path):
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=True)
+    _, family = _plan_links_of(g)
+    assert "g" not in family.predicted
+    assert [l.id for l in family.predicted.get("p", [])] in ([], ["n0", "n2"])
+
+
+def test_a_related_parents_reorder_that_changes_nothing_below_is_still_predicted(
+        tcw, tmp_path):
+    """With p as g's only parent, p's reorder keeps g's load order, so it is
+    still predicted (TCW-165 criterion 4)."""
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=False)
+    _, family = _plan_links_of(g)
+    assert [l.id for l in family.predicted["p"]] == ["n2", "n0"]
+    assert "g" not in family.predicted
+
+
+def test_the_reorder_loop_stops_at_its_limit(tcw, tmp_path, monkeypatch):
+    """A re-check that never settles stops the run after one round more
+    than the related 3.x projects (here p alone), rather than looping."""
+    from tcw.migrate import config
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=True)
+    calls = []
+
+    def never_settles(self, active_links):
+        calls.append(1)
+        return {"p"}
+
+    monkeypatch.setattr(config._Converter, "recheck", never_settles, raising=False)
+    with pytest.raises(RuntimeError, match="did not settle after 2 rounds"):
+        _plan_links_of(g)
+    assert len(calls) == 2
+
+
 def _random_family(rng):
     """Up to six projects above "p", each with parents only among those
     after it, so no loop can form; p's own parents in a random order; and

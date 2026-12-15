@@ -792,13 +792,20 @@ class _Converter:
     """C3 and C8 over a family, one project at a time, each related 3.x
     project's links predicted by the same conversion (Design 6.1)."""
 
-    def __init__(self, family):
+    def __init__(self, family, withheld: frozenset[str] = frozenset()):
         self.family = family
         self.memo: dict[str, list[Link]] = family.predicted
         self.absent: set[str] = set()
         self.busy: set[str] = set()
         #: The projects whose `convert` has started and not yet returned.
         self.converting: set[str] = set()
+        #: Related projects whose parents are not reordered this round, since
+        #: an earlier round found the reorder would change the load order of
+        #: a project below them (TCW-165).
+        self.withheld = withheld
+        #: Each related project whose parents this round reordered: its
+        #: parents as converted, and as reordered, for `recheck`.
+        self.reordered: dict[str, tuple[list[Link], list[Link]]] = {}
 
     def links_of(self, project_id: str) -> list[Link]:
         """`project_id`'s parent links in 4.0: its own when migrated, the
@@ -947,7 +954,9 @@ class _Converter:
         """The parents reordered by `order_keeping_values`, when it finds an
         order that is certain to change no value here or in any project
         below this one on this machine; otherwise left as converted, for D8
-        to report."""
+        to report. A related project in `withheld` is left as converted."""
+        if project_id in self.withheld:
+            return
         absent = frozenset(self.absent)
         graph = self.graph(project_id, relations.parents)
         if order_keeping_values(project_id, graph, absent) is None:
@@ -955,15 +964,47 @@ class _Converter:
         below = self._below_graphs(project_id, relations.parents)
         kept = order_keeping_values(project_id, graph, frozenset(self.absent), below)
         if kept is not None:
-            relations.parents[:] = [relations.parents[i] for i in kept]
+            reordered = [relations.parents[i] for i in kept]
+            if project_id != self.family.active.id:
+                self.reordered[project_id] = (list(relations.parents), reordered)
+            relations.parents[:] = reordered
+
+    def recheck(self, active_links: list[Link]) -> set[str]:
+        """The related projects whose recorded reorder changes the load order
+        of a project below them, once every project's links are known: the
+        active project's as `active_links`, and every project that was being
+        converted when the reorder was decided, which `_below_graphs` left
+        out then. Each is compared directly, the list as converted against
+        the list as reordered, since `order_keeping_values` returns None as
+        soon as C3 succeeds on the list it is given, which the memo's
+        reordered list does."""
+        from tcw.store.base import load_order_of
+        active = self.family.active.id
+        self.memo[active] = list(active_links)
+        try:
+            failed = set()
+            # A copy: a conversion made inside `_below_graphs` may record more.
+            for pid, (original, reordered) in list(self.reordered.items()):
+                absent = frozenset(self.absent)
+                for qid, graph in self._below_graphs(pid, original):
+                    before = load_order_of(qid, graph, missing=absent).ids
+                    after = load_order_of(qid, {**graph, pid: _parent_links(reordered)},
+                                          missing=absent).ids
+                    if before != after:
+                        failed.add(pid)
+                        break
+            return failed
+        finally:
+            self.memo.pop(active, None)
 
     def _below_graphs(self, project_id: str, parents: list[Link]) -> list[tuple[str, dict]]:
         """Each project of the family on this machine that has `project_id`
         among its ancestors, with the parent links of it and every project
         above it, `project_id`'s own taken as `parents`. A project whose
         links are being converted at the moment is left out, since they are
-        not known yet. What is learnt of the others on the way is forgotten
-        afterwards, since it was learnt with `parents` in this order."""
+        not known yet; `recheck` checks it once they are. What is learnt of
+        the others on the way is forgotten afterwards, since it was learnt
+        with `parents` in this order."""
         saved = dict(self.memo)
         self.memo[project_id] = list(parents)
         try:
@@ -1054,8 +1095,7 @@ def plan_links(root: Path, project_id: str, mapping: dict, family) -> Links:
     `parents:` and `children:` set."""
     from tcw.store.base import load_order_of, passing
     from tcw.store.config_edit import Remove
-    converter = _Converter(family)
-    out = converter.convert(family.active)
+    converter, out = _convert_settled(family)
     relations = out.relations
     rel = ROOT_CONFIG if family.active.three_x else SENTINEL
     if relations.blockers:
@@ -1076,6 +1116,56 @@ def plan_links(root: Path, project_id: str, mapping: dict, family) -> Links:
                          if isinstance(mapping.get(axis), dict)
                          and "extends" in mapping[axis]]
     return out
+
+
+def _convert_settled(family):
+    """The active project converted, in rounds (TCW-165). A round predicts
+    each related 3.x project's links, reorders included; `recheck` then
+    finds each predicted reorder that would change the load order of a
+    project below it that the round could not check, the active project
+    above all. Such a reorder is one that project's own migration will not
+    make, so it is withheld and the conversion runs again from the
+    predictions as they stood before, with a new `_Converter`. A withheld
+    project is never reordered, so never found again: each round that does
+    not end the loop withholds a project not withheld before, and there are
+    at most (related 3.x projects + 1) rounds. There is no smaller bound,
+    since one withdrawal can change the active project's own reorder and
+    with it another project's check. Past that limit the reasoning is
+    wrong, and the run stops rather than looping."""
+    saved = dict(family.predicted)
+    blockers = list(family.blockers)
+    withheld: frozenset[str] = frozenset()
+    limit = None                  # counted only once a round fails, so that a
+    rounds = 0                    # run that withholds nothing walks no further
+    while limit is None or rounds < limit:
+        rounds += 1
+        converter = _Converter(family, withheld)
+        out = converter.convert(family.active)
+        if out.relations.blockers:
+            return converter, out
+        failed = converter.recheck(out.relations.parents)
+        if not failed:
+            return converter, out
+        if limit is None:
+            limit = _related_3x_count(family) + 1
+        withheld |= failed
+        family.predicted.clear()
+        family.predicted.update(saved)
+        family.blockers[:] = blockers
+    raise RuntimeError(f"tcw migrate: the reorder check did not settle after {limit} "
+                       f"rounds (withdrawn: {', '.join(sorted(withheld))}); please "
+                       f"report this")
+
+
+def _related_3x_count(family) -> int:
+    """The 3.x projects of the family on this machine, the active one aside."""
+    family._walk_to("\0")                  # place every project the walk reaches
+    count = 0
+    for pid in list(family.placed):
+        member = family.quiet(pid)
+        if pid != family.active.id and member is not None and member.three_x:
+            count += 1
+    return count
 
 
 def _below(project_id: str, family, converter, children: list[str]) -> list[str]:
