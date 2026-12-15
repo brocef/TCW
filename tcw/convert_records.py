@@ -391,4 +391,4 @@ def add_subparser(verbs) -> None:
     p.add_argument("--dry-run", action="store_true",
                    help="print what it would write and remove, prefixed 'would'; "
                         "change nothing")
-    p.set_defaults(func=run)
+    p.set_defaults(stores_written=("taxonomy", "capabilities"), func=run)

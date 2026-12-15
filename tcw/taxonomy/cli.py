@@ -176,7 +176,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pl.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                          'scope is not own')
-    pl.set_defaults(func=_list)
+    pl.set_defaults(stores_written=(), func=_list)
 
     pa = command(g, "add", help="create a vocabulary term or feature; the "
                                 "description is read from stdin",
@@ -201,7 +201,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                     help="vocabulary ref a feature involves; repeat for more")
     pa.add_argument("--label", action="append", metavar="K=V",
                     help="a label to write on the entry; repeat for more")
-    pa.set_defaults(func=_add)
+    pa.set_defaults(stores_written=("taxonomy",), func=_add)
 
     pset = command(g, "set", help="change an entry's labels; at an inherited "
                                   "entry, writes this project's override",
@@ -212,7 +212,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pset.add_argument("path", help="the entry: its full identifier or its path here")
     pset.add_argument("--label", action="append", metavar="K=V",
                       help="set K to V, or with K= clear K; repeat for more")
-    pset.set_defaults(func=_set)
+    pset.set_defaults(stores_written=("taxonomy",), func=_set)
 
     ps = command(g, "show", help="read an entry", prints="the record, or --json",
                  writes="nothing", examples=["taxonomy show invoice",
@@ -225,10 +225,10 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     ps.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "term": {...}}, and "projects" when the '
                          'scope is not own')
-    ps.set_defaults(func=_show)
+    ps.set_defaults(stores_written=(), func=_show)
 
     command(g, "path", help="print the taxonomy store folder", prints="the folder",
-            writes="nothing", examples=["taxonomy path"]).set_defaults(func=_path)
+            writes="nothing", examples=["taxonomy path"]).set_defaults(stores_written=(), func=_path)
 
     pr = command(g, "rm", help="remove a local entry, an override included",
                  prints="nothing",
@@ -236,7 +236,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                  examples=["taxonomy rm invoice/refund"])
     pr.add_argument("path", help="the local entry to remove: its full identifier "
                                  "or its path")
-    pr.set_defaults(func=_rm)
+    pr.set_defaults(stores_written=("taxonomy",), func=_rm)
 
     from tcw.move import add_tree_commands
     add_tree_commands(g, command, "taxonomy", "term", "taxonomy rename invoice bill",
@@ -252,4 +252,4 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pse.add_argument("--json", action="store_true",
                      help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                           'scope is not own')
-    pse.set_defaults(func=_search)
+    pse.set_defaults(stores_written=(), func=_search)

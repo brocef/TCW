@@ -71,7 +71,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p_new.add_argument("--work-path", help="where the work store lives")
     p_new.add_argument("--taxonomy-path", help="where the taxonomy store lives")
     p_new.add_argument("--capabilities-path", help="where the capabilities store lives")
-    p_new.set_defaults(own_config=True, func=_cmd_init)
+    p_new.set_defaults(own_config=True, stores_written=(), func=_cmd_init)
 
     p_list = command(verbs, "list", help="this project and its connected projects",
                      prints="one project ID per line, this project first, or --json",
@@ -82,7 +82,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                              "whether a child is listed only in the personal file "
                              "('personal'); then 'load-order', 'load-order-complete' "
                              "and 'load-order-warning'")
-    p_list.set_defaults(func=projects_cli._list)
+    p_list.set_defaults(stores_written=(), func=projects_cli._list)
 
     p_config = command(
         verbs, "config",
@@ -99,7 +99,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                                "project's own files has a problem, but an inherited "
                                "setting a parent cannot give, because it is missing "
                                "or broken, stops it")
-    p_config.set_defaults(own_config=True, func=config_cli._show)
+    p_config.set_defaults(own_config=True, stores_written=(), func=config_cli._show)
 
     p_provision = command(
         verbs, "provision", help="fetch the stores this project declares, and the "
@@ -118,7 +118,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
              "(default: every declared one)")
     p_provision.add_argument("--dry-run", action="store_true",
                              help="print the plan; contact nothing")
-    p_provision.set_defaults(own_config=True, func=_cmd_provision)
+    p_provision.set_defaults(own_config=True, stores_written=(), func=_cmd_provision)
 
     from tcw import convert_records
     convert_records.add_subparser(verbs)
@@ -128,7 +128,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         prints="one absolute folder: the project's root, the folder holding its .tcw/",
         writes="nothing", examples=["project path", "project path core"])
     p_path.add_argument("id", nargs="?", help="the project's ID (default: this project)")
-    p_path.set_defaults(func=_path)
+    p_path.set_defaults(stores_written=(), func=_path)
 
     p_info = command(
         verbs, "info", help="how this project is assembled: its parents, children, "
@@ -137,7 +137,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         writes="nothing", examples=["project info", "project info --json"])
     p_info.add_argument("--json", action="store_true",
                         help="print the same facts as one JSON document")
-    p_info.set_defaults(func=_info)
+    p_info.set_defaults(stores_written=(), func=_info)
 
 
 # -- `tcw project info` (TCW-115 Design 6) ----------------------------------------

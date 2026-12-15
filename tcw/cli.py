@@ -453,7 +453,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--remote", action="store_true",
         help="also check this Jira-mode project against Jira itself (reads only)",
     )
-    p_validate.set_defaults(own_config=True, func=_cmd_validate)
+    p_validate.set_defaults(own_config=True, stores_written=(), func=_cmd_validate)
 
     p_serve = command(sub, "serve", help="serve a local web viewer",
                       prints="the URL", writes="what the viewer saves",
@@ -463,7 +463,7 @@ def build_parser() -> argparse.ArgumentParser:
                          f"(default: {DEFAULT_PORT})")
     p_serve.add_argument("--no-open", action="store_true",
                          help="do not open a browser")
-    p_serve.set_defaults(func=_cmd_serve)
+    p_serve.set_defaults(stores_written=(), func=_cmd_serve)
 
     migrate_cli.add_subparser(sub)
 
@@ -474,7 +474,7 @@ def build_parser() -> argparse.ArgumentParser:
     project_cli.add_subparser(sub)
     for name in _STUBBED:
         p = sub.add_parser(name, help=f"{name} commands (not yet implemented)")
-        p.set_defaults(func=_not_yet(name))
+        p.set_defaults(stores_written=(), func=_not_yet(name))
 
     attach_index(parser)
     return parser
@@ -629,11 +629,27 @@ def _runs_as(address, target: str, folder: Path) -> None:
                          f"would run as '{active}', not '{address.project}'; {to_run}")
 
 
+def _refuse_a_shared_store(args: argparse.Namespace) -> None:
+    """Refuse, before anything is written, a command that writes a store
+    sharing a folder with another store of the family (TCW-154 Design 3).
+    Runs after `tcw -C`, so the project checked is the one the command acts
+    on. A command declaring no store, a dry run, and a command run outside
+    any project (which reports that itself) are not checked."""
+    from tcw import ownership
+    stores = getattr(args, "stores_written", ())
+    if not stores or getattr(args, "dry_run", False):
+        return
+    root = find_project_root()
+    if root is not None:
+        ownership.refuse_shared_store(root, stores)
+
+
 def _dispatch(args: argparse.Namespace, command: str) -> int:
     """Run the command and turn every expected failure into one line on
     stderr and its exit code. A closed stdout and an interrupt (Ctrl-C) are
     left to `main`."""
     from tcw import config as layered
+    from tcw.ownership import clearance
     layered.begin_command()
     try:
         # `tcw -C`: the folder the command runs in, chosen before anything of
@@ -644,7 +660,9 @@ def _dispatch(args: argparse.Namespace, command: str) -> int:
         # makes none of them (TCW-116 Design 1.2).
         if not getattr(args, "skips_checks", False):
             _check_here(args)
-        return args.func(args)
+        with clearance():
+            _refuse_a_shared_store(args)
+            return args.func(args)
     except TcwError as error:
         # A failure after something was created still names it, on stdout
         # exactly as success would (Design 1.8).

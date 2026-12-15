@@ -558,7 +558,7 @@ def add_tree_commands(group, command, namespace: str, noun: str,
     p.add_argument("name", help="the new last part of its path")
     p.add_argument("--json", action="store_true", help="print the changed identifiers "
                                                        "as JSON")
-    p.set_defaults(func=rename)
+    p.set_defaults(stores_written=("taxonomy", "capabilities", "work"), func=rename)
     p = command(group, "move", help=f"move a local {noun}'s folder into another folder, "
                                     f"or to the top; those nested in it move with it",
                 prints=prints, writes=writes, examples=[move_example])
@@ -571,4 +571,4 @@ def add_tree_commands(group, command, namespace: str, noun: str,
                        help="put its folder at the top of the store")
     p.add_argument("--json", action="store_true", help="print the changed identifiers "
                                                        "as JSON")
-    p.set_defaults(func=move)
+    p.set_defaults(stores_written=("taxonomy", "capabilities", "work"), func=move)

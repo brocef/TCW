@@ -263,7 +263,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pl.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "capabilities": [...]}, and "projects" '
                          'when the scope is not own')
-    pl.set_defaults(func=_list)
+    pl.set_defaults(stores_written=(), func=_list)
 
     ps = command(g, "show", help="read a capability", prints="the record, or --json",
                  writes="nothing", examples=["capabilities show billing/refund",
@@ -278,10 +278,10 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     ps.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "capability": {...}}, and "projects" when '
                          'the scope is not own')
-    ps.set_defaults(func=_show)
+    ps.set_defaults(stores_written=(), func=_show)
 
     command(g, "path", help="print the capabilities store folder", prints="the folder",
-            writes="nothing", examples=["capabilities path"]).set_defaults(func=_path)
+            writes="nothing", examples=["capabilities path"]).set_defaults(stores_written=(), func=_path)
 
     pa = command(g, "add", help="create a capability; its body is read from stdin",
                  prints="the new capability's full identifier",
@@ -307,7 +307,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                     help="with --parent: read the path as the whole path, namespace "
                          "folder first, not inside the parent's folder; the parent "
                          "is recorded all the same")
-    pa.set_defaults(func=_add)
+    pa.set_defaults(stores_written=("capabilities",), func=_add)
 
     pset = command(g, "set", help="change a capability's status or fields",
                    prints="nothing", writes="the record, named on stderr",
@@ -326,7 +326,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pset.add_argument("--parent", help="the capability this one belongs under; its full "
                                        "identifier or its path here; an empty value "
                                        "clears it")
-    pset.set_defaults(func=_set)
+    pset.set_defaults(stores_written=("capabilities",), func=_set)
 
     prst = command(g, "reset", help="drop a local override, inheriting again",
                    prints="nothing", writes="removes the override, named on stderr",
@@ -336,7 +336,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                                                  "this project's full identifier, or the "
                                                  "full identifier of the capability it "
                                                  "overrides")
-    prst.set_defaults(func=_reset)
+    prst.set_defaults(stores_written=("capabilities",), func=_reset)
 
     prm = command(g, "rm", help="remove a local capability, an override included",
                   prints="nothing",
@@ -344,7 +344,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                   examples=["capabilities rm billing/refund"])
     prm.add_argument("id", metavar="path", help="the local capability to remove: its "
                                                 "full identifier or its path")
-    prm.set_defaults(func=_rm)
+    prm.set_defaults(stores_written=("capabilities",), func=_rm)
 
     from tcw.move import add_tree_commands
     add_tree_commands(g, command, "capabilities", "capability", "capabilities rename billing/refund return",
@@ -359,11 +359,11 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pse.add_argument("--json", action="store_true",
                      help='print {"schema": 2, "capabilities": [...]}, and "projects" '
                           'when the scope is not own')
-    pse.set_defaults(func=_search)
+    pse.set_defaults(stores_written=(), func=_search)
 
     pd = command(g, "drift", help="inherited capabilities never ruled on, and what "
                                   "completed work declared that the records do not show",
                  prints="one finding per line, `<kind>: <path>: <message>`; nothing "
                         "when clean", writes="nothing",
                  examples=["capabilities drift"])
-    pd.set_defaults(func=_drift)
+    pd.set_defaults(stores_written=(), func=_drift)
