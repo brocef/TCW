@@ -312,7 +312,15 @@ def create_capability(request: Request):
         store.add(path, name=request.field("name", required=False) or None,
                   status=request.field("status", required=False, default="Missing"),
                   body=request.field("body", required=False, default=""),
-                  fields=fields)
+                  fields=fields,
+                  # The create form has no input for Gaps or Blocked by, and
+                  # this route saves the record and answers with "Partial
+                  # requires Gaps" (or the Blocked finding) as a warning, so a
+                  # person creates the capability, sees the warning and fills
+                  # the field in by editing it. Refusing here would make
+                  # Partial and Blocked impossible to save from the page
+                  # (TCW-198 Design 3).
+                  allow_incomplete=True)
         detail = store.get_capability_detail(path)
     response = _capability_answer(detail)
     return HTTPStatus.CREATED, checked(response, request,

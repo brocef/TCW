@@ -505,7 +505,11 @@ change a local object:
 
 Adding a capability (`tcw capabilities add <path> --status <status>`) at an
 inherited path is refused with exit code 3 and points at `set`, since it would
-write a full copy.
+write a full copy. A status that needs a field is given it in the same command
+with `--field`, as on `set`: `Partial` needs `Gaps` and `Blocked` needs
+`Blocked by`, as in `tcw capabilities add billing/refund --status Partial --field
+"Gaps=No partial refunds"`. Without the field, `add` is refused with exit code 2
+and writes nothing, since `tcw validate` would reject the record.
 
 `show` names the object an override replaces on its `overrides:` line. This is
 an override in project `recipes-mobile`, of [the simple-inheritance example](../../examples/simple-inheritance/README.md), of a capability it inherits

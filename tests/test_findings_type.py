@@ -41,7 +41,7 @@ def broken(tmp_path):
     term.mkdir(parents=True)
     write_state(term / TAXONOMY_STATE, "name: search\nkind: Feature\nrelatesTo: []\n")
     (term / "description.md").write_text("[gone](tcw://T/nowhere)\n")
-    FsCapabilitiesStore.open(root).add("half", status="Partial")
+    FsCapabilitiesStore.open(root).add("half", status="Partial", allow_incomplete=True)
     return root
 
 

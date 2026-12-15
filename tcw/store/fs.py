@@ -58,6 +58,7 @@ from tcw.store.base import (
     is_slug, missing_parts, slugify, StaleRevision,
     parse_repository_declaration, ProvisionResult, RepositoryDeclaration,
     StoreDeclarationError, StoreLocationUnusable, StoreNotProvisioned,
+    CAP_STATUS_REQUIRES, status_requirement_problems,
     StoreProvisioner, TaxonomyStore, Term, TermDetail, text_matches,
 )
 from tcw.store import config_edit
@@ -3219,7 +3220,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
     # -- writes --
 
     def add(self, identifier, name=None, status="Missing", body="",
-            fields=None, parent=None, *, flat=False, report=None) -> Capability:
+            fields=None, parent=None, *, flat=False, report=None,
+            allow_incomplete=False) -> Capability:
         path = _safe_store_id(identifier, "path")
         # Any capability TCW can find (TCW-111 Design 3.3). One of this
         # store's own, or one this store overrides at its path, holds the
@@ -3267,6 +3269,15 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 meta.pop(k, None)
             else:
                 meta[k] = v
+        # A status that requires a field is refused without it, as `check`
+        # would reject the record (TCW-198 Design 2): on for every caller
+        # unless one turns it off by name with `allow_incomplete=True`.
+        if not allow_incomplete:
+            for problem in status_requirement_problems(meta):
+                field = CAP_STATUS_REQUIRES[meta["Status"]]
+                hint = "<capability>" if field == "Blocked by" else "<what is missing>"
+                raise UsageError(f"{problem}: give it with --field '{field}={hint}'; "
+                                 f"nothing was written")
         # Said once every refusal has passed, so it never names a folder that
         # is not made; a path inside the parent's is nested, whoever holds it.
         if parent_cap is not None and not flat and report is not None \
@@ -3740,10 +3751,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if f.get("Lifecycle") is not None and f["Lifecycle"] not in CAP_LIFECYCLES:
             found(f"invalid Lifecycle '{f['Lifecycle']}'")
         if combined:
-            if status == "Partial" and "Gaps" not in f:
-                found("Partial requires Gaps")
-            if status == "Blocked" and "Blocked by" not in f:
-                found("Blocked requires Blocked by")
+            for problem in status_requirement_problems(f):
+                found(problem)
         return out
 
     def _validation_resources(self, identifier: str) -> list[Path]:

@@ -98,8 +98,12 @@ def _add(args: argparse.Namespace) -> int:
     if args.flat and not args.parent:
         raise UsageError("--flat keeps a child's folder out of its parent's; "
                          "give the parent with --parent")
+    # `--status` and `--field` as on `set`; the store seeds `Status: Missing`
+    # and a given Status wins over it, and refuses a status without the field
+    # it requires (TCW-198 Design 2 and 4).
+    fields = _fields(args, alone=True)
     st = _store()
-    cap = st.add(args.path, name=args.name, status=args.status, body=read_piped_stdin(),
+    cap = st.add(args.path, name=args.name, body=read_piped_stdin(), fields=fields or None,
                  parent=args.parent, flat=args.flat, report=say)
     changed(st.changed)
     _warn_folder(st, cap)
@@ -289,6 +293,8 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                  examples=["capabilities add billing/refund",
                            "capabilities add billing/refund 'Refund a payment' "
                            "--status Supported",
+                           "capabilities add billing/refund 'Refund a payment' "
+                           "--status Partial --field 'Gaps=No partial refunds'",
                            "capabilities add bulk --parent billing/invoices"])
     pa.add_argument("path",
                     help="path for the new capability: namespace folder first, or "
@@ -296,8 +302,12 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                          "parent's path, / and one name is used as given)")
     pa.add_argument("name", nargs="?",
                     help="display name (default: titled from the last path segment)")
-    pa.add_argument("--status", default="Missing", choices=sorted(CAP_STATUSES),
+    pa.add_argument("--status", choices=sorted(CAP_STATUSES),
                     help="initial status (default: Missing)")
+    pa.add_argument("--field", action="append", metavar="K=V",
+                    help="set one metadata field; repeat for more fields (a list "
+                         "field such as Subject takes a,b,c); Partial requires "
+                         "Gaps and Blocked requires Blocked by")
     pa.add_argument("--parent", help="the capability this one belongs under; its full "
                                      "identifier or its path here; the folder is made "
                                      "inside it when it is this project's own or "

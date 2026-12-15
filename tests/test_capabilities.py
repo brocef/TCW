@@ -741,3 +741,61 @@ def test_the_capabilities_store_has_no_attachment_surface_to_regress(tmp_path):
     assert cap is not None
     assert "appended text" in cap.body          # read by name, not by listing
     assert "not a store config" not in cap.body  # the stray file is simply inert
+
+
+# -- TCW-198: a status that requires a field --------------------------------------
+
+
+@pytest.mark.parametrize("fields, problems", [
+    ({"Status": "Partial"}, ["Partial requires Gaps"]),
+    ({"Status": "Partial", "Gaps": "x"}, []),
+    ({"Status": "Blocked"}, ["Blocked requires Blocked by"]),
+    ({"Status": "Blocked", "Blocked by": "r.capabilities/a"}, []),
+    ({"Status": "Supported"}, []),
+    ({}, []),
+])
+def test_status_requirement_problems(fields, problems):
+    from tcw.store.base import status_requirement_problems
+    assert status_requirement_problems(fields) == problems
+
+
+def _assert_nothing_left_behind(root: Path, path: str) -> None:
+    assert not (root / "docs" / "capabilities" / path).exists()
+
+
+@pytest.mark.parametrize("path, status, fields, message, option", [
+    ("a", "Partial", None, "Partial requires Gaps", "--field 'Gaps=<what is missing>'"),
+    ("b", "Blocked", None, "Blocked requires Blocked by",
+     "--field 'Blocked by=<capability>'"),
+    ("d", "Partial", {"Gaps": None}, "Partial requires Gaps",
+     "--field 'Gaps=<what is missing>'"),
+    ("e", "Missing", {"Status": "Partial"}, "Partial requires Gaps",
+     "--field 'Gaps=<what is missing>'"),
+])
+def test_add_refuses_a_status_without_the_field_it_requires(tmp_path, path, status, fields,
+                                                            message, option):
+    from tcw.errors import UsageError
+    root = node(tmp_path)
+    with pytest.raises(UsageError) as raised:
+        FsCapabilitiesStore.open(root).add(path, status=status, fields=fields)
+    assert str(raised.value) == f"{message}: give it with {option}; nothing was written"
+    _assert_nothing_left_behind(root, path)
+
+
+def test_add_writes_a_status_given_the_field_it_requires(tmp_path):
+    root = node(tmp_path)
+    store = FsCapabilitiesStore.open(root)
+    store.add("c", status="Partial", fields={"Gaps": "x"})
+    store.add("f", status="Blocked", fields={"Blocked by": "c"})
+    assert read_state(root / "docs" / "capabilities" / "c" / CAPABILITY_STATE)["Gaps"] == "x"
+    assert read_state(root / "docs" / "capabilities" / "f" / CAPABILITY_STATE)["Blocked by"] \
+        == fid("repo", "capabilities", "c")
+    assert not any("requires" in str(p) for p in FsCapabilitiesStore.open(root).check())
+
+
+def test_add_with_allow_incomplete_writes_the_record(tmp_path):
+    root = node(tmp_path)
+    FsCapabilitiesStore.open(root).add("e", status="Partial", allow_incomplete=True)
+    assert read_state(root / "docs" / "capabilities" / "e" / CAPABILITY_STATE)["Status"] == "Partial"
+    assert any("Partial requires Gaps" in str(p)
+               for p in FsCapabilitiesStore.open(root).check())

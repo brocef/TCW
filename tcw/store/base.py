@@ -1275,6 +1275,20 @@ CAP_FIELDS = {
     "Status", "Priority", "Lifecycle", "Superseded by", "Subject",
     "Feature", "Roles", "When", "Gaps", "Blocked by",
 }
+# The field each of these statuses requires (TCW-198 Design 1). Written once,
+# so `check` and the capabilities store's `add` cannot disagree on it.
+CAP_STATUS_REQUIRES = {"Partial": "Gaps", "Blocked": "Blocked by"}
+
+
+def status_requirement_problems(fields: dict) -> list[str]:
+    """`["<Status> requires <field>"]` when the fields' `Status` requires a
+    field that is not among them, else `[]`. The key's presence is the test:
+    a write turns an empty value into "clear", so none reaches a record."""
+    status = fields.get("Status")
+    required = CAP_STATUS_REQUIRES.get(status) if isinstance(status, str) else None
+    if required is not None and required not in fields:
+        return [f"{status} requires {required}"]
+    return []
 # Fields 2.x accepted that 3.0 retired (TCW-73 Design 8.6): both pointed from
 # the ledger into the work axis, which now links the other way, through each
 # work item's `capabilities.yaml`. A record still carrying one is a check error
