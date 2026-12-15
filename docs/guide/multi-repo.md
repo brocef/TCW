@@ -501,7 +501,7 @@ project's folder by mistake. Commands that only read still run. The refusal
 puts the active project's store first and says where the setting to change is:
 
 ```text
-tcw work new: the work store of project 'app' (/home/me/src/workspace/docs/work/app) lies inside the work store of project 'workspace' (/home/me/src/workspace/docs/work); stores never nest or share a folder, so nothing was changed: the overlap comes from 'work.path: tcw://workspace.work.path/app' in project 'app''s configuration (/home/me/src/app/.tcw/tcw-config.yaml); give that store its own folder there ('tcw validate' lists every shared folder)
+tcw work new: the work store of project 'app' (/home/me/src/workspace/docs/work/app) lies inside the work store of project 'workspace' (/home/me/src/workspace/docs/work); stores never nest or share a folder, so nothing was changed: the overlap comes from 'work.path: tcw://workspace.work.path/app' in the configuration of project 'app' (/home/me/src/app/.tcw/tcw-config.yaml); give that store its own folder there ('tcw validate' lists every shared folder)
 ```
 
 When neither project's setting alone is the cause, such as two projects that

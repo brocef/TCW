@@ -24,7 +24,7 @@ def _refused(answer, store: str) -> None:
     error = answer.json["error"]
     assert error.startswith(f"the {store} store of project 'chi' ("), error
     assert SHARED in error and "nothing was changed" in error
-    assert f"in project 'chi''s configuration" in error
+    assert "in the configuration of project 'chi'" in error
 
 
 def test_ac11_capability_writes_are_refused(f_caps, serve_project):

@@ -106,7 +106,7 @@ def _says_chi_is_the_cause(err: str, par: Path, chi: Path) -> None:
     folder = str((par / "docs" / "capabilities").resolve())
     assert err.count(folder) == 2, err
     assert ("the overlap comes from 'capabilities.path: tcw://par.capabilities.path/' "
-            f"in project 'chi''s configuration ({chi.resolve() / '.tcw' / 'tcw-config.yaml'})"
+            f"in the configuration of project 'chi' ({chi.resolve() / '.tcw' / 'tcw-config.yaml'})"
             in err), err
 
 
@@ -181,8 +181,8 @@ def test_ac4_every_work_writer_is_refused(tcw, f_work, argv):
     found = tcw([a.format(item=item) for a in argv], chi, stdin="A comment.\n")
     _refused(found, before, snapshot(par, chi))
     assert "the work store of project 'chi'" in found.err
-    assert ("the overlap comes from 'work.path: ../par/docs/work' in project "
-            "'chi''s configuration") in found.err
+    assert ("the overlap comes from 'work.path: ../par/docs/work' in the "
+            "configuration of project 'chi'") in found.err
 
 
 # -- AC 5: a store the command does not write does not refuse it ------------------------
@@ -204,7 +204,7 @@ def test_ac6_the_parent_is_refused_and_told_to_fix_the_child(tcw, f_caps):
     _refused(found, before, snapshot(par, chi))
     assert found.err.index("the capabilities store of project 'par'") < \
         found.err.index("project 'chi'"), found.err
-    assert "in project 'chi''s configuration" in found.err
+    assert "in the configuration of project 'chi'" in found.err
     path = config_file(par)
     document = yaml.safe_load(path.read_text())
     del document["children"]
@@ -265,7 +265,7 @@ def test_ac13_a_projects_own_nesting_stores_are_refused(tcw, tmp_path, argv):
     before = snapshot(app)
     found = tcw(argv, app)
     _refused(found, before, snapshot(app))
-    assert "both stores are project 'app''s" in found.err
+    assert "both stores belong to project 'app'" in found.err
     assert "'taxonomy.path'" in found.err and "'capabilities.path'" in found.err
     assert str(app.resolve() / ".tcw" / "tcw-config.yaml") in found.err
 

@@ -137,20 +137,21 @@ class SharedStore:
         its own (TCW-154 Design 2)."""
         inner, outer = self._sides()
         if inner[0] == outer[0]:
-            return (f"both stores are project '{inner[0]}''s; give one of them its "
-                    f"own folder with '{inner[1]}.path' or '{outer[1]}.path' in "
+            return (f"both stores belong to project '{inner[0]}'; give one of them "
+                    f"its own folder with '{inner[1]}.path' or '{outer[1]}.path' in "
                     f"{_config_file(inner[3])}")
         causes = [side for side in (inner, outer) if _is_cause(side)]
         if len(causes) == 1:
             project, store, _, root, value = causes[0]
             key = f"'{store}.path: {value}'" if value is not None \
                 else f"'{store}.path' (not set)"
-            return (f"the overlap comes from {key} in project '{project}''s "
-                    f"configuration ({_config_file(root)}); give that store its own "
+            return (f"the overlap comes from {key} in the configuration of project "
+                    f"'{project}' ({_config_file(root)}); give that store its own "
                     f"folder there")
-        return (f"give one of them its own folder with '{inner[1]}.path' in project "
-                f"'{inner[0]}''s configuration ({_config_file(inner[3])}) or "
-                f"'{outer[1]}.path' in project '{outer[0]}''s ({_config_file(outer[3])})")
+        return (f"give one of them its own folder with '{inner[1]}.path' in the "
+                f"configuration of project '{inner[0]}' ({_config_file(inner[3])}) or "
+                f"'{outer[1]}.path' in that of project '{outer[0]}' "
+                f"({_config_file(outer[3])})")
 
 
 def _config_file(root: Path) -> Path:
