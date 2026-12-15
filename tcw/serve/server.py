@@ -25,6 +25,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
 from tcw.config import command_span
+from tcw.ownership import clearance, refuse_shared_store
 from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused, TcwError,
                         Unreachable, UsageError)
 from tcw.serve.services import Services
@@ -212,17 +213,21 @@ class Route:
     existing objects a request changes; the router passes each to the
     ownership check before the handler runs, so a route's own code never
     calls it (TCW-114 Design 1.4). A route that only creates answers `[]`.
-    None is a read."""
+    None is a read. `stores` names the stores a write route may write
+    (taxonomy, capabilities, work); the router refuses the request when one
+    shares a folder with another store of the family (TCW-154 Design 4)."""
 
     method: str
     pattern: re.Pattern
     handler: Handler
     writes: "Callable[[Request], list[Written]] | None" = None
+    stores: tuple[str, ...] = ()
 
 
 def route(method: str, pattern: str, handler: Handler, *,
-          writes: "Callable[[Request], list[Written]] | None" = None) -> Route:
-    return Route(method, re.compile(pattern), handler, writes)
+          writes: "Callable[[Request], list[Written]] | None" = None,
+          stores: tuple[str, ...] = ()) -> Route:
+    return Route(method, re.compile(pattern), handler, writes, stores)
 
 
 def creates(request: "Request") -> list[Written]:
@@ -351,8 +356,13 @@ class TcwHandler(BaseHTTPRequestHandler):
         request = Request(method, path, query, body, self.server, found[1])
         # One request is one command (TCW-113 Design 3.5): a Jira search is
         # made once for it, and kept for no other request (plan choice 10).
-        with command_span():
+        # The stores it clears are remembered for this request alone, so a
+        # configuration changed while the server runs is seen by the next
+        # write (TCW-154 Design 4).
+        with command_span(), clearance():
             check_writes(found[0], request)
+            if found[0].writes is not None:
+                refuse_shared_store(request.root, found[0].stores)
             status, value = found[0].handler(request)
         self._send_json(status, value)
 
