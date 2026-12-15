@@ -356,6 +356,11 @@ def run(args: argparse.Namespace) -> int:
             say("write", conversion.config_path)
         print(f"would convert {_records(count)} to {conversion.target}", file=sys.stderr)
         return codes.OK
+    # Its writes go around the store's own methods, so the store layer's
+    # shared-folder check is made here (TCW-154 Design 5).
+    from tcw.ownership import require_clear
+    require_clear(root, "taxonomy")
+    require_clear(root, "capabilities")
     apply(conversion, say)
     print(f"converted {_records(count)} to {conversion.target}", file=sys.stderr)
     return codes.OK

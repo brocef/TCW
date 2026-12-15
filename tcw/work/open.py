@@ -139,7 +139,7 @@ def open_backend(project_root: Path, *,
         return JiraBackend(facts.project, facts.path, config, layered.jira,
                            report=report, root=root)
     return FsWorkBackend(facts.project, facts.path, config, layered.user_name,
-                         report=report)
+                         report=report, project_root=root)
 
 
 def item_folders(project_root: Path, *, personal: bool = True, registry=None
@@ -152,7 +152,7 @@ def item_folders(project_root: Path, *, personal: bool = True, registry=None
     if facts.layered.work.backend == "jira":
         return facts.path
     return FsWorkBackend(facts.project, facts.path, facts.layered.work,
-                         facts.layered.user_name)
+                         facts.layered.user_name, project_root=project_root)
 
 
 def open_project(project_id: str, here: Path) -> WorkBackend:

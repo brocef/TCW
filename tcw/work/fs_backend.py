@@ -38,6 +38,7 @@ from tcw.rewrite import rewrite_own_id, rewrite_yaml
 from tcw.project_files import VERSION_KEY, version_problem
 from tcw.output import shown
 from tcw.store.base import normalize_tag
+from tcw.ownership import require_clear
 from tcw.store.fs import _atomic_write_all, _umask, exact_child
 from tcw.work.backend import Comment, Query, nesting_parent
 from tcw.work.config import WorkConfig
@@ -269,9 +270,13 @@ class FsWorkBackend:
                  user_name: str | None = None, *,
                  report: Callable[[str], None] | None = None,
                  today: Callable[[], date] = date.today,
-                 now: Callable[[], datetime] | None = None):
+                 now: Callable[[], datetime] | None = None,
+                 project_root: Path | None = None):
         self.project = project
         self.work_path = Path(work_path)
+        # The project's root, for the shared-folder check made before each
+        # write (TCW-154 Design 5); None skips it.
+        self.project_root = None if project_root is None else Path(project_root)
         self.config = config
         self.user_name = user_name
         self.report = report or _stderr
@@ -307,7 +312,13 @@ class FsWorkBackend:
         except Unreadable as error:
             raise BackendError(str(error)) from None
 
+    def _clear(self) -> None:
+        """Refuse a write when this work store shares a folder with another
+        store of the family (TCW-154 Design 5)."""
+        require_clear(self.project_root, "work")
+
     def _write(self, item: Item, raw_stage: str) -> None:
+        self._clear()
         path = self.work_path / item.slug.folder / STATE_FILE
         _replace_file(path, _state_text(path, item, raw_stage))
         self.report(f"wrote {shown(path)}")
@@ -349,6 +360,7 @@ class FsWorkBackend:
         if path.exists():
             raise Refused(f"{path} already exists; rename it, or choose another "
                           f"title")
+        self._clear()
         self.work_path.mkdir(parents=True, exist_ok=True)
         path.mkdir()
         if note:
@@ -412,6 +424,7 @@ class FsWorkBackend:
         return self.read(folder).stage
 
     def _write_comment(self, folder: str, text: str) -> Path:
+        self._clear()
         directory = self.work_path / folder / COMMENTS
         directory.mkdir(exist_ok=True)
         when = self.now().astimezone(timezone.utc).replace(microsecond=0)
@@ -480,6 +493,7 @@ class FsWorkBackend:
         the folder moves last. Every write names only new identifiers and
         skips what already does, so running it again finishes it."""
         self._folder(folder)
+        self._clear()
         old_last, new_last = folder.rpartition("/")[2], new_folder.rpartition("/")[2]
         if not DATED.match(new_last) or new_last[:10] != old_last[:10]:
             raise UsageError(f"a move keeps the date {old_last[:10]}; "

@@ -145,7 +145,7 @@ CAPABILITY_WRITERS = {
     "taxonomy move": ["taxonomy", "move", "t-one", "--top"],
     "work rename": ["work", "rename", "{chi_item}", "renamed"],
     "work move": ["work", "move", "{chi_item}", "--top"],
-    "project convert-records": ["project", "convert-records"],
+    "project convert-records": ["project", "convert-records", "--to", "front-matter"],
 }
 
 
@@ -322,6 +322,11 @@ NOT_STORE_WRITES = {"work tags add", "work tags rm", "project new", "project pro
 
 def leaf_commands():
     """`(words, parser)` for every leaf command of `tcw`."""
+    yield from leaf_commands_of(build_parser())
+
+
+def leaf_commands_of(top):
+    """`(words, parser)` for every leaf command under the parser `top`."""
     def walk(parser, words):
         subs = [a for a in parser._actions if isinstance(a, argparse._SubParsersAction)]
         if not subs:
@@ -330,7 +335,7 @@ def leaf_commands():
         for action in subs:
             for name, child in action.choices.items():
                 yield from walk(child, [*words, name])
-    yield from walk(build_parser(), [])
+    yield from walk(top, [])
 
 
 def _writes(parser) -> str | None:
@@ -370,3 +375,117 @@ def test_ac9_a_command_that_writes_nothing_never_calls_the_check(tcw, tmp_path,
         pytest.fail(f"tcw {' '.join(argv)} called the shared-store check")
     monkeypatch.setattr("tcw.ownership.refuse_shared_store", fail)
     tcw(argv, app)
+
+
+# -- the store layer's check (AC 17, 19) ------------------------------------------------
+
+
+def _declaring_nothing(monkeypatch, words: list[str]) -> None:
+    """Make the leaf command `words` declare `stores_written=()`, as a
+    command whose declaration leaves out its store would."""
+    import tcw.cli
+    real = tcw.cli.build_parser
+
+    def build():
+        parser = real()
+        for found, leaf in leaf_commands_of(parser):
+            if found == words:
+                leaf.set_defaults(stores_written=())
+        return parser
+    monkeypatch.setattr(tcw.cli, "build_parser", build)
+
+
+def test_ac17_a_wrong_declaration_is_still_refused_by_the_store_layer(tcw, f_caps,
+                                                                       monkeypatch):
+    par, chi, _ = f_caps
+    _declaring_nothing(monkeypatch, ["capabilities", "add"])
+    before = snapshot(par, chi)
+    found = tcw(["capabilities", "add", "do-thing", "Do thing"], chi)
+    _refused(found, before, snapshot(par, chi))
+    assert found.err.startswith(
+        "tcw capabilities add: the capabilities store of project 'chi' ("), found.err
+    _says_chi_is_the_cause(found.err, par, chi)
+
+
+@pytest.mark.parametrize("words", [["capabilities", "rm"], ["capabilities", "set"]])
+def test_ac17_a_wrong_declaration_on_a_change_is_refused_before_it(tcw, f_caps,
+                                                                  monkeypatch, words):
+    par, chi, _ = f_caps
+    _declaring_nothing(monkeypatch, words)
+    argv = CAPABILITY_WRITERS[" ".join(words)]
+    before = snapshot(par, chi)
+    _refused(tcw(argv, chi), before, snapshot(par, chi))
+
+
+def test_ac17_a_wrong_declaration_on_work_new_is_refused(tcw, f_work, monkeypatch):
+    par, chi, _ = f_work
+    _declaring_nothing(monkeypatch, ["work", "new"])
+    before = snapshot(par, chi)
+    found = tcw(["work", "new", "x"], chi)
+    _refused(found, before, snapshot(par, chi))
+    assert "the work store of project 'chi'" in found.err
+
+
+def test_ac17_the_store_layer_makes_no_second_scan(tcw, f_caps, monkeypatch):
+    from tcw import ownership
+    par, chi, _ = f_caps
+    path = config_file(par)
+    document = yaml.safe_load(path.read_text())
+    del document["children"]
+    write_config_file(path, yaml.safe_dump(document, sort_keys=False))
+    real = ownership.shared_stores
+    calls = []
+
+    def counted(*args, **kwargs):
+        calls.append(args)
+        return real(*args, **kwargs)
+    monkeypatch.setattr(ownership, "shared_stores", counted)
+    found = tcw(["capabilities", "add", "other", "Other"], par)
+    assert found.code == 0, found.err
+    assert len(calls) == 1
+
+
+def test_ac17_a_direct_python_write_meets_the_check(f_caps):
+    from tcw.errors import Refused
+    from tcw.store.fs import FsCapabilitiesStore
+    par, chi, _ = f_caps
+    before = snapshot(par, chi)
+    store = FsCapabilitiesStore.open(chi)
+    with pytest.raises(Refused, match=SHARED):
+        store.add("do-thing", "Do thing")
+    assert snapshot(par, chi) == before
+
+
+def test_ac19_only_tcw_migrate_may_exempt_a_write():
+    import tcw as package_module
+    package = Path(package_module.__file__).parent
+    found = []
+    for path in sorted(package.rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for call in re.finditer(r"(?<!def )require_clear\(([^()]*(?:\([^()]*\))?[^()]*)\)", text):
+            if "exempt=" not in call.group(1):
+                continue
+            inside = path.relative_to(package).parts[0] == "migrate"
+            if not inside or 'exempt="migrate"' not in call.group(1):
+                found.append(f"{path.relative_to(package)}: {call.group(0)}")
+    assert found == []
+
+
+def test_ac19_no_other_exemption_is_accepted(tmp_path):
+    from tcw.ownership import require_clear
+    with pytest.raises(ValueError, match="'migrate'"):
+        require_clear(tmp_path, "work", exempt="other")
+    require_clear(tmp_path, "work", exempt="migrate")
+
+
+@pytest.mark.parametrize("words", [["capabilities", "rename"], ["taxonomy", "rename"],
+                                   ["work", "rename"], ["project", "convert-records"]])
+def test_ac17_a_writer_around_the_store_methods_is_still_refused(tcw, f_caps, monkeypatch,
+                                                                 words):
+    """Renames and the record conversion write around the stores' methods,
+    so each makes the store layer's check itself."""
+    par, chi, chi_item = f_caps
+    _declaring_nothing(monkeypatch, words)
+    argv = [a.format(chi_item=chi_item) for a in CAPABILITY_WRITERS[" ".join(words)]]
+    before = snapshot(par, chi)
+    _refused(tcw(argv, chi), before, snapshot(par, chi))

@@ -403,7 +403,13 @@ def move_object(namespace: str, source: str, *, command: str,
     _check_records(target, pairs)
     _check_inherited(target, namespace, pairs)
 
-    # 2. The backend's or store's move, which calls back the rewrite.
+    # 2. The backend's or store's move, which calls back the rewrite. The
+    # rewrite writes each of the active project's stores around the stores'
+    # own methods, so the store layer's shared-folder check is made here for
+    # all three (TCW-154 Design 5).
+    from tcw.ownership import require_clear
+    for store in ("taxonomy", "capabilities", "work"):
+        require_clear(target.root, store)
     old_path = target.full_id.id_path
 
     with _collected(target) as lines:

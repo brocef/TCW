@@ -90,6 +90,10 @@ WRITER_CALLERS = {
     "store/fs.py:_View.combined": (NOT_A_STORE, "`unreadable` is a set made by the "
                                                 "enclosing function"),
     "store/project.py:FsProjectRegistry._walk_up": (NOT_A_STORE, "`_walked` is a set"),
+    # TCW-154: the record of the stores a command or request has cleared.
+    "ownership.py:clearance": (NOT_A_STORE, "`_CLEARED` is a context variable"),
+    "ownership.py:refuse_shared_store": (NOT_A_STORE, "`cleared` is the set held by "
+                                                      "`_CLEARED`"),
     "store/project.py:FsProjectRegistry._walk_down": (NOT_A_STORE, "`seen` is a set "
                                                       "made by the enclosing function"),
     "store/project.py:FsProjectRegistry._personal_children_of": (

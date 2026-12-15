@@ -49,6 +49,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 shape_problems, spelled_part,
                                 state_text, walk)
 from tcw.output import shown as _shown
+from tcw.ownership import require_clear
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
 from tcw.store.base import (
     CAP_FIELDS, CAP_LIFECYCLES, MIGRATION_GUIDE, CAP_PRIORITIES, CAP_STATUSES,
@@ -1596,11 +1597,12 @@ class FsTreeStore:
         text = config_edit.edit_text(config_path, config_edit.read_text(config_path), edits)
         if text is None:
             return
-        self._write_files([(config_path, text)])
+        self._write_files([(config_path, text)], config_write=True)
 
     def _write_files(self, pairs: list[tuple[Path, str]], *,
                      owned_dir: Path | None = None,
-                     removed: tuple[Path, ...] = ()) -> None:
+                     removed: tuple[Path, ...] = (),
+                     config_write: bool = False) -> None:
         """Write every `(path, content)`, undoing what *this call* created if
         the write fails, then re-raising; on success, record each path written
         and each path in `removed` (a deletion the caller made just before).
@@ -1610,6 +1612,11 @@ class FsTreeStore:
         whole; everything else is per file, and only files absent when this
         call began. Best-effort and silent: the undo must not mask the original
         error.
+
+        A record write (every write but the project's configuration,
+        `config_write`) is refused first when this store shares a folder
+        with another store of the family (TCW-154 Design 5); `owned_dir` is
+        then removed, as on any failed write.
         """
         # `exists() or is_symlink()`: `exists()` follows the link, so a
         # pre-existing *dangling* symlink read as absent, was replaced by a real
@@ -1617,6 +1624,8 @@ class FsTreeStore:
         # create. Same idiom `init`'s ancestor walk uses for the same reason.
         new = [p for p, _ in pairs if not (p.exists() or p.is_symlink())]
         try:
+            if not config_write:
+                require_clear(self.project_root, self.COMPONENT)
             _atomic_write_all(pairs)
         except BaseException:
             if owned_dir is not None:
@@ -1632,7 +1641,9 @@ class FsTreeStore:
 
     def _rm(self, path: Path) -> None:
         """Delete a folder entry from disk, whatever git knows of it, recording
-        one `removed` line per file it held."""
+        one `removed` line per file it held. Refused first when this store
+        shares a folder with another store of the family (TCW-154)."""
+        require_clear(self.project_root, self.COMPONENT)
         self._forget()
         if path.is_symlink():
             path.unlink()

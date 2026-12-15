@@ -30,6 +30,7 @@ from tcw.errors import (
 from tcw.findings import Finding
 from tcw.ids import IdError, id_part_problem, is_project_id, length_problem, looks_full
 from tcw.output import shown
+from tcw.ownership import require_clear
 from tcw.store.base import normalize_tag
 from tcw.store.fs import exact_child
 from tcw.work.backend import Comment, Query, nesting_parent
@@ -942,6 +943,7 @@ class JiraBackend:
         a folder an interrupted run made, and refuses nothing when it
         exists."""
         path = self.work_path / folder
+        self._clear()
         self._forget_walk()
         if not (resume and path.is_dir()):
             path.mkdir(parents=True)
@@ -955,6 +957,12 @@ class JiraBackend:
         document.write_text(text, encoding="utf-8")
         self.report(f"wrote {shown(document)}")
 
+    def _clear(self) -> None:
+        """Refuse a change when this project's item folders share a folder
+        with another store of the family (TCW-154 Design 5): made before the
+        first request that changes a ticket, and before each file write."""
+        require_clear(self.root, "work")
+
     def _record(self, folder: str, *, parent: Any = UNSET,
                 add: Iterable[Slug] = (), remove: Iterable[Slug] = ()) -> None:
         """Change the recorded references in an existing item's state file,
@@ -964,6 +972,7 @@ class JiraBackend:
         data, problem = read_state(document)
         if problem is not None or not isinstance(data, dict):
             raise BackendError(f"{shown(document)} cannot be read: {problem}")
+        self._clear()
         changed = dict(data)
         if parent is None:
             changed.pop("parent", None)
@@ -989,6 +998,7 @@ class JiraBackend:
         table_stage(stage)
         if stage != start_stage():
             raise UsageError(f"a Jira item is created at {start_stage()}, not {stage}")
+        self._clear()
         if request is not None:
             check_encodable(request, "the request")
         props = self._normalized(props)
@@ -1159,6 +1169,7 @@ class JiraBackend:
 
     def update(self, folder: str, changes: Changes) -> Item:
         key = self._key(folder)
+        self._clear()
         slug = Slug(self.project, folder)
         changes = self._normalized(changes)
         self._validate(changes, slug)
@@ -1254,6 +1265,7 @@ class JiraBackend:
 
     def comment(self, folder: str, text: str) -> None:
         key = self._key(folder)
+        self._clear()
         if not isinstance(text, str) or not text.strip():
             raise UsageError("a comment must not be empty")
         check_encodable(text, "the comment")
@@ -1270,6 +1282,7 @@ class JiraBackend:
         the item's own `id`; then `before_folder`; the folder moves last.
         Nothing is set back: running the same command again finishes it."""
         key = self._key(folder)
+        self._clear()
         self._forget_walk()
         new_last = new_folder.rpartition("/")[2]
         if folder_key(new_folder) != key:
