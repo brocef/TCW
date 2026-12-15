@@ -131,6 +131,27 @@ def test_create_a_capability(records):
     assert answer.json["capability"]["status"] == "Missing"
 
 
+def test_a_capability_under_a_folder_in_other_case_is_409(records):
+    # TCW-182: the web route calls the same `add`, so the same refusal.
+    FsCapabilitiesStore.open(records.root).add("Auth", status="Supported")
+    store = records.root / "docs/capabilities"
+    before = sorted(str(p) for p in store.rglob("*"))
+    answer = records.post("/api/capabilities", {"path": "auth/login"})
+    assert_error(answer, 409, "refused")
+    assert "'auth' in auth/login is spelled Auth here" in answer.json["error"]
+    assert sorted(str(p) for p in store.rglob("*")) == before
+
+
+def test_a_term_beside_a_folder_in_other_case_is_409(records):
+    taxonomy = records.root / "docs/taxonomy"
+    (taxonomy / "Refunds").mkdir()
+    before = sorted(str(p) for p in taxonomy.rglob("*"))
+    answer = records.post("/api/taxonomy", {"name": "Refunds"})
+    assert_error(answer, 409, "refused")
+    assert "differs only in letter case from Refunds" in answer.json["error"]
+    assert sorted(str(p) for p in taxonomy.rglob("*")) == before
+
+
 def test_create_a_nested_capability_without_a_name(records):
     answer = records.post("/api/capabilities", {"path": "web/editing"})
     assert answer.status == 201

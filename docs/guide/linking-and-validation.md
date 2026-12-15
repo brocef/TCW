@@ -22,7 +22,10 @@ name, its **full identifier**:
   folder names joined by `/`. Each folder name, an **id-part**, holds
   letters, digits, `-` and `_`, starts with a letter or a digit, and is at
   most 128 characters long. The id-path is matched exactly, letter case
-  included, even on a disk that ignores case.
+  included, even on a disk that ignores case. `tcw taxonomy add` and
+  `tcw capabilities add` refuse (exit 3) a path one of whose folders already
+  exists spelled in other letter case, naming the folder as it is spelled,
+  so two folders whose names differ only in case are never made.
 
 A full identifier is at most 255 characters long. Examples:
 `core.taxonomy/invoice`, `core.capabilities/billing/refund`,
