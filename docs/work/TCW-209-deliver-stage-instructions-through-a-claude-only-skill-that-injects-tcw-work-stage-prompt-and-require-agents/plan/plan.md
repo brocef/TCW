@@ -63,13 +63,29 @@ recorded as blocked by it.
 **Proves it:** `git merge-base --is-ancestor <TCW-199's last commit> HEAD`
 exits 0, and the implement round lists any place that moved.
 
+**Done on 2026-12-15, against `main` at `8fc68f4` (TCW-199 merged).** What
+moved, and nothing changed what it does:
+
+- `tcw/work/cli.py`: `_print_resolution` and `_resolved` now come from
+  `tcw/prompt_output.py`. `_move` is at `:509`, `_report` `:518`,
+  `_prompt_target` `:597`, `_stage_prompt` `:626`, and the header composition
+  `:645`.
+- `tcw/work/resolve.py`: `stage_header` is at `:466`, `stage_footer` `:473`.
+- `tests/test_prompt_fallback.py`'s docstring now records TCW-199's
+  re-capture. Task 2 adds this item's after it.
+- `tests/test_shipped_text.py`: `SHIPPED` gained `capabilities-create` and
+  `taxonomy-create`; `_placeholder` is at `:288`, unchanged.
+- `evals/evals.json` gained no A case. A8 is free.
+- `skills/work/SKILL.md` gained one sentence, at `:32`. The lines D6 cites
+  after it are one lower.
+
 ## Task 2 — The header's length sentence, and an empty item read as none (D3)
 
 **Files:** `tcw/work/resolve.py`, `tcw/work/cli.py`,
 `tests/work/test_stage_bookends.py`,
 `tests/work/jira/test_jira_stage_bookends.py`, `tests/work/test_compose.py`,
 `tests/fixtures/prompt_fallback/unconfigured.json`,
-`tests/fixtures/prompt_fallback/capture.py`.
+`tests/test_prompt_fallback.py`.
 
 1. `stage_header(target, lines)` (`resolve.py:434`): append D3's two sentences,
    word for word, after the existing two, keeping the header one line.
@@ -99,8 +115,9 @@ exits 0, and the implement round lists any place that moved.
    `python tests/fixtures/prompt_fallback/capture.py <tmp>`, then check that
    **only line 1 of each stage's stdout** changed between the old and the new
    `unconfigured.json` (a short Python comparison, run and shown in the
-   implement round). Add a paragraph to `capture.py`'s docstring naming this
-   re-capture and its reason, as the earlier re-captures did.
+   implement round). Add a paragraph to `tests/test_prompt_fallback.py`'s
+   docstring naming this re-capture and its reason, as the earlier
+   re-captures did (TCW-199's is the latest).
 
 **Proves it:** the new tests fail before steps 1–3 and pass after;
 `pytest tests/work tests/test_prompt_fallback.py tests/test_eval_grading.py`
