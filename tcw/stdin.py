@@ -19,6 +19,11 @@ Three endings, deliberately distinct — conflating any two of them loses data:
   the rest is gone. Refuse, rather than store a fragment as though it were the
   document.
 
+And one outcome that is not an ending: standard input that cannot be polled or
+read at all is **refused**, with `StdinUnreadable` (or `StdinTruncated` if some
+bytes had already arrived). A failed poll proves nothing about whether text was
+sent, so going on without it would silently lose text that was.
+
 **This module owns file descriptor 0.** Call `read_piped_stdin()` before anything
 touches `sys.stdin`, and do not read `sys.stdin` afterwards: bytes are taken with
 `os.read` off the raw descriptor, so anything already pulled into the text
@@ -37,6 +42,7 @@ from __future__ import annotations
 import os
 import select
 import sys
+from typing import NoReturn
 
 DEFAULT_TIMEOUT = 2.0
 TIMEOUT_ENV = "TCW_STDIN_TIMEOUT"
@@ -46,11 +52,22 @@ _CHUNK = 65536
 class StdinTruncated(ValueError):
     """Piped input stopped arriving before EOF.
 
-    A `ValueError` subclass on purpose. Every command that reads intake already
-    runs inside a `try` that catches `ValueError` — `tcw/work/cli.py`'s
-    `_ERRORS`, and the `except` clauses in the taxonomy and capabilities `add`
-    verbs — so refusing a partial read reports as `tcw <command>: <message>` with
-    exit 1 and creates nothing, without a line of new error handling.
+    A `ValueError` subclass on purpose. Every command that reads intake does so
+    before it creates anything, and `tcw.cli.main` reports any `ValueError` as
+    `tcw <command>: <message>` with exit 1 (the `except (ValueError,
+    MultipleMatch)` clause in `tcw/cli.py`), so refusing a partial read creates
+    nothing, without a line of new error handling.
+    """
+
+
+class StdinUnreadable(ValueError):
+    """Standard input could not be polled or read at all.
+
+    Whether text was sent is then unknown, and going on as though nothing came
+    is exactly how sent text gets lost (TCW-204: on Windows `select` raised on
+    every pipe, and the text was dropped behind a false "no piped input"
+    warning). So the command refuses and says how to send nothing on purpose.
+    A `ValueError` for the same reason as `StdinTruncated`.
     """
 
 
@@ -68,10 +85,28 @@ def _configured_timeout() -> float:
     return value if value >= 0 else DEFAULT_TIMEOUT
 
 
+def _unreadable(error: BaseException, chunks: bytearray) -> NoReturn:
+    """Refuse standard input that could not be polled or read.
+
+    Before any byte, whether text was sent is unknown: `StdinUnreadable`. After
+    some, intake was plainly intended and the rest is lost: `StdinTruncated`.
+    """
+    if chunks:
+        raise StdinTruncated(
+            f"piped input could not be read after {len(chunks)} byte(s) "
+            f"({error}) — refusing to store a truncated intake.") from error
+    raise StdinUnreadable(
+        f"could not read standard input ({error}) — refusing rather than going "
+        f"on without it. If no text was meant, run the command with "
+        f"< /dev/null (< NUL in Windows cmd).") from error
+
+
 def read_piped_stdin(timeout: float | None = None) -> str:
     """Piped intake, or `""` when there is none. Never blocks indefinitely.
 
-    Raises `StdinTruncated` when bytes arrived and then stopped without EOF.
+    Raises `StdinTruncated` when bytes arrived and then stopped without EOF, or
+    could not be read after some arrived; `StdinUnreadable` when standard input
+    could not be polled or read before any byte arrived.
     """
     wait = _configured_timeout() if timeout is None else timeout
 
@@ -107,10 +142,11 @@ def read_piped_stdin(timeout: float | None = None) -> str:
             if not select.select([fd], [], [], wait)[0]:
                 break                    # the bound expired
             block = os.read(fd, _CHUNK)
-        except (OSError, ValueError):
+        except (OSError, ValueError) as error:
             # An unusable descriptor. Never retry with a blocking read: a
-            # fallback that reintroduces the hang is not a fallback.
-            break
+            # fallback that reintroduces the hang is not a fallback. And never
+            # treat it as "nothing arrived": that drops text that was sent.
+            _unreadable(error, chunks)
         if not block:
             return chunks.decode("utf-8", "replace")     # EOF: the complete end
         chunks += block
