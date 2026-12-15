@@ -806,9 +806,12 @@ The records gate checks the entry in `shared-app`'s ledger, so the record is
 changed in that project, with `tcw capabilities add <path> --status <status>`
 run there. Any project
 TCW can find on this machine can be named this way, whether or not either
-project inherits from the other. An entry naming the planning project itself
-cannot be checked; `tcw validate` reports it as an error, and the records gate
-names it:
+project inherits from the other. An entry naming a project that is not on
+this machine, or whose ledger is kept in a repository not fetched here, is
+reported by `tcw validate` as unresolved rather than as an error, so a fresh
+clone can still be validated; the records gate still refuses it. An entry
+naming the planning project itself cannot be checked; `tcw validate` reports
+it as an error, and the records gate names it:
 
 ```text
 planning.capabilities/authoring/local-thing: could not be checked: this project ('planning') keeps no capabilities ledger; name the ledger's project in the entry (<project>.capabilities/authoring/local-thing)

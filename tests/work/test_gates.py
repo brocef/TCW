@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from tcw.errors import InheritedUnavailable
 from tcw.store.fs import FsCapabilitiesStore, FsProjectRegistry
 from tcw.work.gates import (
     ABSENT, REMOVED, STILL_LOCAL, Declared, Invalid, Present, Route,
@@ -297,8 +298,9 @@ def test_ac12_a_project_not_on_this_machine_could_not_be_checked(app_and_server)
     import shutil
     app, server = app_and_server
     shutil.rmtree(server)
-    assert isinstance(production_reader(app).capability("server.capabilities/x"),
-                      Unchecked)
+    answer = production_reader(app).capability("server.capabilities/x")
+    assert isinstance(answer, Unchecked)
+    assert answer.absent, "a project not on this machine is absent (TCW-147 case 1a)"
 
 
 def test_an_unknown_project_is_invalid(app_and_server):
@@ -314,6 +316,7 @@ def test_a_project_with_no_ledger_says_to_name_the_ledgers_project(tmp_path):
     assert isinstance(answer, Unchecked)
     assert answer.reason == ("this project ('p') keeps no capabilities ledger; name the "
                              "ledger's project in the entry (<project>.capabilities/x)")
+    assert not answer.absent, "the project is here and keeps no ledger (case 2)"
 
 
 @pytest.fixture
@@ -383,9 +386,95 @@ def test_ac31_an_own_override_whose_parent_is_missing_is_not_checked(
     import shutil
     core, app = app_overriding_core
     shutil.rmtree(core)
-    assert isinstance(production_reader(app).capability("app.capabilities/cli/x"),
-                      Unchecked)
+    answer = production_reader(app).capability("app.capabilities/cli/x")
+    assert isinstance(answer, Unchecked)
+    assert answer.absent, "a missing inherited project is absent (TCW-147 case 1c)"
+    assert isinstance(answer.cause, InheritedUnavailable)
+    assert answer.cause.reason == "missing"
     assert production_reader(app).removal("app.capabilities/cli/x") == STILL_LOCAL
+
+
+def test_an_inherited_project_with_unreadable_parents_is_not_absent(
+        app_overriding_core):
+    """TCW-147 case 1d: `core` is here but its configuration is not valid
+    YAML, so its parent links cannot be read. The same exception type as case
+    1c, so `absent` must come from its `reason`, not its type."""
+    core, app = app_overriding_core
+    (core / ".tcw" / "tcw-config.yaml").write_text("a: [unterminated\n")
+    answer = production_reader(app).capability("app.capabilities/cli/x")
+    assert isinstance(answer, Unchecked), answer
+    assert not answer.absent
+    assert isinstance(answer.cause, InheritedUnavailable)
+    assert answer.cause.reason == "unreadable"
+
+
+def test_another_project_with_no_ledger_is_not_absent(tmp_path):
+    """TCW-147 case 3: the project is here and keeps no ledger."""
+    from tests.projectfiles import write_manifest
+    from tests.work.projects import make_project
+    app = make_project(tmp_path, "app", config={})
+    make_project(tmp_path, "noledger", config={})
+    write_manifest(app, {"noledger": "../noledger"})
+    answer = production_reader(app).capability("noledger.capabilities/x")
+    assert isinstance(answer, Unchecked), answer
+    assert "keeps no capabilities ledger" in answer.reason
+    assert not answer.absent
+
+
+def test_an_unreadable_ledger_is_not_absent(app_and_server):
+    """TCW-147 case 4: the ledger is here and broken."""
+    _, server = app_and_server
+    state = server / "docs" / "capabilities" / "x" / "tcw-capability.yaml"
+    assert state.is_file()
+    state.write_text("a: [unterminated\n")
+    app, _ = app_and_server
+    answer = production_reader(app).capability("server.capabilities/x")
+    assert isinstance(answer, Unchecked), answer
+    assert not answer.absent
+
+
+def _ledger_in_an_unfetched_repository(tmp_path):
+    """A project `far` whose capabilities store is declared in a repository
+    not provisioned here (as `tests/test_tree_inheritance.py` builds AC 18's
+    `core`), and a project `app` that places it in its manifest."""
+    from tests.projectfiles import write_manifest
+    from tests.test_tree_inheritance import project
+    far = project(tmp_path, "far", stores=("taxonomy",), config=(
+        "capabilities:\n  repository:\n"
+        "    url: https://example.invalid/far-capabilities.git\n"))
+    app = project(tmp_path, "app")
+    write_manifest(app, {"far": "../far"})
+    return app, far
+
+
+def test_a_ledger_in_an_unfetched_repository_is_absent(tmp_path):
+    """TCW-147 case 1b, AC 2: named from another project, and named by the
+    project itself, whose answer must give the store's own reason rather
+    than say the project keeps no ledger."""
+    from tcw.store.base import StoreNotProvisioned
+    app, far = _ledger_in_an_unfetched_repository(tmp_path)
+    with pytest.raises(StoreNotProvisioned):
+        FsCapabilitiesStore.open(far)
+    answer = production_reader(app).capability("far.capabilities/x")
+    assert isinstance(answer, Unchecked), answer
+    assert answer.absent
+    own = production_reader(far).capability("far.capabilities/x")
+    assert isinstance(own, Unchecked), own
+    assert "has not been provisioned here" in own.reason, own.reason
+    assert "keeps no capabilities ledger" not in own.reason
+    assert own.absent
+
+
+def test_a_taxonomy_in_an_unfetched_repository_is_absent_for_its_own_term(tmp_path):
+    """Case 1b for a term of the item's own project."""
+    from tests.test_tree_inheritance import project
+    far = project(tmp_path, "far", stores=("capabilities",), config=(
+        "taxonomy:\n  repository:\n"
+        "    url: https://example.invalid/far-taxonomy.git\n"))
+    answer = production_reader(far).term("far.taxonomy/t")
+    assert isinstance(answer, Unchecked), answer
+    assert "has not been provisioned here" in answer.reason, answer.reason
+    assert answer.absent
 
 
 def test_a_term_of_a_project_not_extended_is_read_from_its_own_taxonomy(tmp_path):
@@ -411,7 +500,28 @@ def test_a_term_of_a_project_not_on_this_machine_could_not_be_checked(tmp_path):
     make_project(tmp_path, "core", config={})
     write_manifest(app, {"core": "../core"})
     shutil.rmtree(tmp_path / "core")
-    assert isinstance(production_reader(app).term("core.taxonomy/term"), Unchecked)
+    answer = production_reader(app).term("core.taxonomy/term")
+    assert isinstance(answer, Unchecked)
+    assert answer.absent, "case 1a, for a term"
+
+
+def test_problem_level():
+    """TCW-147: the one classification `tcw validate` and `--remote` use."""
+    from tcw.work.gates import _unchecked, problem_level
+    assert problem_level(_unchecked("x", Unchecked("r", absent=True))) == "unresolved"
+    assert problem_level(_unchecked("x", Unchecked("r"))) == "error"
+    assert problem_level("x: declared new but not in the ledger") == "error"
+
+
+def test_the_gate_still_refuses_an_entry_into_a_missing_project(app_and_server, layout):
+    """TCW-147 Goal 4 (AC 8): `tcw validate` reports it as unresolved, but
+    the records gate still refuses it."""
+    import shutil
+    app, server = app_and_server
+    shutil.rmtree(server)
+    declare(layout, "changed: [server.capabilities/x]\n")
+    [problem] = records_gate(layout, SLUG, production_reader(app))
+    assert "server.capabilities/x" in problem and "could not be checked" in problem
 
 
 @pytest.mark.parametrize("text", ["new: [x/y]\n", "changed: [x/y]\n", "removed: [x/y]\n",

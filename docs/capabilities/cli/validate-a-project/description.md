@@ -92,7 +92,12 @@ reported once for each store that has one.
 error naming the file and the key, and the other checks still run over the items
 that can be read. An item whose stage is not in the stage table, or is disabled
 in this project, is reported. While an item is still being worked, its
-`capabilities.yaml` is checked for paths that cannot be right. A work store
+`capabilities.yaml` is checked for paths that cannot be right. An entry there
+that could not be checked because what it needs is not on this machine (its
+project, the repository its ledger is kept in, or a project that ledger
+inherits from) is `unresolved`; an entry that could not be checked for a
+reason on this machine (a project that keeps no ledger, or a ledger that
+cannot be read) is an error. A work store
 shared with another project in this repository, which would mix their items, is
 an error.
 
@@ -104,7 +109,8 @@ stage, since the stage is kept in Jira. A folder for a stage Jira keeps, such as
 `qa/`, is a warning that the folder is ignored, and its rounds are not read.
 `tcw validate --remote` also checks the project against Jira itself — its
 workflow, its fields, the stages and links of its items, and the records each
-unfinished item's `capabilities.yaml` declares — and only reads; a
+unfinished item's `capabilities.yaml` declares, with the same severities as
+in a project that keeps its items in files — and only reads; a
 `capabilities.yaml` already reported as malformed is not reported again. A Jira
 that cannot be reached is exit 5. In a project that keeps its items in files,
 `--remote` is a usage error (exit 2).

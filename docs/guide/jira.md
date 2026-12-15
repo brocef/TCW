@@ -257,7 +257,10 @@ It then runs the work-item checks plain `tcw validate` runs in a
 filesystem-mode project: a `parent` or `blocked-by` naming an item that does
 not exist, an item whose stage is ahead of its documents, and the records each
 unfinished item's `capabilities.yaml` declares (a file plain `tcw validate`
-already reported as malformed is not reported again). A move it could not
+already reported as malformed is not reported again). An entry in that file
+that could not be checked because its project, or the repository its ledger
+is kept in, is not on this machine is reported as unresolved, as
+[the linking and validation guide](linking-and-validation.md) describes. A move it could not
 check, such as one with no ticket at that status to try, is a finding too.
 When Jira cannot be reached it exits with code 5.
 

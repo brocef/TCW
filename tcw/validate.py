@@ -771,7 +771,7 @@ def _work_target_findings(project_root: Path, registry,
     left to a full `tcw validate`."""
     from tcw.errors import TcwError
     from tcw.work.fs_backend import FsWorkBackend, work_store_problems
-    from tcw.work.gates import project_reader, records_problems
+    from tcw.work.gates import problem_level, project_reader, records_problems
     from tcw.work.jira.backend import JiraBackend, jira_store_problems
     from tcw.work.model import TERMINAL, Slug, stage as table_stage
     from tcw.work.open import open_backend
@@ -832,7 +832,8 @@ def _work_target_findings(project_root: Path, registry,
     if item.stage is not None and table_stage(item.stage).kind != TERMINAL \
             and layout.capabilities_file(item.slug).exists():
         reader = project_reader(project_root, registry)
-        problems += [Finding("error", str(layout.capabilities_file(item.slug)), message)
+        problems += [Finding(problem_level(message),
+                             str(layout.capabilities_file(item.slug)), message)
                      for message in records_problems(layout, item.slug, reader,
                                                      finished=False)]
     elif isinstance(backend, JiraBackend):
@@ -862,7 +863,7 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     from tcw.findings import Finding
     from tcw.work.fs_backend import FsWorkBackend, read_all, work_store_problems
     from tcw.work.jira.backend import JiraBackend, jira_store_problems
-    from tcw.work.gates import project_reader, records_problems
+    from tcw.work.gates import problem_level, project_reader, records_problems
     from tcw.work.model import TERMINAL, stage as table_stage
     from tcw.work.open import open_backend, reference_resolver
     from tcw.work.references import reference_problems, stage_problems
@@ -923,7 +924,7 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
         if reader is None:
             reader = project_reader(project_root, registry)
         for message in records_problems(layout, item.slug, reader, finished=False):
-            findings.append(Finding("error", str(path), message))
+            findings.append(Finding(problem_level(message), str(path), message))
     note = None
     if unreadable:
         note = ("references in these files were not checked, because the files "

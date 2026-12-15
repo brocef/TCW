@@ -250,14 +250,21 @@ stops after the configuration findings and that problem.
       has them.
 - **Each unfinished item's `capabilities.yaml`**, the records it declares it
   changes, each named by its full identifier. While the item is being worked,
-  only what cannot be right at any point is reported: a file that cannot be
-  read or is malformed, an unknown key, an entry that is not a full
-  identifier, an entry naming a project TCW cannot locate, and an entry that
-  could not be checked because its project is not on this machine, which here
-  is an error rather than unresolved. A change not
+  only what cannot be right at any point is reported. These are **errors**: a
+  file that cannot be read or is malformed, an unknown key, an entry that is
+  not a full identifier, an entry naming a project TCW cannot locate, an
+  entry naming the item's own project when it keeps no ledger, an entry
+  naming another project that is here and keeps none, and an entry whose
+  ledger is here but cannot be read. An entry that could not be checked
+  because what it needs is not on this machine is **unresolved**: its
+  project, the repository its ledger is kept in, or a project that ledger
+  inherits from. `tcw validate --remote` reports these the same way in a
+  Jira-mode project. A change not
   made yet is not reported; the records gate, the check TCW itself runs before
   an item moves into the stage after `implement`
-  ([the work guide](work.md#built-in-gates)), checks those then.
+  ([the work guide](work.md#built-in-gates)), checks those then, and it
+  refuses an entry it could not check whether or not `tcw validate` called
+  it unresolved.
 
 ### The findings of a TCW 4 project
 
