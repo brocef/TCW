@@ -27,7 +27,7 @@ from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
 from tcw.ids import FullId, IdError, parse_stored
 from tcw.locate import FOUND, MISSING as MISSING_OBJECT, UNRESOLVED
 from tcw.reference_fields import names as ref_names
-from tcw.store.base import RefError
+from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
 from tcw.work.layout import ACCEPTED, Layout
 from tcw.work.model import STAGES, Item, Slug
@@ -44,9 +44,17 @@ class Present:
 @dataclass(frozen=True)
 class Unchecked:
     """The reader could not find out, and says why. Every gate treats this as
-    a failure: a check that could not run has not passed."""
+    a failure: a check that could not run has not passed.
+
+    `absent` is true when what could not be read is not on this machine (a
+    project, a store's repository, or a project the owner inherits from), the
+    one case `tcw validate` reports as unresolved rather than as an error
+    (TCW-147). `cause` is the exception the answer was built from, kept with
+    its type; None when the reader built the answer itself."""
 
     reason: str
+    absent: bool = False
+    cause: Exception | None = None
 
 
 @dataclass(frozen=True)
@@ -167,11 +175,34 @@ def parse_declarations(path: Path) -> Declared | str:
 
 
 class _UncheckedProblem(str):
-    """A problem line saying a check could not run, rather than that it failed."""
+    """A problem line saying a check could not run, rather than that it failed.
+    `absent` is the answer's: whether what could not be read is not on this
+    machine."""
+
+    absent: bool
+
+    def __new__(cls, text: str, absent: bool = False):
+        line = super().__new__(cls, text)
+        line.absent = absent
+        return line
 
 
 def _unchecked(label: str, answer: Unchecked) -> str:
-    return _UncheckedProblem(f"{label}: could not be checked: {answer.reason}")
+    return _UncheckedProblem(f"{label}: could not be checked: {answer.reason}",
+                             answer.absent)
+
+
+def problem_level(problem: str) -> str:
+    """The severity at which `tcw validate` reports one records problem:
+    `unresolved` for a could-not-check answer whose cause is that something is
+    not on this machine, `error` for every other problem (TCW-147).
+
+    The one classification its three callers share: the full run and the
+    check of one item in `tcw/validate.py`, and `tcw validate --remote` in
+    `tcw/work/jira/remote.py`. The records gate does not use it: every
+    problem, unresolved or not, still stops the move."""
+    return "unresolved" if isinstance(problem, _UncheckedProblem) \
+        and problem.absent else "error"
 
 
 def _capability_problem(kind: str, path: str, reader: RecordsReader,
@@ -344,7 +375,8 @@ class Route(NamedTuple):
 
 
 def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
-                          project_id: str, locator, project_root: Path
+                          project_id: str, locator, project_root: Path,
+                          own_problem: Exception | None = None
                           ) -> "Route | Unchecked | Invalid":
     """Route one declared `capabilities.yaml` entry to the ledger that answers
     for it, or say why none can (TCW-110 Design 6.2).
@@ -355,7 +387,10 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
     project's own ledger, found through the command's `locator`, whether or
     not the item's project inherits from it. A 3.x or malformed entry, and a
     project TCW cannot locate, are `Invalid`; a project not on this machine,
-    or one that keeps no ledger, `Unchecked`.
+    or one that keeps no ledger, `Unchecked`. `own_problem` is why the item's
+    own project's ledger could not be opened, when it could not; an entry
+    naming that project then answers with it rather than say the project
+    keeps no ledger.
 
     Uses only the locator and the stores it is handed, so a non-filesystem
     store could answer every question it asks."""
@@ -364,6 +399,8 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
     except IdError as error:
         return Invalid(str(error))
     if full_id.project == project_id:
+        if own is None and own_problem is not None:
+            return _unchecked_from(own_problem)
         if own is None:
             return Unchecked(f"this project ('{project_id}') keeps no capabilities "
                              f"ledger; name the ledger's project in the entry "
@@ -372,11 +409,11 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
     try:
         store = locator.owner_store(full_id.project, "capabilities", project_root)
     except Unreachable as error:
-        return Unchecked(str(error))
+        return _unchecked_from(error)
     except ProjectGraphError as error:
         return Invalid(str(error))
     except _READ_ERRORS as error:
-        return Unchecked(str(error))
+        return _unchecked_from(error)
     if not store.root.is_dir():
         return Unchecked(f"project '{full_id.project}' keeps no capabilities ledger")
     return Route(full_id, store)
@@ -387,21 +424,37 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
 _READ_ERRORS = (RefError, ValueError, yaml.YAMLError, InheritedUnavailable)
 
 
+def _unchecked_from(error: Exception) -> Unchecked:
+    """The `Unchecked` answer for a caught exception, saying whether its cause
+    is that something is not on this machine (TCW-147): a project
+    (`Unreachable`), a store's repository (`StoreNotProvisioned`), or a
+    project the owner inherits from (`InheritedUnavailable` whose `reason` is
+    `"missing"`). An `InheritedUnavailable` for an unreadable parent or store,
+    and every other error, is something on this machine that is wrong."""
+    absent = isinstance(error, (Unreachable, StoreNotProvisioned)) or (
+        isinstance(error, InheritedUnavailable) and error.reason == "missing")
+    return Unchecked(str(error), absent=absent, cause=error)
+
+
 class _LedgerReader:
-    def __init__(self, own, project_id, locator, project_root, taxonomy):
+    def __init__(self, own, project_id, locator, project_root, taxonomy,
+                 own_problem=None, taxonomy_problem=None):
         self.own = own
         self.project_id = project_id
         self.locator = locator
         self.project_root = project_root
         self.taxonomy = taxonomy
+        self.own_problem = own_problem
+        self.taxonomy_problem = taxonomy_problem
 
     def _route(self, path: str) -> "Route | Unchecked | Invalid":
         try:
             return route_capability_path(path, own=self.own, project_id=self.project_id,
                                          locator=self.locator,
-                                         project_root=self.project_root)
+                                         project_root=self.project_root,
+                                         own_problem=self.own_problem)
         except _READ_ERRORS as error:
-            return Unchecked(str(error))
+            return _unchecked_from(error)
 
     def capability(self, path: str):
         route = self._route(path)
@@ -414,7 +467,7 @@ class _LedgerReader:
             # where it inherits one (TCW-112 Design 7.1).
             found = route.store.get_local(full_id.id_path)
         except _READ_ERRORS as error:
-            return Unchecked(str(error))
+            return _unchecked_from(error)
         return ABSENT if found is None else Present(found.status)
 
     def removal(self, path: str):
@@ -427,7 +480,7 @@ class _LedgerReader:
         try:
             own = route.store.has_own(route.full_id.id_path)
         except _READ_ERRORS as error:
-            return Unchecked(str(error))
+            return _unchecked_from(error)
         return STILL_LOCAL if own else REMOVED
 
     def term(self, term: str):
@@ -436,45 +489,56 @@ class _LedgerReader:
         except IdError as error:
             return Invalid(str(error))
         if full_id.project == self.project_id and self.taxonomy is None:
+            if self.taxonomy_problem is not None:
+                return _unchecked_from(self.taxonomy_problem)
             return Unchecked(f"project '{self.project_id}' keeps no taxonomy")
         try:
             found = self.locator.exists(full_id, named_by=self.project_root)
         except _READ_ERRORS as error:
-            return Unchecked(str(error))
+            return _unchecked_from(error)
         if found.kind == FOUND:
             return Present()
         if found.kind == MISSING_OBJECT:
             return ABSENT
-        return Unchecked(found.message) if found.kind == UNRESOLVED \
+        # The locator answers UNRESOLVED only for a project not on this machine.
+        return Unchecked(found.message, absent=True) if found.kind == UNRESOLVED \
             else Invalid(found.message)
 
 
 def ledger_reader(own: FsCapabilitiesStore | None, project_id: str, locator,
-                  project_root: Path, taxonomy) -> RecordsReader:
+                  project_root: Path, taxonomy, *,
+                  own_problem: Exception | None = None,
+                  taxonomy_problem: Exception | None = None) -> RecordsReader:
     """The production `RecordsReader` over this project's capabilities ledger
     (`own`, None when it keeps none) and taxonomy store (None when it keeps
     none), and every other project's ledger and taxonomy, found through the
-    command's `locator`."""
-    return _LedgerReader(own, project_id, locator, Path(project_root), taxonomy)
+    command's `locator`. `own_problem` and `taxonomy_problem` are why this
+    project's own store could not be opened, when it could not."""
+    return _LedgerReader(own, project_id, locator, Path(project_root), taxonomy,
+                         own_problem, taxonomy_problem)
 
 
 def _open_or_reason(store_cls, root: Path):
     """A project's store: `(store, None)`, `(None, None)` when it keeps none,
-    or `(None, reason)` when it cannot be opened."""
+    or `(None, error)` when it cannot be opened, the exception itself so its
+    type says whether the store is merely not on this machine."""
     try:
         store = store_cls.open(root)
     except (ValueError, yaml.YAMLError) as error:
-        return None, str(error)
+        return None, error
     return (store, None) if store.root.is_dir() else (None, None)
 
 
 def project_reader(project_root: Path, registry) -> RecordsReader:
     """`ledger_reader` for the project at `project_root`: its own capabilities
     ledger and taxonomy, and other projects' found through the command's one
-    `Locator`. A store that cannot be opened turns every question routed to
-    it into an `Unchecked` answer naming why, never an exception."""
+    `Locator`. A store that cannot be opened, this project's own included,
+    turns every question routed to it into an `Unchecked` answer naming why,
+    never an exception; only a project that declares no such store is said to
+    keep none."""
     from tcw.locate import Locator
-    own, _ = _open_or_reason(FsCapabilitiesStore, Path(project_root))
-    taxonomy, _ = _open_or_reason(FsTaxonomyStore, Path(project_root))
+    own, own_problem = _open_or_reason(FsCapabilitiesStore, Path(project_root))
+    taxonomy, taxonomy_problem = _open_or_reason(FsTaxonomyStore, Path(project_root))
     return ledger_reader(own, registry.current.id, Locator.of(Path(project_root)),
-                         Path(project_root), taxonomy)
+                         Path(project_root), taxonomy, own_problem=own_problem,
+                         taxonomy_problem=taxonomy_problem)

@@ -531,7 +531,7 @@ def _items_and_tickets(run: _Run, folders: Mapping[str, list[str]],
 
 def _model_checks(run: _Run, layout: Layout, reader: Any, resolve: Callable[[Slug], str],
                   folders: Mapping[str, list[str]], tickets: Mapping[str, Mapping]) -> None:
-    from tcw.work.gates import parse_declarations, records_problems
+    from tcw.work.gates import parse_declarations, problem_level, records_problems
     backend = run.backend
     pairs = [(Slug(backend.project, name), tickets[key])
              for key, names in folders.items() for name in names if key in tickets]
@@ -574,5 +574,6 @@ def _model_checks(run: _Run, layout: Layout, reader: Any, resolve: Callable[[Slu
         if isinstance(parse_declarations(path), str):
             continue
         for message in records_problems(layout, item.slug, reader, finished=False):
-            run.error(str(item.slug), message)
+            run.findings.append(Finding(problem_level(message), str(item.slug),
+                                        message))
     run.say(f"{backend.project}: the model checks ran over {len(items)} items")

@@ -60,8 +60,10 @@ vocabulary terms and Features the same way, as `<project-id>.taxonomy/<path>`.
 For a removal, copy the exact identifier from `tcw capabilities list`: a deleted
 capability and a mistyped one look the same to the check. `tcw validate`
 reports what is wrong with the file at any point: an entry that is not a full
-identifier, one naming a project TCW does not know, and one it could not check
-because that project is not on this machine.
+identifier, or one naming a project TCW does not know, as an error; one it
+could not check because that project (or its ledger's repository) is not on
+this machine, as unresolved. The records gate refuses both kinds, so an
+unresolved entry still has to be checked on a machine that has the project.
 
 ## Changing the records (at implement)
 

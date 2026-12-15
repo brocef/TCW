@@ -198,3 +198,58 @@ def test_validate_reports_a_status_folder_as_reserved(tmp_path, capsys, monkeypa
     (p / "docs" / "work" / "inbox").mkdir()
     code, text = run_validate(capsys, monkeypatch, p)
     assert code == 1 and "'inbox' is reserved in the work store" in text
+
+
+def _entries_into_a_missing_project(tmp_path):
+    """TCW-147 AC 1's setup: project `p`, a project `noledger` beside it that
+    keeps no capabilities ledger, `p`'s manifest placing `ghost` (no folder)
+    and `noledger`, and an item at `request` naming both. Returns `(p, item
+    folder)`."""
+    from tests.projectfiles import write_manifest
+    p = make_project(tmp_path, "p")
+    make_project(tmp_path, "noledger")
+    write_manifest(p, {"ghost": "../ghost", "noledger": "../noledger"})
+    folder = write_item(p, "2026-10-01-a", {"title": "a", "stage": "request"})
+    (folder / "capabilities.yaml").write_text(
+        "changed:\n- ghost.capabilities/a/b\n- noledger.capabilities/a/b\n"
+        "taxonomy:\n  changed:\n  - ghost.taxonomy/t\n")
+    return p, folder
+
+
+def test_an_entry_into_a_project_not_on_this_machine_is_unresolved(tmp_path):
+    """TCW-147 AC 1: the two `ghost` entries are unresolved; the `noledger`
+    entry, a project that is here and keeps no ledger, stays an error."""
+    p, folder = _entries_into_a_missing_project(tmp_path)
+    found, _ = findings(p)
+    declared = str(folder / "capabilities.yaml")
+    ghost = [f for f in by_severity(found, "unresolved") if f.where == declared]
+    assert sorted(f.message.split(":")[0] for f in ghost) == [
+        "ghost.capabilities/a/b", "term ghost.taxonomy/t"], found
+    assert all("could not be checked: project 'ghost' is not on this machine"
+               in f.message for f in ghost), ghost
+    [error] = by_severity(found, "error")
+    assert error.where == declared
+    assert error.message.startswith("noledger.capabilities/a/b: could not be checked")
+
+
+def test_an_entry_naming_its_own_ledgerless_project_is_an_error(tmp_path):
+    """TCW-147 AC 4 (case 2): today's error and message."""
+    p = make_project(tmp_path, "p")
+    folder = write_item(p, "2026-10-01-a", {"title": "a", "stage": "request"})
+    (folder / "capabilities.yaml").write_text("changed: [p.capabilities/x]\n")
+    [error] = by_severity(findings(p)[0], "error")
+    assert "keeps no capabilities ledger" in error.message
+    assert by_severity(findings(p)[0], "unresolved") == []
+
+
+def test_the_one_item_check_gives_the_full_runs_severities(tmp_path):
+    """TCW-147 AC 7: the check of one item, run after a write."""
+    from tcw.validate import ValidationTarget, validate
+    p, folder = _entries_into_a_missing_project(tmp_path)
+    declared = str(folder / "capabilities.yaml")
+    one = [f for f in validate(p, target=ValidationTarget("work", "2026-10-01-a"))
+           if f.where == declared]
+    full = [f for f in findings(p)[0] if f.where == declared]
+    assert sorted((f.severity, f.message) for f in one) == \
+        sorted((f.severity, f.message) for f in full)
+    assert sorted(f.severity for f in one) == ["error", "unresolved", "unresolved"]

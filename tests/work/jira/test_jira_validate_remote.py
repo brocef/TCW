@@ -381,3 +381,17 @@ def test_an_empty_definition_is_sampled_rather_than_failed(clean, monkeypatch, c
 def test_field_id_reads_field_id_then_key(entry, expected):
     from tcw.work.jira.backend import field_id
     assert field_id(entry) == expected
+
+
+def test_an_entry_into_a_missing_project_is_unresolved_with_remote(clean, monkeypatch,
+                                                                    capsys):
+    """TCW-147 AC 6: `--remote` gives the severity plain `tcw validate` gives."""
+    from tests.projectfiles import write_manifest
+    write_manifest(clean.root, {"ghost": "../ghost"})
+    _, open_ = clean.item("Open", "open", status="In Progress")
+    (clean.work / open_ / "capabilities.yaml").write_text("changed: [ghost.capabilities/a/b]\n")
+    run = remote(clean, monkeypatch, capsys)
+    assert any(line.startswith(f"unresolved: tcw.work/{open_}:")
+               and "ghost.capabilities/a/b" in line for line in run.lines), run.out
+    assert not any(line.startswith("error:") for line in run.lines), run.out
+    assert run.code == 0, run.out
