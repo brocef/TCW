@@ -39,21 +39,18 @@ def refused(tcw, root, argv):
     return result.err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_ac1_a_folder_typed_in_other_case_is_refused(tcw, demo):
     err = refused(tcw, demo, ["capabilities", "add", "auth/login", "--status", "Supported"])
     assert "'auth' in auth/login is spelled Auth here" in err
     assert "give it as Auth" in err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_ac2_a_whole_name_in_other_case_is_refused(tcw, demo):
     err = refused(tcw, demo, ["capabilities", "add", "AUTH", "--status", "Supported"])
     assert "'AUTH'" in err and "Auth" in err
     assert "differs only in letter case" in err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_ac3_a_last_part_under_a_parent_in_other_case_is_refused(tcw, demo):
     obj(demo, "capabilities", "Auth/login", name="Login", Status="Supported",
         parent="demo.capabilities/Auth")
@@ -63,14 +60,12 @@ def test_ac3_a_last_part_under_a_parent_in_other_case_is_refused(tcw, demo):
     assert "differs only in letter case" in err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_ac4_an_organising_folder_in_other_case_is_refused(tcw, demo):
     (demo / "docs/capabilities/Billing").mkdir()
     err = refused(tcw, demo, ["capabilities", "add", "billing/pay", "--status", "Supported"])
     assert "'billing' in billing/pay is spelled Billing here" in err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_ac5_a_file_where_a_folder_would_go_is_refused(tcw, demo):
     (demo / "docs/capabilities/notes").write_text("notes\n")
     err = refused(tcw, demo, ["capabilities", "add", "notes/x", "--status", "Supported"])
@@ -86,7 +81,6 @@ def test_ac6_the_spelling_on_disk_is_accepted(tcw, demo):
     assert "capability already exists: Auth" in err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_ac7_a_term_beside_a_folder_in_other_case_is_refused(tcw, demo):
     (demo / "docs/taxonomy/Refunds").mkdir(parents=True)
     err = refused(tcw, demo, ["taxonomy", "add", "refunds"])
@@ -94,7 +88,6 @@ def test_ac7_a_term_beside_a_folder_in_other_case_is_refused(tcw, demo):
     assert "differs only in letter case" in err
 
 
-@pytest.mark.xfail(strict=True, reason="TCW-182 step 3")
 def test_the_walk_covers_the_folders_of_the_parent(tcw, demo):
     # The path checked is the whole path `add` would write, after `--parent`
     # places it inside the parent's folder (plan step 3). A walk of only the

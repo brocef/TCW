@@ -46,7 +46,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 layout_of, length_problems, marker,
                                 fields_text, object_paths, read_record, read_state,
                                 removal_blockers, remove_emptied,
-                                shape_problems,
+                                shape_problems, spelled_part,
                                 state_text, walk)
 from tcw.output import shown as _shown
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
@@ -911,6 +911,29 @@ def _check_reserved(id_path: str, namespace: str, label: str) -> None:
         if is_reserved(part, namespace):
             raise UsageError(f"invalid {label} {id_path!r}: '{part}' is reserved in "
                              f"the {namespace} store")
+
+
+def _refuse_other_spelling(root: Path, path: str) -> None:
+    """Refuse a new object's id-path `path` below the store root `root` when
+    one of its folders exists spelled in other letter case, a file stands
+    where one of its folders would go, or its last part differs only in
+    letter case from an entry already there (TCW-182; TCW-114 Design 5.4 (c)).
+    The listing decides, not the disk's own lookup, so a disk that ignores
+    case and one that respects it give the same answer, and the folder `add`
+    writes is always spelled as the identifier it prints. Before anything is
+    written; an exact match of the last part is left to "already exists"."""
+    *middle, last = path.split("/")
+    folder = root
+    for part in middle:
+        if not spelled_part(folder, part, path):
+            return   # nothing exists below a missing folder
+        folder = folder / part
+    found = exact_child(folder, last)
+    if isinstance(found, str):
+        raise Refused(f"'{last}' in {path} differs only in letter case from {found} here "
+                      f"({_shown(folder / found)}), which already exists; letter case "
+                      f"counts in an id-path, and a folder cannot be made beside one "
+                      f"whose name differs from it only in letter case")
 
 
 def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
@@ -2622,6 +2645,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # fail-closed contract below (a rejected write leaves no partial folder).
         if not self._within_store(d):
             raise UsageError(f"parent term does not exist: {parent or full}")
+        _refuse_other_spelling(self.root, full)
         if d.exists() or d.is_symlink():   # a dangling/looping link reads absent
             raise Refused(f"term already exists: {full}")
         inherited = self.inherited_at(full)
@@ -3240,6 +3264,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         d = self.root / path
         if not self._within_store(d):
             raise NotFound(f"no such capability: {path}")
+        _refuse_other_spelling(self.root, path)
         if d.exists() or d.is_symlink():   # a dangling/looping link reads absent
             raise Refused(f"capability already exists: {path}")
         # `add` writes a complete object, so at an inherited path it would be
