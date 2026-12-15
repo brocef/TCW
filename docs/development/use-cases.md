@@ -81,6 +81,7 @@ Each case is marked:
     - [S-9 Upgrades: an old tcw, a new tcw, mixed versions](#s-9-upgrades-an-old-tcw-a-new-tcw-mixed-versions)
     - [S-10 Things TCW does not own that sit inside a project](#s-10-things-tcw-does-not-own-that-sit-inside-a-project)
     - [S-11 Version control](#s-11-version-control)
+    - [S-12 Operating system](#s-12-operating-system)
 - [The checklist](#the-checklist)
 - [Adding a case](#adding-a-case)
 
@@ -116,6 +117,7 @@ These are the dimensions. A real setup is a combination of them.
 | Harness                    | Claude Code; Codex; Pi; a person typing `tcw` themselves; a script or CI job                                                                                          |
 | Machine                    | everything checked out; some related projects missing; a linked worktree; a fresh clone; CI                                                                           |
 | Version control            | git, which TCW reads but never changes; no version control (expected); a store in a repository other than the code's                                                  |
+| Operating system           | macOS; Linux; Windows (Git Bash, PowerShell, cmd)                                                                                                                     |
 
 ## Architectures
 
@@ -804,6 +806,29 @@ another system.
   obscurely: outside a git repository, `tcw project new` writes no ignore rule
   for the personal files and says so in a `note:` on standard error
   (`tcw/cli.py`).
+
+### S-12 Operating system
+
+**Seen.** TCW is used on macOS and Linux, and reported on Windows 11 (GitHub
+issue #89), from Git Bash and PowerShell.
+
+**Requirements**
+
+- Text piped or redirected on standard input reaches the command, with the
+  same bound and the same endings, on all three (`tcw/stdin.py`). On Windows
+  `select` accepts only network sockets, so there a redirected file is read to
+  its end and a pipe is polled with `PeekNamedPipe`
+  (`tests/test_stdin_windows.py`).
+- Standard input that cannot be read is refused, never skipped as though
+  nothing had been sent (`StdinUnreadable` in `tcw/stdin.py`).
+
+**Known gaps**
+
+- Messages with non-ASCII characters, such as the `—` in TCW's warnings, print
+  wrongly in a Windows console that does not use UTF-8. No item yet.
+- The suite does not run on Windows in CI, so the Windows reading path is
+  tested only by simulation on macOS and Linux; its tests that use the real
+  `PeekNamedPipe` run only on Windows. No item yet.
 
 ## The checklist
 
