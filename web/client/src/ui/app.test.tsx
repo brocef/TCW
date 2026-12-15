@@ -1404,6 +1404,146 @@ test("a listed term read again after it failed shows loading, not unselected", a
     expect(screen.queryByText("Select an entry.")).toBeNull()
 })
 
+// A fake server whose entry reads wait for the board: an entry read made
+// before the board has answered is held until it has (a read the board's
+// answer makes stale is dropped, so its failure would never be shown).
+// `afterBoard` answers each entry read made after the board answered, or
+// returns undefined to leave it to the fake server (TCW-186).
+function holdEntryReadsUntilBoard(
+    fake: ReturnType<typeof serve>,
+    afterBoard: (path: string) => unknown
+) {
+    let boardAnswered = () => {}
+    const board = new Promise<void>((resolve) => {
+        boardAnswered = resolve
+    })
+    let boardDone = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const path = String(input)
+        const ask = () =>
+            (fake as unknown as typeof globalThis.fetch)(
+                input as RequestInfo,
+                init
+            )
+        if (/^\/api\/work(\?|$)/.test(path)) {
+            try {
+                return await ask()
+            } finally {
+                boardDone = true
+                boardAnswered()
+            }
+        }
+        if (/^\/api\/(taxonomy|capabilities)\/./.test(path)) {
+            if (!boardDone) {
+                await board
+                return ask()
+            }
+            const answer = afterBoard(path)
+            if (answer !== undefined) return answer
+        }
+        return ask()
+    }) as unknown as typeof globalThis.fetch
+}
+
+const BROKEN = (error: string) => ({
+    ok: false,
+    status: 500,
+    statusText: "500",
+    json: async () => ({ error }),
+})
+
+test("a listed term read again after it failed shows its page, not the error", async () => {
+    const thing = term("thing", { name: "Thing", kind: "Vocabulary" })
+    const other = term("other", { name: "Other", kind: "Vocabulary" })
+    const fake = serve({}, [
+        ["/api/taxonomy$", 200, { terms: [thing, other] }],
+        [
+            /^GET \/api\/taxonomy\/thing/,
+            200,
+            { term: thing, coreRevision: "r1" },
+        ],
+        [
+            /^GET \/api\/taxonomy\/other/,
+            200,
+            { term: other, coreRevision: "r1" },
+        ],
+    ])
+    let thingReads = 0
+    let otherReads = 0
+    holdEntryReadsUntilBoard(fake, (path) => {
+        if (path.startsWith("/api/taxonomy/other")) otherReads += 1
+        if (path.startsWith("/api/taxonomy/thing")) {
+            thingReads += 1
+            if (thingReads === 1) return BROKEN("broke")
+        }
+        return undefined
+    })
+    renderApp("/taxonomy/thing")
+    expect(
+        await screen.findByText(/Failed to load: .*broke/)
+    ).toBeInTheDocument()
+    // Another entry's successful read leaves the error Thing's read set.
+    fireEvent.click(screen.getByRole("treeitem", { name: /Other/ }))
+    await waitFor(() => expect(otherReads).toBe(1))
+    await act(async () => {})
+    expect(screen.getByText(/Failed to load: .*broke/)).toBeInTheDocument()
+    // Thing's own successful read clears it, and its page is shown.
+    fireEvent.click(screen.getByRole("treeitem", { name: /Thing/ }))
+    await waitFor(() => expect(thingReads).toBe(2))
+    await waitFor(() => expect(screen.queryByText(/Failed to load/)).toBeNull())
+    expect(
+        await screen.findByRole("button", { name: "Edit" })
+    ).toBeInTheDocument()
+})
+
+test("a listed term's successful read leaves the board's error", async () => {
+    const thing = term("thing", { name: "Thing", kind: "Vocabulary" })
+    const fake = serve({}, [
+        [/^GET \/api\/work(\?|$)/, 500, { error: "board broke" }],
+        ["/api/taxonomy$", 200, { terms: [thing] }],
+        [
+            /^GET \/api\/taxonomy\/thing/,
+            200,
+            { term: thing, coreRevision: "r1" },
+        ],
+    ])
+    holdEntryReadsUntilBoard(fake, () => undefined)
+    renderApp("/taxonomy/thing")
+    expect(
+        await screen.findByText(/Failed to load: board broke/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+        expect(
+            fake.calls.filter((c) => c.path.startsWith("/api/taxonomy/thing"))
+                .length
+        ).toBeGreaterThan(0)
+    )
+    await act(async () => {})
+    expect(screen.getByText(/Failed to load: board broke/)).toBeInTheDocument()
+})
+
+test("a listed term's failed read leaves the board's error", async () => {
+    const thing = term("thing", { name: "Thing", kind: "Vocabulary" })
+    const fake = serve({}, [
+        [/^GET \/api\/work(\?|$)/, 500, { error: "board broke" }],
+        ["/api/taxonomy$", 200, { terms: [thing] }],
+        [/^GET \/api\/taxonomy\/thing/, 500, { error: "term broke" }],
+    ])
+    holdEntryReadsUntilBoard(fake, () => undefined)
+    renderApp("/taxonomy/thing")
+    expect(
+        await screen.findByText(/Failed to load: board broke/)
+    ).toBeInTheDocument()
+    await waitFor(() =>
+        expect(
+            fake.calls.some((c) => c.path.startsWith("/api/taxonomy/thing"))
+        ).toBe(true)
+    )
+    await act(async () => {})
+    expect(screen.getByText(/Failed to load: board broke/)).toBeInTheDocument()
+    expect(screen.queryByText(/term broke/)).toBeNull()
+})
+
 test("a capability's error does not follow back to the board", async () => {
     serve({ scopes: FAMILY })
     renderApp(

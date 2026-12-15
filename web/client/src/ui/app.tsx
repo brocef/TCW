@@ -150,6 +150,16 @@ type TAnswer<T> = {
     against?: unknown
 }
 
+/** The page's error line: its message, and the page key of the entry
+ * whose failed read set it, or null when a list, board or project read
+ * set it (TCW-186). */
+type TLoadError = { message: string; page: string | null } | null
+
+/** An error line set by a list, board or project read. */
+function listError(message: string): TLoadError {
+    return { message, page: null }
+}
+
 /** The key of one page: its axis and its selection. */
 function pageKey(axis: Axis, key: string): string {
     return `${axis}\u0000${key}`
@@ -283,7 +293,8 @@ export function App() {
         taxonomy: TaxonomyItem[]
         capabilities: CapabilityItem[]
     }>({ taxonomy: [], capabilities: [] })
-    const [loadError, setLoadError] = useState("")
+    const [loadProblem, setLoadProblem] = useState<TLoadError>(null)
+    const loadError = loadProblem?.message ?? ""
 
     const showToast = useCallback((message: string) => {
         setToast(message)
@@ -429,9 +440,9 @@ export function App() {
         try {
             const found = await loadProject()
             await loadRecords(found)
-            setLoadError("")
+            setLoadProblem(null)
         } catch (error) {
-            setLoadError(errorText(error))
+            setLoadProblem(listError(errorText(error)))
         }
     }, [loadProject, loadRecords])
 
@@ -441,9 +452,9 @@ export function App() {
         if (!project?.axes.work) return
         try {
             await loadBoard(query)
-            setLoadError("")
+            setLoadProblem(null)
         } catch (error) {
-            setLoadError(errorText(error))
+            setLoadProblem(listError(errorText(error)))
         }
     }, [loadBoard, project, query])
 
@@ -457,11 +468,11 @@ export function App() {
                 return readRecords(found).then((lists) => {
                     if (stale) return
                     applyRecords(lists)
-                    setLoadError("")
+                    setLoadProblem(null)
                 })
             })
             .catch((error: unknown) => {
-                if (!stale) setLoadError(errorText(error))
+                if (!stale) setLoadProblem(listError(errorText(error)))
             })
         return () => {
             stale = true
@@ -474,10 +485,10 @@ export function App() {
             .then((found) => {
                 if (stale) return
                 applyBoard(found)
-                setLoadError("")
+                setLoadProblem(null)
             })
             .catch((error: unknown) => {
-                if (!stale) setLoadError(errorText(error))
+                if (!stale) setLoadProblem(listError(errorText(error)))
             })
         return () => {
             stale = true
@@ -649,8 +660,12 @@ export function App() {
             )
         )
             .then((found) => {
-                if (!stale)
-                    setRecordAnswer({ page, detail: found, message: "" })
+                if (stale) return
+                setRecordAnswer({ page, detail: found, message: "" })
+                // A failure of this page's earlier read set the error line;
+                // this answer replaces it. One set by another read stays
+                // (TCW-186).
+                setLoadProblem((old) => (old?.page === page ? null : old))
             })
             .catch((error: unknown) => {
                 if (stale) return
@@ -661,6 +676,8 @@ export function App() {
                 // shown as loading once something else clears that line.
                 // Tied to the list data it answered for: a new list reads the
                 // entry again, and the page shows that read loading.
+                // That line is cleared by this entry's next successful read,
+                // or by a list read.
                 if (listed) {
                     setRecordAnswer({
                         page,
@@ -668,7 +685,13 @@ export function App() {
                         message: "",
                         against: elsewhere ? undefined : data,
                     })
-                    setLoadError(String(error))
+                    // A list's error stays: only a list read clears or
+                    // replaces it.
+                    setLoadProblem((old) =>
+                        old !== null && old.page === null
+                            ? old
+                            : { message: String(error), page }
+                    )
                 } else
                     setRecordAnswer({
                         page,
