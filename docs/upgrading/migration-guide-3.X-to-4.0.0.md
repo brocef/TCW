@@ -529,11 +529,12 @@ gives, word for word.
      write again (one written before the progress record, or one whose 3.x
      file the run has since deleted), the text the record holds for that
      write. The record keeps that text as a YAML string, which is easy to
-     copy out wrong by hand, so the message gives a one-line `python3`
-     command that writes the file back exactly. Run it from the project
-     folder with a Python that has PyYAML: the one tcw is installed in has
-     it (under pipx, the `python` in tcw-cli's folder under
-     `pipx environment --value PIPX_LOCAL_VENVS`).
+     copy out wrong by hand, so the message gives a one-line command that
+     writes the file back exactly. It names the Python tcw itself runs
+     under, which has PyYAML (a plain `python3` usually does not), and is
+     quoted for a POSIX shell: run it from the project folder (on Windows
+     in WSL or another such shell), or copy the text out of the record by
+     hand.
   3. Run `tcw migrate` again.
   4. Re-apply your change by editing the file the migration made, never by
      copying your kept copy over it: when step 2 put back a file as it was

@@ -214,8 +214,8 @@ WRITTEN = ("{path} changed after the run wrote it, and nothing was written; to "
            "finish without losing that change, first " + KEEP + "; put {path} back "
            "exactly as the run wrote it: that text is in {record}, as the 'text' of "
            "the step whose 'write' is {path} and whose 'phase' is {phase}, and, run "
-           "from the project folder with a Python that has PyYAML (the one tcw is "
-           "installed in has it), `{command}` writes it back; run 'tcw migrate' "
+           "from the project folder in a POSIX shell (on Windows, WSL or another such shell), "
+           "`{command}` writes it back; run 'tcw migrate' "
            "again; " + REAPPLY + "; " + LOSE)
 MOVED = ("{new} changed after the run moved {old} there, and nothing was written; "
          "to finish without losing that change, first " + KEEP.replace("{path}", "{new}")
@@ -230,14 +230,20 @@ LAST_RESORT = ("{path} changed after the run stopped, and nothing was written; "
 
 
 def _write_back(path: str, phase: str, record: str) -> str:
-    """One command that writes `path` back exactly as the recorded write of
-    `phase` left it: the record keeps that text as a YAML string, which is
-    easy to copy out wrong by hand."""
+    """One command, for a POSIX shell, that writes `path` back exactly as the
+    recorded write of `phase` left it: the record keeps that text as a YAML
+    string, which is easy to copy out wrong by hand. It names the Python tcw
+    itself runs under, which has PyYAML (a plain `python3` usually does not,
+    tcw being installed with pipx), and quotes it and the program for the
+    shell, so a path with a space or an apostrophe survives."""
     import json
-    return ("python3 -c 'import yaml; s = next(s for s in yaml.safe_load(open("
-            f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
-            f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
-            f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])'")
+    import shlex
+    import sys
+    program = ("import yaml; s = next(s for s in yaml.safe_load(open("
+               f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
+               f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
+               f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
+    return f"{shlex.quote(sys.executable)} -c {shlex.quote(program)}"
 
 
 def _written(path: str, phase: str, record: str) -> str:
@@ -267,8 +273,12 @@ def advice(step: Step, where: str, root: Path, steps: list[Step]) -> str:
             return MOVED.format(old=step.old, new=step.new, record=record)
         if old is not None and new is not None:
             return LAST_RESORT.format(path=where, record=record)
-        return BEFORE.format(path=where, record=record) + \
-            BOTH_GONE.format(old=step.old, new=step.new)
+        before = BEFORE.format(path=where, record=record)
+        if old is None:
+            # Both places gone: the run had moved the folder, and the person
+            # deleted the new place. Not so when the move has not happened.
+            return before + BOTH_GONE.format(old=step.old, new=step.new)
+        return before
     if isinstance(step, Delete) and where != step.path:
         # The 4.0 file a deletion waits for, which no remaining step writes.
         return LAST_RESORT.format(path=where, record=record)

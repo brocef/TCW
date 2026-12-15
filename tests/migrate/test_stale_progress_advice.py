@@ -9,6 +9,7 @@ edited, deleted or removed by hand before the next run.
 
 from __future__ import annotations
 
+import shlex
 import shutil
 from pathlib import Path
 
@@ -312,14 +313,15 @@ FORMAT = "that copy is in the old format"
 
 def written_back(line: str, root: Path) -> None:
     """Run the one command the advice quotes, between backticks, from the
-    project folder, as the person would; `python3` is this test's Python."""
-    import shlex
+    project folder, through a POSIX shell, exactly as the person would: the
+    interpreter it names is the one tcw runs under (this test's), with no
+    substitution."""
     import subprocess
     import sys
     start = line.index("`") + 1
-    argv = shlex.split(line[start:line.index("`", start)])
-    assert argv[0] == "python3", argv
-    subprocess.run([sys.executable, *argv[1:]], cwd=root, check=True)
+    command = line[start:line.index("`", start)]
+    assert command.startswith(shlex.quote(sys.executable) + " -c "), command
+    subprocess.run(["/bin/sh", "-c", command], cwd=root, check=True)
 
 
 def test_a_converted_file_edited_after_its_input_was_deleted_is_written(tmp_path,
@@ -394,3 +396,34 @@ def test_none_says_digests_of_the_files_the_run_read(tmp_path, monkeypatch, run)
     append(root, "docs/capabilities/x/meta.yaml")
     line = b17(run(root))
     assert "holds only digests of the files the run read, not their contents" in line
+
+
+def test_a_move_not_yet_made_does_not_say_the_new_place_is_gone(tmp_path,
+                                                                 monkeypatch, run):
+    """TCW-159 review round 2: the run stopped before moving ov to auth, and
+    the person edited ov. auth is missing only because the run never made
+    it, so the advice must not say it is gone or tell the person to delete
+    it again."""
+    root = stopped(tmp_path, monkeypatch, 2)
+    assert not (root / "docs/capabilities/auth").exists()
+    append(root, "docs/capabilities/ov/description.md")
+    line = b17(run(root))
+    assert "as it was before 'tcw migrate' first ran" in line
+    assert "is gone too" not in line
+    assert "delete docs/capabilities/auth" not in line
+
+
+def test_the_write_back_command_survives_an_apostrophe_and_a_space(tmp_path):
+    """The command is quoted for the shell, so a file whose path holds an
+    apostrophe and a space is still written back exactly, by the interpreter
+    tcw runs under."""
+    import subprocess
+    path = "docs/bob's notes/a b.md"
+    record = progress.PROGRESS
+    (tmp_path / record).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / record).write_text(yaml.safe_dump({"steps": [
+        {"write": path, "phase": "C", "text": "one\ntwo\n"}]}))
+    (tmp_path / "docs/bob's notes").mkdir(parents=True)
+    command = execute._write_back(path, "C", record)
+    subprocess.run(["/bin/sh", "-c", command], cwd=tmp_path, check=True)
+    assert (tmp_path / path).read_bytes() == b"one\ntwo\n"
