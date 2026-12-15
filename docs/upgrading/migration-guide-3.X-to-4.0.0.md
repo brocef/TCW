@@ -532,17 +532,16 @@ gives, word for word.
      copy out wrong by hand, so the message gives a one-line command that
      writes the file back exactly. It names the Python tcw itself runs
      under, which has PyYAML (a plain `python3` usually does not), and is
-     quoted for a POSIX shell: run it from the project folder (on Windows
-     in WSL or another such shell), or copy the text out of the record by
-     hand.
+     quoted for a POSIX shell: run it from the project folder. On Windows,
+     copy the text out of the record by hand instead.
   3. Run `tcw migrate` again.
   4. Re-apply your change by editing the file the migration made, never by
      copying your kept copy over it: when step 2 put back a file as it was
      before the first run, that copy is in the 3.x format, and in every case
      the migration may have changed the file since. If your change was
      deleting a file, delete the file the migration made from it; when the
-     message says a moved folder is gone too, delete it again once the run
-     finishes.
+     message says the folder a move goes to does not exist either and your
+     change was deleting it, delete it once the run finishes.
 
   Restoring the whole project or deleting the progress record would lose every
   change made since the run stopped, so the advice does that only as a last

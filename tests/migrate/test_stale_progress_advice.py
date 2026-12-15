@@ -386,9 +386,9 @@ def test_a_move_with_both_places_gone_names_the_new_place_too(tmp_path, monkeypa
     root = stopped(tmp_path, monkeypatch, 4)
     shutil.rmtree(root / "docs/capabilities/auth")
     line = b17(run(root))
-    assert "docs/capabilities/auth, where the run had moved docs/capabilities/ov, " \
-           "is gone too" in line
-    assert "delete docs/capabilities/auth again" in line
+    assert "docs/capabilities/auth, where the run moves docs/capabilities/ov, " \
+           "does not exist either" in line
+    assert "if your change was deleting it, delete docs/capabilities/auth" in line
 
 
 def test_none_says_digests_of_the_files_the_run_read(tmp_path, monkeypatch, run):
@@ -409,7 +409,7 @@ def test_a_move_not_yet_made_does_not_say_the_new_place_is_gone(tmp_path,
     append(root, "docs/capabilities/ov/description.md")
     line = b17(run(root))
     assert "as it was before 'tcw migrate' first ran" in line
-    assert "is gone too" not in line
+    assert "does not exist either" not in line
     assert "delete docs/capabilities/auth" not in line
 
 
@@ -427,3 +427,25 @@ def test_the_write_back_command_survives_an_apostrophe_and_a_space(tmp_path):
     command = execute._write_back(path, "C", record)
     subprocess.run(["/bin/sh", "-c", command], cwd=tmp_path, check=True)
     assert (tmp_path / path).read_bytes() == b"one\ntwo\n"
+
+
+def test_an_old_place_deleted_before_the_move_is_described_truly(tmp_path,
+                                                                 monkeypatch, run):
+    """TCW-159 review round 3: stopped before moving ov to auth, the person
+    deleted ov. The record cannot tell this from "moved, then auth deleted",
+    so the advice must not claim the run moved anything."""
+    root = stopped(tmp_path, monkeypatch, 2)
+    shutil.rmtree(root / "docs/capabilities/ov")
+    line = b17(run(root))
+    assert "where the run moves docs/capabilities/ov, does not exist either" in line
+    assert "had moved" not in line and "again" not in line.split("does not exist")[1]
+
+
+def test_the_windows_note_says_to_copy_the_text_by_hand(tmp_path, monkeypatch, run):
+    """TCW-159 review round 3: the command names a native interpreter path,
+    which a WSL shell cannot run, so Windows is told to copy the text out."""
+    root = stopped(tmp_path, monkeypatch, 6)
+    append(root, "docs/capabilities/x/tcw-capability.yaml")
+    line = b17(run(root))
+    assert "on Windows, copy the text out of" in line
+    assert "WSL" not in line

@@ -200,8 +200,8 @@ BEFORE = ("{path} changed after the run stopped, and nothing was written; to fin
           + REAPPLY_OLD_FORMAT + "; " + LOSE)
 #: Added to `BEFORE` for a move whose old and new places are both gone: the
 #: person deleted the new place too, and the re-run moves it there again.
-BOTH_GONE = ("; {new}, where the run had moved {old}, is gone too: once the run "
-             "finishes, if deleting it was your change, delete {new} again")
+BOTH_GONE = ("; {new}, where the run moves {old}, does not exist either: once the "
+             "run finishes, if your change was deleting it, delete {new}")
 NEW = ("{path} changed after the run stopped, and nothing was written; {path} did "
        "not exist before the run, so to finish without losing that change, first "
        + KEEP + ", then remove {path} from the project; run 'tcw migrate' again, "
@@ -214,8 +214,8 @@ WRITTEN = ("{path} changed after the run wrote it, and nothing was written; to "
            "finish without losing that change, first " + KEEP + "; put {path} back "
            "exactly as the run wrote it: that text is in {record}, as the 'text' of "
            "the step whose 'write' is {path} and whose 'phase' is {phase}, and, run "
-           "from the project folder in a POSIX shell (on Windows, WSL or another such shell), "
-           "`{command}` writes it back; run 'tcw migrate' "
+           "from the project folder in a POSIX shell, `{command}` writes it back (on "
+           "Windows, copy the text out of {record} by hand instead); run 'tcw migrate' "
            "again; " + REAPPLY + "; " + LOSE)
 MOVED = ("{new} changed after the run moved {old} there, and nothing was written; "
          "to finish without losing that change, first " + KEEP.replace("{path}", "{new}")
@@ -275,8 +275,11 @@ def advice(step: Step, where: str, root: Path, steps: list[Step]) -> str:
             return LAST_RESORT.format(path=where, record=record)
         before = BEFORE.format(path=where, record=record)
         if old is None:
-            # Both places gone: the run had moved the folder, and the person
-            # deleted the new place. Not so when the move has not happened.
+            # Both places gone. Whether the run had moved the folder (and the
+            # person deleted the new place) or the person deleted the old one
+            # before the move, the record cannot say, so the sentence is
+            # worded to be true either way. With the old place still there,
+            # the move has not happened and the new place is expected absent.
             return before + BOTH_GONE.format(old=step.old, new=step.new)
         return before
     if isinstance(step, Delete) and where != step.path:
