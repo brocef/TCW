@@ -13,6 +13,14 @@ Overriding an inherited capability is allowed too, since the override is my
 project's own capability at the same path
 ([Override an inherited capability](tcw://tcw.capabilities/capabilities/override-inherited)).
 
+The same holds when two projects' stores are one folder, or one lies inside
+the other, so that a record written in one would be the other's too: every
+command and web route that would write to or delete from such a store is
+refused before it changes anything (exit 3, and on the web `409`). The refusal
+names both projects, both stores and the folder, and says which project's
+`.tcw/tcw-config.yaml` holds the store location that makes them meet, since
+that is usually the setting to change. Commands that only read are unchanged.
+
 A new object is always made in the active project's own store. To make one in
 another project I run the command there, usually with
 [`tcw -C`](tcw://tcw.capabilities/cli/run-a-command-as-if-started-in-another-folder).

@@ -494,6 +494,22 @@ refused too), and `tcw validate` reports one that does as an error:
 error: .tcw/tcw-config.yaml: the work store of project 'app' (/home/me/src/workspace/docs/work/app) lies inside the work store of project 'workspace' (/home/me/src/workspace/docs/work); stores never nest or share a folder
 ```
 
+Every command, and every save in `tcw serve`, that would write to or delete
+from such a store is refused before it changes anything (exit code 3; `409` on
+the web), in either project, so a record is never written into another
+project's folder by mistake. Commands that only read still run. The refusal
+puts the active project's store first and says where the setting to change is:
+
+```text
+tcw work new: the work store of project 'app' (/home/me/src/workspace/docs/work/app) lies inside the work store of project 'workspace' (/home/me/src/workspace/docs/work); stores never nest or share a folder, so nothing was changed: the overlap comes from 'work.path: tcw://workspace.work.path/app' in the configuration of project 'app' (/home/me/src/app/.tcw/tcw-config.yaml); give that store its own folder there ('tcw validate' lists every shared folder)
+```
+
+When neither project's setting alone is the cause, such as two projects that
+both point at a third folder, the refusal names both configurations; when both
+stores are one project's, it names that project's two keys. `tcw migrate`'s
+own writes are not checked, since it runs before the 4.0 configuration exists;
+run `tcw validate` after it to see any shared folder.
+
 Store locations may not loop either, such as `app`'s `work.path` naming a
 folder in `core`'s work store while `core`'s names one in `app`'s; every
 command that opens the store refuses it (exit code 1), naming the loop:

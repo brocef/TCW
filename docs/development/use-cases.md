@@ -338,7 +338,11 @@ and code in repository B, committed separately.
   belongs to the project's own hooks and people.
 - **No command writes into two projects' stores.** An epic's parts are made one
   at a time, each from its own project (UC-3), so nothing checks a store for
-  changes not yet committed before writing into it.
+  changes not yet committed before writing into it. A store configured as the
+  same folder as another family project's store, or inside or around one, is
+  refused on every write before anything is written, by the rule `tcw validate`
+  applies (TCW-154, `refuse_shared_store` in `tcw/ownership.py`, with a second
+  check in the stores' write methods).
 - **Hooks that commit must commit in the store's repository**, not the
   code's. `TCW_ITEM_PATH` names the item's folder in the store, wherever that
   is. This repository's example, `commit-item-after-move.sh`, is written for

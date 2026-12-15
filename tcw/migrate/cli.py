@@ -30,7 +30,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                    help="say what would change, and change nothing")
     p.add_argument("--no-jira", action="store_true",
                    help="convert the files only; never contact Jira")
-    p.set_defaults(skips_checks=True, func=_cmd_migrate)
+    p.set_defaults(skips_checks=True, stores_written=(), func=_cmd_migrate)
 
 
 def _cmd_migrate(args: argparse.Namespace) -> int:

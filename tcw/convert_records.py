@@ -356,6 +356,11 @@ def run(args: argparse.Namespace) -> int:
             say("write", conversion.config_path)
         print(f"would convert {_records(count)} to {conversion.target}", file=sys.stderr)
         return codes.OK
+    # Its writes go around the store's own methods, so the store layer's
+    # shared-folder check is made here (TCW-154 Design 5).
+    from tcw.ownership import require_clear
+    require_clear(root, "taxonomy")
+    require_clear(root, "capabilities")
     apply(conversion, say)
     print(f"converted {_records(count)} to {conversion.target}", file=sys.stderr)
     return codes.OK
@@ -391,4 +396,4 @@ def add_subparser(verbs) -> None:
     p.add_argument("--dry-run", action="store_true",
                    help="print what it would write and remove, prefixed 'would'; "
                         "change nothing")
-    p.set_defaults(func=run)
+    p.set_defaults(stores_written=("taxonomy", "capabilities"), func=run)

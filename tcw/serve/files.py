@@ -395,8 +395,9 @@ def written_item(request: Request):
 ITEM = r"/api/work/([^/]+)"
 ROUTES = [
     route("GET", ITEM + r"/files/(.+)", get_file),
-    route("PUT", ITEM + r"/files/(.+)", put_file, writes=written_item),
-    route("POST", ITEM + r"/files", new_file, writes=written_item),
+    route("PUT", ITEM + r"/files/(.+)", put_file, writes=written_item, stores=("work",)),
+    route("POST", ITEM + r"/files", new_file, writes=written_item, stores=("work",)),
     route("GET", ITEM + r"/declaration", get_declaration),
-    route("PUT", ITEM + r"/declaration", put_declaration, writes=written_item),
+    route("PUT", ITEM + r"/declaration", put_declaration, writes=written_item,
+          stores=("work",)),
 ]

@@ -185,6 +185,9 @@ def adopt(backend: JiraBackend, key: str, *, config: WorkConfig, layout: Layout,
             raise Refused(f"cannot adopt {key}: {chosen.message}")
     if resuming:
         report(f"resuming the adoption of {key} as {slug}")
+    # Refused before the first change to the ticket when the item folders
+    # share a folder with another store of the family (TCW-154 Design 5).
+    backend._clear()
     # 3. Set TCW Project and TCW Item in one edit.
     if not resuming or tcw_project != backend.project:
         with _jira():

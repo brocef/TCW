@@ -160,3 +160,17 @@ def test_the_project_answer_lists_no_connected_projects(family, serve_project):
     answer = serve_project(app).get("/api/project")
     assert answer.status == 200
     assert "projects" not in answer.json
+
+
+def test_every_write_route_names_the_stores_it_writes():
+    """TCW-154 AC 12: the router checks these stores for a shared folder
+    before the handler runs, so a write route naming none is never checked."""
+    for found in _routes():
+        if found.writes is None:
+            assert found.stores == (), found.pattern.pattern
+            continue
+        prefix = found.pattern.pattern
+        expected = (("taxonomy",) if prefix.startswith("/api/taxonomy") else
+                    ("capabilities",) if prefix.startswith("/api/capabilities") else
+                    ("work",))
+        assert found.stores == expected, (found.method, prefix)

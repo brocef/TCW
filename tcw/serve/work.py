@@ -785,11 +785,12 @@ ONE = r"/([^/]+)"
 ROUTES = [
     route("GET", r"/api/project", project),
     route("GET", r"/api/work", board),
-    route("POST", r"/api/work", create, writes=creates),
+    route("POST", r"/api/work", create, writes=creates, stores=("work",)),
     route("GET", r"/api/work" + ONE, detail),
-    route("PATCH", r"/api/work" + ONE, edit, writes=written_item),
-    route("POST", r"/api/work" + ONE + r"/comments", add_comment, writes=written_item),
+    route("PATCH", r"/api/work" + ONE, edit, writes=written_item, stores=("work",)),
+    route("POST", r"/api/work" + ONE + r"/comments", add_comment, writes=written_item,
+          stores=("work",)),
     route("GET", r"/api/tickets", tickets),
-    route("POST", r"/api/tickets" + ONE + r"/adopt", adopt, writes=creates),
+    route("POST", r"/api/tickets" + ONE + r"/adopt", adopt, writes=creates, stores=("work",)),
     route("GET", r"/api/options" + ONE, options),
 ]

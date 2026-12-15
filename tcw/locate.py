@@ -190,7 +190,10 @@ def find_tree_writable(store, text: str, *, removing: bool) -> FullId:
     command input `text` (TCW-112 choice 9): `removal_target` for `rm`
     (`removing`), else `override_target`, which every tree store has.
     Either refuses what the project may not change, so what comes back is
-    always the active project's own full identifier."""
+    always the active project's own full identifier. A store that shares a
+    folder with another store of the family is refused first (TCW-154)."""
+    from tcw.ownership import require_clear
+    require_clear(store.project_root, store.COMPONENT)
     if removing:
         return store.removal_target(text)
     return store.override_target(text)

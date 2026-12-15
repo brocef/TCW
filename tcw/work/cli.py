@@ -934,7 +934,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                    help="with --parent: make the folder at the top of the work "
                         "folder, not inside the parent's; the parent is recorded "
                         "all the same")
-    p.set_defaults(func=_new)
+    p.set_defaults(stores_written=("work",), func=_new)
 
     p = command(cmds, "list", help="list items",
                 prints="one full identifier per line, or --json", writes="nothing",
@@ -955,7 +955,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "items": [...]}, and "projects" when '
                         'the scope is not own')
-    p.set_defaults(func=_list)
+    p.set_defaults(stores_written=(), func=_list)
 
     p = command(cmds, "show", help="an item's record, what it asks for, and its "
                                    "comments",
@@ -969,7 +969,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--json", action="store_true",
                    help="print one JSON object: the item, what it asks for, and "
                         "its comments, and \"projects\" when the scope is not own")
-    p.set_defaults(func=_show)
+    p.set_defaults(stores_written=(), func=_show)
 
     p = command(cmds, "path", help="a path in the work store",
                 prints="the path", writes="nothing",
@@ -984,7 +984,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                        help="the stage's next round file")
     which.add_argument("--handoff", action="store_true",
                        help="the stage's handoff file")
-    p.set_defaults(func=_path)
+    p.set_defaults(stores_written=(), func=_path)
 
     p = command(cmds, "edit", help="change an item's properties", prints="nothing",
                 writes="the item", examples=[
@@ -992,7 +992,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                     "edit 2026-10-01-refund-a-payment --assignee ''"])
     p.add_argument("slug", help=SLUG_HELP)
     _properties(p, editing=True)
-    p.set_defaults(func=_edit)
+    p.set_defaults(stores_written=("work",), func=_edit)
 
     p = command(cmds, "advance", help="move an item to its next stage",
                 prints="the stage the item is at after the move; with --dry-run, "
@@ -1010,7 +1010,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--reason", help="why, recorded in the trace comment")
     p.add_argument("--dry-run", dest="dry_run", action="store_true",
                    help="say where it would go; move nothing")
-    p.set_defaults(func=_advance)
+    p.set_defaults(stores_written=("work",), func=_advance)
 
     p = command(cmds, "discard", help="abandon an item, with a reason",
                 prints="the stage the item is at after the move",
@@ -1018,13 +1018,13 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                 examples=["discard 2026-10-01-refund-a-payment --reason 'duplicate'"])
     p.add_argument("slug", help=SLUG_HELP)
     p.add_argument("--reason", required=True, help="why, recorded in the trace comment")
-    p.set_defaults(func=_discard)
+    p.set_defaults(stores_written=("work",), func=_discard)
 
     p = command(cmds, "comment", help="add a comment; text from stdin",
                 prints="nothing", writes="the comment",
                 examples=["comment 2026-10-01-refund-a-payment < note.md"])
     p.add_argument("slug", help=SLUG_HELP)
-    p.set_defaults(func=_comment)
+    p.set_defaults(stores_written=("work",), func=_comment)
 
     p = command(cmds, "rename", help="rename an item's folder, and every item nested "
                                      "in it",
@@ -1038,7 +1038,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                                     "and hyphenated")
     p.add_argument("--json", action="store_true",
                    help="print the changed identifiers as JSON")
-    p.set_defaults(func=_rename)
+    p.set_defaults(stores_written=("taxonomy", "capabilities", "work"), func=_rename)
 
     p = command(cmds, "move", help="move an item's folder into another folder, or to "
                                    "the top; the items nested in it move with it",
@@ -1057,7 +1057,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                        help="put the item's folder at the top of the work folder")
     p.add_argument("--json", action="store_true",
                    help="print the changed identifiers as JSON")
-    p.set_defaults(func=_move_item)
+    p.set_defaults(stores_written=("taxonomy", "capabilities", "work"), func=_move_item)
 
     p = group(cmds, "stage", help="read a stage's instructions")
     verbs = p.add_subparsers(dest="stage_verb", required=True)
@@ -1070,7 +1070,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                    help=f"optional; {SLUG_HELP}, so the text is composed for it")
     p.add_argument("--no-exec", dest="no_exec", action="store_true",
                    help="report what would resolve; prints nothing on stdout")
-    p.set_defaults(func=_stage_prompt)
+    p.set_defaults(stores_written=(), func=_stage_prompt)
 
     p = command(cmds, "procedure", help="print one of TCW's procedures, composed "
                                         "with this project's text",
@@ -1081,7 +1081,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                    help=f"optional; {SLUG_HELP}, so the text is composed for it")
     p.add_argument("--no-exec", dest="no_exec", action="store_true",
                    help="report what would resolve; prints nothing on stdout")
-    p.set_defaults(func=_procedure)
+    p.set_defaults(stores_written=(), func=_procedure)
 
     p = command(cmds, "lifecycle", help="the stage table and its bindings",
                 prints="every stage with its kind, whether it is enabled, and its "
@@ -1090,27 +1090,27 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--stage", help=f"one stage only ({stages})")
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "hooks": {...}, "stages": [...]}')
-    p.set_defaults(func=_lifecycle)
+    p.set_defaults(stores_written=(), func=_lifecycle)
 
     p = command(cmds, "docs", help="this project's documentation entries",
                 prints="the entries, or --json", writes="nothing",
                 examples=["docs", "docs --json"])
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "source": ..., "entries": [...]}')
-    p.set_defaults(func=_docs)
+    p.set_defaults(stores_written=(), func=_docs)
 
     p = group(cmds, "tags", help="this project's tag registry")
     verbs = p.add_subparsers(dest="tags_verb", required=True)
     command(verbs, "list", help="print the registered tags",
             prints="one tag per line", writes="nothing",
-            examples=["tags list"]).set_defaults(func=_tags_list)
+            examples=["tags list"]).set_defaults(stores_written=(), func=_tags_list)
     for verb, func, what in (("add", _tags_add, "register"),
                              ("rm", _tags_rm, "unregister")):
         p = command(verbs, verb, help=f"{what} one or more tags", prints="nothing",
                     writes=".tcw/tcw-config.yaml, named on stderr",
                     examples=[f"tags {verb} billing", f"tags {verb} billing auth"])
         p.add_argument("tag", nargs="+", type=_tag, help="a tag; one per argument")
-        p.set_defaults(func=func)
+        p.set_defaults(stores_written=(), func=func)
 
     p = group(cmds, "tickets", help="Jira tickets that are not items yet (Jira mode "
                                     "only)")
@@ -1120,9 +1120,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                 examples=["tickets list", "tickets list --json"])
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "tickets": [...]}')
-    p.set_defaults(func=_tickets_list)
+    p.set_defaults(stores_written=(), func=_tickets_list)
     p = command(verbs, "adopt", help="make a ticket an item",
                 prints="the new item's full identifier", writes="the item's folder, and "
                        "the ticket's TCW fields", examples=["tickets adopt TCW-42"])
     p.add_argument("key", help="the ticket's Jira key")
-    p.set_defaults(func=_tickets_adopt)
+    p.set_defaults(stores_written=("work",), func=_tickets_adopt)

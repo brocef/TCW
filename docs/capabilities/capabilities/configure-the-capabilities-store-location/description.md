@@ -16,7 +16,9 @@ refused as a loop. An absolute path, or one starting with `~`, is refused in
 that shared file; the refusal says that a folder that sits elsewhere on this
 machine is placed by an entry in `.tcw/tcw-manifest.local.yaml`. `tcw validate`
 fails when the tree is the same folder as another store, of this project or of
-any project it can locate, or when one lies inside the other.
+any project it can locate, or when one lies inside the other, and every command
+or web save that would write to such a tree is refused before it changes
+anything (exit 3; on the web `409`), naming whose `.tcw/tcw-config.yaml` to fix.
 
 Inheritance is unaffected: it comes from my project's parent links
 (`parents:`), not from wherever the tree happens to sit, so inheriting a

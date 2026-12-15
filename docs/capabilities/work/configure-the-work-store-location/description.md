@@ -26,7 +26,9 @@ directory beside a configured store is ignored rather than treated as the store.
 A work store is present when its folder is. Nothing inside it is required, so
 an empty store is a real one. `tcw validate` fails when the work store is the
 same folder as another store, of this project or of any project it can
-locate, or when one lies inside the other.
+locate, or when one lies inside the other, and every command or web save that
+would write to such a store is refused before it changes anything (exit 3; on
+the web `409`), naming whose `.tcw/tcw-config.yaml` to fix.
 
 The same key exists for the other two components —
 [taxonomy](tcw://tcw.capabilities/taxonomy/configure-the-taxonomy-store-location) and
