@@ -71,6 +71,21 @@ def test_a_configuration_problem_does_not_refuse_it(tcw, tmp_path):
     assert done.out == ""
 
 
+def test_migrate_targets_a_folder_whose_root_file_has_no_id(tcw, tmp_path):
+    """TCW-171 Design 4: `tcw migrate` keeps the old test, any root file, so
+    run where another tool's file is, inside a 4.0 project, it reports that
+    file's missing `id` (B15) and never acts on the enclosing project."""
+    app = tmp_path / "app"
+    write_config(app, "id: app\n")
+    tools = _three_x(app / "tools", "theme: dark\n")
+    before = {p: p.read_bytes() for p in sorted((app / ".tcw").rglob("*")) if p.is_file()}
+    done = tcw(["migrate", "--dry-run"], tools)
+    assert done.code != 0, done
+    assert "B15" in done.out + done.err and "has no id" in done.out + done.err, done
+    after = {p: p.read_bytes() for p in sorted((app / ".tcw").rglob("*")) if p.is_file()}
+    assert after == before
+
+
 # ── Step 10: the planned files checked, the check after the run, the summary ──
 
 import yaml  # noqa: E402

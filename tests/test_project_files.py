@@ -164,3 +164,61 @@ def test_a_key_that_is_not_text_is_a_problem(text):
 
 def test_values_are_not_checked():
     assert _keys("work:\n  tags: [My_Tag]\n  backend: Jira_X\n") == []
+
+
+# -- TCW-171: what makes a root tcw-config.yaml a 3.x configuration -------------------
+
+
+@pytest.mark.parametrize("text", [b"id: x\n", b"id: X Y\n", b"id: old\nwork: {}\n"])
+def test_a_root_file_naming_an_id_is_a_3x_configuration(tmp_path, text):
+    (tmp_path / "tcw-config.yaml").write_bytes(text)
+    assert pf.legacy_config(tmp_path)
+    assert pf.read_legacy_config(tmp_path) == ("legacy", "")
+
+
+@pytest.mark.parametrize("text", [b"theme: dark\n", b"id: 3\n", b'id: ""\n', b"id: '  '\n",
+                                  b"- a\n", b"just words\n", b""])
+def test_a_root_file_that_parses_without_a_string_id_is_not_one(tmp_path, text):
+    (tmp_path / "tcw-config.yaml").write_bytes(text)
+    assert not pf.legacy_config(tmp_path)
+    assert pf.read_legacy_config(tmp_path)[0] == "other"
+
+
+@pytest.mark.parametrize("text", [b"id: [x\n", b"\xff\xfeid: x\n", b"id: a\nid: b\n"])
+def test_a_root_file_that_cannot_be_read_is_not_one(tmp_path, text):
+    (tmp_path / "tcw-config.yaml").write_bytes(text)
+    assert not pf.legacy_config(tmp_path)
+    kind, detail = pf.read_legacy_config(tmp_path)
+    assert kind == "unreadable" and detail
+
+
+def test_no_root_file_or_a_tcw_folder_is_not_one(tmp_path):
+    assert pf.read_legacy_config(tmp_path) == ("absent", "")
+    tcw_folder = tmp_path / ".tcw"
+    tcw_folder.mkdir()
+    (tcw_folder / "tcw-config.yaml").write_text("id: x\n")
+    assert not pf.legacy_config(tcw_folder)
+    assert pf.read_legacy_config(tcw_folder) == ("absent", "")
+
+
+@pytest.mark.parametrize("raw,expected", [({"id": "x"}, True), ({"id": " "}, False),
+                                          ({"id": 3}, False), ({}, False), (["id"], False),
+                                          (None, False)])
+def test_is_legacy_mapping(raw, expected):
+    assert pf.is_legacy_mapping(raw) is expected
+
+
+def test_find_marker_walks_past_another_tools_file_and_stops_at_a_damaged_one(tmp_path):
+    app = tmp_path / "app"
+    (app / ".tcw").mkdir(parents=True)
+    (app / ".tcw" / "tcw-config.yaml").write_text("id: app\n")
+    tools = app / "tools"
+    tools.mkdir()
+    (tools / "tcw-config.yaml").write_text("theme: dark\n")
+    assert pf.find_marker(tools) == (app.resolve(), pf.V4)
+    # tcw migrate's own search keeps the old test: any root file.
+    assert pf.find_marker(tools, any_root_file=True) == (tools.resolve(), pf.V3)
+    (tools / "tcw-config.yaml").write_text("id: [x\n")
+    assert pf.find_marker(tools) == (tools.resolve(), pf.UNREADABLE)
+    (tools / "tcw-config.yaml").write_text("id: tools\n")
+    assert pf.find_marker(tools) == (tools.resolve(), pf.V3)

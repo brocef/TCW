@@ -11,7 +11,10 @@ entry is prefixed with, in the taxonomy lists as in the capability lists),
 and, when its work is kept in Jira, the
 `TCW Item` of each of its tickets is converted last, after every file. It
 needs no argument, and runs in a 3.x project, which every other command
-refuses.
+refuses. A 3.x project is a folder whose root `tcw-config.yaml` names a
+project `id`; a folder whose root file of that name holds something else is
+not a TCW project at all, though `tcw migrate` run in it still reads it and
+says the `id` is missing.
 
 `tcw migrate --dry-run` lists every file and ticket it would change, every
 report of what needs attention or reads differently in TCW 4, and every

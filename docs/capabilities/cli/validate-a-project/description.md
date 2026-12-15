@@ -27,7 +27,7 @@ There are three severities, and only one fails the run:
   `.tcw/tcw-manifest.local.yaml` that version control is tracking, which should
   stay personal; a committed manifest entry overridden on this machine by the
   personal manifest or a `TCW_PROJECT_<ID>`, whose problem would otherwise be
-  an error; a TCW 3.x `tcw-config.yaml` left at
+  an error; a TCW 3.x `tcw-config.yaml` (one naming a project `id`) left at
   the root of a TCW 4 project, which is not read; a load order that no order
   can keep (see [Read a project's ancestors in one load
   order](tcw://tcw.capabilities/cli/read-ancestors-in-one-load-order)); a problem in a tag

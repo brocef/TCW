@@ -12,6 +12,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tests.projectfiles import write_config, write_local_config, write_manifest
@@ -382,6 +383,33 @@ def test_a_3x_copy_where_a_worktrees_path_lands_is_reported_not_the_mains(tmp_pa
     proj(k_e, "e")
     found = tcw(k_p, "project", "path", "e")
     assert (found.code, found.out.strip()) == (0, str(k_e)), found
+
+
+@pytest.mark.parametrize("text", ["theme: dark\n", "- a\n"])
+def test_another_tools_root_file_where_a_worktrees_path_lands_is_passed_over(tmp_path, text):
+    """TCW-171, reproduction 3: as above, but where the path from the
+    worktree lands, `k/e`, is a checkout of some other repository whose root
+    `tcw-config.yaml` belongs to another tool. Nothing there is a TCW
+    project, so the path is read beside the main checkout."""
+    main_p = proj(tmp_path / "m" / "p", "p")
+    main_e = proj(tmp_path / "m" / "e", "e")
+    write_manifest(main_p, {"e": "../e"})
+    for repo in (main_p, main_e):
+        git(repo, "init", "-q", "-b", "main")
+        _commit_all(repo)
+    k_p = _linked(main_p, tmp_path / "k" / "p")
+    k_e = tmp_path / "k" / "e"
+    k_e.mkdir()
+    (k_e / "tcw-config.yaml").write_text(text)
+    git(k_e, "init", "-q", "-b", "main")
+    _commit_all(k_e)
+    found = tcw(k_p, "project", "path", "e")
+    assert (found.code, found.out.strip()) == (0, str(main_e)), found
+    # With a 3.x file there, the copy is still the one reported.
+    (k_e / "tcw-config.yaml").write_text("id: e\n")
+    found = tcw(k_p, "project", "path", "e")
+    assert found.code != 0, found
+    assert str(k_e) in found.err and "tcw migrate" in found.err, found.err
 
 
 def test_a_3x_copy_in_the_worktree_stands_for_the_mains_path(tmp_path):
