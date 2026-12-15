@@ -29,7 +29,7 @@ from tcw.errors import BackendError, NotFound, Refused, TcwError, UsageError
 from tcw.ids import (ID_PART, FolderAddress, FullId, IdError, has_scheme, length_problem,
                      looks_full, parse_address)
 from tcw.object_folders import (exact_child, exact_path, fixed_folders, is_object, is_reserved,
-                                objects_below, remove_emptied, walk, RESOURCES)
+                                objects_below, remove_emptied, spelled_part, walk, RESOURCES)
 from tcw.output import print_json, shown
 from tcw.rewrite import (RewriteStopped, field_problems, mentions, rewrite_references,
                          unreadable_records)
@@ -225,30 +225,7 @@ def _moved_to(target: Target, namespace: str, into: str | None, top: bool) -> st
             raise UsageError(f"{part!r} in {into} is a reserved name")
         # The listing decides, not the disk's own lookup, so a disk that
         # ignores letter case and one that respects it give the same answer.
-        found = exact_child(folder, part)
-        if isinstance(found, str):
-            # TCW-110 Design 1.1: an id-path is spelled exactly. A part that
-            # matches an entry only when case is ignored would print one
-            # identifier and land in the other folder on a disk that ignores
-            # case, or make a second folder beside it on one that does not.
-            there = folder / found
-            if there.is_dir():
-                raise Refused(f"{part!r} in {into} is spelled {found} here "
-                              f"({shown(there)}); letter case counts in an "
-                              f"id-path, so give it as {found}")
-            # A file: giving its spelling would fail too, so say what is there.
-            raise Refused(f"{part!r} in {into} differs only in letter case from "
-                          f"the file {found} here ({shown(there)}); a folder "
-                          f"cannot be made beside an entry whose name differs "
-                          f"from it only in letter case")
-        if found is True and not (folder / part).is_dir():
-            # A file of exactly that name: no folder can be made there, and
-            # finding out at the folder move would come after references were
-            # rewritten (found by TCW-180's adversarial review).
-            raise Refused(f"{part!r} in {into} is a file here "
-                          f"({shown(folder / part)}); a folder cannot be made "
-                          f"where a file is")
-        exists = found is True
+        exists = spelled_part(folder, part, into)
         if not exists and key is not None and key.fullmatch(part):
             # TCW-110 Design 3.1: no folder's whole name is a tracker key. One
             # already there (made by hand or by 3.x) is left usable.

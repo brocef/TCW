@@ -32,8 +32,10 @@ from typing import Callable, Iterable
 
 import yaml
 
+from tcw.errors import Refused
 from tcw.findings import Finding
 from tcw.ids import FullId
+from tcw.output import shown
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
 
 #: Each namespace's state file (Design 1.1).
@@ -151,6 +153,42 @@ def exact_path(root: Path, id_path: str) -> "bool | str":
         folder = folder / name
     on_disk = "/".join(spelled)
     return True if on_disk == id_path else on_disk
+
+
+def spelled_part(folder: Path, part: str, given: str) -> bool:
+    """Whether `folder` holds a folder spelled exactly `part`, for one part of
+    an id-path a command is about to make folders along (`given`, named in
+    the messages). Refuses (exit 3) when an entry's name differs from `part`
+    only in letter case, whether that entry is a folder or a file, and when
+    an entry of exactly that name is a file. The listing decides, not the
+    disk's own lookup, so a disk that ignores letter case and one that
+    respects it give the same answer (TCW-110 Design 1.1, TCW-180); a move's
+    destination (`tcw/move.py`) and a new object's path (TCW-182) share it,
+    so their words cannot drift apart."""
+    found = exact_child(folder, part)
+    if isinstance(found, str):
+        # TCW-110 Design 1.1: an id-path is spelled exactly. A part that
+        # matches an entry only when case is ignored would print one
+        # identifier and land in the other folder on a disk that ignores
+        # case, or make a second folder beside it on one that does not.
+        there = folder / found
+        if there.is_dir():
+            raise Refused(f"{part!r} in {given} is spelled {found} here "
+                          f"({shown(there)}); letter case counts in an "
+                          f"id-path, so give it as {found}")
+        # A file: giving its spelling would fail too, so say what is there.
+        raise Refused(f"{part!r} in {given} differs only in letter case from "
+                      f"the file {found} here ({shown(there)}); a folder "
+                      f"cannot be made beside an entry whose name differs "
+                      f"from it only in letter case")
+    if found is True and not (folder / part).is_dir():
+        # A file of exactly that name: no folder can be made there, and
+        # finding out at the folder move would come after references were
+        # rewritten (found by TCW-180's adversarial review).
+        raise Refused(f"{part!r} in {given} is a file here "
+                      f"({shown(folder / part)}); a folder cannot be made "
+                      f"where a file is")
+    return found is True
 
 
 # ---------------------------------------------------------------------------
