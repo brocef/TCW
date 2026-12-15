@@ -9,7 +9,9 @@ A term of my project's own that overrides nothing must be complete: a `name`
 and a `description.md`, which may be empty. One that lacks either is an error
 naming what is missing, which is how an override whose original was moved or
 removed is caught. Each of my own terms, overrides included, is checked as my
-project sees it, combined with what it inherits. Two parents that do not
+project sees it, combined with what it inherits. An override whose `parent`
+names the term it overrides, or any copy of it further up, is an error,
+`parent names the object itself`, as for a term naming itself. Two parents that do not
 inherit from each other, each with a term at one path, are a warning, until my
 project gives that path a complete term of its own. When the inherited taxonomy
 cannot be read, the checks that need it are one could-not-check finding, and
