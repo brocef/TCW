@@ -302,3 +302,95 @@ def test_ac12_the_old_advice_is_gone_from_the_code():
     code = Path(execute.__file__).parent
     for path in [*code.glob("*.py"), code.parent / "validate.py"]:
         assert "restore it as it was" not in path.read_text(), path
+
+
+# ---------------------------------------------------------------------------
+# Review round 1 (TCW-159 implement round 2)
+
+FORMAT = "that copy is in the old format"
+
+
+def written_back(line: str, root: Path) -> None:
+    """Run the one command the advice quotes, between backticks, from the
+    project folder, as the person would; `python3` is this test's Python."""
+    import shlex
+    import subprocess
+    import sys
+    start = line.index("`") + 1
+    argv = shlex.split(line[start:line.index("`", start)])
+    assert argv[0] == "python3", argv
+    subprocess.run([sys.executable, *argv[1:]], cwd=root, check=True)
+
+
+def test_a_converted_file_edited_after_its_input_was_deleted_is_written(tmp_path,
+                                                                       monkeypatch, run):
+    """The usual phase C pair: the run wrote tcw-capability.yaml, then deleted
+    its 3.x meta.yaml, and stopped; the person edits the written file. Putting
+    it back as the run wrote it is the one thing a re-run accepts (removing it
+    would be refused again at the deleted meta.yaml)."""
+    root = stopped(tmp_path, monkeypatch, 6)
+    state = "docs/capabilities/x/tcw-capability.yaml"
+    assert not (root / "docs/capabilities/x/meta.yaml").exists()
+    append(root, state)
+    before = tree(root)
+    again = run(root)
+    assert again.code == 3
+    assert tree(root) == before
+    line = b17(again)
+    assert line.startswith(f"B17 {state}: ")
+    assert "did not exist before the run" not in line
+    assert f"put {state} back exactly as the run wrote it" in line
+    assert f"whose 'write' is {state} and whose 'phase' is C" in line
+    assert FORMAT not in line
+    # Followed word for word: copied out keeping its path, written back with
+    # the command the advice gives, run again, the change re-applied.
+    kept = tmp_path / "kept" / state
+    kept.parent.mkdir(parents=True)
+    shutil.copy2(root / state, kept)
+    written_back(line, root)
+    done = run(root)
+    assert done.code == 0, done.err
+    assert not (root / progress.PROGRESS).exists()
+    assert kept.read_text().endswith(LATER)
+    with open(root / state, "a") as handle:
+        handle.write(LATER)
+    assert (root / state).read_text() == kept.read_text()
+
+
+def test_the_phase_a_write_back_command_works_too(tmp_path, run):
+    gitignore_record(tmp_path, "A")
+    line = b17(run(tmp_path))
+    written_back(line, tmp_path)
+    done = run(tmp_path)
+    assert done.code == 0, done.err
+    assert (tmp_path / ".tcw/.gitignore").read_text() == "one\ntwo\n"
+
+
+def test_only_the_before_advice_says_the_kept_copy_is_old_format(tmp_path,
+                                                                monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 4)
+    append(root, "docs/capabilities/x/meta.yaml")
+    assert FORMAT in b17(run(root))                       # before
+    other = stopped(tmp_path / "moved", monkeypatch, 4)
+    append(other, "docs/capabilities/auth/description.md")
+    assert FORMAT not in b17(run(other))                  # moved
+    new = stopped(tmp_path / "new", monkeypatch, 7)
+    append(new, ".tcw/tcw-config.yaml")
+    assert FORMAT not in b17(run(new))                    # new
+
+
+def test_a_move_with_both_places_gone_names_the_new_place_too(tmp_path, monkeypatch,
+                                                              run):
+    root = stopped(tmp_path, monkeypatch, 4)
+    shutil.rmtree(root / "docs/capabilities/auth")
+    line = b17(run(root))
+    assert "docs/capabilities/auth, where the run had moved docs/capabilities/ov, " \
+           "is gone too" in line
+    assert "delete docs/capabilities/auth again" in line
+
+
+def test_none_says_digests_of_the_files_the_run_read(tmp_path, monkeypatch, run):
+    root = stopped(tmp_path, monkeypatch, 4)
+    append(root, "docs/capabilities/x/meta.yaml")
+    line = b17(run(root))
+    assert "holds only digests of the files the run read, not their contents" in line

@@ -525,12 +525,23 @@ gives, word for word.
      names: the file as it was before the first run, from the commit or copy
      of step 2 of [Before you start](#before-you-start); no file at all, when
      the run created it; the moved files as they were before the run, when the
-     run had already moved them; or, for a file the run wrote before it wrote
-     the progress record, the text the record holds for that write.
+     run had already moved them; or, for a file the run wrote that it cannot
+     write again (one written before the progress record, or one whose 3.x
+     file the run has since deleted), the text the record holds for that
+     write. The record keeps that text as a YAML string, which is easy to
+     copy out wrong by hand, so the message gives a one-line `python3`
+     command that writes the file back exactly. Run it from the project
+     folder with a Python that has PyYAML: the one tcw is installed in has
+     it (under pipx, the `python` in tcw-cli's folder under
+     `pipx environment --value PIPX_LOCAL_VENVS`).
   3. Run `tcw migrate` again.
   4. Re-apply your change by editing the file the migration made, never by
-     copying your kept copy over it: that copy is in the 3.x format. If your
-     change was deleting a file, delete the file the migration made from it.
+     copying your kept copy over it: when step 2 put back a file as it was
+     before the first run, that copy is in the 3.x format, and in every case
+     the migration may have changed the file since. If your change was
+     deleting a file, delete the file the migration made from it; when the
+     message says a moved folder is gone too, delete it again once the run
+     finishes.
 
   Restoring the whole project or deleting the progress record would lose every
   change made since the run stopped, so the advice does that only as a last

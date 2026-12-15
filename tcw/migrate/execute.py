@@ -176,13 +176,15 @@ KEEP = ("copy {path}, if it still exists, outside the project, keeping its path 
 #: the files the run read, not their contents.
 NONE = ("if neither version control nor a copy from before migrating holds it, stop here and do "
         "not run 'tcw migrate' again to recover: {record} holds only digests of "
-        "the files, not their contents, so nothing can bring them back")
-#: The change is made again at the migrated file, never by copying the kept,
-#: old-format copy over it.
-REAPPLY = ("then re-apply your change by editing the file the migration made, not "
-           "by copying your kept copy over it (that copy is in the old format); if "
-           "your change was deleting a file, delete the file the migration made "
-           "from it")
+        "the files the run read, not their contents, so nothing can bring them back")
+#: The change is made again at the migrated file, never by copying the kept
+#: copy over it. Only where the kept copy is a file as it was before the run
+#: (`BEFORE`) is it said to be in the old format.
+_REAPPLY = ("then re-apply your change by editing the file the migration made, not "
+            "by copying your kept copy over it{why}; if your change was deleting a "
+            "file, delete the file the migration made from it")
+REAPPLY = _REAPPLY.replace("{why}", "")
+REAPPLY_OLD_FORMAT = _REAPPLY.replace("{why}", " (that copy is in the old format)")
 LOSE = ("restoring the whole project or deleting {record} would lose every change "
         "made since the run stopped")
 #: Before restoring the whole project or deleting the record: nothing can be
@@ -194,18 +196,27 @@ WHOLE_FOLDER = ("first copy the whole project folder, including files version "
 BEFORE = ("{path} changed after the run stopped, and nothing was written; to finish "
           "without losing that change, first " + KEEP + "; put {path} back as it was "
           "before 'tcw migrate' first ran, from version control or the copy made before "
-          "migrating (" + NONE + "); run 'tcw migrate' again; " + REAPPLY + "; " + LOSE)
+          "migrating (" + NONE + "); run 'tcw migrate' again; "
+          + REAPPLY_OLD_FORMAT + "; " + LOSE)
+#: Added to `BEFORE` for a move whose old and new places are both gone: the
+#: person deleted the new place too, and the re-run moves it there again.
+BOTH_GONE = ("; {new}, where the run had moved {old}, is gone too: once the run "
+             "finishes, if deleting it was your change, delete {new} again")
 NEW = ("{path} changed after the run stopped, and nothing was written; {path} did "
        "not exist before the run, so to finish without losing that change, first "
        + KEEP + ", then remove {path} from the project; run 'tcw migrate' again, "
        "which writes it; " + REAPPLY + "; " + LOSE)
-#: A file the run wrote in phase A, which a re-run does not walk again: the
-#: record accepts it only as that write left it, and holds that text.
+#: A file the run wrote that a re-run cannot write again: one written in
+#: phase A, which a re-run does not walk, or one whose 3.x input the run has
+#: since deleted. The record accepts it only as that write left it, and holds
+#: that text; `{command}` (`_write_back`) writes it back exactly.
 WRITTEN = ("{path} changed after the run wrote it, and nothing was written; to "
            "finish without losing that change, first " + KEEP + "; put {path} back "
            "exactly as the run wrote it: that text is in {record}, as the 'text' of "
-           "the step whose 'write' is {path} and whose 'phase' is {phase}; run 'tcw "
-           "migrate' again; " + REAPPLY + "; " + LOSE)
+           "the step whose 'write' is {path} and whose 'phase' is {phase}, and, run "
+           "from the project folder with a Python that has PyYAML (the one tcw is "
+           "installed in has it), `{command}` writes it back; run 'tcw migrate' "
+           "again; " + REAPPLY + "; " + LOSE)
 MOVED = ("{new} changed after the run moved {old} there, and nothing was written; "
          "to finish without losing that change, first " + KEEP.replace("{path}", "{new}")
          + "; put the files in {new} back as they were in {old} before the run, from "
@@ -216,6 +227,22 @@ LAST_RESORT = ("{path} changed after the run stopped, and nothing was written; "
                "the copy made before migrating (" + NONE + ", and the steps left must be done "
                "by hand from the findings of 'tcw validate'); delete {record}; run "
                "'tcw migrate' again; " + REAPPLY)
+
+
+def _write_back(path: str, phase: str, record: str) -> str:
+    """One command that writes `path` back exactly as the recorded write of
+    `phase` left it: the record keeps that text as a YAML string, which is
+    easy to copy out wrong by hand."""
+    import json
+    return ("python3 -c 'import yaml; s = next(s for s in yaml.safe_load(open("
+            f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
+            f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
+            f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])'")
+
+
+def _written(path: str, phase: str, record: str) -> str:
+    return WRITTEN.format(path=path, record=record, phase=phase,
+                          command=_write_back(path, phase, record))
 
 
 def _touches(step: Step, path: str) -> bool:
@@ -240,16 +267,23 @@ def advice(step: Step, where: str, root: Path, steps: list[Step]) -> str:
             return MOVED.format(old=step.old, new=step.new, record=record)
         if old is not None and new is not None:
             return LAST_RESORT.format(path=where, record=record)
-        return BEFORE.format(path=where, record=record)
+        return BEFORE.format(path=where, record=record) + \
+            BOTH_GONE.format(old=step.old, new=step.new)
     if isinstance(step, Delete) and where != step.path:
         # The 4.0 file a deletion waits for, which no remaining step writes.
         return LAST_RESORT.format(path=where, record=record)
+    if isinstance(step, Write) and where == step.path and any(
+            file_digest(resolve(root, path)) != recorded for path, recorded in step.reads):
+        # This write's own result was changed, and what it was planned from is
+        # gone or changed too (the usual case: phase C wrote the state file,
+        # then deleted its 3.x meta.yaml), so the re-run cannot write it again.
+        return _written(where, step.phase, record)
     at = next((i for i, s in enumerate(steps) if s is step), len(steps))
     # A write a re-run does not walk (phase A) whose result this step reads.
     written = [s for s in steps[:at] if isinstance(s, Write) and s.path == where
                and s.phase == "A" and step.phase != "A"]
     if written:
-        return WRITTEN.format(path=where, record=record, phase=written[-1].phase)
+        return _written(where, written[-1].phase, record)
     first = next((s for s in steps if _touches(s, where)), None)
     if isinstance(first, Write) and first.expect == ABSENT:
         return NEW.format(path=where, record=record)
