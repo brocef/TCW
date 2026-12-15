@@ -37,7 +37,7 @@ from tcw.findings import Finding
 from tcw.errors import TcwError
 from tcw.front_matter import parse as parse_front_matter
 from tcw.object_folders import STATE_FILES, walk
-from tcw.project_files import LEGACY_SENTINEL, SENTINEL
+from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml
@@ -615,7 +615,7 @@ def config_findings(project_root: Path) -> list[Finding]:
         # an error; the root files it left are the run's to delete, not the
         # person's.
         findings.append(Finding("error", PROGRESS, UNFINISHED_MIGRATION))
-    elif (project_root / LEGACY_SENTINEL).is_file():
+    elif legacy_config(project_root):
         findings.append(Finding("warning", LEGACY_SENTINEL, LEFTOVER_LEGACY_FILE))
     return findings
 

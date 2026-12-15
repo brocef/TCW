@@ -46,13 +46,18 @@ root, not from `.tcw/`. `tcw project new` creates the folder. It can hold:
 - your project's own prompt files and hook scripts, if you keep them here
   as [recommended below](#your-own-files-in-tcw).
 
-A 3.x project keeps its configuration in a `tcw-config.yaml` at its root and
-has no `.tcw/` folder. TCW 4.0 refuses to work in it, naming `tcw migrate`,
-which converts the project in place:
+A 3.x project keeps its configuration in a `tcw-config.yaml` at its root,
+naming the project's `id`, and has no `.tcw/` folder. TCW 4.0 refuses to work
+in such a project, naming `tcw migrate`, which converts the project in place:
 
 ```text
 tcw work list: <folder> is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/ folder); run 'tcw migrate' in it to move it to TCW 4
 ```
+
+A root `tcw-config.yaml` that names no `id` belongs to some other tool, not
+to TCW: TCW's commands do not take it for a 3.x project, and only
+`tcw migrate`, run in that folder on purpose, reads it (and refuses, saying it
+has no `id`).
 
 The [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) explains what
 `tcw migrate` changes and how to run it.

@@ -15,8 +15,9 @@ joined by single hyphens, so that every key has one environment-variable name
 (TCW-99 design, "Personal overrides and environment variables").
 
 This is the deployment layer of the TCW-99 design: how a folder of files is
-recognised as a project. It imports nothing from `tcw` but the version, so
-every module can use it.
+recognised as a project. It imports nothing from `tcw` but the version, and
+the YAML reader when it reads a root `tcw-config.yaml`, so every module can
+use it.
 """
 
 from __future__ import annotations
@@ -56,6 +57,8 @@ _RENAMED_KEYS = {"not_tags": "not-tags"}
 
 V4 = "4"
 V3 = "3"
+#: A root `tcw-config.yaml` that cannot be read or parsed (TCW-171 Design 4).
+UNREADABLE = "unreadable"
 
 PROJECT_ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 RESERVED_PROJECT_IDS = {"t", "c", "w", "local"}
@@ -93,11 +96,70 @@ def root_of(path: Path) -> Path:
     return Path(path).parent.parent
 
 
-def find_marker(start: Path | None = None) -> tuple[Path, str] | None:
+def is_legacy_mapping(raw: Any) -> bool:
+    """Whether a parsed root `tcw-config.yaml` is a TCW 3.x configuration: a
+    mapping whose `id` is a non-empty string (TCW-171 Design 1). TCW 3.x
+    refused a configuration without an `id`, so a file without one was never
+    a project any TCW could run; it is another tool's file. The `id` is not
+    checked against the naming rule: a 3.x project with a badly spelled ID is
+    still one, to be migrated."""
+    return isinstance(raw, dict) and isinstance(raw.get("id"), str) \
+        and raw["id"].strip() != ""
+
+
+def read_legacy_config(folder: Path) -> tuple[str, str]:
+    """What `folder`'s root `tcw-config.yaml` is, and why: `("legacy", "")`
+    for a TCW 3.x configuration (`is_legacy_mapping`); `("other", "")` for a
+    file that parses but is not one (another tool's file); `("unreadable",
+    reason)` for one that cannot be read, is not UTF-8 or is not valid YAML;
+    `("absent", "")` for no such file, or a folder named `.tcw`, which is a
+    4.0 project's own folder and never a 3.x project.
+
+    This is the one test of "is this folder a 3.x project" (TCW-171): every
+    place that asks it calls this or `legacy_config`, except `tcw migrate`'s
+    own reading of related projects, which copies 3.x's."""
+    folder = Path(folder)
+    if folder.name == TCW_FOLDER:
+        return "absent", ""
+    path = folder / LEGACY_SENTINEL
+    try:
+        if not path.is_file():
+            return "absent", ""
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return "unreadable", str(error)
+    import yaml
+    from tcw.store.yaml_source import UniqueKeyLoader, load
+    try:
+        raw = load(text, path, UniqueKeyLoader)
+    except yaml.YAMLError as error:
+        return "unreadable", f"invalid YAML: {error}"
+    return ("legacy", "") if is_legacy_mapping(raw) else ("other", "")
+
+
+def legacy_config(folder: Path) -> bool:
+    """Whether `folder` holds a TCW 3.x configuration at its root
+    (`read_legacy_config`); anything else there is as if no file were."""
+    return read_legacy_config(folder)[0] == "legacy"
+
+
+def find_marker(start: Path | None = None, *,
+                any_root_file: bool = False) -> tuple[Path, str] | None:
     """The nearest folder, `start` included, that marks a project, and which
     kind: `V4` for one holding `.tcw/tcw-config.yaml`, `V3` for one holding
-    only a root `tcw-config.yaml`. None when no folder up to the filesystem
-    root does.
+    only a root TCW 3.x configuration (`legacy_config`), `UNREADABLE` for one
+    holding only a root `tcw-config.yaml` that cannot be read or parsed. None
+    when no folder up to the filesystem root does.
+
+    A root file that parses but is not a 3.x configuration is another tool's,
+    and the walk goes on past it. One that cannot be read stops the walk: it
+    may be a damaged 3.x project, and passing it to reach an enclosing 4.0
+    project would act on the wrong one (TCW-171 Design 4).
+
+    `any_root_file` keeps the test 3.x itself used, any root
+    `tcw-config.yaml` whatever it holds, as `V3`: `tcw migrate` passes it, so
+    run in a folder whose file has no `id` it reports that, rather than
+    migrating an enclosing project.
 
     A folder named `.tcw` is never a 3.x project: it is a 4.0 project's own
     folder, holding its `tcw-config.yaml`, and the walk goes on to its parent.
@@ -107,11 +169,26 @@ def find_marker(start: Path | None = None) -> tuple[Path, str] | None:
     while True:
         if (d / SENTINEL).is_file():
             return d, V4
-        if d.name != TCW_FOLDER and (d / LEGACY_SENTINEL).is_file():
-            return d, V3
+        if any_root_file:
+            if d.name != TCW_FOLDER and (d / LEGACY_SENTINEL).is_file():
+                return d, V3
+        else:
+            kind, _ = read_legacy_config(d)
+            if kind == "legacy":
+                return d, V3
+            if kind == "unreadable":
+                return d, UNREADABLE
         if d == d.parent:
             return None
         d = d.parent
+
+
+def unreadable_message(folder: Path) -> str:
+    """The refusal for a working folder whose root `tcw-config.yaml` cannot be
+    read (TCW-171 Design 4), naming the file and why."""
+    path = Path(folder) / LEGACY_SENTINEL
+    return (f"{path} cannot be read; repair it, or remove it if it is not a TCW "
+            f"configuration: {read_legacy_config(folder)[1]}")
 
 
 #: What a 3.x project is, and what to do, after the words naming it.

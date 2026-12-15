@@ -115,7 +115,7 @@ def test_init_in_a_fresh_folder_inside_another_project(tcw, tmp_path):
 
 def _three_x(folder: Path) -> Path:
     folder.mkdir()
-    (folder / "tcw-config.yaml").write_text("version: 1\n")
+    (folder / "tcw-config.yaml").write_text("id: old\nversion: 1\n")
     return folder
 
 

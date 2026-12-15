@@ -711,3 +711,33 @@ def test_an_entry_placing_a_3x_project_says_so(tmp_path):
         FsProjectRegistry.open(app).project_folder("lib", app)
     assert str(raised.value) == (f"{manifest}: entry for 'lib' in {manifest} places it "
                                  f"at {old.resolve()}, which is {LEGACY_PROJECT}")
+
+
+# -- TCW-171: another tool's root tcw-config.yaml is not a 3.x project ------------------
+
+
+@pytest.mark.parametrize("text", ["theme: dark\n", "- a\n", "id: [x\n"])
+def test_another_tools_root_file_is_not_a_3x_project(tmp_path, text):
+    app = proj(tmp_path / "app", "app")
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "tcw-config.yaml").write_text(text)
+    write_manifest(app, {"other": "../other"})
+    with pytest.raises(ProjectGraphError) as raised:
+        FsProjectRegistry.open(app).project_folder("other", app)
+    message = str(raised.value)
+    assert (f"places it at {other.resolve()}, which is not a TCW project: it holds files "
+            f"and no .tcw/tcw-config.yaml") in message, message
+    assert "3.x" not in message and "cannot be read" not in message, message
+
+
+@pytest.mark.parametrize("text", ["theme: dark\n", "- a\n"])
+def test_another_tools_root_file_as_a_parent_is_not_reported_as_3x(tmp_path, text):
+    app = proj(tmp_path / "app", "app", parent=["other"])
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "tcw-config.yaml").write_text(text)
+    write_manifest(app, {"other": "../other"})
+    found = texts(FsProjectRegistry.open(app))
+    assert "3.x" not in found, found
+    assert ".tcw/tcw-config.yaml cannot be read" not in found, found

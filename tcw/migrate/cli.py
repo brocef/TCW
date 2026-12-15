@@ -36,7 +36,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
 def _cmd_migrate(args: argparse.Namespace) -> int:
     from tcw.errors import NO_PROJECT, BackendError
     from tcw.project_files import find_marker
-    found = find_marker()
+    found = find_marker(any_root_file=True)
     if found is None:
         raise BackendError(NO_PROJECT)
     return run(found[0], dry_run=args.dry_run, no_jira=args.no_jira)

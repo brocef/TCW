@@ -721,9 +721,11 @@ plugin updated while the CLI on the PATH stayed old.
 **Requirements**
 
 - New code must read every file an older version wrote, or refuse it with a
-  message saying what to do. TCW 4.0 refuses a 3.x project, and a `tcw-*.yaml`
+  message saying what to do. TCW 4.0 refuses a 3.x project (a folder whose
+  root `tcw-config.yaml` names a project `id`, as every 3.x configuration
+  did: `legacy_config` in `tcw/project_files.py`), and a `tcw-*.yaml`
   file with no `tcw-version` or one older than 4, naming `tcw migrate`
-  (`tcw/project_files.py:119`, `:150`, `:157`).
+  (`tcw/project_files.py:196`, `:227`, `:234`).
 - Old code reading files a newer version wrote is **not** a constraint. A
   project that upgrades upgrades everyone working on it. A file written by a
   newer TCW than the one reading it is refused, saying to upgrade TCW
@@ -789,6 +791,11 @@ plugin updated while the CLI on the PATH stayed old.
   folder that only groups records, or at a store's root, would make that
   folder one. `tcw project convert-records --to front-matter` refuses while
   such a file exists, naming it; move or rename it before converting.
+- Another tool's file named `tcw-config.yaml` at a folder's root, in the
+  project, a subfolder, or a checkout a manifest path lands in, is not a TCW
+  project. Only one naming a project `id` is taken for a 3.x project
+  (TCW-171); one that cannot be read at all stops a command run in its
+  folder, naming it, since it may be a damaged 3.x configuration.
 
 ### S-11 Version control
 
