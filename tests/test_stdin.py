@@ -12,7 +12,8 @@ import time
 
 import pytest
 
-from tcw.stdin import DEFAULT_TIMEOUT, StdinTruncated, read_piped_stdin
+from tcw.stdin import (DEFAULT_TIMEOUT, StdinTruncated, StdinUnreadable,
+                       read_piped_stdin)
 
 FAST = 0.3          # long enough not to be flaky, short enough to keep the suite quick
 
@@ -143,7 +144,8 @@ def test_a_closed_descriptor_yields_no_intake(at, capsys):
     os.close(r)
     os.close(w)
     at(r)
-    assert read_piped_stdin(FAST) == ""
+    with pytest.raises(StdinUnreadable):
+        read_piped_stdin(FAST)
 
 
 def test_an_unreadable_stdin_without_a_descriptor_yields_no_intake(at):
@@ -168,7 +170,8 @@ def test_an_in_memory_stdin_is_still_read(monkeypatch):
 
 def test_a_descriptor_that_cannot_be_polled_is_not_read_blockingly(at, monkeypatch):
     """The distinction the fallback turns on: something with a real descriptor is
-    an OS stream, so a `select` failure must NOT become a blocking read."""
+    an OS stream, so a `select` failure must NOT become a blocking read. It is
+    refused instead, rather than read blockingly or skipped as "no intake"."""
     import select as select_module
     r, w = _pipe()
 
@@ -177,7 +180,69 @@ def test_a_descriptor_that_cannot_be_polled_is_not_read_blockingly(at, monkeypat
 
     monkeypatch.setattr(select_module, "select", refuse)
     at(r)
-    assert read_piped_stdin(FAST) == ""      # no intake, and crucially no hang
+    with pytest.raises(StdinUnreadable):     # refused, and crucially no hang
+        read_piped_stdin(FAST)
+    os.close(r)
+    os.close(w)
+
+
+# -- standard input that cannot be read -------------------------------------
+
+def test_a_failed_poll_is_refused(at, monkeypatch, capsys):
+    """A failed poll proves nothing about whether text was sent, so going on as
+    though nothing came would lose it (TCW-204: Windows' `select` raised on
+    every pipe and the text was dropped with a false warning)."""
+    import select as select_module
+    r, w = _pipe()
+
+    def refuse(*a, **kw):
+        raise OSError(10038, "not a socket")
+
+    monkeypatch.setattr(select_module, "select", refuse)
+    at(r)
+    with pytest.raises(StdinUnreadable) as excinfo:
+        read_piped_stdin(FAST)
+    message = str(excinfo.value)
+    assert "could not read standard input" in message
+    assert "not a socket" in message
+    assert "< /dev/null" in message
+    assert capsys.readouterr().err == ""
+
+    # 0 opts out of waiting, not out of reading.
+    monkeypatch.setenv("TCW_STDIN_TIMEOUT", "0")
+    with pytest.raises(StdinUnreadable):
+        read_piped_stdin()
+    assert capsys.readouterr().err == ""
+    os.close(r)
+    os.close(w)
+
+
+def test_unreadable_is_a_valueerror():
+    """So every command that reads intake reports it with exit 1 and creates
+    nothing, as it does `StdinTruncated`."""
+    assert issubclass(StdinUnreadable, ValueError)
+
+
+def test_a_read_that_fails_after_bytes_is_refused(at, monkeypatch):
+    r, w = _pipe()
+    os.write(w, b"first, then more")       # more stays waiting, so a 2nd read runs
+    real_read = os.read
+    calls = []
+
+    def read_then_fail(fd, n):
+        calls.append(fd)
+        if len(calls) == 1:
+            return real_read(fd, 5)         # takes "first"
+        raise OSError(5, "I/O error")
+
+    monkeypatch.setattr("tcw.stdin.os.read", read_then_fail)
+    at(r)
+    with pytest.raises(StdinTruncated) as excinfo:
+        read_piped_stdin(FAST)
+    message = str(excinfo.value)
+    assert "could not be read after" in message
+    assert "5 byte" in message
+    assert "I/O error" in message
     os.close(r)
     os.close(w)
 
@@ -267,3 +332,17 @@ def test_the_timeout_is_configurable(at, monkeypatch, capsys):
 
 def test_the_default_bound_is_two_seconds():
     assert DEFAULT_TIMEOUT == 2.0
+
+
+def test_read_to_end_reads_a_real_file(tmp_path):
+    """The read Windows uses for a redirected file (TCW-204), on a real file.
+    Not through `read_piped_stdin`: off Windows a file still goes through
+    `select`, because a regular-file inode does not always end (tracefs)."""
+    import tcw.stdin
+    p = tmp_path / "intake.txt"
+    p.write_text("from a file\n", encoding="utf-8")
+    fd = os.open(p, os.O_RDONLY)
+    try:
+        assert tcw.stdin._read_to_end(fd, bytearray()) == "from a file\n"
+    finally:
+        os.close(fd)

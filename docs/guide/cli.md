@@ -489,7 +489,10 @@ A command waits only a short time for piped text to start arriving (two
 seconds, or the number of seconds in the environment variable
 `TCW_STDIN_TIMEOUT`) and then carries on without it, saying so on stderr. Text
 that starts and then stops before it ends is refused, rather than stored half
-written.
+written. If standard input cannot be read at all, the command refuses and
+creates nothing; when no text is meant, run it with `< /dev/null` (`< NUL` in
+Windows cmd; in PowerShell, `$null | tcw …`). This works the same way on
+Windows, macOS and Linux.
 
 ## Where a child's folder goes: `--parent` and `--flat`
 
