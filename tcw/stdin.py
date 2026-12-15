@@ -135,12 +135,13 @@ def _set_binary(fd: int) -> None:
     msvcrt.setmode(fd, os.O_BINARY)
 
 
-def _read_to_end(fd: int) -> str:
+def _read_to_end(fd: int, data: bytearray) -> str:
     """Read a regular file to its end. Used on Windows only: a file there
     always ends, so it needs no bound. (On Linux a regular-file inode such as
     tracefs's `trace_pipe` can block like a stream, so there files keep the
-    bounded `select` loop.) Errors propagate to the caller."""
-    data = bytearray()
+    bounded `select` loop.) Errors propagate to the caller. The bytes are
+    added to the caller's `data`, so that a read failing part-way leaves the
+    caller knowing bytes had arrived, and it refuses as truncated."""
     while True:
         block = os.read(fd, _CHUNK)
         if not block:
@@ -259,7 +260,7 @@ def read_piped_stdin(timeout: float | None = None) -> str:
             mode = os.fstat(fd).st_mode
             if stat.S_ISREG(mode):
                 _set_binary(fd)
-                return _read_to_end(fd)          # a file on Windows always ends
+                return _read_to_end(fd, chunks)  # a file on Windows always ends
             if not stat.S_ISFIFO(mode):
                 # A character device such as NUL: reading NUL gives nothing,
                 # and any other device could block for ever, with no way to

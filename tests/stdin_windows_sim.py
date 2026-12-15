@@ -38,11 +38,20 @@ def fake_peek(fd: int) -> int | None:
     """What `PeekNamedPipe` would say about `fd`, read off a real POSIX pipe."""
     import fcntl                  # imported here, so this module imports on Windows
     import termios
-    waiting = struct.unpack("i", fcntl.ioctl(fd, termios.FIONREAD, b"\0" * 4))[0]
+    def waiting_now() -> int:
+        return struct.unpack("i", fcntl.ioctl(fd, termios.FIONREAD, b"\0" * 4))[0]
+
+    waiting = waiting_now()
     if waiting > 0:
         return waiting
     if _REAL_SELECT([fd], [], [], 0)[0]:
-        return None               # readable with nothing waiting: the writer is gone
+        # Readable: either bytes arrived since the count above, or the writer
+        # is gone. Count again, because a writer that writes and closes between
+        # the two checks would otherwise read as an end with its bytes unread.
+        # The real `PeekNamedPipe` answers both in one call, so it has no such
+        # gap; only this stand-in does.
+        waiting = waiting_now()
+        return waiting if waiting > 0 else None
     return 0
 
 

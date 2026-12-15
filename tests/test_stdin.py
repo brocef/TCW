@@ -343,6 +343,6 @@ def test_read_to_end_reads_a_real_file(tmp_path):
     p.write_text("from a file\n", encoding="utf-8")
     fd = os.open(p, os.O_RDONLY)
     try:
-        assert tcw.stdin._read_to_end(fd) == "from a file\n"
+        assert tcw.stdin._read_to_end(fd, bytearray()) == "from a file\n"
     finally:
         os.close(fd)

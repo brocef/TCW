@@ -209,6 +209,31 @@ def test_a_regular_file_is_read_without_peeking(windows, at, monkeypatch, tmp_pa
 
 
 @simulated
+def test_a_file_read_that_fails_after_bytes_is_refused_as_truncated(
+        windows, at, monkeypatch, tmp_path):
+    """A redirected file whose read fails part-way: bytes had arrived, so the
+    refusal is the truncated one, naming the byte count (TCW-204 review 1)."""
+    p = tmp_path / "intake.txt"
+    p.write_text("x" * 10, encoding="utf-8")
+    fd = os.open(p, os.O_RDONLY)
+    at(fd)
+    reads = iter([b"first", OSError(5, "Access is denied")])
+
+    def flaky_read(_fd, _n):
+        item = next(reads)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+    monkeypatch.setattr("tcw.stdin.os.read", flaky_read)
+    with pytest.raises(StdinTruncated) as caught:
+        read_piped_stdin(FAST)
+    assert "5 byte(s)" in str(caught.value)
+    assert "Access is denied" in str(caught.value)
+    os.close(fd)
+
+
+@simulated
 def test_a_character_device_is_not_read(windows, at, monkeypatch, capsys):
     """`NUL` on Windows; `/dev/null` stands in for it here."""
     monkeypatch.setattr("tcw.stdin.os.read",
@@ -274,7 +299,11 @@ def test_a_listening_pipe_keeps_waiting(windows, at, monkeypatch):
     # and closes after the third; then the real pipe answers.
     calls = counting(monkeypatch, [0, 0, third_zero, sim.fake_peek])
     at(r)
-    assert read_piped_stdin(FAST) == "late\n"
+    # A generous bound: this checks that "nothing waiting yet" keeps polling,
+    # not how fast. With FAST (0.3 s) the test failed on a loaded machine,
+    # where each 20 ms sleep overshot enough to spend the whole gap in three
+    # peeks (TCW-204 review 1).
+    assert read_piped_stdin(5.0) == "late\n"
     assert len(calls) >= 4
     os.close(r)
 
