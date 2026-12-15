@@ -1317,7 +1317,9 @@ class FsTreeStore:
                          declared: dict | None = None) -> list[Finding]:
         """Rows l and m of TCW-111 Design 2.6 for this store's own `objects`:
         a `parent` that is malformed, of another namespace, names the object
-        itself or nothing, or forms a loop among this project's own objects,
+        itself (or, in an override, the object it overrides: any member of
+        its path's chain, as `_refuse_parent_loop` refuses) or nothing, or
+        forms a loop among this project's own objects,
         is an error; one in a project not on this machine is `unresolved`;
         a folder parent that `parent` does not name is a warning. With
         `selected`, only that object's are kept. `declared` holds, by
@@ -1338,7 +1340,9 @@ class FsTreeStore:
             if declared is not None:
                 parent = declared.get(id_path)
             if parent is not None:
-                if isinstance(parent, FullId) and parent == obj.full_id:
+                if isinstance(parent, FullId) and (parent == obj.full_id or (
+                        parent.id_path == id_path
+                        and parent in self._chain_or_empty(id_path))):
                     out.append(Finding("error", where, "parent names the object itself"))
                 else:
                     outcome = self._stored_ref(str(parent), self.COMPONENT)
@@ -1983,6 +1987,14 @@ class FsTreeStore:
         alone = combine([(self.project_id, self._own_declaration(id_path))],
                         lambda a, b: False, axis=self.COMPONENT)
         return self._record(id_path, alone, {self.project_id: self}, partial=True)
+
+    def _chain_or_empty(self, id_path: str) -> list[FullId]:
+        """`chain`, or empty when it cannot be built: a source that cannot
+        be read is reported by the view checks, not by the parent rule."""
+        try:
+            return self.chain(id_path)
+        except (TcwError, OSError, ValueError, yaml.YAMLError):
+            return []
 
     def chain(self, id_path: str) -> list[FullId]:
         """Design 2.1's chain at `id_path`, nearest first, as full
@@ -2650,6 +2662,9 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         if d.exists() or d.is_symlink():   # a dangling/looping link reads absent
             raise Refused(f"term already exists: {full}")
         inherited = self.inherited_at(full)
+        if inherited is not None and parent_term is not None \
+                and parent_term.full_id in self.chain(full):
+            raise UsageError("parent names the term itself")
         if inherited is not None:
             term = self._add_override(full, inherited, name, parent_term, description,
                                       given_kind, vocabulary, labels)

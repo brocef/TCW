@@ -1302,3 +1302,153 @@ def test_ac32_drift_names_an_override_that_never_set_status(tcw, tmp_path):
     unreviewed = [line for line in ran.out.splitlines() if line.startswith("unreviewed:")]
     assert [line for line in unreviewed if "cli/y" in line], ran.out + ran.err
     assert not [line for line in unreviewed if "cli/x" in line], ran.out
+
+
+# -- TCW-158: an override whose parent is its own original -----------------------------
+
+
+def _own_lines(result: Result, where: str) -> list[str]:
+    return [line for line in findings(result) if line.startswith(f"error: {where}:")]
+
+
+def test_an_override_naming_its_original_as_parent_is_an_error(tcw, tmp_path):
+    """TCW-158 AC 1."""
+    base = project(tmp_path, "base")
+    child = project(tmp_path, "child", "base")
+    complete_cap(base, "auth/login", "Login", "Supported")
+    cap(child, "auth/login", Status="Missing", parent="base.capabilities/auth/login")
+    ran = tcw(["validate"], child)
+    assert ran.code == 1, ran.out
+    assert _own_lines(ran, "docs/capabilities/auth/login") == [
+        "error: docs/capabilities/auth/login: parent names the object itself"]
+
+
+def test_an_override_naming_a_grandparents_copy_as_parent_is_an_error(tcw, tmp_path):
+    """TCW-158 AC 2: any member of the chain, not only the nearest."""
+    grand = project(tmp_path, "grand")
+    base = project(tmp_path, "base", "grand")
+    child = project(tmp_path, "child", "base")
+    write_manifest(child, {"base": "../base", "grand": "../grand"})
+    complete_cap(grand, "auth/login", "Login", "Supported")
+    cap(base, "auth/login", Status="Partial", Gaps="g")
+    cap(child, "auth/login", Status="Missing", parent="grand.capabilities/auth/login")
+    ran = tcw(["validate"], child)
+    assert ran.code == 1, ran.out
+    assert _own_lines(ran, "docs/capabilities/auth/login") == [
+        "error: docs/capabilities/auth/login: parent names the object itself"]
+
+
+def test_a_term_override_naming_its_original_as_parent_is_an_error(tcw, tmp_path):
+    """TCW-158 AC 3."""
+    base = project(tmp_path, "base")
+    child = project(tmp_path, "child", "base")
+    term(base, "login", name="Login", kind="Vocabulary", description="")
+    term(child, "login", name="Login2", parent="base.taxonomy/login")
+    ran = tcw(["validate"], child)
+    assert ran.code == 1, ran.out
+    assert _own_lines(ran, "docs/taxonomy/login") == [
+        "error: docs/taxonomy/login: parent names the object itself"]
+
+
+def test_an_override_naming_another_capability_as_parent_passes(tcw, tmp_path):
+    """TCW-158 AC 4."""
+    base = project(tmp_path, "base")
+    child = project(tmp_path, "child", "base")
+    complete_cap(base, "auth/login", "Login", "Supported")
+    complete_cap(base, "auth/session", "Session", "Supported")
+    cap(child, "auth/login", Status="Missing", parent="base.capabilities/auth/session")
+    ran = tcw(["validate"], child)
+    assert ran.code == 0, ran.out
+    assert not [line for line in findings(ran) if "parent" in line]
+
+
+def test_a_same_path_parent_in_an_unrelated_project_is_not_the_object_itself(
+        tcw, tmp_path):
+    """TCW-158 AC 5: `other` is placed on this machine but is not a parent,
+    so its `auth/login` is a different capability."""
+    base = project(tmp_path, "base")
+    other = project(tmp_path, "other")
+    child = project(tmp_path, "child", "base")
+    write_manifest(child, {"base": "../base", "other": "../other"})
+    complete_cap(base, "auth/login", "Login", "Supported")
+    complete_cap(other, "auth/login", "Login", "Supported")
+    cap(child, "auth/login", Status="Missing", parent="other.capabilities/auth/login")
+    ran = tcw(["validate"], child)
+    assert not [line for line in findings(ran) if "names the object itself" in line]
+
+
+def test_a_missing_source_does_not_crash_the_parent_rule(tcw, tmp_path):
+    """TCW-158 spec Risks: a chain that cannot be built skips the new test;
+    validate neither crashes nor changes its answer from main's."""
+    import shutil
+    base = project(tmp_path, "base")
+    child = project(tmp_path, "child", "base")
+    complete_cap(base, "auth/login", "Login", "Supported")
+    cap(child, "auth/login", Status="Missing", parent="base.capabilities/auth/login")
+    shutil.rmtree(base)
+    ran = tcw(["validate"], child)
+    assert "Traceback" not in ran.out + ran.err
+    assert not [line for line in findings(ran) if "names the object itself" in line]
+    # The exit code on main before TCW-158 (a missing source is `unresolved`).
+    assert ran.code == 0, ran.out + ran.err
+    assert [line for line in findings(ran) if line.startswith(
+        "unresolved: docs/capabilities/auth/login: parent ref")], ran.out
+
+
+def _login_family(tmp_path):
+    base = project(tmp_path, "base")
+    child = project(tmp_path, "child", "base")
+    term(base, "login", name="Login", kind="Vocabulary", description="")
+    return base, child
+
+
+def test_taxonomy_add_flat_refuses_a_parent_naming_the_term_it_overrides(tcw, tmp_path):
+    """TCW-158 AC 6: refused before anything is written."""
+    _, child = _login_family(tmp_path)
+    before = snapshot(child)
+    ran = tcw(["taxonomy", "add", "Login2", "--slug", "login", "--parent",
+               "base.taxonomy/login", "--flat"], child, stdin="hi")
+    assert ran.code == 2, ran.out + ran.err
+    assert "parent names the term itself" in ran.err
+    assert snapshot(child) == before
+    assert not (child / "docs/taxonomy/login").exists()
+    assert tcw(["validate"], child).code == 0
+
+
+def test_taxonomy_add_still_writes_an_override_without_a_parent(tcw, tmp_path):
+    """TCW-158 AC 7."""
+    _, child = _login_family(tmp_path)
+    ran = tcw(["taxonomy", "add", "Login2", "--slug", "login"], child, stdin="hi")
+    assert ran.code == 0, ran.out + ran.err
+    assert (child / "docs/taxonomy/login").is_dir()
+
+
+def test_a_source_that_cannot_be_read_does_not_crash_the_parent_rule(tcw, tmp_path):
+    """TCW-158 spec Risks: a source whose state file does not parse makes
+    `chain` raise. Validate's answer is the one it gave before TCW-158: it
+    stops on the broken file, exit 1, and prints no parent finding."""
+    base = project(tmp_path, "base")
+    child = project(tmp_path, "child", "base")
+    complete_cap(base, "auth/login", "Login", "Supported")
+    cap(child, "auth/login", Status="Missing", parent="base.capabilities/auth/login")
+    (base / "docs/capabilities/auth/login" / CAPABILITY_STATE).write_text("name: [unclosed\n")
+    ran = tcw(["validate"], child)
+    assert "Traceback" not in ran.out + ran.err
+    assert not [line for line in findings(ran) if "names the object itself" in line]
+    assert ran.code == 1, ran.out + ran.err
+    assert "while parsing" in ran.err
+
+
+def test_taxonomy_add_without_flat_refuses_a_parent_naming_the_term_it_overrides(
+        tcw, tmp_path):
+    """TCW-158: without `--flat` the term is not nested inside another
+    project's term either, so it lands at the same inherited path and is
+    the same override; it is refused the same way."""
+    _, child = _login_family(tmp_path)
+    before = snapshot(child)
+    ran = tcw(["taxonomy", "add", "Login2", "--slug", "login", "--parent",
+               "base.taxonomy/login"], child, stdin="hi")
+    assert ran.code == 2, ran.out + ran.err
+    assert "parent names the term itself" in ran.err
+    assert "not nested" not in ran.err
+    assert snapshot(child) == before

@@ -16,7 +16,9 @@ overrides included, has its field checks run on the capability as my project
 sees it, combined with what it inherits, so an override that sets
 `Status: Partial` over an original with no `Gaps` is reported here; the
 references are checked only where my own capability sets them. An `overrides`
-key is an error saying that TCW 4.0 removed it. Two parents that do not inherit
+key is an error saying that TCW 4.0 removed it. An override whose `parent`
+names the capability it overrides, or any copy of it further up, is an error,
+`parent names the object itself`, as for a capability naming itself. Two parents that do not inherit
 from each other, each with a capability at one path, are a warning, until my
 project gives that path a complete capability of its own. When the inherited
 capabilities cannot be read, the checks that need them are one could-not-check

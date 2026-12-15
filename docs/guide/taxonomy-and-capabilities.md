@@ -501,7 +501,9 @@ change a local object:
 - `tcw taxonomy add` at an inherited path writes an override holding what
   differs from the inherited entry, and says on standard error what it
   overrides, such as `app.taxonomy/user overrides top.taxonomy/user`. It
-  refuses, with exit code 3, when nothing given differs.
+  refuses, with exit code 3, when nothing given differs, and with exit code 2
+  when `--parent` names the inherited term itself, or any copy of it further
+  up (`parent names the term itself`), writing nothing either way.
 
 Adding a capability (`tcw capabilities add <path> --status <status>`) at an
 inherited path is refused with exit code 3 and points at `set`, since it would

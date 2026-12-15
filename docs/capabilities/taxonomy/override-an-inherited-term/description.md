@@ -12,6 +12,8 @@ differs, a kind only when `--kind` is given and differs, the vocabulary when
 `--vocab` is given, and a description only when the one on standard input is
 not empty), and says on standard error `<new full id> overrides <inherited full
 id>`. When nothing given differs it is refused (exit 3) and writes nothing.
+A `--parent` naming the inherited term itself, or any copy of it further up,
+is refused (exit 2, `parent names the term itself`) and nothing is written.
 
 The listing's JSON records and `tcw taxonomy show` name the term it overrides:
 each record carries `overrides`, the full identifier of the inherited term or
