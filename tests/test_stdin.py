@@ -332,3 +332,17 @@ def test_the_timeout_is_configurable(at, monkeypatch, capsys):
 
 def test_the_default_bound_is_two_seconds():
     assert DEFAULT_TIMEOUT == 2.0
+
+
+def test_read_to_end_reads_a_real_file(tmp_path):
+    """The read Windows uses for a redirected file (TCW-204), on a real file.
+    Not through `read_piped_stdin`: off Windows a file still goes through
+    `select`, because a regular-file inode does not always end (tracefs)."""
+    import tcw.stdin
+    p = tmp_path / "intake.txt"
+    p.write_text("from a file\n", encoding="utf-8")
+    fd = os.open(p, os.O_RDONLY)
+    try:
+        assert tcw.stdin._read_to_end(fd) == "from a file\n"
+    finally:
+        os.close(fd)

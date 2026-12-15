@@ -29,6 +29,13 @@ touches `sys.stdin`, and do not read `sys.stdin` afterwards: bytes are taken wit
 `os.read` off the raw descriptor, so anything already pulled into the text
 layer's buffer would be lost.
 
+**On Windows** `select` accepts only network sockets, so it cannot poll standard
+input there. Instead: a redirected regular file is read straight to its end (a
+file there always ends); a pipe is polled with `PeekNamedPipe`, with the same
+gap bound and the same endings; standard input is set to binary mode first; and
+a character device that is not a terminal, such as `NUL`, is not read. On macOS
+and Linux nothing changed: every kind of input goes through `select`.
+
 **Two paths, split on whether a real descriptor exists.** Everything above
 describes the descriptor path. A `sys.stdin` with no `fileno()` — an embedder
 substituting `io.StringIO`, pytest's captured stdin — is not an operating-system
@@ -41,12 +48,25 @@ from __future__ import annotations
 
 import os
 import select
+import stat
 import sys
+import time
 from typing import NoReturn
 
 DEFAULT_TIMEOUT = 2.0
 TIMEOUT_ENV = "TCW_STDIN_TIMEOUT"
 _CHUNK = 65536
+
+# Which way to wait for input. A module global, so tests can simulate Windows.
+_WINDOWS = sys.platform == "win32"
+_PEEK_INTERVAL = 0.02             # seconds between peeks at a Windows pipe
+# The two `PeekNamedPipe` failures that are not failures to read.
+_ERROR_BROKEN_PIPE = 109          # every writer has closed the pipe: the end
+_ERROR_PIPE_LISTENING = 536       # a named pipe's writer has not connected yet:
+                                  # nothing is waiting, keep polling
+# ERROR_PIPE_NOT_CONNECTED (233) is deliberately not the end: it says no process
+# is on the other end, not that the text was delivered in full, so treating it
+# as the end could store a fragment as though it were whole. It is a failure.
 
 
 class StdinTruncated(ValueError):
@@ -101,6 +121,102 @@ def _unreadable(error: BaseException, chunks: bytearray) -> NoReturn:
         f"< /dev/null (< NUL in Windows cmd).") from error
 
 
+# -- Windows ------------------------------------------------------------------
+# `select` on Windows accepts only network sockets; on a pipe or a file it
+# raises at once. So there a pipe is polled with `PeekNamedPipe`, which says
+# how many bytes are waiting without taking them, and a file is read to its
+# end. `msvcrt` and `ctypes` are imported only when this path runs.
+
+def _set_binary(fd: int) -> None:
+    """Make sure the C runtime never reads `fd` in text mode, where a read
+    could go past the peeked count looking for a `\n` after a `\r`, or stop
+    at a Ctrl-Z. CPython normally does this at start-up already."""
+    import msvcrt
+    msvcrt.setmode(fd, os.O_BINARY)
+
+
+def _read_to_end(fd: int) -> str:
+    """Read a regular file to its end. Used on Windows only: a file there
+    always ends, so it needs no bound. (On Linux a regular-file inode such as
+    tracefs's `trace_pipe` can block like a stream, so there files keep the
+    bounded `select` loop.) Errors propagate to the caller."""
+    data = bytearray()
+    while True:
+        block = os.read(fd, _CHUNK)
+        if not block:
+            return data.decode("utf-8", "replace")
+        data += block
+
+
+def _peek_handle(handle, peek_named_pipe, get_last_error) -> int | None:
+    """Ask `PeekNamedPipe` about a pipe: the bytes waiting, `None` when every
+    writer has gone, or 0 while a named pipe's writer has not connected.
+
+    The Windows call and `get_last_error` are passed in, so the mapping of
+    failure codes can be tested off Windows."""
+    import ctypes
+    from ctypes import wintypes
+    available = wintypes.DWORD(0)
+    ok = peek_named_pipe(handle, None, 0, None, ctypes.byref(available), None)
+    if not ok:
+        code = get_last_error()       # at once, before anything can change it
+        if code == _ERROR_BROKEN_PIPE:
+            return None
+        if code == _ERROR_PIPE_LISTENING:
+            return 0
+        raise OSError(f"PeekNamedPipe failed (Windows error {code})")
+    return available.value
+
+
+_kernel32_peek_cache = None
+
+
+def _kernel32_peek():
+    """`kernel32.PeekNamedPipe`, declared explicitly so a 64-bit handle is not
+    cut to 32 bits, and `ctypes.get_last_error`. Windows only."""
+    global _kernel32_peek_cache
+    if _kernel32_peek_cache is None:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        peek = kernel32.PeekNamedPipe
+        peek.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD,
+                         ctypes.POINTER(wintypes.DWORD),
+                         ctypes.POINTER(wintypes.DWORD),
+                         ctypes.POINTER(wintypes.DWORD)]
+        peek.restype = wintypes.BOOL
+        _kernel32_peek_cache = (peek, ctypes.get_last_error)
+    return _kernel32_peek_cache
+
+
+def _peek(fd: int) -> int | None:
+    """`PeekNamedPipe` on the descriptor's Windows handle (see `_peek_handle`)."""
+    import msvcrt
+    return _peek_handle(msvcrt.get_osfhandle(fd), *_kernel32_peek())
+
+
+def _peek_wait(fd: int, wait: float) -> int | None:
+    """Wait up to `wait` seconds for a Windows pipe, with `select`'s meaning:
+    the bytes waiting, `None` once the pipe has ended, or 0 if the gap passed
+    with nothing. A wait of 0 peeks exactly once."""
+    deadline = time.monotonic() + wait
+    while True:
+        available = _peek(fd)        # a module global, looked up each call
+        if available is None or available > 0:
+            return available         # ended, or that many bytes waiting
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return 0                 # the gap passed with nothing
+        time.sleep(min(_PEEK_INTERVAL, left))
+
+
+def _select_wait(fd: int, wait: float) -> int:
+    """Wait up to `wait` seconds with `select` (macOS and Linux): `_CHUNK` if
+    the descriptor is readable, else 0. It never says "ended": an end shows as
+    `os.read` returning `b""`."""
+    return _CHUNK if select.select([fd], [], [], wait)[0] else 0
+
+
 def read_piped_stdin(timeout: float | None = None) -> str:
     """Piped intake, or `""` when there is none. Never blocks indefinitely.
 
@@ -137,11 +253,30 @@ def read_piped_stdin(timeout: float | None = None) -> str:
             return ""     # not readable at all
 
     chunks = bytearray()
+    wait_for = _select_wait
+    if _WINDOWS:
+        try:
+            mode = os.fstat(fd).st_mode
+            if stat.S_ISREG(mode):
+                _set_binary(fd)
+                return _read_to_end(fd)          # a file on Windows always ends
+            if not stat.S_ISFIFO(mode):
+                # A character device such as NUL: reading NUL gives nothing,
+                # and any other device could block for ever, with no way to
+                # poll it. So it is not read.
+                return ""
+            _set_binary(fd)
+        except (OSError, ValueError) as error:
+            _unreadable(error, chunks)
+        wait_for = _peek_wait
     while True:
         try:
-            if not select.select([fd], [], [], wait)[0]:
+            size = wait_for(fd, wait)
+            if size is None:
+                return chunks.decode("utf-8", "replace")     # the writer is gone
+            if size == 0:
                 break                    # the bound expired
-            block = os.read(fd, _CHUNK)
+            block = os.read(fd, min(size, _CHUNK))
         except (OSError, ValueError) as error:
             # An unusable descriptor. Never retry with a blocking read: a
             # fallback that reintroduces the hang is not a fallback. And never
