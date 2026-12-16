@@ -941,7 +941,7 @@ def _refuse_other_spelling(root: Path, path: str) -> None:
         folder = folder / part
     found = exact_child(folder, last)
     if isinstance(found, str):
-        raise Refused(f"'{last}' in {path_text(path)} differs only in letter case from {found} here "
+        raise Refused(f"'{last}' in {path} differs only in letter case from {found} here "
                       f"({_shown(folder / found)}), which already exists; letter case "
                       f"counts in an id-path, and a folder cannot be made beside one "
                       f"whose name differs from it only in letter case")
@@ -1218,7 +1218,7 @@ class FsTreeStore:
         try:
             self.layout = layout_of(self._config())
         except ValueError as bad:
-            raise StoreDeclarationError(f"{self._config_path()}: {bad}") from None
+            raise StoreDeclarationError(f"{path_text(self._config_path())}: {bad}") from None
         # The project the command acts on: this store's own unless it was
         # opened for another (`active_root`), as a source of the active
         # project's view or an owner's store read by `Locator.read` is. Such a
@@ -1240,7 +1240,7 @@ class FsTreeStore:
             # Design 1.5: refused in the active project's own file only, as
             # a configuration line to fix.
             raise StoreDeclarationError(
-                f"{self._config_path()}: '{self.COMPONENT}.extends' was removed in "
+                f"{path_text(self._config_path())}: '{self.COMPONENT}.extends' was removed in "
                 f"TCW 4.0: a project inherits its {self.COMPONENT} from its parents; "
                 f"name each project it inherits from under 'parents:' with an "
                 f"'inherit' that includes {self.COMPONENT}, and delete this key")
@@ -2145,7 +2145,7 @@ class FsTreeStore:
 
     def _no_such(self, target) -> str:
         noun = "term" if self.COMPONENT == "taxonomy" else "capability"
-        return f"no such {noun}: {path_text(target)}"
+        return f"no such {noun}: {target}"
 
     def move(self, id_path: str, new_id_path: str, before_folder, *,
              report=None) -> list[tuple[FullId, FullId]]:
@@ -3300,18 +3300,18 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                              f"(choose: {', '.join(sorted(CAP_STATUSES))})")
         d = self.root / path
         if not self._within_store(d):
-            raise NotFound(f"no such capability: {path_text(path)}")
+            raise NotFound(f"no such capability: {path}")
         _refuse_other_spelling(self.root, path)
         if d.exists() or d.is_symlink():   # a dangling/looping link reads absent
-            raise Refused(f"capability already exists: {path_text(path)}")
+            raise Refused(f"capability already exists: {path}")
         # `add` writes a complete object, so at an inherited path it would be
         # a full copy, which nothing reports once the original moves (TCW-112
         # Design 4.1): `set` writes only what it is given.
         inherited = self.inherited_at(path)
         if inherited is not None:
-            raise Refused(f"cannot add '{path_text(path)}': '{self.project_id}' already inherits "
+            raise Refused(f"cannot add '{path}': '{self.project_id}' already inherits "
                           f"{inherited} there; to change it, override it with tcw "
-                          f"capabilities set {path_text(path)} --field <name>=<value>")
+                          f"capabilities set {path} --field <name>=<value>")
         # After the cheap string and stat refusals, because this one may open a
         # taxonomy store — and before `_write_entry`, which is the point: a create
         # carrying a field the store would reject must leave nothing behind.
@@ -3492,7 +3492,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         # The override's full identifier stops existing once it is removed.
         naming = self._naming(target)
         if naming:
-            raise Refused(f"cannot reset '{identifier}': {path_text(target)} is still named by "
+            raise Refused(f"cannot reset '{identifier}': {target} is still named by "
                           f"{', '.join(naming)}; repoint each at {inherited} first")
         self._rm_object(d, path)
 

@@ -568,7 +568,7 @@ def _as_given(args, *words: str) -> str:
     again" (TCW-114 Design 5.8)."""
     import shlex
     chdir = "".join(f" -C {shlex.quote(c)}" for c in getattr(args, "chdir", None) or [])
-    return f"tcw{path_text(chdir)} " + " ".join(shlex.quote(w) for w in words)
+    return f"tcw{chdir} " + " ".join(shlex.quote(w) for w in words)
 
 
 def _rename(args) -> int:
@@ -770,7 +770,7 @@ def _docs(args) -> int:
     trigger_width = max(len(e.trigger) for e in entries) + 2
     for e in entries:
         description = " ".join(e.description.split())
-        print(f"{path_text(e.path):<{width}}  {'[' + e.trigger + ']':<{trigger_width}}  "
+        print(f"{e.path:<{width}}  {'[' + e.trigger + ']':<{trigger_width}}  "
               f"{description}")
     return codes.OK
 

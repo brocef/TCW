@@ -521,7 +521,7 @@ def test_capabilities_extends_in_the_projects_own_file_is_refused(tmp_path):
     with pytest.raises(ValueError) as excinfo:
         FsCapabilitiesStore.open(child)
     assert str(excinfo.value) == (
-        f"{config}: 'capabilities.extends' was removed in TCW 4.0: a project inherits "
+        f"{Path(config).as_posix()}: 'capabilities.extends' was removed in TCW 4.0: a project inherits "
         f"its capabilities from its parents; name each project it inherits from under "
         f"'parents:' with an 'inherit' that includes capabilities, and delete this key")
 

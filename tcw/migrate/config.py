@@ -698,7 +698,7 @@ def _only_here(root: Path, base: Path, relation, path: str) -> Report:
     pid = relation.id
     return Report(
         "A14", ".tcw/tcw-manifest.local.yaml",
-        f"projects.{pid}.path: {path_text(path)}, which {source}'s projects.{relation.kind}.{pid} "
+        f"projects.{pid}.path: {path}, which {source}'s projects.{relation.kind}.{pid} "
         f"held for everyone, is now only in this file, which is not shared; every "
         f"other person must add their own .tcw/tcw-manifest.local.yaml entry for "
         f"'{pid}'")
@@ -950,12 +950,12 @@ class _Converter:
             relations.children.remove(target)
             self._add(relations, Link(target, (axis,)), axis)
             relations.reports.append(Report(
-                "D6", rel, f"projects.children.{path_text(target)}: dropped; {key} names it, so "
-                           f"'{path_text(target)}' becomes a parent passing {axis} instead"))
+                "D6", rel, f"projects.children.{target}: dropped; {key} names it, so "
+                           f"'{target}' becomes a parent passing {axis} instead"))
             return
         graph = self.graph(subject.id, relations.parents)
         if target in passing(axis, subject.id, graph):                      # E1
-            out.already.append(f"{key}: '{path_text(target)}' is already inherited through "
+            out.already.append(f"{key}: '{target}' is already inherited through "
                                f"parents")
             return
         absent = sorted(self.absent & set(graph))
@@ -969,7 +969,7 @@ class _Converter:
         if member is None:
             if not self.family.blockers or self.family.place(target) is None:
                 relations.blockers.append(Blocker(
-                    "B14", rel, f"{key}: names project '{path_text(target)}', which no projects: "
+                    "B14", rel, f"{key}: names project '{target}', which no projects: "
                                 f"entry of the family names; TCW 3 refused it too",
                     "remove the entry, or name the project under projects:, then run "
                     "'tcw migrate' again"))
@@ -978,7 +978,7 @@ class _Converter:
             return
         if subject.id in self.ancestors(target) and target not in relations.children:
             relations.blockers.append(Blocker(                                # E5
-                "B4", rel, f"{key}: '{path_text(target)}' is a descendant of this project and not "
+                "B4", rel, f"{key}: '{target}' is a descendant of this project and not "
                            f"its listed child; TCW 4 has no link for a project extending "
                            f"its descendant", "remove the entry, then run 'tcw migrate' "
                                               "again"))

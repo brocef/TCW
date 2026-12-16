@@ -814,7 +814,7 @@ def checkout_folder_3x(project_root: Path, declaration: RepoDecl3) -> Path:
         try:
             value = Path(declaration.checkout).expanduser()
         except RuntimeError as error:
-            raise ValueError(f"repository.checkout '{path_text(declaration.checkout)}' cannot be "
+            raise ValueError(f"repository.checkout '{declaration.checkout}' cannot be "
                              f"resolved: {error}") from None
         return value if value.is_absolute() else (Path(project_root) / value)
     return _cache_root_3x() / _cache_key_3x(declaration)
@@ -972,15 +972,15 @@ def route_entry_3x(path: str, *, extends: set[str], children: list[str],
         return None, path
     if head in children:
         if not rest:
-            return f"{path_text(path)}: names project '{head}' but no capability"
+            return f"{path}: names project '{head}' but no capability"
         if has_ledger and head in own_namespaces:
-            return (f"{path_text(path)}: ambiguous — '{head}' is both a child project of this "
+            return (f"{path}: ambiguous — '{head}' is both a child project of this "
                     f"project and a namespace in this project's capabilities ledger")
         return head, rest
     if has_ledger:
         return None, path
     qualifiers = ", ".join(children) or "it declares no child projects"
-    return (f"{path_text(path)}: this project ('{project_id}') keeps no capabilities ledger; "
+    return (f"{path}: this project ('{project_id}') keeps no capabilities ledger; "
             f"qualify the path with a child project id ({qualifiers})")
 
 
@@ -1033,7 +1033,7 @@ def route_term_entry_3x(path: str, *, children: list[str], own: set[str],
     owners = ([project_id] if own_has else []) + inherited
     ids = [f"'{head}.taxonomy/{rest}'", *(f"'{owner}.taxonomy/{path}'" for owner in owners)]
     return TermClash(
-        f"{path_text(path)}: ambiguous — '{head}' is both a child project of this project and a "
+        f"{path}: ambiguous — '{head}' is both a child project of this project and a "
         f"namespace in {' and '.join(places)}",
         f"write it as {_either_or(ids)}, then run 'tcw migrate' again")
 

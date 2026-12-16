@@ -740,8 +740,8 @@ def disagreement(child: FullId, folder_parent: FullId | None,
     if parent is not None and str(parent) == str(folder_parent):
         return None
     named = str(parent) if parent is not None else "not set"
-    return (f"{child} sits in the folder of {path_text(folder_parent)}, but its parent is "
-            f"{named}; parent: decides (set it to {path_text(folder_parent)}, or move the folder)")
+    return (f"{child} sits in the folder of {folder_parent}, but its parent is "
+            f"{named}; parent: decides (set it to {folder_parent}, or move the folder)")
 
 
 # ---------------------------------------------------------------------------

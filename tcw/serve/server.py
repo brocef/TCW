@@ -30,7 +30,6 @@ from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused, T
                         Unreachable, UsageError)
 from tcw.serve.services import Services
 from tcw.store.base import MultipleMatch, StaleRevision
-from tcw.output import path_text
 
 DEFAULT_PORT = 8765
 HOST = "127.0.0.1"
@@ -358,7 +357,7 @@ class TcwHandler(BaseHTTPRequestHandler):
                     found = (candidate, match)
                     break
         if found is None:
-            raise not_found(f"no API route {method} {path_text(path)}")
+            raise not_found(f"no API route {method} {path}")
         request = Request(method, path, query, body, self.server, found[1])
         # One request is one command (TCW-113 Design 3.5): a Jira search is
         # made once for it, and kept for no other request (plan choice 10).

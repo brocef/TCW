@@ -16,7 +16,6 @@ import re
 from pathlib import Path
 
 from tcw.store.base import RepositoryDeclaration, StoreDeclarationError
-from tcw.output import path_text
 
 
 def normalized_url(url: str) -> str:
@@ -110,7 +109,7 @@ def checkout_root(project_root: Path, declaration: RepositoryDeclaration) -> Pat
             value = Path(declaration.checkout).expanduser()
         except RuntimeError as error:
             raise StoreDeclarationError(
-                f"repository.checkout '{path_text(declaration.checkout)}' cannot be "
+                f"repository.checkout '{declaration.checkout}' cannot be "
                 f"resolved: {error}") from None
         return value if value.is_absolute() else (project_root / value)
     return _cache_root() / _cache_key(declaration)

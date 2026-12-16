@@ -70,7 +70,7 @@ def test_m1_a_relative_locator_is_the_shared_path_as_written(tcw, tmp_path, far)
 
 def only_here(path, relation: str = "upstream", source: str = "tcw-config.yaml") -> str:
     """A14's line for 'core' (review round 1, finding 1)."""
-    return (f"  A14 .tcw/tcw-manifest.local.yaml: projects.core.path: {Path(path).as_posix()}, which "
+    return (f"  A14 .tcw/tcw-manifest.local.yaml: projects.core.path: {path}, which "
             f"{source}'s projects.{relation}.core held for everyone, is now only in "
             f"this file, which is not shared; every other person must add their own "
             f".tcw/tcw-manifest.local.yaml entry for 'core'")

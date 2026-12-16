@@ -23,7 +23,6 @@ from tcw.tree_scope import (LEFT_OUT, active_store, covered_for, print_rows, ref
 from tcw.stdin import read_piped_stdin
 from tcw.store.base import NotASlug
 from tcw.store.fs import FsTaxonomyStore, find_component_project, no_store_here
-from tcw.output import path_text
 
 NAME = "taxonomy"
 
@@ -134,7 +133,7 @@ def _set(args: argparse.Namespace) -> int:
     target, wrote = st.set_labels(args.path, changes)
     changed(st.changed)
     if not wrote:
-        say(f"{path_text(target)}: no label changed")
+        say(f"{target}: no label changed")
     return codes.OK
 
 

@@ -668,22 +668,22 @@ def _enter(target: str, args: argparse.Namespace) -> None:
         found = parse_address(target)
         if not isinstance(found, FolderAddress):
             raise UsageError(
-                f"{path_text(target)} names an object, not a folder; tcw -C takes a folder "
+                f"{target} names an object, not a folder; tcw -C takes a folder "
                 f"address, tcw://<project>[.<namespace>].path/<folder>")
         try:
             _check_here(args)
         except TcwError as error:
             # The project refused here is the one the address is found from,
             # not the one it names, so the message says so.
-            raise _resolving(error, f"resolving {path_text(target)} from {path_text(os.getcwd())}: ")
+            raise _resolving(error, f"resolving {target} from {path_text(os.getcwd())}: ")
         here = find_project_root()
         if here is None:
-            raise TcwError(f"tcw -C {path_text(target)} needs a TCW project here to find "
+            raise TcwError(f"tcw -C {target} needs a TCW project here to find "
                            f"'{found.project}' from; give the folder's path instead")
         from tcw.locate import Locator, resolve_folder_address
         folder = resolve_folder_address(found, Locator.of(here), here)
     if not folder.is_dir():
-        raise UsageError(f"cannot run in {path_text(target)}: no such folder")
+        raise UsageError(f"cannot run in {target}: no such folder")
     os.chdir(folder)
     if has_scheme(target):
         _runs_as(found, target, folder)
@@ -708,11 +708,11 @@ def _runs_as(address, target: str, folder: Path) -> None:
     root = find_project_root()
     to_run = f"give tcw://{address.project}.path/ to run as '{address.project}'"
     if root is None:
-        raise UsageError(f"{path_text(target)} is {path_text(folder.resolve())}, which is in no TCW project; "
+        raise UsageError(f"{target} is {path_text(folder.resolve())}, which is in no TCW project; "
                          f"{to_run}")
     active = Locator.of(root).project_id
     if active != address.project:
-        raise UsageError(f"{path_text(target)} is a folder of project '{active}', so the command "
+        raise UsageError(f"{target} is a folder of project '{active}', so the command "
                          f"would run as '{active}', not '{address.project}'; {to_run}")
 
 
