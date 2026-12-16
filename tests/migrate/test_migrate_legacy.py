@@ -109,6 +109,23 @@ def test_links_outside_code_are_found_with_their_place():
     assert found[1].parsed == legacy.TcwRef3("", "W", "app/APP-1-a")
 
 
+def test_a_link_is_found_whatever_the_case_of_its_scheme():
+    """TCW-220 AC 1: 4.0 reads the scheme in any case (TCW-155) and calls such
+    a link a 3.x reference, so migrate finds it too; the link keeps the text
+    as written, so the edit replaces exactly that."""
+    text = "[x](TCW://C/cli/x) and [y](Tcw://core/T/term)\n"
+    found = legacy.links_3x(text)
+    assert [link.uri for link in found] == ["TCW://C/cli/x", "Tcw://core/T/term"]
+    assert all(text[link.start:link.end] == link.uri for link in found)
+    assert [link.parsed for link in found] == [legacy.TcwRef3("", "C", "cli/x"),
+                                               legacy.TcwRef3("core", "T", "term")]
+
+
+def test_the_3x_parser_itself_still_reads_only_the_lower_case_scheme():
+    """TCW-220 AC 2: `parse_tcw_uri_3x` stays the copy of 3.x's parser."""
+    assert legacy.parse_tcw_uri_3x("TCW://C/cli/x") is None
+
+
 def test_a_link_is_parsed_as_3x_parsed_it():
     assert legacy.parse_tcw_uri_3x("tcw://core/T/term") == legacy.TcwRef3("core", "T", "term")
     assert legacy.parse_tcw_uri_3x("tcw://c//cli/x") == legacy.TcwRef3("", "C", "cli/x")
