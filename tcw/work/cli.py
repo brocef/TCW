@@ -39,6 +39,7 @@ from tcw.work.open import (existing_item, external_stages_of, name_item, open_ba
                            resolve_work_input)
 from tcw.work.record import item_record, readable
 from tcw.work.scoped import COUNTED_ACROSS
+from tcw.output import path_text
 
 NAME = "work"
 
@@ -226,7 +227,7 @@ def _blocks_removed(args) -> UsageError:
                 folder = str(locator.owner_root(owner, named_by=locator.root).resolve())
         except Exception:               # looking never changes the exit (2.2)
             pass
-        where = f" -C {_quoted(folder)}" if folder else ""
+        where = f" -C {_quoted(path_text(folder))}" if folder else ""
     else:
         blocker = _quoted(blocker)
     return UsageError(f"work edit --blocks is removed in TCW 4: record it on the "

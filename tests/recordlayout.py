@@ -84,10 +84,10 @@ def write_record(root: Path, namespace: str, path: str, *, layout: str,
     if layout == "state-file":
         write_state_data(folder / STATE[namespace], fields)
         if description is not None:
-            (folder / DESCRIPTION).write_text(description, encoding="utf-8")
+            (folder / DESCRIPTION).write_text(description, encoding="utf-8", newline="")
     elif layout == "front-matter":
         (folder / DESCRIPTION).write_text(front_matter_text(fields, description or ""),
-                                          encoding="utf-8")
+                                          encoding="utf-8", newline="")
     else:
         raise ValueError(layout)
     return folder

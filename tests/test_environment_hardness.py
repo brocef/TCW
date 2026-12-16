@@ -634,7 +634,7 @@ def test_load_yaml_refuses_a_document_that_is_not_a_mapping(tmp_path, text, foun
     p.write_text(text, encoding="utf-8")
     with pytest.raises(yaml.YAMLError) as caught:
         load_yaml(p)
-    assert str(p) in str(caught.value)
+    assert p.as_posix() in str(caught.value)
     assert found in str(caught.value)
 
 

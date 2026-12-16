@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from tcw.migrate.model import Blocker, Delete, Move, Report, Step, TicketEdit, Write
+from tcw.output import path_text
 
 #: The lines a stopped run ends with (Design 2.7, 8.6).
 RUN_AGAIN = "run 'tcw migrate' again to finish"
@@ -68,7 +69,7 @@ def shown(root: Path | None, rel: str) -> str:
     outer = checkouts(base)
     if outer and target.is_relative_to(outer[-1]):
         return rel
-    return str(target)
+    return path_text(target)
 
 
 def step_line(step: Step, *, dry: bool = False, root: Path | None = None) -> str:
@@ -125,12 +126,12 @@ def ticket_line(edit: TicketEdit, *, dry: bool = False) -> str:
 
 
 def report_line(report: Report) -> str:
-    return f"{report.code} {report.where}: {report.text}"
+    return f"{report.code} {path_text(report.where)}: {report.text}"
 
 
 def blocker_line(blocker: Blocker) -> str:
     fix = f"; {blocker.fix}" if blocker.fix else ""
-    return f"{blocker.code} {blocker.where}: {blocker.why}{fix}"
+    return f"{blocker.code} {path_text(blocker.where)}: {blocker.why}{fix}"
 
 
 def _number(report: Report) -> int:

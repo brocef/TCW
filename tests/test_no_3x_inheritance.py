@@ -118,7 +118,7 @@ def offenders(root: Path = TESTS) -> list[str]:
         text = path.read_text(encoding="utf-8")
         for form, pattern in FIXTURE_FORMS.items():
             if pattern.search(text) and path.name not in ALLOWED[form]:
-                found.append(f"{path.relative_to(root)}: {form}")
+                found.append(f"{path.relative_to(root).as_posix()}: {form}")
     return found
 
 

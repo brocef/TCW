@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._gitbash import BASH, msys_path, resolve, script_command, script_file
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "session_bootstrap.sh"
 
@@ -46,7 +48,7 @@ def _stub(bindir: Path, name: str, body: str, shebang: str = "#!/bin/sh") -> Pat
     """
     bindir.mkdir(parents=True, exist_ok=True)
     p = bindir / name
-    p.write_text(shebang + "\n" + body)
+    p.write_text(shebang + "\n" + body, newline="\n")
     p.chmod(0o755)
     return p
 
@@ -57,9 +59,9 @@ def _recording_pipx(bindir: Path, log: Path, rc: int = 0, installs: Path | None 
     On success it also drops a `tcw` stub, the way a real install would put the
     CLI on PATH — which is what lets the follow-up run reach the steady state.
     """
-    body = f'printf "%s\\n" "$*" >> {log}\n'
+    body = f'printf "%s\\n" "$*" >> {msys_path(log)}\n'
     if installs is not None:
-        body += f'printf "#!/bin/sh\\n" > {installs}\nchmod 755 {installs}\n'
+        body += f'printf "#!/bin/sh\\n" > {msys_path(installs)}\nchmod 755 {msys_path(installs)}\n'
     body += f"exit {rc}\n"
     _stub(bindir, "pipx", body)
 
@@ -69,14 +71,14 @@ def _run(root: Path, sentinel: Path, bindir: Path, path: str | None = None):
     # The docstring's hermeticity claim, made true by construction rather than by
     # assuming /usr/bin has no pipx — distro-packaged pipx lives exactly there,
     # and a run that reached it would rebuild the developer's real install.
-    found = shutil.which("pipx", path=path)
-    assert found is None or found.startswith(f"{bindir}/"), f"real pipx on the test PATH: {found}"
+    found = resolve("pipx", path)
+    assert found is None or Path(found).parent == bindir, f"real pipx on the test PATH: {found}"
     env = {
         "PATH": path,
         "HOME": os.environ.get("HOME", "/tmp"),
     }
     return subprocess.run(
-        [str(SCRIPT), str(root), str(sentinel)],
+        script_command(SCRIPT, root, sentinel),
         capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(root.parent),
     )
 
@@ -107,7 +109,7 @@ def test_editable_install_is_left_alone(tmp_path):
     sentinel = tmp_path / "installed-version"  # never written: nothing installed us
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 0\n")  # "yes, editable"
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log)
 
@@ -131,7 +133,7 @@ def test_editable_install_owned_by_another_interpreter_is_left_alone(tmp_path):
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 0\n")  # the venv's own: "editable"
     _stub(bindir, "python3", "exit 1\n")  # PATH's: never heard of tcw
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log)
 
@@ -187,7 +189,7 @@ def test_failed_install_prints_one_line_and_retries_next_time(tmp_path):
     sentinel.write_text('__version__ = "0.0.1"\n')
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 1\n")  # a plain install: replaceable
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log, rc=1)
 
@@ -225,7 +227,7 @@ def test_failed_pinned_install_names_the_version_and_retries(tmp_path):
     sentinel.write_text('__version__ = "0.0.1"\n')
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 1\n")  # a plain install: replaceable
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log, rc=1)
 
@@ -320,7 +322,7 @@ def _owned_tcw(bindir: Path, version: str, editable: bool) -> None:
     owner = _stub(bindir, "python3.11",
                   f'if [ "$1" = - ]; then exit {0 if editable else 1}; fi\n'
                   f'echo "tcw {version}"\n')
-    _stub(bindir, "tcw", f'echo "tcw {version}"\n', shebang=f"#!{owner}")
+    _stub(bindir, "tcw", f'echo "tcw {version}"\n', shebang=f"#!{msys_path(owner)}")
 
 
 def _assert_warning(r, cli: str, skills: str) -> None:
@@ -415,9 +417,9 @@ def test_successful_install_is_compared_after_the_install(tmp_path):
     _owned_tcw(bindir, "2.5.0", editable=False)
     log = tmp_path / "pipx.log"
     _stub(bindir, "pipx",
-          f'printf "%s\\n" "$*" >> {log}\n'
-          f'printf \'#!/bin/sh\\necho "tcw 2.4.0"\\n\' > {bindir / "tcw"}\n'
-          f'chmod 755 {bindir / "tcw"}\n')
+          f'printf "%s\\n" "$*" >> {msys_path(log)}\n'
+          f'printf \'#!/bin/sh\\necho "tcw 2.4.0"\\n\' > {msys_path(bindir / "tcw")}\n'
+          f'chmod 755 {msys_path(bindir / "tcw")}\n')
 
     r = _run(root, sentinel, bindir)
 
@@ -554,8 +556,8 @@ def test_script_and_probe_together_decide_on_a_tcw_cli_install(tmp_path, editabl
     site.mkdir()
     _dist_info(site, "tcw-cli", editable)
 
-    owner = _stub(bindir, "python3.11", f'PYTHONPATH={site} exec {sys.executable} -S "$@"\n')
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    owner = _stub(bindir, "python3.11", f'PYTHONPATH="{site}" exec "{msys_path(sys.executable)}" -S "$@"\n')
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log)
 
@@ -571,15 +573,38 @@ def test_script_and_probe_together_decide_on_a_tcw_cli_install(tmp_path, editabl
 # --- the real thing ----------------------------------------------------------
 
 
+def _owner_of_tcw() -> str | None:
+    """The interpreter the script itself asks about the `tcw` on PATH: its own
+    `tcw_interpreter`, run under BASH, as a native path. None where it names
+    none (a version manager's shim)."""
+    function = re.search(r"^tcw_interpreter\(\) \{\n.*?^\}\n", SCRIPT.read_text(encoding="utf-8"),
+                         re.MULTILINE | re.DOTALL).group(0)
+    code = (function + 'py="$(tcw_interpreter)" || exit 1\n'
+            'if command -v cygpath >/dev/null 2>&1; then cygpath -w "$py"; else printf "%s\\n" "$py"; fi\n')
+    with tempfile.TemporaryDirectory() as folder:
+        r = subprocess.run([BASH, script_file(folder, code)], capture_output=True, text=True,
+                           encoding="utf-8")
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
 def _this_machine_has_an_editable_tcw() -> bool:
+    """Whether the `tcw` on PATH is an editable install, asked of the
+    interpreter that owns it, as the script asks: the one running these tests
+    can be a different environment (a development venv beside a released
+    `tcw` on PATH), which is how this test once ran where it did not apply.
+    With no interpreter named (a shim), this one is asked, as before."""
     if shutil.which("tcw") is None:
         return False
+    owner = _owner_of_tcw() or sys.executable
     # From a neutral cwd: inside a TCW checkout the repo's own `tcw.egg-info`
     # would answer instead of the installed dist-info.
-    return subprocess.run(
-        [sys.executable, "-c", _EDITABLE_PROBE],
-        cwd=tempfile.gettempdir(), capture_output=True,
-    ).returncode == 0
+    try:
+        return subprocess.run(
+            [owner, "-c", _EDITABLE_PROBE],
+            cwd=tempfile.gettempdir(), capture_output=True,
+        ).returncode == 0
+    except OSError:
+        return False
 
 
 @pytest.mark.skipif(
@@ -604,9 +629,9 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
     _recording_pipx(bindir, log)
 
     r = subprocess.run(
-        [str(SCRIPT), str(REPO), str(sentinel)],
+        script_command(SCRIPT, REPO, sentinel),
         capture_output=True, text=True, encoding="utf-8", cwd=str(REPO),
-        env={**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"},
+        env={**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"},
     )
 
     assert r.returncode == 0
@@ -616,3 +641,46 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
     assert not lines or lines[0].startswith(WARNING), r.stdout
     assert not log.exists(), "the hook force-installed over the maintainer's dev checkout"
     assert not sentinel.exists()
+# --- Windows: `tcw` is a launcher, `tcw.exe` (TCW-232) ------------------------
+
+def _launcher(bindir: Path, interpreter: Path, quoted: bool) -> Path:
+    """A stand-in for the `tcw.exe` pip, pipx or uv writes: a binary whose
+    first line is not a shebang, holding a `#!` line that names the
+    interpreter, before the archive of the script it runs."""
+    named = f'"{interpreter}"' if quoted else str(interpreter)
+    bindir.mkdir(parents=True, exist_ok=True)
+    p = bindir / "tcw"
+    # A decoy `#!` in the binary part, as a launcher's code can hold by chance:
+    # the interpreter is the last one, just before the archive.
+    decoy = b'#!C:\\nowhere\\python.exe\x00'
+    p.write_bytes(b"MZ\x90\x00\x03\x00\x00\x00\x04\x00" + bytes(range(1, 9)) + b"\n"
+                  + b"\x00\x01binary\x00" + decoy + f"#!{named}\n".encode() + b"PK\x03\x04archive")
+    p.chmod(0o755)
+    return p
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a launcher `tcw.exe` exists only on Windows")
+@pytest.mark.parametrize("folder", ["bin", "my bin"])
+@pytest.mark.parametrize("editable, forced", [(True, False), (False, True)])
+def test_on_windows_the_launcher_names_the_interpreter_to_ask(tmp_path, folder, editable, forced):
+    """On Windows the `tcw` on PATH is `tcw.exe`, whose first line is binary.
+    Read as a shebang it named no interpreter, so the plugin never upgraded
+    the CLI there. The interpreter is the `#!` line inside the launcher,
+    quoted when its path holds a space."""
+    root = _clone(tmp_path)
+    sentinel = tmp_path / "installed-version"
+    bindir = tmp_path / folder
+    site = tmp_path / "site-packages"
+    site.mkdir()
+    _dist_info(site, "tcw-cli", editable)
+
+    owner = _stub(bindir, "python3.11.exe",
+                  f'PYTHONPATH="{site}" exec "{msys_path(sys.executable)}" -S "$@"\n')
+    _launcher(bindir, owner, quoted=" " in folder)
+    log = tmp_path / "pipx.log"
+    _recording_pipx(bindir, log)
+
+    r = _run(root, sentinel, bindir, path=f"{msys_path(bindir)}:{SYSTEM_PATH}")
+
+    assert r.returncode == 0, r.stderr
+    assert log.exists() is forced, (r.stdout, r.stderr)

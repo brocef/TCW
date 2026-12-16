@@ -80,6 +80,6 @@ def test_open_project_not_declared_and_absent(pq):
     p, q = pq
     with pytest.raises(UnknownProject, match="check the spelling"):
         open_project("nobody", p)
-    shutil.rmtree(q)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(q)
     with pytest.raises(Unreachable):
         open_project("q", p)

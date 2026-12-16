@@ -31,9 +31,24 @@ fi
 tcw_interpreter() {
     local app py
     app="$(command -v tcw)" || return 1
-    IFS= read -r py <"$app" 2>/dev/null || return 1
-    py="${py#\#!}"
-    py="${py%% *}"
+    if [ "$(head -c 2 "$app" 2>/dev/null)" = "MZ" ]; then
+        # On Windows `tcw` is `tcw.exe`, a launcher pip, pipx or uv wrote. The
+        # interpreter it runs is named by a `#!` line inside the binary, just
+        # before the archive of the script it launches, so the last such line
+        # is taken; a path with a space in it is quoted there, in a closed
+        # pair of quotes. Git Bash then names it `/c/...`.
+        py="$(LC_ALL=C grep -a -o -E '#!("[A-Za-z]:[^"[:cntrl:]]*python[0-9.]*\.exe"|[A-Za-z]:[^" [:cntrl:]]*python[0-9.]*\.exe)' "$app" 2>/dev/null | tail -n 1)"
+        py="${py#\#!}"
+        py="${py#\"}"
+        py="${py%\"}"
+        [ -n "$py" ] || return 1
+        command -v cygpath >/dev/null 2>&1 || return 1
+        py="$(cygpath -u "$py")" || return 1
+    else
+        IFS= read -r py <"$app" 2>/dev/null || return 1
+        py="${py#\#!}"
+        py="${py%% *}"
+    fi
     case "$py" in
         /*/python | /*/python[0-9.]*) printf '%s\n' "$py" ;;
         # No absolute Python shebang: a version manager's shim

@@ -18,6 +18,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._gitbash import BASH, BASH_ON_PATH, script_file
+
 from tests.test_docs_describe_3_0 import link_problems
 
 REPO = Path(__file__).resolve().parent.parent
@@ -851,14 +853,14 @@ def test_step_9s_patterns_find_a_whole_old_name_and_not_a_longer_one(tmp_path):
         "not 2026-09-30-run-ci-extra, a longer name\n"
         "not oldXname+x\n"
         "tcw://work/old.name+x\n")
-    subprocess.run(["sh", "-c", builder], cwd=tmp_path, check=True)
+    subprocess.run(["sh", script_file(tmp_path, builder, "build.sh")], cwd=tmp_path, check=True)
     # The check's own search (review round 2, D2), with the plan's folders
     # and documents standing for the sample's one folder.
     [search] = [s for s in SPAN.findall(check(9)) if "-f <the file of patterns>" in s]
     command = (search.replace("<the file of patterns>", "old.re")
                .replace("<open item folders> <live documents>", "docs"))
     assert "<" not in command, command
-    found = subprocess.run(["sh", "-c", command], cwd=tmp_path,
+    found = subprocess.run(["sh", script_file(tmp_path, command, "search.sh")], cwd=tmp_path,
                            capture_output=True, text=True, encoding="utf-8").stdout
     assert sorted(line.split(":")[1] for line in found.splitlines()) == ["1", "2", "5"], found
 
@@ -881,7 +883,7 @@ def _places(tmp_path: Path, setup, path: str = _PATH) -> list[str]:
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     setup(repo, tmp_path)
     snippet = places_block().split("\n", 1)[1].rsplit("```", 1)[0]
-    out = subprocess.run(["bash", "-c", snippet], cwd=repo, capture_output=True,
+    out = subprocess.run([BASH_ON_PATH, script_file(tmp_path, snippet)], cwd=repo, capture_output=True,
                          text=True, encoding="utf-8", env={"HOME": str(home), "PATH": path})
     assert out.returncode == 0, out.stderr
     return out.stdout.splitlines()
@@ -908,6 +910,10 @@ def _gnu_realpath(tmp_path: Path) -> str:
     """A PATH whose `realpath` behaves as GNU's does without options: it
     resolves a link that points nowhere instead of failing, as macOS's
     fails."""
+    if sys.platform == "win32":
+        # Git for Windows' own `realpath` is GNU's, and a shim run by a
+        # native Python would answer in `C:\\` paths the shell cannot compare.
+        return _PATH
     bin_dir = tmp_path / "gnu-bin"
     bin_dir.mkdir()
     shim = bin_dir / "realpath"
@@ -931,13 +937,22 @@ def test_step_12s_places_follow_links_and_keep_the_project_relative(tmp_path, re
     machine runs it."""
     path = _gnu_realpath(tmp_path) if realpath == "GNU's" else _PATH
     places = _places(tmp_path, _links, path)
-    root = str((tmp_path / "repo").resolve())
+    root = _shell_path(tmp_path / "repo")
     assert "AGENTS.md" in places and "CLAUDE.md" not in places, places
     assert "docs/notes.md" in places, places
-    assert str((tmp_path / "outside").resolve()) in places, places
+    assert _shell_path(tmp_path / "outside") in places, places
     assert not [p for p in places if p.endswith("gone")], places
-    assert not [p for p in places if p.startswith(root)], places
+    # git spells the root `C:/...` on Windows, the shell `/c/...` or `/tmp/...`
+    spellings = (root, (tmp_path / "repo").resolve().as_posix())
+    assert not [p for p in places if p.startswith(spellings)], places
     assert len(places) == len(set(places)), places
+
+
+def _shell_path(path: Path) -> str:
+    """`path` resolved as the shell running the snippet spells it: Git Bash
+    names `C:\\Users\\...\\Temp` `/tmp`, so Python's spelling is not it."""
+    return subprocess.run([BASH, "-c", 'cd "$1" && pwd -P', "_", path.as_posix()],
+                          capture_output=True, text=True, check=True).stdout.strip()
 
 
 def _pi_capitals(repo: Path, tmp_path: Path) -> None:
@@ -984,7 +999,7 @@ def test_step_12s_check_reads_only_this_runs_expected_names(tmp_path):
     reader = _expected_names_reader()
     for run, lines in (("## Run 1", "AGENTS.md:first run\nAGENTS.md:second run\n"),
                        ("## Run 2", "AGENTS.md:second run\n")):
-        out = subprocess.run(["bash", "-c", reader], cwd=tmp_path, capture_output=True,
+        out = subprocess.run([BASH_ON_PATH, script_file(tmp_path, reader)], cwd=tmp_path, capture_output=True,
                              text=True, encoding="utf-8", env={"LOG": str(log), "RUN": run, "PATH": _PATH})
         assert out.stdout == lines, (run, out.stdout, out.stderr)
     assert "records the step under\n`### Agent instructions`" in check(12)

@@ -19,15 +19,27 @@ def say(line: str) -> None:
     print(line, file=sys.stderr)
 
 
+def path_text(path: object) -> str:
+    """`path` as text written for a person names it: with `/` between its
+    parts on every system (TCW-229). On Windows that turns each `\\` into
+    `/`, which a Windows path can only hold as a separator; elsewhere a `\\`
+    is part of a name and is left alone. A value that is not a path is
+    formatted as an f-string formats it, so a message may pass any value.
+    `sys.platform` is read on each call, so a test can stand in for either
+    system."""
+    text = os.fspath(path) if isinstance(path, (str, os.PathLike)) else f"{path}"
+    return text.replace("\\", "/") if sys.platform == "win32" else text
+
+
 def shown(path: str | os.PathLike) -> str:
     """`path` relative to the current directory when it is inside it, else
-    absolute."""
+    absolute, as `path_text` spells it."""
     path = Path(path)
     absolute = path if path.is_absolute() else Path.cwd() / path
     try:
-        return str(absolute.relative_to(Path.cwd()))
+        return path_text(absolute.relative_to(Path.cwd()))
     except ValueError:
-        return str(absolute)
+        return path_text(absolute)
 
 
 def wrote(path: str | os.PathLike) -> None:

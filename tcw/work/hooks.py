@@ -2,7 +2,8 @@
 
 **Trust model.** `tcw-config.yaml` lives in the user's own repository and is
 trusted exactly as much as any other file there — a `Makefile`, a git hook, a
-`conftest.py`. Commands run through the shell so pipelines and `&&` work. This is
+`conftest.py`. Commands run through the shell so pipelines and `&&` work: `sh`
+on every system, which on Windows is Git for Windows' (`shell_args`). This is
 stated plainly so nobody mistakes it for a sandbox.
 
 `tcw serve` runs no `pre` hooks and moves no item: running configured shell
@@ -12,6 +13,8 @@ ticket, which runs the request stage's `post` hooks, exactly as
 `tcw work tickets adopt` does, because the item it makes would otherwise
 differ from the one the CLI makes.
 """
+import functools
+import os
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -19,6 +22,72 @@ from pathlib import Path
 
 from tcw.output import shown
 from tcw.work.config import Binding
+
+
+def _on_path(name: str) -> Path | None:
+    """The first `<name>.exe` in a folder on `PATH`. Walked here rather than
+    with `shutil.which`, which on Windows also searches the current folder
+    first, where a project could have put its own `sh.exe`. An entry Windows
+    allows in quotes (`"C:\\Program Files\\Git\\cmd"`) is read without them."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        folder = folder.strip().strip('"')
+        if os.path.isabs(folder):       # `.` or a relative folder is the current one
+            candidate = Path(folder) / f"{name}.exe"
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def _git_install(git: Path) -> Path | None:
+    """The Git for Windows install that holds `git`, or None. Only the places
+    such an install keeps its own `git.exe` count (`cmd/`, `bin/`,
+    `mingw64/bin/`), and only a folder that also holds `cmd/git.exe` and an
+    `sh.exe`: a `git.exe` anywhere else, such as a shim in
+    `C:\\ProgramData\\chocolatey\\bin`, names no install, and climbing from it
+    could reach a folder any user may write to, such as `C:\\` or
+    `C:\\ProgramData`."""
+    folder = git.parent
+    roots = []
+    if folder.name.lower() in ("cmd", "bin"):
+        roots.append(folder.parent)
+    if folder.name.lower() == "bin" and folder.parent.name.lower() == "mingw64":
+        roots.append(folder.parent.parent)
+    for root in roots:
+        if (root / "cmd" / "git.exe").is_file() and any(
+                (root / sub / "sh.exe").is_file() for sub in ("bin", "usr/bin")):
+            return root
+    return None
+
+
+@functools.lru_cache(maxsize=None)
+def _windows_sh() -> str | None:
+    """A POSIX `sh` on Windows: on `PATH`, or else in the Git for Windows
+    install that holds the `git.exe` on `PATH` (`bin/sh.exe`, else
+    `usr/bin/sh.exe`). Never `bash`: on Windows a bare `bash` can be WSL's,
+    in `System32`. Looked up once per process, so a long-running `tcw serve`
+    started before Git was installed runs hooks in cmd until it is
+    restarted."""
+    found = _on_path("sh")
+    if found is not None:
+        return str(found)
+    git = _on_path("git")
+    root = _git_install(git.resolve()) if git is not None else None
+    if root is not None:
+        for sh in (root / "bin" / "sh.exe", root / "usr" / "bin" / "sh.exe"):
+            if sh.is_file():
+                return str(sh)
+    return None
+
+
+def shell_args(command: str) -> tuple[list[str] | str, bool]:
+    """`(args, shell)` for `subprocess`: the command through `/bin/sh` on
+    macOS and Linux, and through a POSIX `sh` on Windows too, so one hook
+    works on all three. Where Windows has none, cmd.exe, as before."""
+    if sys.platform == "win32":
+        sh = _windows_sh()
+        if sh is not None:
+            return [sh, "-c", command], False
+    return command, True
 
 
 @dataclass(frozen=True)
@@ -74,9 +143,10 @@ def run_bindings(bindings: list[Binding], project_root: Path, env: dict[str, str
             source = f" from {variable}"
         elif name_origin and file is not None:
             source = f" from {shown(file)}"
+        args, shell = shell_args(binding.ref)
         try:
             r = subprocess.run(
-                binding.ref, shell=True, cwd=str(project_root),
+                args, shell=shell, cwd=str(project_root),
                 env={**env, "TCW_CONFIG_DIR": str(config_dir(binding, project_root))},
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                 # A hook reads only the stdin it was given, which is none: an

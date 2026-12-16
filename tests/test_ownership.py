@@ -45,7 +45,7 @@ def test_another_projects_object_is_refused_naming_its_folder(side_by_side):
     app, core = side_by_side
     message = str(refusal(CORE_X, app))
     assert message == (f"core.capabilities/cli/x belongs to project 'core'; run the "
-                       f"command there: tcw -C {core.resolve()} …")
+                       f"command there: tcw -C {core.resolve().as_posix()} …")
 
 
 def test_a_reason_sits_between_the_owner_and_where_to_go(side_by_side):
@@ -53,7 +53,7 @@ def test_a_reason_sits_between_the_owner_and_where_to_go(side_by_side):
     reason = ", and 'app' does not inherit it, so it cannot be overridden here"
     message = str(refusal(CORE_X, app, reason=reason))
     assert message == (f"core.capabilities/cli/x belongs to project 'core'{reason}; "
-                       f"run the command there: tcw -C {core.resolve()} …")
+                       f"run the command there: tcw -C {core.resolve().as_posix()} …")
 
 
 def test_a_hint_ends_the_message(side_by_side):
@@ -106,5 +106,5 @@ def test_no_backend_and_no_store_of_the_owner_is_opened(side_by_side, monkeypatc
     monkeypatch.setattr(tcw.work.open, "open_project", fail)
     monkeypatch.setattr(tcw.work.open, "open_backend", fail)
     monkeypatch.setattr(FsTreeStore, "__init__", fail)
-    assert str(core.resolve()) in str(refusal(CORE_X, app))
+    assert core.resolve().as_posix() in str(refusal(CORE_X, app))
     assert check_owned(FullId("app", "taxonomy", "t"), app) is None

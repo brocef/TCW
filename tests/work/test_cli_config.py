@@ -3,9 +3,11 @@
 
 import io
 import json
+import shlex
 import sys
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -157,7 +159,7 @@ print("GENERATED")
 
 @pytest.fixture
 def generated(tcw, tmp_path):
-    root = spec_prompt(tmp_path, [{"generate": f"{sys.executable} gen.py"}])
+    root = spec_prompt(tmp_path, [{"generate": f"{shlex.quote(Path(sys.executable).as_posix())} gen.py"}])
     (root / "gen.py").write_text(GENERATOR)
 
     def run(request):

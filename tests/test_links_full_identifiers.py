@@ -114,7 +114,7 @@ def test_ac13a_two_folders_declaring_one_id_name_both_at_the_link(tcw, app, tmp_
     checked = tcw(["validate"], app)
     assert checked.code == 1
     line = _line(checked.out, "tcw://lib.taxonomy/term")
-    assert str(one.resolve()) in line and str(two.resolve()) in line
+    assert Path(one.resolve()).as_posix() in line and Path(two.resolve()).as_posix() in line
 
 
 @pytest.mark.parametrize("target", ["tcw://core.path/docs", "tcw://core.path/no/such/folder"])

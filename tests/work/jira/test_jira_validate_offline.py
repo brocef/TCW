@@ -189,7 +189,7 @@ def test_one_item_without_its_item_still_reports_a_malformed_declaration(offline
     (offline.work / other / "capabilities.yaml").write_text("added: [x/y]\n")
     found = validate_one(offline.root, target=ValidationTarget("work", name))
     assert [(f.severity, f.where, f.message) for f in found] == [
-        ("error", str(path), "capabilities.yaml: unknown key(s) added; expected "
+        ("error", path.as_posix(), "capabilities.yaml: unknown key(s) added; expected "
                              "new, changed, removed or taxonomy")], found
 
 
@@ -264,5 +264,5 @@ def test_one_finished_item_given_its_item_still_reports_a_malformed_declaration(
                 complexity=None, tags=(), assignee=None, parent=None, blocked_by=())
     found = validate_one(offline.root, target=ValidationTarget("work", name, item=item))
     assert [(f.severity, f.where, f.message) for f in found] == [
-        ("error", str(path), "capabilities.yaml: must be a mapping of new, changed, removed "
+        ("error", path.as_posix(), "capabilities.yaml: must be a mapping of new, changed, removed "
                              "and taxonomy")], found

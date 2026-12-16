@@ -18,7 +18,7 @@ from tests.statefiles import CAPABILITY_STATE, TAXONOMY_STATE, write_state
 
 
 def snapshot(root):
-    return {str(p.relative_to(root)): p.read_bytes()
+    return {p.relative_to(root).as_posix(): p.read_bytes()
             for p in sorted(root.rglob("*")) if p.is_file() and ".git" not in p.parts}
 
 
@@ -149,7 +149,7 @@ def test_a_move_to_where_the_object_already_is_says_so(tcw, taxonomy, argv, said
 def tree(root):
     """Every file's bytes and every folder, by its name as the disk lists
     it, so a folder made empty, or spelled differently, is a change."""
-    return {str(p.relative_to(root)): (p.read_bytes() if p.is_file() else None)
+    return {p.relative_to(root).as_posix(): (p.read_bytes() if p.is_file() else None)
             for p in sorted(root.rglob("*")) if ".git" not in p.parts}
 
 

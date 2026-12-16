@@ -21,6 +21,7 @@ from tcw.store.base import DEFAULT_OUTPUT_CAP, PROCEDURE_IDS, DocEntry
 from tcw.work.generate import GenerateError, run_generate
 from tcw.work.hooks import config_dir
 from tcw.work.passages import filter_backend
+from tcw.output import path_text
 
 
 class ResolveError(Exception):
@@ -129,7 +130,7 @@ def _confined(project_root: Path, rel: str) -> Path:
     target = (root / rel).resolve()
     if target != root and root not in target.parents:
         raise ResolveError(
-            f"file '{rel}' resolves outside {root} ({target})")
+            f"file '{rel}' resolves outside {path_text(root)} ({path_text(target)})")
     return target
 
 
@@ -141,9 +142,9 @@ def _read_file(project_root: Path, rel: str) -> str:
         # Validation catches a path that never existed; this is one that stopped
         # existing since, which is a runtime failure with a name rather than a
         # traceback.
-        raise ResolveError(f"file '{rel}' no longer exists ({target})")
+        raise ResolveError(f"file '{rel}' no longer exists ({path_text(target)})")
     except PermissionError:
-        raise ResolveError(f"file '{rel}' cannot be read ({target})")
+        raise ResolveError(f"file '{rel}' cannot be read ({path_text(target)})")
     except OSError as e:
         raise ResolveError(f"file '{rel}' could not be read: {e}")
 
@@ -358,7 +359,7 @@ def _binding_label(b, role: str, hook_id: str) -> str:
     other binding by its kind, its value and the file that declared it."""
     if b.kind == "builtin":
         return f"TCW's built-in {role} for {hook_id}"
-    where = f" (from {b.origin})" if b.origin is not None else ""
+    where = f" (from {path_text(b.origin)})" if b.origin is not None else ""
     return f"the {b.kind} binding '{b.ref}'{where}"
 
 

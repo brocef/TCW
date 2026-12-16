@@ -30,7 +30,7 @@ def assert_refused_naming(result, owner: str, folder: Path | None) -> None:
     assert "run the command in that project" not in result.err
     assert "change it in" not in result.err
     if folder is not None:
-        assert f"tcw -C {folder.resolve()}" in result.err
+        assert f"tcw -C {folder.resolve().as_posix()}" in result.err
 
 
 @pytest.fixture

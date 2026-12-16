@@ -232,9 +232,9 @@ def _assert_b20(found, p: dict) -> None:
     first = (p["g"] / ".tcw/tcw-manifest.yaml", p["far"])
     second = (p["kid"] / ".tcw/tcw-manifest.yaml", p["other"])
     for manifest, folder in (first, second):
-        assert f"at {folder} by {manifest}" in blocker.why
+        assert f"at {folder.as_posix()} by {manifest.as_posix()}" in blocker.why
     assert "depends on the order it reads them" in blocker.why
-    assert blocker.fix == (f"add an entry for 'x' to .tcw/tcw-manifest.yaml in {p['m']} "
+    assert blocker.fix == (f"add an entry for 'x' to .tcw/tcw-manifest.yaml in {p['m'].as_posix()} "
                            f"(or remove one of the two), then run 'tcw migrate' again")
     assert found.member("x", "t", "f") is None
     assert codes(found) == ["B20"]

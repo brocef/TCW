@@ -5,10 +5,13 @@ wrong answer either loses a release's notes or rewrites a tag other people have
 fetched. Exercised over real tmp_path git repos with a local bare remote — no
 network.
 """
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from tests._gitbash import git_mode, script_command
 
 SCRIPT = (
     Path(__file__).resolve().parent.parent
@@ -29,7 +32,7 @@ def commit(repo: Path, message: str) -> None:
 
 
 def run(repo: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([str(SCRIPT)], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+    return subprocess.run(script_command(SCRIPT), cwd=repo, capture_output=True, text=True, encoding="utf-8")
 
 
 @pytest.fixture
@@ -44,7 +47,9 @@ def repo(tmp_path: Path) -> Path:
 
 
 def test_script_is_executable():
-    assert SCRIPT.is_file() and SCRIPT.stat().st_mode & 0o111, f"{SCRIPT} not executable"
+    assert SCRIPT.is_file() and git_mode(SCRIPT.parents[3], SCRIPT) == "100755", f"{SCRIPT} not executable"
+    if os.name != "nt":     # Windows keeps no executable bit; git's mode stands for it
+        assert os.access(SCRIPT, os.X_OK), f"{SCRIPT} not executable"
 
 
 def test_no_tag_is_not_foldable(repo: Path):
@@ -169,7 +174,7 @@ def test_tag_glob_argument_is_honored(repo: Path):
     assert run(repo).returncode == 1  # default 'v*' glob finds nothing
 
     result = subprocess.run(
-        [str(SCRIPT), "release-*"], cwd=repo, capture_output=True, text=True, encoding="utf-8"
+        script_command(SCRIPT, "release-*"), cwd=repo, capture_output=True, text=True, encoding="utf-8"
     )
     assert result.returncode == 0, result.stdout
     assert "release-1.0.0 is unpublished" in result.stdout

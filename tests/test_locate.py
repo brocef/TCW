@@ -86,8 +86,8 @@ def test_two_folders_declaring_one_id_are_a_graph_problem(pair, tmp_path):
     with pytest.raises(ProjectGraphError) as raised:
         Locator.of(app).owner_root("lib", named_by=app)
     assert not isinstance(raised.value, UnknownProject)
-    assert str(one.resolve()) in str(raised.value)
-    assert str(two.resolve()) in str(raised.value)
+    assert Path(one.resolve()).as_posix() in str(raised.value)
+    assert Path(two.resolve()).as_posix() in str(raised.value)
 
 
 @pytest.mark.parametrize("leave", [(), (".git",)])

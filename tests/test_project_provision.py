@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tcw.output import path_text
+
 from tests.projectfiles import (config_file, connect_projects, write_config,
                                 write_manifest)
 from tests.provision_support import (make_remote, project_files, real_git,
@@ -80,8 +82,8 @@ def test_ac19_a_parent_is_fetched(tmp_path, ac19, stand_in_git):
     done = provision(app)
     assert done.code == 0, done
     core = (tmp_path / "core").resolve()
-    assert f"→ core: {remote} at main → {core}" in done.err, done.err
-    assert done.err.index("→ core:") < done.err.index(f"core: fetched into {core}"), done.err
+    assert f"→ core: {remote} at main → {path_text(core)}" in done.err, done.err
+    assert done.err.index("→ core:") < done.err.index(f"core: fetched into {path_text(core)}"), done.err
     row = listing(app)["core"]
     assert row["present"] is True
     assert row["found"] == {"by": "manifest",
@@ -155,7 +157,7 @@ def test_ac21_the_active_project_fetches_its_ancestors_only(tmp_path, ac20, stan
     app, _ = ac20
     done = provision(app, "app")
     assert done.code == 0, done
-    assert f"app: already on this machine at {app.resolve()}" in done.err, done.err
+    assert f"app: already on this machine at {path_text(app.resolve())}" in done.err, done.err
     assert sorted(_cloned(stand_in_git)) == ["base", "core"], done.err
 
 
@@ -290,7 +292,7 @@ def test_ac23_two_repositories_at_one_folder_are_both_refused(tmp_path, stand_in
     assert done.code == 1, done
     assert stand_in_git.calls("clone") == []
     folder = str((tmp_path / "mono").resolve())
-    assert done.err.count(f"{folder} is placed by entries naming different") == 2, done.err
+    assert done.err.count(f"{Path(folder).as_posix()} is placed by entries naming different") == 2, done.err
 
 
 def test_ac23_a_clone_without_the_other_project(tmp_path, stand_in_git):
@@ -312,8 +314,8 @@ def test_ac24_an_occupied_folder(tmp_path, ac19, stand_in_git):
     assert done.code == 1, done
     assert stand_in_git.calls("clone") == []
     assert (tmp_path / "core" / "f").read_text() == "mine\n"
-    assert f"{(tmp_path / 'core').resolve()} is not empty" in done.err, done.err
-    assert str(app / ".tcw/tcw-manifest.yaml") in done.err, done.err
+    assert f"{Path((tmp_path / 'core').resolve()).as_posix()} is not empty" in done.err, done.err
+    assert (app / ".tcw/tcw-manifest.yaml").as_posix() in done.err, done.err
 
 
 # Python 3.11's `Path.is_file()`, `is_dir()` and `exists()` raise
@@ -341,6 +343,7 @@ for _name in ("exists", "is_file", "is_dir"):
 
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads a folder whatever its mode")
+@pytest.mark.skipif(os.name == "nt", reason="a folder's mode does not stop listing it on Windows")
 @pytest.mark.parametrize("python", ["this", "3.11"])
 def test_ac24_an_unreadable_folder(tmp_path, ac19, stand_in_git, python):
     """A target folder that cannot be listed is refused, naming it, with no
@@ -363,7 +366,7 @@ def test_ac24_an_unreadable_folder(tmp_path, ac19, stand_in_git, python):
         core.chmod(0o755)
     assert done.code == 1, done
     assert "Traceback" not in done.err, done.err
-    assert f"{core.resolve()} cannot be listed" in done.err, done.err
+    assert f"{path_text(core.resolve())} cannot be listed" in done.err, done.err
     assert stand_in_git.calls("clone") == []
     assert (core / "f").read_text() == "mine\n"
     assert sorted(p.name for p in tmp_path.iterdir()) == listing_before
@@ -510,7 +513,7 @@ def test_ac27_a_bounded_entry_outside_the_bound(tmp_path, stand_in_git, base_pat
     assert done.code == 1, done
     assert _cloned(stand_in_git) == ["core"]
     repos = (tmp_path / "repos").resolve()
-    assert f"outside {repos}; a manifest that is not this project's own" in done.err, done.err
+    assert f"outside {path_text(repos)}; a manifest that is not this project's own" in done.err, done.err
     assert (tmp_path / "repos" / "core" / ".tcw").is_dir()
     assert not (tmp_path / "base-far").exists() and not (tmp_path / "repos" / "x").exists()
     assert not (tmp_path / "repos" / ".base").exists()
@@ -543,9 +546,9 @@ def test_ac27_every_run_and_the_way_out(tmp_path, stand_in_git):
     again = provision(app)
     assert again.code == 1, again
     core = (tmp_path / "repos" / "core").resolve()
-    assert f"tcw -C {core} project provision base" in again.err, again.err
-    assert f"{core}/.tcw/tcw-manifest.local.yaml" in again.err, again.err
-    assert str(app / ".tcw/tcw-manifest.local.yaml") not in again.err
+    assert f"tcw -C {Path(core).as_posix()} project provision base" in again.err, again.err
+    assert f"{core.as_posix()}/.tcw/tcw-manifest.local.yaml" in again.err, again.err
+    assert (app / ".tcw/tcw-manifest.local.yaml").as_posix() not in again.err
     there = provision(core, "base")
     assert there.code == 0, there
     assert (tmp_path / "base-far" / ".tcw").is_dir()
@@ -596,7 +599,7 @@ def test_ac27_a_manifest_already_here_is_bounded(tmp_path, stand_in_git):
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
-    assert f"outside {tmp_path.resolve()};" in done.err, done.err
+    assert f"outside {Path(tmp_path.resolve()).as_posix()};" in done.err, done.err
     assert "in this project; they are read first" in done.err, done.err
     # Entries never merge (TCW-107 Design 2.2), so app's own entry gives the
     # repository too.
@@ -651,7 +654,7 @@ def test_ac30_the_dry_run_plans_the_first_round(tmp_path, ac20, stand_in_git):
     assert stand_in_git.calls("clone") == []
     assert sorted(p.name for p in tmp_path.iterdir()) == before
     core = (tmp_path / "core").resolve()
-    assert f"core: would fetch into {core}" in done.err
+    assert f"core: would fetch into {Path(core).as_posix()}" in done.err
     assert "core: any projects it names cannot be listed until it is fetched" in done.err
     assert "base" not in done.err
 
@@ -729,8 +732,8 @@ def test_ac32_a_fetched_manifest_with_a_problem(tmp_path, stand_in_git):
     done = provision(app)
     assert done.code == 1, done
     folder = (tmp_path / "core").resolve()
-    assert f"core: fetched into {folder}, but" in done.err, done.err
-    assert "tcw-manifest.yaml" in done.err and f"remove {folder} to undo" in done.err
+    assert f"core: fetched into {path_text(folder)}, but" in done.err, done.err
+    assert "tcw-manifest.yaml" in done.err and f"remove {path_text(folder)} to undo" in done.err
     assert _cloned(stand_in_git) == ["core"]
     assert (folder / ".tcw").is_dir()
 
@@ -754,11 +757,11 @@ def test_ac32_the_refusal_names_the_project_with_the_problem(tmp_path, stand_in_
     assert done.code == 1, done
     assert sorted(_cloned(stand_in_git)) == ["aa", "bb"]
     first, other = (tmp_path / "aa").resolve(), (tmp_path / "bb").resolve()
-    assert f"aa: fetched into {first}, but" in done.err, done.err
-    assert f"remove {first} to undo" in done.err, done.err
+    assert f"aa: fetched into {path_text(first)}, but" in done.err, done.err
+    assert f"remove {path_text(first)} to undo" in done.err, done.err
     assert "'aa' to .tcw/tcw-manifest.local.yaml" in done.err, done.err
-    assert f"bb: fetched into {other}, but" not in done.err, done.err
-    assert f"remove {other}" not in done.err, done.err
+    assert f"bb: fetched into {path_text(other)}, but" not in done.err, done.err
+    assert f"remove {path_text(other)}" not in done.err, done.err
 
 
 def test_ac32_the_refusal_names_each_project_with_a_problem(tmp_path, stand_in_git):
@@ -783,8 +786,8 @@ def test_ac32_the_refusal_names_each_project_with_a_problem(tmp_path, stand_in_g
                    if line.startswith("tcw project provision: "))
     for name in ("aa", "bb"):
         folder = (tmp_path / name).resolve()
-        assert f"{name}: fetched into {folder}" in refusal, refusal
-        assert f"remove {folder}" in refusal, refusal
+        assert f"{name}: fetched into {path_text(folder)}" in refusal, refusal
+        assert f"remove {path_text(folder)}" in refusal, refusal
         assert f"'{name}'" in refusal and ".tcw/tcw-manifest.local.yaml" in refusal, refusal
 
 
@@ -807,9 +810,9 @@ def test_ac32_the_refusal_names_the_deeper_of_two_holders(tmp_path, stand_in_git
     done = provision(app)
     assert done.code == 1, done
     clone = (tmp_path / "mono").resolve()
-    assert f"server: fetched into {clone}, but" in done.err, done.err
+    assert f"server: fetched into {Path(clone).as_posix()}, but" in done.err, done.err
     assert "'server' to .tcw/tcw-manifest.local.yaml" in done.err, done.err
-    assert f"top: fetched into {clone}, but" not in done.err, done.err
+    assert f"top: fetched into {clone.as_posix()}, but" not in done.err, done.err
 
 
 def test_ac32_a_malformed_parents_is_a_warning(tmp_path, stand_in_git):
@@ -846,8 +849,8 @@ def test_ac35_a_kept_answer_that_changes_stops_the_run(tmp_path, stand_in_git):
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
-    assert f"lib: was at {(tmp_path / 'lib').resolve()} when this run started" in done.err, done.err
-    assert str((tmp_path / "repos" / "lib").resolve()) in done.err, done.err
+    assert f"lib: was at {path_text((tmp_path / 'lib').resolve())} when this run started" in done.err, done.err
+    assert path_text((tmp_path / "repos" / "lib").resolve()) in done.err, done.err
     assert "repos/core/.tcw/tcw-manifest.yaml" in done.err, done.err
     assert _cloned(stand_in_git) == ["core"]
     assert not (tmp_path / "repos" / "lib").exists()
@@ -892,7 +895,7 @@ def test_ac36_a_a_committed_link_out_of_the_bound(tmp_path, stand_in_git):
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
-    assert f"places it at {(tmp_path / 'base').resolve()}, outside" in done.err, done.err
+    assert f"places it at {(tmp_path / 'base').resolve().as_posix()}, outside" in done.err, done.err
     assert not (tmp_path / "base").exists()
 
 
@@ -928,6 +931,7 @@ def test_ac36_c_never_at_the_home_folder(tmp_path, stand_in_git, monkeypatch, ap
     home = tmp_path / home_at
     home.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     base = make_remote(tmp_path, "base", project_files("base"))
     core = make_remote(tmp_path, "core", project_files("core", parents=["base"], manifest={
         "base": {"path": "../base", "repository": str(base)}}))
@@ -942,6 +946,8 @@ def test_ac36_c_never_at_the_home_folder(tmp_path, stand_in_git, monkeypatch, ap
     assert not (app.parent / "base").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows resolves `..` before it follows a link, so "
+                    "`aa/l/../../bb` is `bb` and no link is passed through")
 def test_ac36_d_a_link_committed_by_an_earlier_clone_of_the_round(tmp_path, stand_in_git):
     aa = make_remote(tmp_path, "aa", {**project_files("aa"), "l": ("link", "../../far/x")})
     bb = make_remote(tmp_path, "bb", project_files("bb"))
@@ -974,6 +980,7 @@ def test_ac36_e_letter_case_at_the_home_folder(tmp_path, stand_in_git, monkeypat
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     base = make_remote(tmp_path, "base", project_files("base"))
     core = make_remote(tmp_path, "core", project_files("core", parents=["base"], manifest={
         "base": {"path": "../base", "repository": str(base)}}))
@@ -1069,7 +1076,7 @@ def test_ac36_h_git_location_variables_are_ignored(tmp_path, stand_in_git, hooke
     done = provision(app, env=env)
     assert done.code == 1, done
     assert (tmp_path / "wp" / ".tcw").is_dir()
-    assert f"wq: " in done.err and f"outside {tmp_path.resolve()};" in done.err, done.err
+    assert f"wq: " in done.err and f"outside {Path(tmp_path.resolve()).as_posix()};" in done.err, done.err
     assert (_hash(mono / ".git" / "index"), _hash(mono / ".git" / "HEAD")) == before
 
 
@@ -1155,8 +1162,8 @@ def test_ac38_another_projects_store(tmp_path):
     # declarations without its view (warning, exit 0); a scope that needs the
     # view stops with exit 7. Both carry the command run in `core`'s folder.
     # Decided by the implementing agent in implement round 3.
-    fetch = (f"tcw -C {core.resolve()} project provision --component taxonomy",
-             f"tcw -C {core} project provision --component taxonomy")
+    fetch = (f"tcw -C {core.resolve().as_posix()} project provision --component taxonomy",
+             f"tcw -C {Path(core).as_posix()} project provision --component taxonomy")
     own = tcw(app, "taxonomy", "list")
     assert own.code == 0, own
     assert any(text in own.err for text in fetch), own.err

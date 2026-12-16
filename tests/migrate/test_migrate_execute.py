@@ -204,11 +204,11 @@ def test_a_deletion_checks_its_own_file_m3(tmp_path, monkeypatch, run):
 
 
 def test_a_deletion_waits_for_its_4_0_file(tmp_path):
-    (tmp_path / "meta.yaml").write_text(META)
-    (tmp_path / "tcw-capability.yaml").write_text(STATE + "Feature: hand\n")
+    (tmp_path / "meta.yaml").write_text(META, newline="")
+    (tmp_path / "tcw-capability.yaml").write_text(STATE + "Feature: hand\n", newline="")
     step = Delete("meta.yaml", "C", digest(META), "tcw-capability.yaml", digest(STATE))
     assert execute.state(step, tmp_path) == execute.CHANGED
-    (tmp_path / "tcw-capability.yaml").write_text(STATE)
+    (tmp_path / "tcw-capability.yaml").write_text(STATE, newline="")
     assert execute.state(step, tmp_path) == execute.TODO
     (tmp_path / "meta.yaml").unlink()
     assert execute.state(step, tmp_path) == execute.DONE

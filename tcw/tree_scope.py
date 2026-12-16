@@ -25,6 +25,7 @@ from tcw.output import own_only_line
 from tcw.scope import UNAVAILABLE, Covered, not_its_project
 from tcw.store.base import (UNAVAILABILITY_ERRORS, ProjectView, ScopeObject, ScopeRow,
                             row_order, scope_rows, text_matches)
+from tcw.output import path_text
 
 
 @dataclass
@@ -136,7 +137,7 @@ def _readable_own(store) -> list:
     (Design 1.6 g, h): its rows would otherwise be left out unsaid."""
     found = store.list_all(local_only=True)
     if store.unreadable:
-        raise BackendError("; ".join(f"{path}: {problem}" for path, problem
+        raise BackendError("; ".join(f"{path_text(path)}: {problem}" for path, problem
                                      in sorted(store.unreadable.items())))
     return found
 

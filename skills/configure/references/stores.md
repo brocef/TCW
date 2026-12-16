@@ -35,7 +35,7 @@ The rules for every `<component>.path`:
   inside that project's own store for that component. TCW finds the named
   project the way it finds any related project (`projects.md`), so the
   address keeps working where the folders are laid out differently.
-- **An absolute path, or one starting with `~`, is refused**, since every
+- **An absolute path on any system (`/x`, `\x`, `C:/x`), or one starting with `~`, is refused**, since every
   machine reads `.tcw/tcw-config.yaml`. A folder that sits elsewhere on one
   machine is placed by an entry in `.tcw/tcw-manifest.local.yaml` for the
   project that holds it, and named here by a `.path` address:

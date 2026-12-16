@@ -84,7 +84,7 @@ def test_validate_says_which_overrides_are_in_effect(workspace, capsys, monkeypa
     err = capsys.readouterr().err
     assert err.count("TCW_PROJECT_CORE_PROJECT") == 1
     assert "'core-project' is overridden by TCW_PROJECT_CORE_PROJECT" in err
-    assert str(core) in err
+    assert Path(core).as_posix() in err
     # Never counted. The tally is what a reader scans for, and an override in
     # it would read as something to fix.
     assert "problem(s)" not in err

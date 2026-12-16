@@ -5,6 +5,7 @@ the project it names."""
 
 from __future__ import annotations
 
+import shlex
 import os
 import shutil
 from pathlib import Path
@@ -14,6 +15,7 @@ import yaml
 
 from tcw.cli import build_parser, main
 from tests.objectcli import item, project, tcw  # noqa: F401
+from tests.shell_support import python_command
 from tests.processes import allowed_read_only_git, recorded_processes  # noqa: F401
 from tests.projectfiles import config_file, write_config_file, write_local_config
 from tests.projectfiles import write_manifest
@@ -254,8 +256,9 @@ def test_personal_files_and_checks_are_the_named_projects(tcw, ws_app, tmp_path,
     assert '"Alice"' in shown.out
 
     seen, wrong = tmp_path / "seen.txt", tmp_path / "wrong.txt"
-    _bind_pre(app, f'echo "$TCW_PROJECT_ROOT" > {seen}')
-    _bind_pre(ws, f'echo ran > {wrong}')
+    _bind_pre(app, python_command(
+        f"import os; open({seen.as_posix()!r}, 'w').write(os.environ['TCW_PROJECT_ROOT'])"))
+    _bind_pre(ws, python_command(f"open({wrong.as_posix()!r}, 'w').write('ran')"))
     advanced = tcw(["-C", "tcw://app.path/", "work", "advance", A], ws)
     assert advanced.code == 0, advanced.err
     assert os.path.realpath(seen.read_text().strip()) == os.path.realpath(app)
@@ -291,8 +294,8 @@ def test_an_address_from_a_3x_project_says_it_was_resolving_the_address(tcw, tmp
     (old / "tcw-config.yaml").write_text("id: old\n")
     result = tcw(["-C", "tcw://x.path/", "work", "new", "t"], old)
     assert result.code == 1
-    assert (f"tcw work new: resolving tcw://x.path/ from {os.getcwd()}: "
-            f"{old} is a TCW 3.x project") in result.err
+    assert (f"tcw work new: resolving tcw://x.path/ from {Path(os.getcwd()).as_posix()}: "
+            f"{Path(old).as_posix()} is a TCW 3.x project") in result.err
     assert "run 'tcw migrate' in it to move it to TCW 4" in result.err
 
 
@@ -312,5 +315,5 @@ def test_each_configuration_problem_of_the_folder_says_it_was_resolving(tcw, tmp
     assert result.code == 1
     lines = result.err.splitlines()
     assert lines and all(line.startswith(
-        f"tcw work list: resolving tcw://x.path/ from {os.getcwd()}: ")
+        f"tcw work list: resolving tcw://x.path/ from {Path.cwd().as_posix()}: ")
         for line in lines), result.err

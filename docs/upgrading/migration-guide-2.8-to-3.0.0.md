@@ -801,7 +801,7 @@ migration lands.
 Build the list of places:
 
 ```sh
-PRIMARY=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+PRIMARY=$(cd "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" && pwd -P)
 PLACES=()
 for p in CLAUDE.md AGENTS.md AGENTS.override.md .claude/skills .claude/commands .claude/agents .codex .agents/skills \
          .claude/settings.json .claude/settings.local.json \

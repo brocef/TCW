@@ -1,6 +1,7 @@
 """`tickets list`, `tickets adopt`, and the display helpers (TCW-71 AC 13, 14,
 and AC 26's helper bullet)."""
 
+import shlex
 import json
 
 import pytest
@@ -208,7 +209,7 @@ def hooked(tmp_path, fake):
     out = tmp_path / "post-env"
     config = jira_config()
     config["stages"]["request"]["post"] = [
-        {"command": f"env | grep '^TCW_' | sort >> {out}; echo --- >> {out}"}]
+        {"command": f"env | grep '^TCW_' | sort >> {shlex.quote(out.as_posix())}; echo --- >> {shlex.quote(out.as_posix())}"}]
     config["stages"]["request"]["pre"] = [{"command": "exit 1"}]
     project = JiraProject(make_project(tmp_path, "tcw", config=config), "tcw", fake)
     return project, out

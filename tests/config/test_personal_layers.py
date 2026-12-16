@@ -18,12 +18,14 @@ def test_an_absolute_xdg_config_home_names_the_user_file(monkeypatch, tmp_path):
 def test_without_xdg_config_home_the_home_folder_is_used(monkeypatch, tmp_path):
     monkeypatch.delenv("XDG_CONFIG_HOME")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))     # what Path.home() reads on Windows
     assert user_config_path() == tmp_path / ".config" / "tcw" / "config.yaml"
 
 
 def test_a_relative_xdg_config_home_is_ignored(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_CONFIG_HOME", "rel/x")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))     # what Path.home() reads on Windows
     assert user_config_path() == tmp_path / ".config" / "tcw" / "config.yaml"
 
 

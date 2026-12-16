@@ -153,7 +153,7 @@ def test_no_request_token_is_left_in_composed_output(tmp_path):
 
 # -- generate: (7.1) ----------------------------------------------------------------------
 
-SAVE = ("cat > \"$OUT/stdin.json\"; pwd > \"$OUT/pwd\"; env > \"$OUT/env\"; "
+SAVE = ("cat > \"$OUT/stdin.json\"; { pwd -W 2>/dev/null || pwd; } > \"$OUT/pwd\"; env > \"$OUT/env\"; "
         "printf 'generated'")
 
 

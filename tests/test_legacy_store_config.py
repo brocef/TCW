@@ -136,7 +136,7 @@ def test_a_leftover_outside_the_node_is_named_by_its_absolute_path(
     (elsewhere / LEFTOVER[component]).write_text("extends: [shared]\n")
 
     _assert_one_leftover(STORE[component].open(consumer).check(), component,
-                         str((elsewhere / LEFTOVER[component]).resolve()))
+                         (elsewhere / LEFTOVER[component]).resolve().as_posix())
 
 
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
@@ -265,7 +265,7 @@ def test_validate_reports_a_leftover_outside_the_node_once(tmp_path):
     (elsewhere / ".config.yaml").write_text("extends: [shared]\n")
 
     _assert_one_leftover(validate(consumer), "capabilities",
-                         str((elsewhere / ".config.yaml").resolve()),
+                         (elsewhere / ".config.yaml").resolve().as_posix(),
                          _check_prefix("capabilities"))
 
 

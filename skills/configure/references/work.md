@@ -304,8 +304,13 @@ stage's `post` hooks, and no `pre` hooks. Creating an item with
 `tcw work new` runs no hooks.
 
 Each hook runs through the shell, from the project's root folder, with no
-input, and anything it prints goes to TCW's standard error. It gets these
-environment variables:
+input, and anything it prints goes to TCW's standard error. The shell is
+`sh`: `/bin/sh` on macOS and Linux, and on Windows
+the `sh` that Git for Windows installs (cmd only where there is none), so
+write hooks for `sh` on every system. Under that `sh` on Windows, `$PWD`
+reads `/c/…` or `C:/…`, while the `TCW_*` variables hold `C:\…`; each form
+works there. Write a Windows path in a hook with `/`: a `\\` reaches a
+program as `\`. A hook gets these environment variables:
 
 | Variable           | Value                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------ |
@@ -328,9 +333,9 @@ failed.
 
 ## What a `generate:` binding gets
 
-A `generate:` binding runs its command through the shell, from the project's
-root folder, when the text is composed. What it prints on standard output
-becomes the text. It gets:
+A `generate:` binding runs its command through the same shell as a hook,
+from the project's root folder, when the text is composed. What it prints on
+standard output becomes the text. It gets:
 
 - `TCW_STAGE` (the stage whose prompt is being composed; absent for a
   procedure), and, when an item is named, `TCW_SLUG`, `TCW_ITEM_PATH`;

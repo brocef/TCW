@@ -13,8 +13,10 @@ test's folder (plan choice 27).
 from __future__ import annotations
 
 import os
+import platform
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -46,6 +48,49 @@ case "$sub" in
 esac
 exec '{git}' "$@"
 """
+
+
+# The same stand-in for Windows, where `CreateProcess` runs a bare `git` only as
+# `git.exe`: setuptools' console launcher, copied as `git.exe`, runs the
+# `git-script.py` beside it with the interpreter its first line names.
+_PY_SCRIPT = """#!{python}
+import os, subprocess, sys
+argv = sys.argv[1:]
+with open({log!r}, "a", encoding="utf-8", newline="\\n") as f:
+    f.write("".join(a + "\\x1f" for a in argv) + "\\n")
+sub, skip = "", False
+for a in argv:
+    if skip:
+        skip = False
+        continue
+    if a in ("-C", "-c"):
+        skip = True
+        continue
+    if a.startswith("-"):
+        continue
+    sub = a
+    break
+if sub in ("fetch", "ls-remote", "pull") or (
+        sub == "clone" and not os.path.isfile({allow!r})):
+    sys.stderr.write("stand-in git: network call\\n")
+    sys.exit(97)
+sys.exit(subprocess.run([{git!r}, *argv]).returncode)
+"""
+
+
+def _write_stand_in(folder: Path, git: "StandInGit") -> None:
+    if os.name != "nt":
+        script = folder / "git"
+        script.write_text(_SCRIPT.format(log=git.log, allow=git.allow, git=REAL_GIT))
+        script.chmod(0o755)
+        return
+    import setuptools
+    arm = platform.machine().lower() in ("arm64", "aarch64")
+    launcher = Path(setuptools.__file__).parent / ("cli-arm64.exe" if arm else "cli-64.exe")
+    shutil.copyfile(launcher, folder / "git.exe")
+    (folder / "git-script.py").write_text(_PY_SCRIPT.format(
+        python=sys.executable, log=str(git.log), allow=str(git.allow), git=REAL_GIT),
+        encoding="utf-8")
 
 
 class StandInGit:
@@ -94,11 +139,11 @@ def _subcommand(argv: list[str]) -> str | None:
 def stand_in_git(tmp_path, tmp_path_factory, monkeypatch) -> StandInGit:
     folder = tmp_path_factory.mktemp("stand-in-bin")
     git = StandInGit(folder)
-    script = folder / "git"
-    script.write_text(_SCRIPT.format(log=git.log, allow=git.allow, git=REAL_GIT))
-    script.chmod(0o755)
+    _write_stand_in(folder, git)
     monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # `Path.home()` on Windows
     return git
 
 

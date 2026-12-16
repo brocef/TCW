@@ -34,6 +34,7 @@ from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE_FILES,
                                 read_record, walk)
 from tcw.reference_fields import Field, fields_of
+from tcw.output import path_text
 
 #: `(old, new)` pairs of full identifiers a move changes.
 Changes = Iterable[tuple[FullId, FullId]]
@@ -63,7 +64,7 @@ class RewriteStopped(OSError):
     before it, and the ones found already done, for the stop message."""
 
     def __init__(self, error: OSError, path: Path, results: list[Rewritten]):
-        super().__init__(error.errno, f"{path}: {error.strerror or error}")
+        super().__init__(error.errno, f"{path_text(path)}: {error.strerror or error}")
         self.path = path
         self.results = results
 
@@ -507,7 +508,7 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
                 new = changes.get(found)
                 if new is not None and not new.id_path.startswith(row.group + "/"):
                     problems.append(
-                        f"{row.name} in {path} names {found}, which would become "
+                        f"{row.name} in {path_text(path)} names {found}, which would become "
                         f"{new}; {row.name} takes only {row.group}/ capabilities")
     return problems
 
@@ -527,17 +528,17 @@ def unreadable_records(active_root: Path) -> list[str]:
             try:
                 data, problem, path = read_record(folder, namespace, layout=layout)
             except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-                out.append(f"{path}: cannot be read: {error}")
+                out.append(f"{path_text(path)}: cannot be read: {error}")
                 continue
             if problem is not None:
-                out.append(f"{path}: {problem}")
+                out.append(f"{path_text(path)}: {problem}")
             if namespace == "work":
                 declared = root / id_path / _CAPABILITIES_FILE
                 if declared.is_file():
                     try:
                         yaml.safe_load(declared.read_text(encoding="utf-8"))
                     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-                        out.append(f"{declared}: cannot be read: {error}")
+                        out.append(f"{path_text(declared)}: cannot be read: {error}")
     return out
 
 
@@ -564,5 +565,5 @@ def mentions(active_root: Path, changes: Changes) -> list[str]:
         for number, line in enumerate(lines, start=1):
             for old, pattern in patterns:
                 if pattern.search(line):
-                    out.append(f"{file}:{number}: names {old}, not rewritten")
+                    out.append(f"{path_text(file)}:{number}: names {old}, not rewritten")
     return out

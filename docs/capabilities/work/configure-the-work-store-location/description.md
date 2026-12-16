@@ -7,7 +7,7 @@ project's folder (the one holding `.tcw/`), or to a folder address:
 store for that namespace, wherever its checkout sits on this machine. An
 address is resolved from the project whose configuration holds it, and a
 chain of addresses that leads back to a store already on it is refused as a
-loop. An absolute path, or one starting with `~`, is refused in that shared
+loop. An absolute path on any system (`/x`, `\x`, `C:/x`), or one starting with `~`, is refused in that shared
 file, since it names a folder on one machine in a file every machine reads;
 the refusal says that a folder that sits elsewhere on this machine is placed
 by an entry in `.tcw/tcw-manifest.local.yaml`.

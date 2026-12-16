@@ -21,6 +21,7 @@ from pathlib import Path
 
 from tcw import exit as codes
 from tcw.errors import ProjectGraphError, UnknownProject, Unreachable
+from tcw.output import path_text
 
 #: The two manifests of a project, the personal one first, as the lookup
 #: reads them (TCW-107 Design 2.2 (a)).
@@ -103,7 +104,7 @@ def _written(placement) -> str:
 
 
 def _file(placement):
-    return placement.entry.file
+    return path_text(placement.entry.file)
 
 
 def _way_out(placement, active_root: Path) -> str:
@@ -111,13 +112,13 @@ def _way_out(placement, active_root: Path) -> str:
     pid, asker = placement.id, placement.asked_by
     if same_folder(asker, active_root):
         return f"add an entry for '{pid}' to {OWN_MANIFESTS} in this project; they are read first"
-    command = f"'tcw -C {asker} project provision {pid}'"
+    command = f"'tcw -C {path_text(asker)} project provision {pid}'"
     first = ""
     if placement.owner is not None and same_folder(placement.owner, asker):
         first = (f"read {_file(placement)}; to fetch it as written, run {command}, where "
                  f"that manifest is the active project's own; ")
     return (f"{first}to place it elsewhere, add an entry for '{pid}' to "
-            f"{asker}/.tcw/tcw-manifest.local.yaml, which is read before "
+            f"{path_text(asker)}/.tcw/tcw-manifest.local.yaml, which is read before "
             f"{_file(placement)}, and run {command}")
 
 
@@ -140,9 +141,9 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     way_out = _way_out(placement, active_root)
 
     def outside(bound) -> str:
-        return (f"{pid}: {file} places it at {shown}, outside {bound}; a manifest that "
+        return (f"{pid}: {path_text(file)} places it at {path_text(shown)}, outside {path_text(bound)}; a manifest that "
                 f"is not this project's own may place a clone only in a folder directly "
-                f"inside {bound}; {way_out}")
+                f"inside {path_text(bound)}; {way_out}")
 
     raw = placement.entry.path
     owner = Path(placement.owner)
@@ -151,8 +152,8 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
             None, False, None
     bound, unknown = _bound_of(owner, active_root, cloned, pid)
     if unknown is not None:
-        return (f"{pid}: {file} places it at {shown}, but git could not say which "
-                f"repository holds '{owner}' ({unknown}), so the folder a manifest that is "
+        return (f"{pid}: {path_text(file)} places it at {path_text(shown)}, but git could not say which "
+                f"repository holds '{path_text(owner)}' ({unknown}), so the folder a manifest that is "
                 f"not this project's own may use is not known; {way_out}"), None, False, None
     if written.name in ("", ".", ".."):
         return outside(bound), None, False, bound
@@ -166,7 +167,7 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     h = Path(os.path.realpath(home))
     if (any(same_folder(bound, a) for a in (h, *h.parents)) or bound == bound.parent
             or _hidden_below(bound, h)):
-        return (f"{pid}: {file} places it at {target}; '{owner}' sits in {bound}, which is "
+        return (f"{pid}: {path_text(file)} places it at {path_text(target)}; '{path_text(owner)}' sits in {path_text(bound)}, which is "
                 f"the home folder, a folder above it, or inside a hidden folder below it, so "
                 f"a manifest that is not this project's own may not place a clone there; "
                 f"{way_out}"), None, False, bound
@@ -249,14 +250,14 @@ def _folder_state(folder: Path) -> str:
 def _folder_problem(planned: Planned) -> str | None:
     state = _folder_state(planned.target)
     if state == "git-only":
-        return (f"{planned.id}: {planned.target} holds only .git (a clone or a submodule "
+        return (f"{planned.id}: {path_text(planned.target)} holds only .git (a clone or a submodule "
                 f"update that stopped); finish or remove it with git, then run again")
     if state == "unreadable":
-        return (f"{planned.id}: {planned.target} cannot be listed, so whether it is "
+        return (f"{planned.id}: {path_text(planned.target)} cannot be listed, so whether it is "
                 f"empty is not known; correct its permissions, or the manifest entry "
                 f"in {_file(planned.placement)}")
     if state == "occupied":
-        return (f"{planned.id}: {planned.target} is not empty; move it aside, or correct "
+        return (f"{planned.id}: {path_text(planned.target)} is not empty; move it aside, or correct "
                 f"the manifest entry in {_file(planned.placement)}")
     return None
 
@@ -264,7 +265,7 @@ def _folder_problem(planned: Planned) -> str | None:
 def _dash_problem(placement) -> str | None:
     entry = placement.entry
     if entry.url.startswith("-") or (entry.branch or "").startswith("-"):
-        return f"{placement.id}: {entry.file} gives a repository beginning with '-'"
+        return f"{placement.id}: {path_text(entry.file)} gives a repository beginning with '-'"
     return None
 
 
@@ -306,9 +307,9 @@ def _group_round(planned: list[Planned], run: _Run) -> list[Planned]:
                  for m in members}
         if len(names) > 1:
             for m in members:
-                others = ", ".join(f"{o.placement.entry.file} for '{o.id}'"
+                others = ", ".join(f"{path_text(o.placement.entry.file)} for '{o.id}'"
                                    for o in members if o is not m)
-                run.refuse(f"{m.id}: {m.target} is placed by entries naming different "
+                run.refuse(f"{m.id}: {path_text(m.target)} is placed by entries naming different "
                            f"repositories: {_file(m.placement)} gives "
                            f"{m.placement.entry.repository}, and so does not agree with "
                            f"{others}; none is fetched")
@@ -326,7 +327,7 @@ def _group_round(planned: list[Planned], run: _Run) -> list[Planned]:
 def _line(planned: Planned) -> str:
     entry = planned.placement.entry
     at = f" at {entry.branch}" if entry.branch else ""
-    return f"→ {planned.id}: {entry.url}{at} → {planned.target}"
+    return f"→ {planned.id}: {entry.url}{at} → {path_text(planned.target)}"
 
 
 def _round_ids(registry, project_id: str | None, run: _Run) -> list[str]:
@@ -429,11 +430,11 @@ def _changed_answer(registry, run: _Run) -> str | None:
             # 3.4): that manifest's entry is what moved it.
             now = registry.entry_elsewhere(pid, asked_by) or now
         other = (now.folder or now.entry_folder) if now is not None else None
-        decided = (f"{now.entry.file}, fetched in this run,"
+        decided = (f"{path_text(now.entry.file)}, fetched in this run,"
                    if now is not None and now.entry is not None else "this run's fetches")
-        return (f"{pid}: was at {folder} when this run started, but {decided} now places "
-                f"it at {other}; add an entry for '{pid}' to .tcw/tcw-manifest.local.yaml in "
-                f"{asked_by}, which that lookup reads first, to keep it where it is")
+        return (f"{pid}: was at {path_text(folder)} when this run started, but {decided} now places "
+                f"it at {path_text(other)}; add an entry for '{pid}' to .tcw/tcw-manifest.local.yaml in "
+                f"{path_text(asked_by)}, which that lookup reads first, to keep it where it is")
     return None
 
 
@@ -442,8 +443,8 @@ def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
     from tcw.store.fs import FetchRefused, fetch_project
     problem, again = _check(planned.placement, run)
     if problem is None and not same_folder(again.target, planned.target):
-        problem = (f"{planned.id}: {_written(planned.placement)} led to {planned.target} "
-                   f"when this round was checked, and now leads to {again.target}; nothing "
+        problem = (f"{planned.id}: {_written(planned.placement)} led to {path_text(planned.target)} "
+                   f"when this round was checked, and now leads to {path_text(again.target)}; nothing "
                    f"was fetched for it")
     if problem is not None:
         run.refuse(problem)
@@ -494,7 +495,7 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
             run.say(f"{prefix}: {error}")
             return codes.ERROR
         if folder is not None:
-            run.say(f"{project_id}: already on this machine at {folder}")
+            run.say(f"{project_id}: already on this machine at {path_text(folder)}")
     first = True
     missing_for_want: set[str] = set()
     while True:
@@ -526,7 +527,7 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
                     run.say(f"{p.id}: would come with the clone for '{p.comes_with}'")
                     continue
                 run.say(_line(p))
-                run.say(f"{p.id}: would fetch into {p.target}")
+                run.say(f"{p.id}: would fetch into {path_text(p.target)}")
                 run.say(f"{p.id}: any projects it names cannot be listed until it is fetched")
             break
         done = []
@@ -545,12 +546,12 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
             if not _found_at_entry(registry, p):
                 sub = p.placement.entry.subfolder or "."
                 run.refuse(f"{p.id}: the clone of {p.placement.entry.url} made for "
-                           f"'{p.comes_with or p.id}' at {p.target} has no TCW project at "
+                           f"'{p.comes_with or p.id}' at {path_text(p.target)} has no TCW project at "
                            f"{sub}")
                 continue
             run.fetched += 1
             fetched_here.append(p)
-            run.say(f"{p.id}: fetched into {p.target}")
+            run.say(f"{p.id}: fetched into {path_text(p.target)}")
             problem = registry.link_problem(p.id)
             if problem:
                 run.say(f"{prefix}: warning: {p.id}: its parent links cannot be read, so "
@@ -565,10 +566,10 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
             registry.require_valid(fetching=True)
         except ValueError as error:
             holders = _holders(fetched_here, getattr(error, "files", []))
-            where = "".join(f"{h.id}: fetched into {h.target}, " for h in holders)
+            where = "".join(f"{h.id}: fetched into {path_text(h.target)}, " for h in holders)
             run.refuse(f"{where}{'but ' if holders else ''}{error}. Until it is corrected, "
                        f"commands in '{active}' that read the project graph refuse; "
-                       + ("; ".join(f"remove {h.target} to undo the fetch, or add an entry "
+                       + ("; ".join(f"remove {path_text(h.target)} to undo the fetch, or add an entry "
                                     f"for '{h.id}' to .tcw/tcw-manifest.local.yaml pointing "
                                     f"elsewhere" for h in holders)
                           if holders else "correct it"))

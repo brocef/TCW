@@ -40,7 +40,7 @@ def migrate(tcw, root: Path):
 
 def still_3x(done) -> list[str]:
     """The A8 lines' folders, in the order the summary gives them."""
-    return [line.split(":", 1)[0].removeprefix("  A8 ")
+    return [line.split(": ", 1)[0].removeprefix("  A8 ")
             for line in done.err.splitlines() if line.startswith("  A8 ")]
 
 
@@ -50,15 +50,15 @@ STOPPED = ("check after the run stopped: a related project is still TCW 3.x; run
 
 def test_a_package_migrated_before_its_root(tcw, mono):
     done = migrate(tcw, mono["api"])
-    assert still_3x(done) == [str(mono["mono"]), str(mono["web"]), str(mono["jobs"])]
+    assert still_3x(done) == [Path(mono[p]).as_posix() for p in ("mono", "web", "jobs")]
     # The check after the run stops at the 3.x root, before any of the
     # package's own findings, and the summary says so (TCW-118 fix 18).
     assert done.err.splitlines()[-1] == STOPPED
-    assert f"migrate it with 'tcw -C {mono['mono']} migrate'" in done.err
+    assert f"migrate it with 'tcw -C {Path(mono['mono']).as_posix()} migrate'" in done.err
     # TCW 4 refuses a related project still in 3.x form before it reads
     # anything it would inherit (TCW-106 Design 4.2), so the stop is exit 1
     # naming the root, not criterion 46's exit 7 naming `work.jira`.
-    legacy = f"{mono['mono']}: is a TCW 3.x project"
+    legacy = f"{Path(mono['mono']).as_posix()}: is a TCW 3.x project"
     listed = tcw(["work", "list"], mono["api"])
     assert listed.code == 1, listed.err
     assert legacy in listed.err and "run 'tcw migrate' in it" in listed.err
@@ -66,7 +66,7 @@ def test_a_package_migrated_before_its_root(tcw, mono):
     assert terms.code == 1, terms.err
     assert legacy in terms.err
     root = migrate(tcw, mono["mono"])
-    assert still_3x(root) == [str(mono["web"]), str(mono["jobs"])]
+    assert still_3x(root) == [Path(mono[p]).as_posix() for p in ("web", "jobs")]
     listed = tcw(["work", "list"], mono["api"])
     assert listed.code == 0, listed.err
 

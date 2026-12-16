@@ -4,6 +4,8 @@ criterion it proves, on the family `F` of `tests/families.py`."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 import yaml
 
@@ -389,7 +391,7 @@ def test_a_descendants_work_store_not_provisioned_here_is_fetched_in_its_folder(
     assert [i["full-id"] for i in ran.json["items"]] == [wid("shared"), wid("desktop")]
     [warning] = warnings_about(ran, "server")
     assert "has not been provisioned here" in warning, warning
-    assert f"tcw -C {family['server']} project provision --component work" in warning, warning
+    assert f"tcw -C {Path(family['server']).as_posix()} project provision --component work" in warning, warning
 
 
 # -- Design 1.8 with --project: a project read only for children and blocks -----

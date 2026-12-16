@@ -12,6 +12,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from tests.test_project_files_cli import CONFIG_DIR
+
 import pytest
 import yaml
 
@@ -92,13 +94,13 @@ def test_ac17_the_main_checkouts_personal_configuration(tmp_path):
     local = write_local_config(app, (
         "user:\n  name: Someone Else\nwork:\n  stages:\n    spec:\n      prompt:\n"
         "        - file: docs/x.md\n"
-        "        - generate: 'printf \"config-dir=%s\\n\" \"$TCW_CONFIG_DIR\"'\n"))
+        f"        - generate: {json.dumps(CONFIG_DIR)}\n"))
     (app / "docs" / "x.md").write_text("WORDS FROM THE MAIN CHECKOUT\n")
     (worktree / "docs" / "x.md").write_text("WORDS FROM THE WORKTREE\n")
     env = personal_env(tmp_path)
     shown = tcw(worktree, "project", "config", "--origin", env=env)
     assert shown.code == 0, shown
-    assert f"name: Someone Else  # app, local {local}" in shown.out, shown.out
+    assert f"name: Someone Else  # app, local {Path(local).as_posix()}" in shown.out, shown.out
     prompt = tcw(worktree, "work", "stage", "prompt", "spec", env=env)
     assert prompt.code == 0, prompt
     assert "WORDS FROM THE WORKTREE" in prompt.out
@@ -234,7 +236,7 @@ def test_nested_worktrees_read_the_workspace_in_the_copy(tmp_path):
     ws = _workspace(tmp_path / "real")
     copy = _linked(ws, tmp_path / "copy" / "ws")
     _linked(ws / "app", copy / "app")
-    assert _where(copy / "app") == (str(copy), str(copy / "docs" / "app" / "work"))
+    assert _where(copy / "app") == (str(copy), (copy / "docs" / "app" / "work").as_posix())
 
 
 def test_nested_worktrees_whose_entry_names_another_repository_read_beside_the_main(tmp_path):
@@ -247,7 +249,7 @@ def test_nested_worktrees_whose_entry_names_another_repository_read_beside_the_m
 def test_a_worktree_made_away_from_the_workspace_reads_beside_the_main(tmp_path):
     ws = _workspace(tmp_path / "real")
     linked = _linked(ws / "app", tmp_path / "elsewhere" / "app")
-    assert _where(linked) == (str(ws), str(ws / "docs" / "app" / "work"))
+    assert _where(linked) == (str(ws), (ws / "docs" / "app" / "work").as_posix())
 
 
 def test_clones_nested_alike_read_the_clone(tmp_path):
@@ -256,7 +258,7 @@ def test_clones_nested_alike_read_the_clone(tmp_path):
     subprocess.run(["git", "clone", "-q", str(ws), str(clone)], check=True)
     subprocess.run(["git", "clone", "-q", str(ws / "app"), str(clone / "app")], check=True)
     clone = clone.resolve()
-    assert _where(clone / "app") == (str(clone), str(clone / "docs" / "app" / "work"))
+    assert _where(clone / "app") == (str(clone), (clone / "docs" / "app" / "work").as_posix())
 
 
 def test_nested_worktrees_search_the_copy_for_an_enclosing_project(tmp_path):
@@ -268,7 +270,7 @@ def test_nested_worktrees_search_the_copy_for_an_enclosing_project(tmp_path):
     git(ws / "app", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "no entry")
     copy = _linked(ws, tmp_path / "copy" / "ws")
     _linked(ws / "app", copy / "app")
-    assert _where(copy / "app") == (str(copy), str(copy / "docs" / "app" / "work"))
+    assert _where(copy / "app") == (str(copy), (copy / "docs" / "app" / "work").as_posix())
     linked = _linked(ws / "app", tmp_path / "elsewhere" / "app")
     assert _where(linked)[0] == str(ws)
 
@@ -376,7 +378,7 @@ def test_a_3x_copy_where_a_worktrees_path_lands_is_reported_not_the_mains(tmp_pa
     (k_e / "tcw-config.yaml").write_text("id: e\n")
     found = tcw(k_p, "project", "path", "e")
     assert found.code != 0, found
-    assert str(k_e) in found.err and "tcw migrate" in found.err, found.err
+    assert (k_e).as_posix() in found.err and "tcw migrate" in found.err, found.err
     assert str(main_e.resolve()) not in found.out + found.err
     # Once the worktree's copy is migrated too, it is the one read.
     (k_e / "tcw-config.yaml").unlink()
@@ -409,7 +411,7 @@ def test_another_tools_root_file_where_a_worktrees_path_lands_is_passed_over(tmp
     (k_e / "tcw-config.yaml").write_text("id: e\n")
     found = tcw(k_p, "project", "path", "e")
     assert found.code != 0, found
-    assert str(k_e) in found.err and "tcw migrate" in found.err, found.err
+    assert (k_e).as_posix() in found.err and "tcw migrate" in found.err, found.err
 
 
 def test_a_3x_copy_in_the_worktree_stands_for_the_mains_path(tmp_path):
@@ -428,7 +430,7 @@ def test_a_3x_copy_in_the_worktree_stands_for_the_mains_path(tmp_path):
     (worktree / "b" / "tcw-config.yaml").write_text("id: b\n")
     found = tcw(worktree / "a", "project", "path", "b", env=personal_env(tmp_path))
     assert found.code != 0, found
-    assert str(worktree / "b") in found.err and "tcw migrate" in found.err, found.err
+    assert (worktree / "b").as_posix() in found.err and "tcw migrate" in found.err, found.err
     assert str(main_b.resolve()) not in found.out + found.err
 
 
@@ -813,7 +815,7 @@ def test_nested_worktrees_whose_store_names_another_repository_read_it_beside_th
     ws = _workspace_with_a_store_path(tmp_path / "real", "https://example.invalid/other.git")
     copy = _linked(ws, tmp_path / "copy" / "ws")
     _linked(ws / "app", copy / "app")
-    assert _where(copy / "app")[1] == str(ws / "docs" / "app" / "work")
+    assert _where(copy / "app")[1] == (ws / "docs" / "app" / "work").as_posix()
 
 
 def test_nested_worktrees_whose_store_names_the_copys_repository_read_it_in_the_copy(
@@ -821,4 +823,4 @@ def test_nested_worktrees_whose_store_names_the_copys_repository_read_it_in_the_
     ws = _workspace_with_a_store_path(tmp_path / "real", WS_URL)
     copy = _linked(ws, tmp_path / "copy" / "ws")
     _linked(ws / "app", copy / "app")
-    assert _where(copy / "app")[1] == str(copy / "docs" / "app" / "work")
+    assert _where(copy / "app")[1] == (copy / "docs" / "app" / "work").as_posix()

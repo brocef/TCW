@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
 from tcw.project_files import (LOCAL_CONFIG_NAME, LOCAL_SENTINEL as LOCAL_FILE, SENTINEL,
                                SKIP_VARIABLE, key_problems, personal_files_skipped,
                                root_of, version_problem, without_version)
+from tcw.output import path_text
 
 #: The key paths a personal file may set; `*` stands for exactly one key.
 #: Anything not listed is shared, including any key TCW adds later unless it
@@ -128,7 +130,7 @@ class Origin:
             return f"{self.layer}: {self.variable}"
         if self.file is None or self.layer == "project":
             return self.layer
-        return f"{self.layer}: {self.file}"
+        return f"{self.layer}: {path_text(self.file)}"
 
 
 BUILT_IN = Origin("built-in", position=-1)
@@ -147,13 +149,14 @@ def dotted(key_path: KeyPath) -> str:
 
 def shown_in(path: Path, root: Path | None) -> str:
     """`path` relative to `root` when it is inside it, else absolute."""
+    from tcw.output import path_text
     if root is not None:
         for base in (root, root.resolve()):
             try:
-                return str(path.relative_to(base))
+                return path_text(path.relative_to(base))
             except ValueError:
                 continue
-    return str(path)
+    return path_text(path)
 
 
 @dataclass(frozen=True)
@@ -179,7 +182,7 @@ class Problem:
                 else self.message)
 
     def __str__(self) -> str:
-        return f"{self.where}: {self.detail}" if self.file is not None else self.detail
+        return f"{path_text(self.where)}: {self.detail}" if self.file is not None else self.detail
 
 
 @dataclass(frozen=True)
@@ -320,7 +323,7 @@ def user_config_path() -> Path | None:
 def user_config_label() -> str:
     """The user-wide file as a message names it."""
     path = user_config_path()
-    return str(path) if path is not None else "~/.config/tcw/config.yaml"
+    return path_text(path) if path is not None else "~/.config/tcw/config.yaml"
 
 
 def built_in_values() -> dict:
@@ -502,6 +505,10 @@ def _lists(mapping: dict, path: KeyPath = ()) -> Iterator[tuple[KeyPath, list]]:
 STORE_COMPONENTS = ("taxonomy", "capabilities", "work")
 
 
+#: A Windows drive at the start of a path: an ASCII letter and a colon.
+_DRIVE = re.compile(r"[A-Za-z]:")
+
+
 def store_location_problem(key: str | None, value: Any, address: bool = True) -> str | None:
     """Design 7.1: why a store location in the shared file cannot be used, or
     None. An absolute path or one starting with `~` names a folder on one
@@ -510,7 +517,12 @@ def store_location_problem(key: str | None, value: Any, address: bool = True) ->
     False leaves out the tcw:// form, for `tcw project new`, which refuses it."""
     if not isinstance(value, str) or has_scheme(value):
         return None
-    if value.startswith("~") or Path(value).is_absolute():
+    # Absolute on any system: the file is read on every machine, and on
+    # Windows `/abs` has no drive, so `is_absolute()` alone passes it. A
+    # drive is an ASCII letter and a colon (`C:\\x`, and `c:x`, relative to
+    # that drive's current folder); `1:x` or `é:x` is a name like any other.
+    if value.startswith(("~", "/", "\\")) or _DRIVE.match(value) \
+            or Path(value).is_absolute():
         offer = (", or a tcw:// .path address such as tcw://<project>.path/<folder>"
                  if address else "")
         return (f"{key + ' ' if key else ''}must be a path relative to the project"
@@ -849,12 +861,12 @@ def _confinement(values: dict, origins: dict, root: Path) -> list[Problem]:
                     # project it names (TCW-109 Design 4.8).
                     problems.append(Problem(
                         None, (), f"{origin.variable}: {dotted((*path, i))}: file "
-                                  f"'{entry['file']}' resolves outside {origin.folder}, "
+                                  f"'{entry['file']}' resolves outside {path_text(origin.folder)}, "
                                   f"the root of the project it names", root))
                     continue
                 problems.append(Problem(
                     origin.file, (*path, i),
-                    f"file '{entry['file']}' resolves outside {origin.folder}, the "
+                    f"file '{entry['file']}' resolves outside {path_text(origin.folder)}, the "
                     f"folder of the file that declares it", root))
     return problems
 
@@ -1101,7 +1113,7 @@ def _sources(raw: dict, root: Path, personal: bool, registry, own_id):
         # A refused `parents:` the registry did not record (a project read
         # for itself): its own reading of the key.
         _, found = parse_parents(raw.get("parents"), str(root / SENTINEL))
-        caught = "; ".join(f"{root / SENTINEL}: {key}: {message}" for key, message in found)
+        caught = "; ".join(f"{path_text(root / SENTINEL)}: {key}: {message}" for key, message in found)
     return None, opened, own_id, text or caught or "its parents could not be read"
 
 

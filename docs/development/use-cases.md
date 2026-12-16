@@ -888,6 +888,25 @@ issue #89), from Git Bash and PowerShell.
   above it on the same volume being renamed, and the handle is refused if a link or a drive
   letter in its path leads elsewhere (TCW-230, `_hold_folder` in
   `tcw/store/fs.py`). A junction there is a link, as a symbolic link is.
+- A path in text written for a person, such as a message, a finding or
+  `tcw project info`, is written with `/` on every system, so the same
+  message reads the same on all three. A value a program reads, such as
+  `tcw work path`, `tcw project path` or `--json`, stays in the system's own
+  form (TCW-229, `path_text` in `tcw/output.py`).
+- A hook or `generate` command runs in `sh` on all three systems, on
+  Windows the `sh` of Git for Windows, found on `PATH` or beside `git.exe`
+  and never in the current folder; cmd runs it only where there is no `sh`
+  (TCW-233, `shell_args` in `tcw/work/hooks.py`).
+- A path TCW writes into a shared file, such as a store's `path` from
+  `tcw project new`, uses `/`, and a store location absolute on any system
+  is refused on every system (TCW-234).
+- A reader that stops reading, as `head` does, ends the output quietly on
+  Windows too, where the write fails with EINVAL rather than a broken pipe
+  (TCW-234, `_reader_gone` in `tcw/cli.py`).
+- The plugin keeps the CLI at its own version at session start on every
+  system. On Windows the `tcw` on `PATH` is `tcw.exe`, a launcher, and the
+  interpreter that owns it is the `#!` line inside it, not its first line
+  (TCW-232, `tcw_interpreter` in `scripts/session_bootstrap.sh`).
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
@@ -903,12 +922,27 @@ issue #89), from Git Bash and PowerShell.
   back out of it, such as `../nowhere/../base`, is accepted on Windows,
   which reads `..` as text, and refused on macOS and Linux, which find
   `nowhere` missing. It leads to the same folder either way. No item yet.
+- A hook written for cmd changes meaning on Windows now that `sh` runs it,
+  and under Git's `sh` a `\\` reaches a native program as `\`, so a
+  Windows path in a hook is written with `/` (TCW-233). No item: it is the
+  documented behaviour.
+- `tcw migrate`'s advice for putting a file back is quoted for Command
+  Prompt on Windows, with `^` before an `&` or `^` that cmd would read as
+  its own, and says that PowerShell needs `&` before it (TCW-234). In
+  PowerShell such a `^` stays in the text, so a path holding `&` or `^` is
+  put back from Command Prompt only; and cmd expands a `%name%` in a path
+  where `name` is a variable it has. No item yet.
+- On Windows a read-only file cannot be deleted, so removing a taxonomy
+  term or a capability whose folder holds one reports the removal as
+  partial and names the file (`FsTreeStore._rm`); macOS and Linux delete
+  it. No item yet.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
-- The suite does not run on Windows in CI (TCW-207), and on Windows about
-  670 of its tests fail, mostly ones that run POSIX shell commands, compare
-  paths written with `/`, or make symbolic links. The Windows reading path
+- The suite passes on Windows (TCW-231), but CI does not run it there
+  (TCW-207). Tests that need what Windows lacks (a POSIX permission bit,
+  `SIGINT` to one child, `pgrep`) are skipped there with that reason. The
+  Windows reading path
   is tested by simulation on macOS and Linux; its tests that use the real
   `PeekNamedPipe` run only on Windows.
 

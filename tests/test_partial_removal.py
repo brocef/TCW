@@ -20,17 +20,28 @@ pytestmark = pytest.mark.skipif(
     reason="root deletes from a read-only folder, so nothing fails partway")
 
 
+_HELD: dict = {}
+
+
 def locked(folder: Path):
     """Make `folder` hold one file that cannot be deleted: the folder is
-    read-only, so its entries cannot be unlinked."""
+    read-only, so its entries cannot be unlinked. Windows ignores a folder's
+    mode when deleting inside it, but refuses to delete a file that is
+    open, so there the file is held open instead."""
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "stuck.txt").write_text("x")
-    folder.chmod(0o555)
+    if os.name == "nt":
+        _HELD[folder] = open(folder / "stuck.txt")
+    else:
+        folder.chmod(0o555)
     return folder
 
 
 def unlock(folder: Path) -> None:
-    folder.chmod(0o755)
+    if os.name == "nt":
+        _HELD.pop(folder).close()
+    else:
+        folder.chmod(0o755)
 
 
 def check(err: str, store_root: Path, top: Path) -> None:
@@ -130,7 +141,7 @@ class _FoldersFirst:
 
     def __init__(self, it):
         self._it = it
-        self._entries = sorted(it, key=lambda e: not e.is_dir(follow_symlinks=False))
+        self._entries = iter(sorted(it, key=lambda e: not e.is_dir(follow_symlinks=False)))
 
     def __enter__(self):
         return self
@@ -139,7 +150,11 @@ class _FoldersFirst:
         self._it.close()
 
     def __iter__(self):
-        return iter(self._entries)
+        return self
+
+    def __next__(self):
+        # `os.walk`, which `shutil.rmtree` uses on Windows, calls `next`.
+        return next(self._entries)
 
     def close(self):
         self._it.close()

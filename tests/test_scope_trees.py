@@ -6,6 +6,8 @@ explicitly: the default stays what each did before until Step 11."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import shutil
 
 import pytest
@@ -349,7 +351,7 @@ def test_ac29_a_state_file_that_is_not_yaml(family):
     ran = family.run("shared", "capabilities", "list", "--scope", "down")
     assert ran.code == 0, ran.err
     [line] = warned(ran, "desktop")
-    assert str(state) in line
+    assert Path(state).as_posix() in line
 
 
 # -- AC 31, 40 -------------------------------------------------------------------------
@@ -402,7 +404,7 @@ def test_a_state_file_whose_version_cannot_be_read_makes_its_project_unavailable
     assert ran.code == 0, ran.err
     assert DEF not in ran.lines
     [line] = warned(ran, "desktop")
-    assert str(state) in line
+    assert Path(state).as_posix() in line
 
 
 def test_under_all_an_ancestor_counts_through_the_chain(tmp_path):
@@ -513,7 +515,7 @@ def test_show_under_own_of_a_path_not_its_own_warns_when_the_view_cannot_be_buil
     _unfetched(family, "shared", axis)
     ran = family.run("desktop", axis, "show", given)
     assert ran.code == 4, ran.err
-    fetch = f"tcw -C {family['shared'].resolve()} project provision --component {axis}"
+    fetch = f"tcw -C {family['shared'].resolve().as_posix()} project provision --component {axis}"
     [warning] = [line for line in ran.err_lines if line.startswith("warning: ")]
     assert fetch in warning and "showing only the declarations of project 'desktop' itself" in warning
     listed = family.run("desktop", axis, "list")

@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import shlex
 import shutil
+import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 from tcw.migrate import execute, progress
 from tcw.migrate.model import ABSENT, Delete, Move, Plan, Write, digest
+from tests.shell_support import shell_command
 from tests.migrate.test_migrate_execute import (CONFIG_4, Ran, hand_plan, run,  # noqa: F401
                                                 stop_at, three_x, tree)
 
@@ -130,8 +133,8 @@ def test_ac4_a_deletions_own_file_edited_is_before(tmp_path, monkeypatch, run):
 
 
 def test_ac5_a_move_with_both_places_present_is_the_last_resort(tmp_path):
-    (tmp_path / "a").write_text("one\n")
-    (tmp_path / "b").write_text("two\n")
+    (tmp_path / "a").write_text("one\n", newline="")
+    (tmp_path / "b").write_text("two\n", newline="")
     step = Move("a", "b", "B", (("", digest("one\n")),))
     assert execute._where(step, tmp_path) == (execute.CHANGED, "a")
     fix = execute.advice(step, "a", tmp_path, [step])
@@ -180,7 +183,7 @@ def test_ac10_an_unreadable_record_copies_the_whole_folder_first(tmp_path, run):
     data = yaml.safe_load(progress.dump(plan))
     del data["project"]
     (tmp_path / ".tcw").mkdir()
-    (tmp_path / progress.PROGRESS).write_text(yaml.safe_dump(data))
+    (tmp_path / progress.PROGRESS).write_text(yaml.safe_dump(data), newline="")
     refused = run(tmp_path)
     assert refused.code == 3
     line = b17(refused)
@@ -193,22 +196,22 @@ def test_ac13_copies_keep_their_path(tmp_path, run):
     caps = "docs/capabilities"
     for name in ("a", "b"):
         (tmp_path / caps / name).mkdir(parents=True)
-        (tmp_path / caps / name / "meta.yaml").write_text(f"name: {name}\n")
+        (tmp_path / caps / name / "meta.yaml").write_text(f"name: {name}\n", newline="")
     steps = [Write(f"{caps}/{name}/tcw-capability.yaml", "C", ABSENT, f"id: {name}\n",
                    ("C9",), ((f"{caps}/{name}/meta.yaml", digest(f"name: {name}\n")),))
              for name in ("a", "b")]
     (tmp_path / ".tcw").mkdir()
     (tmp_path / progress.PROGRESS).write_text(
-        progress.dump(Plan("app", "filesystem", steps=steps)))
+        progress.dump(Plan("app", "filesystem", steps=steps)), newline="")
     for name in ("a", "b"):
         meta = tmp_path / caps / name / "meta.yaml"
-        meta.write_text(f"name: {name}\n" + LATER)
+        meta.write_text(f"name: {name}\n" + LATER, newline="")
         line = b17(run(tmp_path))
         assert (f"copy {caps}/{name}/meta.yaml, if it still exists, outside the project, "
                 f"keeping its path within the project") in line
         assert "keep every copy until the migration and your re-applied changes are " \
                "finished" in line
-        meta.write_text(f"name: {name}\n")
+        meta.write_text(f"name: {name}\n", newline="")
 
 
 def test_ac14_a_file_deleted_after_the_stop(tmp_path, monkeypatch, run):
@@ -253,8 +256,8 @@ def gitignore_record(root: Path, first_phase: str) -> None:
              Write(".tcw/.gitignore", "D", digest("one\n"), "one\ntwo\n", ("C1",))]
     (root / ".tcw").mkdir()
     (root / progress.PROGRESS).write_text(
-        progress.dump(Plan("app", "filesystem", steps=steps)))
-    (root / ".tcw/.gitignore").write_text("one\n" + LATER)
+        progress.dump(Plan("app", "filesystem", steps=steps)), newline="")
+    (root / ".tcw/.gitignore").write_text("one\n" + LATER, newline="")
 
 
 def test_ac16_a_file_written_twice_its_first_write_walked_again_is_new(tmp_path, run):
@@ -283,15 +286,15 @@ def test_ac16_a_file_first_written_in_phase_a_is_put_back_as_the_run_wrote_it(tm
     # Followed: the text the record holds for that write put back.
     record = progress.load(tmp_path)
     first = next(s for s in record.steps if s.phase == "A" and s.path == ".tcw/.gitignore")
-    (tmp_path / ".tcw/.gitignore").write_text(first.text)
+    (tmp_path / ".tcw/.gitignore").write_text(first.text, newline="")
     done = run(tmp_path)
     assert done.code == 0, done.err
     assert (tmp_path / ".tcw/.gitignore").read_text() == "one\ntwo\n"
 
 
 def test_a_deletions_waited_for_file_nothing_writes_is_the_last_resort(tmp_path):
-    (tmp_path / "meta.yaml").write_text("m\n")
-    (tmp_path / "state.yaml").write_text("changed\n")
+    (tmp_path / "meta.yaml").write_text("m\n", newline="")
+    (tmp_path / "state.yaml").write_text("changed\n", newline="")
     step = Delete("meta.yaml", "C", digest("m\n"), "state.yaml", digest("s\n"))
     assert execute._where(step, tmp_path) == (execute.CHANGED, "state.yaml")
     fix = execute.advice(step, "state.yaml", tmp_path, [step])
@@ -313,15 +316,16 @@ FORMAT = "that copy is in the old format"
 
 def written_back(line: str, root: Path) -> None:
     """Run the one command the advice quotes, between backticks, from the
-    project folder, through a POSIX shell, exactly as the person would: the
+    project folder, through this system's shell (a POSIX shell, or Command
+    Prompt on Windows), exactly as the person would: the
     interpreter it names is the one tcw runs under (this test's), with no
     substitution."""
     import subprocess
     import sys
     start = line.index("`") + 1
     command = line[start:line.index("`", start)]
-    assert command.startswith(shlex.quote(sys.executable) + " -c "), command
-    subprocess.run(["/bin/sh", "-c", command], cwd=root, check=True)
+    assert command.startswith(shell_command(sys.executable) + " -c "), command
+    subprocess.run(command, shell=True, cwd=root, check=True)
 
 
 def test_a_converted_file_edited_after_its_input_was_deleted_is_written(tmp_path,
@@ -413,20 +417,35 @@ def test_a_move_not_yet_made_does_not_say_the_new_place_is_gone(tmp_path,
     assert "delete docs/capabilities/auth" not in line
 
 
-def test_the_write_back_command_survives_an_apostrophe_and_a_space(tmp_path):
+@pytest.mark.parametrize("path", ["docs/bob's notes/a b.md", "docs/a & b/c^d.md"],
+                         ids=["apostrophe and space", "cmd metacharacters"])
+def test_the_write_back_command_survives_an_apostrophe_and_a_space(tmp_path, path):
     """The command is quoted for the shell, so a file whose path holds an
-    apostrophe and a space is still written back exactly, by the interpreter
-    tcw runs under."""
+    apostrophe and a space, or a character Command Prompt reads as an
+    operator, is still written back exactly, by the interpreter tcw runs
+    under (TCW-234 review round 1, finding 3)."""
     import subprocess
-    path = "docs/bob's notes/a b.md"
     record = progress.PROGRESS
     (tmp_path / record).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / record).write_text(yaml.safe_dump({"steps": [
         {"write": path, "phase": "C", "text": "one\ntwo\n"}]}))
-    (tmp_path / "docs/bob's notes").mkdir(parents=True)
+    (tmp_path / path).parent.mkdir(parents=True)
     command = execute._write_back(path, "C", record)
-    subprocess.run(["/bin/sh", "-c", command], cwd=tmp_path, check=True)
+    subprocess.run(command, shell=True, cwd=tmp_path, check=True)
     assert (tmp_path / path).read_bytes() == b"one\ntwo\n"
+
+
+@pytest.mark.parametrize("argv, line", [
+    (["C:\\py.exe", "-c", "x"], "C:\\py.exe -c x"),
+    (["py", "-c", 'open("a & b")'], 'py -c "open(\\"a ^& b\\")"'),
+    (["py", "a&b", "c|d"], "py a^&b c^|d"),
+    (["py", "a b&c"], 'py "a b&c"'),
+])
+def test_command_prompt_sees_its_operators_escaped_outside_its_quotes(argv, line):
+    """To cmd every `"` opens or closes a quote, `\\"` included, so the `&`
+    in a quoted Python string falls outside cmd's quotes and is escaped; one
+    inside cmd's quotes is left as it is."""
+    assert execute.for_command_prompt(argv) == line
 
 
 def test_an_old_place_deleted_before_the_move_is_described_truly(tmp_path,
@@ -441,11 +460,18 @@ def test_an_old_place_deleted_before_the_move_is_described_truly(tmp_path,
     assert "had moved" not in line and "again" not in line.split("does not exist")[1]
 
 
-def test_the_windows_note_says_to_copy_the_text_by_hand(tmp_path, monkeypatch, run):
-    """TCW-159 review round 3: the command names a native interpreter path,
-    which a WSL shell cannot run, so Windows is told to copy the text out."""
+def test_the_advice_names_the_shell_its_command_is_quoted_for(tmp_path, monkeypatch, run):
+    """TCW-159 review round 3 told Windows to copy the text by hand, since the
+    command was quoted for a POSIX shell; it is now quoted for Command Prompt
+    there (TCW-234), and the advice names the shell it is for. It never
+    names WSL, whose shell cannot run a native interpreter's path."""
     root = stopped(tmp_path, monkeypatch, 6)
     append(root, "docs/capabilities/x/tcw-capability.yaml")
     line = b17(run(root))
-    assert "on Windows, copy the text out of" in line
+    if sys.platform == "win32":
+        assert "in Command Prompt (in PowerShell, with '& ' before it)" in line
+        assert "POSIX shell" not in line
+    else:
+        assert "in a POSIX shell" in line and "Command Prompt" not in line
+    assert "copy the text out" not in line
     assert "WSL" not in line

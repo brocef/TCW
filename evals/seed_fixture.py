@@ -56,6 +56,7 @@ import json
 import os
 import secrets
 import subprocess
+import shlex
 import sys
 from pathlib import Path
 
@@ -580,7 +581,7 @@ def _customize(dest: Path, stage_items: dict[str, str]) -> dict[str, str]:
                             {"blob": PLAN_BLOB.format(nonce=nonces["blob"])}]},
         "implement": {"prompt": [
             inherit(),
-            {"generate": f"{sys.executable} {ASSET_DIR}/gen_requirement.py"},
+            {"generate": f"{shlex.quote(Path(sys.executable).as_posix())} {ASSET_DIR}/gen_requirement.py"},
         ]},
         "review": {"prompt": [inherit(), {"skill": REVIEW_SKILL}]},
         "qa": {"prompt": [inherit(), {"blob": QA_PERSON_DECIDES}]},

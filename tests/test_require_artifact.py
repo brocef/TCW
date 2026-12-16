@@ -18,6 +18,7 @@ import pytest
 import yaml
 
 from tcw.cli import main
+from tests.shell_support import hook_command, python_command
 from tests.work.projects import commit_all, make_project, write_item
 from tests.statefiles import ITEM_STATE
 
@@ -30,8 +31,8 @@ SPEC = Path("docs") / "work" / FOLDER / "spec" / "spec.md"
 def project(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{Path(sys.executable).parent}{os.pathsep}"
                                f"{os.environ.get('PATH', '')}")
-    hook = f"{shlex.quote(sys.executable)} {shlex.quote(str(SCRIPT))} spec"
-    seen = "printf '%s' \"$TCW_SLUG\" > slug-seen.txt"
+    hook = hook_command(sys.executable, str(SCRIPT), "spec")
+    seen = python_command("import os; open('slug-seen.txt', 'w').write(os.environ['TCW_SLUG'])")
     root = make_project(tmp_path, "p", config={
         "stages": {"plan": {"pre": [{"command": seen}, {"command": hook}]}}})
     write_item(root, FOLDER, {"title": "a", "stage": "spec"})

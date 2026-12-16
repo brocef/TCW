@@ -27,6 +27,7 @@ from tcw.work.model import (
     discard_stage, gates_for, inbox_stage, is_skip, next_stage, position,
     stage as table_stage,
 )
+from tcw.output import path_text
 
 NO_STAGE = "no stage"
 
@@ -71,7 +72,7 @@ def _check_usage(config: WorkConfig, to: str | None, force: bool,
 # -- 6.3 the target ------------------------------------------------------------
 
 def _round_hint(layout: Layout, slug: Slug, name: str) -> str:
-    return (f"write {layout.next_round(slug, name)} with a `verdict:` of "
+    return (f"write {path_text(layout.next_round(slug, name))} with a `verdict:` of "
             f"{ACCEPTED} or {REJECTED} and `judges:` set to the latest "
             f"implementation round")
 

@@ -43,6 +43,7 @@ from pathlib import Path
 import yaml
 from tcw.project_files import VERSION_KEY, version_line
 from tcw.store.yaml_source import load as _load_named_yaml
+from tcw.output import path_text
 
 
 class ConfigEditRefused(ValueError):
@@ -234,7 +235,7 @@ def edit_text(path: Path, text: str | None, edits: list[Edit], *,
             if has_old == has_new:
                 why = (f"both `{_dotted(edit.path)}` and `{edit.new}` are written"
                        if has_old else f"`{_dotted(edit.path)}` is not written in the file")
-                raise ConfigEditRefused(f"{path}: cannot rename {_dotted(edit.path)} "
+                raise ConfigEditRefused(f"{path_text(path)}: cannot rename {_dotted(edit.path)} "
                                         f"({why}); {_instruction(edit, None, mapping)}")
     target = intended(mapping, edits)
     version = None
@@ -777,7 +778,7 @@ def _verify(path: Path, original: str, new: str, replacements: list[_Replacement
     """
     def refuse(why: str, advice: str = instruction):
         raise ConfigEditRefused(
-            f"{path}: {headline} without rewriting the file, which would "
+            f"{path_text(path)}: {headline} without rewriting the file, which would "
             f"lose its comments and formatting ({why}); {advice}")
 
     cursor_old = cursor_new = 0
@@ -884,6 +885,6 @@ def _what(edit: Edit, mapping: dict) -> str:
 
 
 def _message(path: Path, edit: Edit, doc: _Document, mapping: dict, why: str) -> str:
-    return (f"{path}: cannot {_what(edit, mapping)} without rewriting the file, which would "
+    return (f"{path_text(path)}: cannot {_what(edit, mapping)} without rewriting the file, which would "
             f"lose its comments and formatting ({why}); "
             f"{_instruction(edit, doc, mapping)}")

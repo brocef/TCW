@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.removal import remove_tree
 from tests.projectfiles import (config_file, local_config_file, write_config,
                                 write_config_file, write_manifest)
 from tests.test_project_files_cli import personal_env, tcw
@@ -129,7 +130,7 @@ def test_ac6_a_listed_child_must_name_its_parent(tmp_path):
                "parents" in line for line in lines), lines
     assert tcw(ws, "project", "list").code == 1
     import shutil
-    shutil.rmtree(a)
+    remove_tree(a)
     ran, lines = findings(ws)
     assert ran.code == 0, ran
     unresolved = [line for line in lines if line.startswith("unresolved:")]
@@ -152,7 +153,7 @@ def test_ac9_a_siblings_item_is_read_by_its_full_identifier(tmp_path):
     shown = tcw(a, "work", "show", "b.work/2026-10-01-x")
     assert shown.code == 0 and "Theirs" in shown.out, shown
     import shutil
-    shutil.rmtree(b)
+    remove_tree(b)
     shown = tcw(a, "work", "show", "b.work/2026-10-01-x")
     assert shown.code == 5, shown
     assert "project 'b' is not on this machine" in shown.err
@@ -243,9 +244,9 @@ def test_ac36_not_on_this_machine_names_the_resolved_folder(tmp_path):
     folder = str((tmp_path / "lib2").resolve())
     ran, lines = findings(app)
     unresolved = [line for line in lines if line.startswith("unresolved:")]
-    assert len(unresolved) == 1 and f"places it at {folder}" in unresolved[0], lines
+    assert len(unresolved) == 1 and f"places it at {Path(folder).as_posix()}" in unresolved[0], lines
     shown = tcw(app, "work", "show", "lib2.work/x")
-    assert shown.code == 5 and f"places it at {folder}" in shown.err, shown
+    assert shown.code == 5 and f"places it at {Path(folder).as_posix()}" in shown.err, shown
 
 
 def test_ac36_in_a_linked_worktree_the_folder_beside_the_main_checkout(tmp_path):
@@ -257,7 +258,7 @@ def test_ac36_in_a_linked_worktree_the_folder_beside_the_main_checkout(tmp_path)
     beside_main = str((tmp_path / "lib2").resolve())
     ran, lines = findings(worktree)
     unresolved = [line for line in lines if line.startswith("unresolved:")]
-    assert len(unresolved) == 1 and f"places it at {beside_main}" in unresolved[0], lines
+    assert len(unresolved) == 1 and f"places it at {Path(beside_main).as_posix()}" in unresolved[0], lines
     assert str(tmp_path / "trees" / "lib2") not in unresolved[0]
 
 
@@ -348,7 +349,7 @@ def test_ac5_children_in_the_user_wide_file_is_refused(tmp_path):
     write_config_file(user, "children: [b]\n")
     ran, lines = findings(ws, env)
     assert ran.code == 1, ran
-    assert any(str(user) in line and "children may be listed only in this project's "
+    assert any(Path(user).as_posix() in line and "children may be listed only in this project's "
                "own files" in line for line in lines), lines
 
 
@@ -711,7 +712,8 @@ def test_ac27_a_single_project_pays_nothing(tmp_path, monkeypatch, capsys):
                      ["project", "list", "--json"]):
             code = cli.main(argv)
             out, err = capsys.readouterr()
-            found.append((code, out.replace(str(root), "<root>"), err))
+            found.append((code, out.replace(json.dumps(str(root))[1:-1], "<root>")
+                          .replace(str(root), "<root>").replace(root.as_posix(), "<root>"), err))
         return found
 
     other = (tmp_path / "beside" / "other").resolve()

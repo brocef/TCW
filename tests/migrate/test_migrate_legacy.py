@@ -263,6 +263,7 @@ def test_the_cache_folder_is_3x_s(tmp_path, monkeypatch):
     assert legacy.cache_folder_3x(tmp_path / "p", checkout) == tmp_path / "p/../lib"
     monkeypatch.delenv("XDG_CACHE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # `Path.home()` on Windows
     assert legacy.cache_folder_3x(tmp_path, url).parent == \
         tmp_path / "home/.cache/tcw/stores"
 

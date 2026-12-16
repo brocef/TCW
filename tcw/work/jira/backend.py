@@ -60,6 +60,7 @@ from tcw.work.model import (
     discard_stage, stage as table_stage, start_stage, title_words as make_title_words,
     validate_changes,
 )
+from tcw.output import path_text
 
 #: A whole Jira key.
 KEY = re.compile(r"^[A-Z][A-Z0-9_]*-[1-9][0-9]*$")
@@ -574,7 +575,7 @@ class JiraBackend:
             return None
         found = sorted(self._key_index().get(key, []))
         if len(found) > 1:
-            raise BackendError(f"two folders in {self.work_path} carry the key {key}: "
+            raise BackendError(f"two folders in {path_text(self.work_path)} carry the key {key}: "
                                f"{', '.join(found)}; rename or remove one")
         return found[0] if found else None
 
@@ -751,7 +752,7 @@ class JiraBackend:
             if slug is None or slug.project != self.project \
                     or not self.is_item_folder(slug.folder):
                 _warn(f"warning: Jira ticket {issue.get('key')} names the item "
-                      f"{value!r}, whose folder is not in {self.work_path}; it is "
+                      f"{value!r}, whose folder is not in {path_text(self.work_path)}; it is "
                       f"left out (it may exist in another copy of this "
                       f"repository)")
                 continue

@@ -5,6 +5,8 @@ configuration off; `on` switches it back on."""
 
 from __future__ import annotations
 
+import shlex
+import sys
 from pathlib import Path
 
 import pytest
@@ -62,7 +64,9 @@ def test_ac19_the_name_of_an_override(app, on, monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("name, words", [
     ("TCW__ALL__WORK_TAGS", "TCW_<KEY>__<PROJECT>"), ("TCW_WORK__", "TCW_<KEY>__<PROJECT>"),
-    ("TCW_WORK___APP", "TCW_<KEY>__<PROJECT>"), ("TCW_user_NAME__APP", "TCW_<KEY>__<PROJECT>"),
+    ("TCW_WORK___APP", "TCW_<KEY>__<PROJECT>"),
+    pytest.param("TCW_user_NAME__APP", "TCW_<KEY>__<PROJECT>", marks=pytest.mark.skipif(
+        sys.platform == "win32", reason="Windows environment names ignore case: this is TCW_USER_NAME__APP there, a valid name")),
     ("TCW_WORK_STAGES_SPEC_PROMPTS__APP", "no configuration key is written"),
     ("TCW_TCW_VERSION__APP", "no configuration key is written"),
     ("TCW_WORK_STAGES_DESIGN_PROMPT__APP", "no configuration key is written"),
@@ -199,7 +203,7 @@ def test_ac24_bindings_and_notes_from_a_variable(app, on, tmp_path):
 
 def test_ac24_a_post_hook_from_a_variable(app, on, tmp_path):
     seen = tmp_path / "seen.txt"
-    (app / "record.sh").write_text(f'printf "%s" "$TCW_CONFIG_DIR" > {seen}\n')
+    (app / "record.sh").write_text(f'printf "%s" "$TCW_CONFIG_DIR" > {shlex.quote(seen.as_posix())}\n')
     name = "TCW_WORK_STAGES_SPEC_POST__APP"
     env = {**on, name: "[{command: sh record.sh}]"}
     item = item_of(app, env)

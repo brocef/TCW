@@ -13,6 +13,7 @@ oldest shell the script has to work under.
 import os
 import re
 import shutil
+import sys
 import signal
 import subprocess
 import time
@@ -21,6 +22,7 @@ from pathlib import Path
 import pytest
 
 import tcw
+from tests._gitbash import BASH
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "check_versions.sh"
@@ -58,7 +60,7 @@ def _prints(bindir: Path, version: str) -> None:
 
 def _run(plugin: Path, bindir: Path, *args: str, cwd: Path | None = None):
     return subprocess.run(
-        ["/bin/bash", str(plugin / "scripts" / "check_versions.sh"), *args],
+        [BASH, str(plugin / "scripts" / "check_versions.sh"), *args],
         capture_output=True, text=True, encoding="utf-8", cwd=str(cwd or plugin),
         env={"PATH": f"{bindir}:{SYSTEM_PATH}"},
     )
@@ -150,6 +152,8 @@ def test_cannot_tell_means_silent(tmp_path, case):
 
 
 def _alive(pid: int) -> bool:
+    if sys.platform == "win32":  # an MSYS pid, which only Git Bash can look up
+        return subprocess.run([BASH, "-c", f"kill -0 {pid}"], capture_output=True).returncode == 0
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -171,7 +175,7 @@ def test_a_hanging_cli_is_abandoned_silently(tmp_path, ignores_term):
     pids = tmp_path / "pids"
     _tcw(tmp_path / "bin",
          ('trap "" TERM\n' if ignores_term else "")
-         + f"echo $$ > {pids}\nsleep 37 &\necho $! >> {pids}\nwait\n")
+         + f"echo $$ > {pids.as_posix()}\nsleep 37 &\necho $! >> {pids.as_posix()}\nwait\n")
 
     started = time.monotonic()
     r = _run(plugin, tmp_path / "bin")
@@ -180,10 +184,20 @@ def test_a_hanging_cli_is_abandoned_silently(tmp_path, ignores_term):
     time.sleep(0.5)
     left = [pid for pid in map(int, pids.read_text().split()) if _alive(pid)]
     for pid in left:
-        os.kill(pid, signal.SIGKILL)
+        _kill(pid)
     _assert_silent(r)
-    assert elapsed < 4, f"the check waited {elapsed:.1f}s on a hanging tcw"
+    assert elapsed < 5, f"the check waited {elapsed:.1f}s on a hanging tcw"
     assert not left, f"the abandoned tcw is still running: {left}"
+
+
+def test_a_slow_cli_still_answers_in_time(tmp_path):
+    """A cold start can take near 3 seconds (2.5 to 3.0 s measured on macOS).
+    `SECONDS` counts whole seconds, so a deadline of `SECONDS + 3` could end
+    after 2: the deadline is 4, which gives at least 3 (TCW-234 review
+    round 1, finding 1)."""
+    plugin = _plugin(tmp_path / "plugin", "2.4.0")
+    _tcw(tmp_path / "bin", 'sleep 2.6\necho "tcw 2.5.0"\n')
+    _assert_warns(_run(plugin, tmp_path / "bin"), "2.5.0", "2.4.0", "newer")
 
 
 def test_a_child_left_holding_the_output_does_not_delay_the_warning(tmp_path):
@@ -193,7 +207,7 @@ def test_a_child_left_holding_the_output_does_not_delay_the_warning(tmp_path):
     plugin = _plugin(tmp_path / "plugin", "2.4.0")
     pids = tmp_path / "pids"
     _tcw(tmp_path / "bin",
-         f'echo "tcw 2.5.0"\nsleep 37 &\necho $! > {pids}\n')
+         f'echo "tcw 2.5.0"\nsleep 37 &\necho $! > {pids.as_posix()}\n')
 
     started = time.monotonic()
     r = _run(plugin, tmp_path / "bin")
@@ -202,10 +216,17 @@ def test_a_child_left_holding_the_output_does_not_delay_the_warning(tmp_path):
     time.sleep(0.5)
     left = [pid for pid in map(int, pids.read_text().split()) if _alive(pid)]
     for pid in left:
-        os.kill(pid, signal.SIGKILL)
+        _kill(pid)
     _assert_warns(r, "2.5.0", "2.4.0", "newer")
     assert elapsed < 4, f"the check waited {elapsed:.1f}s on tcw's leftover child"
     assert not left, f"tcw's leftover child is still running: {left}"
+
+
+def _kill(pid: int) -> None:
+    if sys.platform == "win32":
+        subprocess.run([BASH, "-c", f"kill -KILL {pid}"], capture_output=True)
+    else:
+        os.kill(pid, signal.SIGKILL)
 
 
 # Denies every file write except to /dev/null, like Codex's read-only sandbox.
@@ -224,7 +245,7 @@ def test_works_where_no_file_can_be_written(tmp_path, how):
     plugin = _plugin(tmp_path / "plugin", "2.4.0")
     bindir = tmp_path / "bin"
     _prints(bindir, "2.5.0")
-    command = ["/bin/bash", str(plugin / "scripts" / "check_versions.sh")]
+    command = [BASH, str(plugin / "scripts" / "check_versions.sh")]
     if how == "mktemp fails":
         (bindir / "mktemp").write_text("#!/bin/sh\nexit 1\n")
         (bindir / "mktemp").chmod(0o755)

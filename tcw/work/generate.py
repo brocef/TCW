@@ -239,9 +239,11 @@ def run_generate(command: str, project_root: Path, env: dict[str, str],
 def _run(command: str, project_root: Path, env: dict[str, str],
          stdin_text: str, timeout: int, output_cap: int,
          catch: _SigtermCatch) -> GenerateResult:
+    from tcw.work.hooks import shell_args
+    args, shell = shell_args(command)
     try:
         proc = subprocess.Popen(
-            command, shell=True, cwd=str(project_root), env=env,
+            args, shell=shell, cwd=str(project_root), env=env,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True)     # its own process group, for the kill

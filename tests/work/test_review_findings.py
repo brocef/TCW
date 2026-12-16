@@ -54,6 +54,7 @@ def test_init_refuses_to_move_a_store_holding_anything(tmp_path, monkeypatch, ca
 # -- files TCW writes are readable by others ---------------------------------------------
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows keeps no permission bits but read-only: every writable file reports 0o666")
 def test_item_files_take_the_usual_mode(tmp_path, monkeypatch, capsys):
     root = make_project(tmp_path, "p")
     old = os.umask(0o022)

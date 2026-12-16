@@ -48,7 +48,9 @@ If it does not:
 **Check who owns a `tcw` that is already on PATH before replacing it.** Read its
 shebang for the interpreter that owns the install — never the `python3` on PATH,
 which for a pipx or venv install is a different environment and will report no
-such distribution. If that interpreter reports `tcw-cli` as an editable install
+such distribution. On Windows the `tcw` on PATH is `tcw.exe`, a launcher whose
+first line is binary: the shebang is a `#!` line inside it, which
+`grep -a -o '#![^[:cntrl:]]*' "$(command -v tcw)"` prints. If that interpreter reports `tcw-cli` as an editable install
 (`direct_url.json` → `dir_info.editable`), it is a developer's `pip install -e`
 checkout: say so and leave it alone. A non-Python shebang names no owner, so it
 is not yours to replace either. `pipx install --force` over either one silently

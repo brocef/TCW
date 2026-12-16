@@ -28,7 +28,7 @@ NO_ENTRY = "no manifest lists it, and no folder next to {} or enclosing it decla
 def gone(tmp_path: Path, name: str = "gone") -> str:
     """The folder an entry `../<name>` in `app`'s manifest is resolved to,
     which "not on this machine" names (TCW-108 AC 36)."""
-    return str((tmp_path / name).resolve())
+    return (tmp_path / name).resolve().as_posix()
 
 
 def proj(root: Path, project_id: str, **relations) -> Path:
@@ -241,13 +241,13 @@ def test_ac7_an_entry_decides_and_a_project_not_here(tmp_path):
     shutil.rmtree(tmp_path / "lib")
     shown = tcw(app, "work", "show", "lib.work/x")
     assert shown.code == 5, shown
-    assert NO_ENTRY.format(app) in shown.err
+    assert NO_ENTRY.format(app.as_posix()) in shown.err
     assert "tcw provision" not in shown.err.replace("tcw project provision", "")
     ran, lines = validated(app)
     assert ran.code == 0, ran
     assert [line for line in lines if line.startswith("unresolved:")] == [
         f"unresolved: .tcw/tcw-config.yaml: project 'lib' is not on this machine: "
-        f"{NO_ENTRY.format(app)}; add it to .tcw/tcw-manifest.yaml or "
+        f"{NO_ENTRY.format(app.as_posix())}; add it to .tcw/tcw-manifest.yaml or "
         f".tcw/tcw-manifest.local.yaml; could not check what it passes down to "
         f"'app' or the projects above it"]               # TCW-108 Design 6.5 (a)
 
@@ -336,7 +336,7 @@ def test_ac8a_an_overridden_entry_is_a_warning(tmp_path):
     warned = [line for line in lines if line.startswith("warning: .tcw/tcw-manifest.yaml:")]
     assert len(warned) == 1, lines
     assert "overridden on this machine by" in warned[0]
-    assert manifest_path(app, True) in warned[0]
+    assert Path(manifest_path(app, True)).as_posix() in warned[0]
     ran, lines = validated(app, {"TCW_PROJECT_LIB": str(lib)})
     assert ran.code == 0, ran
     assert any("overridden on this machine by TCW_PROJECT_LIB" in line for line in lines)
@@ -358,7 +358,7 @@ def test_ac8a_an_overridden_missing_entry_names_the_override(tmp_path):
     alone = unresolved[0].split("; could not check")[0]
     env = personal_env(tmp_path)
     write_manifest(app, {"lib": "../lib"}, local=True)
-    for env, by in ((env, manifest_path(app, True)),
+    for env, by in ((env, Path(manifest_path(app, True)).as_posix()),
                     ({"TCW_PROJECT_LIB": str(lib)}, "TCW_PROJECT_LIB")):
         ran, lines = validated(app, env)
         assert ran.code == 0, ran
@@ -405,7 +405,7 @@ def test_ac11_two_matches(tmp_path):
     ran, lines = validated(app)
     errors = " ".join(line for line in lines if line.startswith("error:"))
     assert ran.code == 1
-    for named in (str(lib), str(copy), ".tcw/tcw-manifest.local.yaml"):
+    for named in (lib.as_posix(), copy.as_posix(), ".tcw/tcw-manifest.local.yaml"):
         assert named in errors, lines
     write_manifest(app, {"lib": "../lib"})
     assert listed(app)["lib"]["path"] == str(lib)
@@ -418,7 +418,7 @@ def test_ac11_one_beside_and_one_enclosing(tmp_path):
     beside = proj(tmp_path / "lib" / "lib2", "lib")
     ran, lines = validated(app)
     errors = " ".join(lines)
-    assert ran.code == 1 and str(outer) in errors and str(beside) in errors
+    assert ran.code == 1 and Path(outer).as_posix() in errors and Path(beside).as_posix() in errors
 
 
 def test_ac11_a_linked_worktree_of_lib_next_to_it(tmp_path):
@@ -428,7 +428,7 @@ def test_ac11_a_linked_worktree_of_lib_next_to_it(tmp_path):
     ran, lines = validated(app)
     errors = " ".join(lines)
     assert ran.code == 1, ran
-    assert str(lib) in errors and str((tmp_path / "lib-feature").resolve()) in errors
+    assert Path(lib).as_posix() in errors and Path((tmp_path / "lib-feature").resolve()).as_posix() in errors
 
 
 def test_ac12_one_folder_per_id(tmp_path):
@@ -443,7 +443,7 @@ def test_ac12_one_folder_per_id(tmp_path):
     ran, lines = validated(lib)
     errors = " ".join(lines)
     assert ran.code == 1 and "duplicate project id 'core'" in errors
-    assert str(one) in errors and str(two) in errors
+    assert Path(one).as_posix() in errors and Path(two).as_posix() in errors
 
 
 def test_ac13_unreadable_candidates(tmp_path):
@@ -461,7 +461,7 @@ def test_ac13_unreadable_candidates(tmp_path):
     newer = tmp_path / "newer"
     write_config(newer, "tcw-version: 99.0.0\nid: lib\n")
     ran, lines = validated(app)
-    assert ran.code == 1 and any(str(newer.resolve()) in line and "upgrade TCW" in line
+    assert ran.code == 1 and any(Path(newer.resolve()).as_posix() in line and "upgrade TCW" in line
                                  for line in lines), lines
     shutil.rmtree(newer)
     (tmp_path / "older").mkdir()
@@ -480,7 +480,7 @@ def test_ac14_the_variable_decides(tmp_path):
                                             {"by": "variable", "name": "TCW_PROJECT_LIB"})
     ran = tcw(app, "validate", env=env)
     assert ran.code == 0, ran
-    assert f"connected project 'lib' is overridden by TCW_PROJECT_LIB to {copy}" in ran.err
+    assert f"connected project 'lib' is overridden by TCW_PROJECT_LIB to {Path(copy).as_posix()}" in ran.err
     (tmp_path / "nothing").mkdir()
     ran = tcw(app, "validate", env={"TCW_PROJECT_LIB": str(tmp_path / "nothing")})
     assert ran.code == 1 and "TCW_PROJECT_LIB names a directory with no" in ran.out
@@ -566,7 +566,7 @@ def test_ac22_a_dry_run_plans_the_project_and_contacts_nothing(tmp_path):
     assert ran.code == 0, ran
     assert ran.err.startswith("no store to fetch: no store declares a repository in "
                               ".tcw/tcw-config.yaml\n"), ran
-    assert f"lib: would fetch into {(tmp_path / 'lib').resolve()}" in ran.err, ran
+    assert f"lib: would fetch into {Path((tmp_path / 'lib').resolve()).as_posix()}" in ran.err, ran
     ran_git = calls.read_text() if calls.exists() else ""
     assert "example.invalid" not in ran_git and "clone" not in ran_git, ran_git
     assert not (tmp_path / "lib").exists()

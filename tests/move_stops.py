@@ -114,7 +114,7 @@ def _snapshot(fixture: Fixture) -> tuple[dict, dict]:
     for path in sorted(root.rglob("*")):
         if ".git" in path.relative_to(root).parts:
             continue
-        rel = str(path.relative_to(root))
+        rel = path.relative_to(root).as_posix()
         files[rel] = path.read_bytes() if path.is_file() else "<folder>"
     tickets = {}
     if fixture.fake is not None:
@@ -137,7 +137,7 @@ def _unexplained(before, after, writes, root: Path) -> list[str]:
                 targets.add(p)
                 continue
             try:
-                rel.append(str(Path(p).resolve().relative_to(root.resolve())))
+                rel.append(Path(p).resolve().relative_to(root.resolve()).as_posix())
             except ValueError:
                 continue
         targets.update(rel)

@@ -97,8 +97,8 @@ def test_an_entry_whose_folder_is_absent_is_not_on_this_machine(tmp_path):
     message = str(raised.value)
     # TCW-108 AC 36: the folder the entry was resolved to.
     gone = (tmp_path / "gone").resolve()
-    assert message == (f"project 'lib' is not on this machine: {manifest} places it "
-                       f"at {gone}, from https://h/lib.git#main; fetch it with "
+    assert message == (f"project 'lib' is not on this machine: {Path(manifest).as_posix()} places it "
+                       f"at {Path(gone).as_posix()}, from https://h/lib.git#main; fetch it with "
                        f"'tcw project provision lib'")
     assert raised.value.code == codes.UNREACHABLE
     # TCW-114's handoff: the deciding entry's repository as an attribute.
@@ -111,8 +111,8 @@ def test_an_entry_without_a_repository_names_no_command(tmp_path):
     manifest = write_manifest(app, {"lib": "../gone"})
     with pytest.raises(Unreachable) as raised:
         lookup(app, "lib")
-    assert str(raised.value) == (f"project 'lib' is not on this machine: {manifest} "
-                                 f"places it at {(tmp_path / 'gone').resolve()}")
+    assert str(raised.value) == (f"project 'lib' is not on this machine: {Path(manifest).as_posix()} "
+                                 f"places it at {Path((tmp_path / 'gone').resolve()).as_posix()}")
     assert raised.value.repository is None
 
 
@@ -131,7 +131,7 @@ def test_an_id_the_naming_project_names_and_nothing_holds_is_not_here(tmp_path):
         lookup(app, "lib")
     assert str(raised.value) == (
         f"project 'lib' is not on this machine: no manifest lists it, and no folder "
-        f"next to {app} or enclosing it declares it; add it to "
+        f"next to {app.as_posix()} or enclosing it declares it; add it to "
         f".tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml")
 
 
@@ -143,10 +143,10 @@ def test_two_folders_next_to_it_are_a_graph_problem_naming_both(tmp_path):
     with pytest.raises(ProjectGraphError) as raised:
         registry.project_folder("lib", app)
     assert not isinstance(raised.value, UnknownProject)
-    for named in (str(one), str(two), ".tcw/tcw-manifest.local.yaml",
+    for named in (one.as_posix(), two.as_posix(), ".tcw/tcw-manifest.local.yaml",
                   ".tcw/tcw-manifest.yaml"):
         assert named in str(raised.value)
-    assert str(one) in texts(registry) and str(two) in texts(registry)
+    assert Path(one).as_posix() in texts(registry) and Path(two).as_posix() in texts(registry)
 
 
 def test_a_later_call_finding_another_folder_is_the_duplicate_id(tmp_path):
@@ -163,8 +163,8 @@ def test_a_later_call_finding_another_folder_is_the_duplicate_id(tmp_path):
     assert Path(registry.get("core").locator) == first
     with pytest.raises(ProjectGraphError) as raised:
         registry.project_folder("core", lib)
-    assert str(first) in str(raised.value) and str(second) in str(raised.value)
-    assert str(second) in texts(registry)
+    assert Path(first).as_posix() in str(raised.value) and Path(second).as_posix() in str(raised.value)
+    assert Path(second).as_posix() in texts(registry)
 
 
 def test_a_second_identical_call_reads_nothing(tmp_path, reads):
@@ -258,7 +258,7 @@ def test_an_entry_folder_holding_only_git_says_so(tmp_path):
     with pytest.raises(Unreachable) as raised:
         lookup(app, "lib")
     message = str(raised.value)
-    assert (f"{(tmp_path / 'lib').resolve()} holds only .git; finish or remove it "
+    assert (f"{Path((tmp_path / 'lib').resolve()).as_posix()} holds only .git; finish or remove it "
             f"with git") in message
     assert message.index("holds only .git") < message.index("tcw project provision")
 
@@ -271,8 +271,8 @@ def test_an_entry_folder_with_contents_and_no_project_is_a_graph_problem(tmp_pat
     manifest = write_manifest(app, {"lib": "../lib"})
     with pytest.raises(ProjectGraphError) as raised:
         lookup(app, "lib")
-    assert str(manifest) in str(raised.value)
-    assert str((tmp_path / "lib").resolve()) in str(raised.value)
+    assert Path(manifest).as_posix() in str(raised.value)
+    assert Path((tmp_path / "lib").resolve()).as_posix() in str(raised.value)
 
 
 def test_an_entry_folder_that_cannot_be_listed_is_a_graph_problem(tmp_path):
@@ -320,10 +320,10 @@ def test_a_manifest_with_a_problem_is_not_used_and_the_lookup_fails(tmp_path):
     proj(tmp_path / "lib", "lib")
     manifest = write_manifest(app, "projects: {lib: /abs/lib}\n")
     registry = FsProjectRegistry.open(app)
-    assert str(manifest) in texts(registry)          # reported with nothing looked up
+    assert Path(manifest).as_posix() in texts(registry)          # reported with nothing looked up
     with pytest.raises(ProjectGraphError) as raised:
         registry.project_folder("lib", app)
-    assert str(manifest) in str(raised.value)
+    assert Path(manifest).as_posix() in str(raised.value)
 
 
 def test_the_personal_manifest_decides_before_the_shared_one(tmp_path, monkeypatch):
@@ -345,7 +345,7 @@ def test_entries_never_merge(tmp_path, monkeypatch):
     write_manifest(app, {"lib": "../gone2"}, local=True)
     with pytest.raises(Unreachable) as raised:
         lookup(app, "lib")
-    assert str((tmp_path / "gone2").resolve()) in str(raised.value)
+    assert Path((tmp_path / "gone2").resolve()).as_posix() in str(raised.value)
     assert "https://h/l.git" not in str(raised.value)
     assert raised.value.repository is None
 
@@ -496,7 +496,7 @@ def test_two_matches_and_an_entry_settles_them(tmp_path):
     inner = proj(tmp_path / "o" / "lib" / "app", "app", upstream=["lib"])
     beside = proj(tmp_path / "o" / "lib" / "lib2", "lib")
     problems = texts(FsProjectRegistry.open(inner))
-    assert str(outer) in problems and str(beside) in problems
+    assert Path(outer).as_posix() in problems and Path(beside).as_posix() in problems
 
 
 def test_one_folder_per_id_in_the_walk(tmp_path):
@@ -511,7 +511,7 @@ def test_one_folder_per_id_in_the_walk(tmp_path):
     # parents are not followed from `app` (TCW-108 Design 3.1).
     problems = texts(FsProjectRegistry.open(lib))
     assert "duplicate project id 'core'" in problems
-    assert str(one) in problems and str(two) in problems
+    assert Path(one).as_posix() in problems and Path(two).as_posix() in problems
 
 
 def test_unreadable_candidates_are_not_matches(tmp_path):
@@ -534,7 +534,7 @@ def test_unreadable_candidates_are_not_matches(tmp_path):
     shutil.rmtree(locked)
     write_config(tmp_path / "newer", "tcw-version: 99.0.0\nid: lib\n")
     problems = texts(FsProjectRegistry.open(app))
-    assert str((tmp_path / "newer").resolve()) in problems and "upgrade TCW" in problems
+    assert Path((tmp_path / "newer").resolve()).as_posix() in problems and "upgrade TCW" in problems
     shutil.rmtree(tmp_path / "newer")
     (tmp_path / "older").mkdir()
     (tmp_path / "older" / "tcw-config.yaml").write_text("id: lib\n")
@@ -589,6 +589,7 @@ def test_the_search_never_reads_inside_a_protected_folder_next_to_it(
     still tested."""
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # `Path.home()` on Windows
     monkeypatch.setattr(project_module, "_ON_MACOS", True)
     app = proj(home / "proj", "app")
     for name in ("Desktop", "Documents", "Downloads"):
@@ -608,8 +609,8 @@ def test_the_note_for_a_project_not_here_is_design_6_2s_message(tmp_path):
     manifest = write_manifest(app, {"lib": {"path": "../gone",
                                             "repository": "https://h/lib.git"}})
     note = unreachable_project_note(FsProjectRegistry.open(app), "lib")
-    assert note == (f"project 'lib' is not on this machine: {manifest} places it at "
-                    f"{(tmp_path / 'gone').resolve()}, from https://h/lib.git; fetch it with "
+    assert note == (f"project 'lib' is not on this machine: {Path(manifest).as_posix()} places it at "
+                    f"{Path((tmp_path / 'gone').resolve()).as_posix()}, from https://h/lib.git; fetch it with "
                     f"'tcw project provision lib'")
     assert "tcw project provision`" not in note
 
@@ -709,8 +710,8 @@ def test_an_entry_placing_a_3x_project_says_so(tmp_path):
     manifest = write_manifest(app, {"lib": "../lib"})
     with pytest.raises(ProjectGraphError) as raised:
         FsProjectRegistry.open(app).project_folder("lib", app)
-    assert str(raised.value) == (f"{manifest}: entry for 'lib' in {manifest} places it "
-                                 f"at {old.resolve()}, which is {LEGACY_PROJECT}")
+    assert str(raised.value) == (f"{Path(manifest).as_posix()}: entry for 'lib' in {Path(manifest).as_posix()} places it "
+                                 f"at {Path(old.resolve()).as_posix()}, which is {LEGACY_PROJECT}")
 
 
 # -- TCW-171: another tool's root tcw-config.yaml is not a 3.x project ------------------
@@ -726,7 +727,7 @@ def test_another_tools_root_file_is_not_a_3x_project(tmp_path, text):
     with pytest.raises(ProjectGraphError) as raised:
         FsProjectRegistry.open(app).project_folder("other", app)
     message = str(raised.value)
-    assert (f"places it at {other.resolve()}, which is not a TCW project: it holds files "
+    assert (f"places it at {Path(other.resolve()).as_posix()}, which is not a TCW project: it holds files "
             f"and no .tcw/tcw-config.yaml") in message, message
     assert "3.x" not in message and "cannot be read" not in message, message
 

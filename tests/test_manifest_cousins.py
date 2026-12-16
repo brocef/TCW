@@ -285,7 +285,8 @@ def legacy_copy(folder: Path, project_id: str = "lib") -> Path:
 
 
 def legacy_message(manifest: Path, folder: Path) -> str:
-    return (f"{manifest}: entry for 'lib' in {manifest} places it at {folder}, "
+    return (f"{manifest.as_posix()}: entry for 'lib' in {manifest.as_posix()} places it at "
+            f"{folder.as_posix()}, "
             f"which is {LEGACY_PROJECT}")
 
 
@@ -304,7 +305,7 @@ def test_a_newer_copy_reached_in_passing_says_to_upgrade(tmp_path):
     write_config(at["lib"], "tcw-version: 99.0.0\nid: lib\n")
     with pytest.raises(ProjectGraphError) as raised:
         FsProjectRegistry.open(at["app"]).project_folder("lib", at["app"])
-    assert f"places it at {at['lib']}" in str(raised.value)
+    assert f"places it at {Path(at['lib']).as_posix()}" in str(raised.value)
     assert "upgrade TCW" in str(raised.value)
     assert "check the spelling" not in str(raised.value)
 
@@ -409,7 +410,7 @@ def test_validate_reports_a_parent_that_is_a_copy_reached_in_passing(tmp_path):
     legacy_copy(at["lib"])
     result = family.run("app", "validate")
     assert result.code == 1
-    assert f"places it at {at['lib']}, which is {LEGACY_PROJECT}" in result.out + result.err
+    assert f"places it at {Path(at['lib']).as_posix()}, which is {LEGACY_PROJECT}" in result.out + result.err
 
 
 def test_validate_reports_an_item_reference_to_a_copy_reached_in_passing(tmp_path):
@@ -442,7 +443,7 @@ def test_a_newer_parent_reached_in_passing_is_unresolved_and_says_to_upgrade(tmp
     assert result.code == 0, result.out + result.err
     unresolved = [line for line in result.lines if line.startswith("unresolved:")]
     assert len(unresolved) == 1, result.out
-    assert f"{at['lib']}/.tcw/tcw-config.yaml: was written by TCW 99.0" in unresolved[0]
+    assert f"{Path(at['lib']).as_posix()}/.tcw/tcw-config.yaml: was written by TCW 99.0" in unresolved[0]
     assert "upgrade TCW" in unresolved[0]
     assert "not on this machine" not in result.out + result.err
 

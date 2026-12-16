@@ -91,7 +91,7 @@ def test_edit_with_blocks_in_another_project(tcw, app_core):
     before = snapshot(app), snapshot(core)
     result = tcw(["work", "edit", A, "--blocks", f"core.work/{B}"], app)
     assert result.code == 2
-    assert (f"tcw -C {core.resolve()} work edit core.work/{B} --blocked-by app.work/{A}"
+    assert (f"tcw -C {core.resolve().as_posix()} work edit core.work/{B} --blocked-by app.work/{A}"
             in result.err)
     assert (snapshot(app), snapshot(core)) == before
 

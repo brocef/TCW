@@ -40,7 +40,8 @@ class StateFileProblem(BackendError):
     `path` is the file, `problem` the version check's message."""
 
     def __init__(self, path, problem: str, *, name: str | None = None):
-        super().__init__(f"{path}: {problem}", name=name)
+        from tcw.output import path_text
+        super().__init__(f"{path_text(path)}: {problem}", name=name)
         self.path, self.problem = path, problem
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import re
 
 import pytest
@@ -301,7 +303,7 @@ def test_ac7_each_label_names_project_layer_and_file(tmp_path):
     assert shown.code == 0, shown
     out = shown.out
     assert _ending(out, "site:").endswith(
-        f"  # core, project {core / '.tcw' / 'tcw-config.yaml'}"), out
+        f"  # core, project {(core / '.tcw' / 'tcw-config.yaml').as_posix()}"), out
     assert _ending(out, "id:").endswith("  # app, project .tcw/tcw-config.yaml"), out
     assert _ending(out, "- file: docs/s.md").endswith(
         "  # app, local .tcw/tcw-config.local.yaml"), out
@@ -321,7 +323,7 @@ def test_ac7_a_value_from_the_user_wide_file_is_the_active_projects(tmp_path):
                              "user:\n  name: Sam\n")
     shown = tcw(app, "project", "config", "--origin", env=personal_env(tmp_path))
     assert shown.code == 0, shown
-    assert _ending(shown.out, "name: Sam").endswith(f"  # app, user {user}"), shown.out
+    assert _ending(shown.out, "name: Sam").endswith(f"  # app, user {Path(user).as_posix()}"), shown.out
 
 
 @pytest.mark.parametrize("flags", [(), ("--origin",)])
@@ -347,7 +349,7 @@ def test_ac8_a_broken_inherited_key_names_its_file(tmp_path, flags):
     app = made(tmp_path, "app", parents=["core"])
     shown = tcw(app, "project", "config", *flags)
     assert (shown.code, shown.out) == (1, ""), shown
-    assert str(config_file(core)) in shown.err, shown.err
+    assert Path(config_file(core)).as_posix() in shown.err, shown.err
     from tests.test_inherited_config import set_work
     set_work(app, {"tags": ["a"]})
     assert tcw(app, "project", "config", *flags).code == 0

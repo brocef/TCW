@@ -839,7 +839,7 @@ def test_the_removed_extends_key_is_refused_whatever_it_holds(tmp_path, declared
     with pytest.raises(StoreDeclarationError) as excinfo:
         FsTaxonomyStore.open(cons).list_all()
     message = str(excinfo.value)
-    assert message.startswith(f"{config_file(cons)}: "), message
+    assert message.startswith(f"{config_file(cons).as_posix()}: "), message
     assert message.endswith(
         "'taxonomy.extends' was removed in TCW 4.0: a project inherits its "
         "taxonomy from its parents; name each project it inherits from under "

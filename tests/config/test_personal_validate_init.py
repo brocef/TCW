@@ -53,7 +53,7 @@ def test_validate_names_a_user_wide_problem_by_its_path(personal):
     personal.user({"work": {"stages": {"spec": {"prompt": [{"nonsense": 1}]}}}})
     result = tcw(personal.root, "validate")
     assert result.code == 1, result
-    assert any(line.startswith(f"error: {personal.user_file}: "
+    assert any(line.startswith(f"error: {Path(personal.user_file).as_posix()}: "
                                f"work.stages.spec.prompt[0]: ")
                for line in result.out.splitlines()), result.out
 

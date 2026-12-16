@@ -28,6 +28,7 @@ from tcw.work.model import (
     DOCUMENT, NO_ARTIFACT, ROUNDS, STAGES, Slug, check_encodable, is_stage,
     stage as table_stage,
 )
+from tcw.output import path_text
 
 
 def revision(path: Path) -> str | None:
@@ -143,7 +144,7 @@ def file_path(context, slug: Slug, path: str) -> Path:
                     (row.artifact == ROUNDS and ROUND_NAME.fullmatch(file)) or \
                     HANDOFF_NAME.fullmatch(file):
                 return inside_item(item_dir, item_dir / name / file, path)
-    raise not_found(f"{path} is not one of this item's files")
+    raise not_found(f"{path_text(path)} is not one of this item's files")
 
 
 def inside_item(item_dir: Path, path: Path, shown: str) -> Path:

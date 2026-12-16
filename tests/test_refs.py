@@ -105,7 +105,7 @@ def test_two_folders_declaring_one_id_are_an_error_naming_both(app, tmp_path):
     two = make_project(tmp_path, "lib", name="lib-copy")
     found = resolve_address(app, "tcw://lib.taxonomy/term")
     assert (found.ok, found.outcome) == (False, ERROR)
-    assert str(one.resolve()) in found.reason and str(two.resolve()) in found.reason
+    assert Path(one.resolve()).as_posix() in found.reason and Path(two.resolve()).as_posix() in found.reason
 
 
 # -- folders (Design 6.4) -----------------------------------------------------------

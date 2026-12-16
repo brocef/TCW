@@ -393,8 +393,8 @@ def test_a_project_placed_with_a_repository_names_the_command_that_fetches_it(tm
     note = unreachable_project_note(FsProjectRegistry.open(parent), "child-project")
     # TCW-107 Design 6.2.
     # TCW-108 AC 36: the folder the entry was resolved to.
-    assert note == (f"project 'child-project' is not on this machine: {manifest.resolve()} "
-                    f"places it at {(tmp_path / 'child').resolve()}, from "
+    assert note == (f"project 'child-project' is not on this machine: {Path(manifest.resolve()).as_posix()} "
+                    f"places it at {Path((tmp_path / 'child').resolve()).as_posix()}, from "
                     f"https://example.invalid/child.git; "
                     f"fetch it with 'tcw project provision child-project'")
 
@@ -406,7 +406,7 @@ def test_a_project_placed_with_no_repository_does_not_say_to_provision(tmp_path)
     config(parent, "id: root-project\nchildren:\n- child-project\n",
            {"child-project": "../child"})
     note = unreachable_project_note(FsProjectRegistry.open(parent), "child-project")
-    assert note.endswith(f"places it at {(tmp_path / 'child').resolve()}"), note
+    assert note.endswith(f"places it at {Path((tmp_path / 'child').resolve()).as_posix()}"), note
     assert "provision" not in note
 
 
@@ -597,7 +597,7 @@ def test_an_override_at_a_directory_that_is_not_a_node_is_a_problem(
     problems = _texts(registry.check())
     assert len(problems) == 1
     assert "TCW_PROJECT_CHILD_PROJECT" in problems[0]
-    assert str(not_a_node.resolve()) in problems[0]
+    assert Path(not_a_node.resolve()).as_posix() in problems[0]
     with pytest.raises(ValueError):
         registry.require_valid()
     # It does NOT fall through: the provisioned copy is right there and is not

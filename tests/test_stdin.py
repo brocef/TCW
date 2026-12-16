@@ -8,6 +8,7 @@ close — and a mock cannot be that.
 import os
 import socket
 import threading
+import sys
 import time
 
 import pytest
@@ -123,13 +124,14 @@ def test_devnull_is_immediate_eof(at, capsys):
 
 def test_a_regular_file_is_read_to_eof(at, tmp_path):
     p = tmp_path / "intake.txt"
-    p.write_text("from a file\n", encoding="utf-8")
+    p.write_bytes(b"from a file\n")
     fd = os.open(p, os.O_RDONLY)
     at(fd)
     assert read_piped_stdin(FAST) == "from a file\n"
     os.close(fd)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a socket's fileno() on Windows is a SOCKET handle, not a C runtime file descriptor, so it cannot stand in for stdin")
 def test_a_socket_is_read_to_eof(at):
     a, b = socket.socketpair()
     a.sendall(b"sock body\n")
@@ -168,6 +170,7 @@ def test_an_in_memory_stdin_is_still_read(monkeypatch):
     assert read_piped_stdin(FAST) == "please fix the thing\n"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows polls a pipe with PeekNamedPipe, not select; tests/test_stdin_windows.py covers that path")
 def test_a_descriptor_that_cannot_be_polled_is_not_read_blockingly(at, monkeypatch):
     """The distinction the fallback turns on: something with a real descriptor is
     an OS stream, so a `select` failure must NOT become a blocking read. It is
@@ -188,6 +191,7 @@ def test_a_descriptor_that_cannot_be_polled_is_not_read_blockingly(at, monkeypat
 
 # -- standard input that cannot be read -------------------------------------
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows polls a pipe with PeekNamedPipe, not select; tests/test_stdin_windows.py covers that path")
 def test_a_failed_poll_is_refused(at, monkeypatch, capsys):
     """A failed poll proves nothing about whether text was sent, so going on as
     though nothing came would lose it (TCW-204: Windows' `select` raised on

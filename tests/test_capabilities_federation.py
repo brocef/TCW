@@ -403,7 +403,7 @@ def test_set_of_the_parent_the_view_does_not_show_is_refused(tmp_path):
     assert str(refused.value) == (
         f"{other} belongs to project '{other_id}', and 'child' does not inherit it, so "
         f"it cannot be overridden here; run the command there: tcw -C "
-        f"{(child.parent / other_id).resolve()} …")
+        f"{(child.parent / other_id).resolve().as_posix()} …")
     assert refused.value.code == 3
     assert ov_meta(child, "a/thing") == {"Status": "Missing"}
 
@@ -502,7 +502,7 @@ def test_inheriting_from_a_parent_not_on_this_machine_says_so(tmp_path):
     assert message.startswith("'child' inherits its capabilities from project 'base', "
                               "which is not on this machine: ")
     # TCW-108 AC 36: the folder the entry was resolved to, not its text.
-    assert f"places it at {(tmp_path / 'base').resolve()}" in message
+    assert f"places it at {Path((tmp_path / 'base').resolve()).as_posix()}" in message
 
 
 def test_capabilities_extends_in_the_projects_own_file_is_refused(tmp_path):
@@ -521,7 +521,7 @@ def test_capabilities_extends_in_the_projects_own_file_is_refused(tmp_path):
     with pytest.raises(ValueError) as excinfo:
         FsCapabilitiesStore.open(child)
     assert str(excinfo.value) == (
-        f"{config}: 'capabilities.extends' was removed in TCW 4.0: a project inherits "
+        f"{Path(config).as_posix()}: 'capabilities.extends' was removed in TCW 4.0: a project inherits "
         f"its capabilities from its parents; name each project it inherits from under "
         f"'parents:' with an 'inherit' that includes capabilities, and delete this key")
 
@@ -593,7 +593,7 @@ def test_a_sibling_whose_tree_is_declared_but_absent_says_to_provision(tmp_path,
     assert "project 'base'" in message
     assert "https://example.invalid/ledger.git" in message
     # The command run where the store is declared (TCW-115 Design 7.2).
-    assert f"tcw -C {base} project provision --component capabilities" in message
+    assert f"tcw -C {Path(base).as_posix()} project provision --component capabilities" in message
 
 
 def _chain(tmp_path, depth: int, moved: set[int] = frozenset()):

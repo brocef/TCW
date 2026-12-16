@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
+from tcw.output import path_text
 
 #: What a write expects to find where it writes, when there is nothing.
 ABSENT = "absent"
@@ -101,22 +102,32 @@ class TicketEdit:
 class Report:
     """A report: `code` A1-A14 or D1-D8, where it is, and what it says.
     `predicts` is the 4.0 finding the report stands for, as `(file, kind)`,
-    so the check after the run can tell it from an A12 (Decided 13)."""
+    so the check after the run can tell it from an A12 (Decided 13).
+    `where` is display text, spelled with `/` on every system (`path_text`,
+    TCW-229), converted when the report is built."""
 
     code: str
     where: str
     text: str
     predicts: tuple[str, str] | None = None
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "where", path_text(self.where))
+
 
 @dataclass(frozen=True)
 class Blocker:
-    """A blocker, B1-B20: where, why it cannot be converted, and what to do."""
+    """A blocker, B1-B20: where, why it cannot be converted, and what to do.
+    `where` is display text, spelled with `/` on every system (`path_text`,
+    TCW-229), converted when the blocker is built."""
 
     code: str
     where: str
     why: str
     fix: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "where", path_text(self.where))
 
 
 @dataclass

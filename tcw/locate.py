@@ -17,6 +17,7 @@ from typing import Any
 from tcw.errors import (BackendError, NotFound, ProjectGraphError, TcwError,
                         Unreachable)
 from tcw.ids import FullId, is_project_id, sort_input
+from tcw.output import path_text
 from tcw.store.project import FsProjectRegistry
 
 #: Design 6.3's four answers.
@@ -277,7 +278,7 @@ def resolve_folder_address(address, locator: "Locator", named_by: Path, *,
     inner = section.get("path") if isinstance(section, dict) else None
     if inner is not None and not isinstance(inner, str):
         raise StoreDeclarationError(
-            f"{Path(root) / SENTINEL}: {address.namespace}.path must be a non-empty "
+            f"{path_text(Path(root) / SENTINEL)}: {address.namespace}.path must be a non-empty "
             f"path string")
     base = store_location(Path(root), address.namespace, inner, locator=locator,
                           chain=(*chain, pair), url=declared_url(section))

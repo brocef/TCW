@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from tcw.config import load_config
 from tests.config.conftest import problem_lines
 from tests.projectfiles import write_config_file
@@ -12,7 +14,7 @@ def test_a_bad_binding_in_a_personal_file_is_blamed_on_that_file(personal):
     personal.user({"work": {"stages": {"spec": {"prompt": [{"nonsense": 1}]}}}})
     lines = problem_lines(load_config(personal.root))
     assert len(lines) == 1, lines
-    assert lines[0].startswith(f"{personal.user_file}: work.stages.spec.prompt[0]: ")
+    assert lines[0].startswith(f"{Path(personal.user_file).as_posix()}: work.stages.spec.prompt[0]: ")
 
 
 def test_a_bad_when_is_blamed_on_the_entry_that_holds_it(personal):
@@ -59,7 +61,7 @@ def test_a_file_leaving_its_folder_is_a_problem_whether_or_not_it_exists(persona
         personal.user({"work": {"stages": {"spec": {"prompt": [{"file": "../x.md"}]}}}})
         lines = problem_lines(load_config(personal.root))
         assert len(lines) == 1, (exists, lines)
-        assert lines[0].startswith(f"{personal.user_file}: work.stages.spec.prompt[0]: ")
+        assert lines[0].startswith(f"{Path(personal.user_file).as_posix()}: work.stages.spec.prompt[0]: ")
 
 
 def test_a_project_file_leaving_the_project_is_a_problem(personal):
@@ -107,7 +109,7 @@ def test_config_show_origin_names_a_file_that_is_not_utf8(personal):
     result = tcw(personal.root, "project", "config", "--origin")
     assert result.code == 1, result
     assert "builtin: true" in result.out
-    assert result.err == f"tcw project config: {personal.user_file}: is not valid UTF-8 " \
+    assert result.err == f"tcw project config: {Path(personal.user_file).as_posix()}: is not valid UTF-8 " \
                          f"text (byte 0xff at position 0)\n"
 
 

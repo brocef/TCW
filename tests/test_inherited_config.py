@@ -556,7 +556,7 @@ def test_a_project_read_for_itself_takes_its_parents_and_keeps_its_id(tmp_path, 
 def test_ac10_an_ancestors_problem_stops_only_what_reads_it(tmp_path):
     core = made(tmp_path, "core", work={"tags": "notalist"})
     app = made(tmp_path, "app", parents=["core"])
-    whole = str(core / ".tcw" / "tcw-config.yaml")
+    whole = (core / ".tcw" / "tcw-config.yaml").as_posix()
     for argv in (("work", "tags", "list"), ("work", "new", "y", "--tag", "t")):
         ran = tcw(app, *argv)
         assert ran.code == 1, (argv, ran)
@@ -593,7 +593,7 @@ def test_ac10_in_jira_mode_a_broken_jira_block_is_a_warning(tmp_path):
     ran = tcw(app, "validate")
     assert ran.code == 0, ran
     [warning] = [line for line in lines_of(ran) if line.startswith("warning:")]
-    assert str(core / ".tcw" / "tcw-config.yaml") in warning and "work.jira.site" in warning
+    assert Path(core / ".tcw" / "tcw-config.yaml").as_posix() in warning and "work.jira.site" in warning
 
 
 def test_a_refused_value_in_an_ancestors_local_file_is_a_warning(tmp_path):
@@ -605,7 +605,7 @@ def test_a_refused_value_in_an_ancestors_local_file_is_a_warning(tmp_path):
     ran = tcw(app, "validate", env=env)
     assert ran.code == 0, ran
     [warning] = [line for line in lines_of(ran) if line.startswith("warning:")]
-    assert str(local_config_file(core)) in warning, warning
+    assert Path(local_config_file(core)).as_posix() in warning, warning
 
 
 # -- a gap (Step 7c, Design 3) ----------------------------------------------------------
@@ -843,7 +843,7 @@ def test_ac17_config_show_prints_what_is_inherited(tmp_path):
     assert values["work"]["jira"]["site"] == "https://core.example.net"
     origin = tcw(app, "project", "config", "--origin")
     [site] = [line for line in origin.out.splitlines() if line.strip().startswith("site:")]
-    assert str(core / ".tcw" / "tcw-config.yaml") in site, site
+    assert Path(core / ".tcw" / "tcw-config.yaml").as_posix() in site, site
 
 
 def test_ac17_a_variable_is_labelled_with_its_name(tmp_path):
@@ -995,7 +995,7 @@ def test_an_ancestors_decided_jira_key_behind_a_gap_gives_a_warning(tmp_path):
     ran = tcw(app, "validate")
     assert ran.code == 0, ran
     [warning] = [line for line in lines_of(ran) if line.startswith("warning:")]
-    assert BAD_TIMEOUT in warning and str(config_file(lib)) in warning, ran
+    assert BAD_TIMEOUT in warning and Path(config_file(lib)).as_posix() in warning, ran
     assert "required" not in ran.out, ran
 
 
@@ -1039,7 +1039,7 @@ def test_an_ancestors_unknown_jira_keys_give_a_warning(tmp_path, parents):
     assert ran.code == 0, ran
     warnings = [line for line in lines_of(ran) if line.startswith("warning:")]
     assert len(warnings) == 2, ran
-    assert all(str(config_file(lib)) in w and "unknown key" in w for w in warnings), ran
+    assert all(Path(config_file(lib)).as_posix() in w and "unknown key" in w for w in warnings), ran
     assert {key for key in BAD_KEYS for w in warnings if key + ":" in w} == BAD_KEYS, ran
 
 
@@ -1070,7 +1070,7 @@ def test_an_ancestors_bad_tag_entry_is_decided_by_its_place(tmp_path, parents, w
         assert warnings == [], ran
         return
     [warning] = warnings
-    assert str(config_file(lib)) in warning and "work.tags[1]" in warning, ran
+    assert Path(config_file(lib)).as_posix() in warning and "work.tags[1]" in warning, ran
 
 
 @pytest.mark.parametrize("parents", [["core"], None], ids=["gap", "no-gap"])
@@ -1082,7 +1082,7 @@ def test_a_bad_tag_the_project_writes_is_its_error_behind_a_gap(tmp_path, parent
     app = made(tmp_path, "app", parents=parents, work={"tags": [INHERIT, 5]})
     found = [p for p in problems(load_config(app)) if "is not a tag" in p]
     assert len(found) == 1 and "work.tags[1]" in found[0], found
-    assert str(config_file(app).relative_to(app)) in found[0], found
+    assert Path(config_file(app).relative_to(app)).as_posix() in found[0], found
     ran = tcw(app, "validate")
     assert ran.code == 1 and "work.tags[1]" in ran.out + ran.err, ran
 
@@ -1102,5 +1102,5 @@ def test_an_ancestors_bad_tag_is_decided_by_its_place(tmp_path, parents, warned)
         assert warnings == [], ran
         return
     [warning] = warnings
-    assert str(config_file(lib)) in warning and "work.tags[1]" in warning, ran
+    assert Path(config_file(lib)).as_posix() in warning and "work.tags[1]" in warning, ran
     assert "is not a tag" in warning, ran

@@ -32,6 +32,7 @@ from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, SENTINEL, LOCAL_S
                                without_version)
 from tcw.store.config_edit import read_text
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
+from tcw.output import path_text
 
 TAG = "v3.0.2"
 
@@ -383,7 +384,7 @@ def own_jira_layers(root: Path) -> JiraLayers:
             continue
         found.files.append(path)
         if layer.problem:
-            found.problems.append(f"{path}: {layer.problem}")
+            found.problems.append(f"{path_text(path)}: {layer.problem}")
             continue
         mapping = _jira_only(without_version(layer.data))
         if name != "project":
@@ -735,11 +736,11 @@ def relations_3x(raw: dict, file: str) -> tuple[list[Relation3], list[str]]:
     if connected is None:
         return [], []
     if not isinstance(connected, dict):
-        return [], [f"{file}: projects must be a mapping"]
+        return [], [f"{path_text(file)}: projects must be a mapping"]
     problems: list[str] = []
     unknown = set(connected) - set(RELATIONS_3X)
     if unknown:
-        problems.append(f"{file}: unknown projects keys: "
+        problems.append(f"{path_text(file)}: unknown projects keys: "
                         f"{', '.join(sorted(map(str, unknown)))}")
     out: list[Relation3] = []
     for kind in RELATIONS_3X:
@@ -747,17 +748,17 @@ def relations_3x(raw: dict, file: str) -> tuple[list[Relation3], list[str]]:
         if value is None:
             continue
         if not isinstance(value, dict):
-            problems.append(f"{file}: projects.{kind} must be a mapping")
+            problems.append(f"{path_text(file)}: projects.{kind} must be a mapping")
             continue
         for key, entry in value.items():
             valid = _valid_id_3x(key)
             if valid is None:
-                problems.append(f"{file}: {kind} key: project ID must match "
+                problems.append(f"{path_text(file)}: {kind} key: project ID must match "
                                 f"^[a-z0-9]+(?:-[a-z0-9]+)*$")
                 continue
             parts, more = parse_connected_3x(valid, entry, f"projects.{kind}.{valid}")
             if parts is None:
-                problems += [f"{file}: {p}" for p in more]
+                problems += [f"{path_text(file)}: {p}" for p in more]
                 continue
             out.append(Relation3(kind, valid, *parts))
     return out, problems

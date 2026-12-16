@@ -6,6 +6,7 @@ implemented" until their phase lands (capabilities = Phase 3, work = Phase 5).
 """
 
 import argparse
+import errno
 import os
 import re
 import signal
@@ -31,6 +32,7 @@ from tcw.store.project import FsProjectRegistry
 import yaml
 from tcw.taxonomy import cli as taxonomy_cli
 from tcw.work import cli as work_cli
+from tcw.output import path_text
 
 
 # Every component the provisioning verb can serve. This was narrowed to `work`
@@ -209,7 +211,7 @@ def run_provision(components: list[str], *, dry_run: bool = False,
             except ValueError:
                 pass
             else:
-                print(f"  {component}: already available at {resolved.root}", file=sys.stderr)
+                print(f"  {component}: already available at {path_text(resolved.root)}", file=sys.stderr)
                 continue
         if not declared_available:
             print(f"→ {provisioner.describe()}", file=sys.stderr)      # says what it will contact
@@ -321,7 +323,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     registry = FsProjectRegistry.open(project_root)
     for override in registry.overrides():
         print(f"connected project '{override.id}' is overridden by "
-              f"{override.source} to {override.locator}", file=sys.stderr)
+              f"{override.source} to {path_text(override.locator)}", file=sys.stderr)
         if override.warning:
             print(f"warning: {override.warning}", file=sys.stderr)
     notes: list[str] = []
@@ -345,12 +347,15 @@ def _located(finding, project_root: Path):
     message loses a leading copy of that path, which some checks repeat."""
     from dataclasses import replace
     where, line = finding.where, ""
-    if not where.startswith("/"):
+    # `isabs`, not a leading `/`: on Windows an absolute path starts with a
+    # drive (TCW-229).
+    if not os.path.isabs(where):
         return finding
     if (m := re.fullmatch(r"(.+?)(:\d+)", where)):
         where, line = m.group(1), m.group(2)
     message = finding.message
-    for spelling in (where, str(Path(where).resolve())):
+    for spelling in dict.fromkeys((where, str(Path(where).resolve()),
+                                   path_text(Path(where).resolve()))):
         if message.startswith(spelling + ": "):
             message = message[len(spelling) + 2:]
     for root in (project_root, project_root.resolve()):
@@ -513,7 +518,9 @@ def main(argv: list[str] | None = None) -> int:
         _interrupted = True
         print(f"{command}: interrupted", file=sys.stderr)
         return INTERRUPTED
-    except BrokenPipeError:
+    except OSError as error:
+        if not _reader_gone(error):
+            raise
         # Whoever read stdout stopped reading (`tcw work list | head -1`).
         # Nothing to say about it: point stdout at the null device so the
         # interpreter's own flush at exit cannot fail a second time, and exit
@@ -525,6 +532,28 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     finally:
         os.chdir(start)
+
+
+def _reader_gone(error: OSError) -> bool:
+    """Whether `error` says the reader of stdout has gone. On Windows a write
+    to a pipe whose reader closed raises EINVAL, not `BrokenPipeError`; there
+    a write of no bytes to stdout then fails with ERROR_NO_DATA (232), which
+    tells it from any other EINVAL."""
+    if isinstance(error, BrokenPipeError):
+        return True
+    if sys.platform != "win32" or error.errno != errno.EINVAL:
+        return False
+    import ctypes
+    import msvcrt
+    try:
+        handle = msvcrt.get_osfhandle(sys.stdout.fileno())
+    except (AttributeError, OSError, ValueError):
+        return False
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    written = ctypes.c_uint32()
+    if kernel32.WriteFile(ctypes.c_void_p(handle), b"", 0, ctypes.byref(written), None):
+        return False
+    return ctypes.get_last_error() == 232
 
 
 def _is_terminal(stream) -> bool:
@@ -645,7 +674,7 @@ def _enter(target: str, args: argparse.Namespace) -> None:
         except TcwError as error:
             # The project refused here is the one the address is found from,
             # not the one it names, so the message says so.
-            raise _resolving(error, f"resolving {target} from {os.getcwd()}: ")
+            raise _resolving(error, f"resolving {target} from {path_text(os.getcwd())}: ")
         here = find_project_root()
         if here is None:
             raise TcwError(f"tcw -C {target} needs a TCW project here to find "
@@ -678,7 +707,7 @@ def _runs_as(address, target: str, folder: Path) -> None:
     root = find_project_root()
     to_run = f"give tcw://{address.project}.path/ to run as '{address.project}'"
     if root is None:
-        raise UsageError(f"{target} is {folder.resolve()}, which is in no TCW project; "
+        raise UsageError(f"{target} is {path_text(folder.resolve())}, which is in no TCW project; "
                          f"{to_run}")
     active = Locator.of(root).project_id
     if active != address.project:
@@ -742,9 +771,9 @@ def _dispatch(args: argparse.Namespace, command: str) -> int:
         # file (`tcw.store.yaml_source.load`).
         print(f"{command}: {error}", file=sys.stderr)
         return 1
-    except BrokenPipeError:
-        raise                          # an OSError, but `main` handles it
     except OSError as error:
+        if _reader_gone(error):
+            raise                      # `main` handles it
         # A file TCW could not read or write — permissions, a full disk, a
         # path that vanished — is reported in one line, not as a traceback.
         print(f"{command}: {error}", file=sys.stderr)

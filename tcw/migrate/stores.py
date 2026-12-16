@@ -43,6 +43,7 @@ from tcw.rewrite import rewrite_yaml
 from tcw.store.config_edit import (ConfigEditRefused, RemoveTop, SetTop, intended,
                                    read_text)
 from tcw.work.layout import CAPABILITIES_FILE
+from tcw.output import path_text
 
 NAMESPACES = ("taxonomy", "capabilities", "work")
 #: Names a file under `resources/` may not take without A2 (S111 Design 2.5).
@@ -222,10 +223,10 @@ def related_store_blockers(stores: list[Store], family) -> list[Blocker]:
                 elif theirs in mine.parents:
                     out.append(Blocker("B7", store.rel, f"the {store.namespace} store is "
                                                         f"inside the {namespace} store of "
-                                                        f"project '{pid}' ({theirs})", fix))
+                                                        f"project '{pid}' ({path_text(theirs)})", fix))
                 elif mine in theirs.parents:
                     out.append(Blocker("B7", store.rel, f"the {namespace} store of project "
-                                                        f"'{pid}' ({theirs}) is inside the "
+                                                        f"'{pid}' ({path_text(theirs)}) is inside the "
                                                         f"{store.namespace} store", fix))
     return out
 
@@ -253,7 +254,7 @@ def left_elsewhere(root: Path, mapping: dict, steps, git: Path | None) -> list[s
                         if path.startswith(prefix)})
         if files:
             folder = repository if repository is not None else store.folder
-            out.append(f"left in another repository: {folder}")
+            out.append(f"left in another repository: {path_text(folder)}")
             out += [f"  {shown(root, path)}" for path in files]
     return out
 

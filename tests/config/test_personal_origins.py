@@ -3,6 +3,7 @@ of a failed `post` hook, and the personal-change note (TCW-72 AC 10, 11)."""
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 
 from tcw.work.advance import advance
@@ -51,14 +52,14 @@ def test_a_user_wide_file_leaving_its_folder_stops_work_list(personal):
     project(personal)
     personal.user({"work": {"stages": {"spec": {"prompt": [{"file": "../x.md"}]}}}})
     result = tcw(personal.root, "work", "list")
-    assert result.code == 1 and str(personal.user_file) in result.err, result
+    assert result.code == 1 and Path(personal.user_file).as_posix() in result.err, result
 
 
 def _post_hook_record(personal, layer: str, tmp_path) -> tuple[str, str]:
     record = tmp_path / f"{layer}.txt"
     project(personal)
     hook = {"work": {"stages": {"spec": {"post": [
-        {"command": f'printf "%s|%s" "$TCW_CONFIG_DIR" "$PWD" > {record}'}]}}}}
+        {"command": f'printf "%s|%s" "$TCW_CONFIG_DIR" "$(pwd -W 2>/dev/null || pwd)" > {shlex.quote(record.as_posix())}'}]}}}}
     getattr(personal, layer)(hook)
     made = tcw(personal.root, "work", "new", "X")
     assert made.code == 0, made
@@ -106,8 +107,8 @@ def test_a_failing_user_wide_post_hook_names_its_file(personal, monkeypatch):
     assert len(outcome.post_failures) == 1
     binding, origin, detail = outcome.post_failures[0]
     assert origin.layer == "user" and binding.value == "exit 1"
-    assert str(personal.user_file) in detail
-    assert any(str(personal.user_file) in m for m in outcome.messages)
+    assert Path(personal.user_file).as_posix() in detail
+    assert any(Path(personal.user_file).as_posix() in m for m in outcome.messages)
 
 
 def test_the_cli_names_the_file_of_a_failed_post_hook(personal):
@@ -116,7 +117,7 @@ def test_the_cli_names_the_file_of_a_failed_post_hook(personal):
     slug = tcw(root, "work", "new", "X").out.strip()
     moved = tcw(root, "work", "advance", slug)
     assert (moved.code, moved.out) == (6, "spec\n"), moved
-    assert str(personal.user_file) in moved.err
+    assert Path(personal.user_file).as_posix() in moved.err
 
 
 def test_a_pre_gate_failure_names_no_file(personal):

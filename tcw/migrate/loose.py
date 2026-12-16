@@ -20,6 +20,7 @@ from pathlib import Path
 from tcw.migrate.model import Move, Report, digest
 from tcw.object_folders import RESOURCES, _skipped_in_object, fixed_files
 from tcw.migrate.legacy import STATE_3X
+from tcw.output import path_text
 
 #: Characters that continue a name, so cannot end a mention.
 _NAME = r"A-Za-z0-9_\-"
@@ -134,7 +135,7 @@ class Mentions:
         for number, line in enumerate(text.splitlines(), start=1):
             for pattern, m in self._short:
                 for found in pattern.finditer(line):
-                    out.append(Report("A3", f"{where}:{number}",
+                    out.append(Report("A3", f"{path_text(where)}:{number}",
                                       f"names {found.group(0)}, which moved to {m.new}; "
                                       f"only the path in full is rewritten",
                                       predicts=(where, "mention")))

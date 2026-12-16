@@ -256,17 +256,21 @@ def test_the_client_asks_as_jira_was_asked(world, name):
     assert not [p for p in SENDS[name] if not has(recorded, p.split("."))]
     # A client that stopped sending the token would be answered page one
     # forever, so a time limit turns that hang into a failure.
-    import signal
+    import threading
+    failed: list[BaseException] = []
 
-    def _stuck(*_args):
-        raise AssertionError("the client kept asking for pages: is it sending the token?")
-    previous = signal.signal(signal.SIGALRM, _stuck)
-    signal.alarm(20)
-    try:
-        client.search('project = "TCW"', ["summary"])
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, previous)
+    def _search():
+        try:
+            client.search('project = "TCW"', ["summary"])
+        except BaseException as error:          # re-raised below, in the test
+            failed.append(error)
+    searching = threading.Thread(target=_search, daemon=True)
+    searching.start()
+    searching.join(20)
+    assert not searching.is_alive(), \
+        "the client kept asking for pages: is it sending the token?"
+    if failed:
+        raise failed[0]
     pages = [b for _m, _p, b in project.fake.requests("POST", "/search/jql")]
     assert len(pages) >= 2, "the fake answered every ticket in one page"
     missing = [p for p in SENDS[name] if not has(pages[1], p.split("."))]

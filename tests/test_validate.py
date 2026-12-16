@@ -57,7 +57,7 @@ def _vocabless_feature(root: Path, slug: str) -> None:
 def _body(root: Path, path: str, text: str) -> None:
     """Write a capability description body (a scanned *.md file)."""
     FsCapabilitiesStore.open(root).add(path, name=path.rsplit("/", 1)[-1].title())
-    (root / "docs" / "capabilities" / path / "description.md").write_text(text)
+    (root / "docs" / "capabilities" / path / "description.md").write_text(text, encoding="utf-8")
 
 
 # ── clean node ────────────────────────────────────────────────────────────────
@@ -468,7 +468,7 @@ def test_a_broken_path_is_reported_even_when_the_declaration_answers(tmp_path):
 
     problems = [str(f) for f in validate(root)]
 
-    assert any(str(half) in p for p in problems), problems
+    assert any(Path(half).as_posix() in p for p in problems), problems
 
 
 # ── the shape of a TCW-owned YAML file ───────────────────────────────────────

@@ -428,6 +428,7 @@ def test_one_record_is_counted_as_one(tmp_path, tcw, running_ahead):
 
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes into a read-only folder")
+@pytest.mark.skipif(os.name == "nt", reason="a folder's mode does not stop a write inside it on Windows")
 def test_a_stopped_run_names_the_record_file_and_the_reason(tmp_path, tcw, running_ahead):
     """QA scenario 7: the file that could not be written, not the temporary
     file beside it, and no Python error number."""

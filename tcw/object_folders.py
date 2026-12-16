@@ -37,6 +37,7 @@ from tcw.findings import Finding
 from tcw.ids import FullId
 from tcw.output import shown
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
+from tcw.output import path_text
 
 #: Each namespace's state file (Design 1.1).
 STATE_FILES = {"taxonomy": "tcw-taxonomy.yaml",
@@ -312,7 +313,15 @@ def walk(root: Path, namespace: str, *,
         for entry in _entries(folder):
             path = f"{rel}/{entry.name}" if rel else entry.name
             if entry.is_symlink():
-                if entry.is_dir():
+                # A link the system cannot follow raises here, not
+                # FileNotFoundError: on Windows a target written with `/`
+                # (`[WinError 123]`), on every system a loop (`ELOOP`). It is
+                # neither a folder nor a file, and is passed over as a
+                # dangling link is.
+                try:
+                    if entry.is_dir() or not entry.is_file():
+                        continue
+                except OSError:
                     continue
             if not entry.is_dir():
                 if not entry.is_file():
@@ -762,7 +771,7 @@ def move_object_folder(store_root: Path, old_path: str, new_path: str) -> list[s
             os.rename(root / old_path, root / new_path)
         except FileNotFoundError:
             if not (root / old_path).exists():
-                raise NotFound(f"{root / old_path} is no longer there") from None
+                raise NotFound(f"{path_text(root / old_path)} is no longer there") from None
             raise
     except BaseException:
         for rel in reversed(created):

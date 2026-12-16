@@ -151,7 +151,7 @@ def combine_upcoming(root: Path, version: str) -> list[str]:
         for p in skipped:
             # Left in place, not lost — but an entry saved as `.txt` or in a
             # subfolder would otherwise miss the release without a word.
-            print(f"cut_version: not combined, left in place: {p.relative_to(root)}",
+            print(f"cut_version: not combined, left in place: {p.relative_to(root).as_posix()}",
                   file=sys.stderr)
         body = combine([p.read_text(encoding="utf-8") for p in entries], order)
         dst = folder.parent / f"v{version}.md"
