@@ -8,8 +8,10 @@ Work on branch `fix/TCW-222`, in its own worktree with its own `.venv` and
 1. **Leave the files that are not hand-written out of the check.** Change
    `.prettierignore`: add the lines the spec's Design 1 lists, under three
    commented groups (files TCW writes; recorded data; history, personal file
-   and upcoming entries). Done when `pnpm prettier --check .` lists only the
-   47 hand-written files the spec's kind 4 names.
+   and upcoming entries), and, after review round 1, the text TCW prints or
+   ships to agents (`tcw/work/prompts/`, `tcw/work/procedures/`, `skills/`).
+   Done when `pnpm prettier --check .` lists only the hand-written documents
+   the spec's kind 5 names.
 2. **Format the hand-written files.** Run `pnpm prettify` and commit the
    result. Done when `pnpm prettify:check` and `pnpm typecheck` exit 0 and
    `git diff -w` shows no word changed (spec criteria 1-3).
@@ -26,7 +28,7 @@ Work on branch `fix/TCW-222`, in its own worktree with its own `.venv` and
   entry for this item.
 - `docs/release-notes/upcoming/<folder>.md` [Public-API]: does not fire; no
   user sees a change.
-- `README.md`, the guides, the skills, `examples/*/README.md`: their text is
+- `README.md`, the guides, `examples/*/README.md`: their text is
   reformatted by step 2, but what they say does not change; no entry fires.
 - `docs/development/documentation.md` [Documentation-Layout-Change]: does not
   fire; no Markdown file is added or moved.
