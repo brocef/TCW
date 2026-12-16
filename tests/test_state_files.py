@@ -5,7 +5,6 @@ the TCW that wrote it (TCW-111 Design 1; AC 1, 2, 3 and 8), in a project
 from __future__ import annotations
 
 import json
-from datetime import date
 
 import pytest
 import yaml
@@ -13,8 +12,8 @@ import yaml
 from tcw import __version__
 from tests.objectcli import findings, item, obj, project, store, tcw  # noqa: F401
 from tests.statefiles import CAPABILITY_STATE, ITEM_STATE, TAXONOMY_STATE
+from tests.day import TODAY
 
-TODAY = date.today().isoformat()
 
 #: TCW-106 Design 3.4's rows a-d, as a state file's first lines.
 VERSION_ROWS = {

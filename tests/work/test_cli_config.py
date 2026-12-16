@@ -6,7 +6,6 @@ import json
 import shlex
 import sys
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -15,8 +14,8 @@ from tcw.cli import main
 from tcw.work.resolve import BODY_CAP, packaged_text
 from tests.work.removed_2x import REMOVED_2X_COMMANDS
 from tests.work.projects import make_project
+from tests.day import TODAY
 
-TODAY = date.today().isoformat()
 GUIDE = "docs/upgrading/migration-guide-2.8-to-3.0.0.md"
 
 

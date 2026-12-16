@@ -91,6 +91,15 @@ def test_create_writes_exactly_title_stage_priority(backend, work):
     assert sorted(p.name for p in (work / item.slug.folder).iterdir()) == [ITEM_STATE]
 
 
+def test_the_backend_asks_today_when_it_names(work, monkeypatch):
+    """Without a `today` of its own, the backend asks the module's `today`
+    each time it names a folder, so the suite can give every command one
+    day for the whole run (TCW-214)."""
+    made = FsWorkBackend("tcw", work, config(), report=lambda l: None, now=Clock())
+    monkeypatch.setattr(fs_backend, "today", lambda: date(2031, 1, 2))
+    assert new(made, "Late").slug.folder == "2031-01-02-late"
+
+
 def test_a_second_create_the_same_day_is_refused(backend, work):
     new(backend, "Add a widget")
     with pytest.raises(Refused, match="2026-10-02-add-a-widget"):

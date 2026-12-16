@@ -11,7 +11,6 @@ import json
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -21,8 +20,8 @@ from tcw.cli import main
 from tests.fullids import addr, wid
 from tests.work.projects import make_project, write_item
 from tests.statefiles import write_state, ITEM_STATE
+from tests.day import TODAY
 
-TODAY = date.today().isoformat()
 REPO = Path(__file__).resolve().parents[2]
 
 

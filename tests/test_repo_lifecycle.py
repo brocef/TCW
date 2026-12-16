@@ -4,9 +4,10 @@
 TCW-70 deleted the 2.x file of this name together with the parser it
 guarded. This one checks `tcw-config.yaml` against the 3.0 parser: it loads
 with no problems, its `work.jira` block parses, every file a stage binds
-exists and is not empty, every script a hook runs exists, `plan` binds no
-spec template, both templates carry the sections the spec stage asks for
-(read from its prompt), and the documentation entries are those of Design 6.4.
+exists and is not empty, every script a hook runs exists, each spec
+template is bound once, to the spec stage's prompt, both templates carry the
+sections the spec stage asks for (read from its prompt), and the
+documentation entries are those of Design 6.4.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import pytest
 from tcw.config import load_config
 from tcw.work.advance import binding_applies
 from tcw.work.resolve import procedure_prompt, stage_prompt
+from tcw.work.config import When
 from tcw.work.jira.config import parse_jira_config
 
 REPO = Path(__file__).resolve().parent.parent
@@ -115,12 +117,28 @@ def test_every_hook_script_exists(config):
     assert ".tcw/hooks/commit-item-after-move.sh" in scripts
 
 
-def test_plan_binds_no_spec_template(config):
-    bound = [value for _, _, value in _bindings(config, "file")
-             if value in TEMPLATES]
-    assert bound, "no stage binds a spec template"
-    plan = config.work.stage("plan").prompt or ()
-    assert not [b.value for b in plan if b.value in TEMPLATES]
+def _bound_where(config, value):
+    """Every place `value` is bound, as `(stage or procedure, role, when)`."""
+    found = []
+    for name, stage in config.work.stages.items():
+        for role in ("prompt", "pre", "post"):
+            found += [(name, role, b.when) for b in getattr(stage, role) or ()
+                      if b.value == value]
+    for name, bindings in config.work.procedures.items():
+        found += [(name, "procedure", b.when) for b in bindings if b.value == value]
+    return found
+
+
+def test_each_spec_outline_is_bound_once_to_the_spec_prompt(config):
+    """Each outline is bound in exactly one place, the `spec` stage's prompt,
+    with the condition that picks it: the bug outline for an item tagged
+    `bug`, the other for every other item. An outline bound to another stage,
+    a second time, or with no condition (so both print) fails (TCW-96)."""
+    spec, bug = TEMPLATES
+    assert _bound_where(config, spec) == [
+        ("spec", "prompt", When(tags=(), not_tags=("bug",)))]
+    assert _bound_where(config, bug) == [
+        ("spec", "prompt", When(tags=("bug",), not_tags=()))]
 
 
 @pytest.mark.parametrize("template", TEMPLATES)

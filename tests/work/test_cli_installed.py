@@ -11,7 +11,6 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -19,9 +18,9 @@ import yaml
 
 from tests.work.projects import make_project, write_item
 from tests.statefiles import ITEM_STATE
+from tests.day import days_across
 
 REPO = Path(__file__).resolve().parents[2]
-TODAY = date.today().isoformat()
 
 
 @dataclass
@@ -53,15 +52,18 @@ def stage_of(root, folder):
 
 
 def test_new_prints_exactly_the_slug(p):
-    r = tcw(["new", "Add a widget"], p)
-    assert (r.code, r.out) == (0, f"p.work/{TODAY}-add-a-widget\n"), r.err
-    assert not (p / "docs/work" / f"{TODAY}-add-a-widget" / "request").exists()
+    r, days = days_across(lambda: tcw(["new", "Add a widget"], p))
+    assert r.code == 0, r.err
+    assert r.out in {f"p.work/{day}-add-a-widget\n" for day in days}, (r.out, days)
+    folder = r.out.strip().split("/", 1)[1]
+    assert not (p / "docs/work" / folder / "request").exists()
 
 
 def test_piped_text_is_the_request(p):
-    r = tcw(["new", "X"], p, stdin="line one\n")
+    r, days = days_across(lambda: tcw(["new", "X"], p, stdin="line one\n"))
     assert r.code == 0, r.err
-    request = p / "docs/work" / f"{TODAY}-x" / "request" / "request.md"
+    assert r.out in {f"p.work/{day}-x\n" for day in days}, (r.out, days)
+    request = p / "docs/work" / r.out.strip().split("/", 1)[1] / "request" / "request.md"
     assert request.read_text() == "line one\n"
 
 

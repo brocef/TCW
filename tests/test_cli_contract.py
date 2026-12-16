@@ -40,8 +40,8 @@ from tests.shell_support import python_command
 from tests.projectfiles import config_file, write_config, write_config_file, write_local_config
 from tests.projectfiles import write_manifest
 from tests.statefiles import write_state, ITEM_STATE, TAXONOMY_STATE
+from tests.day import DAY, days_across
 
-TODAY = date.today().isoformat()
 SOURCE = str(Path(tcw.__file__).resolve().parent.parent)
 
 # Every leaf command, with arguments that parse, and the exit code outside a
@@ -376,7 +376,7 @@ def test_naming_an_item(fx):
     assert run(fx, "work", "advance", slug, "--to", "nonsense").code == 2
     # One `<old> -> <new>` line per changed identifier (TCW-114 Design 5.6).
     renamed = ok(fx, "work", "rename", slug, "other").out.strip()
-    assert renamed == f"{slug} -> fx.work/{TODAY}-other"
+    assert renamed == f"{slug} -> fx.work/{folder[:10]}-other"
     assert run(fx, "work", "show", slug).code == 4
 
 
@@ -678,10 +678,11 @@ def test_the_reading_commands_in_a_project(fx):
 def test_the_writing_work_commands_in_a_project(fx):
     configure(fx, tags=["a"])
     slug = new(fx, "A b")
+    day = slug.split("/", 1)[1][:10]          # a rename keeps the day
     renamed = checked(fx, "work", "rename", slug, "other",
-                      out=f"{slug} -> fx.work/{TODAY}-other\n")
+                      out=f"{slug} -> fx.work/{day}-other\n")
     assert any(MOVED.match(l) for l in renamed.err.splitlines()), renamed.err
-    slug = f"fx.work/{TODAY}-other"
+    slug = f"fx.work/{day}-other"
     checked(fx, "work", "discard", slug, "--reason", "r", out="discarded\n")
 
     added = checked(fx, "work", "tags", "add", "c", out="")
@@ -695,8 +696,11 @@ def test_the_identity_flags_in_a_project(fx, monkeypatch):
     """`--mine` and `--assign-me` with `user.name` in the local file (TCW-72)."""
     monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")
     write_local_config(fx, "user:\n  name: Brian\n")
-    mine = checked(fx, "work", "new", "Mine", "--assign-me",
-                   out=lambda o: re.fullmatch(rf"fx.work/{TODAY}-mine\n", o)).out.strip()
+    made, days = days_across(lambda: checked(
+        fx, "work", "new", "Mine", "--assign-me",
+        out=lambda o: re.fullmatch(rf"fx.work/{DAY.pattern}-mine\n", o)))
+    mine = made.out.strip()
+    assert mine.split("/", 1)[1][:10] in days, (mine, days)
     new(fx, "Theirs", "--assignee", "brian")
     later = new(fx, "Later")
     checked(fx, "work", "list", "--mine", out=mine + "\n")

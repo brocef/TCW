@@ -8,15 +8,13 @@ the snapshots.
 
 import io
 import sys
-from datetime import date
 
 import pytest
 import yaml
 
 from tcw.cli import main
 from tests.work.projects import commit_all, connect, git, make_project, write_item
-
-TODAY = date.today().isoformat()
+from tests.day import TODAY
 
 
 def snapshot(root):

@@ -51,7 +51,10 @@ The tests run the command in two ways:
   `tests/test_cli_contract.py:138-142`.
 
 **The sweep.** `grep -rn "date.today\|datetime.now" tests/` finds these nine
-files and three that are already safe: `tests/work/test_fs_backend.py:22`
+files; `tests/work/test_nested_items.py:174-241`, which computes the day
+inside its tests, after the command (added at implement: the spec's first
+sweep missed it, see implement round 1), and so is wrong after the pin; and
+three that are already safe: `tests/work/test_fs_backend.py:22`
 pins its own date (`today=lambda: TODAY`); `tests/work/jira/scenario.py:87`,
 `236` uses the time only to make a unique name; and
 `tests/migrate/record_3x_listings.py:138` is a recording script, not a test.

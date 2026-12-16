@@ -528,12 +528,26 @@ def check_after(root: Path, predicts: list[tuple[str, str]], *, work: bool
     kind; one in the same file but of another kind is not. `work=False`
     leaves out the work-store checks, which would open the Jira backend
     (Design 1.1). The configuration read so far is dropped first, since the
-    run has just rewritten it."""
+    run has just rewritten it: the command is ended and another begun. A
+    caller with no command open (a library caller, or a test) is left with
+    none open, or every later registry and configuration read in the process
+    would be served from this check's (TCW-215)."""
     from tcw import config as layered
-    from tcw.cli import _located, collect_findings
-    from tcw.store.project import FsProjectRegistry
+    outside = layered.command_state() is None
     layered.end_command()
     layered.begin_command()
+    try:
+        return _check_after(root, predicts, work=work)
+    finally:
+        if outside:
+            layered.end_command()
+
+
+def _check_after(root: Path, predicts: list[tuple[str, str]], *, work: bool
+                 ) -> tuple[list[Report], bool]:
+    """`check_after`'s check, inside the command it began."""
+    from tcw.cli import _located, collect_findings
+    from tcw.store.project import FsProjectRegistry
     stopped = any(KINDS["legacy"] in finding.message
                   for finding in FsProjectRegistry.open(Path(root)).check())
     out = []

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.day import TODAY
 from tests.objectcli import findings, item, project, store, tcw  # noqa: F401
 
 EPIC = "2026-10-01-epic"
@@ -159,8 +160,9 @@ def test_a_targeted_check_of_an_epic_leaves_its_parts_out(demo):
 
 
 # -- AC 9, creating ---------------------------------------------------------------
-# The real clock: the parents are dated 2000-01-01, so a part given its
-# parent's date instead of today's shows.
+# The day the run started (`tests/day.py`), which is the day the command uses:
+# the parents are dated 2000-01-01, so a part given its parent's date instead
+# of today's shows.
 
 OLD_EPIC = "2000-01-01-epic"
 
@@ -171,8 +173,7 @@ def made(result):
 
 
 def test_new_with_a_parent_is_made_inside_it_unless_flat(tcw, demo):
-    from datetime import date
-    today = date.today().isoformat()
+    today = TODAY
     item(demo, OLD_EPIC, title="Epic")
     part = made(tcw(["work", "new", "Part", "--parent", OLD_EPIC], demo))
     assert part == f"demo.work/{OLD_EPIC}/{today}-part"
@@ -189,8 +190,7 @@ def test_new_with_a_parent_is_made_inside_it_unless_flat(tcw, demo):
 
 
 def test_a_nested_part_under_a_parent_in_an_organising_folder(tcw, demo):
-    from datetime import date
-    today = date.today().isoformat()
+    today = TODAY
     item(demo, f"2026/{OLD_EPIC}", title="Epic")
     made_ = tcw(["work", "new", "Part", "--parent", f"2026/{OLD_EPIC}"], demo)
     assert "Traceback" not in made_.err
@@ -201,10 +201,9 @@ def test_a_nested_part_under_a_parent_in_an_organising_folder(tcw, demo):
 
 
 def test_an_own_parent_named_by_its_full_identifier_holds_the_folder(tcw, demo):
-    from datetime import date
     item(demo, OLD_EPIC, title="Epic")
     made_ = tcw(["work", "new", "Part", "--parent", f"demo.work/{OLD_EPIC}"], demo)
-    assert made(made_) == f"demo.work/{OLD_EPIC}/{date.today().isoformat()}-part"
+    assert made(made_) == f"demo.work/{OLD_EPIC}/{TODAY}-part"
     assert "not nested" not in made_.err
 
 
@@ -227,18 +226,17 @@ def test_nest_is_no_longer_an_option(tcw, demo):
 
 
 def test_a_parent_of_another_project_is_made_at_the_top_and_said(tcw, tmp_path):
-    from datetime import date
     from tests.work.projects import connect, make_project, write_item
     here, other = make_project(tmp_path, "p"), make_project(tmp_path, "q")
     connect(here, other, "parent")
     write_item(other, OLD_EPIC, {"title": "Epic", "stage": "spec"})
     result = tcw(["work", "new", "Part", "--parent", f"q.work/{OLD_EPIC}"], here)
-    assert made(result) == f"p.work/{date.today().isoformat()}-part"
+    assert made(result) == f"p.work/{TODAY}-part"
     assert f"not nested: q.work/{OLD_EPIC} belongs to project 'q'" in result.err
-    assert not (other / "docs" / "work" / OLD_EPIC / f"{date.today().isoformat()}-part").exists()
+    assert not (other / "docs" / "work" / OLD_EPIC / f"{TODAY}-part").exists()
     # Asked for, the top is where it goes anyway, and nothing needs saying.
     flat = tcw(["work", "new", "Flat", "--parent", f"q.work/{OLD_EPIC}", "--flat"], here)
-    assert made(flat) == f"p.work/{date.today().isoformat()}-flat"
+    assert made(flat) == f"p.work/{TODAY}-flat"
     assert "not nested" not in flat.err
 
 

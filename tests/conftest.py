@@ -1,7 +1,8 @@
 """Suite-wide guards.
 
 Nothing here shapes a test's subject; it only stops the suite from reaching out
-of the process.
+of the process, from leaking from one test into the next, and from depending
+on the clock not passing midnight.
 """
 
 import os
@@ -197,6 +198,37 @@ def _no_personal_config(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+
+
+@pytest.fixture(autouse=True)
+def _one_day_per_run(monkeypatch):
+    """Every command run in this process names new items with the day the
+    run started, `tests.day.TODAY`, so a run that crosses midnight does not
+    make a test and the command it runs disagree about the day (TCW-214)."""
+    from tcw.work import fs_backend
+    from tests.day import TODAY_DATE
+    monkeypatch.setattr(fs_backend, "today", lambda: TODAY_DATE)
+
+
+@pytest.fixture(autouse=True)
+def _no_command_left_open():
+    """No test leaves a `tcw` command open for the tests after it (TCW-215).
+
+    While a command is open (`tcw.config.begin_command` until `end_command`),
+    the project registry and the configuration are read once and kept, so a
+    command left open by one test makes every later test in the process read
+    that test's files. It shows as a failure five files later, and only in
+    some orders. So it fails here, in the test that left it, after the
+    command is ended so that the next test starts clean.
+    """
+    yield
+    from tcw import config as layered
+    from tcw.store import project
+    if layered.command_state() is not None or project._OPEN is not None:
+        layered.end_command()
+        pytest.fail("this test left a tcw command open (tcw.config.begin_command "
+                    "without end_command); the tests after it would read its "
+                    "cached project registry and configuration")
 
 
 def pytest_collection_modifyitems(config, items):

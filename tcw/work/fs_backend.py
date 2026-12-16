@@ -263,6 +263,19 @@ def _stderr(line: str) -> None:
 # The backend
 
 
+def today() -> date:
+    """The day a new item's folder is named with. Asked each time a folder is
+    named, never kept, so a test can give every command one day for a whole
+    run by replacing this function (TCW-214)."""
+    return date.today()
+
+
+def _today_now() -> date:
+    # Looks `today` up when called, so a replacement made after a backend was
+    # built still reaches it.
+    return today()
+
+
 class FsWorkBackend:
     external_stages: frozenset[str] = frozenset()
     inbox_items = True
@@ -270,7 +283,7 @@ class FsWorkBackend:
     def __init__(self, project: str, work_path: Path, config: WorkConfig,
                  user_name: str | None = None, *,
                  report: Callable[[str], None] | None = None,
-                 today: Callable[[], date] = date.today,
+                 today: Callable[[], date] | None = None,
                  now: Callable[[], datetime] | None = None,
                  project_root: Path | None = None):
         self.project = project
@@ -281,7 +294,7 @@ class FsWorkBackend:
         self.config = config
         self.user_name = user_name
         self.report = report or _stderr
-        self.today = today
+        self.today = today or _today_now
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.layout = Layout(self.work_path, config.enabled, self.external_stages)
 

@@ -101,7 +101,8 @@ configuration, which is the setup it claims.
 3. The two commands in Problem 2 are run again at implement and their counts
    recorded.
 4. `pytest -q tests/test_check_versions.py` passes while the machine is
-   loaded (four busy processes, one per core up to four, for the run),
+   loaded (one busy process per core, 18 on the machine used; amended at
+   implement from "four", which left 14 of 18 cores idle),
    recorded in the implement round.
 5. The full suite, run as CI runs it, passes.
 

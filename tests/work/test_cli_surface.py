@@ -6,14 +6,11 @@ to items is TCW-70's and TCW-71's, tested beside their code.
 
 import json
 import re
-from datetime import date
 
 import pytest
 
 from tests.work.jira.conftest import fake, jira_project, tcw  # noqa: F401 (fixtures)
 from tests.work.projects import make_project
-
-TODAY = date.today().isoformat()
 
 
 @pytest.fixture

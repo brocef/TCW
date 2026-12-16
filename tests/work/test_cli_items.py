@@ -9,7 +9,6 @@ import re
 import shutil
 import sys
 from dataclasses import dataclass
-from datetime import date
 
 import pytest
 import yaml
@@ -20,8 +19,7 @@ from tests.projectfiles import write_config
 from tests.statefiles import ITEM_STATE
 from tests.statefiles import read_state
 from tcw.project_files import version_line
-
-TODAY = date.today().isoformat()
+from tests.day import TODAY
 
 
 @dataclass

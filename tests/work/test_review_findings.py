@@ -5,7 +5,6 @@ import io
 import os
 import stat
 import sys
-from datetime import date
 
 import pytest
 import yaml
@@ -13,8 +12,7 @@ import yaml
 from tcw.cli import main
 from tests.work.projects import make_project, write_item
 from tests.statefiles import ITEM_STATE
-
-TODAY = date.today().isoformat()
+from tests.day import TODAY
 
 
 def run(monkeypatch, capsys, cwd, *argv, stdin=""):

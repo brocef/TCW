@@ -30,7 +30,9 @@ environment.
      `tests/work/test_cli_config.py`, `tests/work/test_cli_items.py`,
      `tests/work/test_full_identifiers.py`,
      `tests/work/test_git_state_unchanged.py`,
-     `tests/work/test_review_findings.py`. Remove the unused one from
+     `tests/work/test_review_findings.py`, and (added at implement)
+     `tests/work/test_nested_items.py`, whose tests computed the day
+     themselves. Remove the unused one from
      `tests/work/test_cli_surface.py`.
    - Done when: those files pass, and spec criterion 2's mutation holds: with
      the fixture changed to return `TODAY_DATE + timedelta(days=1)` and each
