@@ -885,7 +885,7 @@ issue #89), from Git Bash and PowerShell.
 - A project is fetched into the folder that was checked, on every system.
   On macOS and Linux the parent is held by a directory descriptor. On
   Windows, which has none, it is held by a handle that stops it or any folder
-  above it being renamed, and the handle is refused if a link or a drive
+  above it on the same volume being renamed, and the handle is refused if a link or a drive
   letter in its path leads elsewhere (TCW-230, `_hold_folder` in
   `tcw/store/fs.py`). A junction there is a link, as a symbolic link is.
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash

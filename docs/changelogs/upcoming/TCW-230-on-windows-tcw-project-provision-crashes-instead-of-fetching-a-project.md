@@ -7,8 +7,8 @@
     parent by a `CreateFileW` handle opened without `FILE_SHARE_DELETE`,
     wrapped by `msvcrt.open_osfhandle`. While it is open, Windows refuses to
     rename or remove the folder, or to rename any folder above it on the
-    same volume, so its
-    path keeps naming it, and `_mkdir_in` and `_rename_in` work by path.
+    same volume, so its path keeps naming it, and `_mkdir_in` and
+    `_rename_in` work by path.
   - The handle is refused unless `GetFinalPathNameByHandleW` gives back the
     same path, so no junction or drive letter in it leads elsewhere, and
     unless it is a folder.
