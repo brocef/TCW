@@ -116,6 +116,17 @@ Whole suite, run once from the worktree root as CI runs it
   directly found newer parent is treated today; whether `check()` should
   report a newer-version parent at all is outside this item.
 
+  **Correction, 2026-12-15 (review round 1, finding C).** The sentence "this
+  change leaves that case as it was" holds for `registry.check()` only, which
+  is empty before and after. What `tcw validate` prints did change. On main
+  it reported the parent as missing: an "unresolved" line saying
+  `project 'lib' is not on this machine: no manifest lists it`. With this
+  change it still exits 0 with one "unresolved" line, but that line now names
+  the copy's `x/lib/.tcw/tcw-config.yaml`, says it `was written by TCW 99.0`,
+  and says to upgrade TCW. That is the more useful message. The test
+  `test_a_newer_parent_reached_in_passing_is_unresolved_and_says_to_upgrade`,
+  added after review, covers it.
+
 ## Records changed
 
 - `tcw.capabilities/cli/find-a-projects-folder-from-its-id` — a project

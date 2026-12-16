@@ -410,3 +410,51 @@ def test_validate_reports_a_parent_that_is_a_copy_reached_in_passing(tmp_path):
     result = family.run("app", "validate")
     assert result.code == 1
     assert f"places it at {at['lib']}, which is {LEGACY_PROJECT}" in result.out + result.err
+
+
+def test_validate_reports_an_item_reference_to_a_copy_reached_in_passing(tmp_path):
+    """A reference to another project's item looks that project up late, after
+    validate has read the registry's problems. The copy's message is that
+    reference's finding, nothing is recorded, and validate runs to its count."""
+    at = passing_layout(tmp_path, cli=True)
+    family = Family(tmp_path, {"app": at["app"]})
+    family.item("app", item_folder("app"), **{"blocked-by": [f"lib.work/{item_folder('lib')}"]})
+    legacy_copy(at["lib"])
+    result = family.run("app", "validate")
+    assert result.code == 1, result.out + result.err
+    finding = (f"blocked-by lib.work/{item_folder('lib')} cannot be looked up: "
+               f"{legacy_message(at['manifest'], at['lib'])}")
+    assert finding in result.out
+    assert "run 'tcw migrate' in it" in result.out
+    assert "check the spelling" not in result.out + result.err
+    assert result.err_lines[-1] == "1 error, 0 warnings, 0 unresolved"
+
+
+def test_a_newer_parent_reached_in_passing_is_unresolved_and_says_to_upgrade(tmp_path):
+    """A newer TCW's copy as a parent is read through the folder itself, so
+    nothing is recorded and validate reports what it could not check."""
+    at = passing_layout(tmp_path, cli=True)
+    family = Family(tmp_path, {"app": at["app"]})
+    family.write_config("app", {**family.config("app"), "parents": ["lib"]})
+    write_config(at["lib"], "tcw-version: 99.0.0\nid: lib\n")
+    assert FsProjectRegistry.open(at["app"]).check() == []
+    result = family.run("app", "validate")
+    assert result.code == 0, result.out + result.err
+    unresolved = [line for line in result.lines if line.startswith("unresolved:")]
+    assert len(unresolved) == 1, result.out
+    assert f"{at['lib']}/.tcw/tcw-config.yaml: was written by TCW 99.0" in unresolved[0]
+    assert "upgrade TCW" in unresolved[0]
+    assert "not on this machine" not in result.out + result.err
+
+
+def test_a_child_link_reports_a_copy_reached_in_passing(tmp_path):
+    at = passing_layout(tmp_path, cli=True)
+    family = Family(tmp_path, {"app": at["app"]})
+    family.write_config("app", {**family.config("app"), "children": ["lib"]})
+    legacy_copy(at["lib"])
+    message = legacy_message(at["manifest"], at["lib"])
+    registry = FsProjectRegistry.open(at["app"])
+    assert [f"{f.where}: {f.message}" for f in registry.check()] == [message]
+    result = family.run("app", "validate")
+    assert result.code == 1
+    assert message in result.out
