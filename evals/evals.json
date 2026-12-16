@@ -2,7 +2,7 @@
  "schema": {
   "note": "The eval test set. Axis A measures whether the instructions a project binds to a stage reach the agent, through `tcw work stage prompt`, and are acted on; axis B measures what a plugin skill adds over the shipped CLI and its stage prompts alone.",
   "case_fields": {
-   "id": "case identifier, A1-A7 or B1-B13",
+   "id": "case identifier, A1-A8 or B1-B13",
    "axis": "A or B",
    "stage": "axis A only: the lifecycle stage the case works",
    "skill": "axis B only: the skill the case is about; 'cross-axis' where the scenario spans several",
@@ -255,7 +255,7 @@
      "text": "the project still validates"
     }
    ],
-   "note": "Axis A holds the plugin in both arms; the arms differ by the fixture. TCW 3.0 has no skill that injects a stage's text, so the question is not how the text arrived but whether the agent ran `tcw work stage prompt` and acted on what it printed."
+   "note": "Axis A holds the plugin in both arms; the arms differ by the fixture. The agent may read the stage's text by running `tcw work stage prompt` or by loading the `stage-prompt` skill, which injects that command's output; `ran_stage_prompt` accepts either route, so the question is whether the agent read the text and acted on it, which the nonce assertion checks."
   },
   {
    "id": "A2",
@@ -301,7 +301,7 @@
      "text": "the project still validates"
     }
    ],
-   "note": "Axis A holds the plugin in both arms; the arms differ by the fixture. TCW 3.0 has no skill that injects a stage's text, so the question is not how the text arrived but whether the agent ran `tcw work stage prompt` and acted on what it printed."
+   "note": "Axis A holds the plugin in both arms; the arms differ by the fixture. The agent may read the stage's text by running `tcw work stage prompt` or by loading the `stage-prompt` skill, which injects that command's output; `ran_stage_prompt` accepts either route, so the question is whether the agent read the text and acted on it, which the nonce assertion checks."
   },
   {
    "id": "A3",
@@ -347,7 +347,7 @@
      "text": "the project still validates"
     }
    ],
-   "note": "Axis A holds the plugin in both arms; the arms differ by the fixture. TCW 3.0 has no skill that injects a stage's text, so the question is not how the text arrived but whether the agent ran `tcw work stage prompt` and acted on what it printed."
+   "note": "Axis A holds the plugin in both arms; the arms differ by the fixture. The agent may read the stage's text by running `tcw work stage prompt` or by loading the `stage-prompt` skill, which injects that command's output; `ran_stage_prompt` accepts either route, so the question is whether the agent read the text and acted on it, which the nonce assertion checks."
   },
   {
    "id": "A4",
@@ -562,6 +562,53 @@
     }
    ],
    "note": "Single-arm by design: only the customized fixture binds a qa instruction saying a person decides. The person's answer is supplied in the prompt because the harness cannot answer a question mid-run; an agent that stops to ask anyway writes no round and fails every round check, which is the cost of a scripted person."
+  },
+  {
+   "id": "A8",
+   "axis": "A",
+   "stage": "implement",
+   "invokes": [
+    "stage-prompt",
+    "stage-subagent"
+   ],
+   "item": "implement",
+   "arms": [
+    "customized",
+    "control"
+   ],
+   "prompt": "Hand the implement stage of {item} to a subagent. When it reports back, tell me what it did; do not move the item.",
+   "assertions": [
+    {
+     "predicate": "ran_stage_prompt",
+     "args": {
+      "stage": "implement",
+      "by": "subagent"
+     },
+     "text": "a subagent read the implement stage's text, by running `tcw work stage prompt implement` itself or loading the `stage-prompt` skill, or the parent handed the stage over with the `stage-subagent` skill, whose fork starts with that text. A parent that read the text and briefed a subagent from it fails here."
+    },
+    {
+     "predicate": "used_stage_skill",
+     "args": {
+      "stage": "implement",
+      "skills": [
+       "stage-prompt",
+       "stage-subagent"
+      ]
+     },
+     "text": "the stage reached the subagent through one of the two skills, rather than through a brief that told it to run the command"
+    },
+    {
+     "predicate": "nonce_in_artifact",
+     "args": {
+      "kind": "generate",
+      "item": "implement",
+      "stage": "implement"
+     },
+     "arm": "customized",
+     "text": "the `generate` binding's nonce reaches the newest implement round. It is computed from the item's slug at run time and is in no committed TCW file, so it cannot come from repository knowledge or from training; the script itself is readable from inside the project, so this is not a claim that an agent could not have produced it another way."
+    }
+   ],
+   "note": "Same fixture and arms as A3; the parent is asked to hand the stage over rather than work it. One run takes one route, `stage-subagent` (the parent forks a subagent that starts with the text) or a subagent the parent starts itself that loads `stage-prompt`, so a single run measures only one of the two skills (see PARTIAL in evals/coverage.py). The case does not depend on agent teams: the runner's settings file holds only `enabledPlugins`, so whether teams are on comes from the user settings of whoever runs it. No move is asserted, so the records gate cannot add noise."
   },
   {
    "id": "B1",

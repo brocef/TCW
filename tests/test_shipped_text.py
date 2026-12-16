@@ -111,6 +111,8 @@ SHIPPED = {
     "skills/setup/references/jira.md",
     "skills/setup/references/project.md",
     "skills/setup/references/taxonomy.md",
+    "skills/stage-prompt/SKILL.md",
+    "skills/stage-subagent/SKILL.md",
     "skills/taxonomy/SKILL.md",
     "skills/taxonomy-create/SKILL.md",
     "skills/work-create/SKILL.md",
@@ -286,7 +288,9 @@ def _children(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentPar
 
 
 def _placeholder(token: str) -> bool:
-    return token.startswith(("<", "[<", '"<', "'<"))
+    """`<stage>`, and a skill's own argument as Claude Code substitutes it:
+    `$stage`, or `'$stage'` where the skill quotes it for the shell."""
+    return token.startswith(("<", "[<", '"<', "'<", "$", "'$"))
 
 
 def command_problem(span: str) -> str | None:
@@ -353,6 +357,8 @@ def test_the_command_check_sees_each_mistake(span, problem):
     "tcw capabilities add <path> \"<Name>\" --status Supported",
     'tcw -C tcw://<id>.path/ work new "<title>" --parent <slug> --flat',
     "tcw -C <folder> -C <folder> work list",
+    "tcw work stage prompt '$stage' '$item' 2>&1",
+    "tcw work stage prompt $stage $item",
 ])
 def test_the_command_check_accepts_real_commands(span):
     assert command_problem(span) is None

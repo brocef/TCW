@@ -702,7 +702,7 @@ def test_used_stage_skill_reads_only_the_skills_it_names():
 
 
 def test_every_axis_a_case_checks_the_stage_prompt_ran():
-    """A1-A7 each assert `ran_stage_prompt` for their own stage, and A5's
+    """A1-A8 each assert `ran_stage_prompt` for their own stage, and A5's
     customized arm asks for the silenced, empty form."""
     for case in (c for c in EVALS["cases"] if c["axis"] == "A"):
         found = [a for a in case["assertions"]
