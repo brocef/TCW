@@ -1674,8 +1674,11 @@ export function App() {
                             <NewItemForm
                                 project={project}
                                 references={references}
-                                onCreated={(folder, message) => {
-                                    showToast(message)
+                                onCreated={(folder, message, response) => {
+                                    // navigateTo does not clear the
+                                    // warnings, so they show on the new
+                                    // item's page.
+                                    showSaveResult(message, response)
                                     setWorkMode(null)
                                     setDirty(false)
                                     setAllWork(null)

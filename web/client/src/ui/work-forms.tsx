@@ -437,9 +437,13 @@ export function NewItemForm({
 }: {
     project: TProject
     references: TReferenceContext
-    /** The new item's folder (null when the answer named none), and the
-     * line to show. */
-    onCreated: (folder: string | null, message: string) => void
+    /** The new item's folder (null when the answer named none), the line
+     * to show, and the server's answer, whose warnings the page shows. */
+    onCreated: (
+        folder: string | null,
+        message: string,
+        response: unknown
+    ) => void
     onCancel: () => void
     onDirty: (dirty: boolean) => void
 }) {
@@ -501,7 +505,11 @@ export function NewItemForm({
             }
             onDirty(false)
             const made = result.data?.["full-id"] ?? ""
-            onCreated(made ? folderOf(made) : null, `Created ${made}`)
+            onCreated(
+                made ? folderOf(made) : null,
+                `Created ${made}`,
+                result.data
+            )
         } finally {
             setSaving(false)
         }
