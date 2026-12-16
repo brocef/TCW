@@ -17,9 +17,11 @@
   silently. The guard denies a pipeline in which
   `tcw work stage prompt` (bare, `*/tcw`, or `python -m tcw`, with any
   `-C <folder>`) is followed by `head`, `tail`, `sed`, `grep`, `egrep`,
-  `fgrep`, `rg`, `awk`, `cut`, `less` or `more`. Here-document bodies and
-  quoted text are ignored; it fails open on any input or error it cannot
-  handle.
+  `fgrep`, `rg`, `awk`, `cut`, `less` or `more`. Here-document bodies
+  (`<<WORD`, `<<'WORD'`, `<<"WORD"`, `<<\WORD`, `<<-WORD`) and quoted text
+  are ignored; a command over 100,000 characters is allowed without being
+  split, because splitting takes time that grows with the square of its
+  length; it fails open on any input or error it cannot handle.
 - `tcw work advance` writes
   ``next: before working the `<stage>` stage, load its instructions in full with …``
   to stderr after a move (outcome `OK` or `MOVED_WITH_PROBLEM`) onto a stage
@@ -37,6 +39,9 @@
   header line: the text's length and the rule that a subagent loads the stage
   itself. The `prompt_fallback` snapshot was re-captured for it.
 - `tcw work stage prompt <stage> ''` treats the empty item as none.
+- `used_stage_skill` takes `by: subagent`, and A8 uses it, so a parent that
+  loads the stage itself and briefs a subagent to run the command fails the
+  route assertion.
 - `ran_stage_prompt` also passes on a successful `stage-prompt` or
   `stage-subagent` Skill load whose first argument is the stage.
 - The `work`, `commands-*` and `extras-triage-issues` skills, the

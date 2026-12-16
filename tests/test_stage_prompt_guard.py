@@ -35,6 +35,7 @@ ALLOWED = [
     "tcw work stage prompt implement X | tee /tmp/p.md",
     "tcw work stage prompt implement X > f && head -150 f",
     "tcw work comment X <<'MD'\ntcw work stage prompt implement X | head -50\nMD",
+    "tcw work comment X <<\\MD\ntcw work stage prompt implement X | head -50\nMD",
     'echo "tcw work stage prompt implement X | head"',
 ]
 
@@ -79,6 +80,20 @@ def test_anything_else_is_allowed(command):
 ], ids=["not a Bash call", "invalid JSON", "an unbalanced quote"])
 def test_input_it_cannot_judge_is_allowed(stdin):
     assert_allowed(guard(stdin))
+
+
+def test_a_command_too_long_to_split_quickly_is_allowed_at_once():
+    """Splitting a command takes time that grows with the square of its
+    length, and the hook runs before the call. A shortening pipeline buried in
+    a 2 MB command is let through rather than held up until Claude Code's
+    hook timeout: the guard fails open."""
+    import time
+    command = ("echo " + "x" * 2_000_000 +
+               "\ntcw work stage prompt implement X | head")
+    started = time.monotonic()
+    result = guard(bash(command))
+    assert_allowed(result)
+    assert time.monotonic() - started < 5
 
 
 def git_mode(path: Path) -> str:

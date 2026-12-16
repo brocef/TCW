@@ -227,8 +227,6 @@ def test_hooks_manifest_wires_one_executable_session_start_script():
     assert mode.startswith("100755 "), f"hook command is not executable: {script}"
     if sys.platform != "win32":
         assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
-    # The wrapper starts the Python guard beside it.
-    assert (script.parent / "stage_prompt_guard.py").is_file()
 
 
 def test_hooks_manifest_wires_the_stage_prompt_guard_on_bash():

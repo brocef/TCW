@@ -31,15 +31,21 @@ REASON = ("A stage's instructions must be read whole: this command sends "
           "its last line.")
 
 PIPES = ("|", "|&")
+
+# Splitting a command takes time that grows with the square of its length,
+# and the hook holds the call up while it runs. A command longer than this is
+# allowed without being split: the guard fails open rather than stall.
+LONGEST = 100_000
 PUNCTUATION = "();<>|&\n"
 
 
 def _without_here_documents(command: str) -> str:
     """The command with each here-document's body removed: the lines after a
-    `<<WORD`, `<<'WORD'`, `<<"WORD"` or `<<-WORD` operator, up to the line
-    `WORD`. A body is text handed to a command, never a command itself."""
+    `<<WORD`, `<<'WORD'`, `<<"WORD"`, `<<\\WORD` or `<<-WORD` operator, up to
+    the line `WORD`. A body is text handed to a command, never a command
+    itself."""
     import re
-    operator = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z0-9_.-]+)\2")
+    operator = re.compile(r"(?<!<)<<(-?)\s*\\?(['\"]?)([A-Za-z0-9_.-]+)\2")
     kept: list[str] = []
     pending: list[tuple[bool, str]] = []
     for line in command.split("\n"):
@@ -132,6 +138,8 @@ def main() -> int:
             return 0
         command = (call.get("tool_input") or {}).get("command")
         if not isinstance(command, str) or "stage prompt" not in command:
+            return 0
+        if len(command) > LONGEST:
             return 0
         if shortens(command):
             print(json.dumps({"hookSpecificOutput": {
