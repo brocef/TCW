@@ -528,25 +528,34 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _write_utf8() -> None:
-    """Make stdout and stderr write UTF-8, whatever the system's encoding.
+    """Make stdout and stderr write UTF-8 when they go to a pipe or a file.
 
     Everything TCW prints is text it read as UTF-8: stage instructions, item
     titles, requests. On Windows, Python gives a stream redirected to a pipe
     or a file the system's ANSI code page (cp1252 on an English install),
     which cannot encode characters such as `→`: stdout then failed the whole
     command with "'charmap' codec can't encode", and stderr wrote `\\u2192`
-    in place of the character. A console needs nothing (Python writes to it
-    through the console's own Unicode interface), and a stream that is
-    already UTF-8 is left alone. Only the console command does this: `main`
-    is called in-process by the suite and the eval harness, whose streams
-    are theirs."""
+    in place of the character. The same holds on any platform whose locale
+    is not UTF-8, and a `PYTHONIOENCODING` naming another encoding.
+
+    Left alone: a terminal, which already gets what it expects (on Windows
+    Python writes to a console through its Unicode interface; elsewhere a
+    terminal's locale says what it can show); a stream already in UTF-8; and
+    each stream's error handler, which is kept, since `reconfigure` would
+    otherwise reset it to `strict` and a name that is not valid text (a lone
+    surrogate in a folder name) would stop a command that only reports it.
+    Only the console command does this: `main` is called in-process by the
+    suite and the eval harness, whose streams are theirs."""
     for stream in (sys.stdout, sys.stderr):
         encoding = (getattr(stream, "encoding", None) or "").replace("-", "").lower()
-        if encoding != "utf8" and hasattr(stream, "reconfigure"):
-            try:
-                stream.reconfigure(encoding="utf-8")
-            except (OSError, ValueError):
-                pass                   # a stream that cannot change: leave it
+        if encoding == "utf8" or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            if stream.isatty():
+                continue
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
+        except (OSError, ValueError):
+            pass                       # a stream that cannot change: leave it
 
 
 def run() -> None:

@@ -202,7 +202,7 @@ def _git_lines(directory: Path, *args: str) -> list[str] | None:
     try:
         return subprocess.run(
             ["git", "-C", str(directory), *args],
-            capture_output=True, text=True, check=True, env=git_environment(),
+            capture_output=True, text=True, encoding="utf-8", check=True, env=git_environment(),
             stdin=subprocess.DEVNULL,      # reads no input; see tcw/store/fs.py::_git
             # splitlines(), NOT split(): git emits one path per line, and a repo
             # path containing a space (`~/My Drive`, `~/Google Drive`) would split

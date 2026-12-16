@@ -197,7 +197,7 @@ def _ask_git(top: Path, argv: list[str], listed: str = "", *, ok=(0,)) -> str:
     from tcw.store.fs import git_environment
     try:
         done = subprocess.run(["git", "-C", str(top), *argv], input=listed,
-                              capture_output=True, text=True, check=False,
+                              capture_output=True, text=True, encoding="utf-8", check=False,
                               env=git_environment(None))
     except OSError as error:
         raise _GitFailed(top, str(error)) from None

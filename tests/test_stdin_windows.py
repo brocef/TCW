@@ -405,7 +405,8 @@ def test_the_windows_path_is_never_taken_elsewhere(at, monkeypatch):
 # inherits, as from a shell: `echo … | tcw …` and `tcw … < file`.
 
 _SIM = str(Path(__file__).with_name("stdin_windows_sim.py"))
-_MAIN = "import sys, tcw.cli; sys.exit(tcw.cli.main(sys.argv[1:]))"
+_MAIN = ("import sys, tcw.cli; tcw.cli._write_utf8(); "
+         "sys.exit(tcw.cli.main(sys.argv[1:]))")
 
 
 def _sim(root, argv, env_extra=None, **kw):

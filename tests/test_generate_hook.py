@@ -8,11 +8,13 @@ deadlocked drain, an orphaned grandchild — fail loudly rather than hang.
 import os
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import pytest
 
+from tcw.work import generate
 from tcw.work.generate import GenerateError, run_generate
 
 ENV = dict(os.environ)
@@ -170,13 +172,46 @@ def test_a_timed_out_hook_is_killed_where_there_are_no_process_groups(
     raised AttributeError there, which nothing caught, so `tcw` crashed with
     a traceback instead of reporting the timeout. Where there are no process
     groups the hook's whole process tree is ended another way."""
-    import sys
-    from tcw.work import generate
     monkeypatch.delattr(generate.os, "killpg", raising=False)
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:
         generate._kill_group(proc)
         assert proc.wait(timeout=10) is not None
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="the process-tree kill used where there are no process groups")
+def test_a_grandchild_does_not_survive_the_kill_on_windows(tmp_path):
+    """Killing the hook alone leaves what it started running, holding the
+    pipes open. Where there are no process groups the whole tree is ended."""
+    marker = tmp_path / "grandchild.pid"
+    grandchild = "import time; time.sleep(60)"
+    child = (f"import subprocess, sys, time; "
+             f"p = subprocess.Popen([sys.executable, '-c', {grandchild!r}]); "
+             f"open({str(marker)!r}, 'w').write(str(p.pid)); time.sleep(60)")
+    proc = subprocess.Popen([sys.executable, "-c", child])
+    try:
+        deadline = time.monotonic() + 30
+        while not (marker.is_file() and marker.read_text().strip()):
+            assert time.monotonic() < deadline, "the grandchild never started"
+            time.sleep(0.05)
+        pid = marker.read_text().strip()
+        generate._kill_group(proc)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            listed = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace",
+                stdin=subprocess.DEVNULL).stdout
+            if f" {pid} " not in listed:
+                return
+            time.sleep(0.1)
+        subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                       stdin=subprocess.DEVNULL)
+        pytest.fail(f"grandchild {pid} outlived the kill of its parent")
     finally:
         if proc.poll() is None:
             proc.kill()

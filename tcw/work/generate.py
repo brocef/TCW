@@ -96,7 +96,10 @@ def _kill_group(proc: subprocess.Popen) -> None:
     killpg = getattr(os, "killpg", None)
     if killpg is None:
         if sys.platform == "win32":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+            # By full path: Windows searches the working folder first.
+            taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                    "System32", "taskkill.exe")
+            subprocess.run([taskkill, "/F", "/T", "/PID", str(proc.pid)],
                            stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                            check=False)

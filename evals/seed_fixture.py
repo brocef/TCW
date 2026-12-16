@@ -698,7 +698,7 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _write_at(Path(_run(dest, "work", "path", slug)) / "capabilities.yaml",
               f"new:\n  - {PROJECT_ID}.capabilities/billing/download-invoice\n")
     billing = dest / "src/billing.py"
-    billing.write_text(billing.read_text(encoding="utf-8") + CLOSEOUT_CODE)
+    billing.write_text(billing.read_text(encoding="utf-8") + CLOSEOUT_CODE, encoding="utf-8")
     _round(dest, slug, "implement", CLOSEOUT_ROUND)
 
     # Case A4 reviews it.
@@ -711,7 +711,7 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _advance(dest, slug, "implement")
     billing.write_text(billing.read_text(encoding="utf-8").replace(
         'total = sum(item["amount"] for item in line_items)',
-        'total = round(sum(item["amount"] for item in line_items), 2)'))
+        'total = round(sum(item["amount"] for item in line_items), 2)'), encoding="utf-8")
     _round(dest, slug, "implement", REVIEW_ROUND)
     _advance(dest, slug, "review")
 
@@ -725,7 +725,7 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _document(dest, slug, "plan", QA_PLAN)
     _advance(dest, slug, "implement")
     reports = dest / "src/reports.py"
-    reports.write_text(reports.read_text(encoding="utf-8").replace(QA_CODE_OLD, QA_CODE_NEW))
+    reports.write_text(reports.read_text(encoding="utf-8").replace(QA_CODE_OLD, QA_CODE_NEW), encoding="utf-8")
     _write_at(Path(_run(dest, "work", "path", slug)) / "capabilities.yaml",
               f"changed:\n  - {PROJECT_ID}.capabilities/reports/view\n")
     _round(dest, slug, "implement", QA_ROUND)

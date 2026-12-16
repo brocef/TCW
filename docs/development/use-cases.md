@@ -867,14 +867,35 @@ issue #89), from Git Bash and PowerShell.
   (`tests/test_stdin_windows.py`).
 - Standard input that cannot be read is refused, never skipped as though
   nothing had been sent (`StdinUnreadable` in `tcw/stdin.py`).
+- Output sent to a pipe or a file is written in UTF-8, whatever the locale
+  or `PYTHONIOENCODING` (`_write_utf8` in `tcw/cli.py`,
+  `tests/test_output_encoding.py`). On Windows such a stream was in the
+  system's code page, so a character outside it, such as the `→` in stage
+  instructions, stopped the command, and Git Bash, whose terminal reaches
+  `tcw` as a pipe, showed `—` and `é` garbled. A terminal is left in its own
+  encoding, and each stream keeps its error handler.
+- What git and a `pre`/`post` hook print is read as UTF-8, the encoding git
+  writes, so a checkout under a folder whose name is not ASCII is found on
+  Windows too (`tests/test_child_output_encoding.py`).
+- A `generate` hook that goes over its time or output limit is ended with
+  everything it started: through its process group on macOS and Linux, with
+  `taskkill /T` on Windows, which has no process groups
+  (`tcw/work/generate.py`).
 
 **Known gaps**
 
-- Messages with non-ASCII characters, such as the `—` in TCW's warnings, print
-  wrongly in a Windows console that does not use UTF-8. No item yet.
-- The suite does not run on Windows in CI, so the Windows reading path is
-  tested only by simulation on macOS and Linux; its tests that use the real
-  `PeekNamedPipe` run only on Windows. No item yet.
+- A terminal on macOS or Linux whose locale is not UTF-8 is written in that
+  locale's encoding, and a character it lacks stops the command. No item
+  yet.
+- `tcw project provision`, and anything else that fetches a repository,
+  fails on Windows: `fetch_project` in `tcw/store/fs.py` opens folders with
+  `os.O_DIRECTORY` and makes and moves files relative to them, which Windows
+  does not support. No item yet.
+- The suite does not run on Windows in CI (TCW-207), and on Windows about
+  670 of its tests fail, mostly ones that run POSIX shell commands, compare
+  paths written with `/`, or make symbolic links. The Windows reading path
+  is tested by simulation on macOS and Linux; its tests that use the real
+  `PeekNamedPipe` run only on Windows.
 
 ## The checklist
 

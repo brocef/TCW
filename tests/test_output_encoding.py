@@ -10,6 +10,7 @@ stream on any system.
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from tcw.cli import _write_utf8
 from tests.work.projects import make_project
 
 ARROW = "→"
@@ -62,3 +64,37 @@ def test_an_error_message_reaches_a_pipe_in_utf8(tmp_path):
     assert "codec can't encode" not in stderr, stderr
     assert "Traceback" not in stderr, stderr
     assert f"no{ARROW}such" in stderr, stderr
+
+
+class _Terminal(io.TextIOWrapper):
+    def isatty(self) -> bool:
+        return True
+
+
+def _stream(errors: str, kind=io.TextIOWrapper) -> io.TextIOWrapper:
+    return kind(io.BytesIO(), encoding="cp1252", errors=errors)
+
+
+def test_each_stream_keeps_its_error_handler(monkeypatch):
+    """`reconfigure(encoding=...)` alone resets the handler to `strict`, so a
+    lone surrogate (a folder name that is not valid text, which `tcw
+    validate` reports) stopped the command instead of being written."""
+    out, err = _stream("surrogateescape"), _stream("backslashreplace")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(sys, "stderr", err)
+    _write_utf8()
+    assert (out.encoding, out.errors) == ("utf-8", "surrogateescape")
+    assert (err.encoding, err.errors) == ("utf-8", "backslashreplace")
+    err.write("bad\udc80name")
+    err.flush()
+    assert err.buffer.getvalue() == b"bad\\udc80name"
+
+
+def test_a_terminal_is_left_in_its_own_encoding(monkeypatch):
+    """A terminal already gets what it expects; only a pipe or a file is
+    changed."""
+    term = _stream("strict", _Terminal)
+    monkeypatch.setattr(sys, "stdout", term)
+    monkeypatch.setattr(sys, "stderr", term)
+    _write_utf8()
+    assert term.encoding == "cp1252"

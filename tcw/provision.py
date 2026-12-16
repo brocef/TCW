@@ -57,7 +57,7 @@ def repository_top(root: Path) -> Path | None:
         return None
     try:
         done = _git(["git", "-C", str(root), "rev-parse", "--show-toplevel"],
-                    capture_output=True, text=True)
+                    capture_output=True, text=True, encoding="utf-8")
     except FileNotFoundError:
         raise RepositoryUnknown("git is not installed") from None
     if done.returncode != 0 or not done.stdout.strip():

@@ -259,3 +259,14 @@ event; it appears only as a `tool_result` marked `is_error` whose text begins
 `PreToolUse:Bash hook error:`. Rule 1 therefore does not count hook denials,
 which is what rule 1 already says; rule 5's decision stands on its other
 reasons.
+
+Found at review round 2 (2026-12-16): criterion 9 no longer holds as written.
+`evals/run_evals.py` differs from `b701928d` for two reasons, neither of them
+this item's own change. First, `fix/TCW-223` was merged into this branch, to
+resolve the two branches' overlap in `AGENTS.md`, and it changes the runner.
+Second, at the user's request, this branch also fixes pre-existing Windows
+problems, among them the runner reading and writing its files in the
+locale's encoding. What the criterion protects still holds: the runner
+computes no refusals, and `timing.json` holds what it held. Judge it by
+`git diff origin/fix/TCW-223 -- evals/run_evals.py`, which shows only
+`encoding="utf-8"` added to the runner's reads, writes and subprocess calls.
