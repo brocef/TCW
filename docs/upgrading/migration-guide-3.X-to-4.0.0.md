@@ -41,7 +41,9 @@ is a 3.x file, and TCW 4.0 reads only 4.0 files.
    only. A project still in 2.x form first follows the
    [2.8 to 3.0.0 guide](migration-guide-2.8-to-3.0.0.md) with a 3.x `tcw`, and
    then this one. A 3.x project has its configuration file, `tcw-config.yaml`,
-   at its root and no `.tcw/` folder.
+   at its root and no `.tcw/tcw-config.yaml`. After a run of `tcw migrate`
+   that stopped, a `.tcw/` folder holding its progress record may already be
+   there: the project is still 3.x until the run finishes.
 2. **Commit the project, or back it up.** `tcw migrate` rewrites, moves and
    deletes files. Inside git, a commit made just before the run is your way
    back. A folder that is not in git has no way back unless you copy it first.

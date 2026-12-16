@@ -36,7 +36,9 @@ manifests: the message gives the line to add. `tcw validate` reports each as an
 error.
 
 **A TCW 3.x project is recognised, not misread.** A folder with
-`tcw-config.yaml` at its root and no `.tcw/` folder is a 3.x project, and every
+`tcw-config.yaml` at its root and no `.tcw/tcw-config.yaml` is a 3.x project
+(a `.tcw/` folder may already hold a stopped `tcw migrate` run's progress
+record), and every
 command run in or below it, `tcw validate` and `tcw project new` included, refuses with
 one line naming the folder and the command that converts it to TCW 4, and
 writes nothing. `tcw --version`
