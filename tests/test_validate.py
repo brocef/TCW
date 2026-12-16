@@ -127,6 +127,38 @@ def test_malformed_link_is_a_problem(tmp_path):
     assert any("tcw://no-axis-here" in p for p in problems)
 
 
+@pytest.mark.parametrize("scheme", ["TCW", "Tcw"])
+def test_an_upper_case_scheme_link_is_read(tmp_path, scheme):
+    """TCW-155 AC 1: a link whose scheme is not lower case is checked as the
+    lower-case link is: nothing when it names something, the same error when
+    it names nothing."""
+    root = node(tmp_path, "upper")
+    FsTaxonomyStore.open(root).add("Login", slug="auth")
+    _body(root, "signin", f"See [x]({scheme}://test-project.taxonomy/auth).")
+    assert validate(root) == []
+    (root / "docs" / "capabilities" / "signin" / "description.md").write_text(
+        f"See [x]({scheme}://test-project.taxonomy/nope).")
+    [found] = validate(root)
+    lower = node(tmp_path, "lower")
+    _body(lower, "signin", "See [x](tcw://test-project.taxonomy/nope).")
+    [expected] = validate(lower)
+    assert expected.severity == "error"
+    assert found.severity == expected.severity
+    assert found.where == expected.where
+    assert found.message.replace(f"{scheme}://", "tcw://") == expected.message
+
+
+@pytest.mark.parametrize("text", [
+    "Write `[x](TCW://test-project.taxonomy/nope)` in prose.",
+    "Example:\n\n```\n[x](TCW://test-project.taxonomy/nope)\n```\n",
+])
+def test_an_upper_case_scheme_link_in_code_is_ignored(tmp_path, text):
+    """TCW-155 AC 2."""
+    root = node(tmp_path)
+    _body(root, "signin", text)
+    assert validate(root) == []
+
+
 def test_link_in_fenced_code_block_is_ignored(tmp_path):
     root = node(tmp_path)
     _body(root, "signin", "Example:\n\n```\n[x](tcw://test-project.capabilities/nope)\n```\n")
@@ -591,4 +623,14 @@ def test_links_outside_code_give_positions_in_the_original_text():
     text = CODE_TEXTS[3]
     found = list(links_outside_code(text))
     assert [a for _, _, a in found] == ["tcw://p.work/x", "tcw://p.work/w"]
+    assert all(text[s:e] == a for s, e, a in found)
+
+
+def test_links_outside_code_yield_an_upper_case_scheme_as_written():
+    """TCW-155: found in any case, with its position, and not put in lower
+    case here (the parser reads it)."""
+    from tcw.validate import links_outside_code
+    text = "a [b](TCW://p.work/x) and `[c](Tcw://p.work/y)` and [d](Tcw://p.work/w)"
+    found = list(links_outside_code(text))
+    assert [a for _, _, a in found] == ["TCW://p.work/x", "Tcw://p.work/w"]
     assert all(text[s:e] == a for s, e, a in found)

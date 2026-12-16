@@ -51,7 +51,8 @@ if TYPE_CHECKING:
     from tcw.work.model import Item
 
 _COMPONENTS = ("taxonomy", "capabilities", "work")
-_LINK_RE = re.compile(r"\]\((tcw://[^)\s]+)\)")
+# The scheme is matched in any case, as `parse_address` reads it (TCW-155).
+_LINK_RE = re.compile(r"\]\((tcw://[^)\s]+)\)", re.IGNORECASE)
 # Fenced block: an opening ``` / ~~~ run (line-start) to a matching closing run.
 _FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$",
                        re.MULTILINE | re.DOTALL)
@@ -103,7 +104,8 @@ def code_spans(md: str) -> list[tuple[int, int]]:
 
 def links_outside_code(md: str):
     """`(start, end, address)` for each `](tcw://...)` link in `md` outside
-    every code span, `start` and `end` the address's own position in `md`."""
+    every code span, its scheme in any case and the address as written,
+    `start` and `end` the address's own position in `md`."""
     spans = code_spans(md)
     for m in _LINK_RE.finditer(md):
         start, end = m.span(1)
