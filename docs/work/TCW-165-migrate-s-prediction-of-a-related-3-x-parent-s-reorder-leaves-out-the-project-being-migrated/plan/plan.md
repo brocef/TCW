@@ -1,6 +1,6 @@
 # Plan — Migrate's prediction of a related 3.x parent's reorder leaves out the project being migrated
 
-Spec: [`../spec/spec.md`](../spec/spec.md) (revision 3).
+Spec: [`../spec/spec.md`](../spec/spec.md) (revision 3.1).
 
 > **Revision 3 (2026-12-15), after the spec review of revision 2.** The
 > spec's Design 3 is now a check made over a second family read from the
@@ -11,10 +11,21 @@ Spec: [`../spec/spec.md`](../spec/spec.md) (revision 3).
 > rewritten for that; Steps 1-3 and 5 (implement round 1) stay. Every
 > fixture is built from the text in `../resources/spec-revision-3/fixtures.json`.
 > Work on the branch as it stands; do not rebuild what round 1 built.
+>
+> **Revision 3.1 (2026-12-16), after the second spec review.** Step 7 is
+> split so that criterion 15 is seen to fail before Design 3.6 is added;
+> Design 3.6 takes `R`'s parents from the pair's `original` list; Step 9
+> says how to run the measurement scripts without the patch; the order
+> with TCW-166 now asks for criterion 10 to be run again on the merged
+> code.
 
-Order with other items: none required. TCW-166 also edits
-`tcw/migrate/config.py` and `tcw/migrate/family.py`; review the combined
-change of whichever lands second.
+Order with other items: neither needs the other to build. TCW-166 also
+edits `tcw/migrate/config.py` and `tcw/migrate/family.py`, and its placement
+reads `family.predicted`, which this item fills in more places (spec,
+Dependencies). Whichever of the two lands second has its review cover the
+combined change **and re-runs Step 9 (criterion 10, with the Goal 3 byte
+comparison) on the merged code**, with the merged base without TCW-165 as
+`main`.
 
 ## Steps 1-3 and 5 — done in implement round 1
 
@@ -82,7 +93,11 @@ rather than dropping it.
 experiment is `../resources/spec-revision-3/patchE.py`; build the same
 thing in the source, as measured with `FIX5=1`, `E3D=1` and `ANC=own`,
 without its measurement hooks (`TRIALSTAT`, `_origin`, `_depth`) and
-without the `ANC=1` branch, which was a measured dead end:
+without the `ANC=1` branch, which was a measured dead end. Build it in two
+parts, so that criterion 15's test is seen to fail for the reason the spec
+gives before the part that fixes it exists:
+
+**Step 7a — Design 3.1-3.5.**
 
 - `_fails_in_own_run(self, project_id, original, reordered, active_links)
   -> bool`: `member = self.family.quiet(project_id)`;
@@ -95,18 +110,6 @@ without the `ANC=1` branch, which was a measured dead end:
   replaced by `reordered`, with `frozenset(own.absent)` as missing; True on
   the first difference. Import `read_family` inside the method, as
   `plan.py` does.
-- Before that comparison (spec Design 3.6): for each relation of `R`'s own
-  file (`member.relations()`) whose kind is not `children`, other than the
-  active project, with `m = other.quiet(id)` not None, set
-  `other.predicted[id] = self._written(m, active, active_links, cache)`.
-  `_written` returns, for a migrated `m`, its file's parent links (as
-  `links_of` reads them); for a 3.x `m`, the parents of
-  `_Converter(f).convert(f.active)` where `f = read_family(m.folder, m.id,
-  m.raw)` walked in full, with the active project's links put in when `f`
-  places it here, and with `_written` of each of `m`'s own non-`children`
-  relations put into `f.predicted` first; cached by ID in `cache` (a dict
-  made once per `recheck` call), with an empty list stored before the
-  conversion so that a loop reads as no parents.
 - `recheck(self, active_links)`: the set of `pid` in a copy of
   `self.reordered` for which `_fails_in_own_run` is true. It no longer puts
   anything into `self.memo` and no longer pops anything. Rewrite its
@@ -119,8 +122,35 @@ without the `ANC=1` branch, which was a measured dead end:
   rewrite its sentence about `recheck`, which no longer checks "once they
   are" in this family. `recheck` walks a copy of `self.reordered`.
 
-Done when: Step 6's tests pass (criterion 5 waits for Step 8), the round-1
-tests in the file still pass, and `tests/migrate/` passes.
+Done when: Step 6's tests pass except criterion 15's (and criterion 5's
+widened assertion, which waits for Step 8), the round-1 tests in the file
+still pass, and `tests/migrate/` passes. **Criterion 15's test must fail
+here**, with the run reporting `n1, n2, n0, p, c0` where `tcw validate`
+names `n2, n1, n0, p, c0` (spec, cause D); record that in the implement
+round. If it passes, stop and report it: the spec's account of cause D
+would then be wrong.
+
+**Step 7b — Design 3.6.**
+
+- Before the comparison in `_fails_in_own_run`: for each link of the
+  pair's `original` list (`R`'s parents as converted, `extends` parents
+  included), other than the active project, with `m = other.quiet(id)`
+  not None, set `other.predicted[id] = self._written(m, active,
+  active_links, cache)`. Not `member.relations()`: that misses a parent
+  added by E3 or E4, and keeps one dropped by Design 6.1 (spec Design 3.6).
+  `_written` returns, for a migrated `m`, its file's parent links (as
+  `links_of` reads them); for a 3.x `m`, the parents of
+  `_Converter(f).convert(f.active)` where `f = read_family(m.folder, m.id,
+  m.raw)` walked in full, with the active project's links put in when `f`
+  places it here, and with `_written` of each project `m`'s own file names
+  under a `parent` or `upstream` entry or in an `extends` entry, less a
+  `parent` entry Design 6.1 drops (`_extends_listed_child`), put into
+  `f.predicted` first; cached by ID in `cache` (a dict made once per
+  `recheck` call), with an empty list stored before the conversion so
+  that a loop reads as no parents.
+
+Done when: criterion 15's test passes, every other Step 6 test still
+passes (criterion 5 waits for Step 8), and `tests/migrate/` passes.
 
 ## Step 8 — The active project's links stay in place (spec Design 2)
 
@@ -135,9 +165,18 @@ tests in the file still pass, and `tests/migrate/` passes.
 ## Step 9 — Recorded measurement (criteria 10 and 11)
 
 Use the scripts in `../resources/spec-revision-3/` (README there), with the
-real code in place of the patch: run them with no `PATCH` (and no
-`FIX5`) against the worktree, and `maintree` rebuilt as the README says
-from the worktree with `main`'s `tcw/migrate/config.py`.
+real code in place of the patch, and `maintree` rebuilt as the README says
+from the worktree with `main`'s `tcw/migrate/config.py`. **Copy the
+scripts to a scratch folder first and edit the copies**: `dry.py` and
+`withheld.py` always set `PATCH=patchE.py` (and `FIX5`, `E3D`, `ANC`) for
+the new code's run, so running them unchanged measures the patch, not the
+source. In the copies, remove that `PATCH` setting and those variables, and
+replace the paths written at the top of each script (`W`, `R`, `PY`, the
+`r3/` folder) with the scratch folder, the worktree and its
+`.venv/bin/python`. `run.py` writes its output file after changing into
+each job's folder, so every output path given to it must be absolute. For
+the same reason `runall.sh`'s and `both.sh`'s variants must run with no
+`PATCH` set.
 
 1. `build.py` the three family sets (`families-400.json` with `OFF=1000`,
    `families-g3.json` with `OFF=20000`, `families-s4.json` with
@@ -146,11 +185,16 @@ from the worktree with `main`'s `tcw/migrate/config.py`.
    `main`'s), the rounds, and the list of runs that withheld anything.
 3. `runall.sh` (the 2,522 pairs of the first set) for the new code and for
    `main`, and `e2e.py` on the pairs of the other two sets where the new
-   code withheld anything, for both.
-4. Record in the implement round: the counts of criterion 10.1-10.3, set by
+   code withheld anything, for both. For the 2,522 pairs use `e2e2.py`
+   and `run2.py` from `../resources/spec-revision-3.1/` in place of
+   `e2e.py` and `run.py` (same arguments; they also record a digest of
+   every file of the family after the first run and after the last), and
+   compare with its `trees.py` (criterion 10.4).
+4. Record in the implement round: the counts of criterion 10.1-10.4, set by
    set, beside the spec's measured numbers. If a pair other than
    `seed-s4-571` run in `ws/c0/gc` agrees with `main` and not with the new
-   code, or a one-round run differs from `main`, stop and report it rather
+   code, a one-round run differs from `main`, or a pair that withdraws
+   nothing leaves different files from `main`'s, stop and report it rather
    than adjusting the check.
 
 For criterion 11: if any run takes three rounds, build its family as a test

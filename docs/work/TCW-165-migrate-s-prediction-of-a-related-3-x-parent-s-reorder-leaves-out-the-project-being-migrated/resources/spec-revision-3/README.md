@@ -37,7 +37,9 @@ worktree, `r3/`); change them at the top of each script to run elsewhere.
 ## The scripts
 
 - `run.py TREE JOBS OUT`: review round 1's in-process runner; counts the
-  rounds of each run (calls of `recheck`).
+  rounds of each run (calls of `recheck`). It changes into each job's
+  folder and writes `OUT` afterwards, so **`OUT` must be an absolute
+  path**; a relative one is written into the last job's folder.
 - `e2e.py TREE CASES OUT [PATCH]`: for each case, copy its family, migrate
   `first`, then each of `rest`, then `tcw validate` in `validate`; record
   the order the first run's D8 line names and the order validate's warning
@@ -58,7 +60,9 @@ worktree, `r3/`); change them at the top of each script to run elsewhere.
   revision 2's design (`../spec-revision-2/patchD.py`), `patchE.py` alone,
   and the chosen design, with the rounds each first run took.
 - `dry.py FAMDIR LISTS NAME`: dry-runs every 3.x project of a set with
-  `main` and with the chosen design: rounds, and
+  `main` and with the chosen design (it always sets `PATCH=patchE.py`
+  with `FIX5`, `E3D` and `ANC`; to measure the source, copy it and remove
+  that, as plan Step 9 says; `withheld.py` the same): rounds, and
   whether every run settled in one round prints byte for byte what `main`
   prints (Goal 3). With `TRIALSTAT`, it also counts re-checks that met a
   reorder recorded during a trial, and how many of those failed.

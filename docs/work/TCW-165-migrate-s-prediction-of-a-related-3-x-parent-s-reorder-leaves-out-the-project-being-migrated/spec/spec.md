@@ -46,6 +46,38 @@
 >   (finding 8).
 > - The QA plan is replaced (scenario 4 is new).
 
+> **Revision 3.1 (2026-12-16), after the second spec review.** The second
+> adversarial review of the spec ended DONE (ready for implement) with five
+> text changes to make first, and one alternative it said was not weighed
+> fairly. No design round was needed; what changed:
+>
+> - **TCW-166** (Dependencies): its placement reads `family.predicted`,
+>   which this item fills in more places, so Goal 3 and "the same projects
+>   by construction" hold only without it; whichever of the two lands
+>   second re-runs criterion 10 on the merged code.
+> - **Design 3.6 and Goal 1** take `R`'s parents from the pair's `original`
+>   list, which includes the parents `extends` entries add (E3, E4) and
+>   leaves out one Design 6.1 drops, rather than from `R`'s `parent` and
+>   `upstream` entries. Same set on every measured family (checked).
+> - **The safety paragraph** names one more exception: the pair being
+>   checked comes from this run's prediction of `R`, which `R`'s own run
+>   may not make at all.
+> - **Migration order** (Design, after the safety paragraph): every claim
+>   assumes the rest of the family is migrated parents first, as A8 lists
+>   it; other orders can get the D8 report wrong, as on `main` (the guide's
+>   contrary sentence is TCW-216). Risks gives the review's timing on wide
+>   families in place of "a handful of related projects".
+> - **The plan** builds Design 3.1-3.5 first and shows criterion 15 failing
+>   before Design 3.6 (Step 7a, 7b); says how to run the measurement
+>   scripts without the patch; the README says `run.py`'s output path must
+>   be absolute.
+> - **Goal 3's measurement** compared console text only; the files written
+>   are now compared too (criterion 10.4), and were the same as `main`'s in
+>   every pair that withdraws nothing.
+> - **The review's alternative** (convert `R` itself in the second family)
+>   was measured and is recorded under Alternatives with its numbers; it is
+>   not adopted.
+
 ## Capability changes
 
 None. `tcw.capabilities/cli/migrate-a-tcw-3-x-project-to-tcw-4` already
@@ -259,10 +291,12 @@ later run it is meant to predict:
    order of a project below `R`. The simulation: the family that `tcw
    migrate` run in `R` reads (`read_family` from `R`'s folder and its walk),
    with `R` being converted, nothing withheld, the active project's links
-   as this run writes them, each project `R` names as a parent or upstream
-   as its own run will write it (it is migrated first), and every other
-   3.x project of that family predicted afresh by a new converter. What it does not model
-   is listed under Non-goals and in the safety paragraph.
+   as this run writes them, each of `R`'s parents as converted (the
+   projects its `parent` and `upstream` entries name, and those its
+   `extends` entries add, less any parent Design 6.1 of TCW-116 drops) as
+   its own run will write it (it is migrated first), and every other 3.x
+   project of that family predicted afresh by a new converter. What it does
+   not model is listed under Non-goals and in the safety paragraph.
 2. The active project's reports (D8, D1, the axes each ancestor passes) are
    computed against that prediction.
 3. When no prediction is withdrawn, the run's output is byte-for-byte what it
@@ -418,17 +452,37 @@ conversion run again:
       The re-check's own conversions (Design 3.2) are made by another
       converter and never reach `self.reordered`.
    6. **`R`'s parents as their own runs write them (cause D).** Before the
-      comparison, each project that `R`'s own file names under a `parent`
-      or `upstream` entry, other than the active project, and that `R`'s
-      family finds on this machine, is put into the second converter's
-      memo with the links its own run gives it: for a migrated project,
-      the links in its file; for a 3.x project, the parents a converter
-      over that project's own family (`read_family` from its folder, walked
-      in full, the active project's final links put in when that walk
-      places it here) gives it, after its own parents were put in the
-      same way, first. Each such result is cached for the rest of the
-      re-check (it does not depend on the pair), and a loop reads as no
-      parents. Only `R`'s direct parents are put in (as measured). A
+      comparison, each project in the pair's `original` list (`R`'s
+      parents as converted: what its `parent` and `upstream` entries name,
+      plus what its `extends` entries add by E3, which turns a listed child
+      into a parent, and E4, which adds a project named elsewhere in the
+      family; less a parent dropped by Design 6.1 of TCW-116; the parents A8
+      lists for `R`), other than the active project, and that `R`'s family
+      finds on this machine, is put into the second converter's memo with
+      the links its own run gives it: for a migrated project, the links in
+      its file; for a 3.x project, the parents a converter over that
+      project's own family (`read_family` from its folder, walked in full,
+      the active project's final links put in when that walk places it
+      here) gives it, after its own parents were put in the same way,
+      first. For such a 3.x parent `m`, its parents are not known until it
+      is converted, so "its own parents" there means every project its own
+      file names under a `parent` or `upstream` entry or in an `extends`
+      entry (the projects E3 and E4 can make parents), less a `parent`
+      entry that Design 6.1 drops (that project extends `m` as its listed
+      child, so it sits below `m` and is migrated after it). One that ends
+      up not a parent of `m` is an ancestor of `m` already, by E1 or E2,
+      or one `m`'s conversion refuses, so putting it in reads it as its own
+      run, made before `m`'s, writes it. The `extends` part is reasoned,
+      not measured: the generator writes no `extends` entries, and the
+      measured code put in `m`'s `parent` and `upstream` entries only.
+      Each such result is cached
+      for the rest of the re-check (it does not depend on the pair), and a
+      loop reads as no parents. Revision 3 took `R`'s own `parent` and
+      `upstream` entries instead of `original`; the two are the same set
+      on every measured family, since the generator writes no `extends`
+      entries (measured for revision 3.1: in every re-check of the 2,522
+      end-to-end pairs and of the dry runs of all three family sets, the
+      two sets were equal). Only `R`'s direct parents are put in (as measured). A
       project further up that `R`'s family cannot place stays absent, as
       it does in `R`'s own run, which reads only what its walk places; one
       that `R`'s family does place is predicted by the second converter,
@@ -485,7 +539,22 @@ same with these exceptions, each listed under Non-goals or here:
   reads it as its own run wrote it, the check predicts it (Design 3.6);
 - a 3.x project that is neither above nor below `R` but above a project
   below `R`: the check predicts it as `R`'s run would if it were still
-  3.x, but the person may have migrated it first.
+  3.x, but the person may have migrated it first;
+- **the pair itself** (revision 3.1, from the second spec review). The
+  original and reordered lists come from this run's prediction of `R`,
+  made in the active family with `R`'s parents as predicted there; Design
+  3 judges that pair against `R`'s parents as their own runs write them
+  (Design 3.6). Where `R`'s own run would convert `R` differently, the
+  check answers a question `R`'s run never asks. Two ways: whether E1
+  finds an `extends` target already inherited through `R`'s parents, and
+  where E4 places one it adds (`_add` puts it before the first parent that
+  inherits it), both depend on the parents' links, so `R`'s run can build
+  a different `original`; and with its parents as
+  written, C3 may already find an order for `R`'s list, so `R`'s run
+  reorders nothing at all, while the check, given this run's pair, may
+  find the reorder harmless and keep it. The second is the C3 half of
+  `R`'s decision, which the check does not model (Alternatives: convert
+  `R` itself).
 
 So, as far as `R`'s reorder decides it, the load order this run reports for
 the active project is the one TCW 4 uses once `R` is migrated, except in
@@ -496,6 +565,19 @@ predicted with no parents (TCW-211). A withdrawn parent may still get a
 different reorder in its own run than any this run tried; that changes the
 parent's own order of parents, not the active project's load order, which
 that run's check keeps unchanged when its walk reaches the active project.
+
+**Migration order (revision 3.1).** All of the above assumes the rest of
+the family is migrated parents first, in the order A8 lists the related 3.x
+projects (`docs/upgrading/migration-guide-3.X-to-4.0.0.md:186-189`), which
+is the order every measurement here used. Design 3.6 depends on it: it reads
+`R`'s parents as their own runs write them, which is true only when they are
+migrated before `R`. In any other order, a parent's written list, and so
+`R`'s own decision, can differ from what the check assumed, and the D8 line
+this run prints can name an order TCW 4 does not use, as it can on `main`.
+The guide says that migrating a child first "gives the same files"
+(`:598`); that is not true when a parent's written order depends on its
+children's links, and is filed as TCW-216. This change makes no claim for
+other orders.
 
 Alternatives considered:
 
@@ -527,6 +609,53 @@ Alternatives considered:
   everywhere, not only to decide whether to withhold. That would also cover
   the C3 half of `R`'s decision, but it changes every prediction of every
   run, which Goal 3 forbids; not pursued here.
+- *Convert `R` itself in the second family, and withhold whenever the
+  result is not the recorded reordered list* (the second spec review's
+  proposal; measured for revision 3.1 as `ALT=1` of
+  `../resources/spec-revision-3.1/patchF.py`). In Design 3.3, instead of
+  comparing load orders below `R`, call `own.convert(other.active)` with
+  the Design 3.6 parents put in, and withhold the reorder if the parents it
+  returns differ from `reordered`. That asks `R`'s own run its whole
+  question, the C3 half included (safety paragraph, "the pair itself"),
+  and it still runs only when a reorder is recorded, so Goal 3 is kept.
+  Measured against the chosen design:
+
+  | Measurement | Chosen design | This alternative |
+  | ----------- | ------------- | ---------------- |
+  | 2,522 pairs of `families-400.json`: agree with `tcw validate` | 2,481 | 2,481 (the same pairs, the same first-run order, the same files after every run) |
+  | Pairs where `main` agrees and it does not | none | none |
+  | Dry runs settled in one round, identical to `main` (400 / g3 / s4) | 2,458 / 896 / 3,672, none differ | 2,458 / 895 / 3,670, none differ |
+  | Dry runs that withhold (400 / g3 / s4) | 64 / 30 / 85 | 64 / 31 / 87 (the chosen design's, plus one and two more) |
+  | Those runs end to end (g3, 31 runs; s4, 87 runs): agree | 29; 82 | 29; 84 |
+  | Of those, where `main` agrees and it does not | none; `seed-s4-571` | none; `seed-s4-571` |
+  | Named families (`fixtures.json`, 14 runs): agree | 12 | 12 (the same runs) |
+
+  Where they differ: in `families-s4.json` seed 165, run in `ws` and in
+  `ws/c0`, this run predicts `n0`'s list `n1, n4` reordered to `n4, n1`;
+  `n0`'s own walk never places `n2` (named only by `n1`, which `n0`
+  reaches across an `upstream` entry), so with its parents as written C3
+  finds an order and `n0`'s run writes `n1, n4`. The chosen design finds
+  the reorder harmless below `n0` and keeps it, and the run reports no
+  D8 line where `tcw validate` then warns; the alternative withholds it and
+  agrees. In `families-g3.json` seed 76, run in `ws/c0`, the alternative
+  again correctly withholds a reorder of `n0` (`n0`'s own run, checked by
+  hand, writes `n1, n2` and reports D8), and then reports a D8 order
+  (`n3, n2, n1, p, n0, n4, c0`) that is not `tcw validate`'s
+  (`n3, n4, n2, n1, p, n0, c0`), where the chosen design reported no line;
+  both disagree with `tcw validate` there, the remaining error being
+  TCW-211's: `c0`'s walk never places `n2` (named only by `n0` and `n1`,
+  each reached across an `upstream` entry), so `c0`'s run does not see
+  that `n4` is `n2`'s parent and loads `n4` after it.
+
+  Not adopted in revision 3.1: the rule set for this revision was to adopt
+  it only if it is clearly better and changes nothing else measured. It
+  agrees with `tcw validate` in two more runs and in none fewer, but it
+  changes one other measured output (seed 76, from one wrong answer to
+  another), and two runs in 3,757 is not clearly better. It would also
+  make the safety paragraph's exception for the pair itself smaller, and
+  the code a little shorter (one conversion in place of the comparison
+  loop). Recorded for the coordinating session to decide; switching to it
+  later changes only Design 3.3 and plan Step 7a.
 
 **Measured before writing this revision** (in memory only, no source file
 changed; scripts and output in `../resources/spec-revision-3/`; revision 2's
@@ -577,7 +706,19 @@ could still differ there.
 *Goal 3.* Every run of the three sets that the chosen design settles in
 one round (withdrawing nothing) prints byte for byte what `main` prints:
 2,458 of 2,458, 896 of 896, and 3,672 of 3,672 (runs that record no
-reorder, which never call the check, are among them).
+reorder, which never call the check, are among them). That comparison is
+of the dry run's console text (standard output, standard error and exit
+code), not of the files a real run writes. **Revision 3.1 added the files**
+(`../resources/spec-revision-3.1/`): each of the 2,522 end-to-end pairs of
+`families-400.json` was run again with `main` and with the chosen design,
+taking a SHA-256 digest of every file of the family (outside `.git`) after
+the first run and again after the last. For each of the 2,458 pairs whose
+first run withdraws nothing, the files after the first run are the same as
+`main`'s, and so are the files after the whole family is migrated (no
+later run of those pairs withdrew anything either). For the 64 pairs whose
+first run withdraws something, the files after it differ from `main`'s in
+37, as expected: a withdrawn reorder can change the active project's own
+reorder.
 
 *Rounds.* No run of any set needed more than two rounds (the most a
 first run took: 2, in 64, 30 and 85 runs of the three sets). Revision 2's
@@ -604,9 +745,38 @@ check D1 (Goal 2) at all.
 
 TCW-166 changes which members migrate places and where; this item reads the
 same family, and Design 3 builds a second family from a related project's
-folder with the same code. Neither needs the other. Both touch
-`tcw/migrate/config.py`, so the review of whichever lands second covers the
-combined change. TCW-210 and TCW-211 are the two Non-goals above.
+folder with the same code. Both touch `tcw/migrate/config.py`, so the review
+of whichever lands second covers the combined change.
+
+**They interact through `family.predicted` (revision 3.1, from the second
+spec review).** On `fix/TCW-166`, `Family._links_of`
+(`tcw/migrate/family.py:375-390` at that branch's `2bf84609`; its implement
+round 2, uncommitted when this was written, moves it to `:398-413`) reads
+`family.predicted` to decide where a member is placed: `_could_consult`
+calls it, and `_settle` uses that to decide whether to place a member or
+stop with B20; `_consulted` calls it too. This item puts more into that
+dictionary at moments TCW-166's placement can read it:
+
+- Design 2 leaves the active project's final links in `family.predicted`
+  while `_below` runs `_walk_to("\0")`. For a 3.x active project those
+  links can differ from its `parent` and `upstream` entries: a parent its
+  `extends` entries add is in them, and a parent Design 6.1 drops is not.
+  So with TCW-166, a placement made after the final round can come out
+  differently than with the entries alone.
+- In each second family (Design 3.2 and 3.6), the active project's links
+  and the links of `R`'s parents are put into that family's `predicted`
+  before its converter runs, so with TCW-166 they steer where that
+  family's members are placed, which `R`'s own run, reading those projects
+  as written files, may or may not match.
+
+So the claims that a run withdrawing nothing is unchanged (Goal 3) and that
+the check compares the same projects as `R`'s run "by construction" hold
+only without TCW-166. Neither item needs the other to build, but
+**whichever of TCW-165 and TCW-166 lands second re-runs criterion 10 (the
+comparison with `main` and the Goal 3 byte comparison) on the merged
+code**, with `main` meaning the merged base without TCW-165, and records the
+result in its own implement round. TCW-210 and TCW-211 are the two
+Non-goals above.
 
 ## Abstraction litmus test
 
@@ -696,9 +866,14 @@ migrate --no-jira`; no copy of any evidence folder, no generator.
        `tcw migrate --no-jira --dry-run`: every run that the new code
        settles in one round prints byte for byte what `main`'s code prints
        (Goal 3);
-    3. the most rounds any run took.
+    3. the most rounds any run took;
+    4. over the 2,522 pairs of 10.1, for each pair whose first run
+       withdraws nothing, that the files of the family (a digest of every
+       file outside `.git`) after the first run, and after the last, are
+       the files `main`'s code leaves (`e2e2.py` in
+       `../resources/spec-revision-3.1/` records them).
     The one known exception to 1 is `seed-s4-571` run in `ws/c0/gc`
-    (Non-goals). If any other pair or any run fails 1 or 2, implement
+    (Non-goals). If any other pair or any run fails 1, 2 or 4, implement
     stops and reports it rather than adjusting the check. In the suite, Goal 3 is guarded only by the
     existing tests of `tests/migrate/` passing unchanged.
 11. **A second withdrawal (plan Step 9).** Either a test of a family whose
@@ -742,10 +917,16 @@ migrate --no-jira`; no copy of any evidence folder, no generator.
   nothing from disk, and it happens only when a prediction is withdrawn.
 - **The re-check reads a second family and predicts every 3.x project of it
   again for each recorded pair** (Design 3). Only runs that record a reorder
-  pay it; measured runs needed at most two rounds, and a family has a
-  handful of related projects. The second family reads files from disk
-  again (it has no cache shared with the active family); that is the price
-  of leaving the active family untouched.
+  pay it, and measured runs needed at most two rounds. The cost grows with
+  the number of projects `R`'s walk places, since each is predicted again.
+  Measured by the second spec review on a wide family (one workspace with
+  80 3.x children, a reorder of the workspace recorded and then withheld),
+  a dry run in `ws/c0` took 1.89 s on `main` and 2.37 s with the chosen
+  design; with 40 children 0.63 s and 0.78 s; with 10 children 0.22 s and
+  0.27 s: about a quarter more at each size.
+  The second family reads files from disk again (it has no cache shared
+  with the active family); that is the price of leaving the active family
+  untouched.
 - **Predictions shared with other plan parts.** `family.predicted` is read
   after `plan_links` only through the converter (`links_of`); they must see
   the final round's predictions only, which restoring and refilling the
@@ -776,12 +957,15 @@ migrate --no-jira`; no copy of any evidence folder, no generator.
 - Is the withdraw-and-convert-again loop sound, and how many rounds can it take? / Opus advisor: keep it; it ends because withdrawals only grow, bounded by the related 3.x projects, but not "at most twice"; put the active project's final links in the memo before the re-check, use a new `_Converter` each round, add a hard round limit that fails loudly, and say a withdrawn parent may reorder differently in its own run / Codex: keep it, same bound; compare each recorded original and reordered pair against the completed graph, since the reorder helper returns None when C3 already succeeds / chosen: all of these (Design 2-5 and the safety paragraph) / why: both advisors agreed on the loop and its bound, and each found a separate way the first draft's re-check could give a wrong answer. (Revision 1.)
 - Revision 2, cause B: which projects below `R` are re-checked? / all this run placed (revision 1); only those `R`'s own walk places (reviewer) / chosen: `R`'s own walk / why: the re-check exists to predict `R`'s own run, which checks exactly those projects. (Revision 3 keeps the rule and gets it from `R`'s own family.)
 - Revision 2, cause A: which projects are predicted again? / only those in progress when the reorder was decided; every 3.x project other than the active one / chosen: every one / why: it is the question `R`'s own run asks. (Revision 3 keeps the rule, by a fresh converter.)
-- Revision 3, spec review finding 3: revision 2's design (3a and 3b inside the active family) or the review's alternative (a converter over `R`'s own family with the active project's links put in)? / chosen: the alternative / why: it compares the same projects as `R`'s run by construction, fixes cause C, which revision 2's design does not (`uc4-other-repo`, measured), agrees with `tcw validate` on every pair revision 2's design did over 2,522 pairs, and leaves the active family's state untouched, which makes Goal 3 hold by construction rather than by restoring a memo; the code is about the same size.
+- Revision 3, spec review finding 3: revision 2's design (3a and 3b inside the active family) or the review's alternative (a converter over `R`'s own family with the active project's links put in)? / chosen: the alternative / why: it compares the same projects as `R`'s run by construction, fixes cause C, which revision 2's design does not (`uc4-other-repo`, measured), agrees with `tcw validate` on every pair revision 2's design did over 2,522 pairs, and leaves the active family's state untouched, which makes Goal 3 hold by construction rather than by restoring a memo (without TCW-166: Dependencies); the code is about the same size.
 - Revision 3: in the second family, is the active project's final link list put in always, or only when `R`'s walk places it? / chosen: only when placed on this machine by `R`'s walk / why: otherwise the check would give the active project parents where `R`'s run treats it as absent; it is the same rule as for any other project.
 - Revision 3, finding 5: fix the active project's second conversion here, or only correct the claim? / chosen: fix it here (Design 2) / why: two lines (store after the final round, remove in `plan_links`'s `finally`), measured byte-identical to `main` on every one-round run, and it makes the spec's claim and criterion 5 true for an active project with descendants. The pairs recorded after the final round are not re-checked: they can change no output (Non-goals).
 - Revision 3, finding 7: keep Design 3d (forget reorders recorded during a trial) with a test, or drop it? / chosen: keep it (Design 3.5), with criterion 14 / why: the wider search found a run (`seed-s4-343`, run in `ws/c0`) where a pair recorded during a trial is stale (the round's final prediction of `p` is not reordered) and fails the check, so without 3d the run withdraws a reorder it never predicted and takes a second round; with 3d it settles in one. A pair that is not stale is recorded again outside the trial, so forgetting loses nothing the round keeps. In the other four runs where a trial-only pair failed, another pair failed in the same re-check and the output is the same either way. A rule that checks only pairs whose reordered list the memo holds at the end of the round would do the same; 3d is what was measured.
 - Revision 3, cause D (found by this revision's own measurement): how does the check get `R`'s parents? / predict them in `R`'s family (the review's alternative as first measured: five runs `main` got right go wrong); copy this run's own predictions of them (`ANC=1`: fixed none of the five, since this run cannot place their parents either); predict each as its own run writes it, from its own family, its own parents first (`ANC=own`) / chosen: the last (Design 3.6) / why: the guide migrates parents first, so `R`'s run reads its parents as written; it fixed four of the five and changed nothing else measured (2,522 pairs: same agreement; Goal 3 held on every set). The fifth, `seed-s4-571`, is TCW-211's defect, which `main` hid by a second error this change corrects; it is named as the one exception to criterion 10 rather than worked around, since a workaround would mean predicting a reorder that `c0`'s own run does not make.
 - Revision 3, finding 2: what is a suite test and what is a recorded measurement? / chosen: every named family (criteria 1-9, 12, 13) is a suite test built from text; the comparison with `main` and the Goal 3 byte comparison are a recorded measurement / why: the suite has no `main` code to compare against, and the measurement builds thousands of projects.
+- Revision 3.1, second spec review: which projects does Design 3.6 put in as their own runs write them? / `R`'s `parent` and `upstream` entries (revision 3); the pair's `original` list / chosen: `original` / why: `R`'s parents in 4.0 are what `original` holds, `extends` parents included and a Design 6.1 drop left out, and A8 lists them as `R`'s parents, so they are migrated before `R`; the two sets were equal in every measured re-check, so no measured result moves. For a 3.x parent's own parents, which are not known before it is converted, the entries of every kind that can make a parent (`parent`, `upstream`, `extends`).
+- Revision 3.1, second spec review: adopt the alternative of converting `R` itself in the second family? / chosen: no; recorded under Alternatives with its numbers / why: the rule given was to adopt it only if it is clearly better and changes nothing else measured; it agrees in two more runs of 3,757 and none fewer, but changes one other measured run (seed 76 of `families-g3.json`, from one wrong answer to another). It is the better-founded question, so the decision is put to the coordinating session.
+- Revision 3.1, second spec review: how is the interaction with TCW-166 handled? / chosen: state it under Dependencies and require that whichever item lands second re-runs criterion 10 on the merged code / why: the interaction is real (TCW-166's placement reads `family.predicted`), but neither item can measure it before both exist.
 - Revision 3: the findings that need a separate change: the walk widened by the active project's migration (Non-goals), and `R`'s run's own rounds (Non-goals) / chosen: listed for the coordinating session to file, with TCW-210 and TCW-211 already filed / why: each is wrong on `main` too and none is the reported defect.
 
 ## QA plan (to post)
