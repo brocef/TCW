@@ -28,6 +28,10 @@ replaces something the plan's first draft had wrong:
   run would measure that release's stage prompts rather than this checkout's.
   The runner puts this interpreter's own folder first on the agent's PATH and
   records where the `tcw` found there imports from.
+
+One more was settled by reading Claude Code's settings and an A8 stream
+(TCW-223); the probe that confirms it is in that item's plan:
+
 * **Bash runs in Claude Code's sandbox, and the runner's own settings stay
   out.** A headless session cannot ask for approval, so without the sandbox
   every command not already allowed is refused, `python3` included, and an
