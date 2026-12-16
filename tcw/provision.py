@@ -220,13 +220,21 @@ def _folder_state(folder: Path) -> str:
     that cannot be listed), without following a link at the folder's own
     name (Design 7.6)."""
     import stat
+    from tcw.store.fs import _is_link
     try:
         found = os.lstat(folder)
     except FileNotFoundError:
+        # Windows says a path below a file is not found, where POSIX says
+        # it is not a folder: there the nearest existing entry above decides.
+        if sys.platform != "win32":
+            return "absent"
+        for above in Path(folder).parents:
+            if os.path.lexists(above):
+                return "absent" if os.path.isdir(above) else "occupied"
         return "absent"
     except OSError:
         return "occupied"
-    if not stat.S_ISDIR(found.st_mode):
+    if _is_link(found) or not stat.S_ISDIR(found.st_mode):
         return "occupied"
     try:
         with os.scandir(folder) as entries:
