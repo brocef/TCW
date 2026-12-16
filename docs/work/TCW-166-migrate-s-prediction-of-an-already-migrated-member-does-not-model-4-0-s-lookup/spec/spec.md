@@ -235,12 +235,12 @@ change; (10) tests use a three-project family, a linked worktree, and a
 5. Without `m`'s manifest entry in reproduction 3, M6 still leaves the entry
    out (no manifest is written), as today.
 5a. Conflicting same-ID copies: as reproduction 1, with `m` also having a
-   4.0 child `c` (read by the family) whose manifest places `x` at
+   4.0 child `kid` (read by the family) whose manifest places `x` at
    `../other/x`, where a second 4.0 `x` is. Migrate records B20 naming both
    folders and both manifests, and does not place `x`. The test runs the
    family with its members read in each of the orders it can build (at
-   least `g` before `c` and `c` before `g`), and the blocker is the same in
-   each. With `c`'s entry placing `x` at `far/x` too, there is no blocker and
+   least `g` before `kid` and `kid` before `g`), and the blocker is the same in
+   each. With `kid`'s entry placing `x` at `far/x` too, there is no blocker and
    `x` is placed at `far/x`.
 5b. Answers kept once given: a test in which a project's manifest that
    would decide for `x` is placed only after `x` was answered from `m`; the
