@@ -17,8 +17,8 @@ import pytest
 
 from tcw.provision import _folder_state
 from tcw.store import fs
-from tcw.store.fs import (FetchRefused, _hold_folder, _remove_clone, _rename_in,
-                          fetch_project)
+from tcw.store.fs import (FetchRefused, _hold_folder, _plain_path, _remove_clone,
+                          _rename_in, fetch_project)
 from tests.provision_support import make_remote, project_files
 
 windows = pytest.mark.skipif(sys.platform != "win32", reason="the Windows pin")
@@ -186,3 +186,42 @@ def test_a_failed_move_puts_the_empty_folder_back(tmp_path, monkeypatch):
         monkeypatch.setattr(fs.os, "rename", real_rename)
         os.close(fd)
     assert (tmp_path / "empty").is_dir() and (tmp_path / "from").is_dir()
+
+
+def test_the_final_path_loses_only_its_long_path_prefix():
+    """Review round 1, finding 6: what `GetFinalPathNameByHandleW` gives back
+    compares with the path asked for, a share's as a drive's."""
+    assert _plain_path("\\\\?\\UNC\\server\\share\\x") == "\\\\server\\share\\x"
+    assert _plain_path("\\\\?\\C:\\x") == "C:\\x"
+    assert _plain_path("C:\\x") == "C:\\x"
+
+
+@posix
+def test_posix_cleanup_after_a_failure_is_rmtree_ignoring_errors(tmp_path, monkeypatch):
+    """Review round 1, finding 3: a failed store checkout's cleanup removes
+    what it can, as it did before TCW-230."""
+    calls = []
+    monkeypatch.setattr(fs.shutil, "rmtree", lambda *a, **k: calls.append((a, k)))
+    _remove_clone(tmp_path / "staging", keep_going=True)
+    assert calls == [((tmp_path / "staging",), {"ignore_errors": True})]
+
+
+@windows
+def test_a_cleanup_after_a_failure_removes_what_it_can(tmp_path):
+    """Review round 1, finding 3, on Windows: a file held open by another
+    program is left, and everything else is removed."""
+    clone = tmp_path / "staging"
+    (clone / "objects").mkdir(parents=True)
+    loose = clone / "objects" / "loose"
+    loose.write_text("x")
+    os.chmod(loose, stat.S_IREAD)
+    held = clone / "held"
+    with open(held, "w") as busy:
+        busy.write("x")
+        busy.flush()
+        _remove_clone(clone, keep_going=True)
+        assert not loose.exists()
+        assert held.exists()
+    with pytest.raises(PermissionError):
+        with open(held, "w"):
+            _remove_clone(clone)

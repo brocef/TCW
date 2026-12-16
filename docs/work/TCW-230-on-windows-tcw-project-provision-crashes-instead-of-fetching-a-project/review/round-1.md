@@ -1,5 +1,5 @@
 ---
-verdict: accepted
+verdict: rejected
 judges: 1
 ---
 
@@ -99,4 +99,7 @@ claims now hold on Windows. Prettier passes, as the project configures it.
 6. **Info.** No test covers the UNC prefix stripping. Removing it left all
    10 tests passing.
 
-Findings 2–6 are answered in implement round 2, which review round 2 judges.
+**Verdict: rejected.** Each finding is small, but findings 3 and 5 change
+code and user-facing text, and an accepted verdict would send them to qa
+without anyone having judged them. Implement round 2 answers findings 2–6;
+review round 2 judges it.

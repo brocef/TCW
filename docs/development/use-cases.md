@@ -904,6 +904,10 @@ issue #89), from Git Bash and PowerShell.
   `[Console]::OutputEncoding`, the console's code page, so `tcw`'s UTF-8
   output piped there shows `→` as `ΓåÆ` until that is set to UTF-8. No item
   yet.
+- A manifest entry whose path goes through a folder that does not exist and
+  back out of it, such as `../nowhere/../base`, is accepted on Windows,
+  which reads `..` as text, and refused on macOS and Linux, which find
+  `nowhere` missing. It leads to the same folder either way. No item yet.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
