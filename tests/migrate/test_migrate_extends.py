@@ -8,6 +8,7 @@ project's own `extends` is read with the related projects 3.x read.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -325,6 +326,459 @@ def test_a_reorder_that_would_change_a_grandchild_s_load_order_is_not_written(tc
     [d8] = [l for l in done.err.splitlines() if l.startswith("  D8 ")]
     assert "using depth-first order n1, n2, n0, p" in d8, d8
     assert [e["id"] for e in shared(p)["parents"]] == ["n0", "n2"]
+
+
+def _reorder_family_with(tcw, base: Path, g_upstream: bool) -> tuple[Path, Path]:
+    for name in ("n1", "n2"):
+        migrate(tcw, project(base / f"far/{name}", f"id: {name}\n", git=True))
+    migrate(tcw, project(base / "far/n0", "id: n0\nprojects:\n  upstream:\n"
+                                          "    n1: ../n1\n    n2: ../n2\n", git=True))
+    p = project(base / "ws", "id: p\nprojects:\n  children:\n    g: g\n"
+                             "  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+                git=True)
+    g = project(base / "ws/g", "id: g\nprojects:\n  parent:\n    p: ..\n"
+                + ("  upstream:\n    n2: ../../far/n2\n" if g_upstream else ""))
+    return p, g
+
+
+def _plan_links_of(root: Path):
+    """What planning `root`'s migration predicts: its links and its family."""
+    from tcw.migrate.plan import _links, read_project
+    mapping = yaml.safe_load((root / "tcw-config.yaml").read_text())
+    return _links(read_project(root), mapping)
+
+
+def test_a_related_parents_reorder_that_would_change_the_migrated_projects_order_is_not_predicted(
+        tcw, tmp_path):
+    """TCW-165: migrating g must not predict that p's own migration lists n2
+    before n0, since that would change g's load order and so p's migration
+    will not make it. g's D8 then names the order TCW 4 uses, which
+    `tcw validate` reports once p is migrated as well."""
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=True)
+    done = migrate(tcw, g)
+    [d8] = [l for l in done.err.splitlines() if l.startswith("  D8 ")]
+    assert "using depth-first order n1, n2, n0, p, g" in d8, d8
+    migrate(tcw, p)
+    assert [e["id"] for e in shared(p)["parents"]] == ["n0", "n2"]
+    checked = tcw(["validate"], g)
+    assert "using depth-first order n1, n2, n0, p, g" in checked.out + checked.err, \
+        checked.out + checked.err
+
+
+def test_the_active_project_is_not_left_among_the_predictions(tcw, tmp_path):
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=True)
+    _, family = _plan_links_of(g)
+    assert "g" not in family.predicted
+    assert [l.id for l in family.predicted.get("p", [])] in ([], ["n0", "n2"])
+
+
+def test_an_active_project_with_descendants_is_not_left_among_the_predictions(
+        tcw, tmp_path):
+    """Criterion 5, widened (Design 2): planning p, which has a child and a
+    grandchild, must not leave p in the predictions; finding the projects
+    below it used to convert it again and keep the result."""
+    base = build(tcw, tmp_path, "seed-293")
+    _, family = _plan_links_of(base / "ws")
+    assert "p" not in family.predicted
+
+
+def test_a_related_parents_reorder_that_changes_nothing_below_is_still_predicted(
+        tcw, tmp_path):
+    """With p as g's only parent, p's reorder keeps g's load order, so it is
+    still predicted (TCW-165 criterion 4)."""
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=False)
+    _, family = _plan_links_of(g)
+    assert [l.id for l in family.predicted["p"]] == ["n2", "n0"]
+    assert "g" not in family.predicted
+
+
+def test_the_reorder_loop_stops_at_its_limit(tcw, tmp_path, monkeypatch):
+    """A re-check that never settles stops the run after one round more
+    than the related 3.x projects (here p alone), rather than looping."""
+    from tcw.migrate import config
+    p, g = _reorder_family_with(tcw, tmp_path, g_upstream=True)
+    calls = []
+
+    def never_settles(self, active_links):
+        calls.append(1)
+        return {"p"}
+
+    monkeypatch.setattr(config._Converter, "recheck", never_settles, raising=False)
+    with pytest.raises(RuntimeError, match="did not settle after 2 rounds"):
+        _plan_links_of(g)
+    assert len(calls) == 2
+
+
+# ── TCW-165 revision 3: the families the reviews found ──────────────────────
+#
+# Each family is the text of its files, copied from the item folder's
+# `resources/spec-revision-3/fixtures.json` (the suite does not read the item
+# folder): the folders that are git repositories, the far projects migrated
+# before the run, in order, and each run (the project migrated first, the rest
+# of the family in the order migrated, parents first, and where `tcw validate`
+# is run).
+
+FAMILIES: dict[str, dict] = {
+    "seed-86": {
+        "repos": ["far/n0", "far/n1", "far/n2", "far/n3", "far/n4", "ws"],
+        "premigrate": ["far/n1", "far/n0"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n"
+                "    n3: ../far/n3\n    n0: ../far/n0\n    n4: ../far/n4\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n4: ../n4\n    n2: ../n2\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+            "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n    n4: ../n4\n",
+            "far/n3": "id: n3\nprojects:\n  upstream:\n    n4: ../n4\n",
+            "far/n4": "id: n4\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n  parent:\n"
+                "    p: ..\n  children:\n    gc: gc\n"),
+            "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n",
+            "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+        },
+        "runs": [
+            ("ws/c0/gc",
+             ["far/n4", "far/n3", "far/n2", "ws", "ws/c0", "ws/c1"],
+             "ws/c0/gc"),
+        ],
+    },
+    "seed-150": {
+        "repos": ["far/n0", "far/n1", "far/n2", "ws"],
+        "premigrate": ["far/n1"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n"
+                "    n0: ../far/n0\n    n2: ../far/n2\n    n1: ../far/n1\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n",
+            "far/n1": "id: n1\n",
+            "far/n2": "id: n2\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n2: ../../far/n2\n  children:\n    gc: gc\n"),
+            "ws/c1": (
+                "id: c1\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n2: ../../far/n2\n"),
+            "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+        },
+        "runs": [
+            ("ws/c0/gc", ["far/n2", "far/n0", "ws", "ws/c0", "ws/c1"], "ws/c0/gc"),
+        ],
+    },
+    "seed-175": {
+        "repos": ["far/n0", "far/n1", "far/n2", "far/n3", "ws"],
+        "premigrate": ["far/n3", "far/n1"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n"
+                "    n1: ../far/n1\n    n2: ../far/n2\n    n0: ../far/n0\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n3: ../n3\n    n2: ../n2\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+            "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n",
+            "far/n3": "id: n3\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n  parent:\n"
+                "    p: ..\n  children:\n    gc: gc\n"),
+            "ws/c1": (
+                "id: c1\nprojects:\n  upstream:\n    n2: ../../far/n2\n  parent:\n"
+                "    p: ..\n"),
+            "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+        },
+        "runs": [
+            ("ws/c0/gc", ["far/n2", "far/n0", "ws", "ws/c0", "ws/c1"], "ws/c0/gc"),
+        ],
+    },
+    "seed-292": {
+        "repos": ["far/n0", "far/n1", "far/n2", "far/n3", "ws"],
+        "premigrate": ["far/n2"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n"
+                "    n1: ../far/n1\n    n2: ../far/n2\n    n3: ../far/n3\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n3: ../n3\n    n1: ../n1\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+            "far/n2": "id: n2\n",
+            "far/n3": "id: n3\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  upstream:\n    n3: ../../far/n3\n  parent:\n"
+                "    p: ..\n  children:\n    gc: gc\n"),
+            "ws/c1": (
+                "id: c1\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n1: ../../far/n1\n"),
+            "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+        },
+        "runs": [
+            ("ws/c0/gc",
+             ["far/n3", "far/n1", "far/n0", "ws", "ws/c0", "ws/c1"],
+             "ws/c0/gc"),
+        ],
+    },
+    "seed-356": {
+        "repos": ["far/n0", "far/n1", "far/n2", "ws"],
+        "premigrate": [],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n"
+                "    n0: ../far/n0\n    n1: ../far/n1\n    n2: ../far/n2\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+            "far/n1": "id: n1\n",
+            "far/n2": "id: n2\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n2: ../../far/n2\n    n0: ../../far/n0\n  children:\n    gc: gc\n"),
+            "ws/c1": (
+                "id: c1\nprojects:\n  upstream:\n    n1: ../../far/n1\n"
+                "    n2: ../../far/n2\n  parent:\n    p: ..\n"),
+            "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+        },
+        "runs": [
+            ("ws/c0/gc",
+             ["far/n2", "far/n1", "far/n0", "ws", "ws/c0", "ws/c1"],
+             "ws/c0/gc"),
+        ],
+    },
+    "seed-293": {
+        "repos": ["far/n0", "far/n1", "far/n2", "far/n3", "ws"],
+        "premigrate": [],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n  upstream:\n"
+                "    n3: ../far/n3\n    n1: ../far/n1\n    n0: ../far/n0\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n    n3: ../n3\n",
+            "far/n2": "id: n2\n",
+            "far/n3": "id: n3\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n2: ../../far/n2\n    n3: ../../far/n3\n  children:\n    gc: gc\n"),
+            "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+        },
+        "runs": [
+            ("ws", ["far/n3", "far/n2", "far/n1", "far/n0", "ws/c0", "ws/c0/gc"], "ws"),
+        ],
+    },
+    "seed-135": {
+        "repos": ["far/n0", "far/n1", "far/n2", "far/n3", "far/n4", "ws"],
+        "premigrate": ["far/n3"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n"
+                "    n4: ../far/n4\n    n2: ../far/n2\n    n1: ../far/n1\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n2: ../n2\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n    n3: ../n3\n",
+            "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n    n4: ../n4\n",
+            "far/n3": "id: n3\nprojects:\n  upstream:\n    n4: ../n4\n",
+            "far/n4": "id: n4\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n  parent:\n"
+                "    p: ..\n  children:\n    gc: gc\n"),
+            "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n",
+            "ws/c0/gc": (
+                "id: gc\nprojects:\n  upstream:\n    n0: ../../../far/n0\n"
+                "    n4: ../../../far/n4\n  parent:\n    c0: ..\n"),
+        },
+        "runs": [
+            ("ws/c0",
+             ["far/n4", "far/n2", "far/n1", "far/n0", "ws", "ws/c1", "ws/c0/gc"],
+             "ws/c0"),
+            ("ws/c1",
+             ["far/n4", "far/n2", "far/n1", "far/n0", "ws", "ws/c0", "ws/c0/gc"],
+             "ws/c1"),
+        ],
+    },
+    "uc4-other-repo": {
+        "repos": ["far/n0", "far/n1", "far/n2", "ws", "other/a"],
+        "premigrate": ["far/n2", "far/n1", "far/n0"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n"
+                "    n0: ../far/n0\n    n2: ../far/n2\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+            "far/n1": "id: n1\n",
+            "far/n2": "id: n2\n",
+            "other/a": (
+                "id: a\nprojects:\n  upstream:\n    p: ../../ws\n    n1: ../../far/n1\n"
+                "    n0: ../../far/n0\n    n2: ../../far/n2\n"),
+            "ws/g": (
+                "id: g\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n2: ../../far/n2\n"),
+        },
+        "runs": [
+            ("other/a", ["ws", "ws/g"], "other/a"),
+        ],
+    },
+    "shared-below": {
+        "repos": ["far/n0", "far/n1", "far/n2", "ws", "other/a"],
+        "premigrate": ["far/n2", "far/n1", "far/n0"],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n"
+                "    n0: ../far/n0\n    n2: ../far/n2\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+            "far/n1": "id: n1\n",
+            "far/n2": "id: n2\n",
+            "other/a": (
+                "id: a\nprojects:\n  parent:\n    g: ../../ws/g\n  upstream:\n"
+                "    n2: ../../far/n2\n"),
+            "ws/g": "id: g\nprojects:\n  parent:\n    p: ..\n",
+        },
+        "runs": [
+            ("other/a", ["ws", "ws/g"], "other/a"),
+        ],
+    },
+    "seed-s4-343": {
+        "repos": ["far/n0", "far/n1", "far/n2", "far/n3", "ws"],
+        "premigrate": [],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n  upstream:\n"
+                "    n1: ../far/n1\n    n3: ../far/n3\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n3: ../n3\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n    n3: ../n3\n",
+            "far/n2": "id: n2\n",
+            "far/n3": "id: n3\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n"
+                "    n1: ../../far/n1\n  parent:\n    p: ..\n  children:\n    gc: gc\n"),
+            "ws/c0/gc": (
+                "id: gc\nprojects:\n  upstream:\n    n2: ../../../far/n2\n  parent:\n"
+                "    c0: ..\n"),
+        },
+        "runs": [
+            ("ws/c0", ["far/n3", "far/n2", "far/n1", "far/n0", "ws", "ws/c0/gc"], "ws/c0"),
+        ],
+    },
+    "seed-s4-412": {
+        "repos": ["far/n0", "far/n1", "far/n2", "ws"],
+        "premigrate": [],
+        "files": {
+            "ws": (
+                "id: p\nprojects:\n  children:\n    c0: c0\n  upstream:\n"
+                "    n0: ../far/n0\n    n2: ../far/n2\n"),
+            "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+            "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+            "far/n2": "id: n2\n",
+            "ws/c0": (
+                "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n"
+                "    n0: ../../far/n0\n    n2: ../../far/n2\n"),
+        },
+        "runs": [
+            ("ws/c0", ["far/n2", "far/n1", "far/n0", "ws"], "ws/c0"),
+        ],
+    },
+}
+
+
+_ORDER = re.compile(r"load order: .*?using depth-first order ([^;\n]+)")
+
+
+def build(tcw, base: Path, name: str) -> Path:
+    """`FAMILIES[name]` under `base`: every file written, each folder of
+    `repos` made a git repository, and each of `premigrate` migrated."""
+    entry = FAMILIES[name]
+    for folder, text in entry["files"].items():
+        project(base / folder, text)
+    for folder in entry["repos"]:
+        make(base / folder, {}, git=True)
+    for folder in entry["premigrate"]:
+        migrate(tcw, base / folder)
+    return base
+
+
+def _agrees(tcw, base: Path, first: str, rest: list[str], validate: str):
+    """The order `first`'s migration names in its D8 load-order line, and
+    the order `tcw validate` in `validate` names once each of `rest` is
+    migrated too, in order (each None when there is none)."""
+    done = migrate(tcw, base / first)
+    d8 = [l for l in done.err.splitlines() if l.startswith("  D8 ") and "load order" in l]
+    said = _ORDER.search(d8[0]).group(1).strip() if d8 else None
+    for folder in rest:
+        migrate(tcw, base / folder)
+    checked = tcw(["validate"], base / validate)
+    found = _ORDER.search(checked.out + checked.err)
+    return said, (found.group(1).strip() if found else None)
+
+
+@pytest.mark.parametrize("name", ["seed-86", "seed-150", "seed-175", "seed-292", "seed-356"])
+def test_a_project_between_is_predicted_as_the_parents_own_run_would(tcw, tmp_path, name):
+    """Cause A (criterion 8): run in ws/c0/gc, whose way to p passes through
+    c0. p's own later run predicts c0 from c0's own file, with p's list as
+    converted, so the check must too, not keep c0 as it was converted while
+    p's reorder was in force."""
+    [(first, rest, validate)] = FAMILIES[name]["runs"]
+    said, found = _agrees(tcw, build(tcw, tmp_path, name), first, rest, validate)
+    assert said == found
+
+
+@pytest.mark.parametrize("run", [("seed-293", 0), ("seed-135", 0), ("seed-135", 1)],
+                         ids=["seed-293-ws", "seed-135-c0", "seed-135-c1"])
+def test_a_far_project_is_checked_only_against_what_its_own_run_finds(tcw, tmp_path, run):
+    """Cause B (criterion 9): n0's own run never reads p or its children
+    (its walk does not go on across an upstream entry), so it reorders
+    whatever their load order; the check asks only about what it reads."""
+    name, index = run
+    first, rest, validate = FAMILIES[name]["runs"][index]
+    base = build(tcw, tmp_path, name)
+    if name == "seed-293":
+        _, family = _plan_links_of(base / first)
+        assert [l.id for l in family.predicted["n0"]] == ["n2", "n1"]
+    said, found = _agrees(tcw, base, first, rest, validate)
+    assert said == found
+
+
+def test_a_project_only_the_parents_own_walk_finds_is_checked(tcw, tmp_path):
+    """Cause C (criterion 12): a, in its own repository, names p only as an
+    upstream, so a's walk never places g; p's own run does, and withholds
+    its reorder because of g. a's D8 must name the order that gives."""
+    [(first, rest, validate)] = FAMILIES["uc4-other-repo"]["runs"]
+    said, found = _agrees(tcw, build(tcw, tmp_path, "uc4-other-repo"), first, rest, validate)
+    assert said == found == "n1, n2, n0, p, a"
+
+
+def test_two_walks_that_share_a_project_below_check_only_the_parents_own(tcw, tmp_path):
+    """Criterion 13: p's reorder keeps g's load order and changes a's, but
+    p's own run never reads a (no entry of p's family names it), so it
+    reorders, and a's D8 must say so."""
+    [(first, rest, validate)] = FAMILIES["shared-below"]["runs"]
+    base = build(tcw, tmp_path, "shared-below")
+    _, family = _plan_links_of(base / first)
+    assert [l.id for l in family.predicted["p"]] == ["n2", "n0"]
+    said, found = _agrees(tcw, base, first, rest, validate)
+    assert said == found == "n2, n1, n0, p, g, a"
+
+
+def test_a_reorder_made_only_in_a_trial_is_not_checked(tcw, tmp_path, monkeypatch):
+    """Criterion 14 (Design 3.5): planning ws/c0 records a reorder of p
+    inside a trial conversion that the round's own prediction of p does not
+    hold; it is forgotten with the trial, so the one re-check withdraws
+    nothing and the run settles in one round."""
+    from tcw.migrate import config
+    [(first, rest, validate)] = FAMILIES["seed-s4-343"]["runs"]
+    base = build(tcw, tmp_path, "seed-s4-343")
+    returned = []
+    recheck = config._Converter.recheck
+
+    def recorded(self, active_links):
+        failed = recheck(self, active_links)
+        returned.append(failed)
+        return failed
+
+    monkeypatch.setattr(config._Converter, "recheck", recorded)
+    _plan_links_of(base / first)
+    assert returned == [set()]
+    monkeypatch.undo()
+    said, found = _agrees(tcw, base, first, rest, validate)
+    assert said == found
+
+
+def test_a_parent_is_read_as_its_own_run_writes_it(tcw, tmp_path):
+    """Cause D (criterion 15): n0's own run places n1 below n2 and writes
+    n2, n1; p's run, made after it, reads n0 as written, and with that its
+    reorder changes nothing below, so it reorders. c0's D8 must say so,
+    though c0's own walk cannot place n1 to predict n0 that way."""
+    [(first, rest, validate)] = FAMILIES["seed-s4-412"]["runs"]
+    said, found = _agrees(tcw, build(tcw, tmp_path, "seed-s4-412"), first, rest, validate)
+    assert said == found == "n2, n1, n0, p, c0"
 
 
 def _random_family(rng):

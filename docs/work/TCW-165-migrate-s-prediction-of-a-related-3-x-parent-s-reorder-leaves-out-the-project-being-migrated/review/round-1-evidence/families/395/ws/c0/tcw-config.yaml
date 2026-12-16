@@ -1,0 +1,6 @@
+id: c0
+projects:
+  parent:
+    p: ..
+  upstream:
+    n2: ../../far/n2

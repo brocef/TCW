@@ -1,0 +1,5 @@
+id: n0
+projects:
+  upstream:
+    n3: ../n3
+    n2: ../n2

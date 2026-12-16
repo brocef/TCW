@@ -1,0 +1,647 @@
+== all-old
+all-old agree 2421 of 2522
+  MISMATCH (3, 'c0') migrate: None | validate: n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (24, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (31, 'c0') migrate: None | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (56, 'c0') migrate: None | validate: n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 0
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (57, 'gc') migrate: n4, n2, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (60, 'gc') migrate: n1, n2, p, n0, c0, gc | validate: n2, n1, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (62, 'gc') migrate: n2, n0, p, n1, c0, gc | validate: n0, n2, p, n1, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (71, 'gc') migrate: n2, n1, p, n0, c0, gc | validate: n1, n2, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (72, 'gc') migrate: n3, n1, n2, n0, p, c0, gc | validate: n3, n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (86, 'c0') migrate: None | validate: n4, n3, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (87, 'gc') migrate: n2, n1, n0, p, c0, gc | validate: n0, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (88, 'c1') migrate: None | validate: n3, n4, n2, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (90, 'c0') migrate: None | validate: n2, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (91, 'gc') migrate: None | validate: n2, n3, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (123, 'gc') migrate: n3, n1, p, n2, c0, gc | validate: n1, n3, p, n2, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (124, 'gc') migrate: None | validate: n1, n2, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (125, 'gc') migrate: n1, n2, p, c0, gc | validate: n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 0
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (142, 'gc') migrate: n2, n0, p, n1, c0, gc | validate: n0, n2, p, n1, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (147, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (148, 'gc') migrate: n3, n2, n0, n1, p, c0, gc | validate: n3, n0, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (150, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (150, 'c1') migrate: None | validate: n2, n1, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (153, 'gc') migrate: None | validate: n1, n2, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (154, 'gc') migrate: n3, n0, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (161, 'gc') migrate: n1, n4, n2, p, n3, c0, gc | validate: n4, n2, n1, p, n3, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (162, 'gc') migrate: n3, n0, n2, n1, p, c0, gc | validate: n3, n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (163, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (175, 'c0') migrate: None | validate: n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'gc') migrate: None | validate: n4, n3, n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (184, 'c0') migrate: None | validate: n4, n0, n3, p, n2, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (191, 'gc') migrate: n2, n0, n3, n1, p, c0, gc | validate: n3, n1, n2, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (192, 'gc') migrate: n4, n2, n3, n0, n1, p, c0, gc | validate: n3, n4, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (194, 'gc') migrate: n1, n2, n0, p, n3, c0, gc | validate: n2, n1, n0, p, n3, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (197, 'gc') migrate: n2, n1, p, n0, c0, gc | validate: n1, n2, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (200, 'gc') migrate: n3, n2, n1, p, c0, gc | validate: n2, n3, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (207, 'gc') migrate: n4, n1, n0, p, c0, gc | validate: n1, n4, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (208, 'gc') migrate: None | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (218, 'gc') migrate: n4, n3, n0, n2, n1, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (224, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (237, 'c1') migrate: None | validate: n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (243, 'gc') migrate: n3, n4, n1, p, c0, n0, gc | validate: n4, n3, n1, p, c0, n0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (255, 'c0') migrate: None | validate: n1, n0, n3, n2, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (271, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n2, n3, n1, p, n0, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (273, 'gc') migrate: n2, n1, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (280, 'gc') migrate: None | validate: n4, n3, n0, n2, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (281, 'gc') migrate: n0, n2, n1, p, c0, gc | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (282, 'gc') migrate: n0, n2, n1, p, c0, gc | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (285, 'gc') migrate: n3, n2, n1, p, n0, c0, gc | validate: n2, n3, n1, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (292, 'c0') migrate: None | validate: n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (309, 'gc') migrate: None | validate: n2, n3, n1, p, c0, n0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (323, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (331, 'gc') migrate: None | validate: n3, n1, n4, n2, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (332, 'gc') migrate: None | validate: n2, n1, p, c0, n0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 0
+  MISMATCH (343, 'gc') migrate: None | validate: n3, n2, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (350, 'gc') migrate: n1, n3, n0, n2, p, c0, gc | validate: n1, n2, n3, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (355, 'gc') migrate: None | validate: n2, n0, n4, n3, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (356, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (358, 'gc') migrate: None | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (359, 'gc') migrate: None | validate: n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (362, 'c0') migrate: n2, n1, n0, p, c0 | validate: n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (368, 'gc') migrate: None | validate: n0, n1, n2, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (369, 'c0') migrate: None | validate: n3, n4, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (369, 'c1') migrate: None | validate: n3, n4, n2, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (383, 'c1') migrate: None | validate: n2, n0, n1, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (394, 'c0') migrate: None | validate: n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+== all-cur
+all-cur agree 2473 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (86, 'gc') migrate: n4, n3, n2, n0, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'c0') migrate: n4, n3, n2, n1, p, n0, c0 | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (135, 'c1') migrate: n4, n3, n2, n1, p, c1 | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (150, 'gc') migrate: n1, n0, n2, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (175, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (292, 'gc') migrate: n2, n1, n3, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (293, 'p') migrate: n3, n2, n1, n0, p | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (356, 'gc') migrate: n1, n2, n0, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== all-A
+all-A agree 2478 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'c0') migrate: n4, n3, n2, n1, p, n0, c0 | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (135, 'c1') migrate: n4, n3, n2, n1, p, c1 | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (293, 'p') migrate: n3, n2, n1, n0, p | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== all-ABr
+all-ABr agree 2481 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== all-ABa
+all-ABa agree 2482 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== all-C
+all-C agree 2481 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== all-D
+all-D agree 2481 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== par-old
+par-old agree 2421 of 2522
+  MISMATCH (3, 'c0') migrate: None | validate: n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (24, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (31, 'c0') migrate: None | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (56, 'c0') migrate: None | validate: n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 0
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (57, 'gc') migrate: n4, n2, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (60, 'gc') migrate: n1, n2, p, n0, c0, gc | validate: n2, n1, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (62, 'gc') migrate: n2, n0, p, n1, c0, gc | validate: n0, n2, p, n1, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (71, 'gc') migrate: n2, n1, p, n0, c0, gc | validate: n1, n2, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (72, 'gc') migrate: n3, n1, n2, n0, p, c0, gc | validate: n3, n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (86, 'c0') migrate: None | validate: n4, n3, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (87, 'gc') migrate: n2, n1, n0, p, c0, gc | validate: n0, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (88, 'c1') migrate: None | validate: n3, n4, n2, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (90, 'c0') migrate: None | validate: n2, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (91, 'gc') migrate: None | validate: n2, n3, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (123, 'gc') migrate: n3, n1, p, n2, c0, gc | validate: n1, n3, p, n2, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (124, 'gc') migrate: None | validate: n1, n2, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (125, 'gc') migrate: n1, n2, p, c0, gc | validate: n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 0
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (142, 'gc') migrate: n2, n0, p, n1, c0, gc | validate: n0, n2, p, n1, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (147, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (148, 'gc') migrate: n3, n2, n0, n1, p, c0, gc | validate: n3, n0, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (150, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (150, 'c1') migrate: None | validate: n2, n1, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (153, 'gc') migrate: None | validate: n1, n2, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (154, 'gc') migrate: n3, n0, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (161, 'gc') migrate: n1, n4, n2, p, n3, c0, gc | validate: n4, n2, n1, p, n3, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (162, 'gc') migrate: n3, n0, n2, n1, p, c0, gc | validate: n3, n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (163, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (175, 'c0') migrate: None | validate: n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (179, 'gc') migrate: None | validate: n4, n3, n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (184, 'c0') migrate: None | validate: n4, n0, n3, p, n2, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (191, 'gc') migrate: n2, n0, n3, n1, p, c0, gc | validate: n3, n1, n2, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (192, 'gc') migrate: n4, n2, n3, n0, n1, p, c0, gc | validate: n3, n4, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (194, 'gc') migrate: n1, n2, n0, p, n3, c0, gc | validate: n2, n1, n0, p, n3, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (197, 'gc') migrate: n2, n1, p, n0, c0, gc | validate: n1, n2, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (200, 'gc') migrate: n3, n2, n1, p, c0, gc | validate: n2, n3, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (207, 'gc') migrate: n4, n1, n0, p, c0, gc | validate: n1, n4, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (208, 'gc') migrate: None | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (218, 'gc') migrate: n4, n3, n0, n2, n1, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (224, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (237, 'c1') migrate: None | validate: n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (243, 'gc') migrate: n3, n4, n1, p, c0, n0, gc | validate: n4, n3, n1, p, c0, n0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (255, 'c0') migrate: None | validate: n1, n0, n3, n2, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (271, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n2, n3, n1, p, n0, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (273, 'gc') migrate: n2, n1, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 0
+  MISMATCH (280, 'gc') migrate: None | validate: n4, n3, n0, n2, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (281, 'gc') migrate: n0, n2, n1, p, c0, gc | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (282, 'gc') migrate: n0, n2, n1, p, c0, gc | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (285, 'gc') migrate: n3, n2, n1, p, n0, c0, gc | validate: n2, n3, n1, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (292, 'c0') migrate: None | validate: n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (309, 'gc') migrate: None | validate: n2, n3, n1, p, c0, n0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (323, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (331, 'gc') migrate: None | validate: n3, n1, n4, n2, p, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (332, 'gc') migrate: None | validate: n2, n1, p, c0, n0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 0
+  MISMATCH (343, 'gc') migrate: None | validate: n3, n2, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (350, 'gc') migrate: n1, n3, n0, n2, p, c0, gc | validate: n1, n2, n3, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (355, 'gc') migrate: None | validate: n2, n0, n4, n3, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (356, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (358, 'gc') migrate: None | validate: n2, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (359, 'gc') migrate: None | validate: n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (362, 'c0') migrate: n2, n1, n0, p, c0 | validate: n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (368, 'gc') migrate: None | validate: n0, n1, n2, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (369, 'c0') migrate: None | validate: n3, n4, n2, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (369, 'c1') migrate: None | validate: n3, n4, n2, n0, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 0
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 0
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 0
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (383, 'c1') migrate: None | validate: n2, n0, n1, p, c1 | later failures: 0 code 0 rounds 0
+  MISMATCH (394, 'c0') migrate: None | validate: n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 0
+== par-ABr
+par-ABr agree 2481 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== par-ABa
+par-ABa agree 2482 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== par-C
+par-C agree 2481 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== par-D
+par-D agree 2481 of 2522
+  MISMATCH (10, 'p') migrate: n4, n2, n3, n0, p | validate: n4, n3, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c0') migrate: n4, n2, n3, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (10, 'c1') migrate: n4, n2, n3, n0, p, n1, c1 | validate: n4, n3, n2, n0, p, n1, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'p') migrate: None | validate: n4, n3, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 code 0 rounds 2
+  MISMATCH (57, 'p') migrate: n2, n4, n0, n1, p | validate: n4, n2, n0, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'c0') migrate: n2, n4, n0, n1, p, c0 | validate: n4, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (92, 'c0') migrate: None | validate: n4, n3, n2, n0, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (92, 'gc') migrate: None | validate: n4, n3, n2, n0, n1, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'c0') migrate: None | validate: n2, n3, p, n1, n0, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (115, 'gc') migrate: None | validate: n2, n3, p, n1, n0, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'p') migrate: None | validate: n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (129, 'c1') migrate: None | validate: n4, n3, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (135, 'p') migrate: n4, n3, n2, n1, p | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'c0') migrate: n0, n3, n2, n1, p, n4, c0 | validate: n0, n3, n4, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (179, 'p') migrate: None | validate: n0, n4, n3, n2, n1, p | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c0') migrate: None | validate: n0, n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'c1') migrate: None | validate: n3, n0, n4, n2, n1, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 code 0 rounds 2
+  MISMATCH (215, 'p') migrate: n2, n3, n1, n0, p | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (215, 'c0') migrate: n2, n3, n1, n0, p, c0 | validate: None | later failures: 0 code 0 rounds 1
+  MISMATCH (240, 'c0') migrate: None | validate: n4, n3, n2, n1, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'p') migrate: n1, n2, n0, p | validate: n2, n4, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'c0') migrate: n1, n2, n0, p, n4, n3, c0 | validate: n2, n4, n1, n0, p, n3, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 code 0 rounds 2
+  MISMATCH (288, 'p') migrate: None | validate: n4, n3, n1, n2, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c0') migrate: None | validate: n4, n3, n1, n2, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (288, 'c1') migrate: None | validate: n4, n3, n1, n2, n0, p, c1 | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'p') migrate: None | validate: n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (294, 'c0') migrate: None | validate: n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'p') migrate: None | validate: n4, n3, n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (334, 'c0') migrate: None | validate: n4, n3, n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (335, 'n0') migrate: None | validate: n4, n2, n3, n1, n0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'c0') migrate: n3, n2, n1, n0, p, c0 | validate: n3, n2, n4, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (370, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n4, n1, n0, p, c0, gc | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'p') migrate: None | validate: n2, n1, n0, p | later failures: 0 code 0 rounds 1
+  MISMATCH (375, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 code 0 rounds 1
+  MISMATCH (379, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n3, n4, n2, n1, p, n0, c1 | later failures: 0 code 0 rounds 1
+== s1
+s1 runs 9285 rounds distribution {0: 2602, 1: 6478, 2: 205}
