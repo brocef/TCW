@@ -4442,8 +4442,7 @@ class FsStoreProvisioner(StoreProvisioner):
                 (staging / self.declaration.path) if self.declaration.path else staging)
             staging.rename(checkout)
         except BaseException:
-            with suppress(OSError):
-                _remove_clone(staging)
+            _remove_clone(staging, keep_going=True)
             raise
 
     def _require_declared_checkout(self, checkout: Path) -> None:
@@ -4504,17 +4503,27 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
 
 
-def _remove_clone(path: Path) -> None:
+def _remove_clone(path: Path, *, keep_going: bool = False) -> None:
     """Remove the clone at `path`, as `shutil.rmtree` does. git marks the
     files under `.git/objects` read-only, and on Windows a read-only file
     cannot be removed, so there each one refused is made writable and
-    removed again (TCW-230); elsewhere a read-only file is removed anyway."""
+    removed again (TCW-230); elsewhere a read-only file is removed anyway.
+    With `keep_going`, a cleanup after a failure, what cannot be removed is
+    left and the rest removed, as `rmtree(ignore_errors=True)` does."""
+    if keep_going and sys.platform != "win32":
+        shutil.rmtree(path, ignore_errors=True)
+        return
+
     def again(remove, name, error):
-        if (sys.platform != "win32" or not isinstance(error, PermissionError)
-                or remove not in (os.unlink, os.remove, os.rmdir)):
-            raise error
-        os.chmod(name, stat.S_IWRITE)
-        remove(name)
+        try:
+            if (sys.platform != "win32" or not isinstance(error, PermissionError)
+                    or remove not in (os.unlink, os.remove, os.rmdir)):
+                raise error
+            os.chmod(name, stat.S_IWRITE)
+            remove(name)
+        except OSError:
+            if not keep_going:
+                raise
     if sys.version_info >= (3, 12):
         shutil.rmtree(path, onexc=again)
     else:
@@ -4580,17 +4589,25 @@ def _hold_folder(path: Path) -> int:
         if not length or length >= len(buffer):
             code = ctypes.get_last_error()
             raise OSError(0, ctypes.FormatError(code).strip(), str(path), code)
-        final = buffer.value
-        if final.startswith("\\\\?\\UNC\\"):
-            final = "\\\\" + final[len("\\\\?\\UNC\\"):]
-        elif final.startswith("\\\\?\\"):
-            final = final[len("\\\\?\\"):]
+        final = _plain_path(buffer.value)
         if os.path.normcase(final) != os.path.normcase(os.path.abspath(path)):
             raise OSError(0, f"it leads to {final}", str(path))
     except OSError:
         os.close(fd)
         raise
     return fd
+
+
+def _plain_path(final: str) -> str:
+    """`final`, as `GetFinalPathNameByHandleW` gives it, without the `\\\\?\\`
+    prefix it puts on every path, so that it compares with the path asked
+    for: `\\\\?\\UNC\\server\\share` is `\\\\server\\share`, and `\\\\?\\C:\\x`
+    is `C:\\x` (TCW-230)."""
+    if final.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + final[len("\\\\?\\UNC\\"):]
+    if final.startswith("\\\\?\\"):
+        return final[len("\\\\?\\"):]
+    return final
 
 
 def _mkdir_in(parent: Path, fd: int, name: str) -> None:
