@@ -123,9 +123,17 @@ def prompt_for(case: dict, manifest: dict | None) -> str:
 
 def command(case: dict, arm: str, settings_path: Path,
             manifest: dict | None = None) -> list[str]:
-    """The full invocation for one case in one arm."""
+    """The full invocation for one case in one arm.
+
+    `--setting-sources project,local` leaves out the settings file of the
+    person running the harness. Its allow rules would decide what the agent
+    may run, and Claude Code counts its extra directories and `Edit` allow
+    rules as places the sandbox lets Bash write. The fixture has no settings
+    of its own, so only the `--settings` file shapes the session.
+    """
     argv = ["claude", "-p",
             "--settings", str(settings_path),
+            "--setting-sources", "project,local",
             "--permission-mode", "acceptEdits",
             "--max-turns", str(MAX_TURNS[case["axis"]]),
             "--output-format", "stream-json", "--verbose"]

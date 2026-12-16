@@ -119,6 +119,19 @@ def test_only_the_axis_b_baseline_drops_the_plugin(tmp_path):
     assert flag not in b_without
 
 
+def test_every_command_leaves_out_the_runners_own_settings(cases, tmp_path):
+    """The person running the harness has their own Claude Code settings. Their
+    allow rules decided what an eval agent could run, and their extra
+    directories and `Edit` rules would widen where the sandbox lets it write.
+    Only the fixture's own settings, which it has none of, and the run's
+    `--settings` file load."""
+    for case in cases:
+        for arm in case["arms"]:
+            argv = run_evals.command(case, arm, tmp_path / "s.json")
+            assert argv[argv.index("--setting-sources") + 1] == \
+                "project,local", (case["id"], arm)
+
+
 def test_the_plugin_comes_from_this_checkout_not_the_marketplace_clone(tmp_path):
     """Enabling `tcw@tcw` would load the published clone, a different commit
     with auto-update on. The treatment arm must name this checkout instead, and
