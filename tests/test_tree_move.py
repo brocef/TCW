@@ -387,6 +387,26 @@ def test_ac20_a_folder_whose_name_breaks_the_grammar(tcw, caps):
     assert snapshot(caps) == before
 
 
+def test_a_move_rewrites_an_upper_case_scheme_link_in_lower_case(tcw, tmp_path):
+    """TCW-155 AC 3: a link whose scheme is upper case is rewritten as the
+    lower-case one is, and written back in lower case."""
+    root = project(tmp_path, "demo", work={})
+    obj(root, "capabilities", "cli", name="CLI", Status="Supported")
+    obj(root, "capabilities", "cli/x", name="X", Status="Supported",
+        parent="demo.capabilities/cli")
+    obj(root, "capabilities", "a", name="A", Status="Supported")
+    description = root / "docs/capabilities/a/description.md"
+    description.write_text("See [a](tcw://demo.capabilities/cli/x) and "
+                           "[b](TCW://demo.capabilities/cli/x).\n")
+    result = tcw(["capabilities", "rename", "cli/x", "y"], root)
+    assert result.code == 0, result.err
+    assert description.read_text() == (
+        "See [a](tcw://demo.capabilities/cli/y) and "
+        "[b](tcw://demo.capabilities/cli/y).\n")
+    assert "not rewritten" not in result.out + result.err
+    assert tcw(["validate"], root).code == 0
+
+
 # -- AC 21 ---------------------------------------------------------------------------
 
 
