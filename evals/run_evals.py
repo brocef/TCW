@@ -29,6 +29,20 @@ replaces something the plan's first draft had wrong:
   The runner puts this interpreter's own folder first on the agent's PATH and
   records where the `tcw` found there imports from.
 
+One more was settled by reading Claude Code's settings and an A8 stream
+(TCW-223); the probe that confirms it is in that item's plan:
+
+* **Bash runs in Claude Code's sandbox, and the runner's own settings stay
+  out.** A headless session cannot ask for approval, so without the sandbox
+  every command not already allowed is refused, `python3` included, and an
+  implement case can never run a test. No allow rule is added instead: any
+  rule that lets the agent run its tests also lets it act outside the
+  fixture. The settings of the person running the harness are not loaded,
+  because their allow rules decided what an agent could run and their extra
+  directories would widen where the sandbox lets it write. The isolation
+  check reads from the `init` event that the sandbox was on and that no
+  directory was added.
+
 Results land in a run directory outside the repository. Measurements are
 disposable; the instrument is not.
 """
@@ -82,6 +96,27 @@ def isolation_map() -> dict[str, bool]:
     return {key: False for key in sorted(keys)}
 
 
+# Bash runs in Claude Code's sandbox, which lets it write only inside the
+# fixture (and the sandbox's own temporary folder) and reach no network host.
+# Inside it, Bash needs no approval, so an agent can run the fixture's tests in
+# a session nobody can answer prompts in. No allow rule is added instead: a
+# rule such as `Bash(python3 *)` matches the start of a command, so it also
+# allows `python3 -c "<anything>"`, anywhere. A command may not retry outside
+# the sandbox, and a session whose sandbox cannot start refuses to start
+# rather than running unconfined.
+SANDBOX = {
+    "enabled": True,
+    "autoAllowBashIfSandboxed": True,
+    "allowUnsandboxedCommands": False,
+    "failIfUnavailable": True,
+}
+
+
+def run_settings() -> dict:
+    """The settings file each run passes with `--settings`."""
+    return {"enabledPlugins": isolation_map(), "sandbox": dict(SANDBOX)}
+
+
 def prompt_for(case: dict, manifest: dict | None) -> str:
     """The case's prompt with `{item}` resolved to a real slug.
 
@@ -102,9 +137,17 @@ def prompt_for(case: dict, manifest: dict | None) -> str:
 
 def command(case: dict, arm: str, settings_path: Path,
             manifest: dict | None = None) -> list[str]:
-    """The full invocation for one case in one arm."""
+    """The full invocation for one case in one arm.
+
+    `--setting-sources project,local` leaves out the settings file of the
+    person running the harness. Its allow rules would decide what the agent
+    may run, and Claude Code counts its extra directories and `Edit` allow
+    rules as places the sandbox lets Bash write. The fixture has no settings
+    of its own, so only the `--settings` file shapes the session.
+    """
     argv = ["claude", "-p",
             "--settings", str(settings_path),
+            "--setting-sources", "project,local",
             "--permission-mode", "acceptEdits",
             "--max-turns", str(MAX_TURNS[case["axis"]]),
             "--output-format", "stream-json", "--verbose"]
@@ -207,6 +250,20 @@ def check_isolation(case: dict, arm: str, init: dict,
     elif plugins:
         problems.append(f"the baseline arm loaded plugins: "
                         f"{[p.get('name') for p in plugins]}")
+
+    # Every arm runs Bash in the sandbox, confined to the fixture. Read from
+    # what the session reported, not from the settings file the harness
+    # wrote: a renamed key or a dropped `--settings` file would otherwise
+    # leave Bash unconfined, or refused, with nothing saying so.
+    if init.get("sandbox_enabled") is not True:
+        problems.append(
+            f"the sandbox was off (sandbox_enabled: "
+            f"{init.get('sandbox_enabled', 'not reported')}), so Bash was "
+            f"not confined to the fixture")
+    extra = init.get("additional_directories") or []
+    if extra:
+        problems.append(
+            f"directories outside the fixture were granted: {extra}")
     return problems
 
 
@@ -217,7 +274,7 @@ def run_one(case: dict, arm: str, out: Path) -> dict:
     manifest = seed(fixture, variant_for(case, arm))
 
     settings_path = out / "settings.json"
-    settings_path.write_text(json.dumps({"enabledPlugins": isolation_map()}))
+    settings_path.write_text(json.dumps(run_settings()))
 
     argv = command(case, arm, settings_path, manifest)
     transcript = out / "transcript.jsonl"
@@ -347,6 +404,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"isolation map: {len(isolation_map())} plugin keys, all false")
         for key in isolation_map():
             print(f"  {key}: false")
+        print("sandbox: " + " ".join(f"{key}={str(value).lower()}"
+                                     for key, value in SANDBOX.items())
+              + "; no allow rules; your own Claude Code settings are not "
+                "loaded")
         found = spawned_tcw(agent_env(), REPO.parent)
         print(f"agent's tcw: {found['path']}, imports from "
               f"{found['imports_from']}"

@@ -119,6 +119,19 @@ def test_only_the_axis_b_baseline_drops_the_plugin(tmp_path):
     assert flag not in b_without
 
 
+def test_every_command_leaves_out_the_runners_own_settings(cases, tmp_path):
+    """The person running the harness has their own Claude Code settings. Their
+    allow rules decided what an eval agent could run, and their extra
+    directories and `Edit` rules would widen where the sandbox lets it write.
+    Only the fixture's own settings, which it has none of, and the run's
+    `--settings` file load."""
+    for case in cases:
+        for arm in case["arms"]:
+            argv = run_evals.command(case, arm, tmp_path / "s.json")
+            assert argv[argv.index("--setting-sources") + 1] == \
+                "project,local", (case["id"], arm)
+
+
 def test_the_plugin_comes_from_this_checkout_not_the_marketplace_clone(tmp_path):
     """Enabling `tcw@tcw` would load the published clone, a different commit
     with auto-update on. The treatment arm must name this checkout instead, and
@@ -128,6 +141,21 @@ def test_the_plugin_comes_from_this_checkout_not_the_marketplace_clone(tmp_path)
     assert argv[argv.index("--plugin-dir") + 1] == str(run_evals.REPO)
     assert "tcw@tcw" not in [a for a in argv]
     assert run_evals.isolation_map().get("tcw@tcw") is False
+
+
+def test_the_run_settings_turn_the_sandbox_on_and_allow_nothing_by_rule():
+    """Bash runs in Claude Code's sandbox, auto-allowed because it is confined
+    there, and no allow rule is added: every rule that would let the agent
+    run its tests (`Bash(python3 *)` and narrower) also lets it act outside
+    the fixture. Compared whole, so a `permissions` key or a loosened sandbox
+    key fails it."""
+    assert run_evals.run_settings() == {
+        "enabledPlugins": run_evals.isolation_map(),
+        "sandbox": {"enabled": True,
+                    "autoAllowBashIfSandboxed": True,
+                    "allowUnsandboxedCommands": False,
+                    "failIfUnavailable": True},
+    }
 
 
 def test_the_isolation_map_unions_every_settings_file(tmp_path, monkeypatch):
@@ -185,7 +213,10 @@ def test_an_unresolved_placeholder_never_reaches_a_real_invocation(cases):
 # --- isolation, read from the init event ----------------------------------
 
 def _init(paths):
-    return {"plugins": [{"path": p, "name": "tcw"} for p in paths]}
+    """An `init` event from a session that ran Bash in the sandbox and was
+    given no directories beyond the fixture, holding the plugins at `paths`."""
+    return {"plugins": [{"path": p, "name": "tcw"} for p in paths],
+            "sandbox_enabled": True, "additional_directories": []}
 
 
 def test_a_clean_treatment_arm_reports_no_problems():
@@ -218,7 +249,7 @@ def test_a_baseline_arm_holding_any_plugin_is_reported():
 
 def test_a_baseline_arm_with_no_plugins_is_clean():
     assert run_evals.check_isolation({"axis": "B"}, "no-skill",
-                                     {"plugins": []}) == []
+                                     {**_init([]), "plugins": []}) == []
 
 
 def _builtin(name):
@@ -228,26 +259,77 @@ def _builtin(name):
 
 
 def test_claude_code_s_own_plugins_are_not_a_leaked_plugin():
-    init = {"plugins": [{"path": str(run_evals.REPO), "name": "tcw"},
+    init = {**_init([]),
+            "plugins": [{"path": str(run_evals.REPO), "name": "tcw"},
                         _builtin("cc-plugin-telemetry"),
                         _builtin("cc-plugin-verbs")]}
     assert run_evals.check_isolation({"axis": "A"}, "customized", init) == []
     assert run_evals.check_isolation({"axis": "B"}, "no-skill",
-                                     {"plugins": init["plugins"][1:]}) == []
+                                     {**init, "plugins": init["plugins"][1:]}
+                                     ) == []
 
 
 def test_a_foreign_plugin_beside_the_builtin_ones_is_still_reported():
-    init = {"plugins": [{"path": str(run_evals.REPO), "name": "tcw"},
+    init = {**_init([]),
+            "plugins": [{"path": str(run_evals.REPO), "name": "tcw"},
                         _builtin("cc-plugin-telemetry"),
                         {"path": "/somewhere/else", "name": "other"}]}
     problems = run_evals.check_isolation({"axis": "A"}, "customized", init)
     assert problems and "/somewhere/else" in problems[0]
     problems = run_evals.check_isolation(
         {"axis": "B"}, "no-skill",
-        {"plugins": [_builtin("cc-plugin-verbs"),
+        {**_init([]),
+         "plugins": [_builtin("cc-plugin-verbs"),
                      {"path": "/somewhere/else", "name": "other"}]})
     assert problems and "other" in problems[0]
     assert "cc-plugin-verbs" not in problems[0]
+
+
+# The plugins each arm should hold, so a sandbox problem is the only one.
+CLEAN_ARMS = [({"axis": "A"}, "customized", [str(run_evals.REPO)]),
+              ({"axis": "A"}, "control", [str(run_evals.REPO)]),
+              ({"axis": "B"}, "with-skill", [str(run_evals.REPO)]),
+              ({"axis": "B"}, "no-skill", [])]
+
+
+def _assert_sandbox_problem(problems):
+    """One problem, and it says the sandbox was off."""
+    assert len(problems) == 1, problems
+    assert "sandbox" in problems[0] and "off" in problems[0], problems
+
+
+@pytest.mark.parametrize("case, arm, plugins", CLEAN_ARMS)
+@pytest.mark.parametrize("seen", [False, None, "absent"])
+def test_a_session_without_the_sandbox_is_an_isolation_problem(
+        case, arm, plugins, seen):
+    """Without the sandbox, Bash would need approval nobody can give, or, if
+    something else allowed it, would run unconfined. Read from the `init`
+    event, never trusted from the settings file the harness wrote. Absent
+    is a problem too: nothing showed the sandbox was on."""
+    init = _init(plugins)
+    if seen == "absent":
+        del init["sandbox_enabled"]
+    else:
+        init["sandbox_enabled"] = seen
+    assert run_evals.check_isolation(case, arm, _init(plugins)) == []
+    _assert_sandbox_problem(run_evals.check_isolation(case, arm, init))
+
+
+@pytest.mark.parametrize("case, arm, plugins", CLEAN_ARMS)
+def test_extra_directories_are_an_isolation_problem(case, arm, plugins):
+    """A directory granted beyond the fixture is a place the sandbox lets Bash
+    write, and the file tools reach, outside it."""
+    init = {**_init(plugins), "additional_directories": ["/tmp", "/private/tmp"]}
+    problems = run_evals.check_isolation(case, arm, init)
+    assert len(problems) == 1, problems
+    assert "/tmp" in problems[0] and "/private/tmp" in problems[0], problems
+
+
+def test_no_extra_directories_reported_absent_is_clean():
+    """The harness grants none, and a missing field shows none were added."""
+    init = _init([str(run_evals.REPO)])
+    del init["additional_directories"]
+    assert run_evals.check_isolation({"axis": "A"}, "customized", init) == []
 
 
 # --- the agent's `tcw` ----------------------------------------------------
@@ -394,6 +476,24 @@ def test_the_axis_a_dry_run_lists_both_qa_cases(tmp_path, capsys):
         assert f"stage: {stage}" in out, stage
 
 
+def test_the_dry_run_shows_the_sandbox_and_the_setting_sources(tmp_path, capsys):
+    """A reader of the dry run sees what the agent will be allowed, before
+    paying for it."""
+    code = run_evals.main(["--axis", "a", "--dry-run",
+                           "--out", str(tmp_path / "runs")])
+    out, _ = capsys.readouterr()
+    assert code == 0
+    sandbox = [line for line in out.splitlines() if line.startswith("sandbox:")]
+    assert len(sandbox) == 1, out
+    for key, value in run_evals.SANDBOX.items():
+        assert f"{key}={str(value).lower()}" in sandbox[0], sandbox[0]
+    commands = [line for line in out.splitlines()
+                if line.strip().startswith("command:")]
+    assert commands
+    for line in commands:
+        assert "--setting-sources project,local" in line, line
+
+
 # --- what one run records -------------------------------------------------
 
 def test_a_run_records_what_grading_reads_and_hides_personal_config(
@@ -440,3 +540,5 @@ def test_a_run_records_what_grading_reads_and_hides_personal_config(
         str(Path(sys.executable).parent)
     assert timing["tcw"] == traced
     assert any("not this checkout" in p for p in timing["isolation_problems"])
+    assert json.loads((tmp_path / "run/settings.json").read_text()) == \
+        run_evals.run_settings()
