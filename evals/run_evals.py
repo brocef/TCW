@@ -236,6 +236,20 @@ def check_isolation(case: dict, arm: str, init: dict,
     elif plugins:
         problems.append(f"the baseline arm loaded plugins: "
                         f"{[p.get('name') for p in plugins]}")
+
+    # Every arm runs Bash in the sandbox, confined to the fixture. Read from
+    # what the session reported, not from the settings file the harness
+    # wrote: a renamed key or a dropped `--settings` file would otherwise
+    # leave Bash unconfined, or refused, with nothing saying so.
+    if init.get("sandbox_enabled") is not True:
+        problems.append(
+            f"the sandbox was off (sandbox_enabled: "
+            f"{init.get('sandbox_enabled', 'not reported')}), so Bash was "
+            f"not confined to the fixture")
+    extra = init.get("additional_directories") or []
+    if extra:
+        problems.append(
+            f"directories outside the fixture were granted: {extra}")
     return problems
 
 
