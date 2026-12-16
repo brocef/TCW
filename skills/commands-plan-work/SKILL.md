@@ -24,8 +24,9 @@ spec and plan that the project has enabled:
 
 1. Read the newest handoff for the stage, as the `work` skill's "Finding your
    place" says.
-2. Run `tcw work stage prompt <stage> <slug>` and follow it. Request asks the
-   user; spec and plan write their documents and post what the prompt names.
+2. Load the stage with the `stage-prompt` skill, or without it as the `work`
+   skill's "Stages" says, and follow it. Request asks the user; spec and plan write their documents and post what
+   the prompt names.
 3. When the stage's output is written and the stage is not plan, run
    `tcw work advance <slug>`. On a refusal, read what it says, fix what it
    names, and run it again; never `--force` past a gate here. When plan is

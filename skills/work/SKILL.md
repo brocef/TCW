@@ -36,8 +36,12 @@ is written with the `capabilities-create` or `taxonomy-create` skill.
 
 An item is at exactly one stage. Each stage's instructions come from
 **`tcw work stage prompt <stage> <slug>`**: TCW's own text for that stage,
-composed with this project's, and the same under every harness. Read it before
-working a stage, and follow it; this skill does not repeat it.
+composed with this project's, and the same under every harness. Load it before
+working a stage with the **`stage-prompt` skill** (the stage, then the item),
+which puts the whole text in front of you. Without that skill, run the command
+and read all of its output: do not shorten or filter it, and if one read cannot
+hold it, save it to a file and read the file in parts to the end. Follow it;
+this skill does not repeat it.
 
 | Stage        | Writes, through `tcw work path <slug> <stage>`                                                                                                  |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -83,11 +87,13 @@ and without it you stop. The configure skill's Jira reference covers that setup.
    the stage, the newest comment whose first line is `Handoff`. It describes
    the work when it was written; check for anything newer before trusting it.
    Handoffs are never deleted; the newest wins.
-3. `tcw work stage prompt <stage> <slug>`, and work the stage.
+3. Load the stage with the `stage-prompt` skill (`tcw work stage prompt
+   <stage> <slug>` without it, reading all of its output), and work the stage.
 
 The inbox is different: it is about arrivals, not one item, so it has no
-handoff to read. Run `tcw work stage prompt inbox`, with no slug, and work
-every arrival it names.
+handoff to read. Load it with the `stage-prompt` skill and the stage alone
+(`tcw work stage prompt inbox`, with no slug, without it), and work every
+arrival it names.
 
 ## Rules no project text changes
 
@@ -99,6 +105,14 @@ every arrival it names.
   agent records the verdict, so qa may be dispatched like review. A subagent
   is permitted, never required: a session that cannot dispatch runs the same
   stage itself.
+- **The rule on briefs: a subagent loads the stage's text itself.** Hand a
+  stage over with the `stage-subagent` skill where the harness has it (the
+  stage, the item, then any notes); its subagent starts with the whole text.
+  Otherwise the brief names the stage and the item and tells the subagent to
+  load the stage itself: with the `stage-prompt` skill where it has the Skill
+  tool, and otherwise by running `tcw work stage prompt <stage> <slug>` and
+  reading all of its output. A brief never carries a file path, a summary or
+  an excerpt in place of the stage's text.
 - **Search is read-only.** No move, no `tcw work edit`, no file written. A
   search that changed the board would make its own result untrustworthy.
 - **An audit asks before changing the board, grouped by kind**: one approval
@@ -181,5 +195,5 @@ something on this machine changes.
 - [`tags.md`](references/tags.md) — the project's tag registry
 - Turning an idea into a work item without duplicating tracked work → the `work-create` skill
 - **Only when the user asks for it** — reviewing every unfinished item for stale, duplicate or misplaced work: `tcw work procedure audit-backlog` · answering a described question about the board as a table: `tcw work procedure search`. Each prints this project's text, or TCW's own; the rules above hold whatever it says.
-- "Which stage could have caught this?" → the postmortem stage: `tcw work stage prompt postmortem <slug>`
+- "Which stage could have caught this?" → the postmortem stage, loaded with the `stage-prompt` skill: `tcw work stage prompt postmortem <slug>`
 - Stage bindings, hooks and every configuration key → the configure skill

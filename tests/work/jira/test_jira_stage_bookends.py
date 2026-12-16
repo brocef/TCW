@@ -49,3 +49,18 @@ def test_the_jira_text_is_the_jira_passages(item, jira_project, tcw):
     assert r.code == 0, r.err
     assert "qa happens on the ticket" in r.out
     assert "--next" not in r.out and "<!--" not in r.out
+
+
+@pytest.mark.parametrize("stage", ["inbox", "request", "spec", "plan", "implement",
+                                   "review", "qa", "postmortem"])
+def test_the_header_says_how_long_the_text_is(stage, item, jira_project, tcw):
+    """Line 1 counts the lines the command printed, header and footer
+    included, and says a subagent loads the text itself."""
+    r = tcw(["stage", "prompt", stage] + ([] if stage == "inbox" else [item]),
+            jira_project.root)
+    assert r.code == 0, r.err
+    first = r.out.splitlines()[0]
+    assert first.startswith("> **This text ran no checks.**")
+    assert f"It is {len(r.out.splitlines())} lines long: read all of it" in first
+    assert ("A subagent you hand this stage to loads it the same way itself, and "
+            "is never given a summary, an excerpt or a file in its place.") in first

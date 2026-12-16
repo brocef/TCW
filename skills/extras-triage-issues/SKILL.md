@@ -21,8 +21,8 @@ the model to reason from, and it is not an analogy — it is the same shape. Lik
 an arrival in the TCW inbox, an issue is a raw drop that gets **accepted or
 rejected**, and it was **written by someone other than the person triaging it**.
 
-So the judgment already exists: the inbox stage holds it
-(`tcw work stage prompt inbox`) — retitle to a change rather than a symptom,
+So the judgment already exists: the inbox stage holds it (loaded with the
+`stage-prompt` skill, or `tcw work stage prompt inbox`) — retitle to a change rather than a symptom,
 split one drop into several items, never invent scope, choose tags from
 `tcw work tags list`. **Read it before accepting anything, and do not restate
 it here.** This skill is only the
@@ -42,8 +42,8 @@ These hold whatever the procedure below says.
 
 **Accepting an issue does not run the request stage.** What `tcw work new`
 stores is the reporter's words with their provenance; shaping them into a
-request is the request stage's job (`tcw work stage prompt request <slug>`),
-run when the item is picked up, with someone who can answer its questions.
+request is the request stage's job (loaded with the `stage-prompt` skill, or
+`tcw work stage prompt request <slug>`), run when the item is picked up, with someone who can answer its questions.
 
 **Nothing is posted without the user approving the exact text.** Show the message
 you intend to send, verbatim, and get approval for **that message** — one at a

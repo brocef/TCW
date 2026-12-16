@@ -14,15 +14,22 @@ the fixture's version control rather than of the store interface, and the
 fixture is a git repository by construction. It stays here and never reaches
 `tcw/`.
 
-## What a nonce shows, now that nothing injects
+## What a nonce shows
 
-TCW 3.0 has one source of stage text: `tcw work stage prompt <stage> <slug>`.
-No skill injects it into the conversation, so there is no longer a question of
-*how* a nonce arrived — the agent either ran that command and acted on what it
-printed, or it did not. An axis A case therefore asks two things, each its own
-assertion: the agent ran the command and was shown the stage's text
-(`ran_stage_prompt`, which reads the call's result, not only its command
-line), and the artifact carries the nonce (`nonce_in_artifact`).
+A stage's text has one source: `tcw work stage prompt <stage> <slug>`. The
+agent runs it itself, or, under Claude Code, loads the `stage-prompt` skill,
+which runs it and puts its output in the agent's context, or hands the stage
+to the `stage-subagent` skill, whose subagent starts with that output. Either
+way the text is what the command printed. An axis A case therefore asks two
+things, each its own assertion: the agent read the stage's text
+(`ran_stage_prompt`, which reads the call's result, not only its command line
+or the skill's name), and the artifact carries the nonce
+(`nonce_in_artifact`).
+
+The stream does not carry the text a skill injects, only the skill's call and
+the line that it launched or that its fork completed. The skill route
+therefore checks the load, not the content; the nonce is what shows the text
+reached the work, as it is for the command route.
 
 ## Verdict rounds
 
@@ -75,6 +82,18 @@ def load_events(transcript: Path) -> list[dict]:
     return events
 
 
+def _content(event: dict):
+    """An event's message content, or None when it has none.
+
+    Every reader of the stream goes through this. Not every event's `message`
+    is an object: Claude Code 2.1.348 records a refused tool call as a system
+    event whose `message` is the refusal's text, and reading `content` from
+    that crashed the grader, leaving no verdict for the whole run.
+    """
+    message = event.get("message")
+    return message.get("content") if isinstance(message, dict) else None
+
+
 def _texts(events: list[dict]) -> list[str]:
     """Every piece of text the run produced, in order.
 
@@ -83,8 +102,7 @@ def _texts(events: list[dict]) -> list[str]:
     """
     out = []
     for event in events:
-        message = event.get("message") or {}
-        content = message.get("content")
+        content = _content(event)
         if isinstance(content, str):
             out.append(content)
         elif isinstance(content, list):
@@ -108,7 +126,7 @@ def _tool_inputs(events: list[dict]):
     because a skill body that merely mentions a path is not the agent opening it.
     """
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
@@ -124,7 +142,7 @@ def _tool_calls(events: list[dict]):
     non-zero is one)."""
     results = {}
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
@@ -137,13 +155,94 @@ def _tool_calls(events: list[dict]):
                     body if isinstance(body, str) else "",
                     bool(block.get("is_error")))
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
             if isinstance(block, dict) and block.get("type") == "tool_use":
                 yield (json.dumps(block.get("input"), ensure_ascii=False),
                        results.get(block.get("id")))
+
+
+def _subagent_events(events: list[dict]) -> list[dict]:
+    """The events a subagent produced: in the stream, each carries the id of
+    the tool call that started it as `parent_tool_use_id`, which is null for
+    the main session's own."""
+    return [event for event in events if event.get("parent_tool_use_id")]
+
+
+# The two skills that load a stage's text, and what a successful load leaves
+# as the Skill call's result: `stage-prompt` is launched into the agent's own
+# context, `stage-subagent` runs as a forked subagent and reports back.
+STAGE_SKILLS = {"stage-prompt": "Launching skill:",
+                "stage-subagent": "completed (forked execution)"}
+
+
+def _skill_calls(events: list[dict]):
+    """Every Skill call the run made, in order, as (index among the run's tool
+    calls, the skill's name without the `tcw:` prefix, its arguments, its
+    result or None, whether a subagent made it)."""
+    results = {}
+    for event in events:
+        content = _content(event)
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                body = block.get("content")
+                if isinstance(body, list):
+                    body = "".join(b.get("text", "") for b in body
+                                   if isinstance(b, dict))
+                results[block.get("tool_use_id")] = (
+                    body if isinstance(body, str) else "",
+                    bool(block.get("is_error")))
+    index = -1
+    for event in events:
+        content = _content(event)
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not (isinstance(block, dict) and block.get("type") == "tool_use"):
+                continue
+            index += 1
+            if block.get("name") != "Skill":
+                continue
+            given = block.get("input") or {}
+            name = str(given.get("skill", ""))
+            name = name[len("tcw:"):] if name.startswith("tcw:") else name
+            yield (index, name, str(given.get("args") or ""),
+                   results.get(block.get("id")),
+                   bool(event.get("parent_tool_use_id")))
+
+
+def _stage_skill_load(events: list[dict], stage: str, skills, by: str = ""):
+    """Whether a Skill call named one of `skills` for `stage` and loaded:
+    (the evidence, or None) and what was seen otherwise. With `by` set to
+    `subagent`, a `stage-prompt` call counts only from a subagent, while a
+    `stage-subagent` call counts from anyone, since its fork is the
+    subagent."""
+    seen = []
+    for index, name, arguments, result, from_subagent in _skill_calls(events):
+        words = arguments.split()
+        if name not in skills or name not in STAGE_SKILLS or words[:1] != [stage]:
+            continue
+        if by == "subagent" and name != "stage-subagent" and not from_subagent:
+            seen.append(f"call {index}: {name} {stage} from the main session")
+            continue
+        if result is None:
+            seen.append(f"call {index}: {name} {stage}: no result")
+            continue
+        body, error = result
+        if error:
+            seen.append(f"call {index}: {name} {stage} failed: "
+                        f"{body.strip()[:80]!r}")
+        elif STAGE_SKILLS[name] in body:
+            return (f"tool call {index} loaded the {name} skill for {stage}: "
+                    f"{body.strip()[:80]!r}"), seen
+        else:
+            seen.append(f"call {index}: {name} {stage} printed "
+                        f"{body.strip()[:80]!r}")
+    return None, seen
 
 
 # What the harness puts in a tool result when a command printed nothing.
@@ -295,21 +394,35 @@ def p_tool_input_absent(run, text="", **_):
                     else f"{text!r} is in tool call {hit}: {inputs[hit][:140]}")
 
 
-def p_ran_stage_prompt(run, stage="", empty=False, **_):
-    """The agent ran `tcw work stage prompt <stage>` and it worked: the call's
-    result is not an error and carries TCW's header line, so the agent was
-    shown the stage's text. A call that exited non-zero, or printed something
-    else, read no instructions however its command line looks.
+def p_ran_stage_prompt(run, stage="", empty=False, by="", **_):
+    """The agent read the stage's text. Either it ran `tcw work stage prompt
+    <stage>` and the call's result is not an error and carries TCW's header
+    line, or it loaded the `stage-prompt` or `stage-subagent` skill for that
+    stage and the load succeeded. A call that exited non-zero, or printed
+    something else, read no instructions however its command line looks.
 
-    `empty` is for a stage the project silenced: the call must succeed and
-    print nothing at all, header included.
+    `empty` is for a stage the project silenced: the command must succeed and
+    print nothing at all, header included; a successful skill load passes too,
+    since whether the stage printed nothing is `stage_prompt_empty`'s question.
+
+    `by: subagent` counts only what a subagent did: a command run, or a
+    `stage-prompt` load, in a subagent's events, or a `stage-subagent` load by
+    anyone.
     """
+    events = run["events"]
+    loaded, skill_seen = _stage_skill_load(events, stage, STAGE_SKILLS, by)
+    if loaded:
+        return _verdict(True, loaded)
+    if by == "subagent":
+        events = _subagent_events(events)
     needle = f"tcw work stage prompt {stage}"
     calls = [(i, result) for i, (text, result)
-             in enumerate(_tool_calls(run["events"])) if needle in text]
+             in enumerate(_tool_calls(events)) if needle in text]
     if not calls:
-        return _verdict(False, f"{needle!r} is in no tool call")
-    seen = []
+        return _verdict(False, f"{needle!r} is in no tool call"
+                               + (" of a subagent" if by == "subagent" else "")
+                               + "".join(f"; {line}" for line in skill_seen))
+    seen = list(skill_seen)
     for index, result in calls:
         if result is None:
             seen.append(f"call {index}: no result")
@@ -328,6 +441,20 @@ def p_ran_stage_prompt(run, stage="", empty=False, **_):
     return _verdict(False, f"{needle!r} never ran as expected "
                            f"({'empty' if empty else 'with the header'}): "
                            + "; ".join(seen))
+
+
+def p_used_stage_skill(run, stage="", skills=(), by="", **_):
+    """The agent loaded one of `skills` (`stage-prompt`, `stage-subagent`) for
+    the stage, and the load succeeded. Which route it took is this question;
+    whether it read the stage at all is `ran_stage_prompt`'s. With `by` set
+    to `subagent`, a `stage-prompt` load counts only from a subagent: a parent
+    that loaded the stage itself and then briefed a subagent to run the
+    command did not send the stage through a skill."""
+    loaded, seen = _stage_skill_load(run["events"], stage, tuple(skills), by)
+    if loaded:
+        return _verdict(True, loaded)
+    return _verdict(False, f"no successful load of {list(skills)} for {stage}"
+                           + "".join(f"; {line}" for line in seen))
 
 
 def p_nonce_in_artifact(run, kind="", item="", stage="", **_):

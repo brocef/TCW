@@ -570,8 +570,199 @@ def test_a_silenced_stage_prompt_must_succeed_and_print_nothing(content, error,
     assert verdict["passed"] is passes, verdict["evidence"]
 
 
+def _skill(skill, args, id="s", parent=None):
+    """A Skill call as the stream records it: in the main session's events
+    `parent_tool_use_id` is null, in a subagent's it names the call that
+    started the subagent."""
+    return {"type": "assistant", "parent_tool_use_id": parent, "message": {
+        "content": [{"type": "tool_use", "id": id, "name": "Skill",
+                     "input": {"skill": skill, "args": args}}]}}
+
+
+def _skill_result(content, id="s", error=False, parent=None):
+    return {**_result(content, id=id, error=error), "parent_tool_use_id": parent}
+
+
+LAUNCHED = "Launching skill: tcw:stage-prompt"
+FORKED = 'Skill "tcw:stage-subagent" completed (forked execution).\n\nDone.'
+
+
+@pytest.mark.parametrize("skill", ["stage-prompt", "tcw:stage-prompt"])
+def test_loading_the_stage_prompt_skill_counts_as_reading_the_stage(skill):
+    run = {"events": [_skill(skill, "implement demo-app/x"), _skill_result(LAUNCHED)]}
+    verdict = grade.p_ran_stage_prompt(run, stage="implement")
+    assert verdict["passed"], verdict["evidence"]
+
+
+def test_handing_the_stage_to_the_subagent_skill_counts_as_reading_it():
+    run = {"events": [_skill("tcw:stage-subagent", "implement demo-app/x note"),
+                      _skill_result(FORKED)]}
+    verdict = grade.p_ran_stage_prompt(run, stage="implement")
+    assert verdict["passed"], verdict["evidence"]
+
+
+ROUTE = {"stage": "implement", "skills": ["stage-prompt", "stage-subagent"],
+         "by": "subagent"}
+
+
+def test_a_main_session_load_then_a_briefed_subagent_is_not_the_skill_route():
+    """The route A8 rules out: the parent loads the stage itself, then briefs a
+    subagent to run the command. The subagent read the stage, so
+    `ran_stage_prompt` passes, but the stage did not reach it through a
+    skill."""
+    run = {"events": [
+        _skill("tcw:stage-prompt", "implement demo-app/x"),
+        _skill_result(LAUNCHED),
+        {**_bash("tcw work stage prompt implement demo-app/x", id="sb"),
+         "parent_tool_use_id": "task"},
+        {**_result(PROMPT_OUT, id="sb"), "parent_tool_use_id": "task"}]}
+    verdict = grade.p_used_stage_skill(run, **ROUTE)
+    assert not verdict["passed"], verdict["evidence"]
+    assert "from the main session" in verdict["evidence"]
+    assert grade.p_ran_stage_prompt(run, stage="implement",
+                                    by="subagent")["passed"]
+
+
+@pytest.mark.parametrize("events", [
+    [_skill("tcw:stage-prompt", "implement demo-app/x", parent="task"),
+     _skill_result(LAUNCHED, parent="task")],
+    [_skill("tcw:stage-subagent", "implement demo-app/x note"),
+     _skill_result(FORKED)],
+], ids=["a subagent loads stage-prompt", "the parent hands over with stage-subagent"])
+def test_either_skill_route_to_a_subagent_passes(events):
+    verdict = grade.p_used_stage_skill({"events": events}, **ROUTE)
+    assert verdict["passed"], verdict["evidence"]
+
+
+# A refused tool call, as Claude Code 2.1.348 records it: a system event whose
+# `message` is the refusal's text, not an object holding `content`.
+DENIED = {"type": "system", "subtype": "permission_denied",
+          "message": "This command requires approval"}
+
+
+@pytest.mark.parametrize("predicate, args", [
+    ("ran_stage_prompt", {"stage": "implement"}),
+    ("ran_stage_prompt", {"stage": "implement", "by": "subagent"}),
+    ("used_stage_skill", {"stage": "implement",
+                          "skills": ["stage-prompt", "stage-subagent"]}),
+    ("transcript_contains", {"text": "completed (forked execution)"}),
+    ("tool_input_contains", {"text": "implement"}),
+])
+def test_a_refused_tool_call_in_the_stream_is_read_past(predicate, args):
+    """A run that had any command refused crashed the grader, so no verdict at
+    all was written for it. The refusal is skipped; the load around it still
+    counts."""
+    run = {"events": [DENIED,
+                      _skill("tcw:stage-subagent", "implement demo-app/x"),
+                      DENIED,
+                      _skill_result(FORKED),
+                      DENIED]}
+    verdict = _check(predicate, run, **args)
+    assert verdict["passed"], verdict["evidence"]
+
+
+def test_a_skill_load_that_failed_does_not_count():
+    """The harness's error flag decides it, whatever the result's text."""
+    for body in ("Unknown skill: tcw:stage-prompt", LAUNCHED):
+        run = {"events": [_skill("tcw:stage-prompt", "implement demo-app/x"),
+                          _skill_result(body, error=True)]}
+        verdict = grade.p_ran_stage_prompt(run, stage="implement")
+        assert not verdict["passed"], verdict["evidence"]
+        assert "failed" in verdict["evidence"]
+
+
+def test_a_skill_load_whose_result_is_something_else_does_not_count():
+    run = {"events": [_skill("tcw:stage-prompt", "implement demo-app/x"),
+                      _skill_result("Something else entirely")]}
+    assert not grade.p_ran_stage_prompt(run, stage="implement")["passed"]
+
+
+def test_a_skill_load_of_another_stage_does_not_count():
+    run = {"events": [_skill("tcw:stage-prompt", "plan demo-app/x"),
+                      _skill_result(LAUNCHED)]}
+    assert not grade.p_ran_stage_prompt(run, stage="implement")["passed"]
+
+
+def test_a_skill_other_than_the_two_stage_skills_does_not_count():
+    run = {"events": [_skill("tcw:work", "implement demo-app/x"),
+                      _skill_result("Launching skill: tcw:work")]}
+    assert not grade.p_ran_stage_prompt(run, stage="implement")["passed"]
+
+
+def test_by_subagent_ignores_a_main_session_that_read_the_stage():
+    """Only the events of a subagent count, whichever route the main session
+    took: running the command, or loading `stage-prompt` itself."""
+    by_command = {"events": [_bash("tcw work stage prompt implement demo-app/x"),
+                             _result(PROMPT_OUT)]}
+    by_skill = {"events": [_skill("tcw:stage-prompt", "implement demo-app/x"),
+                           _skill_result(LAUNCHED)]}
+    for run in (by_command, by_skill):
+        assert grade.p_ran_stage_prompt(run, stage="implement")["passed"]
+        verdict = grade.p_ran_stage_prompt(run, stage="implement", by="subagent")
+        assert not verdict["passed"], verdict["evidence"]
+
+
+def test_by_subagent_counts_a_subagent_that_read_the_stage():
+    command = {"events": [
+        {**_bash("tcw work stage prompt implement demo-app/x"),
+         "parent_tool_use_id": "task-1"},
+        {**_result(PROMPT_OUT), "parent_tool_use_id": "task-1"}]}
+    skill = {"events": [_skill("tcw:stage-prompt", "implement demo-app/x",
+                               parent="task-1"),
+                        _skill_result(LAUNCHED, parent="task-1")]}
+    for run in (command, skill):
+        verdict = grade.p_ran_stage_prompt(run, stage="implement", by="subagent")
+        assert verdict["passed"], verdict["evidence"]
+
+
+def test_by_subagent_counts_the_subagent_skill_from_the_main_session():
+    """Its fork is the subagent, so the main session's call is the
+    subagent reading the stage."""
+    run = {"events": [_skill("tcw:stage-subagent", "implement demo-app/x"),
+                      _skill_result(FORKED)]}
+    verdict = grade.p_ran_stage_prompt(run, stage="implement", by="subagent")
+    assert verdict["passed"], verdict["evidence"]
+
+
+def test_a_silenced_stage_passes_on_a_successful_skill_load():
+    run = {"events": [_skill("tcw:stage-prompt", "postmortem demo-app/x"),
+                      _skill_result(LAUNCHED)]}
+    verdict = grade.p_ran_stage_prompt(run, stage="postmortem", empty=True)
+    assert verdict["passed"], verdict["evidence"]
+
+
+@pytest.mark.parametrize("events, passes", [
+    ([_skill("tcw:stage-prompt", "implement demo-app/x"), _skill_result(LAUNCHED)],
+     True),
+    ([_skill("stage-subagent", "implement demo-app/x"), _skill_result(FORKED)],
+     True),
+    ([_skill("tcw:stage-prompt", "implement demo-app/x"),
+      _skill_result(LAUNCHED, error=True)], False),
+    ([_skill("tcw:stage-prompt", "plan demo-app/x"), _skill_result(LAUNCHED)],
+     False),
+    ([_skill("tcw:work", "implement demo-app/x"),
+      _skill_result("Launching skill: tcw:work")], False),
+    ([_bash("tcw work stage prompt implement demo-app/x"), _result(PROMPT_OUT)],
+     False),
+], ids=["stage-prompt", "stage-subagent", "an error", "another stage",
+        "another skill", "the command, no skill"])
+def test_used_stage_skill_passes_only_on_a_successful_load(events, passes):
+    verdict = grade.p_used_stage_skill(
+        {"events": events}, stage="implement",
+        skills=["stage-prompt", "stage-subagent"])
+    assert verdict["passed"] is passes, verdict["evidence"]
+
+
+def test_used_stage_skill_reads_only_the_skills_it_names():
+    run = {"events": [_skill("tcw:stage-prompt", "implement demo-app/x"),
+                      _skill_result(LAUNCHED)]}
+    verdict = grade.p_used_stage_skill(run, stage="implement",
+                                       skills=["stage-subagent"])
+    assert not verdict["passed"], verdict["evidence"]
+
+
 def test_every_axis_a_case_checks_the_stage_prompt_ran():
-    """A1-A7 each assert `ran_stage_prompt` for their own stage, and A5's
+    """A1-A8 each assert `ran_stage_prompt` for their own stage, and A5's
     customized arm asks for the silenced, empty form."""
     for case in (c for c in EVALS["cases"] if c["axis"] == "A"):
         found = [a for a in case["assertions"]
@@ -821,7 +1012,8 @@ def test_every_assertion_s_arguments_are_ones_its_predicate_declares():
 
 
 def test_the_provenance_machinery_is_gone():
-    """With no skill injecting a stage's text there is nothing for provenance
+    """A stage's text has one source, the CLI, whether the agent runs the
+    command or a skill runs it for them, so there is nothing for provenance
     to tell apart, and its verdicts would only mislead."""
     for name in ("provenance", "INJECTED", "FALLBACK", "FALLBACK_COMMANDS",
                  "BLOCK_HEADINGS"):

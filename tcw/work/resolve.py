@@ -463,11 +463,17 @@ def axis_procedure_prompt(config, axis: str, procedure_id: str, *,
 # stage, or a backend that keeps different stages, gets the right text without
 # a change here. `<slug>` is filled in by the caller when an item is named.
 
-def stage_header(target: str) -> str:
-    """Above every prompt: reading instructions checks nothing."""
+def stage_header(target: str, lines: int) -> str:
+    """Above every prompt: reading instructions checks nothing, and the text
+    is `lines` long, header and footer included. It stays one line, so a
+    count that includes it is stable."""
     return (f"> **This text ran no checks.** Gates run when an item moves; "
             f"`tcw work advance {target} --dry-run` reports whether the next "
-            f"move would pass, and what would stop it.")
+            f"move would pass, and what would stop it. It is {lines} lines "
+            f"long: read all of it before starting, and do not shorten it, "
+            f"filter it or work from a summary of it. A subagent you hand this "
+            f"stage to loads it the same way itself, and is never given a "
+            f"summary, an excerpt or a file in its place.")
 
 
 def stage_footer(row, external, target: str) -> str | None:

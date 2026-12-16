@@ -6,6 +6,7 @@ drift is the setup skill's job, not this test's).
 import json
 import os
 import subprocess
+import sys
 import tomllib
 
 import yaml
@@ -218,7 +219,37 @@ def test_hooks_manifest_wires_one_executable_session_start_script():
     assert len(commands) == 1, f"expected exactly one SessionStart hook: {commands}"
     script = REPO / commands[0].replace('"${CLAUDE_PLUGIN_ROOT}"/', "")
     assert script.is_file(), f"hook command is not a file: {script}"
-    assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
+    # A Windows file system has no executable bits; the mode that ships is the
+    # one git records.
+    mode = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "--",
+                           script.relative_to(REPO).as_posix()],
+                          capture_output=True, text=True, check=True).stdout
+    assert mode.startswith("100755 "), f"hook command is not executable: {script}"
+    if sys.platform != "win32":
+        assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
+
+
+def test_hooks_manifest_wires_the_stage_prompt_guard_on_bash():
+    """The guard that refuses a shortened stage prompt runs before every Bash
+    call, from an executable script in the plugin."""
+    entries = _load(REPO / "hooks" / "hooks.json")["hooks"]["PreToolUse"]
+    command = '"${CLAUDE_PLUGIN_ROOT}"/scripts/stage_prompt_guard.sh'
+    wired = [e for e in entries if e.get("matcher") == "Bash"
+             and any(h.get("type") == "command" and h.get("command") == command
+                     for h in e["hooks"])]
+    assert len(wired) == 1, f"expected one Bash entry running the guard: {entries}"
+    script = REPO / command.replace('"${CLAUDE_PLUGIN_ROOT}"/', "")
+    assert script.is_file(), f"hook command is not a file: {script}"
+    # A Windows file system has no executable bits; the mode that ships is the
+    # one git records.
+    mode = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "--",
+                           script.relative_to(REPO).as_posix()],
+                          capture_output=True, text=True, check=True).stdout
+    assert mode.startswith("100755 "), f"hook command is not executable: {script}"
+    if sys.platform != "win32":
+        assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
+    # The wrapper starts the Python guard beside it.
+    assert (script.parent / "stage_prompt_guard.py").is_file()
 
 
 def test_claude_marketplace_carries_publishable_metadata():

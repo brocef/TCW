@@ -111,6 +111,8 @@ SHIPPED = {
     "skills/setup/references/jira.md",
     "skills/setup/references/project.md",
     "skills/setup/references/taxonomy.md",
+    "skills/stage-prompt/SKILL.md",
+    "skills/stage-subagent/SKILL.md",
     "skills/taxonomy/SKILL.md",
     "skills/taxonomy-create/SKILL.md",
     "skills/work-create/SKILL.md",
@@ -286,7 +288,9 @@ def _children(parser: argparse.ArgumentParser) -> dict[str, argparse.ArgumentPar
 
 
 def _placeholder(token: str) -> bool:
-    return token.startswith(("<", "[<", '"<', "'<"))
+    """`<stage>`, and a skill's own argument as Claude Code substitutes it:
+    `$stage`, or `'$stage'` where the skill quotes it for the shell."""
+    return token.startswith(("<", "[<", '"<', "'<", "$", "'$"))
 
 
 def command_problem(span: str) -> str | None:
@@ -353,6 +357,8 @@ def test_the_command_check_sees_each_mistake(span, problem):
     "tcw capabilities add <path> \"<Name>\" --status Supported",
     'tcw -C tcw://<id>.path/ work new "<title>" --parent <slug> --flat',
     "tcw -C <folder> -C <folder> work list",
+    "tcw work stage prompt '$stage' '$item' 2>&1",
+    "tcw work stage prompt $stage $item",
 ])
 def test_the_command_check_accepts_real_commands(span):
     assert command_problem(span) is None
@@ -484,3 +490,118 @@ def test_no_file_of_the_cli_names_a_removed_command():
 ])
 def test_the_removed_command_scan_sees_each_name(text, names):
     assert bool(REMOVED_COMMAND.search(text)) is names
+
+
+# --- every instruction that sends an agent to a stage names the skills -------
+#
+# TCW-209, criteria 9 and 10. Agents shortened the stage prompt, briefed
+# subagents with a file in its place, or never loaded it. Under Claude Code the
+# `stage-prompt` and `stage-subagent` skills deliver the whole text, so every
+# place that sends an agent to a stage names one of them beside the command.
+
+STAGE_SENDERS = (
+    "skills/work/SKILL.md",
+    "skills/commands-drive-work-to-completion/SKILL.md",
+    "skills/commands-plan-work/SKILL.md",
+    "skills/commands-process-inbox/SKILL.md",
+    "skills/extras-triage-issues/SKILL.md",
+    "tcw/work/procedures/create-work.md",
+    "tcw/work/procedures/triage-issues.md",
+)
+
+# Printed by the CLI, which names a skill only on this condition.
+CLI_PRINTED = ("tcw/work/procedures/create-work.md",
+               "tcw/work/procedures/triage-issues.md")
+PLUGIN_CONDITION = "where the tcw plugin is installed"
+STAGE_COMMAND = "tcw work stage prompt"
+_ITEM_START = re.compile(r"^\s*(?:[-*]|\d+\.)\s")
+
+
+def _blocks(text: str) -> list[str]:
+    """Paragraphs, with each list item its own block (stricter than a
+    paragraph, never looser), leaving out fenced code and the Document command
+    summary section, which holds the command as the harness runs it."""
+    blocks, current, fenced, summary = [], [], False, False
+    for line in text.splitlines():
+        if line.startswith("#"):
+            summary = line.lstrip("#").strip().lower() == "document command summary"
+        if line.strip().startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or summary:
+            continue
+        if not line.strip() or _ITEM_START.match(line):
+            if current:
+                blocks.append(" ".join(current))
+            current = [line.strip()] if line.strip() else []
+            continue
+        current.append(line.strip())
+    if current:
+        blocks.append(" ".join(current))
+    return blocks
+
+
+def _stage_blocks(relative: str) -> list[str]:
+    text = (REPO / relative).read_text(encoding="utf-8")
+    return [b for b in _blocks(text) if STAGE_COMMAND in b]
+
+
+@pytest.mark.parametrize("relative", STAGE_SENDERS)
+def test_every_place_that_sends_an_agent_to_a_stage_names_the_skill(relative):
+    text = (REPO / relative).read_text(encoding="utf-8")
+    assert "`stage-prompt`" in text or "`stage-subagent`" in text, relative
+    blocks = _stage_blocks(relative)
+    bare = [b for b in blocks if "stage-prompt" not in b and "stage-subagent" not in b]
+    assert not bare, "\n\n".join([f"{relative}: these send an agent to a "
+                                  "stage without naming the skill:", *bare])
+
+
+@pytest.mark.parametrize("relative", CLI_PRINTED)
+def test_a_printed_procedure_names_the_skill_only_where_the_plugin_is_installed(relative):
+    for block in _stage_blocks(relative):
+        lower = block.lower()
+        assert PLUGIN_CONDITION in lower, block
+        assert lower.index(PLUGIN_CONDITION) < lower.index("stage-prompt"), block
+
+
+def test_the_block_split_sees_a_bare_list_item():
+    """The guard above, guarded: a list item that names the command alone is a
+    block of its own, even when its neighbour names the skill."""
+    text = ("- load it with the `stage-prompt` skill\n"
+            "- or run `tcw work stage prompt spec <slug>`\n")
+    assert [b for b in _blocks(text) if STAGE_COMMAND in b] == [
+        "- or run `tcw work stage prompt spec <slug>`"]
+
+
+def _rule_on_subagents() -> str:
+    text = (REPO / "skills/work/SKILL.md").read_text(encoding="utf-8")
+    flat = " ".join(text.split())
+    start = flat.index("**Stages may go to a subagent; moves never do.**")
+    return flat[start:flat.index("**Search is read-only.**", start)]
+
+
+def test_the_rule_on_subagents_says_what_a_brief_holds():
+    rule = _rule_on_subagents()
+    assert "`stage-subagent`" in rule
+    # With the Skill tool, the subagent loads the stage with `stage-prompt`;
+    # without it, it runs the command and reads all of the output.
+    assert "`stage-prompt`" in rule and "Skill tool" in rule
+    assert "reading all of its output" in rule
+    for carried in ("file path", "summary", "excerpt"):
+        assert carried in rule, carried
+    assert "never carries" in rule
+
+
+def test_the_drive_skill_points_to_the_rule_on_briefs():
+    text = " ".join((REPO / "skills/commands-drive-work-to-completion/SKILL.md")
+                    .read_text(encoding="utf-8").split())
+    assert "rule on briefs" in text
+
+
+def test_the_reviewer_reads_the_whole_review_prompt():
+    """It has no Skill tool, so it runs the command, and is told not to cut
+    the output short."""
+    text = " ".join((REPO / "agents/reviewer.md").read_text(encoding="utf-8").split())
+    assert "tcw work stage prompt review" in text
+    assert "read all of its output" in text.lower()
+    assert "without shortening or filtering it" in text

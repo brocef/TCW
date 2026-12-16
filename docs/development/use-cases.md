@@ -537,6 +537,13 @@ also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../../.tcw/prompts
   ending with its generated last line saying how the item moves on. Rules
   that live only in a skill are missed by such an agent (the TCW-100 multi
   review found one).
+- The prompt's first line says how long it is and to read all of it, and
+  `tcw work advance` names the next stage's command on standard error, so
+  every harness and a person get those from the CLI. Under Claude Code the
+  `stage-prompt` and `stage-subagent` skills deliver the text whole, and the
+  plugin's hook refuses piping it into a command that shortens it; these are
+  conveniences, and each skill says what to do where they do not run
+  (TCW-209).
 - A person running `tcw` by hand reads the same messages an agent does.
   Messages must be complete sentences that say what to do next.
 
@@ -647,6 +654,10 @@ consulting advisors (Codex and a separate read-only agent) at each checkpoint.
   ask must refuse with a clear message and an exit code instead.
 - Every decision taken without a person is recorded where a person will read
   it (the round, or the findings comment).
+- A stage handed to a subagent reaches it whole: through the `stage-subagent`
+  skill, or a brief that tells the subagent to load the stage itself, and
+  never a file path, a summary or an excerpt in its place (the `work` skill's
+  rule on briefs, TCW-209).
 - Exit codes are the interface for scripts: they must stay stable and mean
   one thing each (`tcw/exit.py`). A missing related project gives the same
   codes from every component: 7 when the command needs something the project

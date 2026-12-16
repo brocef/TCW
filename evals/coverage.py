@@ -37,9 +37,10 @@ EXCLUSIONS = {
         "advisor subagents and a `codex exec` call per checkpoint. A case would "
         "cost a full multi-item run to grade, and would mostly re-measure the "
         "skills it delegates to.",
-    **{name: "Runs stage prompts through `tcw work stage prompt`, which the "
-             "axis A cases measure through the `work` skill, and has no case of "
-             "its own yet."
+    **{name: "Loads each stage's text through the `stage-prompt` skill, or "
+             "`tcw work stage prompt` where the harness has no skills; the axis "
+             "A cases measure both routes through the `work` skill and A8, and "
+             "this skill has no case of its own yet."
        for name in ("commands-plan-work",
                     "commands-drive-work-to-completion",
                     "commands-process-inbox")},
@@ -76,6 +77,13 @@ PARTIAL = {
         "reason the `request` stage is unmeasured. Provisioning a project set "
         "up elsewhere needs a remote repository, and the Jira walkthrough "
         "(`jira.md`) needs a Jira site.",
+    **{name: "A8 measures both stage skills, but one run takes one route: "
+             "either the parent hands the stage over with `stage-subagent`, or "
+             "a subagent it starts itself loads `stage-prompt`. A single run "
+             "therefore measures only one of the two, and the main session "
+             "loading `stage-prompt` for its own stage is measured only where "
+             "an axis A case's agent chooses that route."
+       for name in ("stage-prompt", "stage-subagent")},
 }
 
 

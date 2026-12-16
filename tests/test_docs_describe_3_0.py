@@ -119,6 +119,8 @@ def test_the_scans_read_exactly_the_owned_documents():
         "skills/setup/references/jira.md",
         "skills/setup/references/project.md",
         "skills/setup/references/taxonomy.md",
+        "skills/stage-prompt/SKILL.md",
+        "skills/stage-subagent/SKILL.md",
         "skills/taxonomy/SKILL.md",
         "skills/taxonomy-create/SKILL.md",
         "skills/work-create/SKILL.md",

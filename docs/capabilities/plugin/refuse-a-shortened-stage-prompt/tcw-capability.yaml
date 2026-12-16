@@ -1,0 +1,6 @@
+tcw-version: 4.3.0
+name: Refuse a shortened stage prompt
+Status: Supported
+Subject:
+- tcw.taxonomy/cli
+- tcw.taxonomy/skill

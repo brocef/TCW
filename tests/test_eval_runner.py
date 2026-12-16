@@ -221,6 +221,35 @@ def test_a_baseline_arm_with_no_plugins_is_clean():
                                      {"plugins": []}) == []
 
 
+def _builtin(name):
+    """One of Claude Code's own plugins, as its init event lists it: loaded in
+    every session, whatever the settings say, so no arm can leave it out."""
+    return {"name": name, "path": "builtin", "source": f"{name}@builtin"}
+
+
+def test_claude_code_s_own_plugins_are_not_a_leaked_plugin():
+    init = {"plugins": [{"path": str(run_evals.REPO), "name": "tcw"},
+                        _builtin("cc-plugin-telemetry"),
+                        _builtin("cc-plugin-verbs")]}
+    assert run_evals.check_isolation({"axis": "A"}, "customized", init) == []
+    assert run_evals.check_isolation({"axis": "B"}, "no-skill",
+                                     {"plugins": init["plugins"][1:]}) == []
+
+
+def test_a_foreign_plugin_beside_the_builtin_ones_is_still_reported():
+    init = {"plugins": [{"path": str(run_evals.REPO), "name": "tcw"},
+                        _builtin("cc-plugin-telemetry"),
+                        {"path": "/somewhere/else", "name": "other"}]}
+    problems = run_evals.check_isolation({"axis": "A"}, "customized", init)
+    assert problems and "/somewhere/else" in problems[0]
+    problems = run_evals.check_isolation(
+        {"axis": "B"}, "no-skill",
+        {"plugins": [_builtin("cc-plugin-verbs"),
+                     {"path": "/somewhere/else", "name": "other"}]})
+    assert problems and "other" in problems[0]
+    assert "cc-plugin-verbs" not in problems[0]
+
+
 # --- the agent's `tcw` ----------------------------------------------------
 
 def test_the_agent_finds_this_interpreters_tcw_first(monkeypatch):

@@ -218,6 +218,6 @@ def test_planning_runs_nothing(tmp_path, monkeypatch):
 
 
 def test_the_header_names_advance_dry_run():
-    header = stage_header("p.work/2026-10-02-x")
+    header = stage_header("p.work/2026-10-02-x", 7)
     assert "tcw work advance p.work/2026-10-02-x --dry-run" in header
     assert "stage gate" not in header

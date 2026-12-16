@@ -272,7 +272,10 @@ Only one command changes an item's stage, `tcw work advance` (and
 `tcw work discard`, which is a shorthand for it). It decides the target,
 checks the rules, runs the target stage's checks, moves the item, and runs
 what the target stage runs afterwards. On success it prints the item's new
-stage.
+stage. When that stage has instructions, it also writes one line to standard
+error naming the command that loads them, `tcw work stage prompt <stage>
+<item>` (where the TCW plugin is installed, the `stage-prompt` skill), so the
+next stage is not started without its text.
 
 ### The next stage
 
@@ -611,7 +614,13 @@ its own:
 
 - **`tcw work stage prompt <stage> [<item>]`** prints the instructions for one
   stage, composed with this project's bindings, and for one item when an item
-  is given. It runs no checks. An agent runs it before working a stage.
+  is given. It runs no checks. An agent runs it before working a stage, and
+  reads all of it: its first line says how many lines long it is, and that a
+  subagent handed the stage loads it the same way, never from a summary or an
+  excerpt. An empty item argument (`''`) counts as no item. Under Claude Code
+  the `stage-prompt` skill loads the whole text into the agent, and the
+  `stage-subagent` skill hands a stage to a subagent that starts with it; see
+  [Using TCW from an AI harness](ai-harness.md#every-skill).
 - **`tcw work lifecycle`** prints the stage table for this project: each
   stage's kind, whether it is turned on, and what it runs before, at and after
   a move.

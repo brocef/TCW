@@ -19,7 +19,9 @@ The rules for _how_ to do that work are bound to the lifecycle stages rather tha
 written here. Before working a stage, run
 **`tcw work stage prompt <stage> <item>`**: it prints TCW's own instructions for
 that stage composed with this repo's, and it behaves identically under Claude
-Code, Codex and Pi. When the stage's output is written, **`tcw work advance <item>`**
+Code, Codex and Pi. Read all of its output. Under Claude Code the `stage-prompt`
+skill loads it whole, and the `stage-subagent` skill hands a stage to a
+subagent that starts with it. When the stage's output is written, **`tcw work advance <item>`**
 moves the item to its next stage and runs the checks bound to that move;
 **`tcw work advance <item> --dry-run`** says whether the move would be allowed,
 and moves nothing.
@@ -157,9 +159,10 @@ and exits non-zero for any run that has one.
 Two rules for anyone changing the harness. Every assertion is mutation-checked
 before it is trusted — break what it claims to observe, confirm it goes red, and
 read _why_ it went red. And a nonce in an artifact is not enough on its own:
-each lifecycle case also checks that the agent ran `tcw work stage prompt
-<stage>`, because that command is the one source of stage text and no skill
-injects it any more.
+each lifecycle case also checks that the agent read the stage, by running
+`tcw work stage prompt <stage>` or loading the `stage-prompt` or
+`stage-subagent` skill, because that command is the one source of stage text
+and those skills only deliver its output.
 
 Run outputs are disposable and gitignored. The instrument is not.
 
