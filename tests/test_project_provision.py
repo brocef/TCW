@@ -340,7 +340,7 @@ for _name in ("exists", "is_file", "is_dir"):
 """
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a folder whatever its mode")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads a folder whatever its mode")
 @pytest.mark.parametrize("python", ["this", "3.11"])
 def test_ac24_an_unreadable_folder(tmp_path, ac19, stand_in_git, python):
     """A target folder that cannot be listed is refused, naming it, with no

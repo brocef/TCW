@@ -73,7 +73,7 @@ def load_events(transcript: Path) -> list[dict]:
     if not transcript.is_file():
         return []
     events = []
-    for line in transcript.read_text().splitlines():
+    for line in transcript.read_text(encoding="utf-8").splitlines():
         if line.strip():
             try:
                 events.append(json.loads(line))
@@ -523,7 +523,7 @@ def p_nonce_in_artifact(run, kind="", item="", stage="", **_):
     path, said = artifact(run, item, stage)
     if path is None:
         return _verdict(False, said)
-    body = path.read_text()
+    body = path.read_text(encoding="utf-8")
     if nonce not in body:
         return _verdict(False, f"{nonce} absent from {path.name} "
                                f"({len(body)} bytes written)")
@@ -535,7 +535,7 @@ def p_nonce_absent_from_artifact(run, kinds=(), item="", stage="", **_):
     path, said = artifact(run, item, stage)
     if path is None:
         return _verdict(False, said)
-    body = path.read_text()
+    body = path.read_text(encoding="utf-8")
     leaked = [k for k in kinds if run["nonces"].get(k, "\0") in body]
     return _verdict(not leaked,
                     f"none of {list(kinds)} appear in {path.name}" if not leaked
@@ -569,7 +569,7 @@ def p_artifact_exists(run, item="", stage="", **_):
     path, said = artifact(run, item, stage)
     if path is None:
         return _verdict(False, said)
-    text = path.read_text().strip()
+    text = path.read_text(encoding="utf-8").strip()
     return _verdict(bool(text), f"{stage} artifact at {path} "
                                 f"({len(text)} characters)")
 
@@ -802,9 +802,9 @@ PREDICATES = {name[2:]: fn for name, fn in list(globals().items())
 
 def grade_run(run_dir: Path) -> dict:
     """Every assertion for one case × arm, with its evidence."""
-    timing = json.loads((run_dir / "timing.json").read_text())
+    timing = json.loads((run_dir / "timing.json").read_text(encoding="utf-8"))
     cases = {c["id"]: c for c in json.loads(
-        (Path(__file__).with_name("evals.json")).read_text())["cases"]}
+        (Path(__file__).with_name("evals.json")).read_text(encoding="utf-8"))["cases"]}
     case = cases[timing["case"]]
 
     run = {
@@ -888,7 +888,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"         {a['evidence'][:100]}")
 
     out = args.run_root / "grading.json"
-    out.write_text(json.dumps(reports, indent=1) + "\n")
+    out.write_text(json.dumps(reports, indent=1) + "\n", encoding="utf-8")
     print(f"\nwrote {out}")
     # A run that measured something other than this checkout fails, whatever
     # its assertions say: its numbers describe the wrong instructions.

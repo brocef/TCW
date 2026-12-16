@@ -87,9 +87,25 @@ def _kill_group(proc: subprocess.Popen) -> None:
     `shell=True` means the child is a shell; its pipeline members are separate
     processes that survive killing the shell alone, keeping the pipes open and
     hanging the reader threads.
+
+    Windows has no process groups (`os.killpg` does not exist there, and
+    `start_new_session` is ignored), so there the tree is ended with
+    `taskkill /T`, which follows each process's parent, before the child
+    itself is killed.
     """
+    killpg = getattr(os, "killpg", None)
+    if killpg is None:
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           check=False)
+        try:
+            proc.kill()
+        except (ProcessLookupError, OSError):
+            pass
+        return
     try:
-        os.killpg(proc.pid, signal.SIGKILL)
+        killpg(proc.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError, OSError):
         try:
             proc.kill()

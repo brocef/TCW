@@ -333,7 +333,7 @@ def test_ac19_a_state_file_holding_a_document_marker_is_refused(
     _refused(tcw, app, f"docs/taxonomy/invoice/{TAXONOMY_STATE}", marker)
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes a read-only file")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes a read-only file")
 def test_ac19_a_read_only_shared_file_is_refused(tmp_path, tcw, running_ahead):
     app = layout_project(tmp_path, "app", layout=None)
     _write(app / "docs/taxonomy/invoice" / TAXONOMY_STATE,
@@ -427,7 +427,7 @@ def test_one_record_is_counted_as_one(tmp_path, tcw, running_ahead):
     assert ran.err.splitlines()[-1] == "converted 1 record to front-matter", ran
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root writes into a read-only folder")
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root writes into a read-only folder")
 def test_a_stopped_run_names_the_record_file_and_the_reason(tmp_path, tcw, running_ahead):
     """QA scenario 7: the file that could not be written, not the temporary
     file beside it, and no Python error number."""

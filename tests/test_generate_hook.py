@@ -162,3 +162,21 @@ def test_the_limits_are_named_by_their_configuration_keys(tmp_path):
         _run("sleep 30", tmp_path, timeout=1)
     assert "(work.hooks.timeout)" in str(slow.value)
     assert "work.lifecycle" not in str(over.value) + str(slow.value)
+
+
+def test_a_timed_out_hook_is_killed_where_there_are_no_process_groups(
+        monkeypatch):
+    """Windows has no `os.killpg`. Killing a hook that went over its timeout
+    raised AttributeError there, which nothing caught, so `tcw` crashed with
+    a traceback instead of reporting the timeout. Where there are no process
+    groups the hook's whole process tree is ended another way."""
+    import sys
+    from tcw.work import generate
+    monkeypatch.delattr(generate.os, "killpg", raising=False)
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        generate._kill_group(proc)
+        assert proc.wait(timeout=10) is not None
+    finally:
+        if proc.poll() is None:
+            proc.kill()
