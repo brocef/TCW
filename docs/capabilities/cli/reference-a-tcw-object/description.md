@@ -3,6 +3,9 @@ reference a taxonomy entry, capability or work item by its full identifier,
 never shortened. A link may name an object in any project TCW can locate,
 not only one this project inherits from. A folder is named by a folder address,
 `tcw://<project>.path/<folder>` or `tcw://<project>.<namespace>.path/<folder>`.
+The scheme is read in any case: `TCW://` names the same thing as `tcw://`, in
+commands and links alike. TCW writes it in lower case, so a link rewritten by a
+move comes out as `tcw://`.
 A full identifier names its owner's own object as its owner sees it, combined
 with what the owner inherits, so a link to `core.capabilities/cli/x` reaches
 `core`'s capability, never a project's override of it; an object a project only

@@ -140,8 +140,8 @@ Back and Forward work. Each list is a tree, filtered by the text box above it.
   entries carry; ticking two values of one key shows entries with either, and
   two keys shows entries with both. It is not shown when no entry has a label.
 
-Any `tcw://` link in a document renders as a link inside the app, as
-described above.
+Any `tcw://` link in a document, its scheme written in any case, renders as
+a link inside the app, as described above.
 
 The gear after the tabs chooses **Light**, **Dark** or **System** appearance;
 the choice is kept in the browser, not in the project.

@@ -552,7 +552,8 @@ Wherever a command takes an object, it accepts:
 - the **full identifier**, such as `core.work/2026-10-24-shared-epic`, which
   can name an object of any project TCW can find;
 - its **address**, the full identifier written after `tcw://`, such as
-  `tcw://app.work/2026-10-24-app-epic`;
+  `tcw://app.work/2026-10-24-app-epic`; the scheme may be written in any
+  case, so `TCW://app.work/2026-10-24-app-epic` is the same address;
 - for a work item, a **tracker key** such as `TCW-120`, meaning the item of
   this project that carries that key, or written after a project's work store,
   `<project>.work/TCW-120`, meaning that project's item with that key;
