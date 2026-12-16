@@ -60,7 +60,7 @@ def test_the_closing_line_follows_the_json(taxonomy):
     comes first and the closing line last."""
     result = subprocess.run([sys.executable, "-m", "tcw.cli", "taxonomy", "rename", "invoice",
                              "bill", "--json"], cwd=taxonomy, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, timeout=120)
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", timeout=120)
     assert result.returncode == 0, result.stdout
     lines = result.stdout.splitlines()
     assert lines[-1] == OTHER_PROJECTS, result.stdout

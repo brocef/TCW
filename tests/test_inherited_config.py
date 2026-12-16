@@ -444,7 +444,7 @@ def test_ac11_an_ancestors_personal_settings_flow_down(tmp_path):
         out = {}
         for who in ("app", "core"):
             done = subprocess.run([sys.executable, "-c", script, who], env=full,
-                                  capture_output=True, text=True, cwd=app)
+                                  capture_output=True, text=True, encoding="utf-8", cwd=app)
             assert done.returncode == 0, done.stderr
             out[who] = done.stdout.strip()
         return out["app"], out["core"]
@@ -515,7 +515,7 @@ def test_ac33_an_ancestors_personal_file_in_a_linked_worktree(tmp_path):
     done = subprocess.run(
         [sys.executable, "-c", "from tcw.config import load_config; "
          f"print(load_config({str(linked / 'app')!r}).jira.email_env)"],
-        env=full, capture_output=True, text=True, cwd=linked / "app")
+        env=full, capture_output=True, text=True, encoding="utf-8", cwd=linked / "app")
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == "MINE"
 

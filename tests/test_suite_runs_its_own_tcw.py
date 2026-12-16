@@ -18,7 +18,7 @@ HERE = Path(sys.executable).parent
                     reason="no tcw is installed beside this interpreter")
 def test_the_first_tcw_on_path_is_this_interpreters():
     assert Path(shutil.which("tcw")).parent == HERE
-    ran = subprocess.run(["tcw", "--version"], capture_output=True, text=True,
+    ran = subprocess.run(["tcw", "--version"], capture_output=True, text=True, encoding="utf-8",
                          stdin=subprocess.DEVNULL)
     assert ran.returncode == 0, ran.stderr
     assert ran.stdout.split() == ["tcw", tcw.__version__], ran.stdout

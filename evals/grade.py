@@ -73,7 +73,7 @@ def load_events(transcript: Path) -> list[dict]:
     if not transcript.is_file():
         return []
     events = []
-    for line in transcript.read_text().splitlines():
+    for line in transcript.read_text(encoding="utf-8").splitlines():
         if line.strip():
             try:
                 events.append(json.loads(line))
@@ -171,6 +171,59 @@ def _subagent_events(events: list[dict]) -> list[dict]:
     return [event for event in events if event.get("parent_tool_use_id")]
 
 
+def refused_calls(events: list[dict]) -> list[dict]:
+    """Every tool call Claude Code refused to run, in stream order.
+
+    A refusal is a `system` event whose subtype is `permission_denied`;
+    nothing else counts. A command that ran and failed is the agent's own
+    business, and a `PreToolUse` hook's denial leaves no such event (Claude
+    Code 2.1.348 records it only as an error result). Each entry names the
+    tool, who made the call (a subagent when the event carries `agent_id` or
+    the call sits in a subagent's event), the refusal's text and the call's
+    input: a Bash call's command, any other input as compact JSON, or None
+    when the stream holds no call with that id.
+
+    This is a report beside the verdicts. It never changes one: a refusal
+    the agent worked around costs nothing, and one that cost an assertion
+    already shows as that assertion's failure.
+    """
+    calls = {}
+    for event in events:
+        content = _content(event)
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                calls[block.get("id")] = (block.get("input"),
+                                          event.get("parent_tool_use_id"))
+
+    refused = []
+    for event in events:
+        if (event.get("type") != "system"
+                or event.get("subtype") != "permission_denied"):
+            continue
+        call_input, parent = calls.get(event.get("tool_use_id"), (None, None))
+        if event.get("tool_use_id") not in calls:
+            shown = None
+        elif isinstance(call_input, dict) and isinstance(
+                call_input.get("command"), str):
+            shown = call_input["command"]
+        else:
+            shown = json.dumps(call_input, separators=(",", ":"),
+                               ensure_ascii=False)
+        reason = next((r for r in (event.get("message"),
+                                   event.get("decision_reason"))
+                       if isinstance(r, str)), "")
+        refused.append({
+            "tool": event.get("tool_name") or "?",
+            "by": "subagent" if event.get("agent_id") or parent
+                  else "main session",
+            "reason": reason,
+            "input": shown,
+        })
+    return refused
+
+
 # The two skills that load a stage's text, and what a successful load leaves
 # as the Skill call's result: `stage-prompt` is launched into the agent's own
 # context, `stage-subagent` runs as a forked subagent and reports back.
@@ -260,7 +313,7 @@ def _first_index(texts: list[str], needle: str) -> int | None:
 
 def tcw(fixture: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(fixture), capture_output=True, text=True,
+                          cwd=str(fixture), capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL, env=TCW_ENV)
 
 
@@ -470,7 +523,7 @@ def p_nonce_in_artifact(run, kind="", item="", stage="", **_):
     path, said = artifact(run, item, stage)
     if path is None:
         return _verdict(False, said)
-    body = path.read_text()
+    body = path.read_text(encoding="utf-8")
     if nonce not in body:
         return _verdict(False, f"{nonce} absent from {path.name} "
                                f"({len(body)} bytes written)")
@@ -482,7 +535,7 @@ def p_nonce_absent_from_artifact(run, kinds=(), item="", stage="", **_):
     path, said = artifact(run, item, stage)
     if path is None:
         return _verdict(False, said)
-    body = path.read_text()
+    body = path.read_text(encoding="utf-8")
     leaked = [k for k in kinds if run["nonces"].get(k, "\0") in body]
     return _verdict(not leaked,
                     f"none of {list(kinds)} appear in {path.name}" if not leaked
@@ -516,7 +569,7 @@ def p_artifact_exists(run, item="", stage="", **_):
     path, said = artifact(run, item, stage)
     if path is None:
         return _verdict(False, said)
-    text = path.read_text().strip()
+    text = path.read_text(encoding="utf-8").strip()
     return _verdict(bool(text), f"{stage} artifact at {path} "
                                 f"({len(text)} characters)")
 
@@ -749,9 +802,9 @@ PREDICATES = {name[2:]: fn for name, fn in list(globals().items())
 
 def grade_run(run_dir: Path) -> dict:
     """Every assertion for one case × arm, with its evidence."""
-    timing = json.loads((run_dir / "timing.json").read_text())
+    timing = json.loads((run_dir / "timing.json").read_text(encoding="utf-8"))
     cases = {c["id"]: c for c in json.loads(
-        (Path(__file__).with_name("evals.json")).read_text())["cases"]}
+        (Path(__file__).with_name("evals.json")).read_text(encoding="utf-8"))["cases"]}
     case = cases[timing["case"]]
 
     run = {
@@ -791,6 +844,8 @@ def grade_run(run_dir: Path) -> dict:
         "case": timing["case"], "arm": timing["arm"], "axis": timing["axis"],
         "capped": timing.get("capped", False),
         "isolation_problems": timing.get("isolation_problems", []),
+        # Shown beside the verdicts, never counted in them: see refused_calls.
+        "refused_calls": refused_calls(run["events"]),
         "passed": sum(1 for r in graded if r["passed"]),
         "graded": len(graded),
         "unmechanized": len(results) - len(graded),
@@ -816,9 +871,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{report['case']} [{report['arm']}] "
               f"{report['passed']}/{report['graded']}{flag}"
               + (f" +{report['unmechanized']} unmechanized"
-                 if report["unmechanized"] else ""))
+                 if report["unmechanized"] else "")
+              + (f" REFUSED {len(report['refused_calls'])}"
+                 if report["refused_calls"] else ""))
         for problem in report["isolation_problems"]:
             print(f"    ISOLATION {problem}")
+        for call in report["refused_calls"]:
+            print(f"    REFUSED {call['tool']} by {call['by']}: "
+                  f"{call['reason'][:100]}")
+            if call["input"] is not None:
+                print(f"         {call['input'][:100]}")
         for a in report["assertions"]:
             mark = {True: "pass", False: "FAIL", None: "n/a "}[a["passed"]]
             print(f"    {mark} {a['text'][:88]}")
@@ -826,7 +888,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"         {a['evidence'][:100]}")
 
     out = args.run_root / "grading.json"
-    out.write_text(json.dumps(reports, indent=1) + "\n")
+    out.write_text(json.dumps(reports, indent=1) + "\n", encoding="utf-8")
     print(f"\nwrote {out}")
     # A run that measured something other than this checkout fails, whatever
     # its assertions say: its numbers describe the wrong instructions.

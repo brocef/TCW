@@ -12,7 +12,7 @@ from tests.work.memory_backend import MemoryBackend
 
 def git(root, *args):
     return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def snapshot(root):

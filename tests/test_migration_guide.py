@@ -859,7 +859,7 @@ def test_step_9s_patterns_find_a_whole_old_name_and_not_a_longer_one(tmp_path):
                .replace("<open item folders> <live documents>", "docs"))
     assert "<" not in command, command
     found = subprocess.run(["sh", "-c", command], cwd=tmp_path,
-                           capture_output=True, text=True).stdout
+                           capture_output=True, text=True, encoding="utf-8").stdout
     assert sorted(line.split(":")[1] for line in found.splitlines()) == ["1", "2", "5"], found
 
 
@@ -882,7 +882,7 @@ def _places(tmp_path: Path, setup, path: str = _PATH) -> list[str]:
     setup(repo, tmp_path)
     snippet = places_block().split("\n", 1)[1].rsplit("```", 1)[0]
     out = subprocess.run(["bash", "-c", snippet], cwd=repo, capture_output=True,
-                         text=True, env={"HOME": str(home), "PATH": path})
+                         text=True, encoding="utf-8", env={"HOME": str(home), "PATH": path})
     assert out.returncode == 0, out.stderr
     return out.stdout.splitlines()
 
@@ -985,7 +985,7 @@ def test_step_12s_check_reads_only_this_runs_expected_names(tmp_path):
     for run, lines in (("## Run 1", "AGENTS.md:first run\nAGENTS.md:second run\n"),
                        ("## Run 2", "AGENTS.md:second run\n")):
         out = subprocess.run(["bash", "-c", reader], cwd=tmp_path, capture_output=True,
-                             text=True, env={"LOG": str(log), "RUN": run, "PATH": _PATH})
+                             text=True, encoding="utf-8", env={"LOG": str(log), "RUN": run, "PATH": _PATH})
         assert out.stdout == lines, (run, out.stdout, out.stderr)
     assert "records the step under\n`### Agent instructions`" in check(12)
 
@@ -1009,11 +1009,11 @@ def test_step_5s_counter_reads_a_comment_without_a_final_newline(tmp_path):
     (comments / "20261020T143000Z.md").write_text(first)
     (comments / "20261020T143100Z.md").write_text(f"{first}\nmore\n")
     command = span.replace("<folder>", "x").replace("<first line>", first)
-    out = subprocess.run(["sh", "-c", command], cwd=tmp_path, capture_output=True, text=True)
+    out = subprocess.run(["sh", "-c", command], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8")
     assert out.stdout == "2\n", (out.stdout, out.stderr)
     (comments / "20261020T143000Z.md").unlink()
     (comments / "20261020T143100Z.md").unlink()
-    out = subprocess.run(["sh", "-c", command], cwd=tmp_path, capture_output=True, text=True)
+    out = subprocess.run(["sh", "-c", command], cwd=tmp_path, capture_output=True, text=True, encoding="utf-8")
     assert out.stdout == "0\n", (out.stdout, out.stderr)
 
 

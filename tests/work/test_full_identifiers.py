@@ -172,7 +172,7 @@ def test_ac19_a_generate_binding_gets_schema_2_and_the_marker_follows(tcw, demo,
     assert payload["item"]["full-id"] == made and "slug" not in payload["item"]
     generator = REPO / "evals" / "assets" / "gen_requirement.py"
     out = subprocess.run([sys.executable, str(generator)], input=saved.read_text(),
-                         capture_output=True, text=True, check=True).stdout
+                         capture_output=True, text=True, encoding="utf-8", check=True).stdout
     expected = hashlib.sha256(f"__SEED__:{made}".encode()).hexdigest()[:16]
     assert f"Round marker: {expected}" in out
 

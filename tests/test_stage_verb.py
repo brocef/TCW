@@ -32,19 +32,19 @@ def _cli(root: Path, *args: str):
     """`tcw work stage gate …` — the verb that gates, which is what most of this
     module is about. It prints no instructions; `_prompt` is what does."""
     return subprocess.run(["tcw", "work", "stage", "gate", *args],
-                          cwd=str(root), capture_output=True, text=True)
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8")
 
 
 def _prompt(root: Path, *args: str):
     """`tcw work stage prompt …` — no legality check, no `pre` bindings."""
     return subprocess.run(["tcw", "work", "stage", "prompt", *args],
-                          cwd=str(root), capture_output=True, text=True)
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8")
 
 
 def _bare(root: Path, *args: str):
     """The form removed in 2.0.0, invoked to prove it is refused."""
     return subprocess.run(["tcw", "work", "stage", *args], cwd=str(root),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
 
 
 def _manifest(folder: Path) -> dict:

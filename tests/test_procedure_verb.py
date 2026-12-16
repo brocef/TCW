@@ -34,7 +34,7 @@ def _configure(root: Path, procedures) -> None:
 
 def _run(root: Path, *args: str):
     return subprocess.run(["tcw", "work", "procedure", *args],
-                          cwd=str(root), capture_output=True, text=True)
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8")
 
 
 def _default(pid: str, backend: str | None = "filesystem") -> str:
@@ -156,6 +156,6 @@ def test_outside_a_work_node_a_work_item_still_refuses(tmp_path):
 @pytest.mark.parametrize("args", [(), ("--help",)])
 def test_the_verb_is_listed(tmp_path, args):
     r = subprocess.run(["tcw", "work", "procedure", *args], cwd=tmp_path,
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     assert "procedure" in r.stdout + r.stderr
     assert ARGPARSE_REFUSAL not in r.stderr

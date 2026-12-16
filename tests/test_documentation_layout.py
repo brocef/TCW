@@ -51,7 +51,7 @@ def markdown_files() -> list[str]:
     out = subprocess.run(
         ["git", "-C", str(REPO), "ls-files",
          "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
-        capture_output=True, text=True, check=True).stdout
+        capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return sorted(p for p in out.split("\0") if p and (REPO / p).exists())
 
 
@@ -261,7 +261,7 @@ def lines_naming_a_moved_path() -> list[tuple[str, str]]:
     out = subprocess.run(
         ["git", "-C", str(REPO), "grep", "--untracked", "-n", "-E", MOVED, "--",
          ".", *(f":!{p}" for p in HISTORY)],
-        capture_output=True, text=True)
+        capture_output=True, text=True, encoding="utf-8")
     assert out.returncode in (0, 1), out.stderr
     found = []
     for hit in out.stdout.splitlines():

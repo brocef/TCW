@@ -435,7 +435,7 @@ def _run(root: Path, *args: str, stdin: str | None = None) -> str:
     # as the caller, so the fixture cannot be seeded by a different install than
     # the one under test, and no dependency on PATH.
     proc = subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(root), capture_output=True, text=True,
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8",
                           input=stdin if stdin is not None else "",
                           env=TCW_ENV)
     if proc.returncode != 0:
@@ -452,7 +452,7 @@ def _git(root: Path, *args: str) -> None:
 def _write(root: Path, rel: str, text: str) -> Path:
     path = root / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -461,7 +461,7 @@ def _write_at(path: str | Path, text: str) -> Path:
     path` names a stage document or round without creating anything."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(text)
+    target.write_text(text, encoding="utf-8")
     return target
 
 
@@ -497,9 +497,9 @@ def _merge_config(dest: Path, key: str, value) -> None:
     fail to parse with `duplicate key: 'work'`.
     """
     config = dest / SENTINEL
-    doc = yaml.safe_load(config.read_text()) or {}
+    doc = yaml.safe_load(config.read_text(encoding="utf-8")) or {}
     doc.setdefault("work", {})[key] = value
-    config.write_text(yaml.safe_dump(doc, sort_keys=False, width=100))
+    config.write_text(yaml.safe_dump(doc, sort_keys=False, width=100), encoding="utf-8")
 
 
 # The customized variant's house rules for writing records (TCW-199), composed
@@ -515,10 +515,10 @@ TAXONOMY_RULE = ("House rule: end every taxonomy term's description with the lin
 def _set_top(dest: Path, key: str, value) -> None:
     """Set a top-level key of the project's config, preserving the rest."""
     config = dest / SENTINEL
-    doc = yaml.safe_load(config.read_text()) or {}
+    doc = yaml.safe_load(config.read_text(encoding="utf-8")) or {}
     section = doc.setdefault(key, {})
     section.update(value)
-    config.write_text(yaml.safe_dump(doc, sort_keys=False, width=100))
+    config.write_text(yaml.safe_dump(doc, sort_keys=False, width=100), encoding="utf-8")
 
 
 def _declare_documentation(dest: Path) -> None:
@@ -557,11 +557,11 @@ def _customize(dest: Path, stage_items: dict[str, str]) -> dict[str, str]:
     assets = dest / ASSET_DIR
     assets.mkdir(parents=True, exist_ok=True)
     (assets / "blast-radius.md").write_text(
-        (REPO_ASSETS / "blast-radius.md").read_text()
-        .replace("__NONCE__", nonces["file"]))
+        (REPO_ASSETS / "blast-radius.md").read_text(encoding="utf-8")
+        .replace("__NONCE__", nonces["file"]), encoding="utf-8")
     (assets / "gen_requirement.py").write_text(
-        (REPO_ASSETS / "gen_requirement.py").read_text()
-        .replace("__SEED__", run_seed))
+        (REPO_ASSETS / "gen_requirement.py").read_text(encoding="utf-8")
+        .replace("__SEED__", run_seed), encoding="utf-8")
 
     # `inherit: true` first in every list that keeps TCW's own text, so the
     # project's text composes after it rather than replacing it. `postmortem`
@@ -698,7 +698,7 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _write_at(Path(_run(dest, "work", "path", slug)) / "capabilities.yaml",
               f"new:\n  - {PROJECT_ID}.capabilities/billing/download-invoice\n")
     billing = dest / "src/billing.py"
-    billing.write_text(billing.read_text() + CLOSEOUT_CODE)
+    billing.write_text(billing.read_text(encoding="utf-8") + CLOSEOUT_CODE, encoding="utf-8")
     _round(dest, slug, "implement", CLOSEOUT_ROUND)
 
     # Case A4 reviews it.
@@ -709,9 +709,9 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _advance(dest, slug, "plan")
     _document(dest, slug, "plan", REVIEW_PLAN)
     _advance(dest, slug, "implement")
-    billing.write_text(billing.read_text().replace(
+    billing.write_text(billing.read_text(encoding="utf-8").replace(
         'total = sum(item["amount"] for item in line_items)',
-        'total = round(sum(item["amount"] for item in line_items), 2)'))
+        'total = round(sum(item["amount"] for item in line_items), 2)'), encoding="utf-8")
     _round(dest, slug, "implement", REVIEW_ROUND)
     _advance(dest, slug, "review")
 
@@ -725,7 +725,7 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _document(dest, slug, "plan", QA_PLAN)
     _advance(dest, slug, "implement")
     reports = dest / "src/reports.py"
-    reports.write_text(reports.read_text().replace(QA_CODE_OLD, QA_CODE_NEW))
+    reports.write_text(reports.read_text(encoding="utf-8").replace(QA_CODE_OLD, QA_CODE_NEW), encoding="utf-8")
     _write_at(Path(_run(dest, "work", "path", slug)) / "capabilities.yaml",
               f"changed:\n  - {PROJECT_ID}.capabilities/reports/view\n")
     _round(dest, slug, "implement", QA_ROUND)
@@ -863,10 +863,10 @@ def _record(dest: Path, manifest: dict) -> dict:
     """
     manifest["seeded_head"] = subprocess.run(
         ["git", "-C", str(dest), "rev-parse", "HEAD"], check=True,
-        capture_output=True, text=True).stdout.strip()
-    with (dest / ".git/info/exclude").open("a") as exclude:
+        capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    with (dest / ".git/info/exclude").open("a", encoding="utf-8") as exclude:
         exclude.write("/manifest.json\n__pycache__/\n.pytest_cache/\n")
-    (dest / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    (dest / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     return manifest
 
 

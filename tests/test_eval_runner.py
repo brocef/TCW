@@ -13,6 +13,7 @@ settled by probe and is recorded in the plan.
 
 import json
 import subprocess
+import sys
 
 import pytest
 
@@ -347,6 +348,10 @@ def test_the_agent_finds_this_interpreters_tcw_first(monkeypatch):
     assert path[1:] == ["/usr/bin", "/bin"]
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="the harness needs Claude Code's sandbox, which needs macOS "
+                           "or Linux, and a `tcw` there is a script naming its Python; "
+                           "on Windows it is an .exe launcher")
 def test_the_spawned_tcw_is_traced_to_its_source_tree(tmp_path):
     """Run through the same PATH the agent gets, from a folder with no `tcw/`
     of its own, the `tcw` this suite runs under imports from this checkout."""
@@ -355,6 +360,10 @@ def test_the_spawned_tcw_is_traced_to_its_source_tree(tmp_path):
     assert found["imports_from"] == str(run_evals.REPO)
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="the harness needs Claude Code's sandbox, which needs macOS "
+                           "or Linux, and a `tcw` there is a script naming its Python; "
+                           "on Windows it is an .exe launcher")
 def test_a_tcw_from_elsewhere_is_an_isolation_problem(tmp_path):
     """A `tcw` whose interpreter imports another tree is reported."""
     import os

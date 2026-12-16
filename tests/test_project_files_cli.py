@@ -47,7 +47,7 @@ def tcw(cwd: Path, *argv: str, env: dict | None = None, stdin: str = "") -> Ran:
     full = {**os.environ, "PYTHONPATH": SOURCE, **(env or {})}
     full = {k: v for k, v in full.items() if v is not None}
     done = subprocess.run([sys.executable, "-m", "tcw.cli", *argv], cwd=cwd, env=full,
-                          input=stdin, capture_output=True, text=True, timeout=60)
+                          input=stdin, capture_output=True, text=True, encoding="utf-8", timeout=60)
     return Ran(done.returncode, done.stdout, done.stderr)
 
 
@@ -60,7 +60,7 @@ def personal_env(tmp_path: Path) -> dict:
 
 def git(root: Path, *argv: str) -> str:
     return subprocess.run(["git", "-C", str(root), *argv], check=True,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def repository(root: Path) -> Path:

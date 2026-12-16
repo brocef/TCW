@@ -169,6 +169,15 @@ sandbox off, or extra directories, is listed in `isolation_problems`. The
 sandbox needs macOS, or Linux with bubblewrap and socat installed; where it
 cannot start, the session refuses to start.
 
+**The grader also lists every tool call Claude Code refused.** A refusal
+(a `permission_denied` event in the run's stream) is printed under the run's
+summary line, which ends ` REFUSED <n>`, with the tool, whether a subagent made
+the call, the refusal's text and the call's input (a Bash call's command), and
+is kept whole in
+`grading.json` as `refused_calls`. Refusals never change a verdict or the exit
+status: they tell you why a number may be low, so read them before blaming the
+agent. A hook's denial is not one of them; it shows only as a failed tool call.
+
 Two rules for anyone changing the harness. Every assertion is mutation-checked
 before it is trusted — break what it claims to observe, confirm it goes red, and
 read _why_ it went red. And a nonce in an artifact is not enough on its own:

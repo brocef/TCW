@@ -68,7 +68,7 @@ def validated(cwd: Path, env: dict | None = None):
 
 def git(root: Path, *argv: str) -> str:
     return subprocess.run(["git", "-C", str(root), "-c", "protocol.file.allow=always",
-                           *argv], check=True, capture_output=True, text=True,
+                           *argv], check=True, capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL).stdout
 
 

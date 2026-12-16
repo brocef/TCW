@@ -22,7 +22,7 @@ WORK_PATH = Path("docs") / "work"
 
 def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True,
+                          capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL).stdout
 
 

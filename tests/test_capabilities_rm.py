@@ -100,7 +100,7 @@ def test_remove_deletes_local_capability_and_stages_nothing(tmp_path):
     store(root).remove("x")
     assert store(root).get_view("x") is None
     status = subprocess.run(["git", "-C", str(root), "status", "--porcelain"],
-                            capture_output=True, text=True, check=True).stdout
+                            capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert " D docs/capabilities/x/tcw-capability.yaml" in status        # deleted, not staged
 
 

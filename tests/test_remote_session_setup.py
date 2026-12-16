@@ -108,7 +108,7 @@ def _run(tmp_path: Path, root: Path, *args: str, **env_overrides: str):
     proc = subprocess.run(
         [str(SCRIPT), *args],
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8",
         env=env,
         cwd=str(root),
     )

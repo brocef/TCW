@@ -55,7 +55,7 @@ def test_new_with_project_does_not_wait_on_an_open_pipe(app_core, tmp_path):
     held = subprocess.Popen([sys.executable, "-m", "tcw.cli", "work", "new", "x",
                              "--project", "core"], cwd=app, env=env,
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True)
+                            stderr=subprocess.PIPE, text=True, encoding="utf-8")
     try:
         # Standard input stays open: only the refusal ends the command.
         code = held.wait(timeout=10)

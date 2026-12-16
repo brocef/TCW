@@ -1851,7 +1851,7 @@ def test_finding_a_worktree_ignores_git_dir(tmp_path, monkeypatch):
 def test_the_location_variables_are_the_ones_git_names():
     from tcw.store.project import GIT_LOCATION_VARIABLES
     done = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True,
-                          text=True, check=True, stdin=subprocess.DEVNULL)
+                          text=True, encoding="utf-8", check=True, stdin=subprocess.DEVNULL)
     named = set(done.stdout.split()) - {"GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
                                         "GIT_CONFIG_COUNT"}
     assert named <= set(GIT_LOCATION_VARIABLES), named - set(GIT_LOCATION_VARIABLES)

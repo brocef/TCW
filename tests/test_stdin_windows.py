@@ -405,7 +405,8 @@ def test_the_windows_path_is_never_taken_elsewhere(at, monkeypatch):
 # inherits, as from a shell: `echo … | tcw …` and `tcw … < file`.
 
 _SIM = str(Path(__file__).with_name("stdin_windows_sim.py"))
-_MAIN = "import sys, tcw.cli; sys.exit(tcw.cli.main(sys.argv[1:]))"
+_MAIN = ("import sys, tcw.cli; tcw.cli._write_utf8(); "
+         "sys.exit(tcw.cli.main(sys.argv[1:]))")
 
 
 def _sim(root, argv, env_extra=None, **kw):
@@ -413,12 +414,12 @@ def _sim(root, argv, env_extra=None, **kw):
     env["TCW_STDIN_TIMEOUT"] = "2"
     env.update(env_extra or {})
     return subprocess.run([sys.executable, _SIM, *argv], cwd=root,
-                          capture_output=True, text=True, timeout=30, env=env, **kw)
+                          capture_output=True, text=True, encoding="utf-8", timeout=30, env=env, **kw)
 
 
 def _tcw(root, argv):
     return subprocess.run([sys.executable, "-c", _MAIN, *argv], cwd=root,
-                          capture_output=True, text=True, timeout=30,
+                          capture_output=True, text=True, encoding="utf-8", timeout=30,
                           stdin=subprocess.DEVNULL)
 
 

@@ -26,7 +26,7 @@ TCW_ENV = {**os.environ, "TCW_NO_PERSONAL_CONFIG": "1"}
 
 def _tcw(root, *args, stdin=""):
     return subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(root), capture_output=True, text=True,
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8",
                           input=stdin, env=TCW_ENV)
 
 
@@ -661,6 +661,113 @@ def test_a_refused_tool_call_in_the_stream_is_read_past(predicate, args):
     assert verdict["passed"], verdict["evidence"]
 
 
+# --- refused tool calls (TCW-224) -----------------------------------------
+#
+# Shapes copied from the real A8 stream of TCW-209 (Claude Code 2.1.348), ids
+# shortened. A refusal of type `subcommandResults` carries no
+# `decision_reason` at all.
+
+APPROVAL = "This command requires approval"
+SUBCOMMAND = ("This Bash command contains multiple operations. The following "
+              "part requires approval: python3 -m pytest tests/test_report.py")
+
+
+def _denied(id, *, agent=True, reason_type="other", message=APPROVAL,
+            decision_reason=APPROVAL, tool="Bash"):
+    event = {"type": "system", "subtype": "permission_denied",
+             "tool_use_id": id, "decision_reason_type": reason_type,
+             "message": message, "uuid": f"u-{id}", "session_id": "s"}
+    if tool is not None:
+        event["tool_name"] = tool
+    if agent:
+        event["agent_id"] = "a93d"
+    if reason_type != "subcommandResults":
+        event["decision_reason"] = decision_reason
+    return event
+
+
+def _subagent_bash(command, id):
+    """A subagent's Bash call: its event names the call that started the
+    subagent."""
+    return {**_bash(command, id=id), "parent_tool_use_id": "task-1"}
+
+
+# Other system events sit in the same stream and are not refusals.
+INIT = {"type": "system", "subtype": "init", "session_id": "s"}
+
+A8_REFUSED = [
+    INIT,
+    _subagent_bash("python3 -m pytest tests/test_report.py", "r1"),
+    _denied("r1"),
+    _result(APPROVAL, id="r1", error=True),
+    _subagent_bash("cd /p && python3 -m pytest tests/test_report.py", "r2"),
+    _denied("r2", reason_type="subcommandResults", message=SUBCOMMAND),
+    _result(SUBCOMMAND, id="r2", error=True),
+]
+
+
+def _assert_refusal(entry, tool, by, reason, input):
+    assert set(entry) == {"tool", "by", "reason", "input"}, entry
+    assert entry == {"tool": tool, "by": by, "reason": reason,
+                     "input": input}, entry
+
+
+def test_refused_calls_are_recorded_in_stream_order():
+    refused = grade.refused_calls(A8_REFUSED)
+    assert len(refused) == 2, refused
+    _assert_refusal(refused[0], "Bash", "subagent", APPROVAL,
+                    "python3 -m pytest tests/test_report.py")
+    _assert_refusal(refused[1], "Bash", "subagent", SUBCOMMAND,
+                    "cd /p && python3 -m pytest tests/test_report.py")
+
+
+def test_a_failed_command_is_not_a_refused_call():
+    """A command that ran and failed is the agent's own business."""
+    events = [INIT, _bash("python3 -m pytest", id="f"),
+              _result("1 failed", id="f", error=True)]
+    assert grade.refused_calls(events) == []
+
+
+@pytest.mark.parametrize("events, by", [
+    ([_bash("ls", id="w"), _denied("w", agent=True)], "subagent"),
+    ([_subagent_bash("ls", "w"), _denied("w", agent=False)], "subagent"),
+    ([_bash("ls", id="w"), _denied("w", agent=False)], "main session"),
+], ids=["agent_id", "parent_tool_use_id", "neither"])
+def test_who_made_a_refused_call(events, by):
+    [entry] = grade.refused_calls(events)
+    _assert_refusal(entry, "Bash", by, APPROVAL, "ls")
+
+
+WRITE_INPUT = {"file_path": "x", "content": "y"}
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([_denied("gone", agent=False)],
+     ("Bash", "main session", APPROVAL, None)),
+    ([_bash("ls", id="w"), _denied("w", agent=False,
+                                   decision_reason="Denied by rule")],
+     ("Bash", "main session", APPROVAL, "ls")),
+    ([_bash("ls", id="w"), _denied("w", agent=False, message=None,
+                                   decision_reason="Denied by rule")],
+     ("Bash", "main session", "Denied by rule", "ls")),
+    ([_bash("ls", id="w"), _denied("w", agent=False, message=None,
+                                   decision_reason=None)],
+     ("Bash", "main session", "", "ls")),
+    ([_bash("ls", id="w"), _denied("w", agent=False, tool=None)],
+     ("?", "main session", APPROVAL, "ls")),
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "w", "name": "Write",
+         "input": WRITE_INPUT}]}},
+      _denied("w", agent=False, tool="Write")],
+     ("Write", "main session", APPROVAL,
+      json.dumps(WRITE_INPUT, separators=(",", ":")))),
+], ids=["no tool_use", "message wins", "message not a string", "no reason at all",
+        "no tool_name", "not Bash"])
+def test_a_refused_call_with_parts_missing(events, expected):
+    [entry] = grade.refused_calls(events)
+    _assert_refusal(entry, *expected)
+
+
 def test_a_skill_load_that_failed_does_not_count():
     """The harness's error flag decides it, whatever the result's text."""
     for body in ("Unknown skill: tcw:stage-prompt", LAUNCHED):
@@ -950,6 +1057,109 @@ def test_grade_exits_non_zero_for_a_run_with_an_isolation_problem(
     timing_path.write_text(json.dumps(timing))
     assert grade.main([str(tmp_path / "run-A6-control")]) == 1
     assert "ISOLATION the agent's `tcw`" in capsys.readouterr().out
+
+
+LONG_REASON = "The following part requires approval: " + "x" * 262
+
+
+def _a6_run(tmp_path, name, root, manifest, refusals, round_text=GOOD_QA):
+    """An A6 run directory under `tmp_path/name`: the qa round written (or
+    not), the stage prompt read, and `refusals` appended to the stream."""
+    if round_text is not None:
+        _qa_round(root, manifest, round_text)
+    parent = tmp_path / name
+    parent.mkdir()
+    report = _run_dir(parent, "A6", "control", root, manifest,
+                      _ran_qa_prompt(manifest) + list(refusals))
+    return parent / "run-A6-control", report
+
+
+def test_grade_run_reports_refused_calls(control, tmp_path):
+    root, manifest = control
+    _, report = _a6_run(tmp_path, "with", root, manifest, A8_REFUSED)
+    assert report["refused_calls"] == grade.refused_calls(A8_REFUSED)
+    assert len(report["refused_calls"]) == 2
+    _, clean = _a6_run(tmp_path, "without", root, manifest, [])
+    assert clean["refused_calls"] == []
+
+
+def test_grading_json_holds_refused_calls_uncut(control, tmp_path, capsys):
+    root, manifest = control
+    refusal = [_bash("ls", id="L"), _denied("L", message=LONG_REASON)]
+    run_dir, _ = _a6_run(tmp_path, "long", root, manifest, refusal)
+    grade.main([str(run_dir)])
+    [entry] = json.loads((run_dir / "grading.json").read_text())
+    assert entry["refused_calls"][0]["reason"] == LONG_REASON
+    out = capsys.readouterr().out
+    assert LONG_REASON not in out and LONG_REASON[:100] in out
+
+
+def test_a_run_with_refused_calls_is_flagged_and_listed(control, tmp_path,
+                                                        capsys):
+    root, manifest = control
+    run_dir, _ = _a6_run(tmp_path, "flag", root, manifest, A8_REFUSED)
+    grade.main([str(run_dir)])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("A6 [control] 4/4")
+    assert lines[0].endswith(" REFUSED 2"), lines[0]
+    assert lines[1:5] == [
+        f"    REFUSED Bash by subagent: {APPROVAL}",
+        "         python3 -m pytest tests/test_report.py",
+        f"    REFUSED Bash by subagent: {SUBCOMMAND[:100]}",
+        "         cd /p && python3 -m pytest tests/test_report.py",
+    ], lines[:6]
+    assert lines[5].startswith(("    pass ", "    FAIL ")), lines[5]
+
+
+def test_refusals_follow_the_isolation_lines_and_inputs_are_cut(
+        control, tmp_path, capsys):
+    """Rule 4: the refusals come after the run's `ISOLATION` lines and before
+    its assertions, and an input line is cut to 100 characters like the
+    reason."""
+    root, manifest = control
+    long_command = "python3 -m pytest " + "tests/test_report.py " * 10
+    refusal = [_bash(long_command, id="L"), _denied("L")]
+    run_dir, _ = _a6_run(tmp_path, "order", root, manifest, refusal)
+    timing_path = run_dir / "timing.json"
+    timing = json.loads(timing_path.read_text(encoding="utf-8"))
+    timing["isolation_problems"] = ["the agent's `tcw` imports from /elsewhere"]
+    timing_path.write_text(json.dumps(timing), encoding="utf-8")
+    grade.main([str(run_dir)])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith("    ISOLATION "), lines[:4]
+    assert lines[2] == f"    REFUSED Bash by subagent: {APPROVAL}", lines[:4]
+    assert lines[3] == "         " + long_command[:100], lines[:4]
+    assert lines[4].startswith(("    pass ", "    FAIL ")), lines[:5]
+
+
+def test_a_run_without_refused_calls_prints_no_refused_line(control, tmp_path,
+                                                             capsys):
+    root, manifest = control
+    run_dir, _ = _a6_run(tmp_path, "none", root, manifest, [])
+    grade.main([str(run_dir)])
+    assert not [line for line in capsys.readouterr().out.splitlines()
+                if "REFUSED" in line]
+
+
+def test_refused_calls_do_not_change_the_exit_status(control, tmp_path):
+    """A refusal is shown beside the verdicts, never counted as one: the
+    exit status is what it would be without the refusals."""
+    root, manifest = control
+    passing, _ = _a6_run(tmp_path, "pass", root, manifest, A8_REFUSED)
+    passing_clean, _ = _a6_run(tmp_path, "pass-clean", root, manifest, [])
+    assert grade.main([str(passing)]) == grade.main([str(passing_clean)]) == 0
+
+
+def test_refused_calls_do_not_hide_a_failed_assertion(seeded, tmp_path):
+    """With no qa round written an assertion fails, and the grade exits 1
+    with or without refusals."""
+    exits = []
+    for name, refusals in (("fail", A8_REFUSED), ("fail-clean", [])):
+        root, manifest = _copy(seeded, "control", tmp_path / f"{name}-p")
+        run_dir, _ = _a6_run(tmp_path, name, root, manifest, refusals,
+                             round_text=None)
+        exits.append(grade.main([str(run_dir)]))
+    assert exits == [1, 1]
 
 
 def test_an_arm_scoped_assertion_is_skipped_on_the_other_arm(control, tmp_path):

@@ -82,5 +82,5 @@ def tcw(cwd: Path, *argv: str, stdin: str = "") -> Ran:
     import sys
     env = {**os.environ, "PYTHONPATH": SOURCE}
     done = subprocess.run([sys.executable, "-m", "tcw.cli", *argv], cwd=cwd, env=env,
-                          input=stdin, capture_output=True, text=True, timeout=60)
+                          input=stdin, capture_output=True, text=True, encoding="utf-8", timeout=60)
     return Ran(done.returncode, done.stdout, done.stderr)

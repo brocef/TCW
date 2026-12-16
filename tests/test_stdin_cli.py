@@ -24,7 +24,7 @@ def _env():
 
 def _run(root, argv, **kw):
     return subprocess.run(["tcw", *argv], cwd=root, capture_output=True,
-                          text=True, timeout=DEADLINE, env=_env(), **kw)
+                          text=True, encoding="utf-8", timeout=DEADLINE, env=_env(), **kw)
 
 
 @pytest.fixture
@@ -110,7 +110,7 @@ def test_a_stalled_producer_is_refused_and_creates_nothing(node):
     try:
         proc = subprocess.Popen(["tcw", "work", "new", "arm d"], cwd=node,
                                 stdin=r, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True, env=_env())
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", env=_env())
         os.write(w, b"half a document")       # ...and never an EOF
         out, err = proc.communicate(timeout=DEADLINE)
     finally:

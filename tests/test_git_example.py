@@ -40,7 +40,7 @@ def _environment(**extra: str) -> dict[str, str]:
 
 def _git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True,
-                          capture_output=True, text=True,
+                          capture_output=True, text=True, encoding="utf-8",
                           env=_environment()).stdout
 
 
@@ -66,7 +66,7 @@ def _run(project: Path, item: Path) -> subprocess.CompletedProcess:
     env = _environment(TCW_ITEM_PATH=str(item), TCW_SLUG="demo/x",
                        TCW_STAGE="plan")
     return subprocess.run(["sh", str(SCRIPT)], env=env, cwd=project,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
 
 
 def _commits(repo: Path) -> int:

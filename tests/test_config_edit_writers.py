@@ -22,7 +22,7 @@ BOM = "\ufeff".encode()
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
 
 
 def repository(root: Path) -> Path:

@@ -24,7 +24,7 @@ RULES = "/tcw-config.local.yaml\n/tcw-manifest.local.yaml\n"
 
 def git(root: Path, *argv: str) -> str:
     return subprocess.run(["git", "-C", str(root), *argv], check=True,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def repository(root: Path) -> Path:

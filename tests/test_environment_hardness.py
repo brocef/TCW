@@ -76,7 +76,7 @@ def _git_init(path: Path) -> None:
 def _commit_all(root: Path, msg: str = "init") -> None:
     subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
     r = subprocess.run(["git", "-C", str(root), "commit", "-qm", msg],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     # "nothing to commit" is fine — init is idempotent (message can be stdout or stderr)
     output = (r.stdout or "") + (r.stderr or "")
     if r.returncode != 0 and "nothing to commit" not in output:

@@ -76,7 +76,7 @@ def _launch(cwd: Path, tmp_path: Path, *args: str, path: str | None = None):
     return subprocess.Popen(
         [sys.executable, "-m", "tcw.cli", "serve", "--no-open", *args],
         cwd=cwd, env=_env(tmp_path, path), stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
         preexec_fn=_default_sigint)
 
 
@@ -181,7 +181,7 @@ def test_no_child_process_after_start(project, tmp_path):
         url = _first_line(process).strip()
         urllib.request.urlopen(url + "api/taxonomy").read()
         children = subprocess.run(["pgrep", "-P", str(process.pid)],
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, encoding="utf-8")
         assert children.stdout.strip() == "", children.stdout
     finally:
         _stop(process)

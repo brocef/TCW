@@ -202,7 +202,7 @@ def _git(path: Path, *args: str) -> None:
 def _tcw(cwd: Path, *args: str, env: dict | None = None):
     import os
     return subprocess.run(["tcw", *args], cwd=str(cwd), capture_output=True,
-                          text=True, env={**os.environ, **(env or {})})
+                          text=True, encoding="utf-8", env={**os.environ, **(env or {})})
 
 
 def _core_node(path: Path, term: str = "Argument") -> Path:
@@ -302,7 +302,7 @@ def _cli_family(tmp_path: Path) -> tuple[Path, str]:
     slug = _tcw(core, "work", "new", "Core thing").stdout.strip()
     _git(core, "add", "-A")          # `new` commits its own files; this catches the rest
     if subprocess.run(["git", "-C", str(core), "status", "--porcelain"],
-                      capture_output=True, text=True).stdout.strip():
+                      capture_output=True, text=True, encoding="utf-8").stdout.strip():
         _git(core, "commit", "-qm", "item")
     root = _reader(tmp_path / "r", "r", {"children": ["a", "b"]}, {"a": "a", "b": "b"})
     for child, extra, where in (
@@ -322,10 +322,10 @@ def _cli_family(tmp_path: Path) -> tuple[Path, str]:
 
 def _assert_core_untouched(tmp_path: Path) -> None:
     status = subprocess.run(["git", "-C", str(tmp_path / "core"), "status",
-                             "--porcelain"], capture_output=True, text=True).stdout
+                             "--porcelain"], capture_output=True, text=True, encoding="utf-8").stdout
     assert status == "", status
     head = subprocess.run(["git", "-C", str(tmp_path / "core"), "rev-list",
-                           "--count", "HEAD"], capture_output=True, text=True).stdout
+                           "--count", "HEAD"], capture_output=True, text=True, encoding="utf-8").stdout
     assert head.strip() == "2", "a commit was made in the upstream"
 
 

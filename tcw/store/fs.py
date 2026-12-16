@@ -214,7 +214,7 @@ def _no_prompt_env() -> dict[str, str]:
     env.pop("SSH_ASKPASS", None)
     if not env.get("GIT_SSH_COMMAND") and not env.get("GIT_SSH"):
         done = _git(["git", "config", "--show-scope", "--includes", "--get-all",
-                     "core.sshCommand"], capture_output=True, text=True, env=env)
+                     "core.sshCommand"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         found = [line.split("\t", 1) for line in (done.stdout or "").splitlines()]
         if not any(len(f) == 2 and f[1].strip() and f[0] not in ("local", "worktree")
                    for f in found):
@@ -246,7 +246,7 @@ def personal_file_tracked(root: Path, relative: str = LOCAL_CONFIG) -> bool:
     done = _git(["git", "--no-optional-locks", "-C", str(root), "status",
                  "--porcelain", "--ignored", "--untracked-files=all", "--",
                  relative],
-                capture_output=True, text=True)
+                capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
         return False
     return not any(line[:2] in ("??", "!!") for line in done.stdout.splitlines())
@@ -281,7 +281,7 @@ def git_root(start: Path | None = None) -> Path | None:
     try:
         out = _git(
             ["git", "-C", str(start), "rev-parse", "--show-toplevel"],
-            capture_output=True, text=True, check=True,
+            capture_output=True, text=True, encoding="utf-8", check=True,
         ).stdout.strip()
     except (subprocess.CalledProcessError, FileNotFoundError):
         return None
@@ -4457,13 +4457,13 @@ class FsStoreProvisioner(StoreProvisioner):
         fix in that case is to point `checkout` somewhere else.
         """
         probe = _git(["git", "-C", str(checkout), "rev-parse", "--git-dir"],
-                     capture_output=True, text=True)
+                     capture_output=True, text=True, encoding="utf-8")
         if probe.returncode != 0:
             raise ValueError(
                 f"{self.component}.repository: {checkout} already exists and is not a "
                 f"git repository; move it aside or point `checkout` elsewhere")
         origin = _git(["git", "-C", str(checkout), "remote", "get-url", "origin"],
-                      capture_output=True, text=True)
+                      capture_output=True, text=True, encoding="utf-8")
         found = origin.stdout.strip() if origin.returncode == 0 else ""
         if _normalize_remote(found) != _normalize_remote(self.declaration.url):
             raise ValueError(
@@ -4478,7 +4478,8 @@ class FsStoreProvisioner(StoreProvisioner):
         `_no_prompt_env`, so a remote demanding credentials, a passphrase or a
         host-key confirmation fails instead of asking on the terminal, which
         git and ssh open themselves whatever stdin is."""
-        done = _git(argv, capture_output=True, text=True, env=_no_prompt_env())
+        done = _git(argv, capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", env=_no_prompt_env())
         if done.returncode != 0:
             raise ValueError(
                 f"{self.component}.repository: git {_git_subcommand(argv)} failed: "
@@ -4627,7 +4628,8 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
         clone = parent / staging / target.name
         argv = ["git", "clone", "--quiet", *(["--branch", branch] if branch else []),
                 "--", url, str(clone)]
-        done = _git(argv, capture_output=True, text=True, env=_no_prompt_env())
+        done = _git(argv, capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", env=_no_prompt_env())
         if done.returncode != 0:
             raise FetchRefused(f"{project_id}: git clone of {url} failed: "
                                f"{_git_reason(done) or f'exit {done.returncode}'}")

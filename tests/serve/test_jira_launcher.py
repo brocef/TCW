@@ -36,7 +36,7 @@ class Launched:
         self.process = subprocess.Popen(
             [sys.executable, "-m", "tests.serve.jira_launcher", str(folder)],
             cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True)
+            stderr=subprocess.PIPE, text=True, encoding="utf-8")
         self.url = self.process.stdout.readline().strip()
         if not self.url:
             self.stop()

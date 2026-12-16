@@ -28,7 +28,7 @@ PROMPT_TEXT = {"parent": "PARENT PROMPT TEXT", "child": "CHILD PROMPT TEXT"}
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(root), *args],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8")
 
 
 def _set_spec_bindings(root: Path, prompt_file: str, project_id: str) -> None:

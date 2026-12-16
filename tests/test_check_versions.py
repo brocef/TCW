@@ -59,7 +59,7 @@ def _prints(bindir: Path, version: str) -> None:
 def _run(plugin: Path, bindir: Path, *args: str, cwd: Path | None = None):
     return subprocess.run(
         ["/bin/bash", str(plugin / "scripts" / "check_versions.sh"), *args],
-        capture_output=True, text=True, cwd=str(cwd or plugin),
+        capture_output=True, text=True, encoding="utf-8", cwd=str(cwd or plugin),
         env={"PATH": f"{bindir}:{SYSTEM_PATH}"},
     )
 
@@ -232,7 +232,7 @@ def test_works_where_no_file_can_be_written(tmp_path, how):
         if shutil.which("sandbox-exec") is None:
             pytest.skip("macOS sandbox-exec is not available here")
         command = ["sandbox-exec", "-p", READ_ONLY_PROFILE, *command]
-    r = subprocess.run(command, capture_output=True, text=True, cwd=str(plugin),
+    r = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", cwd=str(plugin),
                        env={"PATH": f"{bindir}:{SYSTEM_PATH}"})
     _assert_warns(r, "2.5.0", "2.4.0", "newer")
 

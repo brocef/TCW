@@ -18,7 +18,7 @@ SCRIPT = (
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True, encoding="utf-8"
     ).stdout.strip()
 
 
@@ -29,7 +29,7 @@ def commit(repo: Path, message: str) -> None:
 
 
 def run(repo: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([str(SCRIPT)], cwd=repo, capture_output=True, text=True)
+    return subprocess.run([str(SCRIPT)], cwd=repo, capture_output=True, text=True, encoding="utf-8")
 
 
 @pytest.fixture
@@ -169,7 +169,7 @@ def test_tag_glob_argument_is_honored(repo: Path):
     assert run(repo).returncode == 1  # default 'v*' glob finds nothing
 
     result = subprocess.run(
-        [str(SCRIPT), "release-*"], cwd=repo, capture_output=True, text=True
+        [str(SCRIPT), "release-*"], cwd=repo, capture_output=True, text=True, encoding="utf-8"
     )
     assert result.returncode == 0, result.stdout
     assert "release-1.0.0 is unpublished" in result.stdout

@@ -527,12 +527,69 @@ def main(argv: list[str] | None = None) -> int:
         os.chdir(start)
 
 
+def _is_terminal(stream) -> bool:
+    """Whether `stream` is a terminal a person reads.
+
+    On Windows `isatty()` is true for every character device, the null
+    device `NUL` included, so there a terminal is a console: a handle
+    `GetConsoleMode` accepts."""
+    try:
+        fd = stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        return False
+    if sys.platform != "win32":
+        return os.isatty(fd)
+    import ctypes
+    import msvcrt
+    try:
+        handle = msvcrt.get_osfhandle(fd)
+    except OSError:
+        return False
+    mode = ctypes.c_uint32()
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetConsoleMode.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+    return bool(kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
+
+
+def _write_utf8() -> None:
+    """Make stdout and stderr write UTF-8 when they go to a pipe or a file.
+
+    Everything TCW prints is text it read as UTF-8: stage instructions, item
+    titles, requests. On Windows, Python gives a stream redirected to a pipe
+    or a file the system's ANSI code page (cp1252 on an English install),
+    which cannot encode characters such as `→`: stdout then failed the whole
+    command with "'charmap' codec can't encode", and stderr wrote `\\u2192`
+    in place of the character. The same holds on any platform whose locale
+    is not UTF-8, and a `PYTHONIOENCODING` naming another encoding.
+
+    Left alone: a terminal, which already gets what it expects (on Windows
+    Python writes to a console through its Unicode interface; elsewhere a
+    terminal's locale says what it can show), though not the null device,
+    which Windows counts as one (`_is_terminal`); a stream already in UTF-8; and
+    each stream's error handler, which is kept, since `reconfigure` would
+    otherwise reset it to `strict` and a name that is not valid text (a lone
+    surrogate in a folder name) would stop a command that only reports it.
+    Only the console command does this: `main` is called in-process by the
+    suite and the eval harness, whose streams are theirs."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").replace("-", "").lower()
+        if encoding == "utf8" or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            if _is_terminal(stream):
+                continue
+            stream.reconfigure(encoding="utf-8", errors=stream.errors)
+        except (OSError, ValueError):
+            pass                       # a stream that cannot change: leave it
+
+
 def run() -> None:
     """The `tcw` console command (and `python -m tcw.cli`): `main`, and then
     the process ends with its code, or, after an interrupt, by SIGINT itself,
     as Python does after an unhandled `KeyboardInterrupt`. A shell shows that
     as status 130 and, unlike a normal exit with 130, stops a loop running
     `tcw`; so do `xargs` and `make` (TCW-139)."""
+    _write_utf8()
     code = main()
     if _interrupted:
         # A process killed by a signal does not flush Python's buffers.

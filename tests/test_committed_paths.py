@@ -25,7 +25,7 @@ DATA_SUFFIXES = (".json", ".yaml", ".yml", ".toml")
 def test_no_committed_data_file_names_a_home_directory(request):
     root = request.config.rootpath
     listed = subprocess.run(["git", "-C", str(root), "ls-files", "-z"],
-                            capture_output=True, text=True, check=True).stdout
+                            capture_output=True, text=True, encoding="utf-8", check=True).stdout
     offenders = []
     for rel in (p for p in listed.split("\0") if p.endswith(DATA_SUFFIXES)):
         try:

@@ -102,10 +102,10 @@ def test_completing_an_item_of_a_project_reached_in_other_letter_case(workspace,
 
     def tcw(*args):
         return subprocess.run([sys.executable, "-m", "tcw.cli", "work", *args],
-                              cwd=wt / "pkg-a", capture_output=True, text=True, timeout=120)
+                              cwd=wt / "pkg-a", capture_output=True, text=True, encoding="utf-8", timeout=120)
 
     made = subprocess.run([sys.executable, "-m", "tcw.cli", "work", "new", "Thing"],
-                          cwd=wt / "pkg-b", capture_output=True, text=True, timeout=120)
+                          cwd=wt / "pkg-b", capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert made.returncode == 0, made.stdout + made.stderr
     slug = made.stdout.strip().splitlines()[-1]
     started = tcw("start", f"pkg-b/{slug}", "--worktree")

@@ -108,7 +108,7 @@ def test_the_closing_line_follows_the_identifiers(demo):
     makes Python hold standard output back, so this also checks the flush."""
     result = subprocess.run([sys.executable, "-m", "tcw.cli", "work", "rename", EPIC,
                              "new-words"], cwd=demo, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True, timeout=120)
+                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", timeout=120)
     assert result.returncode == 0, result.stdout
     lines = result.stdout.splitlines()
     assert lines[-1] == OTHER_PROJECTS, result.stdout

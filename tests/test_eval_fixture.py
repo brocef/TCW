@@ -29,7 +29,7 @@ TCW_ENV = {**os.environ, "TCW_NO_PERSONAL_CONFIG": "1"}
 
 def _tcw(root, *args, stdin="") -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(root), capture_output=True, text=True,
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8",
                           input=stdin, env=TCW_ENV)
 
 
@@ -78,7 +78,7 @@ def test_the_bare_variant_is_a_repository_that_does_not_use_tcw(bare):
     assert manifest["nonces"] == {}
     assert manifest["stage_items"] == {}
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8").stdout.strip()
     assert manifest["seeded_head"] == head
     assert _tcw(root, "validate").returncode != 0
     verdict = grade.p_files_changed_exactly(
@@ -260,7 +260,7 @@ def test_a_freshly_seeded_project_shows_no_changes(variant, request):
     the fixture's code."""
     root, manifest = request.getfixturevalue(variant)
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8").stdout.strip()
     assert manifest["seeded_head"] == head
     caches = [root / "src/__pycache__/reports.cpython-314.pyc",
               root / ".pytest_cache/v/cache/lastfailed"]

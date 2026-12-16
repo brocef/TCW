@@ -8,7 +8,10 @@ not ignore, with the commit the seeder recorded as `seeded_head`.
 
 import json
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
 
 from evals import grade
 
@@ -17,7 +20,7 @@ EXPECTED = "src/reports.py"
 
 def _git(root, *args) -> str:
     return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
 
 def _seeded(tmp_path, last_seed_commit_touches: str) -> dict:
@@ -128,7 +131,10 @@ def test_the_grading_machine_s_global_ignore_file_is_not_read(
     home = tmp_path / "home"
     home.mkdir()
     (home / "ignore").write_text("stray.txt\n")
-    (home / "gitconfig").write_text(f"[core]\n\texcludesFile = {home / 'ignore'}\n")
+    # Forward slashes: git reads a backslash in a config value as an escape,
+    # so a Windows path written as-is makes every git command fail.
+    (home / "gitconfig").write_text(
+        f"[core]\n\texcludesFile = {(home / 'ignore').as_posix()}\n")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(home / "gitconfig"))
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -140,6 +146,8 @@ def test_the_grading_machine_s_global_ignore_file_is_not_read(
     assert "stray.txt" in verdict["evidence"]
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="Windows does not allow a carriage return in a file name")
 def test_a_carriage_return_in_a_file_name_survives(tmp_path):
     run = _seeded(tmp_path, "README.md")
     (tmp_path / EXPECTED).write_text("after\n")

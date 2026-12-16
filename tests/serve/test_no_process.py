@@ -118,11 +118,11 @@ def test_the_child_process_starts_no_child(prepared, tmp_path):
     try:
         port = int(URL_LINE.match(process.stdout.readline().strip()).group(1))
         children = subprocess.run(["pgrep", "-P", str(process.pid)],
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, encoding="utf-8")
         assert children.stdout.strip() == ""
         answers = every_route(Served(family.p, None, port), mine)
         children = subprocess.run(["pgrep", "-P", str(process.pid)],
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, encoding="utf-8")
         assert children.stdout.strip() == "", children.stdout
     finally:
         code, _, err = _stop(process)
