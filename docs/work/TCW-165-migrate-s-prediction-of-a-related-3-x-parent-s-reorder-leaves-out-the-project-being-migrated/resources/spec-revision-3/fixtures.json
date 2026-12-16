@@ -1,0 +1,472 @@
+{
+ "seed-86": {
+  "source": "gen.py 86 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "far/n4",
+   "ws"
+  ],
+  "premigrate": [
+   "far/n1",
+   "far/n0"
+  ],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n4: ../n4\n    n2: ../n2\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n    n4: ../n4\n",
+   "far/n3": "id: n3\nprojects:\n  upstream:\n    n4: ../n4\n",
+   "far/n4": "id: n4\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n  parent:\n    p: ..\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n3: ../far/n3\n    n0: ../far/n0\n    n4: ../far/n4\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0/gc",
+    "rest": [
+     "far/n4",
+     "far/n3",
+     "far/n2",
+     "ws",
+     "ws/c0",
+     "ws/c1"
+    ],
+    "validate": "ws/c0/gc"
+   }
+  ]
+ },
+ "seed-150": {
+  "source": "gen.py 150 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "ws"
+  ],
+  "premigrate": [
+   "far/n1"
+  ],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n",
+   "far/n1": "id: n1\n",
+   "far/n2": "id: n2\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n    n1: ../far/n1\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0/gc",
+    "rest": [
+     "far/n2",
+     "far/n0",
+     "ws",
+     "ws/c0",
+     "ws/c1"
+    ],
+    "validate": "ws/c0/gc"
+   }
+  ]
+ },
+ "seed-175": {
+  "source": "gen.py 175 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "ws"
+  ],
+  "premigrate": [
+   "far/n3",
+   "far/n1"
+  ],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n3: ../n3\n    n2: ../n2\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n",
+   "far/n3": "id: n3\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n  parent:\n    p: ..\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  upstream:\n    n2: ../../far/n2\n  parent:\n    p: ..\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n1: ../far/n1\n    n2: ../far/n2\n    n0: ../far/n0\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0/gc",
+    "rest": [
+     "far/n2",
+     "far/n0",
+     "ws",
+     "ws/c0",
+     "ws/c1"
+    ],
+    "validate": "ws/c0/gc"
+   }
+  ]
+ },
+ "seed-292": {
+  "source": "gen.py 292 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "ws"
+  ],
+  "premigrate": [
+   "far/n2"
+  ],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n3: ../n3\n    n1: ../n1\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n2": "id: n2\n",
+   "far/n3": "id: n3\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  upstream:\n    n3: ../../far/n3\n  parent:\n    p: ..\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n1: ../../far/n1\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n1: ../far/n1\n    n2: ../far/n2\n    n3: ../far/n3\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0/gc",
+    "rest": [
+     "far/n3",
+     "far/n1",
+     "far/n0",
+     "ws",
+     "ws/c0",
+     "ws/c1"
+    ],
+    "validate": "ws/c0/gc"
+   }
+  ]
+ },
+ "seed-356": {
+  "source": "gen.py 356 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "ws"
+  ],
+  "premigrate": [],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "far/n1": "id: n1\n",
+   "far/n2": "id: n2\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n    n0: ../../far/n0\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  upstream:\n    n1: ../../far/n1\n    n2: ../../far/n2\n  parent:\n    p: ..\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n0: ../far/n0\n    n1: ../far/n1\n    n2: ../far/n2\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0/gc",
+    "rest": [
+     "far/n2",
+     "far/n1",
+     "far/n0",
+     "ws",
+     "ws/c0",
+     "ws/c1"
+    ],
+    "validate": "ws/c0/gc"
+   }
+  ]
+ },
+ "seed-293": {
+  "source": "gen.py 293 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "ws"
+  ],
+  "premigrate": [],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n    n3: ../n3\n",
+   "far/n2": "id: n2\n",
+   "far/n3": "id: n3\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n    n3: ../../far/n3\n  children:\n    gc: gc\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n  upstream:\n    n3: ../far/n3\n    n1: ../far/n1\n    n0: ../far/n0\n"
+  },
+  "runs": [
+   {
+    "first": "ws",
+    "rest": [
+     "far/n3",
+     "far/n2",
+     "far/n1",
+     "far/n0",
+     "ws/c0",
+     "ws/c0/gc"
+    ],
+    "validate": "ws"
+   }
+  ]
+ },
+ "seed-135": {
+  "source": "gen.py 135 with OFF=1000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "far/n4",
+   "ws"
+  ],
+  "premigrate": [
+   "far/n3"
+  ],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n    n3: ../n3\n",
+   "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n    n4: ../n4\n",
+   "far/n3": "id: n3\nprojects:\n  upstream:\n    n4: ../n4\n",
+   "far/n4": "id: n4\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  upstream:\n    n0: ../../../far/n0\n    n4: ../../../far/n4\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n  parent:\n    p: ..\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n4: ../far/n4\n    n2: ../far/n2\n    n1: ../far/n1\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0",
+    "rest": [
+     "far/n4",
+     "far/n2",
+     "far/n1",
+     "far/n0",
+     "ws",
+     "ws/c1",
+     "ws/c0/gc"
+    ],
+    "validate": "ws/c0"
+   },
+   {
+    "first": "ws/c1",
+    "rest": [
+     "far/n4",
+     "far/n2",
+     "far/n1",
+     "far/n0",
+     "ws",
+     "ws/c0",
+     "ws/c0/gc"
+    ],
+    "validate": "ws/c1"
+   }
+  ]
+ },
+ "uc4-other-repo": {
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "ws",
+   "other/a"
+  ],
+  "premigrate": [
+   "far/n2",
+   "far/n1",
+   "far/n0"
+  ],
+  "files": {
+   "far/n1": "id: n1\n",
+   "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/g": "id: g\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n",
+   "other/a": "id: a\nprojects:\n  upstream:\n    p: ../../ws\n    n1: ../../far/n1\n    n0: ../../far/n0\n    n2: ../../far/n2\n"
+  },
+  "source": "written by hand (spec revision 3)",
+  "runs": [
+   {
+    "first": "other/a",
+    "rest": [
+     "ws",
+     "ws/g"
+    ],
+    "validate": "other/a"
+   }
+  ]
+ },
+ "shared-below": {
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "ws",
+   "other/a"
+  ],
+  "premigrate": [
+   "far/n2",
+   "far/n1",
+   "far/n0"
+  ],
+  "files": {
+   "far/n1": "id: n1\n",
+   "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/g": "id: g\nprojects:\n  parent:\n    p: ..\n",
+   "other/a": "id: a\nprojects:\n  parent:\n    g: ../../ws/g\n  upstream:\n    n2: ../../far/n2\n"
+  },
+  "source": "written by hand (spec revision 3)",
+  "runs": [
+   {
+    "first": "other/a",
+    "rest": [
+     "ws",
+     "ws/g"
+    ],
+    "validate": "other/a"
+   }
+  ]
+ },
+ "upstream-then-parent": {
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "ws",
+   "u",
+   "x"
+  ],
+  "premigrate": [
+   "far/n2",
+   "far/n1",
+   "far/n0"
+  ],
+  "files": {
+   "far/n1": "id: n1\n",
+   "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: r\nprojects:\n  children:\n    a: a\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/a": "id: a\nprojects:\n  parent:\n    r: ..\n  upstream:\n    u: ../../u\n",
+   "u": "id: u\nprojects:\n  parent:\n    x: ../x\n",
+   "x": "id: x\nprojects:\n  upstream:\n    r: ../ws\n    n2: ../far/n2\n"
+  },
+  "source": "written by hand (spec revision 3)",
+  "runs": [
+   {
+    "first": "ws/a",
+    "rest": [
+     "ws",
+     "x",
+     "u"
+    ],
+    "validate": "ws/a"
+   }
+  ]
+ },
+ "seed-s4-343": {
+  "source": "gen.py 343 with OFF=30000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "ws"
+  ],
+  "premigrate": [],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n3: ../n3\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n    n3: ../n3\n",
+   "far/n2": "id: n2\n",
+   "far/n3": "id: n3\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  upstream:\n    n2: ../../../far/n2\n  parent:\n    c0: ..\n",
+   "ws/c0": "id: c0\nprojects:\n  upstream:\n    n0: ../../far/n0\n    n1: ../../far/n1\n  parent:\n    p: ..\n  children:\n    gc: gc\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n  upstream:\n    n1: ../far/n1\n    n3: ../far/n3\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0",
+    "rest": [
+     "far/n3",
+     "far/n2",
+     "far/n1",
+     "far/n0",
+     "ws",
+     "ws/c0/gc"
+    ],
+    "validate": "ws/c0"
+   }
+  ]
+ },
+ "seed-s4-412": {
+  "source": "gen.py 412 with OFF=30000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "ws"
+  ],
+  "premigrate": [],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n2": "id: n2\n",
+   "ws/c0": "id: c0\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n0: ../../far/n0\n    n2: ../../far/n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0",
+    "rest": [
+     "far/n2",
+     "far/n1",
+     "far/n0",
+     "ws"
+    ],
+    "validate": "ws/c0"
+   }
+  ]
+ },
+ "seed-s4-571": {
+  "source": "gen.py 571 with OFF=30000",
+  "repos": [
+   "far/n0",
+   "far/n1",
+   "far/n2",
+   "far/n3",
+   "ws"
+  ],
+  "premigrate": [
+   "far/n3",
+   "far/n2"
+  ],
+  "files": {
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n1": "id: n1\nprojects:\n  upstream:\n    n2: ../n2\n",
+   "far/n2": "id: n2\nprojects:\n  upstream:\n    n3: ../n3\n",
+   "far/n3": "id: n3\n",
+   "ws/c0/gc": "id: gc\nprojects:\n  parent:\n    c0: ..\n  upstream:\n    n1: ../../../far/n1\n",
+   "ws/c0": "id: c0\nprojects:\n  upstream:\n    n3: ../../far/n3\n    n1: ../../far/n1\n  parent:\n    p: ..\n  children:\n    gc: gc\n",
+   "ws/c1": "id: c1\nprojects:\n  parent:\n    p: ..\n",
+   "ws": "id: p\nprojects:\n  children:\n    c0: c0\n    c1: c1\n  upstream:\n    n0: ../far/n0\n    n3: ../far/n3\n"
+  },
+  "runs": [
+   {
+    "first": "ws/c0/gc",
+    "rest": [
+     "far/n1",
+     "far/n0",
+     "ws",
+     "ws/c0",
+     "ws/c1"
+    ],
+    "validate": "ws/c0/gc"
+   }
+  ]
+ }
+}
