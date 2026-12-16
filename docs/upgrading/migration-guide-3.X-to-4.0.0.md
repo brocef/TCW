@@ -299,6 +299,14 @@ Some of the reports need a word more:
   linked worktree was made from (see step 2 of
   [Before you start](#before-you-start)). Run `tcw migrate` in that folder
   itself, or in a copy made by cloning or copying.
+- **B20** names a related project that the manifests of two
+  already-migrated projects place in two different folders, each holding a
+  copy of it, where neither is the manifest of the project that names it.
+  Which copy TCW 4 then uses depends on the order it happens to read those
+  projects in, so the run does not guess. The line names both folders and
+  both manifests; add an entry for the project to the `.tcw/tcw-manifest.yaml`
+  of the folder the line names (or remove one of the two entries), and run
+  `tcw migrate` again.
 - **D8** says that, once converted, no order of the family's projects keeps
   every project's own order of parents. The **load order** is the order a
   project's parents are read in, a later one winning over an earlier one (the
@@ -579,7 +587,12 @@ a project with every project related to it. A 3.x family was connected under
 the `projects:` key; `tcw migrate` converts that into 4.0's parent links
 (`parents:` and `children:`) and manifests, which say where each related
 project is on this machine. The [Related projects guide](../guide/multi-repo.md)
-explains them.
+explains them. The run writes no manifest entry for a related project that
+TCW 4's search from the project finds in the folder 3.x used anyway, unless
+an already-migrated parent's manifest, or that of an already-migrated
+project below it, places that project somewhere else: TCW 4 reads those
+manifests before it searches, so the entry is written to keep the folder
+3.x used.
 
 1. **Each project is migrated by running `tcw migrate` in it**, from its own
    folder, or from anywhere with `-C`, which runs a command as if it were

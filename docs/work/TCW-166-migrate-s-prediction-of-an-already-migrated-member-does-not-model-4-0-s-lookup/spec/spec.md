@@ -235,12 +235,12 @@ change; (10) tests use a three-project family, a linked worktree, and a
 5. Without `m`'s manifest entry in reproduction 3, M6 still leaves the entry
    out (no manifest is written), as today.
 5a. Conflicting same-ID copies: as reproduction 1, with `m` also having a
-   4.0 child `c` (read by the family) whose manifest places `x` at
+   4.0 child `kid` (read by the family) whose manifest places `x` at
    `../other/x`, where a second 4.0 `x` is. Migrate records B20 naming both
    folders and both manifests, and does not place `x`. The test runs the
    family with its members read in each of the orders it can build (at
-   least `g` before `c` and `c` before `g`), and the blocker is the same in
-   each. With `c`'s entry placing `x` at `far/x` too, there is no blocker and
+   least `g` before `kid` and `kid` before `g`), and the blocker is the same in
+   each. With `kid`'s entry placing `x` at `far/x` too, there is no blocker and
    `x` is placed at `far/x`.
 5b. Answers kept once given: a test in which a project's manifest that
    would decide for `x` is placed only after `x` was answered from `m`; the
@@ -294,9 +294,9 @@ is matches what TCW 4 finds after the migration.
    criteria 1-3), not by hand.
 
 3. **Two copies of a related project block the run.** Build TCW 4 projects
-   `ws/m`, `ws/g` (a parent of `m`) and `ws/c` (a child of `m`), with
+   `ws/m`, `ws/g` (a parent of `m`) and `ws/kid` (a child of `m`), with
    `m` naming parents `g` and `x`. `g`'s `.tcw/tcw-manifest.yaml` lists
-   `x: ../../far/x`, and `c`'s lists `x: ../../other/x`; put a TCW 4 project
+   `x: ../../far/x`, and `kid`'s lists `x: ../../other/x`; put a TCW 4 project
    `x` at both `far/x` and `other/x`. Add a TCW 3.x project `ws/a` whose
    `tcw-config.yaml` names `m: ../m` as a parent. Run
    `tcw migrate --no-jira --dry-run` in `ws/a`. Expected: a blocker B20 naming
