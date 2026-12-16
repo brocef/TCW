@@ -154,4 +154,19 @@ session, not the implementer.
 
 ## Where implement found this plan wrong
 
-_Filled in at implement, if it does._
+- **Step 3 put the new checks in the wrong place.** It said "before the plugin
+  checks". They were added after them instead, so the existing tests that read
+  `problems[0]` for a plugin or `tcw` problem keep testing what they name. The
+  two tests that build an `init` event by hand with a foreign plugin beside
+  Claude Code's own were moved onto the clean `_init` base as well, so each
+  reports only the problem it is about. The sandbox test also covers
+  `sandbox_enabled: null`, beside `false` and absent.
+- **Step 5's docstring bullet did not fit where the plan put it.** The list it
+  joins is introduced as things "settled by probe"; this one was settled by
+  reading Claude Code's settings and the A8 stream, with the probe still to
+  run. It went into a paragraph of its own that says so.
+- **Step 6: `pnpm prettify` cannot run in this worktree**, which has no
+  `node_modules`. The main checkout's `prettier` binary was run on the three
+  touched files instead. It also realigned the stage table near the top of
+  `AGENTS.md`, which was already out of `prettier`'s format on `main`; the
+  change is whitespace only.

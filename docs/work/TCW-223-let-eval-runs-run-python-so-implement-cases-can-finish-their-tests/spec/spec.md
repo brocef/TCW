@@ -163,10 +163,14 @@ item's business.
 problems in `check_isolation()`, read from fields the A8 `init` event already
 carries:
 
-- `sandbox_enabled` is not `true`: "the sandbox was off, so Bash ran
-  unconfined" (with the value seen);
-- `additional_directories` is not empty: "extra directories were granted
-  outside the fixture: [...]".
+- `sandbox_enabled` is not `true`: "the sandbox was off (sandbox_enabled:
+  <the value seen, or `not reported`>), so Bash was not confined to the
+  fixture";
+- `additional_directories` is not empty: "directories outside the fixture
+  were granted: [...]".
+
+(Wording as implemented; the first draft of this spec worded both slightly
+differently.)
 
 Both apply to every arm, since both arms run the same agent with the same
 limits. Both are checked from the structured fields, as plugins are, never by
