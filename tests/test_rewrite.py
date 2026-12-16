@@ -143,7 +143,7 @@ def demo(tmp_path):
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
-    return {str(p.relative_to(root)): p.read_bytes()
+    return {p.relative_to(root).as_posix(): p.read_bytes()
             for p in sorted(root.rglob("*")) if p.is_file() and ".git" not in p.parts}
 
 
@@ -254,7 +254,7 @@ def test_a_failed_promote_leaves_the_file_whole_and_no_temporary(demo, monkeypat
     with pytest.raises(RewriteStopped):
         rewrite_references(demo, [*INVOICE, *ADMIN, *WORK])
     after = snapshot(demo)
-    first, second = (str(Path(p).relative_to(demo)) for p in seen)
+    first, second = (Path(p).relative_to(demo).as_posix() for p in seen)
     assert after[first] != before[first]
     assert after[second] == before[second]
     assert not [k for k in after if k.endswith(".tmp")]

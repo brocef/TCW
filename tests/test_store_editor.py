@@ -765,6 +765,7 @@ def test_atomic_write_all_does_not_consume_an_existing_tmp_path(tmp_path):
     assert squatter.read_text() == "PRECIOUS"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no permission bits but read-only")
 def test_atomic_write_all_keeps_the_targets_mode(tmp_path):
     """Promotion replaces the directory entry, so a file someone chmod'ed would
     silently come back with default permissions."""

@@ -57,7 +57,7 @@ def _vocabless_feature(root: Path, slug: str) -> None:
 def _body(root: Path, path: str, text: str) -> None:
     """Write a capability description body (a scanned *.md file)."""
     FsCapabilitiesStore.open(root).add(path, name=path.rsplit("/", 1)[-1].title())
-    (root / "docs" / "capabilities" / path / "description.md").write_text(text)
+    (root / "docs" / "capabilities" / path / "description.md").write_text(text, encoding="utf-8")
 
 
 # ── clean node ────────────────────────────────────────────────────────────────

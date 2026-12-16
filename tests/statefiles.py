@@ -37,7 +37,7 @@ def write_state(path, data="", encoding: str | None = "utf-8", **_) -> Path:
     if isinstance(data, bytes):
         path.write_bytes(data)
     else:
-        path.write_text(data, encoding=encoding or "utf-8")
+        path.write_text(data, encoding=encoding or "utf-8", newline="")
     return path
 
 
@@ -48,7 +48,7 @@ def write_state_data(path, mapping) -> Path:
     body = {k: v for k, v in (mapping or {}).items() if k != VERSION_KEY}
     text = version_line() + (yaml.safe_dump(body, sort_keys=False, allow_unicode=True)
                              if body else "")
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="")
     return path
 
 

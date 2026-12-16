@@ -88,7 +88,7 @@ def test_without_credentials_the_board_falls_back_and_files_stay_editable(launch
     assert board["fallback"] is True
     assert EMAIL_ENV in board["unavailable"]
     folder = _spec_folder(launched)
-    assert {row["path"].rsplit("/", 1)[-1] for row in board["items"]} >= {folder}
+    assert {Path(row["path"]).name for row in board["items"]} >= {folder}
 
     path = f"/api/work/{folder}/files/spec/spec.md"
     status, read = launched.ask("GET", path)

@@ -178,20 +178,38 @@ def test_a_nested_items_files_are_left_uncommitted(tmp_path):
     assert "?? docs/work/x/2026-10-02-part/new.md" in status, status
 
 
+def _lock(folder: Path) -> None:
+    """Make `folder` unlistable. Windows ignores a mode of 0 on a folder,
+    so there its owner is denied the right to list it instead."""
+    if os.name == "nt":
+        subprocess.run(["icacls", str(folder), "/deny", f"{os.getlogin()}:(RD)"],
+                       check=True, capture_output=True)
+    else:
+        folder.chmod(0)
+
+
+def _unlock(folder: Path) -> None:
+    if os.name == "nt":
+        subprocess.run(["icacls", str(folder), "/remove:d", os.getlogin()],
+                       check=True, capture_output=True)
+    else:
+        folder.chmod(0o755)
+
+
 def test_a_folder_the_search_cannot_read_commits_nothing(tmp_path):
     import pytest
-    if os.geteuid() == 0:
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
         pytest.skip("root reads every folder")
     repo, epic, part = _epic_with_a_part(tmp_path)
     (epic / ITEM_STATE).write_text("title: x\nstage: plan\n")
     locked = epic / "notes"
     locked.mkdir()
-    locked.chmod(0)
+    _lock(locked)
     before = _commits(repo)
     try:
         result = _run(repo, epic)
     finally:
-        locked.chmod(0o755)
+        _unlock(locked)
     assert result.returncode != 0
     assert _commits(repo) == before
     assert _git(repo, "diff", "--cached", "--name-only") == ""

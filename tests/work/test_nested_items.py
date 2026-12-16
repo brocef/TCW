@@ -6,6 +6,7 @@ file is about finding, listing and checking them."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -112,7 +113,7 @@ def test_a_nested_part_is_read_by_its_id_path(tcw, demo):
     assert list((store(demo, "work") / nested / "comments").iterdir())
     assert tcw(["work", "advance", nested, "--dry-run"], demo).code in (0, 3)
     path = tcw(["work", "path", nested], demo)
-    assert path.code == 0 and path.out.strip().endswith(f"docs/work/{nested}")
+    assert path.code == 0 and Path(path.out.strip()).as_posix().endswith(f"docs/work/{nested}")
     assert tcw(["validate"], demo).code == 0
 
 

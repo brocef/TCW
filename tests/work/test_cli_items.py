@@ -1,8 +1,10 @@
 """The 3.0 `tcw work` item commands, run in-process (TCW-70 Design 7; the
 in-process half of AC 2-9 and 11)."""
 
+import shlex
 import io
 import os
+from pathlib import Path
 import re
 import shutil
 import sys
@@ -245,7 +247,7 @@ def test_a_trace_that_cannot_be_written(tcw, p):
 def test_a_pre_hook_runs_in_the_project_root(tcw, tmp_path):
     out = tmp_path / "hook.txt"
     root = make_project(tmp_path, "p", config={"stages": {"spec": {"pre": [
-        {"command": f'echo "$PWD $TCW_SLUG" > {out}'}]}}})
+        {"command": f'echo "$(pwd -W 2>/dev/null || pwd) $TCW_SLUG" > {shlex.quote(out.as_posix())}'}]}}})
     folder = write_item(root, "2026-10-01-a", {"title": "a", "stage": "request"})
     (folder / "request").mkdir()
     (folder / "request/request.md").write_text("Do it.\n")
@@ -315,7 +317,7 @@ def test_any_other_write_into_another_project_is_refused(tcw, pq):
 
 def test_show_of_an_absent_or_undeclared_project(tcw, pq):
     root, q = pq
-    shutil.rmtree(q)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(q)
     assert tcw(["show", "q.work/2026-10-01-x"], root).code == 5
     unknown = tcw(["show", "nobody.work/2026-10-01-x"], root)
     assert unknown.code == 1 and "check the spelling" in unknown.err
@@ -326,10 +328,10 @@ def test_show_of_an_absent_or_undeclared_project(tcw, pq):
 def test_streams_and_exits(tcw, p):
     write_item(p, "2026-10-01-a", {"title": "a", "stage": "review"})
     r = tcw(["path", "2026-10-01-a", "review", "--next"], p)
-    assert r.err == "" and r.out.strip().endswith("review/round-1.md")
+    assert r.err == "" and Path(r.out.strip()).as_posix().endswith("review/round-1.md")
     assert os.path.isabs(r.out.strip())
     r = tcw(["path", "2026-10-01-a", "spec", "--handoff"], p)
-    assert "/2026-10-01-a/spec/" in r.out
+    assert "/2026-10-01-a/spec/" in Path(r.out.strip()).as_posix()
     assert not (p / "docs/work/2026-10-01-a/spec").exists()
     assert tcw(["path", "2026-10-01-a", "spec", "--next", "--handoff"], p).code == 2
     assert tcw(["show", "2026-10-01-nothing"], p).code == 4

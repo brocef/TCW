@@ -50,6 +50,11 @@ GIT_ALLOWED = {
             "(`tcw/store/manifest.py:42-58`), not an instruction to run git "
             "(TCW-117 Design 5.4 (a))",
     },
+    "skills/configure/references/work.md": {
+        "the `sh` that Git for Windows installs":
+            "a fact: which shell runs a hook on Windows (TCW-233), not an "
+            "instruction to run git",
+    },
     "skills/configure/references/stores.md": {
         "opened from a linked worktree":
             "a fact: how a relative store path is read from a linked worktree "

@@ -12,6 +12,7 @@ import shutil
 import pytest
 import yaml
 
+from tests.removal import remove_tree
 from tests.projectfiles import (config_file, connect_projects, write_config_file,
                                 write_local_config, write_manifest)
 from tests.test_cli_contract import run, snapshot
@@ -93,7 +94,7 @@ def test_ac13_each_setting_with_its_origin(tmp_path):
         "  work.backend: jira (app, project .tcw/tcw-config.yaml)", out
     for key in ("work.jira.site", "work.jira.project"):
         assert _setting_line(out, key).endswith(
-            f"(core, project {config_file(core)}; inherited)"), out
+            f"(core, project {Path(config_file(core)).as_posix()}; inherited)"), out
 
 
 def test_ac13_a_value_the_project_sets_itself(tmp_path):
@@ -105,7 +106,7 @@ def test_ac13_a_value_the_project_sets_itself(tmp_path):
 def test_ac13_with_core_absent_both_are_undecided(tmp_path):
     from tcw.config import load_config
     core, app = ac13(tmp_path)
-    shutil.rmtree(core)
+    remove_tree(core)
     message = str(load_config(app).withheld["work.jira"].error())
     out = info(app)
     for key in ("work.jira.site", "work.jira.project"):
@@ -168,7 +169,7 @@ def test_ac15_with_core_absent_it_could_not_check(tmp_path):
     from tcw.errors import InheritedUnavailable
     from tcw.store.fs import FsCapabilitiesStore
     core, app = _caps(tmp_path)
-    shutil.rmtree(core)
+    remove_tree(core)
     with pytest.raises(InheritedUnavailable) as caught:
         FsCapabilitiesStore.open(app).view_warnings()
     out = info(app).splitlines()
@@ -246,14 +247,14 @@ def test_ac17_an_inherited_setting(tmp_path):
     assert site["inherited"] is True
     assert site["origin"] == {"project": "core", "layer": "project",
                               "file": str(config_file(core))}
-    shutil.rmtree(core)
+    remove_tree(core)
     settings = json.loads(info(app, "--json"))["project"]["settings"]
     assert list(settings["work.jira.project"]) == ["undecided"]
 
 
 def test_ac17_an_axis_that_could_not_be_checked(tmp_path):
     core, app = _caps(tmp_path)
-    shutil.rmtree(core)
+    remove_tree(core)
     project = json.loads(info(app, "--json"))["project"]
     assert list(project["overrides"]["capabilities"]) == ["unavailable"]
     assert project["same-path-warnings"]["capabilities"] is None

@@ -297,7 +297,7 @@ def test_ac12_an_entry_is_read_from_its_projects_ledger(app_and_server):
 def test_ac12_a_project_not_on_this_machine_could_not_be_checked(app_and_server):
     import shutil
     app, server = app_and_server
-    shutil.rmtree(server)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(server)
     answer = production_reader(app).capability("server.capabilities/x")
     assert isinstance(answer, Unchecked)
     assert answer.absent, "a project not on this machine is absent (TCW-147 case 1a)"
@@ -372,7 +372,7 @@ def test_ac31_an_owner_not_on_this_machine_is_not_checked_never_absent(
         app_overriding_core, layout):
     import shutil
     core, app = app_overriding_core
-    shutil.rmtree(core)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(core)
     reader = production_reader(app)
     assert isinstance(reader.capability("core.capabilities/cli/x"), Unchecked)
     declare(layout, "changed: [core.capabilities/cli/x]\n")
@@ -385,7 +385,7 @@ def test_ac31_an_own_override_whose_parent_is_missing_is_not_checked(
     """Its combined Status needs `core` (Design 7.1): unchecked, not absent."""
     import shutil
     core, app = app_overriding_core
-    shutil.rmtree(core)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(core)
     answer = production_reader(app).capability("app.capabilities/cli/x")
     assert isinstance(answer, Unchecked)
     assert answer.absent, "a missing inherited project is absent (TCW-147 case 1c)"
@@ -518,7 +518,7 @@ def test_the_gate_still_refuses_an_entry_into_a_missing_project(app_and_server, 
     the records gate still refuses it."""
     import shutil
     app, server = app_and_server
-    shutil.rmtree(server)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(server)
     declare(layout, "changed: [server.capabilities/x]\n")
     [problem] = records_gate(layout, SLUG, production_reader(app))
     assert "server.capabilities/x" in problem and "could not be checked" in problem

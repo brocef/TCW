@@ -22,6 +22,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._gitbash import BASH, resolve, msys_path
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "session_bootstrap.sh"
 
@@ -46,7 +48,7 @@ def _stub(bindir: Path, name: str, body: str, shebang: str = "#!/bin/sh") -> Pat
     """
     bindir.mkdir(parents=True, exist_ok=True)
     p = bindir / name
-    p.write_text(shebang + "\n" + body)
+    p.write_text(shebang + "\n" + body, newline="\n")
     p.chmod(0o755)
     return p
 
@@ -57,9 +59,9 @@ def _recording_pipx(bindir: Path, log: Path, rc: int = 0, installs: Path | None 
     On success it also drops a `tcw` stub, the way a real install would put the
     CLI on PATH — which is what lets the follow-up run reach the steady state.
     """
-    body = f'printf "%s\\n" "$*" >> {log}\n'
+    body = f'printf "%s\\n" "$*" >> {msys_path(log)}\n'
     if installs is not None:
-        body += f'printf "#!/bin/sh\\n" > {installs}\nchmod 755 {installs}\n'
+        body += f'printf "#!/bin/sh\\n" > {msys_path(installs)}\nchmod 755 {msys_path(installs)}\n'
     body += f"exit {rc}\n"
     _stub(bindir, "pipx", body)
 
@@ -69,14 +71,14 @@ def _run(root: Path, sentinel: Path, bindir: Path, path: str | None = None):
     # The docstring's hermeticity claim, made true by construction rather than by
     # assuming /usr/bin has no pipx — distro-packaged pipx lives exactly there,
     # and a run that reached it would rebuild the developer's real install.
-    found = shutil.which("pipx", path=path)
-    assert found is None or found.startswith(f"{bindir}/"), f"real pipx on the test PATH: {found}"
+    found = resolve("pipx", path)
+    assert found is None or Path(found).parent == bindir, f"real pipx on the test PATH: {found}"
     env = {
         "PATH": path,
         "HOME": os.environ.get("HOME", "/tmp"),
     }
     return subprocess.run(
-        [str(SCRIPT), str(root), str(sentinel)],
+        [BASH, str(SCRIPT), str(root), str(sentinel)],
         capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(root.parent),
     )
 
@@ -107,7 +109,7 @@ def test_editable_install_is_left_alone(tmp_path):
     sentinel = tmp_path / "installed-version"  # never written: nothing installed us
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 0\n")  # "yes, editable"
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log)
 
@@ -131,7 +133,7 @@ def test_editable_install_owned_by_another_interpreter_is_left_alone(tmp_path):
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 0\n")  # the venv's own: "editable"
     _stub(bindir, "python3", "exit 1\n")  # PATH's: never heard of tcw
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log)
 
@@ -187,7 +189,7 @@ def test_failed_install_prints_one_line_and_retries_next_time(tmp_path):
     sentinel.write_text('__version__ = "0.0.1"\n')
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 1\n")  # a plain install: replaceable
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log, rc=1)
 
@@ -225,7 +227,7 @@ def test_failed_pinned_install_names_the_version_and_retries(tmp_path):
     sentinel.write_text('__version__ = "0.0.1"\n')
     bindir = tmp_path / "bin"
     owner = _stub(bindir, "python3.11", "exit 1\n")  # a plain install: replaceable
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log, rc=1)
 
@@ -320,7 +322,7 @@ def _owned_tcw(bindir: Path, version: str, editable: bool) -> None:
     owner = _stub(bindir, "python3.11",
                   f'if [ "$1" = - ]; then exit {0 if editable else 1}; fi\n'
                   f'echo "tcw {version}"\n')
-    _stub(bindir, "tcw", f'echo "tcw {version}"\n', shebang=f"#!{owner}")
+    _stub(bindir, "tcw", f'echo "tcw {version}"\n', shebang=f"#!{msys_path(owner)}")
 
 
 def _assert_warning(r, cli: str, skills: str) -> None:
@@ -415,9 +417,9 @@ def test_successful_install_is_compared_after_the_install(tmp_path):
     _owned_tcw(bindir, "2.5.0", editable=False)
     log = tmp_path / "pipx.log"
     _stub(bindir, "pipx",
-          f'printf "%s\\n" "$*" >> {log}\n'
-          f'printf \'#!/bin/sh\\necho "tcw 2.4.0"\\n\' > {bindir / "tcw"}\n'
-          f'chmod 755 {bindir / "tcw"}\n')
+          f'printf "%s\\n" "$*" >> {msys_path(log)}\n'
+          f'printf \'#!/bin/sh\\necho "tcw 2.4.0"\\n\' > {msys_path(bindir / "tcw")}\n'
+          f'chmod 755 {msys_path(bindir / "tcw")}\n')
 
     r = _run(root, sentinel, bindir)
 
@@ -554,8 +556,8 @@ def test_script_and_probe_together_decide_on_a_tcw_cli_install(tmp_path, editabl
     site.mkdir()
     _dist_info(site, "tcw-cli", editable)
 
-    owner = _stub(bindir, "python3.11", f'PYTHONPATH={site} exec {sys.executable} -S "$@"\n')
-    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{owner}")
+    owner = _stub(bindir, "python3.11", f'PYTHONPATH="{site}" exec "{msys_path(sys.executable)}" -S "$@"\n')
+    _stub(bindir, "tcw", "exit 0\n", shebang=f"#!{msys_path(owner)}")
     log = tmp_path / "pipx.log"
     _recording_pipx(bindir, log)
 
@@ -604,7 +606,7 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
     _recording_pipx(bindir, log)
 
     r = subprocess.run(
-        [str(SCRIPT), str(REPO), str(sentinel)],
+        [BASH, str(SCRIPT), str(REPO), str(sentinel)],
         capture_output=True, text=True, encoding="utf-8", cwd=str(REPO),
         env={**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"},
     )

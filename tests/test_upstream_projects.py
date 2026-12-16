@@ -14,6 +14,7 @@ from tcw.store.base import ParentLink
 from tcw.store.project import FsProjectRegistry
 import yaml
 
+from tests.removal import remove_tree
 from tests.projectfiles import write_config, write_manifest
 
 
@@ -410,8 +411,7 @@ def test_projects_list_names_the_upstream_as_a_parent(tmp_path):
 
 def test_projects_list_names_an_absent_upstream(tmp_path):
     root, _ = _cli_family(tmp_path)
-    import shutil
-    shutil.rmtree(tmp_path / "core")
+    remove_tree(tmp_path / "core")
     core = _listed(root / "a")["core"]
     assert (core["relation"], core["present"]) == ("parent", False)
 

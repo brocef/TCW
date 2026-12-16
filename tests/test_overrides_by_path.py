@@ -136,7 +136,7 @@ def snapshot(root: Path) -> dict[str, bytes]:
         base = root / "docs" / tree
         for f in sorted(base.rglob("*")):
             if f.is_file():
-                out[str(f.relative_to(root))] = f.read_bytes()
+                out[f.relative_to(root).as_posix()] = f.read_bytes()
     return out
 
 

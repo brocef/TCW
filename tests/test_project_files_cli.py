@@ -23,6 +23,7 @@ import yaml
 
 from tcw import __version__
 from tcw.ids import parse_full_id
+from tests.shell_support import python_command
 from tests.projectfiles import config_file, local_config_file, write_config, write_local_config
 from tests.projectfiles import write_manifest
 
@@ -55,7 +56,7 @@ def personal_env(tmp_path: Path) -> dict:
     """Personal files on, with the user-wide file and home inside the test."""
     (tmp_path / "home").mkdir(exist_ok=True)
     return {"TCW_NO_PERSONAL_CONFIG": None, "XDG_CONFIG_HOME": str(tmp_path / "xdg"),
-            "HOME": str(tmp_path / "home")}
+            "HOME": str(tmp_path / "home"), "USERPROFILE": str(tmp_path / "home")}
 
 
 def git(root: Path, *argv: str) -> str:
@@ -410,13 +411,14 @@ def test_ac9_an_edit_keeps_an_older_4x_version(tmp_path, monkeypatch, capsys):
 # -- AC 10, 14c: paths read from the project root -------------------------------------
 
 
-PROMPTS = """\
+CONFIG_DIR = python_command("import os; print('config-dir=' + os.environ['TCW_CONFIG_DIR'])")
+PROMPTS = f"""\
 work:
   stages:
     spec:
       prompt:
         - file: docs/x.md
-        - generate: 'printf "config-dir=%s\\n" "$TCW_CONFIG_DIR"'
+        - generate: {json.dumps(CONFIG_DIR)}
 """
 
 
@@ -447,8 +449,7 @@ def test_ac10_a_file_binding_may_not_leave_the_project_root(tmp_path):
 def test_ac14c_a_personal_command_binding_sees_the_project_root(tmp_path):
     root = project(tmp_path / "p", "p")
     write_local_config(root, "work:\n  stages:\n    spec:\n      prompt:\n"
-                             "        - generate: 'printf \"config-dir=%s\\n\" "
-                             "\"$TCW_CONFIG_DIR\"'\n")
+                             f"        - generate: {json.dumps(CONFIG_DIR)}\n")
     ran = tcw(root, "work", "stage", "prompt", "spec", env=personal_env(tmp_path))
     assert ran.code == 0, ran
     assert f"config-dir={root.resolve()}\n" in ran.out, ran.out
@@ -624,16 +625,16 @@ def test_ac13_a_3x_connection_is_reported_and_not_read(tmp_path):
     write_config(ws, "id: ws\nchildren:\n- old\n")
     manifest = write_manifest(ws, {"old": "../old"})
     # TCW-107 Design 2.6: the problem is the entry's, naming its file.
-    entry = f"entry for 'old' in {manifest.resolve()} places it at {old.resolve()}, which {LEGACY}"
+    entry = f"entry for 'old' in {manifest.resolve().as_posix()} places it at {old.resolve().as_posix()}, which {LEGACY}"
     for argv in (("project", "list"), ("validate",)):
         ran = tcw(ws, *argv)
         assert ran.code == 1, ran
         assert entry in ran.out + ran.err, ran
-        assert (ran.out + ran.err).count(str(old.resolve())) == 1, \
+        assert (ran.out + ran.err).count(old.resolve().as_posix()) == 1, \
             "the folder is named once"
-        assert str(old.resolve() / "tcw-config.yaml") not in ran.out + ran.err, \
+        assert (old.resolve() / "tcw-config.yaml").as_posix() not in ran.out + ran.err, \
             "the 3.x file was read"
-        assert str(deeper.resolve()) not in ran.out + ran.err, \
+        assert deeper.resolve().as_posix() not in ran.out + ran.err, \
             "the 3.x file's connections were followed"
     ran = tcw(ws, "validate")
     assert ran.out.splitlines() == [f"error: .tcw/tcw-manifest.yaml: {entry}"], ran
@@ -747,7 +748,7 @@ def test_ac13a_a_connected_project_from_a_newer_tcw_is_that_connections_problem(
     assert ran.code == 1, ran
     # TCW-107 Design 2.6: the problem is the entry's that placed `app` there.
     assert (f"error: .tcw/tcw-manifest.yaml: entry for 'app' in "
-            f"{(ws / '.tcw' / 'tcw-manifest.yaml').resolve()} places it at {app.resolve()}, "
+            f"{(ws / '.tcw' / 'tcw-manifest.yaml').resolve().as_posix()} places it at {app.resolve().as_posix()}, "
             f"whose .tcw/tcw-config.yaml was written by TCW 99.0 (tcw-version 99.0.0), "
             f"newer than this TCW ({__version__}); upgrade TCW") in ran.out.splitlines(), ran
 

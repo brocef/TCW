@@ -105,7 +105,8 @@ def _same(text: str, base: Path) -> str:
     `rewrote` lines,
     its state file's and its description's, joined as the one line a
     front-matter record's single file gets."""
-    text = text.replace(str(base.resolve()), "<base>").replace(str(base), "<base>")
+    for spelled in (base.resolve().as_posix(), str(base.resolve()), base.as_posix(), str(base)):
+        text = text.replace(spelled, "<base>")
     text = _RECORD_FILE.sub(lambda m: f"<{m.group(1)}:{m.group(2)}>", text)
     text = re.sub(r"(<(?:taxonomy|capabilities):[^>]+>):\d+:", r"\1:", text)
     lines: list[str] = []

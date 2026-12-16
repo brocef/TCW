@@ -86,7 +86,7 @@ def test_paths(p):
     write_item(p, "2026-10-01-a", {"title": "a", "stage": "review"})
     r = tcw(["path", "2026-10-01-a", "review", "--next"], p)
     assert (r.code, r.err) == (0, "")
-    assert r.out.endswith("review/round-1.md\n") and r.out.count("\n") == 1
+    assert r.out.endswith(f"review{os.sep}round-1.md\n") and r.out.count("\n") == 1
     assert os.path.isabs(r.out.strip())
     r = tcw(["path", "2026-10-01-a", "spec", "--handoff"], p)
     assert r.code == 0, r.err

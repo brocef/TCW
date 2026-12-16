@@ -92,7 +92,7 @@ def test_ac33_a_patch_of_an_inherited_capability_is_read_only(family, served):
 
 def test_ac33_a_missing_parent_answers_503(family, serve_project):
     core, app = family
-    shutil.rmtree(core)
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(core)
     answer = serve_project(app).get("/api/taxonomy?scope=up")
     assert_error(answer, 503, "inherited-unavailable")
     assert "'core'" in answer.json["error"]

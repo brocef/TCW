@@ -1376,7 +1376,7 @@ def test_provision_obtains_a_declared_tree_store(tmp_path, monkeypatch, capsys,
 
     assert (checkout / "trees" / component).is_dir()
     assert main([component, "path"]) == 0
-    assert capsys.readouterr().out.strip().endswith(f"trees/{component}")
+    assert Path(capsys.readouterr().out.strip()).parts[-2:] == ("trees", component)
 
 
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])

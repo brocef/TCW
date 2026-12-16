@@ -5,6 +5,8 @@ import hashlib
 import subprocess
 from pathlib import Path
 
+import os
+
 import pytest
 import yaml
 
@@ -217,18 +219,23 @@ def test_remove_refuses_capability_nested_in_a_dot_directory(tmp_path):
     _assert_nothing_removed(root, before)
 
 
-def test_remove_treats_a_glob_character_in_the_path_literally(tmp_path):
+# `*` cannot be part of a Windows file name; `[b]` can, and is a glob too.
+@pytest.mark.parametrize("glob, other", [
+    pytest.param("a*", "abc", marks=pytest.mark.skipif(
+        os.name == "nt", reason="a Windows file name cannot hold '*'")),
+    ("a[b]", "ab")])
+def test_remove_treats_a_glob_character_in_the_path_literally(tmp_path, glob, other):
     """A path is a git pathspec to `git rm`, where `a*` also matches `abc`."""
     root = repo(tmp_path, "solo")
-    write_cap(root, "a*", Status="Supported")
-    write_cap(root, "abc", Status="Supported")
+    write_cap(root, glob, Status="Supported")
+    write_cap(root, other, Status="Supported")
     subprocess.run(["git", "-C", str(root), "commit", "-qm", "seed"], check=True)
     # The name breaks the identifier rule, so only a full identifier built in
     # code names it; a command refuses the text (TCW-110 Design 1.6).
-    store(root).remove(FullId("solo", "capabilities", "a*"))
-    assert store(root).get_view("a*") is None
-    assert store(root).get_view("abc") is not None
-    assert (root / "docs" / "capabilities" / "abc" / CAPABILITY_STATE).is_file()
+    store(root).remove(FullId("solo", "capabilities", glob))
+    assert store(root).get_view(glob) is None
+    assert store(root).get_view(other) is not None
+    assert (root / "docs" / "capabilities" / other / CAPABILITY_STATE).is_file()
 
 
 def test_remove_skips_a_folder_that_vanished_after_listing(tmp_path, monkeypatch):

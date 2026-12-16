@@ -5,6 +5,7 @@ so the failure modes that do not announce themselves — unbounded memory, a
 deadlocked drain, an orphaned grandchild — fail loudly rather than hang.
 """
 
+import shlex
 import os
 import signal
 import subprocess
@@ -95,7 +96,7 @@ def test_a_chatty_stderr_does_not_deadlock(tmp_path):
         "printf 'noisy diagnostics line %d\\n' $i >&2; i=$((i+1)); done\n"
         "printf 'the prompt'\n")
     script.chmod(0o755)
-    assert _run(str(script), tmp_path, timeout=60).text == "the prompt"
+    assert _run(shlex.quote(script.as_posix()), tmp_path, timeout=60).text == "the prompt"
 
 
 def test_the_timeout_fails_rather_than_truncating(tmp_path):
@@ -104,6 +105,7 @@ def test_the_timeout_fails_rather_than_truncating(tmp_path):
     assert "timeout" in str(e.value)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="os.kill(pid, 0) terminates a process on Windows rather than probing it, and $$ there is an MSYS pid; test_a_grandchild_does_not_survive_the_kill_on_windows covers the tree kill")
 def test_a_grandchild_does_not_survive_the_timeout(tmp_path):
     """`shell=True` means the child is a shell; killing it alone leaves the
     pipeline it started running, holding the pipes open."""

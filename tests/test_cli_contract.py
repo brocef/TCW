@@ -36,6 +36,7 @@ from tcw.errors import BackendError, Refused
 from tcw.work.jira.backend import JiraBackend
 from tcw.work.model import Item, Slug
 from tests.work.jira.conftest import ME, fake, jira_config  # noqa: F401
+from tests.shell_support import python_command
 from tests.projectfiles import config_file, write_config, write_config_file, write_local_config
 from tests.projectfiles import write_manifest
 from tests.statefiles import write_state, ITEM_STATE, TAXONOMY_STATE
@@ -388,8 +389,9 @@ def test_list_flag_shapes(fx):
 def test_hooks(fx):
     record = fx / "hook.txt"
     configure(fx, stages={
-        "spec": {"pre": [{"command": f'printf "%s %s" "$TCW_SLUG" "$PWD" > {record}'}],
-                 "post": [{"command": "false"}]}})
+        "spec": {"pre": [{"command": python_command(
+            f"import os; open({record.as_posix()!r}, 'w').write(os.environ['TCW_SLUG'] + ' ' + os.getcwd())")}],
+                 "post": [{"command": python_command("raise SystemExit(1)")}]}})
     slug = new(fx)
     sub = fx / "docs"
     result = run(sub, "work", "advance", slug)
@@ -397,7 +399,7 @@ def test_hooks(fx):
     tcw_slug, cwd = record.read_text().split(" ", 1)
     assert tcw_slug == slug and Path(cwd).resolve() == fx.resolve()
 
-    configure(fx, stages={"plan": {"pre": [{"command": "false"}]}})
+    configure(fx, stages={"plan": {"pre": [{"command": python_command("raise SystemExit(1)")}]}})
     assert run(fx, "work", "advance", slug).code == 3
 
 

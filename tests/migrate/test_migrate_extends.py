@@ -164,8 +164,8 @@ def test_a_related_project_migrated_or_not_gives_the_same_files(tcw, tmp_path):
                 and not l.startswith("  A8 ")]
     assert reports(one) == reports(two)
     # Only the run whose sib and ws are still 3.x names them, parents first.
-    assert [l.split(":", 1)[0] for l in one.err.splitlines() if l.startswith("  A8 ")] \
-        == [f"  A8 {tmp_path / 'one/ws'}", f"  A8 {tmp_path / 'one/ws/sib'}"]
+    assert [l.split(": ", 1)[0] for l in one.err.splitlines() if l.startswith("  A8 ")] \
+        == [f"  A8 {(tmp_path / 'one/ws').as_posix()}", f"  A8 {(tmp_path / 'one/ws/sib').as_posix()}"]
     assert f"migrate it with 'tcw -C {(tmp_path / 'one/ws').as_posix()} migrate'" in one.err
     assert "  A8 " not in two.err and "  A12 " not in one.err
 
@@ -179,8 +179,8 @@ def test_a8_in_a_workspace_lists_a_parent_before_its_child(tcw, tmp_path):
                                  "  children:\n    deep: deep\n")
     project(tmp_path / "ws/sub/deep", "id: deep\nprojects:\n  parent:\n    sub: ..\n")
     done = migrate(tcw, ws)
-    assert [l.split(":", 1)[0] for l in done.err.splitlines() if l.startswith("  A8 ")] \
-        == [f"  A8 {tmp_path / 'ws/sub'}", f"  A8 {tmp_path / 'ws/sub/deep'}"]
+    assert [l.split(": ", 1)[0] for l in done.err.splitlines() if l.startswith("  A8 ")] \
+        == [f"  A8 {(tmp_path / 'ws/sub').as_posix()}", f"  A8 {(tmp_path / 'ws/sub/deep').as_posix()}"]
 
 
 # ── E5 and loops: B4 ────────────────────────────────────────────────────────

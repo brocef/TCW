@@ -77,7 +77,7 @@ def _launch(cwd: Path, tmp_path: Path, *args: str, path: str | None = None):
         [sys.executable, "-m", "tcw.cli", "serve", "--no-open", *args],
         cwd=cwd, env=_env(tmp_path, path), stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
-        preexec_fn=_default_sigint)
+        **({} if sys.platform == "win32" else {"preexec_fn": _default_sigint}))
 
 
 def _default_sigint() -> None:
@@ -121,6 +121,7 @@ def _python_only_path(tmp_path: Path) -> str:
     return str(bin_dir)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM on Windows is TerminateProcess, which the server cannot catch, so it never says stopped or exits 0")
 def test_stdout_is_the_url_alone_and_sigterm_exits_0(project, tmp_path):
     process = _launch(project, tmp_path, "--port", "0",
                       path=_python_only_path(tmp_path))
@@ -139,6 +140,7 @@ def test_stdout_is_the_url_alone_and_sigterm_exits_0(project, tmp_path):
     assert "Serving TCW at" not in line + out + err   # the 2.x line it replaces
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send SIGINT to one child process: send_signal takes only CTRL_C_EVENT and CTRL_BREAK_EVENT, which reach a whole console group")
 def test_ctrl_c_ends_by_sigint_with_one_line(project, tmp_path):
     """Ctrl-C on `tcw serve` is an interrupt like any other command's: one
     line, no traceback, and the process ends by SIGINT (TCW-139 AC 2)."""
@@ -172,9 +174,10 @@ def test_an_interrupt_leaves_serve_and_closes_the_port(project, monkeypatch, cap
         server.serve(project, port=0, open_browser=False)
     assert capsys.readouterr().err == ""
     with pytest.raises(ConnectionRefusedError):
-        socket.create_connection(("127.0.0.1", seen["port"]), timeout=2).close()
+        socket.create_connection(("127.0.0.1", seen["port"]), timeout=10).close()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no pgrep on Windows; test_only_read_only_git_runs_while_answering checks in-process what serve starts")
 def test_no_child_process_after_start(project, tmp_path):
     process = _launch(project, tmp_path, "--port", "0")
     try:

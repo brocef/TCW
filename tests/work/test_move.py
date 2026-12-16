@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import shlex
 import json
 import os
 import subprocess
@@ -127,6 +128,7 @@ def test_ac11_the_renamed_items_own_id_follows(tcw, demo):
     assert state(demo, f"{NEW}/{P}")["id"] == P
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="a read-only folder does not refuse writes into it on Windows, so chmod cannot make the stop; test_every_stop_of_a_rename_is_finished_by_running_again makes it portably")
 def test_ac11_a_stop_is_finished_by_running_again(tcw, demo):
     clean = demo.parent / "clean"
     import shutil
@@ -321,7 +323,7 @@ def test_ac25_a_move_runs_no_hook_and_starts_no_process(tcw, demo, monkeypatch, 
     config = demo / ".tcw/tcw-config.yaml"
     data = yaml.safe_load(config.read_text())
     marker = demo.parent / "hook-ran"
-    bound = [{"command": f"touch {marker}"}]
+    bound = [{"command": f"touch {shlex.quote(marker.as_posix())}"}]
     data.setdefault("work", {})["stages"] = {
         s: {"pre": bound, "post": bound} for s in ("request", "spec", "plan")}
     from tests.projectfiles import write_config_file

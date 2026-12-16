@@ -4,6 +4,7 @@ and 12's server half)."""
 
 from __future__ import annotations
 
+import shlex
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -409,7 +410,7 @@ def adopting(tmp_path, monkeypatch, personal_on, serve_project):
 
 def test_adopting_runs_the_request_stages_post_hook(adopting, tmp_path):
     ran = tmp_path / "hook-ran"
-    served, key = adopting(f"echo $TCW_SLUG > {ran}")
+    served, key = adopting(f"echo $TCW_SLUG > {shlex.quote(ran.as_posix())}")
     answer = served.post(f"/api/tickets/{key}/adopt", {})
     assert answer.status == 201, answer.body
     slug = f"tcw.work/{key}-adopt-me"

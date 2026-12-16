@@ -12,6 +12,7 @@ reason.
 """
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -174,7 +175,9 @@ def _plant(root, component="taxonomy", link="link", to="../capabilities/secret")
     """A planted directory symlink, with a node already sitting behind it."""
     (root / "docs" / "capabilities" / "secret").mkdir(parents=True, exist_ok=True)
     (root / "docs" / component / "alpha").mkdir(parents=True, exist_ok=True)
-    (root / "docs" / component / "alpha" / link).symlink_to(f"../{to}")
+    # Native separators: Windows cannot follow a link whose target holds `/`.
+    (root / "docs" / component / "alpha" / link).symlink_to(
+        Path("..", to), target_is_directory=True)
     return root / "docs" / "capabilities" / "secret"
 
 
@@ -226,7 +229,7 @@ def _cap_link(root, target_has_meta=True):
         write_state(outside / CAPABILITY_STATE,
             "name: Outside\nStatus: Supported\n")
         (outside / "description.md").write_text("OUTSIDE BODY")
-    (root / "docs" / "capabilities" / "link").symlink_to("../../outside")
+    (root / "docs" / "capabilities" / "link").symlink_to(Path("../../outside"), target_is_directory=True)
     return outside
 
 

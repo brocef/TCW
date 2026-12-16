@@ -124,7 +124,7 @@ def test_b3_a_planned_state_file_4_0_refuses(tcw, tmp_path, monkeypatch):
     real = object_folders.parse_state_text
 
     def refusing(text, file):
-        if str(file).endswith("invoice/tcw-taxonomy.yaml"):
+        if Path(file).as_posix().endswith("invoice/tcw-taxonomy.yaml"):
             return None, "made to refuse"
         return real(text, file)
     monkeypatch.setattr(object_folders, "parse_state_text", refusing)

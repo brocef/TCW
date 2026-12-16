@@ -297,7 +297,7 @@ def test_a_move_across_filesystems_is_refused_then_finished_by_hand(tcw, fake, t
     real = os.rename
 
     def rename(a, b, *rest, **kwargs):
-        if str(a).endswith(old):
+        if Path(a).as_posix().endswith(old):
             raise OSError(errno.EXDEV, "Invalid cross-device link")
         return real(a, b, *rest, **kwargs)
     with monkeypatch.context() as patch:

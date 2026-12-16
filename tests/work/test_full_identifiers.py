@@ -4,6 +4,7 @@ carries, and what `tcw-work-item.yaml` stores, in a files-backend project `demo`
 
 from __future__ import annotations
 
+import shlex
 import hashlib
 import io
 import json
@@ -147,7 +148,7 @@ def _bound(root, stages):
 
 def test_ac19_a_pre_command_sees_the_full_identifier(tcw, demo, tmp_path):
     seen = tmp_path / "seen.txt"
-    _bound(demo, {"spec": {"pre": [{"command": f'printf "%s" "$TCW_SLUG" > {seen}'}]}})
+    _bound(demo, {"spec": {"pre": [{"command": f'printf "%s" "$TCW_SLUG" > {shlex.quote(seen.as_posix())}'}]}})
     made = _new(tcw, demo, "Add login")
     assert tcw(["work", "advance", made], demo).code == 0
     assert seen.read_text() == made == wid("demo", f"{TODAY}-add-login")
@@ -163,7 +164,7 @@ def test_ac19_the_stage_prompt_names_the_full_identifier(tcw, demo):
 
 def test_ac19_a_generate_binding_gets_schema_2_and_the_marker_follows(tcw, demo, tmp_path):
     saved = tmp_path / "payload.json"
-    _bound(demo, {"spec": {"prompt": [{"generate": f"cat > {saved}; printf ok"}]}})
+    _bound(demo, {"spec": {"prompt": [{"generate": f"cat > {shlex.quote(saved.as_posix())}; printf ok"}]}})
     made = _new(tcw, demo, "Add login")
     folder = made.partition("/")[2]
     assert tcw(["work", "stage", "prompt", "spec", folder], demo).code == 0

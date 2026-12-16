@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import ast
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -112,6 +113,7 @@ def test_only_read_only_git_runs_while_answering(prepared, monkeypatch):
     assert [a for a in started if not _allowed(a)] == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no pgrep on Windows, and SIGTERM on Windows is TerminateProcess, which the server cannot catch, so it never exits 0")
 def test_the_child_process_starts_no_child(prepared, tmp_path):
     family, mine = prepared
     process = _launch(family.p, tmp_path, "--port", "0")

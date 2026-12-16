@@ -3,6 +3,7 @@ of a failed `post` hook, and the personal-change note (TCW-72 AC 10, 11)."""
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 
 from tcw.work.advance import advance
@@ -58,7 +59,7 @@ def _post_hook_record(personal, layer: str, tmp_path) -> tuple[str, str]:
     record = tmp_path / f"{layer}.txt"
     project(personal)
     hook = {"work": {"stages": {"spec": {"post": [
-        {"command": f'printf "%s|%s" "$TCW_CONFIG_DIR" "$PWD" > {record}'}]}}}}
+        {"command": f'printf "%s|%s" "$TCW_CONFIG_DIR" "$(pwd -W 2>/dev/null || pwd)" > {shlex.quote(record.as_posix())}'}]}}}}
     getattr(personal, layer)(hook)
     made = tcw(personal.root, "work", "new", "X")
     assert made.code == 0, made

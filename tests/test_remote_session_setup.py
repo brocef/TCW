@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._gitbash import BASH, git_mode, resolve
+
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "remote_session_setup.sh"
 
@@ -96,8 +98,8 @@ def _run(tmp_path: Path, root: Path, *args: str, **env_overrides: str):
     # The docstring's hermeticity claim, made true rather than assumed: a run
     # that reached the real python3 would install into the developer's own
     # interpreter.
-    found = shutil.which("python3", path=path)
-    assert found is not None and found.startswith(f"{bindir}/"), f"real python3 on the test PATH: {found}"
+    found = resolve("python3", path)
+    assert found is not None and Path(found).parent == bindir, f"real python3 on the test PATH: {found}"
 
     env = {
         "PATH": path,
@@ -106,7 +108,7 @@ def _run(tmp_path: Path, root: Path, *args: str, **env_overrides: str):
     }
     env.update({k: v for k, v in env_overrides.items() if v is not None})
     proc = subprocess.run(
-        [str(SCRIPT), *args],
+        [BASH, str(SCRIPT), *args],
         capture_output=True,
         text=True, encoding="utf-8",
         env=env,
@@ -129,8 +131,10 @@ def _calls(log) -> list[str]:
 
 
 def test_script_parses_and_is_executable():
-    subprocess.run(["bash", "-n", str(SCRIPT)], check=True)
-    assert SCRIPT.stat().st_mode & stat.S_IXUSR, f"{SCRIPT} is not executable"
+    subprocess.run([BASH, "-n", str(SCRIPT)], check=True)
+    assert git_mode(REPO, SCRIPT) == "100755", f"{SCRIPT} is not executable"
+    if os.name != "nt":
+        assert SCRIPT.stat().st_mode & stat.S_IXUSR, f"{SCRIPT} is not executable"
 
 
 # --- the gate ---------------------------------------------------------------

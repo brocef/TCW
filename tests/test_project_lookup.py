@@ -589,6 +589,7 @@ def test_the_search_never_reads_inside_a_protected_folder_next_to_it(
     still tested."""
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))  # `Path.home()` on Windows
     monkeypatch.setattr(project_module, "_ON_MACOS", True)
     app = proj(home / "proj", "app")
     for name in ("Desktop", "Documents", "Downloads"):

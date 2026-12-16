@@ -380,7 +380,7 @@ def test_a_location_with_an_uppercase_scheme_is_read_as_the_address(
         set_location(app, component, f"{scheme}://app.path/other")
         checked = tcw(["validate"], app)
         assert "is not a tcw:// address" not in checked.out + checked.err
-        lines = [line.replace(f"{scheme}://", "tcw://").replace(str(tmp_path / folder), "<root>")
+        lines = [line.replace(f"{scheme}://", "tcw://").replace((tmp_path / folder).as_posix(), "<root>")
                  for line in checked.out.splitlines() if f"{component}.path" in line]
         reports[scheme] = (checked.code, lines)
     assert reports["TCW"] == reports["tcw"]

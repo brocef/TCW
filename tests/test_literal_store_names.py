@@ -2,6 +2,7 @@
 (spec: 2026-09-15-refuse-glob-and-path-characters-in-store-names)."""
 
 import json
+import sys
 import subprocess
 import threading
 from pathlib import Path
@@ -64,6 +65,8 @@ def test_a_glob_named_capability_is_refused_and_writes_nothing(root, capsys):
     assert not (root / "docs" / "capabilities" / "a*").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="a Windows file name cannot hold `*`, so no `a*` folder can exist")
 def test_writing_a_glob_named_capability_leaves_its_neighbour_alone(root, capsys):
     star = root / "docs" / "capabilities" / "a*"
     star.mkdir(parents=True)

@@ -12,6 +12,8 @@ import json
 import subprocess
 from pathlib import Path
 
+from tests.test_project_files_cli import CONFIG_DIR
+
 import pytest
 import yaml
 
@@ -92,7 +94,7 @@ def test_ac17_the_main_checkouts_personal_configuration(tmp_path):
     local = write_local_config(app, (
         "user:\n  name: Someone Else\nwork:\n  stages:\n    spec:\n      prompt:\n"
         "        - file: docs/x.md\n"
-        "        - generate: 'printf \"config-dir=%s\\n\" \"$TCW_CONFIG_DIR\"'\n"))
+        f"        - generate: {json.dumps(CONFIG_DIR)}\n"))
     (app / "docs" / "x.md").write_text("WORDS FROM THE MAIN CHECKOUT\n")
     (worktree / "docs" / "x.md").write_text("WORDS FROM THE WORKTREE\n")
     env = personal_env(tmp_path)

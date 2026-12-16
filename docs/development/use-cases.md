@@ -893,6 +893,16 @@ issue #89), from Git Bash and PowerShell.
   message reads the same on all three. A value a program reads, such as
   `tcw work path`, `tcw project path` or `--json`, stays in the system's own
   form (TCW-229, `path_text` in `tcw/output.py`).
+- A hook or `generate` command runs in `sh` on all three systems, on
+  Windows the `sh` of Git for Windows, found on `PATH` or beside `git.exe`
+  and never in the current folder; cmd runs it only where there is no `sh`
+  (TCW-233, `shell_args` in `tcw/work/hooks.py`).
+- A path TCW writes into a shared file, such as a store's `path` from
+  `tcw project new`, uses `/`, and a store location absolute on any system
+  is refused on every system (TCW-234).
+- A reader that stops reading, as `head` does, ends the output quietly on
+  Windows too, where the write fails with EINVAL rather than a broken pipe
+  (TCW-234, `_reader_gone` in `tcw/cli.py`).
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
@@ -908,12 +918,19 @@ issue #89), from Git Bash and PowerShell.
   back out of it, such as `../nowhere/../base`, is accepted on Windows,
   which reads `..` as text, and refused on macOS and Linux, which find
   `nowhere` missing. It leads to the same folder either way. No item yet.
+- A hook written for cmd changes meaning on Windows now that `sh` runs it,
+  and under Git's `sh` a `\\` reaches a native program as `\`, so a
+  Windows path in a hook is written with `/` (TCW-233). No item: it is the
+  documented behaviour.
+- `tcw migrate`'s advice for putting a file back is quoted for cmd on
+  Windows; PowerShell needs `&` before it. No item yet.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
-- The suite does not run on Windows in CI (TCW-207), and on Windows about
-  250 of its tests fail, mostly ones that run POSIX shell commands or make
-  symbolic links (TCW-231). The Windows reading path
+- The suite passes on Windows (TCW-231), but CI does not run it there
+  (TCW-207). Tests that need what Windows lacks (a POSIX permission bit,
+  `SIGINT` to one child, `pgrep`) are skipped there with that reason. The
+  Windows reading path
   is tested by simulation on macOS and Linux; its tests that use the real
   `PeekNamedPipe` run only on Windows.
 

@@ -1,5 +1,6 @@
 """`tcw work stage` — legality, stream discipline, and writing nothing."""
 
+import shlex
 import hashlib
 import re
 import subprocess
@@ -135,7 +136,7 @@ def test_gate_inbox_runs_the_stages_pre_bindings(tmp_path):
     root = _node(tmp_path)
     sentinel = (tmp_path / "INBOX-CHECK").resolve()
     _configure(root, {"stages": {"inbox": {
-        "pre": [{"command": f"touch {sentinel}"}],
+        "pre": [{"command": f"touch {shlex.quote(sentinel.as_posix())}"}],
         "prompt": [{"blob": "triage it"}]}}})
 
     r = _cli(root, "inbox")
