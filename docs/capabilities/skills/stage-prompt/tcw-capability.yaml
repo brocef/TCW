@@ -1,0 +1,6 @@
+tcw-version: 4.3.0
+name: Load one stage's complete instructions into the agent with a skill
+Status: Supported
+Feature: tcw.taxonomy/stage-prompt-skill
+Subject:
+- tcw.taxonomy/skill
