@@ -30,6 +30,7 @@ SURFACE = {
     "capabilities list", "capabilities show", "capabilities path", "capabilities add",
     "capabilities set", "capabilities reset", "capabilities rm", "capabilities search",
     "capabilities drift", "capabilities rename", "capabilities move",
+    "capabilities procedure", "taxonomy procedure",
     "work new", "work list", "work show", "work path", "work edit", "work advance",
     "work discard", "work comment", "work rename", "work move", "work stage prompt",
     "work procedure", "work lifecycle", "work docs", "work tags list", "work tags add",
@@ -82,7 +83,7 @@ def leaves(commands):
 
 
 def test_the_surface_is_exactly_the_3_0_column(leaves):
-    assert len(SURFACE) == 49
+    assert len(SURFACE) == 51
     assert set(leaves) == SURFACE
 
 

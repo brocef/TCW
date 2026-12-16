@@ -35,6 +35,11 @@ text for text, and nothing else in the file was touched.
 since `--parent` now puts a part's folder inside its parent's by default. The
 recorded step was replaced by the new one, text for text, and nothing else in
 the file was touched.
+
+**Re-captured again by TCW-199**, for the implement prompt's step 6 only, which
+now says to word each record as the two `procedure create` commands say. The
+recorded step was replaced by the new one, text for text, and nothing else in
+the file was touched.
 """
 
 import json

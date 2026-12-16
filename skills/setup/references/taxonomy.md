@@ -44,7 +44,9 @@ involves.
 
 Present the draft. Run a lightweight loop with the user — add / cut / rename /
 merge / re-nest / split vocabulary from feature — until they're satisfied. Then
-write the agreed entries:
+write the agreed entries, worded as the project's instructions say: read them
+with `tcw taxonomy procedure create` and follow them, within the rules of the
+`taxonomy-create` skill.
 
 **Write all vocabulary first, then the features.** This ordering is a
 requirement, not a convention: `add` refuses a `--vocab` ref that does not

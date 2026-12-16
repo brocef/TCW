@@ -29,7 +29,8 @@ another project names nothing here.
 
 Work is the last layer in `Vocabulary → Features → Capabilities → Work`; an item
 may change any earlier one. For a change users will notice, check those layers
-in order first. **REQUIRED SUB-SKILL: Use the `capabilities` skill.**
+in order first. **REQUIRED SUB-SKILL: Use the `capabilities` skill.** Each record
+is written with the `capabilities-create` or `taxonomy-create` skill.
 
 ## Stages
 

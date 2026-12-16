@@ -136,6 +136,8 @@ def test_the_allowlist_is_importable_and_exact():
         "work.stages.*.prompt",
         "work.stages.*.post",
         "work.procedures.*",
+        "capabilities.procedures.*",
+        "taxonomy.procedures.*",
         "work.jira.credentials.email-env",
         "work.jira.credentials.token-env",
     )

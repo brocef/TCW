@@ -68,8 +68,9 @@ from tcw.store.checkouts import (
 )
 from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, LOCAL_MANIFEST,
                                LOCAL_MANIFEST_NAME, LOCAL_SENTINEL, MANIFEST_NAME,
-                               LEGACY_SENTINEL, SENTINEL, TCW_FOLDER, V3, V4,
-                               find_marker, legacy_message, version_problem,
+                               SENTINEL, TCW_FOLDER, UNREADABLE, V3, V4,
+                               find_marker, legacy_config, legacy_message,
+                               unreadable_message, version_problem,
                                without_version)
 from tcw.store.project import (FsProjectRegistry, _below, forget_registries, git_environment,
                                passed_over, read_as_written, validate_project_id,
@@ -333,19 +334,25 @@ def find_project_root(start: Path | None = None) -> Path | None:
     symlinked cwd chains identically.
 
     None, too, when the nearest marker is a TCW 3.x project's root
-    `tcw-config.yaml`: the walk never passes a 3.x project to reach an outer
-    4.0 one, which would act on the wrong project. Every command refuses a 3.x
-    project first (`refuse_legacy_project`), naming `tcw migrate`."""
+    `tcw-config.yaml`, or a root `tcw-config.yaml` that cannot be read: the
+    walk never passes a 3.x project, or what may be a damaged one, to reach an
+    outer 4.0 one, which would act on the wrong project. Every command refuses
+    either first (`refuse_legacy_project`). A root file of another tool's,
+    one that parses with no `id`, is passed over (TCW-171)."""
     found = find_marker(start)
     return found[0] if found is not None and found[1] == V4 else None
 
 
 def refuse_legacy_project(start: Path | None = None) -> None:
     """Refuse, exit 1, when the nearest project marker above `start` is a TCW
-    3.x project (TCW-106 Design 4.1). Run once for every command, first."""
+    3.x project (TCW-106 Design 4.1), or a root `tcw-config.yaml` that cannot
+    be read (TCW-171 Design 4), naming that file. Run once for every command,
+    first."""
     found = find_marker(start)
     if found is not None and found[1] == V3:
         raise BackendError(legacy_message(found[0]))
+    if found is not None and found[1] == UNREADABLE:
+        raise BackendError(unreadable_message(found[0]))
 
 
 def refuse_retired_config(start: Path | None = None) -> None:
@@ -4529,7 +4536,7 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
                     f"leads outside the clone")
     config = clone / at / SENTINEL
     if not config.is_file():
-        if (clone / at / LEGACY_SENTINEL).is_file():
+        if legacy_config(clone / at):
             return f"{project_id}: {url}: {legacy_message(clone / at)}"
         return f"{project_id}: {url} has no TCW project at '{where}'"
     try:

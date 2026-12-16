@@ -93,6 +93,8 @@ ROWS: dict[str, tuple[list[str], int]] = {
     "work move": (["work", "move", "fx.work/2026-10-01-a", "--top"], 1),
     "work stage prompt": (["work", "stage", "prompt", "spec"], 1),
     "work procedure": (["work", "procedure", "audit-backlog"], 0),
+    "capabilities procedure": (["capabilities", "procedure", "create"], 0),
+    "taxonomy procedure": (["taxonomy", "procedure", "create"], 0),
     "work lifecycle": (["work", "lifecycle"], 1),
     "work docs": (["work", "docs"], 1),
     "work tags list": (["work", "tags", "list"], 1),

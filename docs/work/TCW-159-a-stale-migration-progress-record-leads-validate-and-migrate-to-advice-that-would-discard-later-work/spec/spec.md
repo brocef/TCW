@@ -413,10 +413,23 @@ version control`.
 16. The first step decides: a record with two writes of one path, the first
     with `expect` `ABSENT` and the second with `expect` the first's digest
     (as `tcw/migrate/config.py:368-374` plans `.tcw/.gitignore`), stopped
-    between them, then the file edited: the advice is **new**
+    between them, then the file edited: when the first write is one a re-run
+    walks again (phase B to E), the advice is **new**
     (`did not exist before the run`), although the step that reports it has
-    an `expect` that is not `ABSENT`. Following it then `tcw migrate` exits
-    0.
+    an `expect` that is not `ABSENT`; when the first write is in phase A,
+    which a re-run does not walk, the advice is **written** (put the file
+    back exactly as the run wrote it, the text the record holds for that
+    write). Following either then `tcw migrate` exits 0.
+
+    *Corrected during implement (round 2), after review round 1.* As first
+    written this criterion expected **new** for every first write. For a
+    phase-A first write that advice is false: a re-run does not walk phase A,
+    so with the file removed it is refused again, and the record accepts the
+    file only as phase A wrote it. `.tcw/.gitignore` is in fact first written
+    in phase A, so the **written** advice is the one that finishes. The same
+    review found the same fault for a write whose 3.x input the run has since
+    deleted (phase C writing `tcw-capability.yaml`, then deleting `meta.yaml`):
+    that case also gets **written** now.
 
 ## Risks
 

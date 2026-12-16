@@ -44,8 +44,8 @@ finished: never first, to fill in later.
    fix it where every caller goes through, not where it was reported.
 5. **When the code disproves the plan, fix the plan and say so.** Working
    around it silently is how documents start lying.
-6. Check each capability change against the standing records for
-   contradictions.
+6. Word each record as `tcw capabilities procedure create` and `tcw taxonomy
+   procedure create` say, and check it for contradictions with the ledger.
 7. **Once every step is done and the tests pass,**
    {{tcw:documentation}}evaluate every Documentation Sync entry in the project's agent guide
    (`AGENTS.md` or `CLAUDE.md`) once, against the whole finished change.{{/tcw:documentation}} Where the TCW plugin is

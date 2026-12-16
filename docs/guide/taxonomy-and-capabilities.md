@@ -780,7 +780,12 @@ until the records themselves change:
 
 3. **Implement.** The records are changed with
    `tcw capabilities add <path> --status <status>`, `set` and `rm` (and
-   `tcw taxonomy add` and `rm`), in the same change as the code.
+   `tcw taxonomy add` and `rm`), in the same change as the code. How each
+   record is worded follows your project's own instructions, if it has any:
+   `tcw capabilities procedure create` and `tcw taxonomy procedure create`
+   print them, and the `capabilities-create` and `taxonomy-create` skills
+   read them. The [configuration guide](configuration.md#stages-and-their-bindings)
+   says where to set them.
 4. **The records gate**, on any move into the stage after `implement`, checks
    each entry in the store of the project its full identifier names, against
    that project's own object at the path: everything `new` or `changed`

@@ -33,6 +33,8 @@ class Builtins:
     because a procedure id could one day equal a stage id."""
     stage_prompts: Mapping[str, str] = field(default_factory=dict)
     procedures: Mapping[str, str] = field(default_factory=dict)
+    #: The taxonomy and capabilities axes' procedures, by axis (TCW-199).
+    axis_procedures: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
 
 
 @lru_cache(maxsize=1)
@@ -46,29 +48,37 @@ def load_builtins() -> Builtins:
     `importlib.resources` rather than a path off `__file__`: the latter
     assumes an unpacked directory and breaks under a zipimport-style install.
     """
+    from tcw.axis_procedures import AXIS_PROCEDURE_IDS
     from tcw.work.model import STAGES
     root = files("tcw.work")
     stages = [s.name for s in STAGES if s.prompt]
     return Builtins(stage_prompts=_load_texts(root, "prompts", stages,
                                               "prompt for stage"),
                     procedures=_load_texts(root, "procedures", PROCEDURE_IDS,
-                                           "text for procedure"))
+                                           "text for procedure"),
+                    axis_procedures={
+                        axis: _load_texts(files(f"tcw.{axis}"), "procedures", ids,
+                                          f"text for {axis} procedure",
+                                          package=axis)
+                        for axis, ids in AXIS_PROCEDURE_IDS.items()})
 
 
-def _load_texts(root, folder: str, ids: Sequence[str], what: str) -> dict[str, str]:
+def _load_texts(root, folder: str, ids: Sequence[str], what: str,
+                package: str = "work") -> dict[str, str]:
     """`<folder>/<id>.md` for every id, refusing a missing or empty file, and a
-    `.md` file no id names, by name. One loop for stage prompts and procedures,
-    so the refusals cannot drift."""
+    `.md` file no id names, by name. One loop for stage prompts and every
+    axis's procedures, so the refusals cannot drift. `package` is the
+    subpackage of `tcw` the folder is in, for messages."""
     try:
         present = {entry.name for entry in (root / folder).iterdir()
                    if entry.name.endswith(".md")}
     except (FileNotFoundError, OSError) as e:
-        raise ResolveError(f"the built-in folder tcw/work/{folder} is missing "
+        raise ResolveError(f"the built-in folder tcw/{package}/{folder} is missing "
                            f"from the installed package: {e}")
     stray = sorted(present - {f"{sid}.md" for sid in ids})
     if stray:
         raise ResolveError(
-            f"tcw/work/{folder}/{stray[0]} is not a built-in {what} TCW knows; "
+            f"tcw/{package}/{folder}/{stray[0]} is not a built-in {what} TCW knows; "
             f"expected only {', '.join(f'{sid}.md' for sid in sorted(ids))}")
     texts = {}
     for sid in sorted(ids):
@@ -78,11 +88,11 @@ def _load_texts(root, folder: str, ids: Sequence[str], what: str) -> dict[str, s
         except (FileNotFoundError, OSError) as e:
             raise ResolveError(
                 f"built-in {what} '{sid}' is missing from the "
-                f"installed package (tcw/work/{rel}): {e}")
+                f"installed package (tcw/{package}/{rel}): {e}")
         if not text.strip():
             raise ResolveError(
                 f"built-in {what} '{sid}' is empty "
-                f"(tcw/work/{rel})")
+                f"(tcw/{package}/{rel})")
         texts[sid] = text
     return texts
 
@@ -146,11 +156,14 @@ BODY_CAP = DEFAULT_OUTPUT_CAP
 
 
 def _hook_env(base_env: dict, role: str, kind: str, hook_id: str,
-              phase: str) -> dict:
+              phase: str, axis: str = "work") -> dict:
     """The four `TCW_*` variables a caller already set, plus the hook's own — so
-    a one-line script needs no JSON parser."""
+    a one-line script needs no JSON parser. `TCW_HOOK_AXIS` says which axis's
+    list is being composed, so one script serving several can tell them apart
+    (TCW-199)."""
     return {**base_env, "TCW_HOOK_ROLE": role, "TCW_HOOK_KIND": kind,
-            "TCW_HOOK_ID": hook_id, "TCW_HOOK_PHASE": phase}
+            "TCW_HOOK_ID": hook_id, "TCW_HOOK_PHASE": phase,
+            "TCW_HOOK_AXIS": axis}
 
 
 DOC_OPEN = "{{tcw:documentation}}"
@@ -249,7 +262,7 @@ REQUEST_CLOSE = "{{/tcw:request}}"
 PACKAGED_KINDS = ("prompts", "procedures")
 
 
-def packaged_text(kind: str, name: str) -> str:
+def packaged_text(kind: str, name: str, axis: str = "work") -> str:
     """TCW's own text for a stage (`prompts`) or a procedure (`procedures`),
     read from the installed package through `load_builtins`, so a broken
     install (a file missing, or one nothing names) fails every read, naming
@@ -260,9 +273,12 @@ def packaged_text(kind: str, name: str) -> str:
         builtins = load_builtins()
     except ResolveError as error:
         raise BackendError(str(error)) from None
-    texts = builtins.stage_prompts if kind == "prompts" else builtins.procedures
+    if axis != "work":
+        texts = builtins.axis_procedures.get(axis, {}) if kind == "procedures" else {}
+    else:
+        texts = builtins.stage_prompts if kind == "prompts" else builtins.procedures
     if name not in texts:
-        raise BackendError(f"TCW's built-in text tcw/work/{kind}/{name}.md is "
+        raise BackendError(f"TCW's built-in text tcw/{axis}/{kind}/{name}.md is "
                            f"missing from the installed package")
     return texts[name]
 
@@ -295,7 +311,7 @@ def substitute_request(text: str, request: str | None) -> str:
 
 def generate_payload(record: dict | None, request: str | None, role: str,
                      kind: str, hook_id: str, phase: str,
-                     cap: int = BODY_CAP) -> tuple[str, bool]:
+                     cap: int = BODY_CAP, axis: str = "work") -> tuple[str, bool]:
     """The one JSON object a `generate:` binding reads on stdin, and whether
     the request was cut. The cap is bytes of UTF-8, cut at a character
     boundary; the key `body_truncated` keeps its 2.x name."""
@@ -310,7 +326,7 @@ def generate_payload(record: dict | None, request: str | None, role: str,
         "item": record,
         "request": request,
         "hook": {"role": role, "kind": kind, "id": hook_id, "phase": phase,
-                 "body_truncated": truncated},
+                 "axis": axis, "body_truncated": truncated},
     }
     return json.dumps(payload), truncated
 
@@ -348,7 +364,8 @@ def _binding_label(b, role: str, hook_id: str) -> str:
 
 def compose(bindings, *, role: str, hook_id: str, builtin_kind: str, item,
             record: dict | None, request: str | None, project_root: Path,
-            config, documentation, env: dict, execute: bool = True) -> Resolution:
+            config, documentation, env: dict, execute: bool = True,
+            axis: str = "work") -> Resolution:
     """Every binding that applies to `item`, in order, each filtered for the
     project's backend (TCW-74 Design 3), joined, then the documentation and
     request spans substituted. With `execute` false, nothing is read or run:
@@ -366,18 +383,18 @@ def compose(bindings, *, role: str, hook_id: str, builtin_kind: str, item,
         elif b.kind == "skill":
             text = f"Invoke the {b.value} skill."
         elif b.kind == "builtin":
-            text = packaged_text(builtin_kind, hook_id)
+            text = packaged_text(builtin_kind, hook_id, axis=axis)
         elif b.kind == "file":
             text = _read_file(config_dir(b, project_root), b.value) if execute else ""
         elif b.kind == "generate":
             text = ""
             if execute:
                 stdin_text, _ = generate_payload(record, request, role, b.kind,
-                                                 hook_id, "prompt")
+                                                 hook_id, "prompt", axis=axis)
                 try:
                     result = run_generate(
                         b.value, project_root,
-                        {**_hook_env(env, role, b.kind, hook_id, "prompt"),
+                        {**_hook_env(env, role, b.kind, hook_id, "prompt", axis),
                          "TCW_CONFIG_DIR": str(config_dir(b, project_root))},
                         stdin_text, config.hooks.timeout, config.hooks.output_cap)
                 except GenerateError as error:
@@ -423,6 +440,21 @@ def procedure_prompt(config, procedure_id: str, *, item=None, record=None,
                    documentation=config.documentation,
                    env=_prompt_env(item, None, layout, project_root),
                    execute=execute)
+
+
+def axis_procedure_prompt(config, axis: str, procedure_id: str, *,
+                          project_root: Path, execute: bool = True) -> Resolution:
+    """A taxonomy or capabilities procedure's text (TCW-199), composed as a
+    work procedure is with no item. `config` is the project's layered
+    configuration: the bindings come from its `axis_procedures`, and the hook
+    limits and backend from its work section."""
+    from tcw.axis_procedures import bindings_for
+    return compose(bindings_for(config, axis, procedure_id), role="procedure",
+                   hook_id=procedure_id, builtin_kind="procedures", item=None,
+                   record=None, request=None, project_root=project_root,
+                   config=config.work, documentation=config.work.documentation,
+                   env=_prompt_env(None, None, None, project_root),
+                   execute=execute, axis=axis)
 
 
 # The text printed around every stage's prompt (TCW-74 Design 4.1). It is

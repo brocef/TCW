@@ -37,7 +37,7 @@ from tcw.findings import Finding
 from tcw.errors import TcwError
 from tcw.front_matter import parse as parse_front_matter
 from tcw.object_folders import STATE_FILES, walk
-from tcw.project_files import LEGACY_SENTINEL, SENTINEL
+from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml
@@ -576,6 +576,10 @@ LEFTOVER_LEGACY_FILE = ("a TCW 3.x configuration file at the root of a TCW 4 "
 #: TCW-116 Design 2.7: a `tcw migrate` that stopped, its progress record kept.
 UNFINISHED_MIGRATION = ("an unfinished 'tcw migrate': run 'tcw migrate' again in "
                         "this project to finish it")
+#: TCW-159: a progress record a re-run would refuse (B17), a file changed
+#: since the run stopped; followed by `tcw migrate`'s own B17 line.
+STALE_MIGRATION = ("an unfinished 'tcw migrate' whose progress record does not "
+                   "match the project: ")
 
 
 def config_findings(project_root: Path) -> list[Finding]:
@@ -614,10 +618,26 @@ def config_findings(project_root: Path) -> list[Finding]:
         # Every command reads the half-migrated tree as finished, so this is
         # an error; the root files it left are the run's to delete, not the
         # person's.
-        findings.append(Finding("error", PROGRESS, UNFINISHED_MIGRATION))
-    elif (project_root / LEGACY_SENTINEL).is_file():
+        findings.append(Finding("error", PROGRESS, _unfinished_migration(project_root)))
+    elif legacy_config(project_root):
         findings.append(Finding("warning", LEGACY_SENTINEL, LEFTOVER_LEGACY_FILE))
     return findings
+
+
+def _unfinished_migration(project_root: Path) -> str:
+    """The finding for a progress record: today's, unless a re-run would
+    refuse with B17 (a file changed since the run stopped), when it repeats
+    that refusal and its advice word for word (TCW-159 Design 3). A record
+    that cannot be read keeps today's finding; `tcw migrate` reports it."""
+    from tcw.migrate import execute, progress, report
+    try:
+        record = progress.load(project_root)
+        blocker = execute.refusal(record.steps, project_root) if record else None
+    except (progress.ProgressUnreadable, OSError):
+        blocker = None
+    if blocker is None:
+        return UNFINISHED_MIGRATION
+    return STALE_MIGRATION + report.blocker_line(blocker)[len(f"{blocker.code} "):]
 
 
 def _layout_version_findings(project_root: Path) -> list[Finding]:

@@ -170,8 +170,8 @@ def test_a_file_changed_after_a_stop_is_b17(tmp_path, monkeypatch, run):
     assert ("B17 docs/capabilities/x/meta.yaml: is not as "
             ".tcw/tcw-migration-progress.yaml recorded it; "
             "docs/capabilities/x/tcw-capability.yaml was planned from it") in again.err
-    assert ("restore it as it was, or restore the project from version control, delete "
-            ".tcw/tcw-migration-progress.yaml, and run 'tcw migrate' again") in again.err
+    assert execute.BEFORE.format(path="docs/capabilities/x/meta.yaml",
+                                 record=progress.PROGRESS) in again.err
     assert tree(root) == before
 
 

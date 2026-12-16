@@ -1,0 +1,16 @@
+new:
+    - tcw.capabilities/skills/stage-prompt
+    - tcw.capabilities/skills/stage-subagent
+    - tcw.capabilities/plugin/refuse-a-shortened-stage-prompt
+changed:
+    - tcw.capabilities/work/run-a-lifecycle-stage
+    - tcw.capabilities/work/advance-a-work-item
+    - tcw.capabilities/skills/work
+    - tcw.capabilities/skills/commands-drive-work-to-completion
+    - tcw.capabilities/skills/commands-plan-work
+    - tcw.capabilities/skills/commands-process-inbox
+removed: []
+taxonomy:
+    new:
+        - tcw.taxonomy/stage-prompt-skill
+        - tcw.taxonomy/stage-subagent-skill

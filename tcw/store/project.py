@@ -21,7 +21,7 @@ from tcw.errors import ProjectGraphError, Unreachable, UnknownProject
 from tcw.project_files import (LEGACY_PROJECT, LEGACY_SENTINEL, LOCAL_CONFIG_NAME,
                                LOCAL_MANIFEST,
                                LOCAL_MANIFEST_NAME, MANIFEST, PROJECT_ID_PATTERN,
-                               SENTINEL, TCW_FOLDER,
+                               SENTINEL, TCW_FOLDER, is_legacy_mapping, legacy_config,
                                personal_files_skipped, root_of,
                                validate_project_id, version_problem)
 from tcw.store.manifest import ManifestEntry, parse_manifest
@@ -267,14 +267,15 @@ def _probe_worktree(directory: Path) -> tuple[Path, Path] | None:
 
 def _declares_a_project(config: Path) -> bool:
     """Whether the folder of the config path `config` declares a project of
-    any version: its `.tcw/tcw-config.yaml`, or a 3.x root
-    `tcw-config.yaml`. A path leaving a linked worktree that lands on a 3.x
+    any version: its `.tcw/tcw-config.yaml`, or a root TCW 3.x configuration
+    (`legacy_config`; another tool's root `tcw-config.yaml` is not one,
+    TCW-171). A path leaving a linked worktree that lands on a 3.x
     copy in a checkout of another repository is read as written, and a path
     into the main checkout whose counterpart in the worktree is a 3.x copy
     is read in the worktree (`_worktree_copy`), as for a 4.0 copy: the copy
     on the worktree's side is the one reported as 3.x, never the main
     checkout's on another branch (TCW-118, evaluation of candidate 6)."""
-    return config.is_file() or (root_of(config) / LEGACY_SENTINEL).is_file()
+    return config.is_file() or legacy_config(root_of(config))
 
 
 def read_as_written(target: Path, anchors: tuple[Path, Path],
@@ -608,11 +609,15 @@ class _Probe:
     """What a folder's two files say (Design 2.6): `none` (neither file),
     `project` (a 4.0 project declaring `id`), `version` (a 4.0 file whose
     version this TCW cannot read; `id` when it declares one), `legacy` (a 3.x
-    root file; `id` when it declares one) or `unreadable`."""
+    root configuration, `is_legacy_mapping`; `id` when it is a valid one) or
+    `unreadable`. A root `tcw-config.yaml` that is not a 3.x configuration,
+    or cannot be read, is `none` (TCW-171). `file` is the file an
+    `unreadable` probe failed on, so a message names it."""
 
     kind: str
     id: str | None = None
     detail: str = ""
+    file: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -1232,7 +1237,7 @@ class FsProjectRegistry(ProjectRegistry):
 
     def _read_config(self, path: Path, declared_id: str | None,
                      declared_in: Path | None, role: str) -> _Config | None:
-        if not _is_file(path) and _is_file(root_of(path) / LEGACY_SENTINEL):
+        if not _is_file(path) and legacy_config(root_of(path)):
             # A 3.x project: present, and in a format this TCW does not read
             # (TCW-106 Design 4.2). Not "this machine does not have it". A
             # TCW_PROJECT_<ID> that named it has already said so, naming itself.
@@ -1428,7 +1433,7 @@ class FsProjectRegistry(ProjectRegistry):
         config_path = root / SENTINEL
         if not config_path.is_file():
             problem = (f"{name} names {LEGACY_PROJECT}"
-                       if (root / LEGACY_SENTINEL).is_file()
+                       if legacy_config(root)
                        else f"{name} names a directory with no {SENTINEL}")
             self._problem(root, problem)
             self._override_refused.add(project_id)
@@ -1961,12 +1966,12 @@ class FsProjectRegistry(ProjectRegistry):
             legacy = self._text(folder / LEGACY_SENTINEL)
             if isinstance(legacy, str):
                 probe = self._probe_text(legacy, folder / LEGACY_SENTINEL, legacy=True)
-            elif isinstance(legacy, (FileNotFoundError, NotADirectoryError)):
-                probe = _Probe("none")
             else:
-                probe = _Probe("unreadable", detail=str(legacy))
+                # Absent, or a root file that cannot be read: not a 3.x
+                # configuration, so as if no file were there (TCW-171).
+                probe = _Probe("none")
         else:
-            probe = _Probe("unreadable", detail=str(text))
+            probe = _Probe("unreadable", detail=str(text), file=folder / SENTINEL)
         self._probes[folder] = probe
         return probe
 
@@ -1975,9 +1980,14 @@ class FsProjectRegistry(ProjectRegistry):
         try:
             raw = _load_named_yaml(text, path, _UniqueKeyLoader)
         except yaml.YAMLError as error:
-            return _Probe("unreadable", detail=f"invalid YAML: {error}")
+            if legacy:
+                return _Probe("none")
+            return _Probe("unreadable", detail=f"invalid YAML: {error}", file=path)
+        if legacy and not is_legacy_mapping(raw):
+            # Another tool's file, not a 3.x configuration (TCW-171).
+            return _Probe("none")
         if not isinstance(raw, dict):
-            return _Probe("unreadable", detail="config must be a mapping")
+            return _Probe("unreadable", detail="config must be a mapping", file=path)
         try:
             project_id = validate_project_id(str(raw.get("id") or ""))
         except ValueError:
@@ -1988,7 +1998,7 @@ class FsProjectRegistry(ProjectRegistry):
         if version is not None:
             return _Probe("version", project_id, version)
         if project_id is None:
-            return _Probe("unreadable", detail="missing or invalid project id")
+            return _Probe("unreadable", detail="missing or invalid project id", file=path)
         return _Probe("project", project_id)
 
     def _manifests_of(self, root: Path, *,
@@ -2236,7 +2246,9 @@ class FsProjectRegistry(ProjectRegistry):
         elif probe.kind == "legacy":
             wrong = f"places it at {folder}, which is {LEGACY_PROJECT}"
         elif probe.kind == "unreadable":
-            wrong = f"places it at {folder}, whose {SENTINEL} cannot be read: {probe.detail}"
+            read = (probe.file.relative_to(folder).as_posix()
+                    if probe.file is not None else SENTINEL)
+            wrong = f"places it at {folder}, whose {read} cannot be read: {probe.detail}"
         else:
             listing = self._listing(folder)
             if isinstance(listing, FileNotFoundError) or (

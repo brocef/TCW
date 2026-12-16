@@ -275,7 +275,12 @@ repository (UC-4).
 
 - Stage and procedure text cannot be shared between the projects of one
   family except by copying it into each, or by a `generate:` script that reads
-  the shared file. Stage and procedure bindings never cross a parent link, and
+  the shared file. That includes a family's rules for wording records,
+  `capabilities.procedures` and `taxonomy.procedures` (TCW-199): a shared
+  script can tell which list asked from `TCW_HOOK_AXIS`, and a record written
+  into another member's store follows that member's text, read with
+  `tcw -C <folder> capabilities procedure create`. Stage and procedure
+  bindings never cross a parent link, and
   a `file:` binding must stay inside its own project, symlinks included
   (`tcw/config.py`, `tcw/work/resolve.py`); a script is not confined, so it
   can read a file anywhere. The configuration guide's "Your own files in
@@ -697,7 +702,11 @@ partway.
   while it runs. A run that stops is finished by running `tcw migrate` again,
   which never repeats a change (`tcw/migrate/progress.py`;
   `test_every_stop_is_finished_by_running_again` in
-  `tests/migrate/test_migrate_execute.py`).
+  `tests/migrate/test_migrate_execute.py`). A re-run that finds a file changed
+  since the run stopped writes nothing, and its advice, repeated by
+  `tcw validate`, keeps the change: the file is copied outside the project
+  first, and the whole folder before any restore (TCW-159,
+  `tests/migrate/test_stale_progress_advice.py`).
 
 **Known gaps**
 
@@ -721,13 +730,20 @@ plugin updated while the CLI on the PATH stayed old.
 **Requirements**
 
 - New code must read every file an older version wrote, or refuse it with a
-  message saying what to do. TCW 4.0 refuses a 3.x project, and a `tcw-*.yaml`
+  message saying what to do. TCW 4.0 refuses a 3.x project (a folder whose
+  root `tcw-config.yaml` names a project `id`, as every 3.x configuration
+  did: `legacy_config` in `tcw/project_files.py`), and a `tcw-*.yaml`
   file with no `tcw-version` or one older than 4, naming `tcw migrate`
-  (`tcw/project_files.py:119`, `:150`, `:157`).
+  (`tcw/project_files.py:196`, `:227`, `:234`).
 - Old code reading files a newer version wrote is **not** a constraint. A
   project that upgrades upgrades everyone working on it. A file written by a
   newer TCW than the one reading it is refused, saying to upgrade TCW
   (`version_problem` in `tcw/project_files.py`).
+  For example, TCW 4.3.0 reading a configuration that sets
+  `capabilities.procedures` or `taxonomy.procedures` (TCW-199) refuses a list
+  holding `inherit: true`, which stops every command, and ignores the rest; a
+  `capabilities-create` or `taxonomy-create` skill run with that `tcw` finds no
+  `procedure` command and tells the agent to update it.
 - A family whose projects pin different TCW versions is expected. A command
   reading another project's configuration must refuse clearly on a key it
   does not know, rather than misreading it.
@@ -789,6 +805,11 @@ plugin updated while the CLI on the PATH stayed old.
   folder that only groups records, or at a store's root, would make that
   folder one. `tcw project convert-records --to front-matter` refuses while
   such a file exists, naming it; move or rename it before converting.
+- Another tool's file named `tcw-config.yaml` at a folder's root, in the
+  project, a subfolder, or a checkout a manifest path lands in, is not a TCW
+  project. Only one naming a project `id` is taken for a 3.x project
+  (TCW-171); one that cannot be read at all stops a command run in its
+  folder, naming it, since it may be a damaged 3.x configuration.
 
 ### S-11 Version control
 

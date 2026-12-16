@@ -36,7 +36,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
 def _cmd_migrate(args: argparse.Namespace) -> int:
     from tcw.errors import NO_PROJECT, BackendError
     from tcw.project_files import find_marker
-    found = find_marker()
+    found = find_marker(any_root_file=True)
     if found is None:
         raise BackendError(NO_PROJECT)
     return run(found[0], dry_run=args.dry_run, no_jira=args.no_jira)
@@ -177,10 +177,15 @@ def phase_f(half, tickets, edited: list | None = None) -> int:
 
 def _unreadable(error) -> "Blocker":
     from tcw.migrate import progress
+    from tcw.migrate.execute import REAPPLY, WHOLE_FOLDER
     from tcw.migrate.model import Blocker
+    # Restoring and deleting the record would lose every change made since
+    # the run stopped, so the whole folder is copied first (TCW-159).
     return Blocker("B17", progress.PROGRESS, str(error).split(" ", 1)[1],
-                   f"restore the project from version control, delete "
-                   f"{progress.PROGRESS}, and run 'tcw migrate' again")
+                   f"{WHOLE_FOLDER}; then restore the project from version control "
+                   f"(if version control holds nothing from before migrating, stop here: "
+                   f"nothing can rebuild the record), delete {progress.PROGRESS}; "
+                   f"run 'tcw migrate' again; {REAPPLY}")
 
 
 def _say_once(line: str | None) -> None:

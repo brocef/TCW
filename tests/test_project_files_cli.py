@@ -638,6 +638,58 @@ def test_ac13_a_variable_naming_a_3x_folder_says_so_once(tmp_path):
     assert ran.out.splitlines() == [f"error: {old.resolve()}: TCW_PROJECT_OLD names {LEGACY.removeprefix('is ')}"], ran
 
 
+# -- TCW-171: another tool's root tcw-config.yaml is not a 3.x project ------------------
+
+
+def test_another_tools_root_file_in_a_subfolder_is_not_refused(tmp_path):
+    app = project(tmp_path / "app", "app")
+    tools = app / "tools"
+    tools.mkdir()
+    (tools / "tcw-config.yaml").write_text("theme: dark\n")
+    ran = tcw(tools, "project", "info")
+    assert ran.code == 0, ran
+    assert "3.x" not in ran.out + ran.err, ran
+    assert listed_ids(tcw(tools, "work", "list")) == {"app"}
+    # A 3.x file there is still refused.
+    (tools / "tcw-config.yaml").write_text("id: tools\n")
+    assert_refused_as_legacy(tcw(tools, "project", "info"), tools)
+
+
+@pytest.mark.parametrize("text", [b"id: [x\n", b"\xff\xfeid: x\n"])
+def test_an_unreadable_root_file_in_a_subfolder_is_refused_by_name(tmp_path, text):
+    app = project(tmp_path / "app", "app")
+    tools = app / "tools"
+    tools.mkdir()
+    (tools / "tcw-config.yaml").write_bytes(text)
+    ran = tcw(tools, "project", "info")
+    assert ran.code == 1, ran
+    assert f"{(tools / 'tcw-config.yaml').resolve()} cannot be read" in ran.err, ran
+    assert "3.x" not in ran.err, ran
+    assert ran.out == "", ran
+
+
+def test_validate_ignores_another_tools_root_file(tmp_path):
+    root = project(tmp_path / "p", "new")
+    (root / "tcw-config.yaml").write_text("theme: dark\n")
+    ran = tcw(root, "validate")
+    assert ran.code == 0, ran
+    assert "3.x" not in ran.out + ran.err, ran
+
+
+def test_a_variable_naming_another_tools_folder(tmp_path):
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "tcw-config.yaml").write_text("theme: dark\n")
+    ws = tmp_path / "ws"
+    write_config(ws, "id: ws\nchildren:\n- other\n")
+    write_manifest(ws, {"other": "../missing"})
+    ran = tcw(ws, "validate", env={"TCW_PROJECT_OTHER": str(other)})
+    assert ran.code == 1, ran
+    assert ran.out.splitlines() == [
+        f"error: {other.resolve()}: TCW_PROJECT_OTHER names a directory with no "
+        f".tcw/tcw-config.yaml"], ran
+
+
 def _json_projects(ran: Ran) -> list[dict]:
     if ran.code != 0:
         return []
