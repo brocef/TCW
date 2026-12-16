@@ -1,0 +1,8 @@
+new: []
+changed:
+    - tcw.capabilities/plugin/refuse-a-shortened-stage-prompt
+removed: []
+taxonomy:
+    new: []
+    changed: []
+    removed: []
