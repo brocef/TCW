@@ -424,7 +424,8 @@ def test_a_move_not_yet_made_does_not_say_the_new_place_is_gone(tmp_path,
 
 
 WRITE_BACK_PATHS = ["docs/plain/x.md", "docs/a & b/c^d.md", "docs/bob's notes/a b.md",
-                    "docs/%USERNAME%/x.md", "docs/$HOME/x.md", "docs/50% (off) [x]/y;z.md"]
+                    "docs/%USERNAME%/x.md", "docs/$HOME/x.md", "docs/50% (off) [x]/y;z.md",
+                    "docs/O\u2019Brien \u00e9t\u00e9 \U0001f600/x.md"]
 windows = pytest.mark.skipif(sys.platform != "win32", reason="Command Prompt and "
                              "PowerShell are Windows' shells")
 
@@ -432,19 +433,27 @@ windows = pytest.mark.skipif(sys.platform != "win32", reason="Command Prompt and
 def typed_in(shell: str, line: str, cwd: Path) -> str:
     """What `shell` prints when `line` is typed at its prompt, as a person
     pastes the advice: `cmd` and Windows PowerShell 5.1 read it from
-    standard input, as they would from the keyboard, not as `/c` or
-    `-Command` arguments, which each shell reads by other rules."""
+    standard input, as they would from the keyboard, not as a `/c`
+    argument, which it reads by other rules. Windows PowerShell 5.1 reads it
+    from a UTF-8 script outside `cwd`, which its tokenizer reads as it reads
+    a typed line, and which carries any character, where standard input
+    carries only the console's code page."""
     import os
     import subprocess
+    import tempfile
     system = Path(os.environ["SystemRoot"], "System32")
     if shell == "cmd":
-        argv, text = [str(system / "cmd.exe"), "/d", "/q"], line + "\r\nexit\r\n"
-    else:
-        argv = [str(system / "WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile",
-                "-NonInteractive", "-Command", "-"]
-        text = line + "\r\n"
-    done = subprocess.run(argv, input=text, cwd=cwd, capture_output=True, text=True,
-                          timeout=60)
+        done = subprocess.run([str(system / "cmd.exe"), "/d", "/q"],
+                              input=line + "\r\nexit\r\n", cwd=cwd, capture_output=True,
+                              text=True, timeout=60)
+        return done.stdout + done.stderr
+    with tempfile.TemporaryDirectory() as folder:
+        script = Path(folder, "typed.ps1")
+        script.write_text(line + "\r\n", encoding="utf-8-sig")
+        done = subprocess.run([str(system / "WindowsPowerShell/v1.0/powershell.exe"),
+                               "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                               "-File", str(script)], cwd=cwd, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=60)
     return done.stdout + done.stderr
 
 
@@ -506,6 +515,28 @@ def passed(shell: str, argv: list[str], cwd: Path) -> list[str]:
 @pytest.mark.parametrize("argument", ARGUMENTS)
 def test_each_shell_passes_every_argument_unchanged(tmp_path, shell, argument):
     assert passed(shell, [sys.executable, "-c", SHOW, argument], tmp_path) == [argument]
+
+
+@windows
+@pytest.mark.parametrize("argument", ["O\u2019Brien", "a\u2018b\u201ac\u201bd", "it's \u2019 '",
+                                      "\u00e9t\u00e9 \U0001f600"])
+def test_powershell_passes_every_single_quote_unchanged(tmp_path, argument):
+    """PowerShell reads `‘ ’ ‚ ‛` as single quotes too, so each is doubled
+    like `'` (TCW-235 review round 1, finding 1)."""
+    assert passed("powershell", [sys.executable, "-c", SHOW, argument], tmp_path) == [argument]
+
+
+@pytest.mark.parametrize("value", ["plain", "a\\b", "it's", "O\u2019Brien", "\u00e9t\u00e9",
+                                   "\U0001f600", "\udc80 lone", "tab\tnew\nline", "\x7f\x80"])
+def test_the_program_s_strings_are_printable_ascii_and_read_back_exactly(value):
+    """No shell's code page and no quote character of PowerShell's can
+    change the program: its strings are printable ASCII, with no `"`, and
+    read back as the text they stand for, a lone surrogate included (TCW-235
+    review round 1, finding 3)."""
+    import ast
+    literal = execute._python_text(value)
+    assert literal.isascii() and literal.isprintable() and '"' not in literal, ascii(literal)
+    assert ast.literal_eval(literal) == value
 
 
 @windows

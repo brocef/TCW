@@ -64,11 +64,12 @@ def remove_tree(path: Path | str,
                 on_error: Callable[[BaseException], None] | None = None) -> None:
     """Delete a folder and everything in it, as `shutil.rmtree` does. Each
     entry it still cannot delete goes to `on_error`, and the rest are deleted;
-    with no `on_error`, the first such error is raised."""
+    with no `on_error`, the first such error is raised. Only an `OSError` goes
+    to `on_error`: anything else, such as a Ctrl-C, stops the removal."""
     def again(remove, name, error):
         try:
             retry_read_only(remove, name, error)
-        except BaseException as failed:
+        except OSError as failed:
             if on_error is None:
                 raise
             on_error(failed)

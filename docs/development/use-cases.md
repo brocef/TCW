@@ -931,6 +931,11 @@ issue #89), from Git Bash and PowerShell.
   `[Console]::OutputEncoding`, the console's code page, so `tcw`'s UTF-8
   output piped there shows `→` as `ΓåÆ` until that is set to UTF-8. No item
   yet.
+- In a Command Prompt with delayed expansion on (`cmd /V:ON`, or the
+  registry's `DelayedExpansion`), a `!name!` in a path in `tcw migrate`'s
+  advice is expanded, even inside quotes; it is off by default, and no
+  quoting works both ways (TCW-235). No item: run the command in a Command
+  Prompt with it off, or in PowerShell.
 - A manifest entry whose path goes through a folder that does not exist and
   back out of it, such as `../nowhere/../base`, is accepted on Windows,
   which reads `..` as text, and refused on macOS and Linux, which find

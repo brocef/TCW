@@ -68,6 +68,11 @@ About 200 tests are skipped on Windows, each with its reason, such as a POSIX
 permission bit, `SIGINT` sent to one child process, or `pgrep`. A skip is not a
 failure: `pytest -rs` lists them.
 
+Under heavy parallel load, one test of `tcw serve` can fail on Windows with
+`ConnectionAbortedError` (WinError 10053):
+`tests/serve/test_security.py::test_a_write_with_no_content_length_is_refused_and_writes_nothing`.
+It is a race in the test (TCW-241); run it again on its own, where it passes.
+
 The formatting check leaves out the files TCW itself writes (every
 `tcw-*.yaml`, the work item folders, the capability and taxonomy records, and
 the example projects), the text TCW prints or ships to agents (the stage

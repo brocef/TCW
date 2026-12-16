@@ -249,7 +249,8 @@ def _write_back(path: str, phase: str, record: str) -> list[tuple[str, str]]:
     for its own shell (TCW-235).
 
     On Windows the program holds no `"`, which Windows PowerShell 5.1 passes
-    to a program wrongly: its strings are single-quoted Python literals."""
+    to a program wrongly, and nothing but printable ASCII: its strings are
+    single-quoted Python literals (`_python_text`)."""
     import json
     import shlex
     import sys
@@ -260,8 +261,7 @@ def _write_back(path: str, phase: str, record: str) -> list[tuple[str, str]]:
                    f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
         return [(POSIX_SHELL, shlex.join([sys.executable, "-c", program]))]
 
-    def text(value: str) -> str:
-        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    text = _python_text
     program = ("import yaml; s = next(s for s in yaml.safe_load(open("
                f"{text(record)}, encoding='utf-8'))['steps'] if s.get('write') == "
                f"{text(path)} and s['phase'] == {text(phase)}); open("
@@ -269,6 +269,27 @@ def _write_back(path: str, phase: str, record: str) -> list[tuple[str, str]]:
     argv = [sys.executable, "-c", program]
     return [("in Command Prompt", for_command_prompt(argv)),
             ("in PowerShell", for_powershell(argv))]
+
+
+def _python_text(value: str) -> str:
+    """`value` as a single-quoted Python literal of printable ASCII only:
+    `\\` and `'` escaped, and every other character outside printable ASCII
+    written as `\\xNN`, `\\uNNNN` or `\\UNNNNNNNN`, a lone surrogate included
+    (TCW-235 review round 1, finding 3). So no shell's code page, and no
+    quote character of PowerShell's, can change it on the way."""
+    out = []
+    for ch in value:
+        if ch in "\\'":
+            out.append("\\" + ch)
+        elif " " <= ch <= "~":
+            out.append(ch)
+        elif ord(ch) < 0x100:
+            out.append(f"\\x{ord(ch):02x}")
+        elif ord(ch) < 0x10000:
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(f"\\U{ord(ch):08x}")
+    return "'" + "".join(out) + "'"
 
 
 def for_command_prompt(argv: list[str]) -> str:
@@ -280,7 +301,12 @@ def for_command_prompt(argv: list[str]) -> str:
     runtime joins the pieces into one argument. A run of `\\` before a quote
     the quoting adds is doubled, so the C runtime does not read `\\"` as a
     quote in the text. An argument holding `"` is refused: to cmd every `"`
-    opens or closes a quote, `\\"` included."""
+    opens or closes a quote, `\\"` included.
+
+    A `!` is left as it is. Where delayed expansion is on (`cmd /V:ON`, or
+    the registry's `DelayedExpansion`), cmd expands a `!name!` even inside
+    quotes, and no quoting stops it there that also works where it is off,
+    as it is by default (TCW-235 review round 1, finding 2)."""
     line = []
     for argument in argv:
         if '"' in argument:
@@ -296,16 +322,24 @@ def for_command_prompt(argv: list[str]) -> str:
 
 def for_powershell(argv: list[str]) -> str:
     """`argv` as one line typed at PowerShell: `& ` and every argument in
-    `'…'`, with each `'` doubled. Inside single quotes PowerShell expands
-    nothing (`$`, a backtick, `%`). An argument Windows PowerShell 5.1 would
-    pass to the program changed is refused: one holding `"`, one ending in
+    `'…'`, with each single quote doubled: `'`, and the `‘ ’ ‚ ‛` PowerShell
+    also reads as one (TCW-235 review round 1, finding 1). Inside single
+    quotes PowerShell expands nothing (`$`, a backtick, `%`). An argument
+    Windows PowerShell 5.1 would pass to the program changed is refused: one
+    holding `"`, one ending in
     `\\` (passed as `"…\\"` when it holds a space, which the C runtime reads
     as an escaped quote), and an empty one (dropped)."""
     for argument in argv:
         if '"' in argument or argument.endswith("\\") or not argument:
             raise ValueError("cannot quote this argument for Windows PowerShell 5.1, "
                              f"which would pass it changed: {argument!r}")
-    return "& " + " ".join("'" + argument.replace("'", "''") + "'" for argument in argv)
+    return "& " + " ".join("'" + "".join(ch * 2 if ch in _SINGLE_QUOTES else ch
+                                         for ch in argument) + "'" for argument in argv)
+
+
+#: The characters PowerShell reads as a single quote: in a single-quoted
+#: string each one ends it, unless doubled.
+_SINGLE_QUOTES = "'\u2018\u2019\u201a\u201b"
 
 
 def _written(path: str, phase: str, record: str) -> str:
@@ -521,7 +555,12 @@ def _remove_emptied(steps: list[Step], root: Path) -> None:
             here = folder.resolve()
             if here == top or here in top.parents:
                 break
-            folder.rmdir()
+            try:
+                folder.rmdir()
+            except PermissionError as error:
+                # A read-only folder too, on Windows as elsewhere (TCW-236).
+                from tcw.removal import retry_read_only
+                retry_read_only(os.rmdir, folder, error)
             folder = folder.parent
 
 

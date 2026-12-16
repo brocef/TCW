@@ -6,10 +6,14 @@
   Command Prompt, failed in Windows PowerShell 5.1 for every path, since
   5.1 mangles an argument holding `"`; and cmd expanded a `%name%` in the
   path. The Windows program now quotes its strings as single-quoted Python
-  literals, so it holds no `"`; `for_command_prompt` puts every argument in
+  literals of printable ASCII only (`_python_text`, which writes any other
+  character as an escape), so it holds no `"` and nothing a code page can
+  change; `for_command_prompt` puts every argument in
   `"…"`, writes each `%` outside the quotes, doubles a `\` before a quote
   it adds, and refuses an argument holding `"`; the new `for_powershell`
-  runs it with `& ` and every argument in `'…'`, and refuses an argument
+  runs it with `& ` and every argument in `'…'`, doubling each of the five
+  characters PowerShell reads as a single quote (`'`, `‘`, `’`, `‚`, `‛`),
+  and refuses an argument
   5.1 would change (holding `"`, ending in `\`, or empty). The macOS and
   Linux command and advice are unchanged (TCW-235).
 

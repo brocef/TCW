@@ -127,3 +127,25 @@ def test_an_emptied_read_only_folder_is_removed(tmp_path):
     read_only(organising)
     assert remove_emptied(store, "ns/gone") == ["ns"]
     assert not organising.exists()
+
+
+@windows
+def test_an_interrupt_during_the_retry_is_never_handed_to_on_error(tmp_path, monkeypatch):
+    """TCW-236 review round 1, finding 2: only an `OSError` goes to
+    `on_error`. A Ctrl-C while a read-only file is made writable stops the
+    removal, even one that keeps going past errors (`_remove_clone`)."""
+    top = tmp_path / "top"
+    top.mkdir()
+    (top / "a.txt").write_text("a")
+    read_only(top / "a.txt")
+    real_chmod = os.chmod
+
+    def interrupted(path, mode, *args, **kwargs):
+        if mode == stat.S_IWRITE:
+            raise KeyboardInterrupt
+        return real_chmod(path, mode, *args, **kwargs)
+    monkeypatch.setattr(os, "chmod", interrupted)
+    errors: list[BaseException] = []
+    with pytest.raises(KeyboardInterrupt):
+        removal.remove_tree(top, on_error=errors.append)
+    assert errors == []
