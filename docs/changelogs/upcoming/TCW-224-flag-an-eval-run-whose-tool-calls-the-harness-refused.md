@@ -21,17 +21,21 @@
   itself, so the timeout or cap is reported as on macOS and Linux.
 - `tcw/store/fs.py`, `tcw/store/project.py`, `tcw/provision.py`,
   `tcw/migrate/plan.py`: git's output is read, and paths sent to it are
-  written, as UTF-8; where the output is only shown (a clone's or fetch's
-  messages, `core.sshCommand`), a byte that is not UTF-8 is replaced.
-  `_ask_git` in `tcw/migrate/plan.py` decodes git's bytes itself, so a path
-  that is not UTF-8 is reported rather than leaving its output `None`. On Windows they were in the system's code page, so
+  written, as UTF-8. On Windows both were in the system's code page, so
   `git rev-parse --show-toplevel` under a folder whose name is not ASCII
-  (such as `C:\Users\José`) gave back a folder that does not exist. Tested
-  by `tests/test_child_output_encoding.py`.
+  (such as `C:\Users\José`) gave back a folder that does not exist. Output
+  that is only shown or tested for a value (a clone's and checkout's
+  messages, `core.sshCommand`) has a byte that is not UTF-8 replaced, so a
+  user's own `core.sshCommand` saved in a code page is still found and
+  kept. `_ask_git` in `tcw/migrate/plan.py` decodes git's bytes itself: a
+  path that is not UTF-8 is refused by name, where before it raised a
+  decoding error on macOS and Linux and left the answer `None` on Windows.
+  Tested by `tests/test_child_output_encoding.py`.
 - `tcw/work/hooks.py`: a `pre` or `post` hook's output is read as UTF-8,
   with any byte that is not valid UTF-8 replaced, before it is passed on to
   standard error. On Windows a hook's UTF-8 output was garbled, and output
-  the code page could not decode was silently dropped; on macOS and Linux,
+  the code page could not decode was dropped, with a decoding traceback
+  from `subprocess`'s reader thread; on macOS and Linux,
   output that was not valid UTF-8 stopped `tcw` with a decoding error.
 - `tcw/serve/server.py`: a write refused before its body was read (its
   `Host` or `Origin`, or its content type) now has the body read and dropped
