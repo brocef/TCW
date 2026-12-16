@@ -126,6 +126,10 @@ WRITER_CALLERS = {
     "migrate/config.py:_Converter._below_graphs": (NOT_A_STORE, "`memo` is the converter's "
                                                                 "dict of links, put back "
                                                                 "as it was"),
+    "migrate/config.py:_Converter._fails_in_own_run": (NOT_A_STORE, "`converting` is the "
+                                                                    "new converter's set "
+                                                                    "of projects in "
+                                                                    "progress"),
     "migrate/config.py:_convert_settled": (NOT_A_STORE, "`family.predicted` is the dict "
                                                         "of predicted links, put back "
                                                         "as it was between rounds"),

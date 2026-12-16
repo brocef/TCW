@@ -807,6 +807,12 @@ def _from_parent_links(found) -> list[Link]:
                  else tuple(a for a in EXTENDED_AXES if a in l.inherit)) for l in found]
 
 
+def _written_links(member) -> list[Link]:
+    """The parent links a migrated `member`'s file holds."""
+    from tcw.store.links import parse_parents
+    return _from_parent_links(parse_parents(member.raw.get("parents"), ".")[0] or [])
+
+
 def _extends_listed_child(member, child_id: str) -> bool:
     """Design 6.1: whether `member`, in either form, extends `child_id` as
     its listed child; once migrated, it has `child_id` among its parents and
@@ -853,9 +859,7 @@ class _Converter:
             self.absent.add(project_id)
             return []
         if not member.three_x:
-            from tcw.store.links import parse_parents
-            found = _from_parent_links(parse_parents(member.raw.get("parents"), ".")[0]
-                                       or [])
+            found = _written_links(member)
         else:
             self.busy.add(project_id)
             try:
@@ -1017,18 +1021,23 @@ class _Converter:
         paragraph). Nothing of this family is changed."""
         # A copy, so that the loop does not depend on the check's conversions,
         # which another converter makes, leaving this one's record alone.
+        written: dict[str, list[Link]] = {}
         return {pid for pid, (original, reordered) in list(self.reordered.items())
-                if self._fails_in_own_run(pid, original, reordered, active_links)}
+                if self._fails_in_own_run(pid, original, reordered, active_links, written)}
 
     def _fails_in_own_run(self, project_id: str, original: list[Link],
-                          reordered: list[Link], active_links: list[Link]) -> bool:
+                          reordered: list[Link], active_links: list[Link],
+                          written: dict[str, list[Link]]) -> bool:
         """Whether `project_id`'s own run finds that listing its parents as
         `reordered` rather than `original` changes the load order of a
         project below it. The run is simulated as `tcw migrate` in its folder
         reads it: its family (`read_family`, walked in full) and a converter
         over it with `project_id` being converted and nothing withheld; the
         active project's links put in when that walk places it here, as its
-        file will hold them. Each project below is compared directly, the
+        file will hold them, and each of `project_id`'s parents as converted
+        (`original`) as its own run will write it, since it is migrated
+        first (`_written`, cached in `written`; spec Design 3.6). Each
+        project below is compared directly, the
         list as converted against the list as reordered, since
         `order_keeping_values` returns None as soon as C3 succeeds on the
         list it is given."""
@@ -1043,6 +1052,10 @@ class _Converter:
         placed = other.placed.get(active)
         if placed is not None and placed.here:
             other.predicted[active] = list(active_links)
+        for link in original:
+            parent = other.quiet(link.id) if link.id != active else None
+            if parent is not None:
+                other.predicted[link.id] = self._written(parent, active_links, written)
         for qid, graph in own._below_graphs(project_id, original):
             absent = frozenset(own.absent)
             before = load_order_of(qid, graph, missing=absent).ids
@@ -1051,6 +1064,43 @@ class _Converter:
             if before != after:
                 return True
         return False
+
+    def _written(self, member, active_links: list[Link],
+                 written: dict[str, list[Link]]) -> list[Link]:
+        """The parent links `member`'s own `tcw migrate` writes, for
+        `recheck`: a migrated one's from its file; a 3.x one's from a
+        converter over the family read from its own folder (walked in full,
+        the active project's links put in when it is placed here), each
+        project that can become one of its parents (its `parent` and
+        `upstream` entries and the projects its `extends` entries name, less
+        a `parent` entry Design 6.1 drops) put in first, as written the same
+        way, since it is migrated before `member`. One round, nothing
+        withheld. Cached in `written` by ID; a loop reads as no parents."""
+        if member.id in written:
+            return written[member.id]
+        if not member.three_x:
+            written[member.id] = _written_links(member)
+            return written[member.id]
+        from tcw.migrate.family import read_family
+        active = self.family.active.id
+        written[member.id] = []
+        own = read_family(member.folder, member.id, member.raw)
+        own._walk_to("\0")
+        placed = own.placed.get(active)
+        if placed is not None and placed.here:
+            own.predicted[active] = list(active_links)
+        named = [r.id for r in member.relations() if r.kind in ("parent", "upstream")]
+        named += [pid for ids in extended_by(member.raw).values() for pid in ids]
+        for pid in dict.fromkeys(named):
+            parent = own.quiet(pid) if pid != active else None
+            if parent is None:
+                continue
+            if any(r.id == pid and r.kind == "parent" for r in member.relations()) \
+                    and _extends_listed_child(parent, member.id):
+                continue
+            own.predicted[pid] = self._written(parent, active_links, written)
+        written[member.id] = list(_Converter(own).convert(own.active).relations.parents)
+        return written[member.id]
 
     def _below_graphs(self, project_id: str, parents: list[Link]) -> list[tuple[str, dict]]:
         """Each project of the family on this machine that has `project_id`
@@ -1154,7 +1204,18 @@ def order_keeping_values(project_id: str, links, absent=frozenset(),
 def plan_links(root: Path, project_id: str, mapping: dict, family) -> Links:
     """The active project's links (C3, C8), its D1 and D8 reports, and the
     edits of its shared file: `projects:` and each `extends` removed,
-    `parents:` and `children:` set."""
+    `parents:` and `children:` set. The active project's final links stay
+    among the predictions until it returns (`_convert_settled`), so that
+    finding the projects below it reads them rather than converting the
+    active project again; they are removed then, so that the predictions
+    never hold the active project once planning is done (TCW-165)."""
+    try:
+        return _plan_links(project_id, mapping, family)
+    finally:
+        family.predicted.pop(family.active.id, None)
+
+
+def _plan_links(project_id: str, mapping: dict, family) -> Links:
     from tcw.store.base import load_order_of, passing
     from tcw.store.config_edit import Remove
     converter, out = _convert_settled(family)
@@ -1194,7 +1255,9 @@ def _convert_settled(family):
     at most (related 3.x projects + 1) rounds. There is no smaller bound,
     since one withdrawal can change the active project's own reorder and
     with it another project's check. Past that limit the reasoning is
-    wrong, and the run stops rather than looping."""
+    wrong, and the run stops rather than looping. The settled round's
+    links of the active project are put among the predictions, for the
+    rest of `plan_links`, which removes them."""
     saved = dict(family.predicted)
     blockers = list(family.blockers)
     withheld: frozenset[str] = frozenset()
@@ -1208,6 +1271,7 @@ def _convert_settled(family):
             return converter, out
         failed = converter.recheck(out.relations.parents)
         if not failed:
+            family.predicted[family.active.id] = list(out.relations.parents)
             return converter, out
         if limit is None:
             limit = _related_3x_count(family) + 1
