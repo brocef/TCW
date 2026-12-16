@@ -605,7 +605,7 @@ manifests before it searches, so the entry is written to keep the folder
    and a line naming the parent:
 
     ```text
-    tcw work list: /home/me/src/mono: is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/ folder); run 'tcw migrate' in it to move it to TCW 4
+    tcw work list: /home/me/src/mono: is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); run 'tcw migrate' in it to move it to TCW 4
     ```
 
     Migrating a child first is allowed and gives the same files, but its
