@@ -155,9 +155,156 @@ def _where(step: Step, root: Path) -> tuple[str, str | None]:
     return TODO, None
 
 
-def _changed_blocker(step: Step, where: str) -> Blocker:
-    fix = (f"restore it as it was, or restore the project from version control, "
-           f"delete {progress.PROGRESS}, and run 'tcw migrate' again")
+# ---------------------------------------------------------------------------
+# What to do about a file changed after a run stopped (TCW-159)
+#
+# A file is only ever found changed because something other than the run
+# changed it after the progress record was written, so every piece of advice
+# keeps that change: the changed file is copied outside the project first,
+# and the advice never restores the whole project or deletes the record
+# without first copying the whole project folder. Each piece is written once,
+# so every text says each thing the same way.
+
+#: Copy the changed file or folder out first, keeping its path, so that the
+#: copies of two files with one name, from two rounds, do not overwrite each
+#: other.
+KEEP = ("copy {path}, if it still exists, outside the project, keeping its path "
+        "within the project (for example to {path} under a folder beside the "
+        "project), and keep every copy until the migration and your re-applied "
+        "changes are finished; if you deleted {path}, note that you did")
+#: Where the content to put back exists nowhere: the record holds digests of
+#: the files the run read, not their contents.
+NONE = ("if neither version control nor a copy from before migrating holds it, stop here and do "
+        "not run 'tcw migrate' again to recover: {record} holds only digests of "
+        "the files the run read, not their contents, so nothing can bring them back")
+#: The change is made again at the migrated file, never by copying the kept
+#: copy over it. Only where the kept copy is a file as it was before the run
+#: (`BEFORE`) is it said to be in the old format.
+_REAPPLY = ("then re-apply your change by editing the file the migration made, not "
+            "by copying your kept copy over it{why}; if your change was deleting a "
+            "file, delete the file the migration made from it")
+REAPPLY = _REAPPLY.replace("{why}", "")
+REAPPLY_OLD_FORMAT = _REAPPLY.replace("{why}", " (that copy is in the old format)")
+LOSE = ("restoring the whole project or deleting {record} would lose every change "
+        "made since the run stopped")
+#: Before restoring the whole project or deleting the record: nothing can be
+#: committed during a migration, so work from before it may be uncommitted.
+WHOLE_FOLDER = ("first copy the whole project folder, including files version "
+                "control does not track, to a place outside it, and keep that copy "
+                "until the migration and your re-applied changes are finished")
+
+BEFORE = ("{path} changed after the run stopped, and nothing was written; to finish "
+          "without losing that change, first " + KEEP + "; put {path} back as it was "
+          "before 'tcw migrate' first ran, from version control or the copy made before "
+          "migrating (" + NONE + "); run 'tcw migrate' again; "
+          + REAPPLY_OLD_FORMAT + "; " + LOSE)
+#: Added to `BEFORE` for a move whose old and new places are both gone: the
+#: person deleted the new place too, and the re-run moves it there again.
+BOTH_GONE = ("; {new}, where the run moves {old}, does not exist either: once the "
+             "run finishes, if your change was deleting it, delete {new}")
+NEW = ("{path} changed after the run stopped, and nothing was written; {path} did "
+       "not exist before the run, so to finish without losing that change, first "
+       + KEEP + ", then remove {path} from the project; run 'tcw migrate' again, "
+       "which writes it; " + REAPPLY + "; " + LOSE)
+#: A file the run wrote that a re-run cannot write again: one written in
+#: phase A, which a re-run does not walk, or one whose 3.x input the run has
+#: since deleted. The record accepts it only as that write left it, and holds
+#: that text; `{command}` (`_write_back`) writes it back exactly.
+WRITTEN = ("{path} changed after the run wrote it, and nothing was written; to "
+           "finish without losing that change, first " + KEEP + "; put {path} back "
+           "exactly as the run wrote it: that text is in {record}, as the 'text' of "
+           "the step whose 'write' is {path} and whose 'phase' is {phase}, and, run "
+           "from the project folder in a POSIX shell, `{command}` writes it back (on "
+           "Windows, copy the text out of {record} by hand instead); run 'tcw migrate' "
+           "again; " + REAPPLY + "; " + LOSE)
+MOVED = ("{new} changed after the run moved {old} there, and nothing was written; "
+         "to finish without losing that change, first " + KEEP.replace("{path}", "{new}")
+         + "; put the files in {new} back as they were in {old} before the run, from "
+         "version control or the copy made before migrating (" + NONE + "); run 'tcw migrate' "
+         "again; " + REAPPLY + "; " + LOSE)
+LAST_RESORT = ("{path} changed after the run stopped, and nothing was written; "
+               + WHOLE_FOLDER + "; then restore the project from version control or "
+               "the copy made before migrating (" + NONE + ", and the steps left must be done "
+               "by hand from the findings of 'tcw validate'); delete {record}; run "
+               "'tcw migrate' again; " + REAPPLY)
+
+
+def _write_back(path: str, phase: str, record: str) -> str:
+    """One command, for a POSIX shell, that writes `path` back exactly as the
+    recorded write of `phase` left it: the record keeps that text as a YAML
+    string, which is easy to copy out wrong by hand. It names the Python tcw
+    itself runs under, which has PyYAML (a plain `python3` usually does not,
+    tcw being installed with pipx), and quotes it and the program for the
+    shell, so a path with a space or an apostrophe survives."""
+    import json
+    import shlex
+    import sys
+    program = ("import yaml; s = next(s for s in yaml.safe_load(open("
+               f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
+               f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
+               f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
+    return f"{shlex.quote(sys.executable)} -c {shlex.quote(program)}"
+
+
+def _written(path: str, phase: str, record: str) -> str:
+    return WRITTEN.format(path=path, record=record, phase=phase,
+                          command=_write_back(path, phase, record))
+
+
+def _touches(step: Step, path: str) -> bool:
+    if isinstance(step, Write):
+        return step.path == path
+    if isinstance(step, Move):
+        return any(path == place or path.startswith(place + "/")
+                   for place in (step.old, step.new))
+    return step.path == path
+
+
+def advice(step: Step, where: str, root: Path, steps: list[Step]) -> str:
+    """What to do about `where`, found changed at `step` after a run stopped:
+    the `fix` of its B17, for `tcw migrate` and `tcw validate` alike. `steps`
+    is the whole record, phase A included, since whether a file existed
+    before the run is decided by the first step that touches it."""
+    record = progress.PROGRESS
+    if isinstance(step, Move):
+        old = _files_of(resolve(root, step.old))
+        new = _files_of(resolve(root, step.new))
+        if old is None and new is not None:
+            return MOVED.format(old=step.old, new=step.new, record=record)
+        if old is not None and new is not None:
+            return LAST_RESORT.format(path=where, record=record)
+        before = BEFORE.format(path=where, record=record)
+        if old is None:
+            # Both places gone. Whether the run had moved the folder (and the
+            # person deleted the new place) or the person deleted the old one
+            # before the move, the record cannot say, so the sentence is
+            # worded to be true either way. With the old place still there,
+            # the move has not happened and the new place is expected absent.
+            return before + BOTH_GONE.format(old=step.old, new=step.new)
+        return before
+    if isinstance(step, Delete) and where != step.path:
+        # The 4.0 file a deletion waits for, which no remaining step writes.
+        return LAST_RESORT.format(path=where, record=record)
+    if isinstance(step, Write) and where == step.path and any(
+            file_digest(resolve(root, path)) != recorded for path, recorded in step.reads):
+        # This write's own result was changed, and what it was planned from is
+        # gone or changed too (the usual case: phase C wrote the state file,
+        # then deleted its 3.x meta.yaml), so the re-run cannot write it again.
+        return _written(where, step.phase, record)
+    at = next((i for i, s in enumerate(steps) if s is step), len(steps))
+    # A write a re-run does not walk (phase A) whose result this step reads.
+    written = [s for s in steps[:at] if isinstance(s, Write) and s.path == where
+               and s.phase == "A" and step.phase != "A"]
+    if written:
+        return _written(where, written[-1].phase, record)
+    first = next((s for s in steps if _touches(s, where)), None)
+    if isinstance(first, Write) and first.expect == ABSENT:
+        return NEW.format(path=where, record=record)
+    return BEFORE.format(path=where, record=record)
+
+
+def _changed_blocker(step: Step, where: str, root: Path, steps: list[Step]) -> Blocker:
+    fix = advice(step, where, root, steps)
     recorded = f"is not as {progress.PROGRESS} recorded it"
     if isinstance(step, Move):
         return Blocker("B17", where, f"{recorded} when it planned to move it to "
@@ -226,20 +373,25 @@ def _foreseen(steps: list[Step], root: Path) -> tuple[int, str] | None:
     return None
 
 
-def run_local(steps: list[Step], root: Path, say: Say) -> None:
+def run_local(steps: list[Step], root: Path, say: Say,
+              everything: list[Step] | None = None) -> None:
     """Walk `steps` in order: skip each done one, refuse at the first changed
     one (B17), and otherwise do it, saying each change as it is made. A step
-    that will be found changed refuses the run before any step is done."""
+    that will be found changed refuses the run before any step is done.
+    `everything` is the whole plan, for B17's advice (`advice`)."""
+    everything = steps if everything is None else everything
     foreseen = _foreseen(steps, root)
     if foreseen is not None:
         i, where = foreseen
-        raise MigrateRefused(_changed_blocker(steps[i], where), steps[i:])
+        raise MigrateRefused(_changed_blocker(steps[i], where, root, everything),
+                             steps[i:])
     for i, step in enumerate(steps):
         found, where = _where(step, root)
         if found == DONE:
             continue
         if found == CHANGED:
-            raise MigrateRefused(_changed_blocker(step, where), steps[i:])
+            raise MigrateRefused(_changed_blocker(step, where, root, everything),
+                                 steps[i:])
         try:
             _perform(step, root)
         except MigrateStopped as stop:
@@ -255,7 +407,7 @@ def apply(plan: Plan, root: Path, say: Say) -> None:
     progress record deleted last (Design 2.4; Decided 5)."""
     first = [s for s in plan.steps if s.phase == "A"]
     rest = [s for s in plan.steps if s.phase != "A"]
-    run_local(first, root, say)
+    run_local(first, root, say, plan.steps)
     record = Write(progress.PROGRESS, "A", ABSENT, progress.dump(plan))
     try:
         _write(resolve(root, record.path), record.text)
@@ -263,18 +415,18 @@ def apply(plan: Plan, root: Path, say: Say) -> None:
         raise MigrateStopped(stop.reason, rest) from None
     except OSError as error:
         raise MigrateStopped(str(error), rest) from None
-    _finish(rest, root, say)
+    _finish(rest, root, say, plan.steps)
 
 
 def follow(steps: list[Step], root: Path, say: Say) -> None:
     """Finish a run that stopped, from its progress record's steps. Phase A
     was finished before the record was written, and a later phase may write
     the same file again (`.tcw/.gitignore`), so phase A is not walked."""
-    _finish([s for s in steps if s.phase != "A"], root, say)
+    _finish([s for s in steps if s.phase != "A"], root, say, steps)
 
 
-def _finish(steps: list[Step], root: Path, say: Say) -> None:
-    run_local(steps, root, say)
+def _finish(steps: list[Step], root: Path, say: Say, everything: list[Step]) -> None:
+    run_local(steps, root, say, everything)
     path = resolve(root, progress.PROGRESS)
     try:
         _remove_emptied(steps, root)
@@ -313,7 +465,9 @@ def refusal(steps: list[Step], root: Path) -> Blocker | None:
     written; None when none would be found. For a dry run."""
     rest = [s for s in steps if s.phase != "A"]
     foreseen = _foreseen(rest, root)
-    return None if foreseen is None else _changed_blocker(rest[foreseen[0]], foreseen[1])
+    if foreseen is None:
+        return None
+    return _changed_blocker(rest[foreseen[0]], foreseen[1], root, steps)
 
 
 def pending(steps: list[Step], root: Path) -> list[Step]:

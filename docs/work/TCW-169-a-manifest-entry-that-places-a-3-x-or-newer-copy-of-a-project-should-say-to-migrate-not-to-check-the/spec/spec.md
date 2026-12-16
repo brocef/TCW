@@ -5,8 +5,9 @@
 Changed (wording only):
 
 - `tcw.capabilities/cli/find-a-projects-folder-from-its-id` — the paragraph
-  on a project not found gains: when the only entry that places the project
-  is in a manifest read in passing, and the folder there holds a TCW 3.x copy
+  on a project not found gains: when the manifests read in passing are
+  reached and none of their entries leads to the project's folder, but one
+  leads to a folder that holds a TCW 3.x copy
   or a newer TCW's copy of that project, the lookup says so and what to do,
   rather than that the project is unknown.
 
@@ -239,9 +240,13 @@ Product change in the request: an entry reached in passing that places a
 3.x or newer copy of the very project it names says what to do.
 
 1. **A 3.x copy reached in passing.** Make TCW 4 projects `app` and `sib`
-   side by side, `app`'s `.tcw/tcw-manifest.yaml` listing `sib: ../sib`, and
-   `sib`'s listing `lib: ../x/lib`. At `x/lib` put only a file
-   `tcw-config.yaml` holding `id: lib`. Run `tcw project path lib` in `app`.
+   side by side. Give `app` a `.tcw/tcw-manifest.yaml` holding
+   `tcw-version: 4.3.0` and a `projects:` mapping with the one entry
+   `sib: ../sib`, and give `sib` one of the same form whose `projects:`
+   mapping has the one entry `lib: ../x/lib` (a manifest without the
+   `tcw-version` line and the `projects:` mapping is refused). At `x/lib`
+   put only a file `tcw-config.yaml` holding `id: lib`. Run
+   `tcw project path lib` in `app`.
    Expected: exit 1, a message naming `x/lib` as a TCW 3.x project and saying
    to run `tcw migrate` in it; no "check the spelling".
 2. **A newer TCW's copy reached in passing.** As in 1, with `x/lib` holding a

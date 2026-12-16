@@ -713,7 +713,11 @@ partway.
   while it runs. A run that stops is finished by running `tcw migrate` again,
   which never repeats a change (`tcw/migrate/progress.py`;
   `test_every_stop_is_finished_by_running_again` in
-  `tests/migrate/test_migrate_execute.py`).
+  `tests/migrate/test_migrate_execute.py`). A re-run that finds a file changed
+  since the run stopped writes nothing, and its advice, repeated by
+  `tcw validate`, keeps the change: the file is copied outside the project
+  first, and the whole folder before any restore (TCW-159,
+  `tests/migrate/test_stale_progress_advice.py`).
 
 **Known gaps**
 
@@ -741,7 +745,9 @@ plugin updated while the CLI on the PATH stayed old.
   root `tcw-config.yaml` names a project `id`, as every 3.x configuration
   did: `legacy_config` in `tcw/project_files.py`), and a `tcw-*.yaml`
   file with no `tcw-version` or one older than 4, naming `tcw migrate`
-  (`tcw/project_files.py:196`, `:227`, `:234`).
+  (`tcw/project_files.py:196`, `:227`, `:234`). This holds for a related
+  project placed only by another project's manifest, read in passing during a
+  lookup, too: its 3.x or newer copy is named with what to do (TCW-169).
 - Old code reading files a newer version wrote is **not** a constraint. A
   project that upgrades upgrades everyone working on it. A file written by a
   newer TCW than the one reading it is refused, saying to upgrade TCW

@@ -528,15 +528,24 @@ export function App() {
         if (confirmLeave()) blocker.proceed()
         else blocker.reset()
     }, [blocker, confirmLeave])
+    // The stage of the file last opened in the editor, so that the item's
+    // page comes back on that stage's tab rather than on the item's own.
+    const [fileStage, setFileStage] = useState<{
+        folder: string
+        stage: string
+    } | null>(null)
+
     // A path the page did not move to itself (back, forward, a held move let
     // through) is adopted while rendering: the page it names is shown, and
-    // what belonged to the page left is dropped. A path `navigateTo` pushed
+    // what belonged to the page left is dropped, the remembered file stage
+    // among it, as `navigateTo` drops it. A path `navigateTo` pushed
     // already matches `axis` and `selected`, so only `shownPath` moves.
     const [shownPath, setShownPath] = useState(location.pathname)
     if (location.pathname !== shownPath) {
         setShownPath(location.pathname)
         const route = parsePath(location.pathname)
         if (route.axis !== axis || route.key !== selected) {
+            setFileStage(null)
             setProblem("")
             setEditor(null)
             setWorkMode(null)
@@ -752,13 +761,6 @@ export function App() {
             ),
         [selected]
     )
-
-    // The stage of the file last opened in the editor, so that the item's
-    // page comes back on that stage's tab rather than on the item's own.
-    const [fileStage, setFileStage] = useState<{
-        folder: string
-        stage: string
-    } | null>(null)
 
     // False when the user chose to stay on a page with unsaved changes.
     // `saved` is for a form that has just saved its work: the `dirty` this
