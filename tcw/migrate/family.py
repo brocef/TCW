@@ -57,13 +57,15 @@ class Placed:
 
     id: str
     folder: Path
-    how: str                        # locator, repository, variable or absent
+    how: str                        # locator, repository, variable, absent or conflict
     relation: Relation3
     declared_by: str
 
     @property
     def here(self) -> bool:
-        return self.how != "absent"
+        """Whether it is on this machine where it was placed: not `absent`,
+        and not `conflict`, a project B20 names (TCW-166)."""
+        return self.how not in ("absent", "conflict")
 
 
 def absent_project_message(project: str, folder: Path,
@@ -99,6 +101,18 @@ def read_member(project_id: str, folder: Path, how: str) -> Member | None:
     return None
 
 
+@dataclass(frozen=True)
+class _Answer4:
+    """Where a project a migrated member names is, as TCW 4 would answer it
+    asked from that member (TCW-166 Design 2): the folder, how (`manifest`,
+    `search`, `absent` or `conflict`), and the step that decided (1, the
+    member's own manifests; 2, another manifest of its family; 0, neither)."""
+
+    folder: Path
+    how: str
+    step: int
+
+
 @dataclass
 class Family:
     """The active project and what it can learn of its related projects."""
@@ -110,6 +124,17 @@ class Family:
     #: The 4.0 parent links each 3.x project of the family will have once it
     #: is migrated, by ID (Design 6.1); `config.predict_links` fills it.
     predicted: dict[str, list] = field(default_factory=dict)
+    #: The 4.0 projects read, in the order read: TCW 4's "read so far",
+    #: which decides whose manifests a lookup consults (TCW-166 Design 2).
+    order: list[str] = field(default_factory=list)
+    #: Each answer given for a project a migrated member names, by
+    #: `(project, member)`, kept for the run as TCW 4 keeps its own.
+    answers: dict[tuple[str, str], _Answer4] = field(default_factory=dict)
+    _climbed: set = field(default_factory=set, repr=False)
+    _settled: set = field(default_factory=set, repr=False)
+    _conflicts: dict = field(default_factory=dict, repr=False)
+    _manifests: dict = field(default_factory=dict, repr=False)
+    _peeked: dict = field(default_factory=dict, repr=False)
 
     def place(self, project_id: str) -> Placed | None:
         """Where a project the active project's entries name is, without
@@ -121,19 +146,23 @@ class Family:
         read it (`why`, the conversion's code; `where`, the file it is in).
         A project that is placed but not here, or that holds no project, is
         B5, recorded once; one that no entry names and the 3.x graph does not
-        reach is None, which the caller reports."""
+        reach is None, which the caller reports, as is one B20 names, whose
+        blocker is already recorded."""
         if project_id == self.active.id:
             return self.active
+        placed = self.placed.get(project_id) or self._walk_to(project_id)
+        if placed is not None and placed.how == "conflict":
+            self._recall_conflict(placed)
+            return None
         if project_id in self.read:
             return self.read[project_id]
-        placed = self.placed.get(project_id) or self._walk_to(project_id)
         if placed is None:
             return None
         found = read_member(project_id, placed.folder, placed.how) if placed.here else None
         if found is None:
             self._absent(placed, why, where)
             return None
-        self.read[project_id] = found
+        self._keep(found)
         return found
 
     def quiet(self, project_id: str) -> Member | None:
@@ -141,14 +170,17 @@ class Family:
         it is here, else None, with no B5."""
         if project_id == self.active.id:
             return self.active
+        placed = self.placed.get(project_id) or self._walk_to(project_id)
+        if placed is not None and placed.how == "conflict":
+            self._recall_conflict(placed)
+            return None
         if project_id in self.read:
             return self.read[project_id]
-        placed = self.placed.get(project_id) or self._walk_to(project_id)
         if placed is None or not placed.here:
             return None
         found = read_member(project_id, placed.folder, placed.how)
         if found is not None:
-            self.read[project_id] = found
+            self._keep(found)
         return found
 
     def base_of(self, placed: Placed) -> Path:
@@ -157,6 +189,23 @@ class Family:
             return self.active.folder
         declarer = self.read.get(placed.declared_by)
         return declarer.folder if declarer is not None else self.active.folder
+
+    def _keep(self, member: Member) -> None:
+        """`member` read, and, when it is 4.0, one more project whose
+        manifests a later lookup consults."""
+        self.read[member.id] = member
+        if not member.three_x and member.id not in self.order:
+            self.order.append(member.id)
+
+    def _recall_conflict(self, placed: Placed) -> None:
+        """B20 for `placed`, a project B20 names, recorded again when it is
+        no longer in `blockers`: a caller that sets `blockers` back to an
+        earlier list (a conversion run again, as TCW-165's rounds do) and
+        then reads the project finds its placement kept, runs no walk, and
+        must still be told why it is not placed (TCW-166 review round 1)."""
+        blocker = self._conflicts.get((placed.id, placed.declared_by))
+        if blocker is not None and blocker not in self.blockers:
+            self.blockers.append(blocker)
 
     def _absent(self, placed: Placed, why: str, where: str) -> None:
         detail = absent_project_message(placed.id, placed.folder,
@@ -184,8 +233,9 @@ class Family:
             member = self.read.get(step.id) or read_member(step.id, step.folder, step.how)
             if member is None:
                 continue
-            self.read[step.id] = member
-            for relation, folder, how in _edges(member, anchors):
+            if step.id not in self.read:
+                self._keep(member)
+            for relation, folder, how in self._edges(member, anchors):
                 if relation.id in seen:
                     continue
                 seen.add(relation.id)
@@ -196,6 +246,310 @@ class Family:
                 if relation.kind != "upstream":
                     frontier.append(placed)
         return None
+
+    # ── A migrated member's relatives, placed as TCW 4 places them ──────────
+
+    def _edges(self, member: Member, anchors: tuple[Path, Path] | None
+               ) -> list[tuple[Relation3, Path, str]]:
+        """Each project `member` names, with where it is: a 3.x project's
+        `projects:` entries placed as 3.x placed them; a 4.0 project's
+        `parents:` and `children:` placed as TCW 4 places them asked from it
+        (`_answer`), a parent standing for a `parent` entry, every folder
+        read through `anchors`, the active project's linked worktree. Its
+        parents are answered first, in the order listed, each 4.0 one read,
+        with its own parents, before the next, as TCW 4's walk up reads them
+        (`_climb`)."""
+        if member.three_x:
+            return [(r, *legacy.locate_3x(member.folder, r)) for r in member.relations()]
+        parents, children = _named_4(member)
+        self._climb(member, anchors)
+        for project_id in children:
+            self._answer(project_id, member, anchors)
+        self._settle(member, [*parents, *children], anchors)
+        named = [("children", c) for c in children] + [("parent", p) for p in parents]
+        out = []
+        for kind, project_id in named:
+            answer = self.answers[(project_id, member.id)]
+            out.append((Relation3(kind, project_id), answer.folder, answer.how))
+        return out
+
+    def _climb(self, member: Member, anchors: tuple[Path, Path] | None) -> None:
+        """TCW 4's walk up from the 4.0 `member` (`FsProjectRegistry._walk_up`):
+        each parent in the order listed answered, and, when it is a 4.0
+        project, read, with its own parents, before the next, whether or not
+        it was read already. A 3.x one is not read: TCW 4 reads nothing of
+        it, or above it."""
+        key = (member.id, _identity(member.folder))
+        if key in self._climbed:
+            return
+        self._climbed.add(key)
+        for project_id in _named_4(member)[0]:
+            answer = self._answer(project_id, member, anchors)
+            if answer.how in ("absent", "conflict") or project_id == self.active.id:
+                continue
+            # A parent already read (by an earlier `member` or `quiet`) is
+            # still climbed: TCW 4's walk up reads its parents however it
+            # came to be read (TCW-166 review round 1, defect A).
+            found = self.read.get(project_id)
+            if found is None or _identity(found.folder) != _identity(answer.folder):
+                found = read_member(project_id, answer.folder, answer.how)
+            if found is None or found.three_x:
+                continue
+            if project_id not in self.read:
+                self._keep(found)
+            self._climb(found, anchors)
+
+    def _answer(self, project_id: str, member: Member,
+                anchors: tuple[Path, Path] | None) -> _Answer4:
+        """Where `project_id` is, asked from the 4.0 `member`, by TCW 4's
+        order (TCW-166 Design 2, `FsProjectRegistry._answer`): `member`'s own
+        manifests; the manifests of its 4.0 ancestors and of the 4.0
+        projects below it read so far (`_consulted`); the search; and, when
+        the search finds nothing, the manifests reached in passing. The
+        first entry decides even when its folder holds nothing; a folder
+        holding the project in either form is accepted. Answered once for
+        the run, as TCW 4 answers each question once per command."""
+        key = (project_id, member.id)
+        if key in self.answers:
+            return self.answers[key]
+        answer = self._decide(project_id, member, anchors)
+        self.answers[key] = answer
+        return answer
+
+    def _decide(self, project_id: str, member: Member,
+                anchors: tuple[Path, Path] | None) -> _Answer4:
+        own = self._entries(member.folder, anchors)
+        if project_id in own:
+            return _entry_answer(own[project_id][0], 1)
+        roots = self._consulted(member, project_id)
+        for root in roots:
+            entries = self._entries(root.folder, anchors)
+            if project_id in entries:
+                return _entry_answer(entries[project_id][0], 2)
+        found = search_4(member.folder, project_id, anchors)
+        if len(found) == 1:
+            return _Answer4(found[0], "search", 0)
+        if not found:
+            passing = self._in_passing(project_id, [member.folder, *(r.folder for r in roots)],
+                                       anchors)
+            if passing is not None:
+                return passing
+        return _Answer4(member.folder.parent / project_id, "absent", 0)
+
+    def _in_passing(self, project_id: str, roots: list[Path],
+                    anchors: tuple[Path, Path] | None) -> _Answer4 | None:
+        """TCW 4's last step (`FsProjectRegistry._located_by`): the manifests
+        of the projects the entries of `roots` place, then of those theirs
+        place, breadth first, each project once, every entry of both
+        manifests followed, and only into a folder holding its project as a
+        4.0 project, the only kind TCW 4 reads. In those manifests, the
+        personal one's entries before the shared one's, the first entry for
+        `project_id` whose folder holds it as a 4.0 project decides; failing
+        that, the first whose folder holds a 3.x copy of it, which a
+        migration reads; failing that, the first naming a folder not on this
+        machine. None when no entry there names it."""
+        seen = {_identity(root) for root in roots}
+        frontier = list(roots)
+        copy = not_here = None
+        while frontier:
+            layer: list[Path] = []
+            for root in frontier:
+                for entries in self._layers(root, anchors):
+                    for entry_id, (folder, _) in entries.items():
+                        if (_identity(folder) in seen
+                                or not _holds_4(folder, entry_id)):
+                            continue
+                        seen.add(_identity(folder))
+                        layer.append(folder)
+                        for theirs in self._layers(folder, anchors):
+                            if project_id not in theirs:
+                                continue
+                            target = theirs[project_id][0]
+                            if _holds_4(target, project_id):
+                                return _Answer4(target, "manifest", 0)
+                            if declared_id(target) == project_id:
+                                copy = copy or _Answer4(target, "manifest", 0)
+                            elif not_here is None and not _occupied(target):
+                                not_here = _Answer4(target, "absent", 0)
+            frontier = layer
+        return copy or not_here
+
+    def _consulted(self, member: Member, project_id: str) -> list[Member]:
+        """The 4.0 projects whose manifests a lookup of `project_id` asked
+        from `member` reads after `member`'s own (`FsProjectRegistry._family`):
+        its ancestors in the reverse of its load order, then the projects
+        below it, over the projects read so far. A 3.x project is skipped,
+        as TCW 4 reads nothing of it, and so is `project_id` itself."""
+        from tcw.store.project import family_order
+        read_order = [self.active.id, *self.order]
+        links = {pid: self._links_of(pid) for pid in read_order}
+        out: list[Member] = []
+        seen = {_identity(member.folder)}
+        for pid in family_order(member.id, links, read_order):
+            found = self.read.get(pid)
+            if pid == project_id or found is None or found.three_x:
+                continue
+            if _identity(found.folder) in seen:
+                continue
+            seen.add(_identity(found.folder))
+            out.append(found)
+        return out
+
+    def _links_of(self, project_id: str) -> list:
+        """`project_id`'s parent links as TCW 4 will read them, as
+        `load_order_of` takes them: a 4.0 project's own; a 3.x one's as
+        `config.predict_links` predicts them, else each `parent` and
+        `upstream` entry, which C3 makes a parent link."""
+        from tcw.store.base import ParentLink
+        member = self.active if project_id == self.active.id else (
+            self.read.get(project_id) or self._peeked.get(project_id))
+        if member is None:
+            return []
+        if not member.three_x:
+            return [ParentLink(pid) for pid in _named_4(member)[0]]
+        if project_id in self.predicted:
+            return [ParentLink(link.id) for link in self.predicted[project_id]]
+        return [ParentLink(r.id) for r in member.relations()
+                if r.kind in ("parent", "upstream")]
+
+    def _settle(self, member: Member, named: list[str],
+                anchors: tuple[Path, Path] | None) -> None:
+        """B20 (TCW-166 Design 2): for each project `member` names that its
+        own manifests do not place, whether two manifests TCW 4 could read
+        before its search, those of `member`'s 4.0 ancestors and of the 4.0
+        projects below it among the projects placed so far, place it at two
+        folders that each hold it. Which of them TCW 4 uses then depends on
+        the order it happens to read them in, which this run cannot know, so
+        the project is not placed and the run stops."""
+        from tcw.project_files import MANIFEST
+        for project_id in named:
+            key = (project_id, member.id)
+            if key in self._settled:
+                # A caller that sets `blockers` back to an earlier list (a
+                # conversion run again) gets this one back on the next walk.
+                if key in self._conflicts and self._conflicts[key] not in self.blockers:
+                    self.blockers.append(self._conflicts[key])
+                continue
+            self._settled.add(key)
+            answer = self.answers[key]
+            if answer.step == 1:
+                continue
+            holders: dict[Any, tuple[Path, Any]] = {}
+            for other in self._could_consult(member, project_id):
+                entries = self._entries(other.folder, anchors)
+                if project_id not in entries:
+                    continue
+                folder, entry = entries[project_id]
+                if declared_id(folder) == project_id:
+                    holders.setdefault(_identity(folder), (folder, entry.file))
+            if len(holders) < 2:
+                continue
+            (one, by_one), (two, by_two) = sorted(holders.values(),
+                                                  key=lambda h: (str(h[1]), str(h[0])))[:2]
+            blocker = Blocker(
+                "B20", str(member.folder / MANIFEST),
+                f"project '{project_id}' is placed at {one} by {by_one} and at {two} "
+                f"by {by_two}; which TCW 4 uses depends on the order it reads them",
+                f"add an entry for '{project_id}' to {MANIFEST} in {member.folder} "
+                f"(or remove one of the two), then run 'tcw migrate' again")
+            if blocker not in self.blockers:
+                self.blockers.append(blocker)
+            self._conflicts[key] = blocker
+            self.answers[key] = _Answer4(answer.folder, "conflict", answer.step)
+
+    def _could_consult(self, member: Member, project_id: str) -> list[Member]:
+        """Every 4.0 project placed so far whose manifests a lookup asked
+        from `member` could read before its search, in whatever order TCW 4
+        reads the family: `member`'s ancestors and the projects below it,
+        `project_id` itself left out."""
+        from tcw.store.project import projects_below
+        pool: dict[str, Member] = {pid: m for pid, m in self.read.items() if not m.three_x}
+        folders = [(pid, p.folder) for pid, p in self.placed.items() if p.here]
+        folders += [(pid, a.folder) for (pid, asker), a in self.answers.items()
+                    if asker == member.id and a.how not in ("absent", "conflict")]
+        for pid, folder in folders:
+            if pid in pool or pid == self.active.id:
+                continue
+            if pid not in self._peeked:
+                self._peeked[pid] = read_member(pid, folder, "peeked")
+            found = self._peeked[pid]
+            if found is not None and not found.three_x:
+                pool[pid] = found
+        ids = [self.active.id, *pool]
+        links = {pid: self._links_of(pid) for pid in ids}
+        above: list[str] = []
+        frontier = [member.id]
+        while frontier:
+            for link in links.get(frontier.pop(0), []):
+                if link.id not in above and link.id != member.id:
+                    above.append(link.id)
+                    frontier.append(link.id)
+        below = projects_below(member.id, links, ids)
+        out: list[Member] = []
+        seen = {_identity(member.folder)}
+        for pid in [*above, *below]:
+            found = pool.get(pid)
+            if pid == project_id or found is None or _identity(found.folder) in seen:
+                continue
+            seen.add(_identity(found.folder))
+            out.append(found)
+        return out
+
+    def _entries(self, folder: Path, anchors: tuple[Path, Path] | None
+                 ) -> dict[str, tuple[Path, Any]]:
+        """`manifest_entries_4`: the two manifests' entries as one, the
+        personal one's first, each project's manifests read once a run."""
+        return _merged(self._layers(folder, anchors))
+
+    def _layers(self, folder: Path, anchors: tuple[Path, Path] | None
+                ) -> list[dict[str, tuple[Path, Any]]]:
+        """`manifest_layers_4`, each project's manifests read once a run."""
+        key = Path(folder)
+        if key not in self._manifests:
+            self._manifests[key] = manifest_layers_4(key, anchors)
+        return self._manifests[key]
+
+
+def _named_4(member: Member) -> tuple[list[str], list[str]]:
+    """The IDs a 4.0 project's `parents:` and `children:` name."""
+    from tcw.store.links import parse_children, parse_parents
+    links = parse_parents(member.raw.get("parents"), ".")[0] or []
+    children = parse_children(member.raw.get("children"), ".", own_id=member.id)[0]
+    return [link.id for link in links], list(children)
+
+
+def _entry_answer(folder: Path, step: int) -> _Answer4:
+    """A deciding manifest entry's answer: its folder, whatever is there."""
+    return _Answer4(folder, "manifest" if legacy.holds_project(folder) else "absent", step)
+
+
+def _identity(folder: Path) -> Any:
+    """`folder` as one place on disk, however it is spelled: its device and
+    inode, or its resolved path where those cannot be read."""
+    import os
+    try:
+        found = os.stat(folder)
+    except OSError:
+        return os.path.realpath(folder)
+    return (found.st_dev, found.st_ino) if found.st_ino else os.path.realpath(folder)
+
+
+def _holds_4(folder: Path, project_id: str) -> bool:
+    """Whether `folder` holds `project_id` as a 4.0 project, which TCW 4 can
+    read (a 3.x copy it cannot)."""
+    if declared_id(folder) != project_id:
+        return False
+    held = read_member(project_id, Path(folder), "manifest")
+    return held is not None and not held.three_x
+
+
+def _occupied(folder: Path) -> bool:
+    """Whether `folder` holds anything but a `.git` (TCW 4 reports an entry
+    naming such a folder as a wrong folder, not as one not on this machine)."""
+    try:
+        return any(p.name != ".git" for p in Path(folder).iterdir())
+    except OSError:
+        return False
 
 
 def declared_id(folder: Path) -> str | None:
@@ -239,60 +593,54 @@ def search_4(folder: Path, project_id: str,
     return []
 
 
-def manifest_entries_4(folder: Path) -> dict[str, tuple[Path, Any]]:
-    """The entries of the 4.0 project at `folder`'s two manifests, the
-    personal one's first: each ID to the folder it names and the entry."""
+def manifest_entries_4(folder: Path, anchors: "tuple[Path, Path] | None"
+                       ) -> dict[str, tuple[Path, Any]]:
+    """The entries of the 4.0 project at `folder`'s two manifests as one,
+    the personal one's first: each ID to the folder it names and the entry
+    (`manifest_layers_4`, merged)."""
+    return _merged(manifest_layers_4(folder, anchors))
+
+
+def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None"
+                      ) -> list[dict[str, tuple[Path, Any]]]:
+    """The entries of the 4.0 project at `folder`'s two manifests, one
+    mapping per manifest, the personal one first: each ID to the folder it
+    names and the entry. The personal manifest is read where TCW 4 reads it
+    (`personal_file`), and each entry's folder by TCW 4's rule
+    (`entry_config_path`), both for a command run in the linked worktree
+    `anchors`, the active project's (None for none) (TCW-166 Design 1)."""
     import yaml
-    from tcw.project_files import LOCAL_MANIFEST, MANIFEST
+    from tcw.project_files import LOCAL_MANIFEST_NAME, MANIFEST, root_of
     from tcw.store.manifest import parse_manifest
-    out: dict[str, tuple[Path, Any]] = {}
-    for rel, personal in ((LOCAL_MANIFEST, True), (MANIFEST, False)):
-        path = Path(folder) / rel
+    from tcw.store.project import entry_config_path, personal_file
+    out: list[dict[str, tuple[Path, Any]]] = []
+    for path, personal in ((personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors), True),
+                           (Path(folder) / MANIFEST, False)):
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             continue
         entries, problems = parse_manifest(data, path, personal=personal)
+        layer: dict[str, tuple[Path, Any]] = {}
         for project_id, entry in entries.items():
-            target = Path(entry.path).expanduser()
-            target = target if target.is_absolute() else Path(folder) / target
-            out.setdefault(project_id, (Path(_normal(target)), entry))
+            try:
+                written = str(Path(entry.path).expanduser())
+            except RuntimeError:                # `~name` naming no user
+                continue
+            target = root_of(entry_config_path(Path(folder) / SENTINEL, written,
+                                               entry.url, anchors))
+            layer[project_id] = (target, entry)
+        out.append(layer)
     return out
 
 
-def _normal(path: Path) -> str:
-    import os
-    return os.path.normpath(path)
-
-
-def _edges(member: Member, anchors: tuple[Path, Path] | None
-           ) -> list[tuple[Relation3, Path, str]]:
-    """Each project `member` names, with where it is: a 3.x project's
-    `projects:` entries placed as 3.x placed them; a 4.0 project's
-    `parents:` and `children:` placed as 4.0 places them, by its manifests
-    and then its search, reading each candidate in either form, a parent
-    standing for a `parent` entry, the search made through `anchors`, the
-    active project's linked worktree. One neither places is absent, at the
-    folder next to `member` the search would have tried first."""
-    if member.three_x:
-        return [(r, *legacy.locate_3x(member.folder, r)) for r in member.relations()]
-    from tcw.store.links import parse_children, parse_parents
-    links = parse_parents(member.raw.get("parents"), ".")[0] or []
-    children = parse_children(member.raw.get("children"), ".", own_id=member.id)[0]
-    named = [("children", c) for c in children] + [("parent", link.id) for link in links]
-    entries = manifest_entries_4(member.folder)
-    out = []
-    for kind, project_id in named:
-        folder, how = member.folder.parent / project_id, "absent"
-        if project_id in entries and legacy.holds_project(entries[project_id][0]):
-            folder, how = entries[project_id][0], "manifest"
-        elif project_id not in entries:
-            found = search_4(member.folder, project_id, anchors)
-            if len(found) == 1:
-                folder, how = found[0], "search"
-        elif project_id in entries:
-            folder = entries[project_id][0]
-        out.append((Relation3(kind, project_id), folder, how))
+def _merged(layers: list[dict[str, tuple[Path, Any]]]) -> dict[str, tuple[Path, Any]]:
+    """The manifests' entries as one, the first manifest's entry kept for an
+    ID both name."""
+    out: dict[str, tuple[Path, Any]] = {}
+    for layer in layers:
+        for project_id, value in layer.items():
+            out.setdefault(project_id, value)
     return out
 
 

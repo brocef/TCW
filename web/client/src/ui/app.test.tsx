@@ -37,6 +37,9 @@ function Where() {
             <button type="button" onClick={() => void navigate(-1)}>
                 Browser back
             </button>
+            <button type="button" onClick={() => void navigate(1)}>
+                Browser forward
+            </button>
         </>
     )
 }
@@ -366,6 +369,56 @@ test("coming back from a stage file's editor shows that stage's tab", async () =
     expect(await screen.findByRole("tab", { name: "Lessons" })).toHaveAttribute(
         "aria-selected",
         "true"
+    )
+})
+
+test("browser back and forward bring an item back on its own stage, not the file last edited", async () => {
+    serve({}, [
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+        [
+            /^POST \/api\/work\/2026-10-01-a\/files$/,
+            200,
+            { path: "lessons/lessons.md", template: "" },
+        ],
+    ])
+    renderApp(["/work", "/work/2026-10-01-a"], 1)
+    // The item is at `ask`; the file edited is another stage's, and the page
+    // comes back on that file's tab, which shows the stage is remembered.
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Lessons" }))
+    fireEvent.click(
+        within(screen.getByRole("tabpanel")).getByRole("button", {
+            name: "Create",
+        })
+    )
+    expect(
+        await screen.findByRole("heading", {
+            name: "Create lessons/lessons.md",
+        })
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(await screen.findByRole("tab", { name: "Lessons" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+    )
+    // Leaving by history and returning by history opens the item on its own
+    // stage, as a link in the app does.
+    fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(/^\/work$/)
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Browser forward" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-01-a"
+        )
+    )
+    expect(await screen.findByRole("tab", { name: "Ask" })).toHaveAttribute(
+        "aria-selected",
+        "true"
+    )
+    expect(screen.getByRole("tab", { name: "Lessons" })).toHaveAttribute(
+        "aria-selected",
+        "false"
     )
 })
 

@@ -734,7 +734,17 @@ plugin updated while the CLI on the PATH stayed old.
   root `tcw-config.yaml` names a project `id`, as every 3.x configuration
   did: `legacy_config` in `tcw/project_files.py`), and a `tcw-*.yaml`
   file with no `tcw-version` or one older than 4, naming `tcw migrate`
-  (`tcw/project_files.py:196`, `:227`, `:234`).
+  (`tcw/project_files.py:196`, `:227`, `:234`). This holds for a related
+  project placed only by another project's manifest, read in passing during a
+  lookup, too: its 3.x or newer copy is named with what to do (TCW-169).
+- A family is migrated one project at a time, so a migration meets related
+  projects that are already 4.0. It must place their relatives where TCW 4
+  will look for them after the migration: the same manifests in the same
+  order, the same rule for a linked worktree, then the search
+  (`tcw/migrate/family.py`, TCW-166). It keeps the project's own manifest
+  entry for a related project when a migrated relative's manifest would
+  otherwise decide differently from the search, and it stops with B20 where
+  TCW 4's answer would depend on the order it reads the family in.
 - Old code reading files a newer version wrote is **not** a constraint. A
   project that upgrades upgrades everyone working on it. A file written by a
   newer TCW than the one reading it is refused, saying to upgrade TCW
