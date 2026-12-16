@@ -618,3 +618,43 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
     assert not lines or lines[0].startswith(WARNING), r.stdout
     assert not log.exists(), "the hook force-installed over the maintainer's dev checkout"
     assert not sentinel.exists()
+# --- Windows: `tcw` is a launcher, `tcw.exe` (TCW-232) ------------------------
+
+def _launcher(bindir: Path, interpreter: Path, quoted: bool) -> Path:
+    """A stand-in for the `tcw.exe` pip, pipx or uv writes: a binary whose
+    first line is not a shebang, holding a `#!` line that names the
+    interpreter, before the archive of the script it runs."""
+    named = f'"{interpreter}"' if quoted else str(interpreter)
+    bindir.mkdir(parents=True, exist_ok=True)
+    p = bindir / "tcw"
+    p.write_bytes(b"MZ\x90\x00\x03\x00\x00\x00\x04\x00" + bytes(range(1, 9)) + b"\n"
+                  + b"\x00\x01binary\x00" + f"#!{named}\n".encode() + b"PK\x03\x04archive")
+    p.chmod(0o755)
+    return p
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a launcher `tcw.exe` exists only on Windows")
+@pytest.mark.parametrize("folder", ["bin", "my bin"])
+@pytest.mark.parametrize("editable, forced", [(True, False), (False, True)])
+def test_on_windows_the_launcher_names_the_interpreter_to_ask(tmp_path, folder, editable, forced):
+    """On Windows the `tcw` on PATH is `tcw.exe`, whose first line is binary.
+    Read as a shebang it named no interpreter, so the plugin never upgraded
+    the CLI there. The interpreter is the `#!` line inside the launcher,
+    quoted when its path holds a space."""
+    root = _clone(tmp_path)
+    sentinel = tmp_path / "installed-version"
+    bindir = tmp_path / folder
+    site = tmp_path / "site-packages"
+    site.mkdir()
+    _dist_info(site, "tcw-cli", editable)
+
+    owner = _stub(bindir, "python3.11.exe",
+                  f'PYTHONPATH="{site}" exec "{msys_path(sys.executable)}" -S "$@"\n')
+    _launcher(bindir, owner, quoted=" " in folder)
+    log = tmp_path / "pipx.log"
+    _recording_pipx(bindir, log)
+
+    r = _run(root, sentinel, bindir, path=f"{msys_path(bindir)}:{SYSTEM_PATH}")
+
+    assert r.returncode == 0, r.stderr
+    assert log.exists() is forced, (r.stdout, r.stderr)
