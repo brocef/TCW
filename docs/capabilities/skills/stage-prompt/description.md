@@ -2,4 +2,4 @@ As a user or agent working under Claude Code, I invoke the `stage-prompt` skill 
 
 When the stage prints nothing, my project has silenced it, and the skill says there are no instructions to follow. When the command fails, its error shows in place of the text.
 
-Under a harness that does not run a skill's command, such as Codex or Pi, the skill shows the command line as text and says to run it myself, without truncating its output, since that output is my instructions for the stage. The skill's arguments are single-quoted, so a stage or item is not run as a shell command; an argument that itself holds a single quote is the one case left unchecked.
+Under a harness that does not run a skill's command, such as Codex or Pi, the harness shows the skill's command line as text, and the skill says to run it myself with the stage and item filled in, without truncating its output, since that output is my instructions for the stage. The skill's arguments are single-quoted, so a stage or item is not run as a shell command; an argument that itself holds a single quote is the one case left unchecked.
