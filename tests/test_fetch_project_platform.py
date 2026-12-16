@@ -1,0 +1,188 @@
+"""How `fetch_project` holds the target's parent on each platform (TCW-230).
+
+On POSIX the parent is a directory descriptor and the folder is reached
+through it; on Windows, which has none, it is a handle that pins the folder's
+path, and the folder is reached by path. The Windows tests run only there;
+the POSIX test only off it.
+"""
+
+from __future__ import annotations
+
+import os
+import stat
+import subprocess
+import sys
+
+import pytest
+
+from tcw.provision import _folder_state
+from tcw.store import fs
+from tcw.store.fs import (FetchRefused, _hold_folder, _remove_clone, _rename_in,
+                          fetch_project)
+from tests.provision_support import make_remote, project_files
+
+windows = pytest.mark.skipif(sys.platform != "win32", reason="the Windows pin")
+posix = pytest.mark.skipif(sys.platform == "win32", reason="directory descriptors")
+
+
+@windows
+def test_a_held_folder_and_every_folder_above_it_cannot_be_renamed(tmp_path):
+    above = tmp_path / "above"
+    held = above / "held"
+    held.mkdir(parents=True)
+    fd = _hold_folder(held)
+    try:
+        for folder in (held, above):
+            with pytest.raises(OSError):
+                os.rename(folder, folder.with_name(folder.name + "-moved"))
+        with pytest.raises(OSError):
+            os.rmdir(held)
+        same = os.fstat(fd)
+        now = os.stat(held)
+        assert (same.st_dev, same.st_ino) == (now.st_dev, now.st_ino)
+    finally:
+        os.close(fd)
+    os.rename(above, tmp_path / "above-moved")
+    assert (tmp_path / "above-moved" / "held").is_dir()
+
+
+@windows
+def test_a_folder_that_cannot_be_held_is_an_os_error_naming_it(tmp_path):
+    with pytest.raises(OSError) as raised:
+        _hold_folder(tmp_path / "absent")
+    assert raised.value.filename == str(tmp_path / "absent")
+    assert raised.value.winerror == 2
+
+
+@windows
+def test_a_rename_in_a_held_folder_replaces_only_an_empty_folder(tmp_path):
+    (tmp_path / "from").mkdir()
+    (tmp_path / "empty").mkdir()
+    (tmp_path / "full").mkdir()
+    (tmp_path / "full" / "f").write_text("kept\n", encoding="utf-8")
+    fd = _hold_folder(tmp_path)
+    try:
+        with pytest.raises(OSError):
+            _rename_in(tmp_path, fd, "from", "full")
+        _rename_in(tmp_path, fd, "from", "empty")
+    finally:
+        os.close(fd)
+    assert not (tmp_path / "from").exists()
+    assert (tmp_path / "empty").is_dir()
+    assert (tmp_path / "full" / "f").read_text(encoding="utf-8") == "kept\n"
+
+
+@windows
+def test_a_fetch_into_an_empty_folder_replaces_it(tmp_path):
+    remote = make_remote(tmp_path, "core", project_files("core"))
+    target = tmp_path / "core"
+    target.mkdir()
+    fetch_project(str(remote), None, target, project_id="core")
+    assert (target / ".tcw" / "tcw-config.yaml").is_file()
+    assert sorted(tmp_path.glob(".tcw-staging-*")) == []
+
+
+def test_a_clone_with_read_only_files_is_removed(tmp_path):
+    clone = tmp_path / "clone"
+    (clone / "objects").mkdir(parents=True)
+    pack = clone / "objects" / "pack.idx"
+    pack.write_text("x", encoding="utf-8")
+    pack.chmod(stat.S_IREAD)
+    _remove_clone(clone)
+    assert not clone.exists()
+
+
+@posix
+def test_posix_reaches_the_folder_through_its_descriptor(tmp_path, monkeypatch):
+    """Off Windows, the three calls are the ones made before TCW-230."""
+    remote = make_remote(tmp_path, "core", project_files("core"))
+    calls = []
+    real_open, real_mkdir, real_rename = os.open, os.mkdir, os.rename
+
+    def recording_open(path, flags, *args, **kwargs):
+        fd = real_open(path, flags, *args, **kwargs)
+        calls.append(("open", flags, fd))
+        return fd
+
+    def recording_mkdir(path, *args, **kwargs):
+        calls.append(("mkdir", kwargs.get("dir_fd")))
+        return real_mkdir(path, *args, **kwargs)
+
+    def recording_rename(source, target, **kwargs):
+        calls.append(("rename", kwargs.get("src_dir_fd"), kwargs.get("dst_dir_fd")))
+        return real_rename(source, target, **kwargs)
+
+    monkeypatch.setattr(fs.os, "open", recording_open)
+    monkeypatch.setattr(fs.os, "mkdir", recording_mkdir)
+    monkeypatch.setattr(fs.os, "rename", recording_rename)
+    fetch_project(str(remote), None, tmp_path / "core", project_id="core")
+    monkeypatch.undo()
+
+    held = [fd for kind, flags, fd in (c for c in calls if c[0] == "open")
+            if flags & os.O_DIRECTORY]
+    assert len(held) == 1, calls
+    assert ("mkdir", held[0]) in calls
+    assert ("rename", held[0], held[0]) in calls
+
+
+def _junction(link, target):
+    """A junction, which Windows lets anyone make, unlike a symbolic link."""
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True,
+                   capture_output=True, stdin=subprocess.DEVNULL)
+
+
+@windows
+def test_a_parent_that_is_a_file_is_refused_as_not_a_folder(tmp_path):
+    remote = make_remote(tmp_path, "core", project_files("core"))
+    (tmp_path / "notes.txt").write_text("mine\n", encoding="utf-8")
+    with pytest.raises(FetchRefused, match=r"cannot open .*notes\.txt: Not a directory"):
+        fetch_project(str(remote), None, tmp_path / "notes.txt" / "core", project_id="core")
+    assert (tmp_path / "notes.txt").read_text(encoding="utf-8") == "mine\n"
+
+
+@windows
+def test_a_junction_at_the_target_is_refused_as_a_link_is(tmp_path):
+    remote = make_remote(tmp_path, "core", project_files("core"))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    _junction(tmp_path / "core", elsewhere)
+    with pytest.raises(FetchRefused, match="is not empty"):
+        fetch_project(str(remote), None, tmp_path / "core", project_id="core")
+    assert os.lstat(tmp_path / "core").st_reparse_tag
+    assert list(elsewhere.iterdir()) == []
+    assert _folder_state(tmp_path / "core") == "occupied"
+
+
+@windows
+def test_a_parent_reached_through_a_junction_is_not_held(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    _junction(tmp_path / "via", real)
+    with pytest.raises(OSError, match="it leads to"):
+        _hold_folder(tmp_path / "via")
+
+
+@windows
+def test_a_folder_below_a_file_is_occupied_as_on_posix(tmp_path):
+    (tmp_path / "notes.txt").write_text("mine\n", encoding="utf-8")
+    assert _folder_state(tmp_path / "notes.txt" / "core") == "occupied"
+    assert _folder_state(tmp_path / "absent" / "core") == "absent"
+
+
+@windows
+def test_a_failed_move_puts_the_empty_folder_back(tmp_path, monkeypatch):
+    (tmp_path / "from").mkdir()
+    (tmp_path / "empty").mkdir()
+    real_rename = os.rename
+
+    def failing(source, target, *args, **kwargs):
+        raise PermissionError(13, "Access is denied")
+    fd = _hold_folder(tmp_path)
+    monkeypatch.setattr(fs.os, "rename", failing)
+    try:
+        with pytest.raises(PermissionError):
+            _rename_in(tmp_path, fd, "from", "empty")
+    finally:
+        monkeypatch.setattr(fs.os, "rename", real_rename)
+        os.close(fd)
+    assert (tmp_path / "empty").is_dir() and (tmp_path / "from").is_dir()

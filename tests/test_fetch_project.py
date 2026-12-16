@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -300,6 +301,9 @@ def test_bound_the_as_written_rule(tmp_path, home):
     assert target is None and "a manifest that is not this project's own" in problem
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason=(
+    "Windows collapses `..` by text before it looks at the disk, so there "
+    "`nowhere/..` is `.` and the path is `../base`; no component's link can move it"))
 def test_bound_the_strict_resolution(tmp_path, home):
     core = _owner(tmp_path, "repos", "core")
     active = _owner(tmp_path, "app")
