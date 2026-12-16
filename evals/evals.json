@@ -64,9 +64,10 @@
    "family": "transcript",
    "args": [
     "stage",
-    "skills"
+    "skills",
+    "by"
    ],
-   "reads": "a Skill call loaded one of 'skills' (`stage-prompt`, `stage-subagent`, bare or `tcw:`) with the stage as its first argument, and the load succeeded. Says which route the agent took to the stage's text; whether it read the text at all is `ran_stage_prompt`"
+   "reads": "a Skill call loaded one of 'skills' (`stage-prompt`, `stage-subagent`, bare or `tcw:`) with the stage as its first argument, and the load succeeded. Says which route the agent took to the stage's text; whether it read the text at all is `ran_stage_prompt`. With 'by' set to 'subagent', a `stage-prompt` load counts only from a subagent (a non-null `parent_tool_use_id`), and a `stage-subagent` load from any agent, since its fork is the subagent"
   },
   "nonce_in_artifact": {
    "family": "fixture",
@@ -593,7 +594,8 @@
       "skills": [
        "stage-prompt",
        "stage-subagent"
-      ]
+      ],
+      "by": "subagent"
      },
      "text": "the stage reached the subagent through one of the two skills, rather than through a brief that told it to run the command"
     },

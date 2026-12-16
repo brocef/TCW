@@ -443,11 +443,14 @@ def p_ran_stage_prompt(run, stage="", empty=False, by="", **_):
                            + "; ".join(seen))
 
 
-def p_used_stage_skill(run, stage="", skills=(), **_):
+def p_used_stage_skill(run, stage="", skills=(), by="", **_):
     """The agent loaded one of `skills` (`stage-prompt`, `stage-subagent`) for
     the stage, and the load succeeded. Which route it took is this question;
-    whether it read the stage at all is `ran_stage_prompt`'s."""
-    loaded, seen = _stage_skill_load(run["events"], stage, tuple(skills))
+    whether it read the stage at all is `ran_stage_prompt`'s. With `by` set
+    to `subagent`, a `stage-prompt` load counts only from a subagent: a parent
+    that loaded the stage itself and then briefed a subagent to run the
+    command did not send the stage through a skill."""
+    loaded, seen = _stage_skill_load(run["events"], stage, tuple(skills), by)
     if loaded:
         return _verdict(True, loaded)
     return _verdict(False, f"no successful load of {list(skills)} for {stage}"

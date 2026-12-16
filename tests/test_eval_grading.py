@@ -601,6 +601,39 @@ def test_handing_the_stage_to_the_subagent_skill_counts_as_reading_it():
     assert verdict["passed"], verdict["evidence"]
 
 
+ROUTE = {"stage": "implement", "skills": ["stage-prompt", "stage-subagent"],
+         "by": "subagent"}
+
+
+def test_a_main_session_load_then_a_briefed_subagent_is_not_the_skill_route():
+    """The route A8 rules out: the parent loads the stage itself, then briefs a
+    subagent to run the command. The subagent read the stage, so
+    `ran_stage_prompt` passes, but the stage did not reach it through a
+    skill."""
+    run = {"events": [
+        _skill("tcw:stage-prompt", "implement demo-app/x"),
+        _skill_result(LAUNCHED),
+        {**_bash("tcw work stage prompt implement demo-app/x", id="sb"),
+         "parent_tool_use_id": "task"},
+        {**_result(PROMPT_OUT, id="sb"), "parent_tool_use_id": "task"}]}
+    verdict = grade.p_used_stage_skill(run, **ROUTE)
+    assert not verdict["passed"], verdict["evidence"]
+    assert "from the main session" in verdict["evidence"]
+    assert grade.p_ran_stage_prompt(run, stage="implement",
+                                    by="subagent")["passed"]
+
+
+@pytest.mark.parametrize("events", [
+    [_skill("tcw:stage-prompt", "implement demo-app/x", parent="task"),
+     _skill_result(LAUNCHED, parent="task")],
+    [_skill("tcw:stage-subagent", "implement demo-app/x note"),
+     _skill_result(FORKED)],
+], ids=["a subagent loads stage-prompt", "the parent hands over with stage-subagent"])
+def test_either_skill_route_to_a_subagent_passes(events):
+    verdict = grade.p_used_stage_skill({"events": events}, **ROUTE)
+    assert verdict["passed"], verdict["evidence"]
+
+
 # A refused tool call, as Claude Code 2.1.348 records it: a system event whose
 # `message` is the refusal's text, not an object holding `content`.
 DENIED = {"type": "system", "subtype": "permission_denied",
