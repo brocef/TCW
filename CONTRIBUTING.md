@@ -52,10 +52,13 @@ your own machine is the check that a change works on Windows. It needs:
 - **The extras in double quotes in Command Prompt**:
   `pip install -e ".[dev]"`. Command Prompt passes single quotes on to pip,
   which then refuses `'.[dev]'`. PowerShell and Git Bash accept either.
-- **An environment with pip in it.** One test builds a wheel with
-  `python -m pip`. Make the environment with `python -m venv .venv`, which
-  includes pip, not with `uv venv`, which does not. Its programs are in
-  `.venv\Scripts\`, not `.venv/bin/`.
+- **An environment with pip in it, made from Python 3.11 or newer.** One test
+  builds a wheel with `python -m pip`. Make the environment with
+  `python -m venv .venv`, which includes pip, not with `uv venv`, which does
+  not. Check `python --version` first: on Windows the `python` on `PATH` can be
+  the Microsoft Store's or an older install, and pip then refuses this project.
+  Give a newer Python's full path in its place. The environment's programs are
+  in `.venv\Scripts\`, not `.venv/bin/`.
 - **Parallel workers**: `pytest -n auto`, or a number of workers. A full run
   takes several minutes that way, and much longer without them.
 
