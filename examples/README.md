@@ -59,8 +59,9 @@ keeping git in step with each stage change" in
 
 Some command samples in the TCW [`README.md`](../README.md) and in
 [`docs/guide/`](../docs/guide/) were run in these examples, and show exactly
-what `tcw` printed. Each is marked by an HTML comment on the line before it,
-which GitHub does not display: `<!-- tcw-example: <folder> -->`, where
+what `tcw` printed. Each is marked by an HTML comment just before it (a blank
+line between them is allowed, and is how prettier lays it out), which GitHub
+does not display: `<!-- tcw-example: <folder> -->`, where
 `<folder>` is the project folder under `examples/` that the sample ran in,
 such as `unary/bookshelf` or `complex/shop`. A sample with no such comment is
 not a recorded run: it shows how a command is written, a template of a

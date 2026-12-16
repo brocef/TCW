@@ -306,6 +306,7 @@ example ([how the samples were run](../../examples/README.md#samples-in-the-guid
 `<clone>` stands for the folder TCW was cloned into:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
 ```console
 $ mkdir ../elsewhere
 $ mv ../recipes ../elsewhere/
@@ -516,6 +517,7 @@ have declared entries and `agent-guide` when you have not. In `bookshelf`, of
 [the unary example](../../examples/unary/README.md):
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ tcw work docs
 README.md          [Public-API]       What the library system does for members and librarians. Update when what a member or librarian can do changes.
