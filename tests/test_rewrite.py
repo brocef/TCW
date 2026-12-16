@@ -195,11 +195,11 @@ def test_by_field_not_by_value_the_rest_are_mentions(demo):
             "not rewritten") in text
     spec = [line for line in said if "spec.md" in line]
     assert spec == [
-        f"{demo / 'docs/work/2026-10-22-r/spec/spec.md'}:3: names demo.work/{OLD}, "
+        f"{(demo / 'docs/work/2026-10-22-r/spec/spec.md').as_posix()}:3: names demo.work/{OLD}, "
         "not rewritten",
-        f"{demo / 'docs/work/2026-10-22-r/spec/spec.md'}:5: names demo.work/{OLD}, "
+        f"{(demo / 'docs/work/2026-10-22-r/spec/spec.md').as_posix()}:5: names demo.work/{OLD}, "
         "not rewritten",
-        f"{demo / 'docs/work/2026-10-22-r/spec/spec.md'}:7: names demo.work/{OLD}, "
+        f"{(demo / 'docs/work/2026-10-22-r/spec/spec.md').as_posix()}:7: names demo.work/{OLD}, "
         "not rewritten"]
 
 

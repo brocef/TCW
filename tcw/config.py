@@ -322,7 +322,7 @@ def user_config_path() -> Path | None:
 def user_config_label() -> str:
     """The user-wide file as a message names it."""
     path = user_config_path()
-    return str(path) if path is not None else "~/.config/tcw/config.yaml"
+    return path_text(path) if path is not None else "~/.config/tcw/config.yaml"
 
 
 def built_in_values() -> dict:

@@ -188,7 +188,7 @@ def _now_shows(st, target) -> None:
     except (InheritedUnavailable, BackendError):
         return
     if now is not None:
-        say(f"{path_text(target.id_path)} now shows {now.full_id}")
+        say(f"{target.id_path} now shows {now.full_id}")
 
 
 def _drift(args: argparse.Namespace) -> int:

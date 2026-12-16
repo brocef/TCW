@@ -36,7 +36,6 @@ from typing import Any
 
 from tcw.errors import UsageError
 from tcw.project_files import PROJECT_ID_PATTERN, RESERVED_PROJECT_IDS
-from tcw.output import path_text
 
 NAMESPACES = ("taxonomy", "capabilities", "work")
 ID_PART_LIMIT = 128

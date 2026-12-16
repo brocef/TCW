@@ -313,7 +313,7 @@ def test_ac24_an_occupied_folder(tmp_path, ac19, stand_in_git):
     assert stand_in_git.calls("clone") == []
     assert (tmp_path / "core" / "f").read_text() == "mine\n"
     assert f"{Path((tmp_path / 'core').resolve()).as_posix()} is not empty" in done.err, done.err
-    assert str(app / ".tcw/tcw-manifest.yaml") in done.err, done.err
+    assert (app / ".tcw/tcw-manifest.yaml").as_posix() in done.err, done.err
 
 
 # Python 3.11's `Path.is_file()`, `is_dir()` and `exists()` raise
@@ -892,7 +892,7 @@ def test_ac36_a_a_committed_link_out_of_the_bound(tmp_path, stand_in_git):
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
-    assert f"places it at {(tmp_path / 'base').resolve()}, outside" in done.err, done.err
+    assert f"places it at {(tmp_path / 'base').resolve().as_posix()}, outside" in done.err, done.err
     assert not (tmp_path / "base").exists()
 
 

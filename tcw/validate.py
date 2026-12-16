@@ -742,7 +742,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
         for comp, root in trees.items():
             if isinstance(root, ValueError):
                 problems.append(Finding("error", _config_file(project_root),
-                                        f"{comp}: {path_text(root)}"))
+                                        f"{comp}: {root}"))
                 continue
             try:
                 store = STORE_CLASSES[comp].open(project_root)

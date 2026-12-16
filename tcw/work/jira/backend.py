@@ -1081,7 +1081,7 @@ class JiraBackend:
         try:
             self._item_file(folder, key, parent=noted_parent, blocked_by=noted_blockers)
         except OSError as error:
-            again = "".join([*([f" --parent {path_text(noted_parent)}"] if noted_parent else []),
+            again = "".join([*([f" --parent {noted_parent}"] if noted_parent else []),
                              *(f" --blocked-by {b}" for b in noted_blockers)])
             then = (f", then set again what Jira cannot link with `tcw work edit "
                     f"{slug}{again}`" if again else "")
@@ -1191,7 +1191,7 @@ class JiraBackend:
                 own_level, own_name = self._type_of(issue)
                 if level != own_level + 1:
                     raise Refused(f"{key} is a {own_name}, which cannot sit under "
-                                  f"{path_text(parent)}, a {type_name}; Jira cannot change an "
+                                  f"{parent}, a {type_name}; Jira cannot change an "
                                   f"issue's type here")
             else:
                 noted = placed.full_id

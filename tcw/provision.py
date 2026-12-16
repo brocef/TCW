@@ -104,7 +104,7 @@ def _written(placement) -> str:
 
 
 def _file(placement):
-    return placement.entry.file
+    return path_text(placement.entry.file)
 
 
 def _way_out(placement, active_root: Path) -> str:
@@ -141,7 +141,7 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     way_out = _way_out(placement, active_root)
 
     def outside(bound) -> str:
-        return (f"{pid}: {path_text(file)} places it at {shown}, outside {path_text(bound)}; a manifest that "
+        return (f"{pid}: {path_text(file)} places it at {path_text(shown)}, outside {path_text(bound)}; a manifest that "
                 f"is not this project's own may place a clone only in a folder directly "
                 f"inside {path_text(bound)}; {way_out}")
 
@@ -152,7 +152,7 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
             None, False, None
     bound, unknown = _bound_of(owner, active_root, cloned, pid)
     if unknown is not None:
-        return (f"{pid}: {path_text(file)} places it at {shown}, but git could not say which "
+        return (f"{pid}: {path_text(file)} places it at {path_text(shown)}, but git could not say which "
                 f"repository holds '{owner}' ({unknown}), so the folder a manifest that is "
                 f"not this project's own may use is not known; {way_out}"), None, False, None
     if written.name in ("", ".", ".."):

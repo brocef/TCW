@@ -179,5 +179,5 @@ def counts(steps: list[Step], tickets: int, *, dry: bool) -> str:
     deleted = sum(isinstance(s, Delete) for s in steps)
     files = "file" if written == 1 else "files"
     edits = "ticket" if tickets == 1 else "tickets"
-    return (f"{'would change' if dry else 'changed'}: {path_text(written)} {path_text(files)} written, "
+    return (f"{'would change' if dry else 'changed'}: {written} {files} written, "
             f"{moved} moved, {deleted} deleted; {tickets} {edits} edited")

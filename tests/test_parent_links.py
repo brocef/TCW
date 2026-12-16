@@ -246,7 +246,7 @@ def test_ac35_a_manifest_that_disagrees_with_the_search(tmp_path, monkeypatch):
     write_manifest(core, {"lib": "../lib"})
     registry = FsProjectRegistry.open(app)
     found = texts(registry)
-    assert str(lib) in found and str(tmp_path.resolve() / "repos" / "lib") in found
+    assert lib.as_posix() in found and (tmp_path.resolve() / "repos" / "lib").as_posix() in found
     assert ".tcw/tcw-manifest.local.yaml" in found
     assert registry.unreachable_project("lib") is None
     with pytest.raises(ValueError):
@@ -277,7 +277,7 @@ def test_ac35_a_search_answer_found_first_is_checked_after_the_walk(tmp_path):
     write_manifest(app, {"late": "../repos/late"})
     write_manifest(late, {"lib": "../lib"})          # `<tmp>/repos/lib`, not here
     found = texts(FsProjectRegistry.open(app))
-    assert str(lib) in found and str(tmp_path.resolve() / "repos" / "lib") in found
+    assert lib.as_posix() in found and (tmp_path.resolve() / "repos" / "lib").as_posix() in found
 
 
 # -- Design 6.6: a problem in another project's links ----------------------------------

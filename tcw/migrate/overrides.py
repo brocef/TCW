@@ -298,6 +298,6 @@ def d2_reports(store, kept: set[str], ancestors: list[str], family,
         theirs = ancestor_paths(store.namespace, pid, family)
         for id_path in sorted(kept & theirs - overridden):
             out.append(Report("D2", f"{store.rel}/{id_path}/{state}",
-                              f"'{pid}' also has {path_text(id_path)}; in TCW 4 this one overrides "
+                              f"'{pid}' also has {id_path}; in TCW 4 this one overrides "
                               f"it and is merged with it field by field"))
     return out

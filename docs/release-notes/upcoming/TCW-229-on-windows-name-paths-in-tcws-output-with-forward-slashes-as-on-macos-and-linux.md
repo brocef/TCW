@@ -1,4 +1,4 @@
-## Changes
+## Fixes
 
 - On Windows, TCW's messages name files and folders with `/`, as they do on
   macOS and Linux, such as `created docs/work/2026-12-16-a-b/`. Before, they

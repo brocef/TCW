@@ -191,7 +191,7 @@ class JiraClient:
 
         payload = None if body is None else json.dumps(body).encode("utf-8")
         request = urllib.request.Request(
-            f"{self.config.site}{path_text(path)}", data=payload, method=method)
+            f"{self.config.site}{path}", data=payload, method=method)
         credentials = base64.b64encode(f"{email}:{token}".encode("utf-8")).decode("ascii")
         # Unredirected: urllib copies every other header onto a redirected
         # request, whatever host it now goes to, and the token must reach

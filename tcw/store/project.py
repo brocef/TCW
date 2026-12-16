@@ -1637,9 +1637,10 @@ class FsProjectRegistry(ProjectRegistry):
                              and _same_place_in_two_checkouts(match, placed))):
                 return self._recorded(
                     decided.entry.file,
-                    f"'{project_id}' is found at {match} by the search from {asker}, "
-                    f"but {path_text(decided.entry.file)} places it at {placed}; add an entry for "
-                    f"'{project_id}' to {LOCAL_MANIFEST} in {asker}, which that lookup "
+                    f"'{project_id}' is found at {path_text(match)} by the search from "
+                    f"{path_text(asker)}, but {path_text(decided.entry.file)} places it at "
+                    f"{path_text(placed)}; add an entry for '{project_id}' to {LOCAL_MANIFEST} "
+                    f"in {path_text(asker)}, which that lookup "
                     f"reads first, to say which folder it is")
         return None
 
@@ -2231,7 +2232,7 @@ class FsProjectRegistry(ProjectRegistry):
                 f"{LOCAL_MANIFEST} (this machine) or {MANIFEST} (everyone)"))
         if distinct:
             return _Answer(folder=next(iter(distinct.values())), by="search")
-        remedy = (f"no manifest lists it, and no folder next to {named_by} or "
+        remedy = (f"no manifest lists it, and no folder next to {path_text(named_by)} or "
                   f"enclosing it declares it; add it to {MANIFEST} or {LOCAL_MANIFEST}")
         return _Answer(named=project_id in named, remedy=remedy,
                        message=_not_here_message(project_id, remedy))
@@ -2345,7 +2346,7 @@ class FsProjectRegistry(ProjectRegistry):
                     continue
                 by = None
                 if file.name != LOCAL_MANIFEST_NAME:
-                    by = (str(personal[entry.id]) if entry.id in personal
+                    by = (path_text(personal[entry.id]) if entry.id in personal
                           else self._variable_places(entry.id))
                 overridden = "" if by is None else f" (overridden on this machine by {by})"
                 if answer.problem is None:

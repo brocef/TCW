@@ -227,11 +227,11 @@ def _blocks_removed(args) -> UsageError:
                 folder = str(locator.owner_root(owner, named_by=locator.root).resolve())
         except Exception:               # looking never changes the exit (2.2)
             pass
-        where = f" -C {_quoted(folder)}" if folder else ""
+        where = f" -C {_quoted(path_text(folder))}" if folder else ""
     else:
         blocker = _quoted(blocker)
     return UsageError(f"work edit --blocks is removed in TCW 4: record it on the "
-                      f"blocked item instead: tcw{path_text(where)} work edit {_quoted(target)} "
+                      f"blocked item instead: tcw{where} work edit {_quoted(target)} "
                       f"--blocked-by {blocker}")
 
 

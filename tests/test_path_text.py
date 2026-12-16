@@ -77,3 +77,15 @@ def test_a_finding_built_from_an_absolute_path_is_named_relative_to_the_project(
     shown = (done := _validate(tmp_path)).stdout + done.stderr
     assert "error: docs/work/not-an-item: is not an item folder" in shown, shown
     assert str(tmp_path) not in shown and tmp_path.as_posix() not in shown, shown
+
+
+def test_a_config_error_loses_the_file_name_its_finding_gives(tmp_path, monkeypatch):
+    """TCW-229 review round 1, finding 5: `validate` strips the configuration
+    file's name from an error's text, however that name was spelled."""
+    from tcw.output import path_text
+    from tcw.project_files import SENTINEL
+    from tcw.validate import _config_message
+    monkeypatch.setattr(sys, "platform", "win32")
+    root = tmp_path / "p"
+    for named in (path_text(root / SENTINEL), str(root / SENTINEL)):
+        assert _config_message(ValueError(f"{named}: id: missing"), root) == "id: missing"

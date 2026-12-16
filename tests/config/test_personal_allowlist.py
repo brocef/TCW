@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tcw.config import PERSONAL_KEYS, load_config
@@ -102,7 +104,7 @@ def test_user_in_the_project_file_is_a_problem(personal):
     lines = problem_lines(config)
     assert len(lines) == 1 and lines[0].startswith(".tcw/tcw-config.yaml: user: ")
     assert ".tcw/tcw-config.local.yaml" in lines[0]
-    assert str(personal.user_file) in lines[0]
+    assert Path(personal.user_file).as_posix() in lines[0]
     assert config.user_name is None
 
 

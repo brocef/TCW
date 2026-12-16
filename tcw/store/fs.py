@@ -378,7 +378,7 @@ def refuse_retired_config(start: Path | None = None) -> None:
     retired = retired_key_problem(config, (RETIRED_PROJECTS_KEY,))
     if retired:
         # Named from where the command runs, which may be a sub-folder.
-        raise BackendError(f"{os.path.relpath(root / SENTINEL)}: {retired}")
+        raise BackendError(f"{path_text(os.path.relpath(root / SENTINEL))}: {retired}")
 
 
 def no_store_here(component: str, start: Path | None = None) -> BackendError:
@@ -958,11 +958,11 @@ def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
     legacy = [(where, name) for where, name in blockers if name != "state"]
     if legacy:
         where, name = legacy[0]
-        raise Refused(f"cannot remove '{path_text(id_path)}': {path_text(where)} holds a TCW 3.x {name}; "
+        raise Refused(f"cannot remove '{id_path}': {path_text(where)} holds a TCW 3.x {name}; "
                       f"run 'tcw migrate' in this project first")
     nested = [where for where, _ in blockers]
     if nested:
-        raise Refused(f"cannot remove '{path_text(id_path)}': nested under it: "
+        raise Refused(f"cannot remove '{id_path}': nested under it: "
                       f"{', '.join(nested)} (remove those first)")
 
 
@@ -2512,7 +2512,7 @@ def _combined_or_problem(store: FsTreeStore, view, id_path: str,
     if found.unreadable != store.project_id:
         problem = view.unreadable_problem(id_path, found.unreadable)
         problems.append(store._store_finding(
-            f"could not check {store.COMPONENT} {path_text(id_path)}: {problem}", "unresolved"))
+            f"could not check {store.COMPONENT} {id_path}: {problem}", "unresolved"))
     return None
 
 
@@ -3344,7 +3344,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 and not path.startswith(f"{parent_cap.path}/"):
             report(f"not nested: {parent_id} belongs to project "
                    f"{parent_cap.owner!r}, so the capability's folder is made at "
-                   f"{path_text(path)}, the path as given")
+                   f"{path}, the path as given")
         self._write_entry(d, meta, body)
         return self.get_local(path)
 
@@ -3390,7 +3390,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                          layout=self.layout)
         referrers = self._referrers(d)
         if referrers:
-            raise Refused(f"cannot remove '{path_text(target.id_path)}': still referenced by "
+            raise Refused(f"cannot remove '{target.id_path}': still referenced by "
                              f"{', '.join(referrers)} (repoint or clear those fields first)")
         self._rm_object(d, target.id_path)
 
@@ -4356,7 +4356,7 @@ class FsStoreProvisioner(StoreProvisioner):
             return f"{self.component}: no home repository declared"
         d = self.declaration
         at = f" at {d.ref}" if d.ref else ""
-        within = f", store at {path_text(d.path)}" if d.path else ""
+        within = f", store at {d.path}" if d.path else ""
         return (f"{self.component}: {d.url}{at}{within} → "
                 f"{provisioned_store_root(self.project_root, d)}")
 

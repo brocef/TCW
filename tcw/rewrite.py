@@ -538,7 +538,7 @@ def unreadable_records(active_root: Path) -> list[str]:
                     try:
                         yaml.safe_load(declared.read_text(encoding="utf-8"))
                     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-                        out.append(f"{declared}: cannot be read: {error}")
+                        out.append(f"{path_text(declared)}: cannot be read: {error}")
     return out
 
 

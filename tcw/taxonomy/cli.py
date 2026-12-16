@@ -152,7 +152,7 @@ def _rm(args: argparse.Namespace) -> int:
         now = None
     if now is not None:
         # The removed term was an override (TCW-112 Design 4.4).
-        say(f"{path_text(target.id_path)} now shows {now.full_id}")
+        say(f"{target.id_path} now shows {now.full_id}")
     return codes.OK
 
 

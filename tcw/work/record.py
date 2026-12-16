@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from tcw.ids import identity
+from tcw.output import path_text
 from tcw.work.backend import Query
 from tcw.work.layout import Layout
 from tcw.work.model import Item, blocks_of
@@ -19,7 +20,7 @@ def readable(backend) -> tuple[list[Item], list[str]]:
     from tcw.work.fs_backend import FsWorkBackend, read_all
     if isinstance(backend, FsWorkBackend):
         items, bad = read_all(backend.work_path, backend.project, backend.enabled)
-        return items, [str(b.path) for b in bad]
+        return items, [path_text(b.path) for b in bad]
     return backend.list(Query(all=True)), []
 
 

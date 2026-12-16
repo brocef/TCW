@@ -576,7 +576,7 @@ class FsWorkBackend:
             try:
                 text = entry.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError) as error:
-                raise BackendError(f"{entry}: cannot be read: {error}") from None
+                raise BackendError(f"{path_text(entry)}: cannot be read: {error}") from None
             comments.append(Comment(at, None, text))
         return comments
 

@@ -673,11 +673,11 @@ _COMPLETE = {"capabilities": "a name, a Status and a description",
 
 def clash_warning(axis: str, id_path: str, unused: str, winner: str, project: str) -> str:
     """Design 2.5's warning for an unused declarer."""
-    return (f"{axis} {path_text(id_path)}: '{unused}' and '{winner}' each have an object at this "
+    return (f"{axis} {id_path}: '{unused}' and '{winner}' each have an object at this "
             f"path, and neither inherits it from the other; '{project}' uses the one "
             f"from '{winner}', which comes later in its load order, and nothing from "
             f"'{unused}'; to choose for yourself, give '{project}' a complete object "
-            f"of its own at {path_text(id_path)} ({_COMPLETE[axis]}), holding every field you want")
+            f"of its own at {id_path} ({_COMPLETE[axis]}), holding every field you want")
 
 
 @dataclass(frozen=True)

@@ -140,7 +140,7 @@ def OVERRIDE_HINT(id_path: str) -> str:
     """The end of the refusal of an inherited capability's edit: the page
     edits only this project's own objects, and the CLI makes an override."""
     return (f"; or override it in this project with `tcw capabilities set "
-            f"{path_text(id_path)} --field <name>=<value>`")
+            f"{id_path} --field <name>=<value>`")
 
 
 def _route_target(store: FsTaxonomyStore | FsCapabilitiesStore, key: str):

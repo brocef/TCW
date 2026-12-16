@@ -72,7 +72,7 @@ def _check_usage(config: WorkConfig, to: str | None, force: bool,
 # -- 6.3 the target ------------------------------------------------------------
 
 def _round_hint(layout: Layout, slug: Slug, name: str) -> str:
-    return (f"write {layout.next_round(slug, name)} with a `verdict:` of "
+    return (f"write {path_text(layout.next_round(slug, name))} with a `verdict:` of "
             f"{ACCEPTED} or {REJECTED} and `judges:` set to the latest "
             f"implementation round")
 
@@ -109,7 +109,7 @@ def _choose_target(item: Item, to: str | None, backend: WorkBackend,
     if target == current:
         return _refuse(item, f"{item.slug} is already at {current}")
     if target == inbox_stage() and not backend.inbox_items:
-        return _refuse(item, f"this backend keeps no items at {path_text(target)}")
+        return _refuse(item, f"this backend keeps no items at {target}")
     return target
 
 
@@ -132,7 +132,7 @@ def _check_direction(item: Item, target: str, force: bool, reason: str | None,
                                  f"it needs a --reason")
         return None
     if is_skip(current, target, config.enabled) and not force:
-        return _refuse(item, f"moving from {current} to {path_text(target)} skips a stage; "
+        return _refuse(item, f"moving from {current} to {target} skips a stage; "
                              f"that needs --force and a --reason")
     forward = position(target) > position(current) and not discarding
     external = current in backend.external_stages
@@ -272,7 +272,7 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
 
     if dry_run:                                                      # 6.6
         return Outcome(codes.OK, target, (f"would move {item.slug} from "
-                                          f"{item.stage or NO_STAGE} to {path_text(target)}",),
+                                          f"{item.stage or NO_STAGE} to {target}",),
                        overridden)
 
     note = None if _blank(reason) else _note(item, target, force, reason,
@@ -287,19 +287,19 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
         reported = target
         code = codes.MOVED_WITH_PROBLEM
         recorded = "may not have been" if error.uncertain else "was not"
-        messages.append(f"moved to {path_text(target)}, but the trace {recorded} recorded "
+        messages.append(f"moved to {target}, but the trace {recorded} recorded "
                         f"({error}); if it is missing, add it with "
                         f"`tcw work comment`")
     if reported != target:
         return Outcome(codes.ERROR, reported,
-                       (f"asked the backend to move {item.slug} to {path_text(target)}, but "
+                       (f"asked the backend to move {item.slug} to {target}, but "
                         f"it reports {reported}",), overridden)
 
     failure = run_post(config, layout, project_root, item, target, env=env)  # 6.8
     post_failures = ()
     if failure:
         code = codes.MOVED_WITH_PROBLEM
-        messages.append(f"moved to {path_text(target)}, but {failure}")
+        messages.append(f"moved to {target}, but {failure}")
         post_failures = ((failure.binding, failure.binding.origin, failure.message),)
 
     return Outcome(code, reported, tuple(messages), overridden,     # 6.9

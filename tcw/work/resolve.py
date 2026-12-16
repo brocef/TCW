@@ -184,7 +184,7 @@ def render_documentation(entries: Sequence[DocEntry]) -> str:
              "whose trigger fires:", ""]
     for entry in entries:
         description = " ".join(entry.description.split())
-        lines.append(f"- `{path_text(entry.path)}` — **[{entry.trigger}]**")
+        lines.append(f"- `{entry.path}` — **[{entry.trigger}]**")
         lines.append(f"  {description}")
     return "\n".join(lines)
 
@@ -469,7 +469,7 @@ def stage_header(target: str, lines: int) -> str:
     is `lines` long, header and footer included. It stays one line, so a
     count that includes it is stable."""
     return (f"> **This text ran no checks.** Gates run when an item moves; "
-            f"`tcw work advance {path_text(target)} --dry-run` reports whether the next "
+            f"`tcw work advance {target} --dry-run` reports whether the next "
             f"move would pass, and what would stop it. It is {lines} lines "
             f"long: read all of it before starting, and do not shorten it, "
             f"filter it or work from a summary of it. A subagent you hand this "
@@ -490,9 +490,9 @@ def stage_footer(row, external, target: str) -> str | None:
         return None              # how an arrival becomes work differs by backend
     if row.name in external:
         # A person decides; the agent carries out the move once told (TCW-100).
-        move = (f"`tcw work advance {path_text(target)} --to <stage> --reason \"<who decided, "
+        move = (f"`tcw work advance {target} --to <stage> --reason \"<who decided, "
                 f"and why>\"`" if row.verdict else
-                f"`tcw work advance {path_text(target)} --reason \"<who told you>\"`")
+                f"`tcw work advance {target} --reason \"<who told you>\"`")
         text = ("> **When this stage's work is done, a person decides whether the "
                 "item moves on.** Move it only when that person tells you to, in "
                 "this conversation; a question or an implied yes is not that. "
@@ -501,7 +501,7 @@ def stage_footer(row, external, target: str) -> str | None:
             text += " The verdict is that move."
         return text
     text = (f"> **When this stage's output is written, run "
-            f"`tcw work advance {path_text(target)}`.**")
+            f"`tcw work advance {target}`.**")
     if row.verdict:
         text += (" The verdict decides where the item goes, so write the round "
                  "first.")

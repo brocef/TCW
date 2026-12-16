@@ -241,13 +241,13 @@ def test_ac7_an_entry_decides_and_a_project_not_here(tmp_path):
     shutil.rmtree(tmp_path / "lib")
     shown = tcw(app, "work", "show", "lib.work/x")
     assert shown.code == 5, shown
-    assert NO_ENTRY.format(app) in shown.err
+    assert NO_ENTRY.format(app.as_posix()) in shown.err
     assert "tcw provision" not in shown.err.replace("tcw project provision", "")
     ran, lines = validated(app)
     assert ran.code == 0, ran
     assert [line for line in lines if line.startswith("unresolved:")] == [
         f"unresolved: .tcw/tcw-config.yaml: project 'lib' is not on this machine: "
-        f"{NO_ENTRY.format(app)}; add it to .tcw/tcw-manifest.yaml or "
+        f"{NO_ENTRY.format(app.as_posix())}; add it to .tcw/tcw-manifest.yaml or "
         f".tcw/tcw-manifest.local.yaml; could not check what it passes down to "
         f"'app' or the projects above it"]               # TCW-108 Design 6.5 (a)
 
@@ -336,7 +336,7 @@ def test_ac8a_an_overridden_entry_is_a_warning(tmp_path):
     warned = [line for line in lines if line.startswith("warning: .tcw/tcw-manifest.yaml:")]
     assert len(warned) == 1, lines
     assert "overridden on this machine by" in warned[0]
-    assert manifest_path(app, True) in warned[0]
+    assert Path(manifest_path(app, True)).as_posix() in warned[0]
     ran, lines = validated(app, {"TCW_PROJECT_LIB": str(lib)})
     assert ran.code == 0, ran
     assert any("overridden on this machine by TCW_PROJECT_LIB" in line for line in lines)
@@ -358,7 +358,7 @@ def test_ac8a_an_overridden_missing_entry_names_the_override(tmp_path):
     alone = unresolved[0].split("; could not check")[0]
     env = personal_env(tmp_path)
     write_manifest(app, {"lib": "../lib"}, local=True)
-    for env, by in ((env, manifest_path(app, True)),
+    for env, by in ((env, Path(manifest_path(app, True)).as_posix()),
                     ({"TCW_PROJECT_LIB": str(lib)}, "TCW_PROJECT_LIB")):
         ran, lines = validated(app, env)
         assert ran.code == 0, ran

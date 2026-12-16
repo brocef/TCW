@@ -131,7 +131,7 @@ def test_an_id_the_naming_project_names_and_nothing_holds_is_not_here(tmp_path):
         lookup(app, "lib")
     assert str(raised.value) == (
         f"project 'lib' is not on this machine: no manifest lists it, and no folder "
-        f"next to {app} or enclosing it declares it; add it to "
+        f"next to {app.as_posix()} or enclosing it declares it; add it to "
         f".tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml")
 
 

@@ -890,7 +890,8 @@ def test_a_config_that_is_not_utf_8_is_named(tmp_path, monkeypatch, capsys, comm
 
     assert main(command) == 1
     err = capsys.readouterr().err
-    assert err == (f"tcw {Path(' '.join(command)).as_posix()}: {Path(code / '.tcw/tcw-config.yaml').as_posix()}: is not valid "
+    assert err == (f"tcw {' '.join(command)}: {(code / '.tcw/tcw-config.yaml').as_posix()}: "
+                   f"is not valid "
                    f"UTF-8 text (byte 0xe9 at position 17)\n"), err
     assert (code / ".tcw/tcw-config.yaml").read_bytes() == broken
 
@@ -1855,3 +1856,21 @@ def test_the_location_variables_are_the_ones_git_names():
     named = set(done.stdout.split()) - {"GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
                                         "GIT_CONFIG_COUNT"}
     assert named <= set(GIT_LOCATION_VARIABLES), named - set(GIT_LOCATION_VARIABLES)
+
+
+def test_a_declared_store_whose_configured_path_is_a_file_names_the_file_once(tmp_path):
+    """TCW-229 review round 1, finding 5: the configured path's own failure
+    is added to the "not provisioned" error without the configuration file's
+    name, which the error already starts with, in either spelling."""
+    code = _tree_node(tmp_path, "taxonomy", path="trees/taxonomy",
+                      repository={"url": "https://example.invalid/orchestrator.git",
+                                  "path": "trees/taxonomy"})
+    (code / "trees").mkdir()
+    (code / "trees" / "taxonomy").write_text("not a folder\n")
+
+    with pytest.raises(StoreNotProvisioned) as caught:
+        FsTaxonomyStore.open(code)
+
+    message = str(caught.value)
+    assert " — and the configured " in message, message
+    assert message.count("tcw-config.yaml") == 1, message
