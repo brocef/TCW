@@ -1,0 +1,300 @@
+"""TCW-166: migrate places an already-migrated related project's relatives
+where TCW 4 looks for them after the migration.
+
+For a migrated member `M`, a project `X` it names is placed by the first of
+M's own manifests, the manifests of M's 4.0 ancestors (the reverse of M's
+load order), the manifests of the 4.0 projects below M, the search, and the
+manifests reached in passing; every entry's folder is read by TCW 4's rule
+for a linked worktree. M6 leaves the active project's own entry out only
+when no 4.0 ancestor's or lower project's manifest would decide otherwise.
+Where the answer would depend on the order TCW 4 happens to read the
+family in, the run stops with B20.
+
+Each fixture is checked against TCW 4 itself where the plan asks for it, so
+an expectation here is TCW 4's answer, not this module's guess.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+from tcw.migrate import legacy
+from tcw.migrate.family import read_family
+from tcw.store.project import FsProjectRegistry, forget_registries
+from tests.migrate.test_migrate_config import make
+from tests.objectcli import tcw  # noqa: F401  (a fixture)
+from tests.projectfiles import write_config, write_manifest
+
+URL = "https://example.com/x.git"
+
+
+def proj4(root: Path, project_id: str, *, parents: list[str],
+          children: list[str]) -> Path:
+    """A TCW 4 project at `root`; `parents` and `children` are given every
+    time, since the lookup branches on both."""
+    data: dict = {"id": project_id}
+    if parents:
+        data["parents"] = list(parents)
+    if children:
+        data["children"] = list(children)
+    write_config(root, yaml.safe_dump(data, sort_keys=False))
+    return root.resolve()
+
+
+def proj3(root: Path, text: str, *, git: bool) -> Path:
+    """A TCW 3.x project at `root` whose root `tcw-config.yaml` is `text`."""
+    return make(root, {"tcw-config.yaml": text}, git=git).resolve()
+
+
+def family_of(folder: Path):
+    data = legacy.read_3x_layers(folder).shared.data
+    return read_family(folder, data["id"], data)
+
+
+def tcw4_answer(start: Path, project_id: str, asker: Path) -> Path:
+    """TCW 4's own answer: the folder of `project_id`, asked from `asker`, in
+    a command run in `start`."""
+    forget_registries()
+    try:
+        return FsProjectRegistry.open(start).project_folder(project_id, asker)
+    finally:
+        forget_registries()
+
+
+def git(root: Path, *argv: str) -> str:
+    return subprocess.run(["git", "-C", str(root), *argv], check=True,
+                          capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL).stdout
+
+
+def commit_all(repo: Path) -> None:
+    git(repo, "add", "-A")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+
+
+def codes(family) -> list[str]:
+    return [b.code for b in family.blockers]
+
+
+# ── Criterion 1: an entry only in an ancestor's manifest ────────────────────
+
+def ancestor_layout(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """Reproduction 1: `ws/m` (4.0) names parents `g` and `x`; `ws/g`'s
+    manifest places `x` at `far/x`; `m`'s own has no entry; `ws/a` (3.x)
+    names `m` as its parent. Returns `a`, `m` and `far/x`."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["g", "x"], children=[])
+    g = proj4(ws / "g", "g", parents=[], children=[])
+    write_manifest(g, {"x": "../../far/x"})
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    return a, m, far
+
+
+def test_an_entry_only_in_a_migrated_members_ancestors_manifest(tmp_path):
+    a, m, far = ancestor_layout(tmp_path)
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == far
+
+
+# ── Criteria 2 and 3: a relative entry read from a linked worktree ─────────
+
+def worktree_layout(tmp_path: Path, entry) -> tuple[Path, Path]:
+    """Reproduction 2: a repository `code/r` holding `a` (3.x) and `m` (4.0,
+    parent `x`, its manifest's entry for `x` being `entry`); a 4.0 `x` at
+    `code/x`, beside the repository; a linked worktree of `r` at
+    `elsewhere/w`. Returns the worktree's `a` and `m`."""
+    r = tmp_path / "code/r"
+    proj3(r / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    m = proj4(r / "m", "m", parents=["x"], children=[])
+    write_manifest(m, {"x": entry})
+    proj4(tmp_path / "code/x", "x", parents=[], children=[])
+    git(r, "init", "-q")
+    commit_all(r)
+    w = tmp_path / "elsewhere/w"
+    w.parent.mkdir(parents=True, exist_ok=True)
+    git(r, "worktree", "add", "-q", "--detach", str(w))
+    return (w / "a").resolve(), (w / "m").resolve()
+
+
+def test_a_relative_entry_read_from_a_linked_worktree(tmp_path):
+    wa, wm = worktree_layout(tmp_path, "../../x")
+    x = (tmp_path / "code/x").resolve()
+    assert tcw4_answer(wm, "x", wm) == x
+    found = family_of(wa)
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == x
+
+
+def test_a_relative_entry_naming_a_repository_is_read_as_written(tmp_path):
+    wa, wm = worktree_layout(tmp_path, {"path": "../../x", "repository": URL})
+    there = proj4(tmp_path / "elsewhere/x", "x", parents=[], children=[])
+    git(there, "init", "-q")
+    git(there, "remote", "add", "origin", URL)
+    assert tcw4_answer(wm, "x", wm) == there
+    found = family_of(wa)
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == there
+
+
+# ── Criteria 4 and 5: M6 and a 4.0 ancestor's manifest ──────────────────────
+
+def m6_layout(tmp_path: Path, *, overruled: bool) -> Path:
+    """Reproduction 3: `ws/a` (3.x) names parent `m` and upstream `x`;
+    `ws/m` (4.0), whose manifest places `x` at `far/x` when `overruled`;
+    a 4.0 `x` at both `ws/x` and `far/x`. Returns `a`."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=[], children=[])
+    if overruled:
+        write_manifest(m, {"x": "../../far/x"})
+    proj4(ws / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    return proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n"
+                           "  upstream:\n    x: ../x\n", git=True)
+
+
+def test_m6_writes_an_entry_a_migrated_ancestors_manifest_would_overrule(tcw, tmp_path):
+    a = m6_layout(tmp_path, overruled=True)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done.err
+    assert "A12" not in done.err, done.err
+    assert "is found at" not in done.err
+    written = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text())
+    assert written["projects"] == {"x": {"path": "../x"}}
+    forget_registries()
+    path = tcw(["project", "path", "x"], a)
+    assert path.code == 0, path.err
+    assert path.out.strip() == str((tmp_path / "ws/x").resolve())
+
+
+def test_m6_still_leaves_an_entry_out_when_nothing_overrules_the_search(tcw, tmp_path):
+    a = m6_layout(tmp_path, overruled=False)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done.err
+    assert not (a / ".tcw/tcw-manifest.yaml").exists()
+    assert "A12" not in done.err
+
+
+def test_m6_leaves_an_entry_out_that_an_ancestors_manifest_agrees_with(tcw, tmp_path):
+    """An entry in `m`'s manifest naming the folder the search finds decides
+    the same folder, so M6 still leaves `a`'s own entry out."""
+    a = m6_layout(tmp_path, overruled=False)
+    write_manifest(tmp_path / "ws/m", {"x": "../x"})
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done.err
+    assert not (a / ".tcw/tcw-manifest.yaml").exists()
+    assert "A12" not in done.err
+
+
+# ── Criterion 5a: conflicting copies, whatever the read order ───────────────
+
+def copies_layout(tmp_path: Path, parents: list[str], kid_places: str) -> dict:
+    """Reproduction 1 with a 4.0 child `kid` of `m` (it names `m` as its
+    parent and `m` lists it): `g`'s manifest places `x` at `far/x`, `kid`'s
+    at `kid_places`; a 4.0 `x` at `far/x` and at `other/x`. `m`'s parents
+    are `parents`, and `g` lists `m` as its child, so a command run in `g`
+    reads `kid` too."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=parents, children=["kid"])
+    g = proj4(ws / "g", "g", parents=[], children=["m"])
+    write_manifest(g, {"x": "../../far/x"})
+    kid = proj4(ws / "kid", "kid", parents=["m"], children=[])
+    write_manifest(kid, {"x": kid_places})
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    other = proj4(tmp_path / "other/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    return {"a": a, "m": m, "g": g, "kid": kid, "far": far, "other": other}
+
+
+def test_tcw_4s_answer_depends_on_the_read_order_in_this_fixture(tmp_path):
+    """The premise of B20: in the fixture below, which folder TCW 4 gives
+    for `x`, asked from `m`, depends on which of `g` and `kid` the command
+    read first."""
+    p = copies_layout(tmp_path, ["x", "g"], "../../other/x")
+    assert tcw4_answer(p["g"], "x", p["m"]) == p["far"]
+    assert tcw4_answer(p["kid"], "x", p["m"]) == p["other"]
+
+
+def _assert_b20(found, p: dict) -> None:
+    """The one B20 the fixture gives: both folders and both manifests named,
+    `x` not placed, and no B5 in its place."""
+    assert codes(found) == ["B20"], found.blockers
+    blocker = found.blockers[0]
+    first = (p["g"] / ".tcw/tcw-manifest.yaml", p["far"])
+    second = (p["kid"] / ".tcw/tcw-manifest.yaml", p["other"])
+    for manifest, folder in (first, second):
+        assert f"at {folder} by {manifest}" in blocker.why
+    assert "depends on the order it reads them" in blocker.why
+    assert blocker.fix == (f"add an entry for 'x' to .tcw/tcw-manifest.yaml in {p['m']} "
+                           f"(or remove one of the two), then run 'tcw migrate' again")
+    assert found.member("x", "t", "f") is None
+    assert codes(found) == ["B20"]
+
+
+@pytest.mark.parametrize("parents", [["x", "g"], ["g", "x"]])
+@pytest.mark.parametrize("first", ["g", "kid"])
+def test_conflicting_copies_across_read_orders_block(tmp_path, parents, first):
+    p = copies_layout(tmp_path, parents, "../../other/x")
+    found = family_of(p["a"])
+    found.quiet(first)
+    found.quiet("g" if first == "kid" else "kid")
+    _assert_b20(found, p)
+
+
+def test_copies_the_two_manifests_agree_on_do_not_block(tmp_path):
+    p = copies_layout(tmp_path, ["g", "x"], "../../far/x")
+    found = family_of(p["a"])
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == p["far"]
+
+
+# ── Criterion 5b: an answer, once given, is kept ────────────────────────────
+
+def test_an_answer_is_kept_once_given(tmp_path):
+    """`m` names `x` before `g`: `x` is answered from `m` by the search
+    (`ws/x`) before `g`, whose manifest would place it at `far/x`, is read.
+    The answer from `m` stays `ws/x`, as TCW 4's does."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["x", "g"], children=[])
+    g = proj4(ws / "g", "g", parents=[], children=[])
+    write_manifest(g, {"x": "../../far/x"})
+    near = proj4(ws / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    forget_registries()
+    try:
+        registry = FsProjectRegistry.open(m)
+        assert registry.project_folder("x", m) == near
+        assert registry.project_folder("g", m) == g
+        assert registry.project_folder("x", m) == near
+    finally:
+        forget_registries()
+    found = family_of(a)
+    assert found.member("g", "t", "f").folder == g
+    member = found.member("x", "t", "f")
+    assert member is not None and member.folder == near
+    found._walk_to("\0")
+    assert found.place("x").folder == near
+    assert found.blockers == []
+
+
+def test_b20_comes_back_after_the_blockers_are_set_back(tmp_path):
+    """A conversion run again sets `blockers` back to an earlier list
+    (TCW-165's rounds do); the next walk records B20 again."""
+    p = copies_layout(tmp_path, ["x", "g"], "../../other/x")
+    found = family_of(p["a"])
+    found._walk_to("\0")
+    assert codes(found) == ["B20"]
+    found.blockers[:] = []
+    found._walk_to("\0")
+    _assert_b20(found, p)

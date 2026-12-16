@@ -492,7 +492,8 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
     relations = links.relations
     project_id = mapping.get("id") if isinstance(mapping.get("id"), str) else None
     if project_id and read.three_x:
-        manifests = config.plan_manifests(read.root, links.located, project_id)
+        manifests = config.plan_manifests(read.root, links.located, project_id, family,
+                                           links.consulted)
     elif project_id:
         manifests = config.clone_entries(read.root)                 # Design 2.11
     else:
