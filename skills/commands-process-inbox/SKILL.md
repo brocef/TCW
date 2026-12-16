@@ -13,14 +13,16 @@ dynamic_skill: false # which skills a project may override, and why: ../README.m
 Use the `work` skill. This skill covers the stage range **`inbox` →
 `request`**.
 
-1. Run `tcw work stage prompt inbox` and follow it over every arrival it
-   names. Where arrivals are items at the inbox stage, `tcw work list --stage
+1. Load the inbox stage with the `stage-prompt` skill and the stage alone
+   (`tcw work stage prompt inbox` without it, reading all of its output) and
+   follow it over every arrival it names. Where arrivals are items at the inbox stage, `tcw work list --stage
    inbox` lists them; where the backend is Jira, they are the tickets
    `tcw work tickets list --json` lists. The prompt says how to accept, split
    or turn one away in this project's backend, and when to leave one for a
    person.
-2. For each item accepted, run `tcw work stage prompt request <slug>` and
-   write its request, asking the user whatever is unclear, since that is what
+2. For each item accepted, load the request stage with the `stage-prompt`
+   skill (`tcw work stage prompt request <slug>` without it) and write its
+   request, asking the user whatever is unclear, since that is what
    the stage exists for. Where the backend keeps the request (in Jira, the
    ticket's description), the prompt has you propose changes in a comment
    rather than write it, and the requester decides when the item moves on:

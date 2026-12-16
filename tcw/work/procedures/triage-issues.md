@@ -97,7 +97,8 @@ Say which outcome you think fits and why, and let them decide — especially for
 
 ## 5. Accept: create the work item
 
-Per the inbox stage's instructions (`tcw work stage prompt inbox`) — retitle as
+Per the inbox stage's instructions (`tcw work stage prompt inbox`, read in
+full; where the TCW plugin is installed, the `stage-prompt` skill) — retitle as
 a change, pick tags, split if it is really several items. What you pipe into
 `tcw work new` becomes the item's request, which the request stage shapes later.
 

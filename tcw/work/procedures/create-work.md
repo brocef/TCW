@@ -71,7 +71,8 @@ same work is itself news.
 <!-- /backend -->
 - **Revise** means running the spec stage again, and the plan stage if the
   item has a plan, after adding the idea: `tcw work stage prompt spec <slug>`
-  and follow it, then the same for plan. Report `revised` only once every
+  (where the TCW plugin is installed, the `stage-prompt` skill), read all of
+  its output and follow it, then the same for plan. Report `revised` only once every
   document being revised is written. Inside an `extras-autonomous-work`
   session, its advisors stand in for "ask".
 - **Finished items are never the deciding match.** Name a close one under

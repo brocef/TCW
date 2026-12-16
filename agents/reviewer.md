@@ -24,7 +24,9 @@ tcw work stage prompt review <slug>
 ```
 
 It prints the whole stage: what to read, what to check, and what a review
-round holds. Do everything it asks except writing the round and moving the
+round holds. Read all of its output, without shortening or filtering it; if
+one read cannot hold it, save it to a file and read the file in parts to the
+end. Do everything it asks except writing the round and moving the
 item. Return, instead of a round:
 
 - your recommended verdict, `accepted` or `rejected`, and the `judges` number

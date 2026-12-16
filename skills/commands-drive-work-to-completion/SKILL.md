@@ -14,14 +14,18 @@ Use the `work` skill. This skill covers **the current stage through qa**, and
 the move to `completed` where the agent records the qa verdict.
 
 **Find your place** as the `work` skill says: the item's stage from
-`tcw work show <slug>`, then the newest handoff, then the stage prompt. Before
-implement begins, ask the user whether to run the remaining stages in this
-session or hand some to subagents, under the `work` skill's rules: stages may
-go to a subagent, moves never do.
+`tcw work show <slug>`, then the newest handoff, then the stage's text,
+loaded with the `stage-prompt` skill (`tcw work stage prompt <stage> <slug>`
+without it, reading all of its output). Before implement begins, ask the user
+whether to run the remaining stages in this session or hand some to
+subagents, under the `work` skill's rules: stages may go to a subagent, moves
+never do, and a stage handed over follows its rule on briefs.
 
 **Then, stage by stage:**
 
-1. Run `tcw work stage prompt <stage> <slug>` and follow it.
+1. Load the stage with the `stage-prompt` skill, or without it as the `work`
+   skill's "Stages" says, and follow it. A stage handed to a subagent goes
+   through `stage-subagent`, or a brief that follows the rule on briefs.
 2. When its output is written, run `tcw work advance <slug>`. On a refusal,
    read what it says, fix what it names, and run it again. Do not use
    `--force` without the user's agreement, given for that move.
