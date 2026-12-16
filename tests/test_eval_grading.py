@@ -661,6 +661,113 @@ def test_a_refused_tool_call_in_the_stream_is_read_past(predicate, args):
     assert verdict["passed"], verdict["evidence"]
 
 
+# --- refused tool calls (TCW-224) -----------------------------------------
+#
+# Shapes copied from the real A8 stream of TCW-209 (Claude Code 2.1.348), ids
+# shortened. A refusal of type `subcommandResults` carries no
+# `decision_reason` at all.
+
+APPROVAL = "This command requires approval"
+SUBCOMMAND = ("This Bash command contains multiple operations. The following "
+              "part requires approval: python3 -m pytest tests/test_report.py")
+
+
+def _denied(id, *, agent=True, reason_type="other", message=APPROVAL,
+            decision_reason=APPROVAL, tool="Bash"):
+    event = {"type": "system", "subtype": "permission_denied",
+             "tool_use_id": id, "decision_reason_type": reason_type,
+             "message": message, "uuid": f"u-{id}", "session_id": "s"}
+    if tool is not None:
+        event["tool_name"] = tool
+    if agent:
+        event["agent_id"] = "a93d"
+    if reason_type != "subcommandResults":
+        event["decision_reason"] = decision_reason
+    return event
+
+
+def _subagent_bash(command, id):
+    """A subagent's Bash call: its event names the call that started the
+    subagent."""
+    return {**_bash(command, id=id), "parent_tool_use_id": "task-1"}
+
+
+# Other system events sit in the same stream and are not refusals.
+INIT = {"type": "system", "subtype": "init", "session_id": "s"}
+
+A8_REFUSED = [
+    INIT,
+    _subagent_bash("python3 -m pytest tests/test_report.py", "r1"),
+    _denied("r1"),
+    _result(APPROVAL, id="r1", error=True),
+    _subagent_bash("cd /p && python3 -m pytest tests/test_report.py", "r2"),
+    _denied("r2", reason_type="subcommandResults", message=SUBCOMMAND),
+    _result(SUBCOMMAND, id="r2", error=True),
+]
+
+
+def _assert_refusal(entry, tool, by, reason, input):
+    assert set(entry) == {"tool", "by", "reason", "input"}, entry
+    assert entry == {"tool": tool, "by": by, "reason": reason,
+                     "input": input}, entry
+
+
+def test_refused_calls_are_recorded_in_stream_order():
+    refused = grade.refused_calls(A8_REFUSED)
+    assert len(refused) == 2, refused
+    _assert_refusal(refused[0], "Bash", "subagent", APPROVAL,
+                    "python3 -m pytest tests/test_report.py")
+    _assert_refusal(refused[1], "Bash", "subagent", SUBCOMMAND,
+                    "cd /p && python3 -m pytest tests/test_report.py")
+
+
+def test_a_failed_command_is_not_a_refused_call():
+    """A command that ran and failed is the agent's own business."""
+    events = [INIT, _bash("python3 -m pytest", id="f"),
+              _result("1 failed", id="f", error=True)]
+    assert grade.refused_calls(events) == []
+
+
+@pytest.mark.parametrize("events, by", [
+    ([_bash("ls", id="w"), _denied("w", agent=True)], "subagent"),
+    ([_subagent_bash("ls", "w"), _denied("w", agent=False)], "subagent"),
+    ([_bash("ls", id="w"), _denied("w", agent=False)], "main session"),
+], ids=["agent_id", "parent_tool_use_id", "neither"])
+def test_who_made_a_refused_call(events, by):
+    [entry] = grade.refused_calls(events)
+    _assert_refusal(entry, "Bash", by, APPROVAL, "ls")
+
+
+WRITE_INPUT = {"file_path": "x", "content": "y"}
+
+
+@pytest.mark.parametrize("events, expected", [
+    ([_denied("gone", agent=False)],
+     ("Bash", "main session", APPROVAL, None)),
+    ([_bash("ls", id="w"), _denied("w", agent=False,
+                                   decision_reason="Denied by rule")],
+     ("Bash", "main session", APPROVAL, "ls")),
+    ([_bash("ls", id="w"), _denied("w", agent=False, message=None,
+                                   decision_reason="Denied by rule")],
+     ("Bash", "main session", "Denied by rule", "ls")),
+    ([_bash("ls", id="w"), _denied("w", agent=False, message=None,
+                                   decision_reason=None)],
+     ("Bash", "main session", "", "ls")),
+    ([_bash("ls", id="w"), _denied("w", agent=False, tool=None)],
+     ("?", "main session", APPROVAL, "ls")),
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "w", "name": "Write",
+         "input": WRITE_INPUT}]}},
+      _denied("w", agent=False, tool="Write")],
+     ("Write", "main session", APPROVAL,
+      json.dumps(WRITE_INPUT, separators=(",", ":")))),
+], ids=["no tool_use", "message wins", "message not a string", "no reason at all",
+        "no tool_name", "not Bash"])
+def test_a_refused_call_with_parts_missing(events, expected):
+    [entry] = grade.refused_calls(events)
+    _assert_refusal(entry, *expected)
+
+
 def test_a_skill_load_that_failed_does_not_count():
     """The harness's error flag decides it, whatever the result's text."""
     for body in ("Unknown skill: tcw:stage-prompt", LAUNCHED):

@@ -171,6 +171,59 @@ def _subagent_events(events: list[dict]) -> list[dict]:
     return [event for event in events if event.get("parent_tool_use_id")]
 
 
+def refused_calls(events: list[dict]) -> list[dict]:
+    """Every tool call Claude Code refused to run, in stream order.
+
+    A refusal is a `system` event whose subtype is `permission_denied`;
+    nothing else counts. A command that ran and failed is the agent's own
+    business, and a `PreToolUse` hook's denial leaves no such event (Claude
+    Code 2.1.348 records it only as an error result). Each entry names the
+    tool, who made the call (a subagent when the event carries `agent_id` or
+    the call sits in a subagent's event), the refusal's text and the call's
+    input: a Bash call's command, any other input as compact JSON, or None
+    when the stream holds no call with that id.
+
+    This is a report beside the verdicts. It never changes one: a refusal
+    the agent worked around costs nothing, and one that cost an assertion
+    already shows as that assertion's failure.
+    """
+    calls = {}
+    for event in events:
+        content = _content(event)
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                calls[block.get("id")] = (block.get("input"),
+                                          event.get("parent_tool_use_id"))
+
+    refused = []
+    for event in events:
+        if (event.get("type") != "system"
+                or event.get("subtype") != "permission_denied"):
+            continue
+        call_input, parent = calls.get(event.get("tool_use_id"), (None, None))
+        if event.get("tool_use_id") not in calls:
+            shown = None
+        elif isinstance(call_input, dict) and isinstance(
+                call_input.get("command"), str):
+            shown = call_input["command"]
+        else:
+            shown = json.dumps(call_input, separators=(",", ":"),
+                               ensure_ascii=False)
+        reason = next((r for r in (event.get("message"),
+                                   event.get("decision_reason"))
+                       if isinstance(r, str)), "")
+        refused.append({
+            "tool": event.get("tool_name") or "?",
+            "by": "subagent" if event.get("agent_id") or parent
+                  else "main session",
+            "reason": reason,
+            "input": shown,
+        })
+    return refused
+
+
 # The two skills that load a stage's text, and what a successful load leaves
 # as the Skill call's result: `stage-prompt` is launched into the agent's own
 # context, `stage-subagent` runs as a forked subagent and reports back.
