@@ -677,7 +677,7 @@ def init(components: list[str], root: Path, project_id: str | None = None,
     config_text = config_edit.edit_text(
         config_path, config_edit.read_text(config_path),
         _sentinel_edits(config_path, existing_config, project_id)
-        + [config_edit.SetScalar(c, "path", str(location))
+        + [config_edit.SetScalar(c, "path", location.as_posix())
            for c, location in configured.items() if c not in read_from_config])
     changed: list[tuple[str, Path]] = []
     if config_text is not None:

@@ -592,8 +592,11 @@ def _insteadof_rules_of_user() -> list[tuple[str, str]]:
     """The `url.<base>.insteadOf` rules of the user's own git config files,
     `$XDG_CONFIG_HOME/git/config` (`~/.config/git/config` when it is not set)
     and `~/.gitconfig`, read as the files are, with no `git config` call."""
-    xdg = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    files = (Path(xdg) / "git" / "config", Path.home() / ".gitconfig")
+    # git reads `~` from `HOME`, on Windows too, where `Path.home()` reads
+    # `USERPROFILE` instead.
+    home = Path(os.environ["HOME"]) if os.environ.get("HOME") else Path.home()
+    xdg = os.environ.get("XDG_CONFIG_HOME") or str(home / ".config")
+    files = (Path(xdg) / "git" / "config", home / ".gitconfig")
     return [rule for file in files for rule in _insteadof_rules(_config_entries(file))]
 
 

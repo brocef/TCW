@@ -45,9 +45,9 @@ output="$(
     set -m
     tcw --version </dev/null &
     pid=$!
-    rounds=0
+    deadline=$((SECONDS + 3))
     while kill -0 "$pid" 2>/dev/null; do
-        if [ "$rounds" -ge 30 ]; then
+        if [ "$SECONDS" -ge "$deadline" ]; then
             # TERM first, then KILL: a `tcw` that ignores TERM would keep the
             # output pipe open, and the substitution waits for as long as it runs.
             kill -TERM -- "-$pid"
@@ -56,7 +56,6 @@ output="$(
             exit 1
         fi
         sleep 0.1
-        rounds=$((rounds + 1))
     done
     # `tcw` has finished, but a background child it left behind could still
     # hold the output pipe open. Stop whatever remains of its group; an empty

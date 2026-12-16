@@ -6,6 +6,7 @@ implemented" until their phase lands (capabilities = Phase 3, work = Phase 5).
 """
 
 import argparse
+import errno
 import os
 import re
 import signal
@@ -518,7 +519,9 @@ def main(argv: list[str] | None = None) -> int:
         _interrupted = True
         print(f"{command}: interrupted", file=sys.stderr)
         return INTERRUPTED
-    except BrokenPipeError:
+    except OSError as error:
+        if not _reader_gone(error):
+            raise
         # Whoever read stdout stopped reading (`tcw work list | head -1`).
         # Nothing to say about it: point stdout at the null device so the
         # interpreter's own flush at exit cannot fail a second time, and exit
@@ -530,6 +533,28 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     finally:
         os.chdir(start)
+
+
+def _reader_gone(error: OSError) -> bool:
+    """Whether `error` says the reader of stdout has gone. On Windows a write
+    to a pipe whose reader closed raises EINVAL, not `BrokenPipeError`; there
+    a write of no bytes to stdout then fails with ERROR_NO_DATA (232), which
+    tells it from any other EINVAL."""
+    if isinstance(error, BrokenPipeError):
+        return True
+    if sys.platform != "win32" or error.errno != errno.EINVAL:
+        return False
+    import ctypes
+    import msvcrt
+    try:
+        handle = msvcrt.get_osfhandle(sys.stdout.fileno())
+    except (AttributeError, OSError, ValueError):
+        return False
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    written = ctypes.c_uint32()
+    if kernel32.WriteFile(ctypes.c_void_p(handle), b"", 0, ctypes.byref(written), None):
+        return False
+    return ctypes.get_last_error() == 232
 
 
 def _is_terminal(stream) -> bool:
@@ -747,9 +772,9 @@ def _dispatch(args: argparse.Namespace, command: str) -> int:
         # file (`tcw.store.yaml_source.load`).
         print(f"{command}: {error}", file=sys.stderr)
         return 1
-    except BrokenPipeError:
-        raise                          # an OSError, but `main` handles it
     except OSError as error:
+        if _reader_gone(error):
+            raise                      # `main` handles it
         # A file TCW could not read or write — permissions, a full disk, a
         # path that vanished — is reported in one line, not as a traceback.
         print(f"{command}: {error}", file=sys.stderr)

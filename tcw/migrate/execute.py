@@ -244,7 +244,13 @@ def _write_back(path: str, phase: str, record: str) -> str:
                f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
                f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
                f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
-    return f"{shlex.quote(sys.executable)} -c {shlex.quote(program)}"
+    argv = [sys.executable, "-c", program]
+    # Windows' shells do not read POSIX quoting: Command Prompt reads the
+    # quoting its programs' C runtime reads.
+    if os.name == "nt":
+        import subprocess
+        return subprocess.list2cmdline(argv)
+    return shlex.join(argv)
 
 
 def _written(path: str, phase: str, record: str) -> str:

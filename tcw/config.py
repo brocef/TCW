@@ -29,7 +29,7 @@ import os
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Iterator
 
 import yaml
@@ -512,7 +512,10 @@ def store_location_problem(key: str | None, value: Any, address: bool = True) ->
     False leaves out the tcw:// form, for `tcw project new`, which refuses it."""
     if not isinstance(value, str) or has_scheme(value):
         return None
-    if value.startswith("~") or Path(value).is_absolute():
+    # Absolute on any system: the file is read on every machine, and on
+    # Windows `/abs` has no drive, so `is_absolute()` alone passes it.
+    if value.startswith(("~", "/", "\\")) or PureWindowsPath(value).drive \
+            or Path(value).is_absolute():
         offer = (", or a tcw:// .path address such as tcw://<project>.path/<folder>"
                  if address else "")
         return (f"{key + ' ' if key else ''}must be a path relative to the project"

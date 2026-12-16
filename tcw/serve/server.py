@@ -265,6 +265,9 @@ def packaged_client(stack: ExitStack) -> Path:
 
 class TcwServer(ThreadingHTTPServer):
     daemon_threads = True
+    # On Windows SO_REUSEADDR lets a second socket bind a port that is in use,
+    # so a second `tcw serve --port N` would start instead of failing.
+    allow_reuse_address = sys.platform != "win32"
 
     def __init__(self, address: tuple[str, int], project_root: Path, *,
                  client_dir: Path | None = None, services: Services | None = None):
