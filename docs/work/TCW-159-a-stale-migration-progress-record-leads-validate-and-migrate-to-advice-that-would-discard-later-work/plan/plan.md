@@ -83,9 +83,13 @@ One test per spec criterion:
   "one\n", ("C1",))` then `Write(".tcw/.gitignore", "D", digest("one\n"),
   "one\ntwo\n", ("C1",))`, as `tcw/migrate/config.py:368-374` plans them;
   write `.tcw/.gitignore` as `"one\n"` (the first step done), append a line,
-  `run(root)`: the advice contains `.tcw/.gitignore did not exist before the
-  run`. Follow it (copy, remove), `run(root)` again: code 0, the file holds
-  `"one\ntwo\n"`.
+  `run(root)`: the advice is the "written" kind — put the file back exactly
+  as the run wrote it (the progress record holds that text). Follow it,
+  `run(root)` again: code 0, the file holds `"one\ntwo\n"`.
+  (Corrected during implement round 1: as first written, this bullet expected
+  the "did not exist before the run" advice, but a re-run does not repeat
+  phase A, so removing the file leads to the same refusal again. See
+  implement round 1.)
 
 Done when: the file runs; AC 1, 2, 3, 4, 5, 6, 9, 10, 13, 14, 15 and 16 fail
 on the advice text (the "follow it" halves of AC 2, 15 and 16 are not

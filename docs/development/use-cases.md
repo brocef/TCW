@@ -702,7 +702,11 @@ partway.
   while it runs. A run that stops is finished by running `tcw migrate` again,
   which never repeats a change (`tcw/migrate/progress.py`;
   `test_every_stop_is_finished_by_running_again` in
-  `tests/migrate/test_migrate_execute.py`).
+  `tests/migrate/test_migrate_execute.py`). A re-run that finds a file changed
+  since the run stopped writes nothing, and its advice, repeated by
+  `tcw validate`, keeps the change: the file is copied outside the project
+  first, and the whole folder before any restore (TCW-159,
+  `tests/migrate/test_stale_progress_advice.py`).
 
 **Known gaps**
 
