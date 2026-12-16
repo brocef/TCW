@@ -9,6 +9,15 @@
 # the installed `tcw`, then `python3`, `python` and `py`, and uses the first
 # one that can run an empty program.
 #
+# On a Mac, `/usr/bin/python3` is not a Python but one of the small programs
+# that sit beside `xcode-select` and run the tool of the same name inside the
+# active developer tools (Xcode or the Command Line Tools). Where there are
+# none, running it can open a dialog offering to install them. So a Python in
+# the same folder as `xcode-select` is tried only when the developer folder
+# `xcode-select -p` names holds a `python3`. That command does not check that
+# the folder exists, so the folder itself is looked at. Elsewhere there is no
+# `xcode-select`, and the check costs one shell built-in.
+#
 # It runs before every Bash call, so a call whose input does not mention
 # `stage prompt` is allowed here, without starting Python at all. Every
 # failure ends in exit 0 with no output: the guard itself never blocks a call.
@@ -36,9 +45,23 @@ tcw_python() {
     esac
 }
 
+# Succeeds for Apple's stand-in `python3` when no developer tools hold a Python
+# for it to run: a candidate in `xcode-select`'s folder.
+apple_stand_in_without_python() {
+    selector=$(command -v xcode-select 2>/dev/null) || return 1
+    case $selector in /*) ;; *) return 1 ;; esac
+    [ "${1%/*}" = "${selector%/*}" ] || return 1
+    dev=$("$selector" -p 2>/dev/null </dev/null) || return 0
+    [ -n "$dev" ] || return 0
+    [ -x "$dev/usr/bin/python3" ] && return 1
+    [ -x "$dev/Contents/Developer/usr/bin/python3" ] && return 1
+    return 0
+}
+
 for cand in "$(tcw_python)" python3 python py; do
     [ -n "$cand" ] || continue
-    command -v "$cand" >/dev/null 2>&1 || continue
+    path=$(command -v "$cand" 2>/dev/null) || continue
+    apple_stand_in_without_python "$path" && continue
     "$cand" -c '' >/dev/null 2>&1 </dev/null || continue
     printf '%s' "$input" | "$cand" "$guard" 2>/dev/null
     exit 0
