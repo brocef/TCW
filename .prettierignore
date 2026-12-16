@@ -26,3 +26,44 @@ docs/work/completed/
 docs/work/discarded/
 docs/changelogs/v*.md
 docs/release-notes/v*.md
+
+# Files TCW itself writes. TCW writes YAML lists unindented and prettier
+# indents them, so formatting these would be undone by the next save; the
+# work item documents and records are written by TCW and by agents through it
+# (TCW-222).
+**/tcw-*.yaml
+docs/work/
+docs/capabilities/
+docs/taxonomy/
+
+# The example projects that tests run tcw against: their records, as above,
+# and the prompt files and notes that go with them.
+examples/**/docs/
+examples/**/.tcw/
+
+# Text TCW prints or ships to agents: the stage prompts and procedures
+# (`tcw work stage prompt`, `tcw work procedure`) and the plugin's skills.
+# Prettier changes their structure (an indented paragraph leaves its list item,
+# a blank line splits a sentence), and tests hold them to exact shapes.
+tcw/work/prompts/
+tcw/work/procedures/
+skills/
+
+# Recorded data that tests and evals compare byte for byte or read as written
+# (evals/assets holds __NONCE__ markers prettier would turn into bold).
+tests/fixtures/
+tests/migrate/data/
+tests/migrate/golden/
+tests/work/jira/recorded/
+evals/assets/
+
+# History, kept as it was written, like the released notes above.
+docs/development/history/
+
+# A personal file, not the repository's.
+.claude/settings.local.json
+
+# Each change's own entries, combined at the version cut into the v*.md files
+# above; formatting them here would edit other changes' files.
+docs/changelogs/upcoming/
+docs/release-notes/upcoming/

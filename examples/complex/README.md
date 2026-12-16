@@ -114,6 +114,7 @@ each folder above it. `payments` is inside `libraries/`, so from `shop`
 that search does not reach it. `shop/.tcw/tcw-manifest.yaml`, committed
 with the project, places it:
 
+<!-- prettier-ignore -->
 ```yaml
 projects:
   payments: ../libraries/payments

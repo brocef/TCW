@@ -14,8 +14,8 @@ cannot fire — there is no item to condition on at the inbox stage — and
 
 ## The break: `tcw work stage <id> <slug>` is now two verbs
 
-`tcw work stage` used to answer two different questions with one command: *may
-this item enter this stage* (a gate) and *what does this stage ask for* (the
+`tcw work stage` used to answer two different questions with one command: _may
+this item enter this stage_ (a gate) and _what does this stage ask for_ (the
 instructions). You could not ask the second without paying for the first — on a
 project with a `pre:` check bound to a stage, asking what that stage involves ran
 the check, the check refused because its input was not written yet, and you were
@@ -23,10 +23,10 @@ told nothing at all.
 
 The two questions are now two verbs, and each does one job.
 
-| Verb | Answers | stdout |
-| --- | --- | --- |
-| `tcw work stage gate <id> <ref>` | may this run? status legality, then the stage's `pre` bindings | **nothing** |
-| `tcw work stage prompt <id> [<ref>]` | what does it ask for? the instructions | the instructions |
+| Verb                                 | Answers                                                        | stdout           |
+| ------------------------------------ | -------------------------------------------------------------- | ---------------- |
+| `tcw work stage gate <id> <ref>`     | may this run? status legality, then the stage's `pre` bindings | **nothing**      |
+| `tcw work stage prompt <id> [<ref>]` | what does it ask for? the instructions                         | the instructions |
 
 **Your old call becomes both, in that order:**
 
@@ -43,14 +43,14 @@ If you were relying on the refusal — a CI step, a hook, a script that checks a
 item is ready — `gate` alone is what you want, and its exit code is now the whole
 answer.
 
-| Before | After |
-| --- | --- |
-| `tcw work stage spec my-item` | `tcw work stage prompt spec my-item` (to read) · `tcw work stage gate spec my-item` (to check) |
-| *(nothing — `inbox` had no working 1.x spelling)* | `tcw work stage prompt inbox` · `tcw work stage gate inbox` |
-| `tcw work stage plan my-item --no-exec` | `tcw work stage gate plan my-item --no-exec` · `tcw work stage prompt plan my-item --no-exec` |
+| Before                                            | After                                                                                          |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `tcw work stage spec my-item`                     | `tcw work stage prompt spec my-item` (to read) · `tcw work stage gate spec my-item` (to check) |
+| _(nothing — `inbox` had no working 1.x spelling)_ | `tcw work stage prompt inbox` · `tcw work stage gate inbox`                                    |
+| `tcw work stage plan my-item --no-exec`           | `tcw work stage gate plan my-item --no-exec` · `tcw work stage prompt plan my-item --no-exec`  |
 
 The `inbox` row has no "Before": in 1.x the slug was a required positional, so
-`tcw work stage inbox` was an argparse usage error and the form *with* a slug was
+`tcw work stage inbox` was an argparse usage error and the form _with_ a slug was
 refused by the stage handler. There is no 1.x call to search for and migrate —
 the row is there because the instructions are new, not because the command moved.
 
@@ -93,7 +93,7 @@ The work item reference is optional on `prompt` and changes what resolves:
 - **Without one**, `when:` conditions never match, a `generate:` hook receives a
   null item, and the body token falls back to its no-body text.
 - **With one**, all three resolve against that item — and a
-  `<project-id>/<slug>` qualifier reads *that* node's configuration, not the one
+  `<project-id>/<slug>` qualifier reads _that_ node's configuration, not the one
   you are standing in.
 
 If the stage is not legal for the item, `prompt` prints the instructions anyway
@@ -115,7 +115,7 @@ prompt is wrapped in two generated sections:
 - a closing section saying what to do once the stage's output is written — the
   next stage, or the transition that has to happen first.
 
-Your own `prompt:` bindings are wrapped too. Overriding what a stage *says* is
+Your own `prompt:` bindings are wrapped too. Overriding what a stage _says_ is
 not overriding where the lifecycle goes next. A stage that resolves to **nothing**
 stays silent and is not wrapped — a header and footer around an empty middle
 would read as a stage that failed to resolve.
