@@ -211,7 +211,7 @@ def _ask_git(top: Path, argv: list[str], listed: str = "", *, ok=(0,)) -> str:
     try:
         return done.stdout.decode("utf-8")
     except UnicodeDecodeError as error:
-        raise _GitFailed(top, f"git printed a path that is not UTF-8: {error}") from None
+        raise _GitFailed(top, f"a path in the answer is not UTF-8: {error}") from None
 
 
 def _tracked(top: Path, rels: list[str]) -> set[str]:
