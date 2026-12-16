@@ -10,17 +10,17 @@ The pytest suite is in-process: it imports `tcw.*`, calls functions, and reads
 return values. That is the right shape for logic, and it is where the detailed
 coverage lives. It cannot see:
 
-| Gap | What only a shell test catches |
-| --- | --- |
-| **Packaging** | A module that imports fine from the source tree but is missing from the wheel, or a data file (`prompts/`, `templates/`, web assets) not declared in `pyproject.toml`. |
-| **Console-script wiring** | `argparse` subparser registration, `--help` text, and the `tcw` entry point itself. An in-process test calling `main([...])` bypasses the installed script. |
-| **Exit codes** | The suite mostly asserts on return values or raised exceptions. A shell caller sees only `$?`, and CI gates on it. |
-| **Stream discipline** | Which of stdout/stderr a message lands on. `tcw work new` prints a slug to stdout *so it can be captured*; a warning leaking into that stream corrupts `SLUG=$(tcw work new …)`. |
-| **Real process boundaries** | Inherited file descriptors, signals, environment inheritance, concurrent invocations, `git` running the repo's own hooks. |
-| **Composability** | The thing an agent or a CI job actually does: pipe one command's output into the next. |
+| Gap                         | What only a shell test catches                                                                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Packaging**               | A module that imports fine from the source tree but is missing from the wheel, or a data file (`prompts/`, `templates/`, web assets) not declared in `pyproject.toml`.           |
+| **Console-script wiring**   | `argparse` subparser registration, `--help` text, and the `tcw` entry point itself. An in-process test calling `main([...])` bypasses the installed script.                      |
+| **Exit codes**              | The suite mostly asserts on return values or raised exceptions. A shell caller sees only `$?`, and CI gates on it.                                                               |
+| **Stream discipline**       | Which of stdout/stderr a message lands on. `tcw work new` prints a slug to stdout _so it can be captured_; a warning leaking into that stream corrupts `SLUG=$(tcw work new …)`. |
+| **Real process boundaries** | Inherited file descriptors, signals, environment inheritance, concurrent invocations, `git` running the repo's own hooks.                                                        |
+| **Composability**           | The thing an agent or a CI job actually does: pipe one command's output into the next.                                                                                           |
 
 These scenarios are **not** a second copy of the unit tests. Where a behaviour is
-already pinned in-process, the scenario asserts the *externally observable*
+already pinned in-process, the scenario asserts the _externally observable_
 contract only — the exit code and the stream — and leaves the internals alone.
 
 ## Conventions every script follows

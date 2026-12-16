@@ -33,6 +33,7 @@ commands write files, so run them in a copy of the example
 ([how the samples were run](../../examples/README.md#samples-in-the-guides)); `<clone>` stands for the folder TCW was cloned into:
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ printf 'A book a member gives to the shelf.\n' | tcw taxonomy add Donation
 wrote docs/taxonomy/donation/tcw-taxonomy.yaml
@@ -146,6 +147,7 @@ already carry an `area` label, adding, changing, clearing and filtering on
 labels:
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ printf 'What a member owes for a late book.\n' | tcw taxonomy add Fine --label area=lending
 wrote docs/taxonomy/fine/tcw-taxonomy.yaml
@@ -255,6 +257,7 @@ In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)), 
 capabilities:
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ printf 'A member asks the desk for a book by its title.\n' | tcw capabilities add lending/request-a-book "Request a book" --status Supported
 wrote docs/capabilities/lending/request-a-book/tcw-capability.yaml
@@ -452,6 +455,7 @@ every reference to them in this project's records and documents. In a copy
 of `bookshelf` ([the unary example](../../examples/unary/README.md)):
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ tcw taxonomy rename loan/due-date return-date
 moved docs/taxonomy/loan/due-date to docs/taxonomy/loan/return-date
@@ -518,6 +522,7 @@ an override in project `recipes-mobile`, of [the simple-inheritance example](../
 from its parent `recipes`, written by `tcw capabilities set`:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
 ```console
 $ tcw capabilities show recipes/add-a-recipe
 full-id: recipes-mobile.capabilities/recipes/add-a-recipe
@@ -551,6 +556,7 @@ here in a copy of the same `recipes-mobile` from
 [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
 ```console
 $ tcw capabilities reset recipes/add-a-recipe
 removed docs/capabilities/recipes/add-a-recipe/resources/camera.md
@@ -593,6 +599,7 @@ reports it as incomplete (exit code 1). Here, in a copy of [the simple-inheritan
 `recipes` removes a capability that `recipes-mobile` overrides:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
 ```console
 $ tcw -C ../recipes capabilities rm recipes/view-a-recipe
 removed docs/capabilities/recipes/view-a-recipe/description.md
@@ -614,6 +621,7 @@ In [the complex example](../../examples/complex/README.md), `shop` has two paren
 in a copy of the example:
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw capabilities rm checkout/pay
 removed docs/capabilities/checkout/pay/description.md
@@ -663,6 +671,7 @@ per line and shows none of it. In a copy of [the complex example](../../examples
 the `checkout` namespace to keep it short):
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
 wrote docs/capabilities/checkout/pay/tcw-capability.yaml
@@ -732,6 +741,7 @@ status. Here, in a copy of [the complex example](../../examples/complex/README.m
 unchanged, and its child `shop-mobile` overrides its status:
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
 wrote docs/capabilities/checkout/pay/tcw-capability.yaml
