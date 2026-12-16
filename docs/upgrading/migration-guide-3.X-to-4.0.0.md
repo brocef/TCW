@@ -763,7 +763,7 @@ over); any other `ticket:` value is carried over as it is.
 | a ticket's `TCW Item` value `tcw/TCW-12-add-export`       | `tcw.work/TCW-12-add-export`, converted by `tcw migrate`                                                         |
 
 A link written with its scheme in another case, such as
-`[x](TCW://C/<id-path>)`, is converted the same way, and the new address is
+a link to `TCW://C/<id-path>`, is converted the same way, and the new address is
 written with `tcw://` in lower case.
 
 An entry in an item's `capabilities.yaml` that starts with the ID of a
