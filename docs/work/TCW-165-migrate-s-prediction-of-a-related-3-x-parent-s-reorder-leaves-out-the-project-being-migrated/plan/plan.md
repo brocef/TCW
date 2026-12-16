@@ -1,148 +1,140 @@
 # Plan — Migrate's prediction of a related 3.x parent's reorder leaves out the project being migrated
 
-Spec: [`../spec/spec.md`](../spec/spec.md).
+Spec: [`../spec/spec.md`](../spec/spec.md) (revision 2).
+
+> **Revision 2 (2026-12-15), after review round 1.** Implement round 1 built
+> revision 1's Steps 1-3 and 5 (commit `ddc4d360`); they stay. This
+> revision adds Steps 6-9 for spec revision 2 (Design 3a, 3b, 3d, 7 and
+> criteria 8-11) and turns the old Step 4 into Step 9. Work on the branch
+> as it stands; do not rebuild what round 1 built.
 
 Order with other items: none required. TCW-166 also edits
-`tcw/migrate/config.py`; review the combined change of whichever lands
-second.
+`tcw/migrate/config.py` and `tcw/migrate/family.py`; review the combined
+change of whichever lands second.
 
-## Step 1 — Failing tests
+## Steps 1-3 and 5 — done in implement round 1
 
-In `tests/migrate/test_migrate_extends.py`, after
-`test_a_reorder_that_would_change_a_grandchild_s_load_order_is_not_written`
-(`:306`):
+Tests for criteria 1-6 (`tests/migrate/test_migrate_extends.py`, after
+`test_a_reorder_that_would_change_a_grandchild_s_load_order_is_not_written`),
+`_Converter(family, withheld)`, `self.reordered`, `recheck`,
+`_convert_settled`, `_related_3x_count`, and the changelog and release-note
+entry files. Keep them; Steps 6-8 change `recheck`, `_below_graphs` and the
+two entry files.
 
-- `_reorder_family(tmp_path, g_upstream: bool)`: builds the spec's
-  Reproduction (`n1`, `n2`, `n0` migrated; `p` at `ws`, `g` at `ws/g`, both
-  3.x, `git=True`), with `g`'s `upstream: n2` only when `g_upstream`.
-  Returns `(p, g)`.
-- `test_a_related_parents_reorder_that_would_change_the_migrated_projects_order_is_not_predicted`
-  — criterion 1: `migrate(tcw, g)`; its single D8 line contains
-  `using depth-first order n1, n2, n0, p, g`. Then criterion 2:
-  `migrate(tcw, p)`; `tcw(["validate"], g)` has a line containing
-  `using depth-first order n1, n2, n0, p, g`.
-- `test_the_active_project_is_not_left_among_the_predictions` — criterion 5:
-  after `_links(read_project(g), mapping)` on the reproduction's family,
-  `"g" not in family.predicted` and `family.predicted.get("p")` is absent or
-  keeps `n0` before `n2`.
-- `test_the_reorder_loop_stops_at_its_limit` — criterion 6: patch
-  `_Converter.recheck` to return `{"p"}` every time; planning `g` raises the
-  `RuntimeError` naming the limit, after exactly (related 3.x + 1) rounds
-  (count calls to the patched method).
-- `test_a_related_parents_reorder_that_changes_nothing_below_is_still_predicted`
-  — criterion 4, at the planning level, since the effect is not visible in
-  `g`'s output when nothing changes: build the family with
-  `g_upstream=False`, then call `tcw.migrate.plan._links(read_project(g),
-  mapping)` (`tcw/migrate/plan.py:470-484`, which returns
-  `(links, family)`; `mapping` is `yaml.safe_load` of `g`'s
-  `tcw-config.yaml`), and assert
-  `[l.id for l in family.predicted["p"]] == ["n2", "n0"]`.
+## Step 6 — Failing tests for the families of review round 1
 
-Run on `main`: the first fails (its D8 says `n2, n1, n0, p, g`); the
-criterion-5 test fails if `p`'s reorder is predicted; the limit test fails
-(there is no loop); the last passes and guards criterion 4.
+In `tests/migrate/test_migrate_extends.py`, after the round-1 tests:
 
-## Step 2 — Record each kept reorder, and allow a reorder to be withheld
+- A helper that builds a family from a dictionary `{relative folder: file
+  text}` under `tmp_path`, using the existing `project(..., git=True)` for
+  each far project and for `ws` (the generator makes those repositories),
+  and plain `project(...)` for `ws/c0`, `ws/c1`, `ws/c0/gc`; then migrates
+  the already-migrated far projects, highest number first, from their 3.x
+  text (rather than writing their 4.0 files by hand, so that the fixture is
+  what TCW makes). Take each family's 3.x text from
+  `../review/round-1-evidence/families/<seed>/` (for a far project shown
+  there in 4.0 form, write its 3.x form: `id` and `projects: upstream:` with
+  the same parents in the same order) or rebuild it with
+  `../review/round-1-evidence/gen.py <seed> <dir>`; seed 292 only with
+  `gen.py` (its premigrated far project: `far/n2`).
+- A helper `_agrees(tcw, base, first, rest)`: `migrate(tcw, base/first)`,
+  take the order after `using depth-first order` in its D8 load-order line
+  (None when there is none); migrate each of `rest` in order; run
+  `tcw(["validate"], base/first)` and take the order its load-order warning
+  names (None when none); return both.
+- `test_a_project_between_is_predicted_as_the_parents_own_run_would`
+  (criterion 8), parametrized over seeds 86, 150, 175, 292 and 356, run in
+  `ws/c0/gc`, rest parents first (far 3.x projects highest number first,
+  then `ws`, `ws/c0`, `ws/c1`): the two orders are equal.
+- `test_a_far_project_is_checked_only_against_what_its_own_run_finds`
+  (criterion 9), parametrized over (293, `ws`), (135, `ws/c0`),
+  (135, `ws/c1`): the two orders are equal; for 293 also
+  `_plan_links_of(ws)` leaves `[l.id for l in family.predicted["n0"]] ==
+  ["n2", "n1"]`.
 
-`tcw/migrate/config.py`, `_Converter` (`:790-…`):
+Run them against the branch as it is (revision 1): seeds 150 and 293 must
+fail (the spec says so); record which others fail. If one of them passes on
+revision 1, say so in the implement round rather than dropping it.
 
-- `__init__(self, family, withheld: frozenset[str] = frozenset())`: keep
-  `self.withheld = withheld`, and
-  `self.reordered: dict[str, tuple[list[Link], list[Link]]] = {}`
-  (project ID → its parents as converted, and as reordered).
-- `_keep_every_order` (`:940-952`): return at once when
-  `project_id in self.withheld`. When it does reorder and
-  `project_id != self.family.active.id`, store
-  `self.reordered[project_id] = (list(relations.parents), reordered)`, where
-  `reordered` is the new list, before the assignment at `:952`.
-- Extend `_below_graphs`'s docstring: the projects in `converting` are left
-  out here and checked again by `recheck` (Step 3).
+## Step 7 — Re-check with `R`'s own walk and `R`'s own predictions
 
-Done when: the suite passes unchanged (nothing is withheld yet).
+`tcw/migrate/config.py`, `_Converter`:
 
-## Step 3 — Check again after the active project is converted
+- `_own_walk(self, project_id) -> frozenset[str]` (spec Design 3a): the IDs
+  a family walk started from `project_id` places and finds on this machine.
+  `member = self.family.quiet(project_id)`;
+  `other = read_family(member.folder, project_id, member.raw)`;
+  `other._walk_to("\0")`; return the IDs in `other.placed` whose placement
+  is `here`, together with `project_id`. Cache it per converter in a dict
+  (it depends only on files). It never touches `self.family`.
+- `recheck` (spec Design 3b-3c): for each `pid, (original, reordered)` in a
+  copy of `self.reordered`:
+  - `saved = dict(self.memo)`; clear the memo, then set
+    `self.memo[active] = list(active_links)` (every other project, 3.x or
+    migrated, is found again by `links_of`: a migrated one from its file, a
+    3.x one converted again, with `pid`'s original list in force because
+    `_below_graphs` sets it);
+  - `reach = self._own_walk(pid)`;
+  - for each `(qid, graph)` in `self._below_graphs(pid, original)` with
+    `qid in reach`: compare as now; collect `pid` on the first difference;
+  - in a `finally`, restore the memo to `saved` (which does not hold the
+    active project's entry, so the existing `pop` of it is kept).
+  Update the docstring: which projects, with which links, and why
+  (`R`'s own run asks this question).
+- `_below_graphs`: also save `self.reordered` with the memo and restore it
+  in the same `finally` (spec Design 3d), and say so in its docstring.
+  Check that `recheck` still walks its copy, since `_below_graphs` now
+  restores the dictionary it walks.
+- `_keep_every_order`'s first call of `_below_graphs` is **not** filtered
+  by `_own_walk` (spec Non-goals, seed 395).
 
-`tcw/migrate/config.py`:
+Done when: Step 6's tests pass, the round-1 tests in the file still pass,
+and `tests/migrate/` passes.
 
-- `_Converter.recheck(self, active_links: list[Link]) -> set[str]` (spec
-  Design 2-3): with `self.converting` empty, set
-  `self.memo[active_id] = list(active_links)`; then, for each
-  `pid, (original, reordered)` in `self.reordered`, get
-  `below = self._below_graphs(pid, original)` and, for each `(qid, graph)`
-  in it, compare `load_order_of(qid, graph, missing=absent).ids` with
-  `load_order_of(qid, {**graph, pid: _parent_links(reordered)}, missing=absent).ids`
-  (the same comparison `order_keeping_values` makes at its end, made
-  directly, since calling that helper again returns None when C3 already
-  succeeds, `:1028`). Collect `pid` when any differs. In a `finally`,
-  delete `self.memo[active_id]`. Return the collected IDs. Check that the
-  graph form passed to `load_order_of` matches what `order_keeping_values`
-  builds (`_parent_links` of each list); reuse one small helper for both if
-  that keeps them from drifting.
-- `plan_links` (`:1050-…`): replace
-  `converter = _Converter(family); out = converter.convert(family.active)`
-  with a loop:
+## Step 8 — No regression on the reviewer's families (criterion 10)
 
-  ```python
-  saved = dict(family.predicted)
-  withheld: frozenset[str] = frozenset()
-  limit = _related_3x_count(family) + 1
-  for _round in range(limit):
-      converter = _Converter(family, withheld)   # fresh blockers, caches, pairs
-      out = converter.convert(family.active)
-      if out.relations.blockers:
-          break
-      failed = converter.recheck(out.relations.parents)
-      if not failed:
-          break
-      withheld |= failed
-      family.predicted.clear()
-      family.predicted.update(saved)
-  else:
-      raise RuntimeError(f"tcw migrate: the reorder check did not settle after "
-                         f"{limit} rounds (withdrawn: {sorted(withheld)}); "
-                         f"please report this")
-  ```
+Adapt `../review/round-1-evidence/e2e.py` and `run.py` so that they take
+their paths as arguments (they now name the reviewer's scratch folders),
+build the families with `gen.py`, and compare the new code with `main`'s
+(a copy of the tree with `main`'s `tcw/migrate/config.py`, as the reviewer
+did) over the 79 (seed, project) pairs of review round 1, migrating the
+rest parents first. Keep the adapted scripts in
+`review/round-1-evidence/` beside the originals, or in a `resources/`
+folder of the item. Record in the implement round: how many pairs agree
+with each, and that no pair agreeing with `main` disagrees with the new
+code; if one does, stop and report it rather than adjusting the test.
 
-  `_related_3x_count(family)`: the number of 3.x projects other than the
-  active one that the family has placed on this machine (read `Family` for
-  the right attribute; `family.placed` and `quiet(pid).three_x`). Leave
-  everything after the loop unchanged, so D8, D1, `ancestors` and `below`
-  come from the last round. Note in a comment why the loop ends (a withdrawn
-  project is never recorded again, so each failing round adds a new one; at
-  most related 3.x + 1 rounds) and that there is no smaller bound.
-- Check that `Family` keeps nothing else derived from predictions between
-  rounds (its own caches should hold only what was read and placed from
-  disk); if it does, reset that too at the start of each round.
+## Step 9 — A second withdrawal (criterion 11; was Step 4)
 
-Done when: every Step 1 test passes, and the full suite passes with bare
-`pytest`, including `test_a_reorder_is_written_only_when_it_keeps_the_load_order`
-and the rest of `tests/migrate/`.
+Run a search like the one the spec records (random families from `gen.py`
+with a seed offset and a larger share of 3.x projects, every 3.x project
+dry-run, counting rounds through a wrapper around `recheck`). If a run
+needs three rounds, build its family as a test asserting the run agrees with
+`tcw validate` after migration. If none is found in an hour, record in the
+implement round how many families and runs were tried, their shape, and the
+most rounds seen, and why a family needing two withdrawals is hard to reach
+with this shape (a withdrawal must change the active project's own reorder,
+which must in turn change another related project's check).
 
-## Step 4 — A second withdrawal, if one can be built
-
-Try to build a family with two related 3.x parents in which withdrawing the
-first changes the active project's own reorder so that the second must be
-withdrawn too (spec, Risks). If one is found, add it as a test asserting the
-final D8 matches `tcw validate` after migrating every project. If none can
-be built in an hour, record in the review that the loop's second pass is
-covered only by reasoning, and why.
-
-## Step 5 — Documentation Sync
+## Step 10 — Documentation Sync (was Step 5, revised)
 
 Invoke the `documentation-sync` skill. Entries expected to fire:
 
-- `docs/changelogs/upcoming/TCW-165-migrate-s-prediction-of-a-related-3-x-parent-s-reorder-leaves-out-the-project-being-migrated.md`
-  (Any-Code-Change): `## Fixed`, naming `_Converter.recheck` and the loop
-  in `plan_links`.
-- `docs/release-notes/upcoming/TCW-165-migrate-s-prediction-of-a-related-3-x-parent-s-reorder-leaves-out-the-project-being-migrated.md`
-  (Public-API): in a family partway through migration, the load order
-  `tcw migrate` reports is now the one TCW 4 uses afterwards.
-- Not expected to fire: README, CONTRIBUTING, guides (the migration guide
-  describes D8 without this detail; confirm with
-  `grep -n "D8" docs/upgrading/migration-guide-3.X-to-4.0.0.md`), skills,
-  configure references, examples, use cases (no setup changes behavior).
+- `docs/changelogs/upcoming/TCW-165-....md` (Any-Code-Change): revise the
+  `## Fixed` entry to name `_own_walk`, the re-prediction in `recheck`, and
+  the forgetting of trial reorders.
+- `docs/release-notes/upcoming/TCW-165-....md` (Public-API): replace the
+  claim that the reported order "is now the one TCW 4 uses once the rest of
+  the family is migrated" with what spec Design 7 allows: the reported order
+  now accounts for the project being migrated, and for each related 3.x
+  project's own migration as that migration will see the family, so it
+  matches TCW 4 in more families; it does not say "always".
+- Not expected to fire: the migration guide (spec Design 7: its D8 section
+  describes the active project's own reorder, which is unchanged; confirm
+  with `grep -n "D8" docs/upgrading/migration-guide-3.X-to-4.0.0.md`),
+  README, CONTRIBUTING, skills, configure references, examples, use cases.
 
 ## Verification
 
-Run the QA plan's first scenario against the built `tcw`. Nothing else is
-beyond the tests.
+Run the QA plan's scenarios 1-3 against the built `tcw` (`.venv/bin/tcw`),
+and the full suite with bare `pytest` as CI runs it.
