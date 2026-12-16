@@ -41,6 +41,28 @@ The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Python
 tests build their own throwaway git repositories and never read this
 repository's board.
 
+### On Windows
+
+The Python suite passes on Windows. CI does not run it there yet, so a run on
+your own machine is the check that a change works on Windows. It needs:
+
+- **Git for Windows, with `git` on `PATH`.** The tests run the plugin's scripts
+  with Git's `bash`, found through `git --exec-path`, because a bare `bash` on
+  Windows can be WSL's. TCW itself runs hooks with Git's `sh`.
+- **The extras in double quotes in Command Prompt**:
+  `pip install -e ".[dev]"`. Command Prompt passes single quotes on to pip,
+  which then refuses `'.[dev]'`. PowerShell and Git Bash accept either.
+- **An environment with pip in it.** One test builds a wheel with
+  `python -m pip`. Make the environment with `python -m venv .venv`, which
+  includes pip, not with `uv venv`, which does not. Its programs are in
+  `.venv\Scripts\`, not `.venv/bin/`.
+- **Parallel workers**: `pytest -n auto`, or a number of workers. A full run
+  takes several minutes that way, and much longer without them.
+
+About 200 tests are skipped on Windows, each with its reason, such as a POSIX
+permission bit, `SIGINT` sent to one child process, or `pgrep`. A skip is not a
+failure: `pytest -rs` lists them.
+
 The formatting check leaves out the files TCW itself writes (every
 `tcw-*.yaml`, the work item folders, the capability and taxonomy records, and
 the example projects), the text TCW prints or ships to agents (the stage

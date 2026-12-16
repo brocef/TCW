@@ -945,8 +945,8 @@ issue #89), from Git Bash and PowerShell.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
-- The suite passes on Windows (TCW-231), but CI does not run it there
-  (TCW-207). Tests that need what Windows lacks (a POSIX permission bit,
+- The suite passes on Windows (TCW-231), and `CONTRIBUTING.md` says how to
+  run it there (TCW-238), but CI does not run it there (TCW-207). Tests that need what Windows lacks (a POSIX permission bit,
   `SIGINT` to one child, `pgrep`) are skipped there with that reason. The
   Windows reading path
   is tested by simulation on macOS and Linux; its tests that use the real
