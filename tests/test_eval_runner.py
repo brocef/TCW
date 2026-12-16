@@ -476,6 +476,24 @@ def test_the_axis_a_dry_run_lists_both_qa_cases(tmp_path, capsys):
         assert f"stage: {stage}" in out, stage
 
 
+def test_the_dry_run_shows_the_sandbox_and_the_setting_sources(tmp_path, capsys):
+    """A reader of the dry run sees what the agent will be allowed, before
+    paying for it."""
+    code = run_evals.main(["--axis", "a", "--dry-run",
+                           "--out", str(tmp_path / "runs")])
+    out, _ = capsys.readouterr()
+    assert code == 0
+    sandbox = [line for line in out.splitlines() if line.startswith("sandbox:")]
+    assert len(sandbox) == 1, out
+    for key, value in run_evals.SANDBOX.items():
+        assert f"{key}={str(value).lower()}" in sandbox[0], sandbox[0]
+    commands = [line for line in out.splitlines()
+                if line.strip().startswith("command:")]
+    assert commands
+    for line in commands:
+        assert "--setting-sources project,local" in line, line
+
+
 # --- what one run records -------------------------------------------------
 
 def test_a_run_records_what_grading_reads_and_hides_personal_config(

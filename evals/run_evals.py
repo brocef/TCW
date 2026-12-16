@@ -28,6 +28,16 @@ replaces something the plan's first draft had wrong:
   run would measure that release's stage prompts rather than this checkout's.
   The runner puts this interpreter's own folder first on the agent's PATH and
   records where the `tcw` found there imports from.
+* **Bash runs in Claude Code's sandbox, and the runner's own settings stay
+  out.** A headless session cannot ask for approval, so without the sandbox
+  every command not already allowed is refused, `python3` included, and an
+  implement case can never run a test. No allow rule is added instead: any
+  rule that lets the agent run its tests also lets it act outside the
+  fixture. The settings of the person running the harness are not loaded,
+  because their allow rules decided what an agent could run and their extra
+  directories would widen where the sandbox lets it write. The isolation
+  check reads from the `init` event that the sandbox was on and that no
+  directory was added.
 
 Results land in a run directory outside the repository. Measurements are
 disposable; the instrument is not.
@@ -390,6 +400,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"isolation map: {len(isolation_map())} plugin keys, all false")
         for key in isolation_map():
             print(f"  {key}: false")
+        print("sandbox: " + " ".join(f"{key}={str(value).lower()}"
+                                     for key, value in SANDBOX.items())
+              + "; no allow rules; your own Claude Code settings are not "
+                "loaded")
         found = spawned_tcw(agent_env(), REPO.parent)
         print(f"agent's tcw: {found['path']}, imports from "
               f"{found['imports_from']}"
