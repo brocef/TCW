@@ -21,31 +21,10 @@ it.
 
 ## If the text above is not the stage's text
 
-**If the text above is a preview of a saved file**, the output passed Claude
-Code's limit for text shown inline. Read that file in parts until its last
-line before acting.
-
-**If you see the command line above as literal text**, starting with an
-exclamation mark, your harness did not run it (Codex, Pi). Run
-`tcw work stage prompt <stage> <item>` yourself, with the stage and item from
-the request, and read all of its output before acting. Do not pipe it through
-`head`, `tail`, `sed`, `grep`, `awk` or `cut`, and do not work from a summary.
-If one read cannot hold it, save it to a file and read the file in parts to
-the end.
+**If you see the command line above as literal text**, run that command
+yourself, with the stage and item you were given filled in. **Do not truncate
+the command's output, as it is your instructions for this work stage.**
 
 **If you see nothing at all between the paragraph above the command and this
 section**, the command ran and printed nothing: this project has silenced the
 stage, and there are no instructions to follow.
-
-## Document command summary
-
-The command below is automatically executed by the Claude Code harness, in the
-place shown above.
-
-```sh
-# Get the stage's whole text: TCW's own, composed with this project's
-tcw work stage prompt '$stage' '$item' 2>&1
-```
-
-If your harness did not run it, run it yourself, with the stage and the item,
-and read all of its output as the stage's instructions.
