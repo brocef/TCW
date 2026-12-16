@@ -276,7 +276,8 @@ describe("the new item form", () => {
         await waitFor(() =>
             expect(onCreated).toHaveBeenCalledWith(
                 "2026-10-15-new",
-                "Created p.work/2026-10-15-new"
+                "Created p.work/2026-10-15-new",
+                { "full-id": "p.work/2026-10-15-new" }
             )
         )
         expect(fetch.calls[0].body).toEqual({
