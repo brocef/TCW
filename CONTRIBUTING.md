@@ -76,6 +76,10 @@ instructions actually reach an agent, and what the plugin's skills add. The test
 suite cannot answer that: it can prove a skill file says the right words, but not
 that an agent read them. Running it starts real agent sessions and costs money;
 `python -m evals.run_evals --axis a --dry-run` shows what it would run.
+Each agent it starts runs its shell commands in Claude Code's sandbox, which
+keeps them writing inside the agent's test project, and without your own Claude
+Code settings. The sandbox needs macOS, or Linux with bubblewrap and socat
+installed; where it cannot start, the harness's sessions refuse to start.
 
 ## Releasing
 

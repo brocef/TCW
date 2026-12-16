@@ -26,13 +26,13 @@ moves the item to its next stage and runs the checks bound to that move;
 **`tcw work advance <item> --dry-run`** says whether the move would be allowed,
 and moves nothing.
 
-| Stage       | What this repo adds to TCW's own instructions                                                                                                                                                                                                                                     |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stage       | What this repo adds to TCW's own instructions                                                                                                                                                                                                                                                                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `spec`      | [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) · [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) · the spec outline, [`spec.md`](.tcw/prompts/lifecycle/templates/spec.md) or, for an item tagged `bug`, [`spec-bug.md`](.tcw/prompts/lifecycle/templates/spec-bug.md) |
-| `plan`      | [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) — and the move into `plan` refuses until the spec is written                                                                                                                                                     |
-| `implement` | [`.tcw/prompts/lifecycle/implementation.md`](.tcw/prompts/lifecycle/implementation.md) · [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) — and the move into `implement` refuses until the spec and plan are written                                                                     |
-| `review`    | [`.tcw/prompts/lifecycle/review.md`](.tcw/prompts/lifecycle/review.md): the suite run as CI runs it, and the documentation entries, before an accepted verdict                                                                                                                                    |
-| `completed` | the move into `completed` runs `tcw validate`, and refuses unless it passes                                                                                                                                                                                                       |
+| `plan`      | [`.tcw/prompts/lifecycle/abstraction.md`](.tcw/prompts/lifecycle/abstraction.md) — and the move into `plan` refuses until the spec is written                                                                                                                                                                                     |
+| `implement` | [`.tcw/prompts/lifecycle/implementation.md`](.tcw/prompts/lifecycle/implementation.md) · [`.tcw/prompts/lifecycle/harness.md`](.tcw/prompts/lifecycle/harness.md) — and the move into `implement` refuses until the spec and plan are written                                                                                     |
+| `review`    | [`.tcw/prompts/lifecycle/review.md`](.tcw/prompts/lifecycle/review.md): the suite run as CI runs it, and the documentation entries, before an accepted verdict                                                                                                                                                                    |
+| `completed` | the move into `completed` runs `tcw validate`, and refuses unless it passes                                                                                                                                                                                                                                                       |
 
 Every stage's instructions from `request` on start by asking for
 `git pull --ff-only`, and every move to a stage after `inbox` runs
@@ -155,6 +155,19 @@ runner records which plugin the spawned session loaded (from its own `init`
 event) and where its `tcw` imports from in each run's `timing.json`, as
 `isolation_problems` when either is not this checkout; `evals.grade` prints them
 and exits non-zero for any run that has one.
+
+**The agent runs Bash in Claude Code's sandbox, without your own Claude Code
+settings.** A headless session cannot ask for approval, so the runner turns on
+the sandbox, which lets Bash run without asking while writing only inside the
+fixture, and adds no allow rules, since any rule that lets an agent run its
+tests also lets it act elsewhere. It passes `--setting-sources project,local`,
+so your own `~/.claude/settings.json` does not load: its allow rules would
+decide what the agent may run, and its extra directories and `Edit` rules would
+widen where the sandbox lets it write. Your effort level, hooks and environment
+settings do not apply to eval sessions either. A run whose session reports the
+sandbox off, or extra directories, is listed in `isolation_problems`. The
+sandbox needs macOS, or Linux with bubblewrap and socat installed; where it
+cannot start, the session refuses to start.
 
 Two rules for anyone changing the harness. Every assertion is mutation-checked
 before it is trusted — break what it claims to observe, confirm it goes red, and
