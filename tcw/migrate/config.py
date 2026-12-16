@@ -1004,42 +1004,68 @@ class _Converter:
             relations.parents[:] = reordered
 
     def recheck(self, active_links: list[Link]) -> set[str]:
-        """The related projects whose recorded reorder changes the load order
-        of a project below them, once every project's links are known: the
-        active project's as `active_links`, and every project that was being
-        converted when the reorder was decided, which `_below_graphs` left
-        out then. Each is compared directly, the list as converted against
-        the list as reordered, since `order_keeping_values` returns None as
-        soon as C3 succeeds on the list it is given, which the memo's
-        reordered list does."""
+        """The related projects whose recorded reorder their own `tcw
+        migrate`, run later, will not make (TCW-165), the active project's
+        links being `active_links`. That run reorders only when no project
+        below it that its own walk places changes its load order, so each
+        recorded reorder is put to that run's question (`_fails_in_own_run`):
+        over the family read from the related project's own folder, with a
+        new converter, not over this family. What it does not model: a walk
+        that the active project's own migration widens, the related project's
+        own second rounds, projects migrated or edited in between, and
+        whether that run would make the same pair at all (spec, safety
+        paragraph). Nothing of this family is changed."""
+        # A copy, so that the loop does not depend on the check's conversions,
+        # which another converter makes, leaving this one's record alone.
+        return {pid for pid, (original, reordered) in list(self.reordered.items())
+                if self._fails_in_own_run(pid, original, reordered, active_links)}
+
+    def _fails_in_own_run(self, project_id: str, original: list[Link],
+                          reordered: list[Link], active_links: list[Link]) -> bool:
+        """Whether `project_id`'s own run finds that listing its parents as
+        `reordered` rather than `original` changes the load order of a
+        project below it. The run is simulated as `tcw migrate` in its folder
+        reads it: its family (`read_family`, walked in full) and a converter
+        over it with `project_id` being converted and nothing withheld; the
+        active project's links put in when that walk places it here, as its
+        file will hold them. Each project below is compared directly, the
+        list as converted against the list as reordered, since
+        `order_keeping_values` returns None as soon as C3 succeeds on the
+        list it is given."""
+        from tcw.migrate.family import read_family
         from tcw.store.base import load_order_of
         active = self.family.active.id
-        self.memo[active] = list(active_links)
-        try:
-            failed = set()
-            # A copy: a conversion made inside `_below_graphs` may record more.
-            for pid, (original, reordered) in list(self.reordered.items()):
-                absent = frozenset(self.absent)
-                for qid, graph in self._below_graphs(pid, original):
-                    before = load_order_of(qid, graph, missing=absent).ids
-                    after = load_order_of(qid, {**graph, pid: _parent_links(reordered)},
-                                          missing=absent).ids
-                    if before != after:
-                        failed.add(pid)
-                        break
-            return failed
-        finally:
-            self.memo.pop(active, None)
+        member = self.family.quiet(project_id)
+        other = read_family(member.folder, project_id, member.raw)
+        other._walk_to("\0")              # place every project its walk reaches
+        own = _Converter(other)
+        own.converting.add(project_id)
+        placed = other.placed.get(active)
+        if placed is not None and placed.here:
+            other.predicted[active] = list(active_links)
+        for qid, graph in own._below_graphs(project_id, original):
+            absent = frozenset(own.absent)
+            before = load_order_of(qid, graph, missing=absent).ids
+            after = load_order_of(qid, {**graph, project_id: _parent_links(reordered)},
+                                  missing=absent).ids
+            if before != after:
+                return True
+        return False
 
     def _below_graphs(self, project_id: str, parents: list[Link]) -> list[tuple[str, dict]]:
         """Each project of the family on this machine that has `project_id`
         among its ancestors, with the parent links of it and every project
         above it, `project_id`'s own taken as `parents`. A project whose
         links are being converted at the moment is left out, since they are
-        not known yet; `recheck` checks it once they are. What is learnt of
-        the others on the way is forgotten afterwards, since it was learnt
-        with `parents` in this order."""
+        not known yet; `recheck` asks the related project's own run about
+        the active project once its links are. What is learnt of the others
+        on the way is forgotten afterwards, since it was learnt with
+        `parents` in this order, and so is every reorder recorded on the
+        way: a conversion made here is a trial, and a project whose
+        prediction the round keeps records its reorder again when it is
+        converted outside one (TCW-165, spec Design 3.5)."""
         saved = dict(self.memo)
+        reordered = dict(self.reordered)
         self.memo[project_id] = list(parents)
         try:
             self.family._walk_to("\0")     # place every project the walk reaches
@@ -1055,6 +1081,8 @@ class _Converter:
         finally:
             self.memo.clear()
             self.memo.update(saved)
+            self.reordered.clear()
+            self.reordered.update(reordered)
 
     def _add(self, relations: Relations, link: Link, axis: str) -> None:
         """A new parent appended, or `axis` added to the entry already made
