@@ -57,6 +57,24 @@ def test_init_moves_an_empty_store(tmp_path, capsys, monkeypatch):
     assert not (root / "docs" / "work").exists()
 
 
+
+@pytest.mark.skipif(__import__("sys").platform != "win32",
+                    reason="the read-only attribute stops a delete only on Windows")
+def test_init_moves_an_empty_store_whose_gitkeep_is_read_only(tmp_path, capsys, monkeypatch):
+    """TCW-236: the store left behind is deleted on Windows too, where a
+    read-only `.gitkeep` used to stop the command with a traceback."""
+    import os
+    import stat
+    root = repository(tmp_path / "p")
+    assert run(capsys, monkeypatch, root, "project", "new", "--id", "p", "work")[0] == 0
+    os.chmod(root / "docs" / "work" / ".gitkeep", stat.S_IREAD)
+    code, _, err = run(capsys, monkeypatch, root, "project", "new", "work",
+                       "--work-path", "elsewhere")
+    assert code == 0, err
+    assert "Traceback" not in err
+    assert (root / "elsewhere" / ".gitkeep").exists()
+    assert not (root / "docs" / "work").exists()
+
 def test_provision_accepts_a_store_of_item_folders(tmp_path, capsys, monkeypatch):
     remote = repository(tmp_path / "remote")
     write_item(remote, "2026-10-01-a", {"title": "a", "stage": "request"})

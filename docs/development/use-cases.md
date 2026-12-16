@@ -907,6 +907,11 @@ issue #89), from Git Bash and PowerShell.
   system. On Windows the `tcw` on `PATH` is `tcw.exe`, a launcher, and the
   interpreter that owns it is the `#!` line inside it, not its first line
   (TCW-232, `tcw_interpreter` in `scripts/session_bootstrap.sh`).
+- A file or folder TCW deletes, as `taxonomy rm`, `capabilities rm` and
+  `reset`, `tcw migrate`, `tcw project convert-records` and `tcw project new`
+  do, is deleted on Windows when it has the read-only attribute, as macOS
+  and Linux delete it; one refused for another reason is left as it was,
+  attribute included (TCW-236, `tcw/removal.py`).
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
@@ -932,10 +937,9 @@ issue #89), from Git Bash and PowerShell.
   PowerShell such a `^` stays in the text, so a path holding `&` or `^` is
   put back from Command Prompt only; and cmd expands a `%name%` in a path
   where `name` is a variable it has. No item yet.
-- On Windows a read-only file cannot be deleted, so removing a taxonomy
-  term or a capability whose folder holds one reports the removal as
-  partial and names the file (`FsTreeStore._rm`); macOS and Linux delete
-  it. No item yet.
+- On Windows a record file with the read-only attribute cannot be written
+  over, so changing that record stops where macOS and Linux, which need
+  write access only to its folder, write it (TCW-239).
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.

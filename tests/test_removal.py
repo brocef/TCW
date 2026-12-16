@@ -1,0 +1,129 @@
+"""TCW-236: on Windows a file or folder with the read-only attribute cannot be
+deleted, where macOS and Linux delete it, since there deleting needs write
+access to the folder, not to the file. `tcw/removal.py` clears the attribute
+and deletes again, and only for that reason."""
+
+from __future__ import annotations
+
+import os
+import stat
+import sys
+from pathlib import Path
+
+import pytest
+
+from tcw import removal
+from tcw.object_folders import remove_emptied
+
+windows = pytest.mark.skipif(sys.platform != "win32",
+                             reason="the read-only attribute stops a delete only on Windows")
+
+
+def read_only(path: Path) -> Path:
+    os.chmod(path, stat.S_IREAD)
+    return path
+
+
+def is_read_only(path: Path) -> bool:
+    return not os.lstat(path).st_mode & stat.S_IWRITE
+
+
+@windows
+def test_remove_file_removes_a_read_only_file(tmp_path):
+    f = tmp_path / "f.txt"
+    f.write_text("x")
+    removal.remove_file(read_only(f))
+    assert not f.exists()
+
+
+@windows
+def test_remove_empty_folder_removes_a_read_only_folder(tmp_path):
+    d = tmp_path / "d"
+    d.mkdir()
+    removal.remove_empty_folder(read_only(d))
+    assert not d.exists()
+
+
+@windows
+def test_remove_tree_removes_read_only_files_and_folders(tmp_path):
+    top = tmp_path / "top"
+    (top / "sub").mkdir(parents=True)
+    read_only(top / "sub")
+    (top / "a.txt").write_text("a")
+    read_only(top / "a.txt")
+    (top / "b.txt").write_text("b")
+    removal.remove_tree(top)
+    assert not top.exists()
+
+
+@windows
+def test_a_file_held_open_keeps_its_read_only_attribute(tmp_path):
+    """Refused for another reason than the attribute (open with no delete
+    sharing, as Python opens a file on Windows), the file is left as it was
+    found: still there, and still read-only."""
+    f = tmp_path / "held.txt"
+    f.write_text("x")
+    read_only(f)
+    with open(f):
+        with pytest.raises(PermissionError):
+            removal.remove_file(f)
+    assert f.exists() and is_read_only(f)
+
+
+@windows
+def test_remove_tree_hands_what_it_cannot_remove_to_on_error(tmp_path):
+    top = tmp_path / "top"
+    top.mkdir()
+    held = top / "held.txt"
+    held.write_text("x")
+    read_only(held)
+    (top / "gone.txt").write_text("y")
+    errors: list[BaseException] = []
+    with open(held):
+        removal.remove_tree(top, on_error=errors.append)
+    # The held file first, then the folder it keeps from being empty.
+    assert errors and isinstance(errors[0], PermissionError), errors
+    assert held.exists() and is_read_only(held)
+    assert not (top / "gone.txt").exists()
+
+
+@windows
+def test_a_link_is_never_made_writable(tmp_path):
+    """`chmod` follows a link on Windows, so it would change the target. A
+    link is deleted as it is, or not at all."""
+    target = tmp_path / "target.txt"
+    target.write_text("x")
+    read_only(target)
+    link = tmp_path / "link.txt"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("this system does not let the tests make a symbolic link")
+    removal.remove_file(link)
+    assert not os.path.lexists(link)
+    assert target.exists() and is_read_only(target)
+
+
+def test_off_windows_the_error_is_raised_unchanged(monkeypatch, tmp_path):
+    """Off Windows a refused delete is never retried: there the read-only
+    attribute is not what refused it."""
+    monkeypatch.setattr(sys, "platform", "linux")
+    f = tmp_path / "f.txt"
+    f.write_text("x")
+    error = PermissionError(13, "denied")
+    with pytest.raises(PermissionError) as raised:
+        removal.retry_read_only(os.unlink, str(f), error)
+    assert raised.value is error
+    assert f.exists()
+
+
+@windows
+def test_an_emptied_read_only_folder_is_removed(tmp_path):
+    """`remove_emptied` removes each folder a removal left empty, a read-only
+    one included."""
+    store = tmp_path / "store"
+    organising = store / "ns"
+    organising.mkdir(parents=True)
+    read_only(organising)
+    assert remove_emptied(store, "ns/gone") == ["ns"]
+    assert not organising.exists()

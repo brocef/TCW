@@ -42,6 +42,7 @@ from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
 from tcw.front_matter import compose as compose_front_matter
 from tcw.front_matter import parse as parse_front_matter, read_exact
+from tcw.removal import remove_tree
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
@@ -685,7 +686,7 @@ def init(components: list[str], root: Path, project_id: str | None = None,
         _atomic_write_all([(config_path, config_text)])
         changed.append(("wrote", config_path))
     if replacing_default_store:
-        shutil.rmtree(default_root)
+        remove_tree(default_root)
         changed.append(("removed", default_root))
     for c, base, leaves in plan:
         for leaf in leaves:
@@ -1667,11 +1668,10 @@ class FsTreeStore:
         # Every entry that can be deleted is, and each failure is kept: a bare
         # `rmtree` stops at the first one, so what it had deleted by then
         # depended on the order the folder lists its entries in.
+        # A read-only file is deleted on Windows too, as on macOS and Linux
+        # (TCW-236, `remove_tree`).
         errors: list[BaseException] = []
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=lambda _f, _p, exc: errors.append(exc))
-        else:
-            shutil.rmtree(path, onerror=lambda _f, _p, info: errors.append(info[1]))
+        remove_tree(path, on_error=errors.append)
         if errors:
             # A delete that stops partway has still deleted files, and each one
             # must be named. Which ones went is read back from the disk, so the
@@ -4508,27 +4508,18 @@ def _remove_clone(path: Path, *, keep_going: bool = False) -> None:
     """Remove the clone at `path`, as `shutil.rmtree` does. git marks the
     files under `.git/objects` read-only, and on Windows a read-only file
     cannot be removed, so there each one refused is made writable and
-    removed again (TCW-230); elsewhere a read-only file is removed anyway.
-    With `keep_going`, a cleanup after a failure, what cannot be removed is
-    left and the rest removed, as `rmtree(ignore_errors=True)` does."""
+    removed again (TCW-230, through `remove_tree` since TCW-236); elsewhere
+    a read-only file is removed anyway. With `keep_going`, a cleanup after a
+    failure, what cannot be removed is left and the rest removed, as
+    `rmtree(ignore_errors=True)` does."""
     if keep_going and sys.platform != "win32":
         shutil.rmtree(path, ignore_errors=True)
         return
 
-    def again(remove, name, error):
-        try:
-            if (sys.platform != "win32" or not isinstance(error, PermissionError)
-                    or remove not in (os.unlink, os.remove, os.rmdir)):
-                raise error
-            os.chmod(name, stat.S_IWRITE)
-            remove(name)
-        except OSError:
-            if not keep_going:
-                raise
-    if sys.version_info >= (3, 12):
-        shutil.rmtree(path, onexc=again)
-    else:
-        shutil.rmtree(path, onerror=lambda remove, name, info: again(remove, name, info[1]))
+    def left(error: BaseException) -> None:
+        if not keep_going:
+            raise error
+    remove_tree(path, on_error=left)
 
 
 _NAME_SURROGATE = 0x20000000

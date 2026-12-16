@@ -96,7 +96,12 @@ def _move(old: Path, new: Path, shown: tuple[str, str]) -> None:
 
 
 def _delete(path: Path) -> None:
-    path.unlink()
+    try:
+        path.unlink()
+    except PermissionError as error:
+        # A read-only file too, on Windows as elsewhere (TCW-236).
+        from tcw.removal import retry_read_only
+        retry_read_only(os.unlink, path, error)
 
 
 # ---------------------------------------------------------------------------
