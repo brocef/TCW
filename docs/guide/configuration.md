@@ -448,9 +448,10 @@ A **hook** is a `command` binding in a `pre` or `post` list.
 - **They run from the project's root folder**, through the shell, with no
   input; what they print goes to TCW's standard error. The shell is `sh`:
   `/bin/sh` on macOS and Linux, and on Windows the `sh` that Git for Windows
-  installs (cmd only where there is none), so one hook works on all three. Under Git's `sh`, `$PWD` reads `/c/…`
-  while the `TCW_*` variables hold `C:\…`; either form works there.
-  Write a Windows path in a hook with `/`.
+  installs (cmd only where there is none), so one hook works on all three.
+  Under Git's `sh` on Windows, `$PWD` reads `/c/…` or `C:/…`, while the
+  `TCW_*` variables hold `C:\…`; each form works there. Write a Windows path
+  in a hook with `/`: a `\\` reaches a program as `\`.
 - **They get these environment variables:** `TCW_SLUG` (the item's **full
   identifier**, its project, component and folder, such as
   `app.work/2026-10-24-add-login`; "slug" is a nickname for the full

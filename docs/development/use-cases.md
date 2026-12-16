@@ -922,8 +922,16 @@ issue #89), from Git Bash and PowerShell.
   and under Git's `sh` a `\\` reaches a native program as `\`, so a
   Windows path in a hook is written with `/` (TCW-233). No item: it is the
   documented behaviour.
-- `tcw migrate`'s advice for putting a file back is quoted for cmd on
-  Windows; PowerShell needs `&` before it. No item yet.
+- `tcw migrate`'s advice for putting a file back is quoted for Command
+  Prompt on Windows, with `^` before an `&` or `^` that cmd would read as
+  its own, and says that PowerShell needs `&` before it (TCW-234). In
+  PowerShell such a `^` stays in the text, so a path holding `&` or `^` is
+  put back from Command Prompt only; and cmd expands a `%name%` in a path
+  where `name` is a variable it has. No item yet.
+- On Windows a read-only file cannot be deleted, so removing a taxonomy
+  term or a capability whose folder holds one reports the removal as
+  partial and names the file (`FsTreeStore._rm`); macOS and Linux delete
+  it. No item yet.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.

@@ -186,8 +186,18 @@ def test_a_hanging_cli_is_abandoned_silently(tmp_path, ignores_term):
     for pid in left:
         _kill(pid)
     _assert_silent(r)
-    assert elapsed < 4, f"the check waited {elapsed:.1f}s on a hanging tcw"
+    assert elapsed < 5, f"the check waited {elapsed:.1f}s on a hanging tcw"
     assert not left, f"the abandoned tcw is still running: {left}"
+
+
+def test_a_slow_cli_still_answers_in_time(tmp_path):
+    """A cold start can take near 3 seconds (2.5 to 3.0 s measured on macOS).
+    `SECONDS` counts whole seconds, so a deadline of `SECONDS + 3` could end
+    after 2: the deadline is 4, which gives at least 3 (TCW-234 review
+    round 1, finding 1)."""
+    plugin = _plugin(tmp_path / "plugin", "2.4.0")
+    _tcw(tmp_path / "bin", 'sleep 2.6\necho "tcw 2.5.0"\n')
+    _assert_warns(_run(plugin, tmp_path / "bin"), "2.5.0", "2.4.0", "newer")
 
 
 def test_a_child_left_holding_the_output_does_not_delay_the_warning(tmp_path):

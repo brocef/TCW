@@ -215,9 +215,11 @@ WRITTEN = ("{path} changed after the run wrote it, and nothing was written; to "
            "finish without losing that change, first " + KEEP + "; put {path} back "
            "exactly as the run wrote it: that text is in {record}, as the 'text' of "
            "the step whose 'write' is {path} and whose 'phase' is {phase}, and, run "
-           "from the project folder in a POSIX shell, `{command}` writes it back (on "
-           "Windows, copy the text out of {record} by hand instead); run 'tcw migrate' "
+           "from the project folder {shell}, `{command}` writes it back; run 'tcw migrate' "
            "again; " + REAPPLY + "; " + LOSE)
+#: Where `_write_back`'s command runs, by the system it is quoted for.
+POSIX_SHELL = "in a POSIX shell"
+COMMAND_PROMPT = "in Command Prompt (in PowerShell, with '& ' before it)"
 MOVED = ("{new} changed after the run moved {old} there, and nothing was written; "
          "to finish without losing that change, first " + KEEP.replace("{path}", "{new}")
          + "; put the files in {new} back as they were in {old} before the run, from "
@@ -231,12 +233,14 @@ LAST_RESORT = ("{path} changed after the run stopped, and nothing was written; "
 
 
 def _write_back(path: str, phase: str, record: str) -> str:
-    """One command, for a POSIX shell, that writes `path` back exactly as the
-    recorded write of `phase` left it: the record keeps that text as a YAML
-    string, which is easy to copy out wrong by hand. It names the Python tcw
-    itself runs under, which has PyYAML (a plain `python3` usually does not,
-    tcw being installed with pipx), and quotes it and the program for the
-    shell, so a path with a space or an apostrophe survives."""
+    """One command, for this system's shell, that writes `path` back exactly
+    as the recorded write of `phase` left it: the record keeps that text as a
+    YAML string, which is easy to copy out wrong by hand. It names the Python
+    tcw itself runs under, which has PyYAML (a plain `python3` usually does
+    not, tcw being installed with pipx), and quotes it and the program for the
+    shell, so a path with a space or an apostrophe survives: for a POSIX
+    shell on macOS and Linux, and for Command Prompt on Windows
+    (`for_command_prompt`)."""
     import json
     import shlex
     import sys
@@ -245,16 +249,32 @@ def _write_back(path: str, phase: str, record: str) -> str:
                f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
                f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
     argv = [sys.executable, "-c", program]
-    # Windows' shells do not read POSIX quoting: Command Prompt reads the
-    # quoting its programs' C runtime reads.
     if os.name == "nt":
-        import subprocess
-        return subprocess.list2cmdline(argv)
+        return for_command_prompt(argv)
     return shlex.join(argv)
+
+
+def for_command_prompt(argv: list[str]) -> str:
+    """`argv` as one line for Command Prompt. Windows' shells do not read
+    POSIX quoting: the program reads the quoting of its C runtime
+    (`list2cmdline`), but cmd reads the line first, and to cmd every `"`
+    opens or closes a quote, `\\"` included. So an `&`, `|`, `<`, `>` or `^`
+    that cmd sees outside its quotes is escaped with `^`, which cmd removes
+    before the program reads the line."""
+    import subprocess
+    out, quoted = [], False
+    for ch in subprocess.list2cmdline(argv):
+        if ch == '"':
+            quoted = not quoted
+        elif not quoted and ch in "&|<>^":
+            out.append("^")
+        out.append(ch)
+    return "".join(out)
 
 
 def _written(path: str, phase: str, record: str) -> str:
     return WRITTEN.format(path=path, record=record, phase=phase,
+                          shell=COMMAND_PROMPT if os.name == "nt" else POSIX_SHELL,
                           command=_write_back(path, phase, record))
 
 

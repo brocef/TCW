@@ -240,10 +240,10 @@ def _grep_matches(pattern: str, lines: list[str]) -> set[str]:
     import subprocess
     import tempfile
     from tests._gitbash import script_file
-    folder = tempfile.mkdtemp()
-    r = subprocess.run(["grep", "-E", "-f", script_file(folder, pattern + "\n", "pattern")],
-                       input="\n".join(lines) + "\n",
-                       capture_output=True, text=True, encoding="utf-8")
+    with tempfile.TemporaryDirectory() as folder:
+        r = subprocess.run(["grep", "-E", "-f", script_file(folder, pattern + "\n", "pattern")],
+                           input="\n".join(lines) + "\n",
+                           capture_output=True, text=True, encoding="utf-8")
     assert r.returncode in (0, 1), r.stderr
     return set(r.stdout.splitlines())
 

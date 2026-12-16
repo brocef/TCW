@@ -27,8 +27,10 @@ from tcw.work.config import Binding
 def _on_path(name: str) -> Path | None:
     """The first `<name>.exe` in a folder on `PATH`. Walked here rather than
     with `shutil.which`, which on Windows also searches the current folder
-    first, where a project could have put its own `sh.exe`."""
+    first, where a project could have put its own `sh.exe`. An entry Windows
+    allows in quotes (`"C:\\Program Files\\Git\\cmd"`) is read without them."""
     for folder in os.environ.get("PATH", "").split(os.pathsep):
+        folder = folder.strip().strip('"')
         if os.path.isabs(folder):       # `.` or a relative folder is the current one
             candidate = Path(folder) / f"{name}.exe"
             if candidate.is_file():
@@ -36,23 +38,44 @@ def _on_path(name: str) -> Path | None:
     return None
 
 
+def _git_install(git: Path) -> Path | None:
+    """The Git for Windows install that holds `git`, or None. Only the places
+    such an install keeps its own `git.exe` count (`cmd/`, `bin/`,
+    `mingw64/bin/`), and only a folder that also holds `cmd/git.exe` and an
+    `sh.exe`: a `git.exe` anywhere else, such as a shim in
+    `C:\\ProgramData\\chocolatey\\bin`, names no install, and climbing from it
+    could reach a folder any user may write to, such as `C:\\` or
+    `C:\\ProgramData`."""
+    folder = git.parent
+    roots = []
+    if folder.name.lower() in ("cmd", "bin"):
+        roots.append(folder.parent)
+    if folder.name.lower() == "bin" and folder.parent.name.lower() == "mingw64":
+        roots.append(folder.parent.parent)
+    for root in roots:
+        if (root / "cmd" / "git.exe").is_file() and any(
+                (root / sub / "sh.exe").is_file() for sub in ("bin", "usr/bin")):
+            return root
+    return None
+
+
 @functools.lru_cache(maxsize=None)
 def _windows_sh() -> str | None:
     """A POSIX `sh` on Windows: on `PATH`, or else in the Git for Windows
-    install that holds the `git.exe` on `PATH` (`cmd/git.exe` beside
-    `bin/sh.exe` and `usr/bin/sh.exe`). Never `bash`: on Windows a bare
-    `bash` can be WSL's, in `System32`."""
+    install that holds the `git.exe` on `PATH` (`bin/sh.exe`, else
+    `usr/bin/sh.exe`). Never `bash`: on Windows a bare `bash` can be WSL's,
+    in `System32`. Looked up once per process, so a long-running `tcw serve`
+    started before Git was installed runs hooks in cmd until it is
+    restarted."""
     found = _on_path("sh")
     if found is not None:
         return str(found)
     git = _on_path("git")
-    if git is not None:
-        folder = git.resolve().parent
-        for _ in range(3):              # cmd/, bin/, mingw64/bin/
-            for sh in (folder / "bin" / "sh.exe", folder / "usr" / "bin" / "sh.exe"):
-                if sh.is_file():
-                    return str(sh)
-            folder = folder.parent
+    root = _git_install(git.resolve()) if git is not None else None
+    if root is not None:
+        for sh in (root / "bin" / "sh.exe", root / "usr" / "bin" / "sh.exe"):
+            if sh.is_file():
+                return str(sh)
     return None
 
 

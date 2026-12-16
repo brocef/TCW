@@ -1,3 +1,6 @@
 new: []
-changed: []
+changed:
+    - tcw.capabilities/capabilities/configure-the-capabilities-store-location
+    - tcw.capabilities/taxonomy/configure-the-taxonomy-store-location
+    - tcw.capabilities/work/configure-the-work-store-location
 removed: []

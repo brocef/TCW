@@ -5,6 +5,8 @@ run as shell commands from a temporary project root.
 """
 
 import shlex
+import sys
+
 import pytest
 
 from tcw import exit as codes
@@ -347,9 +349,15 @@ def test_hooks_get_the_callers_environment(tmp_path):
 
 
 def test_hooks_get_the_stage_variables_and_run_from_the_project_root(tmp_path):
+    # On Windows `TCW_ITEM_PATH` is `C:\\…\\work\\1-thing`, which no text
+    # joined with `/` equals, so there the two are compared as folders;
+    # elsewhere the exact text, as before.
+    item = ('test "$(cd "$TCW_ITEM_PATH" && pwd -P)" = "$(cd "$TCW_PROJECT_ROOT/work/1-thing" && pwd -P)" '
+            if sys.platform == "win32" else
+            'test "$TCW_ITEM_PATH" = "$TCW_PROJECT_ROOT/work/1-thing" ')
     check = ('test "$TCW_STAGE" = review && test "$TCW_FROM_STAGE" = implement '
              '&& test "$TCW_SLUG" = tcw.work/1-thing '
-             '&& test "$(cd "$TCW_ITEM_PATH" && pwd -P)" = "$(cd "$TCW_PROJECT_ROOT/work/1-thing" && pwd -P)" '
+             '&& ' + item +
              '&& test "$(pwd -P)" = "$(cd "$TCW_PROJECT_ROOT" && pwd -P)" '
              '&& test -z "$TCW_FORCED"')
     w = World(tmp_path, stages(review={"pre": pre(check)}))

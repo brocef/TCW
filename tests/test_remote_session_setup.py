@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._gitbash import BASH, git_mode, resolve
+from tests._gitbash import BASH, git_mode, resolve, script_command
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "remote_session_setup.sh"
@@ -108,7 +108,7 @@ def _run(tmp_path: Path, root: Path, *args: str, **env_overrides: str):
     }
     env.update({k: v for k, v in env_overrides.items() if v is not None})
     proc = subprocess.run(
-        [BASH, str(SCRIPT), *args],
+        script_command(SCRIPT, *args),
         capture_output=True,
         text=True, encoding="utf-8",
         env=env,

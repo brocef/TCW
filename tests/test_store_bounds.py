@@ -11,6 +11,7 @@ at the containment guard, which would make these tests pass for the wrong
 reason.
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -203,6 +204,30 @@ def test_taxonomy_list_does_not_advertise_a_symlinked_entry(tmp_path):
     # The listing is the walk's (TCW-111 Design 2.5), which never enters a
     # folder reached through a symbolic link.
     assert not any(p.startswith("alpha/link") for p in object_paths(store.root, "taxonomy"))
+
+
+@pytest.mark.parametrize("target", ["../../capabilities/secret", "loop"],
+                         ids=["written with /", "a loop"])
+def test_a_link_that_cannot_be_followed_does_not_stop_the_listing(tmp_path, target):
+    """One link the system cannot follow is passed over, as a dangling link
+    is, and the listing goes on. On Windows a target written with `/` is one
+    (`[WinError 123]`, TCW-234 Goal 3); on every system a link to itself is
+    one (`ELOOP` on macOS and Linux). `_plant` writes its targets with the
+    system's own separator, so this test is the one that sees a `/`."""
+    root = _repo(tmp_path)
+    (root / "docs" / "capabilities" / "secret").mkdir(parents=True)
+    alpha = root / "docs" / "taxonomy" / "alpha"
+    alpha.mkdir(parents=True)
+    write_state(alpha / TAXONOMY_STATE, "kind: Vocabulary\nname: Alpha\n")
+    link = alpha / "link"
+    try:
+        os.symlink(target if target != "loop" else str(link), link,
+                   target_is_directory=True)
+    except OSError as error:        # Windows without the right to make links
+        pytest.skip(f"cannot make a symbolic link here: {error}")
+    store = FsTaxonomyStore.open(root)
+    slugs = [t.slug for t in store.list_all(local_only=True)]
+    assert "alpha" in slugs and "alpha/link" not in slugs
 
 
 def test_taxonomy_validation_resources_refuses_an_escaping_ref(tmp_path):

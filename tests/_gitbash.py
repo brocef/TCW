@@ -20,6 +20,18 @@ def posix_bash() -> str:
 
 BASH = posix_bash()
 
+#: The `bash` a person's shell would run: the one on PATH off Windows, as
+#: before; BASH on Windows, where a bare `bash` can be WSL's.
+BASH_ON_PATH = BASH if sys.platform == "win32" else "bash"
+
+
+def script_command(script, *args) -> list[str]:
+    """How to run a shell script: by its own shebang off Windows, as before,
+    so `#!/usr/bin/env bash` picks the bash on PATH; with BASH on Windows,
+    which does not read shebangs."""
+    head = [BASH] if sys.platform == "win32" else []
+    return [*head, str(script), *map(str, args)]
+
 
 def msys_path(path) -> str:
     """`path` as Git Bash names it (`/c/Users/...`), for a script's text or a

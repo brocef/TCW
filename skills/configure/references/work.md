@@ -307,8 +307,10 @@ Each hook runs through the shell, from the project's root folder, with no
 input, and anything it prints goes to TCW's standard error. The shell is
 `sh`: `/bin/sh` on macOS and Linux, and on Windows
 the `sh` that Git for Windows installs (cmd only where there is none), so
-write hooks for `sh` on every system. It gets these
-environment variables:
+write hooks for `sh` on every system. Under that `sh` on Windows, `$PWD`
+reads `/c/…` or `C:/…`, while the `TCW_*` variables hold `C:\…`; each form
+works there. Write a Windows path in a hook with `/`: a `\\` reaches a
+program as `\`. A hook gets these environment variables:
 
 | Variable           | Value                                                                                      |
 | ------------------ | ------------------------------------------------------------------------------------------ |

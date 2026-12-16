@@ -17,6 +17,6 @@ def test_a_location_absolute_on_any_system_is_refused_on_every_system(value):
 
 
 @pytest.mark.parametrize("value", ["a/b", "../trees/work", "docs/work",
-                                   "tcw://lib.path/docs/work"])
+                                   "tcw://lib.path/docs/work", "1:x", "é:x"])
 def test_a_relative_location_or_an_address_is_kept(value):
     assert store_location_problem("work.path", value) is None

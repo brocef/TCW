@@ -26,7 +26,7 @@ def hook_command(*argv: str) -> str:
 
 
 def python_command(program: str) -> str:
-    """A binding that runs `program` with this interpreter. On Windows, Git's
+    r"""A binding that runs `program` with this interpreter. On Windows, Git's
     `sh` passes `\\` to a native program as `\`, so a path in `program` is
     written with `/` (`p.as_posix()`)."""
     return hook_command(sys.executable, "-c", program)

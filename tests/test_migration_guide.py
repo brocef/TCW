@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._gitbash import BASH, script_file
+from tests._gitbash import BASH, BASH_ON_PATH, script_file
 
 from tests.test_docs_describe_3_0 import link_problems
 
@@ -883,7 +883,7 @@ def _places(tmp_path: Path, setup, path: str = _PATH) -> list[str]:
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
     setup(repo, tmp_path)
     snippet = places_block().split("\n", 1)[1].rsplit("```", 1)[0]
-    out = subprocess.run([BASH, script_file(tmp_path, snippet)], cwd=repo, capture_output=True,
+    out = subprocess.run([BASH_ON_PATH, script_file(tmp_path, snippet)], cwd=repo, capture_output=True,
                          text=True, encoding="utf-8", env={"HOME": str(home), "PATH": path})
     assert out.returncode == 0, out.stderr
     return out.stdout.splitlines()
@@ -999,7 +999,7 @@ def test_step_12s_check_reads_only_this_runs_expected_names(tmp_path):
     reader = _expected_names_reader()
     for run, lines in (("## Run 1", "AGENTS.md:first run\nAGENTS.md:second run\n"),
                        ("## Run 2", "AGENTS.md:second run\n")):
-        out = subprocess.run([BASH, script_file(tmp_path, reader)], cwd=tmp_path, capture_output=True,
+        out = subprocess.run([BASH_ON_PATH, script_file(tmp_path, reader)], cwd=tmp_path, capture_output=True,
                              text=True, encoding="utf-8", env={"LOG": str(log), "RUN": run, "PATH": _PATH})
         assert out.stdout == lines, (run, out.stdout, out.stderr)
     assert "records the step under\n`### Agent instructions`" in check(12)

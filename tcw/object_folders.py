@@ -313,9 +313,11 @@ def walk(root: Path, namespace: str, *,
         for entry in _entries(folder):
             path = f"{rel}/{entry.name}" if rel else entry.name
             if entry.is_symlink():
-                # A link Windows cannot follow (a target written with `/`)
-                # raises here, not FileNotFoundError: it is neither a folder
-                # nor a file, and is passed over as a dangling link is.
+                # A link the system cannot follow raises here, not
+                # FileNotFoundError: on Windows a target written with `/`
+                # (`[WinError 123]`), on every system a loop (`ELOOP`). It is
+                # neither a folder nor a file, and is passed over as a
+                # dangling link is.
                 try:
                     if entry.is_dir() or not entry.is_file():
                         continue

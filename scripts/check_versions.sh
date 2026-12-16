@@ -35,7 +35,7 @@ done
 
 command -v tcw >/dev/null || exit 0
 
-# 2. The CLI's version, with a 3-second deadline. The output is captured with
+# 2. The CLI's version, given at least 3 seconds. The output is captured with
 #    command substitution rather than a temporary file, because Codex's
 #    read-only sandbox refuses every file write. Inside it, `set -m` puts the
 #    background command in a process group of its own, so stopping the group
@@ -45,7 +45,7 @@ output="$(
     set -m
     tcw --version </dev/null &
     pid=$!
-    deadline=$((SECONDS + 3))
+    deadline=$((SECONDS + 4))   # whole seconds: at least 3, at most 4
     while kill -0 "$pid" 2>/dev/null; do
         if [ "$SECONDS" -ge "$deadline" ]; then
             # TERM first, then KILL: a `tcw` that ignores TERM would keep the

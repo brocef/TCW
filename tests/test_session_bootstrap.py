@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._gitbash import BASH, resolve, msys_path
+from tests._gitbash import msys_path, resolve, script_command
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "session_bootstrap.sh"
@@ -78,7 +78,7 @@ def _run(root: Path, sentinel: Path, bindir: Path, path: str | None = None):
         "HOME": os.environ.get("HOME", "/tmp"),
     }
     return subprocess.run(
-        [BASH, str(SCRIPT), str(root), str(sentinel)],
+        script_command(SCRIPT, root, sentinel),
         capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(root.parent),
     )
 
@@ -606,7 +606,7 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
     _recording_pipx(bindir, log)
 
     r = subprocess.run(
-        [BASH, str(SCRIPT), str(REPO), str(sentinel)],
+        script_command(SCRIPT, REPO, sentinel),
         capture_output=True, text=True, encoding="utf-8", cwd=str(REPO),
         env={**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"},
     )

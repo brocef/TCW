@@ -26,10 +26,11 @@ from __future__ import annotations
 
 import copy
 import os
+import re
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any, Iterator
 
 import yaml
@@ -504,6 +505,10 @@ def _lists(mapping: dict, path: KeyPath = ()) -> Iterator[tuple[KeyPath, list]]:
 STORE_COMPONENTS = ("taxonomy", "capabilities", "work")
 
 
+#: A Windows drive at the start of a path: an ASCII letter and a colon.
+_DRIVE = re.compile(r"[A-Za-z]:")
+
+
 def store_location_problem(key: str | None, value: Any, address: bool = True) -> str | None:
     """Design 7.1: why a store location in the shared file cannot be used, or
     None. An absolute path or one starting with `~` names a folder on one
@@ -513,8 +518,10 @@ def store_location_problem(key: str | None, value: Any, address: bool = True) ->
     if not isinstance(value, str) or has_scheme(value):
         return None
     # Absolute on any system: the file is read on every machine, and on
-    # Windows `/abs` has no drive, so `is_absolute()` alone passes it.
-    if value.startswith(("~", "/", "\\")) or PureWindowsPath(value).drive \
+    # Windows `/abs` has no drive, so `is_absolute()` alone passes it. A
+    # drive is an ASCII letter and a colon (`C:\\x`, and `c:x`, relative to
+    # that drive's current folder); `1:x` or `é:x` is a name like any other.
+    if value.startswith(("~", "/", "\\")) or _DRIVE.match(value) \
             or Path(value).is_absolute():
         offer = (", or a tcw:// .path address such as tcw://<project>.path/<folder>"
                  if address else "")
