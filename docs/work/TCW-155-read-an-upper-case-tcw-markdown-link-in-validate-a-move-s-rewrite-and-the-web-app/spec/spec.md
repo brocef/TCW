@@ -295,8 +295,10 @@ accounts.
 3. `tcw capabilities rename g/target target2`, then open
    `g/source`'s `description.md`. Expected: both `a` and `b` now read
    `tcw://p.capabilities/g/target2`, in lower case.
-4. `tcw capabilities show TCW://p.capabilities/g/target2` and
-   `tcw -C TCW://p.path/ capabilities list`. Expected: both work, exit 0.
+4. From inside `p`, run `tcw capabilities show TCW://p.capabilities/g/target2`
+   and `tcw -C TCW://p.path/ capabilities list`. Expected: both work, exit 0.
+   (`-C` with an address needs a TCW project in the current folder to find
+   `p` from, in either case, so run it inside `p`, not the folder above.)
 5. `tcw serve`, open `g/source`. Expected: links `a` and `b` both open the
    capability; a `TCW://` link to something missing is shown greyed out
    with the reason as its tooltip.
