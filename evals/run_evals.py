@@ -82,6 +82,27 @@ def isolation_map() -> dict[str, bool]:
     return {key: False for key in sorted(keys)}
 
 
+# Bash runs in Claude Code's sandbox, which lets it write only inside the
+# fixture (and the sandbox's own temporary folder) and reach no network host.
+# Inside it, Bash needs no approval, so an agent can run the fixture's tests in
+# a session nobody can answer prompts in. No allow rule is added instead: a
+# rule such as `Bash(python3 *)` matches the start of a command, so it also
+# allows `python3 -c "<anything>"`, anywhere. A command may not retry outside
+# the sandbox, and a session whose sandbox cannot start refuses to start
+# rather than running unconfined.
+SANDBOX = {
+    "enabled": True,
+    "autoAllowBashIfSandboxed": True,
+    "allowUnsandboxedCommands": False,
+    "failIfUnavailable": True,
+}
+
+
+def run_settings() -> dict:
+    """The settings file each run passes with `--settings`."""
+    return {"enabledPlugins": isolation_map(), "sandbox": dict(SANDBOX)}
+
+
 def prompt_for(case: dict, manifest: dict | None) -> str:
     """The case's prompt with `{item}` resolved to a real slug.
 
@@ -217,7 +238,7 @@ def run_one(case: dict, arm: str, out: Path) -> dict:
     manifest = seed(fixture, variant_for(case, arm))
 
     settings_path = out / "settings.json"
-    settings_path.write_text(json.dumps({"enabledPlugins": isolation_map()}))
+    settings_path.write_text(json.dumps(run_settings()))
 
     argv = command(case, arm, settings_path, manifest)
     transcript = out / "transcript.jsonl"

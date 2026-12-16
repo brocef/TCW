@@ -130,6 +130,21 @@ def test_the_plugin_comes_from_this_checkout_not_the_marketplace_clone(tmp_path)
     assert run_evals.isolation_map().get("tcw@tcw") is False
 
 
+def test_the_run_settings_turn_the_sandbox_on_and_allow_nothing_by_rule():
+    """Bash runs in Claude Code's sandbox, auto-allowed because it is confined
+    there, and no allow rule is added: every rule that would let the agent
+    run its tests (`Bash(python3 *)` and narrower) also lets it act outside
+    the fixture. Compared whole, so a `permissions` key or a loosened sandbox
+    key fails it."""
+    assert run_evals.run_settings() == {
+        "enabledPlugins": run_evals.isolation_map(),
+        "sandbox": {"enabled": True,
+                    "autoAllowBashIfSandboxed": True,
+                    "allowUnsandboxedCommands": False,
+                    "failIfUnavailable": True},
+    }
+
+
 def test_the_isolation_map_unions_every_settings_file(tmp_path, monkeypatch):
     """Plugin enablement is split across files. Reading one of them leaks the
     other's plugins into both arms, which is what the plan's first draft would
@@ -440,3 +455,5 @@ def test_a_run_records_what_grading_reads_and_hides_personal_config(
         str(Path(sys.executable).parent)
     assert timing["tcw"] == traced
     assert any("not this checkout" in p for p in timing["isolation_problems"])
+    assert json.loads((tmp_path / "run/settings.json").read_text()) == \
+        run_evals.run_settings()
