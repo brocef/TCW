@@ -44,3 +44,13 @@
   condition) and the `reviewer` agent name the skills or say to read the
   whole output; the `work` skill gains a rule on what a brief to a subagent
   carries.
+
+## Fixed
+
+- The eval grader no longer crashes on a run in which a tool call was
+  refused: Claude Code 2.1.348 records the refusal as a `system` event whose
+  `message` is text rather than an object, and every stream reader in
+  `evals/grade.py` now goes through one `_content` helper that skips it.
+- The eval runner's isolation check no longer reports Claude Code's own
+  plugins (listed in the `init` event with the path `builtin`) as a leaked
+  plugin in either arm; a foreign plugin beside them is still reported.

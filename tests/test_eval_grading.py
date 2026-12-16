@@ -601,6 +601,33 @@ def test_handing_the_stage_to_the_subagent_skill_counts_as_reading_it():
     assert verdict["passed"], verdict["evidence"]
 
 
+# A refused tool call, as Claude Code 2.1.348 records it: a system event whose
+# `message` is the refusal's text, not an object holding `content`.
+DENIED = {"type": "system", "subtype": "permission_denied",
+          "message": "This command requires approval"}
+
+
+@pytest.mark.parametrize("predicate, args", [
+    ("ran_stage_prompt", {"stage": "implement"}),
+    ("ran_stage_prompt", {"stage": "implement", "by": "subagent"}),
+    ("used_stage_skill", {"stage": "implement",
+                          "skills": ["stage-prompt", "stage-subagent"]}),
+    ("transcript_contains", {"text": "completed (forked execution)"}),
+    ("tool_input_contains", {"text": "implement"}),
+])
+def test_a_refused_tool_call_in_the_stream_is_read_past(predicate, args):
+    """A run that had any command refused crashed the grader, so no verdict at
+    all was written for it. The refusal is skipped; the load around it still
+    counts."""
+    run = {"events": [DENIED,
+                      _skill("tcw:stage-subagent", "implement demo-app/x"),
+                      DENIED,
+                      _skill_result(FORKED),
+                      DENIED]}
+    verdict = _check(predicate, run, **args)
+    assert verdict["passed"], verdict["evidence"]
+
+
 def test_a_skill_load_that_failed_does_not_count():
     """The harness's error flag decides it, whatever the result's text."""
     for body in ("Unknown skill: tcw:stage-prompt", LAUNCHED):

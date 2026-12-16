@@ -82,6 +82,18 @@ def load_events(transcript: Path) -> list[dict]:
     return events
 
 
+def _content(event: dict):
+    """An event's message content, or None when it has none.
+
+    Every reader of the stream goes through this. Not every event's `message`
+    is an object: Claude Code 2.1.348 records a refused tool call as a system
+    event whose `message` is the refusal's text, and reading `content` from
+    that crashed the grader, leaving no verdict for the whole run.
+    """
+    message = event.get("message")
+    return message.get("content") if isinstance(message, dict) else None
+
+
 def _texts(events: list[dict]) -> list[str]:
     """Every piece of text the run produced, in order.
 
@@ -90,8 +102,7 @@ def _texts(events: list[dict]) -> list[str]:
     """
     out = []
     for event in events:
-        message = event.get("message") or {}
-        content = message.get("content")
+        content = _content(event)
         if isinstance(content, str):
             out.append(content)
         elif isinstance(content, list):
@@ -115,7 +126,7 @@ def _tool_inputs(events: list[dict]):
     because a skill body that merely mentions a path is not the agent opening it.
     """
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
@@ -131,7 +142,7 @@ def _tool_calls(events: list[dict]):
     non-zero is one)."""
     results = {}
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
@@ -144,7 +155,7 @@ def _tool_calls(events: list[dict]):
                     body if isinstance(body, str) else "",
                     bool(block.get("is_error")))
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
@@ -173,7 +184,7 @@ def _skill_calls(events: list[dict]):
     result or None, whether a subagent made it)."""
     results = {}
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:
@@ -187,7 +198,7 @@ def _skill_calls(events: list[dict]):
                     bool(block.get("is_error")))
     index = -1
     for event in events:
-        content = (event.get("message") or {}).get("content")
+        content = _content(event)
         if not isinstance(content, list):
             continue
         for block in content:

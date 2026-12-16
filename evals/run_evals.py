@@ -192,7 +192,11 @@ def check_isolation(case: dict, arm: str, init: dict,
         problems.append(
             f"the agent's `tcw` ({tcw.get('path')}) imports from "
             f"{tcw.get('imports_from')}, not this checkout ({REPO})")
-    plugins = init.get("plugins") or []
+    # Claude Code's own plugins are listed with the path `builtin` and load in
+    # every session whatever the settings say, so both arms carry the same
+    # ones and no arm can leave them out. They are not a leaked plugin.
+    plugins = [p for p in init.get("plugins") or []
+               if p.get("path") != "builtin"]
     wants_plugin = not (case["axis"] == "B" and arm == "no-skill")
 
     if wants_plugin:
