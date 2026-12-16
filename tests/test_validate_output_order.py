@@ -73,12 +73,13 @@ def test_the_unread_files_note_follows_every_finding(tmp_path):
 def test_an_override_is_still_said_first(tmp_path, monkeypatch, capsys):
     """AC 5: a `TCW_PROJECT_<ID>` override line comes before every finding,
     as it did before TCW-206. Run in process with both streams sent to one
-    buffer, which records the order of the writes."""
+    buffer, which records the order of the writes. The finding is the
+    manifest entry the override replaces, reported as `unresolved`."""
     from tcw.cli import main
     orchestrator = tmp_path / "orchestrator"
     core = tmp_path / "core"
     for root, body, where in (
-            (orchestrator, "id: root-project\nchildren:\n- core-project\nbogus-key: 1\n",
+            (orchestrator, "id: root-project\nchildren:\n- core-project\n",
              {"core-project": "./core"}),
             (core, "id: core-project\nparents:\n- root-project\n",
              {"root-project": "../orchestrator"})):
