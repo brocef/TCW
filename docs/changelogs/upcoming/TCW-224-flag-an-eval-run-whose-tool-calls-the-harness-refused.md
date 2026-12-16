@@ -9,8 +9,10 @@
   terminal reaches `tcw` as a pipe, showed `—` and `é` garbled. The same
   holds anywhere a redirected stream is not UTF-8, including a
   `PYTHONIOENCODING` naming another encoding, which is now overridden for a
-  pipe or a file. A terminal, and a stream already in UTF-8, are left alone.
-  Tested by `tests/test_output_encoding.py`.
+  pipe or a file. A terminal, and a stream already in UTF-8, are left alone;
+  on Windows a terminal is a console (`_is_terminal`, by `GetConsoleMode`),
+  since `isatty()` is true there for the null device as well, which must be
+  changed too. Tested by `tests/test_output_encoding.py`.
 - `tcw/work/generate.py`, on Windows: a `generate` hook that ran past
   `work.hooks.timeout` or over `work.hooks.output_cap` crashed `tcw` with an
   `AttributeError` traceback, since `os.killpg` does not exist there. Where
@@ -19,15 +21,18 @@
   itself, so the timeout or cap is reported as on macOS and Linux.
 - `tcw/store/fs.py`, `tcw/store/project.py`, `tcw/provision.py`,
   `tcw/migrate/plan.py`: git's output is read, and paths sent to it are
-  written, as UTF-8. On Windows they were in the system's code page, so
+  written, as UTF-8; where the output is only shown (a clone's or fetch's
+  messages, `core.sshCommand`), a byte that is not UTF-8 is replaced.
+  `_ask_git` in `tcw/migrate/plan.py` decodes git's bytes itself, so a path
+  that is not UTF-8 is reported rather than leaving its output `None`. On Windows they were in the system's code page, so
   `git rev-parse --show-toplevel` under a folder whose name is not ASCII
   (such as `C:\Users\José`) gave back a folder that does not exist. Tested
   by `tests/test_child_output_encoding.py`.
 - `tcw/work/hooks.py`: a `pre` or `post` hook's output is read as UTF-8,
   with any byte that is not valid UTF-8 replaced, before it is passed on to
-  standard error. On Windows a hook's UTF-8 output was garbled; on every
-  platform, output that was not valid UTF-8 stopped `tcw` with a decoding
-  error.
+  standard error. On Windows a hook's UTF-8 output was garbled, and output
+  the code page could not decode was silently dropped; on macOS and Linux,
+  output that was not valid UTF-8 stopped `tcw` with a decoding error.
 - `tcw/serve/server.py`: a write refused before its body was read (its
   `Host` or `Origin`, or its content type) now has the body read and dropped
   before the refusal is sent (`_drop_unread_body`, bounded at twice

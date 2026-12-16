@@ -867,13 +867,14 @@ issue #89), from Git Bash and PowerShell.
   (`tests/test_stdin_windows.py`).
 - Standard input that cannot be read is refused, never skipped as though
   nothing had been sent (`StdinUnreadable` in `tcw/stdin.py`).
-- Output sent to a pipe or a file is written in UTF-8, whatever the locale
-  or `PYTHONIOENCODING` (`_write_utf8` in `tcw/cli.py`,
+- Output sent to a pipe, a file or the null device is written in UTF-8,
+  whatever the locale or `PYTHONIOENCODING` (`_write_utf8` in `tcw/cli.py`,
   `tests/test_output_encoding.py`). On Windows such a stream was in the
   system's code page, so a character outside it, such as the `→` in stage
   instructions, stopped the command, and Git Bash, whose terminal reaches
   `tcw` as a pipe, showed `—` and `é` garbled. A terminal is left in its own
-  encoding, and each stream keeps its error handler.
+  encoding (on Windows, a console; `isatty()` there is true for `NUL` too),
+  and each stream keeps its error handler.
 - What git and a `pre`/`post` hook print is read as UTF-8, the encoding git
   writes, so a checkout under a folder whose name is not ASCII is found on
   Windows too (`tests/test_child_output_encoding.py`).
@@ -884,6 +885,10 @@ issue #89), from Git Bash and PowerShell.
 
 **Known gaps**
 
+- Windows PowerShell 5.1 decodes another program's output in
+  `[Console]::OutputEncoding`, the console's code page, so `tcw`'s UTF-8
+  output piped there shows `→` as `ΓåÆ` until that is set to UTF-8. No item
+  yet.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.

@@ -196,14 +196,22 @@ def _ask_git(top: Path, argv: list[str], listed: str = "", *, ok=(0,)) -> str:
     import subprocess
     from tcw.store.fs import git_environment
     try:
-        done = subprocess.run(["git", "-C", str(top), *argv], input=listed,
-                              capture_output=True, text=True, encoding="utf-8", check=False,
+        done = subprocess.run(["git", "-C", str(top), *argv],
+                              input=listed.encode("utf-8"),
+                              capture_output=True, check=False,
                               env=git_environment(None))
     except OSError as error:
         raise _GitFailed(top, str(error)) from None
+    # Decoded here, not by `text=True`: on Windows a decoding error there is
+    # swallowed in a reader thread and leaves `stdout` None. Git writes UTF-8;
+    # its paths must decode exactly, its messages need only be readable.
+    stderr = done.stderr.decode("utf-8", "replace")
     if done.returncode not in ok:
-        raise _GitFailed(top, " ".join(done.stderr.split()) or f"exit {done.returncode}")
-    return done.stdout
+        raise _GitFailed(top, " ".join(stderr.split()) or f"exit {done.returncode}")
+    try:
+        return done.stdout.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise _GitFailed(top, f"git printed a path that is not UTF-8: {error}") from None
 
 
 def _tracked(top: Path, rels: list[str]) -> set[str]:

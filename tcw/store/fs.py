@@ -214,7 +214,7 @@ def _no_prompt_env() -> dict[str, str]:
     env.pop("SSH_ASKPASS", None)
     if not env.get("GIT_SSH_COMMAND") and not env.get("GIT_SSH"):
         done = _git(["git", "config", "--show-scope", "--includes", "--get-all",
-                     "core.sshCommand"], capture_output=True, text=True, encoding="utf-8", env=env)
+                     "core.sshCommand"], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
         found = [line.split("\t", 1) for line in (done.stdout or "").splitlines()]
         if not any(len(f) == 2 and f[1].strip() and f[0] not in ("local", "worktree")
                    for f in found):
@@ -4478,7 +4478,8 @@ class FsStoreProvisioner(StoreProvisioner):
         `_no_prompt_env`, so a remote demanding credentials, a passphrase or a
         host-key confirmation fails instead of asking on the terminal, which
         git and ssh open themselves whatever stdin is."""
-        done = _git(argv, capture_output=True, text=True, encoding="utf-8", env=_no_prompt_env())
+        done = _git(argv, capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", env=_no_prompt_env())
         if done.returncode != 0:
             raise ValueError(
                 f"{self.component}.repository: git {_git_subcommand(argv)} failed: "
@@ -4627,7 +4628,8 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
         clone = parent / staging / target.name
         argv = ["git", "clone", "--quiet", *(["--branch", branch] if branch else []),
                 "--", url, str(clone)]
-        done = _git(argv, capture_output=True, text=True, encoding="utf-8", env=_no_prompt_env())
+        done = _git(argv, capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", env=_no_prompt_env())
         if done.returncode != 0:
             raise FetchRefused(f"{project_id}: git clone of {url} failed: "
                                f"{_git_reason(done) or f'exit {done.returncode}'}")

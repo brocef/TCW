@@ -59,3 +59,24 @@ def test_a_hook_s_output_that_is_not_utf8_is_replaced_not_fatal(tmp_path, capsys
     hook = _hook("import sys; sys.stdout.buffer.write(b'bad \\xff byte')")
     assert run_bindings([hook], tmp_path, dict(os.environ), 30, "pre") is None
     assert "bad \ufffd byte" in capsys.readouterr().err
+
+
+def test_migrate_s_git_questions_carry_non_ascii_paths_both_ways(tmp_path):
+    """`tcw migrate` asks git which paths it ignores, sending them on stdin.
+    They went out in the system's code page on Windows: `é` as the wrong
+    byte, `→` not at all."""
+    from tcw.migrate.plan import _ask_git
+    top = _repo(tmp_path)
+    (top / ".gitignore").write_text("caf\u00e9 \u2192 *.md\n", encoding="utf-8")
+    name = "caf\u00e9 \u2192 x.md"
+    out = _ask_git(top, ["check-ignore", "-z", "--stdin"], name + "\0", ok=(0, 1))
+    assert out.split("\0")[0] == name
+
+
+def test_migrate_s_git_failure_names_git_s_reason(tmp_path):
+    from tcw.migrate.plan import _GitFailed, _ask_git
+    top = _repo(tmp_path)
+    import pytest
+    with pytest.raises(_GitFailed) as e:
+        _ask_git(top, ["no-such-verb"])
+    assert "no-such-verb" in str(e.value)
