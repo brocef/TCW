@@ -14,4 +14,8 @@
   `ProjectGraphError` without adding to `check()`; `_follow` records it, from
   the new `_Answer.link_problem`, when the lookup is for a parent or child
   link. A copy declaring another ID, and another tool's root file (TCW-171),
-  are still passed over.
+  are still passed over. In `tcw validate`, a child link to such a 3.x copy
+  is now an error (it was unresolved, exit 0), and a parent link to a
+  newer TCW's copy is still unresolved, but now with the upgrade message
+  instead of "not on this machine"; an item reference to such a copy now
+  gives the migrate message instead of "check the spelling".

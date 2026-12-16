@@ -5,8 +5,9 @@
 Changed (wording only):
 
 - `tcw.capabilities/cli/find-a-projects-folder-from-its-id` — the paragraph
-  on a project not found gains: when the only entry that places the project
-  is in a manifest read in passing, and the folder there holds a TCW 3.x copy
+  on a project not found gains: when the manifests read in passing are
+  reached and none of their entries leads to the project's folder, but one
+  leads to a folder that holds a TCW 3.x copy
   or a newer TCW's copy of that project, the lookup says so and what to do,
   rather than that the project is unknown.
 
