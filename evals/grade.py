@@ -844,6 +844,8 @@ def grade_run(run_dir: Path) -> dict:
         "case": timing["case"], "arm": timing["arm"], "axis": timing["axis"],
         "capped": timing.get("capped", False),
         "isolation_problems": timing.get("isolation_problems", []),
+        # Shown beside the verdicts, never counted in them: see refused_calls.
+        "refused_calls": refused_calls(run["events"]),
         "passed": sum(1 for r in graded if r["passed"]),
         "graded": len(graded),
         "unmechanized": len(results) - len(graded),
@@ -869,9 +871,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{report['case']} [{report['arm']}] "
               f"{report['passed']}/{report['graded']}{flag}"
               + (f" +{report['unmechanized']} unmechanized"
-                 if report["unmechanized"] else ""))
+                 if report["unmechanized"] else "")
+              + (f" REFUSED {len(report['refused_calls'])}"
+                 if report["refused_calls"] else ""))
         for problem in report["isolation_problems"]:
             print(f"    ISOLATION {problem}")
+        for call in report["refused_calls"]:
+            print(f"    REFUSED {call['tool']} by {call['by']}: "
+                  f"{call['reason'][:100]}")
+            if call["input"] is not None:
+                print(f"         {call['input'][:100]}")
         for a in report["assertions"]:
             mark = {True: "pass", False: "FAIL", None: "n/a "}[a["passed"]]
             print(f"    {mark} {a['text'][:88]}")

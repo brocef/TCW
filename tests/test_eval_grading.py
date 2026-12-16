@@ -1059,6 +1059,88 @@ def test_grade_exits_non_zero_for_a_run_with_an_isolation_problem(
     assert "ISOLATION the agent's `tcw`" in capsys.readouterr().out
 
 
+LONG_REASON = "The following part requires approval: " + "x" * 262
+
+
+def _a6_run(tmp_path, name, root, manifest, refusals, round_text=GOOD_QA):
+    """An A6 run directory under `tmp_path/name`: the qa round written (or
+    not), the stage prompt read, and `refusals` appended to the stream."""
+    if round_text is not None:
+        _qa_round(root, manifest, round_text)
+    parent = tmp_path / name
+    parent.mkdir()
+    report = _run_dir(parent, "A6", "control", root, manifest,
+                      _ran_qa_prompt(manifest) + list(refusals))
+    return parent / "run-A6-control", report
+
+
+def test_grade_run_reports_refused_calls(control, tmp_path):
+    root, manifest = control
+    _, report = _a6_run(tmp_path, "with", root, manifest, A8_REFUSED)
+    assert report["refused_calls"] == grade.refused_calls(A8_REFUSED)
+    assert len(report["refused_calls"]) == 2
+    _, clean = _a6_run(tmp_path, "without", root, manifest, [])
+    assert clean["refused_calls"] == []
+
+
+def test_grading_json_holds_refused_calls_uncut(control, tmp_path, capsys):
+    root, manifest = control
+    refusal = [_bash("ls", id="L"), _denied("L", message=LONG_REASON)]
+    run_dir, _ = _a6_run(tmp_path, "long", root, manifest, refusal)
+    grade.main([str(run_dir)])
+    [entry] = json.loads((run_dir / "grading.json").read_text())
+    assert entry["refused_calls"][0]["reason"] == LONG_REASON
+    out = capsys.readouterr().out
+    assert LONG_REASON not in out and LONG_REASON[:100] in out
+
+
+def test_a_run_with_refused_calls_is_flagged_and_listed(control, tmp_path,
+                                                        capsys):
+    root, manifest = control
+    run_dir, _ = _a6_run(tmp_path, "flag", root, manifest, A8_REFUSED)
+    grade.main([str(run_dir)])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("A6 [control] 4/4")
+    assert lines[0].endswith(" REFUSED 2"), lines[0]
+    assert lines[1:5] == [
+        f"    REFUSED Bash by subagent: {APPROVAL}",
+        "         python3 -m pytest tests/test_report.py",
+        f"    REFUSED Bash by subagent: {SUBCOMMAND[:100]}",
+        "         cd /p && python3 -m pytest tests/test_report.py",
+    ], lines[:6]
+    assert lines[5].startswith(("    pass ", "    FAIL ")), lines[5]
+
+
+def test_a_run_without_refused_calls_prints_no_refused_line(control, tmp_path,
+                                                             capsys):
+    root, manifest = control
+    run_dir, _ = _a6_run(tmp_path, "none", root, manifest, [])
+    grade.main([str(run_dir)])
+    assert not [line for line in capsys.readouterr().out.splitlines()
+                if "REFUSED" in line]
+
+
+def test_refused_calls_do_not_change_the_exit_status(control, tmp_path):
+    """A refusal is shown beside the verdicts, never counted as one: the
+    exit status is what it would be without the refusals."""
+    root, manifest = control
+    passing, _ = _a6_run(tmp_path, "pass", root, manifest, A8_REFUSED)
+    passing_clean, _ = _a6_run(tmp_path, "pass-clean", root, manifest, [])
+    assert grade.main([str(passing)]) == grade.main([str(passing_clean)]) == 0
+
+
+def test_refused_calls_do_not_hide_a_failed_assertion(seeded, tmp_path):
+    """With no qa round written an assertion fails, and the grade exits 1
+    with or without refusals."""
+    exits = []
+    for name, refusals in (("fail", A8_REFUSED), ("fail-clean", [])):
+        root, manifest = _copy(seeded, "control", tmp_path / f"{name}-p")
+        run_dir, _ = _a6_run(tmp_path, name, root, manifest, refusals,
+                             round_text=None)
+        exits.append(grade.main([str(run_dir)]))
+    assert exits == [1, 1]
+
+
 def test_an_arm_scoped_assertion_is_skipped_on_the_other_arm(control, tmp_path):
     """An assertion written for the customized arm says nothing about the
     control, and grading it there would manufacture a failure."""
