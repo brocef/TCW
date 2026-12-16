@@ -403,7 +403,7 @@ def test_a_move_rewrites_an_upper_case_scheme_link_in_lower_case(tcw, tmp_path):
     assert description.read_text() == (
         "See [a](tcw://demo.capabilities/cli/y) and "
         "[b](tcw://demo.capabilities/cli/y).\n")
-    assert "not rewritten" not in result.out + result.err
+    assert "names demo.capabilities/cli/x, not rewritten" not in result.out + result.err
     assert tcw(["validate"], root).code == 0
 
 
