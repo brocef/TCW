@@ -26,7 +26,7 @@ TCW_ENV = {**os.environ, "TCW_NO_PERSONAL_CONFIG": "1"}
 
 def _tcw(root, *args, stdin=""):
     return subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(root), capture_output=True, text=True,
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8",
                           input=stdin, env=TCW_ENV)
 
 

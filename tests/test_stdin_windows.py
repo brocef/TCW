@@ -413,12 +413,12 @@ def _sim(root, argv, env_extra=None, **kw):
     env["TCW_STDIN_TIMEOUT"] = "2"
     env.update(env_extra or {})
     return subprocess.run([sys.executable, _SIM, *argv], cwd=root,
-                          capture_output=True, text=True, timeout=30, env=env, **kw)
+                          capture_output=True, text=True, encoding="utf-8", timeout=30, env=env, **kw)
 
 
 def _tcw(root, argv):
     return subprocess.run([sys.executable, "-c", _MAIN, *argv], cwd=root,
-                          capture_output=True, text=True, timeout=30,
+                          capture_output=True, text=True, encoding="utf-8", timeout=30,
                           stdin=subprocess.DEVNULL)
 
 

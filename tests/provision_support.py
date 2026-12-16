@@ -104,7 +104,7 @@ def stand_in_git(tmp_path, tmp_path_factory, monkeypatch) -> StandInGit:
 
 def real_git(cwd: Path, *argv: str) -> str:
     return subprocess.run([REAL_GIT, "-C", str(cwd), *argv], check=True,
-                          capture_output=True, text=True,
+                          capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL).stdout
 
 

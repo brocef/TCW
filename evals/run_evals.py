@@ -214,7 +214,7 @@ def spawned_tcw(env: dict[str, str], cwd: Path) -> dict:
     if not interpreter or "python" not in Path(interpreter).name:
         return {"path": found, "imports_from": None}
     proc = subprocess.run([interpreter, "-c", _WHERE], cwd=str(cwd), env=env,
-                          capture_output=True, text=True,
+                          capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL)
     where = proc.stdout.strip() if proc.returncode == 0 else None
     return {"path": found, "imports_from": where}
@@ -286,7 +286,7 @@ def run_one(case: dict, arm: str, out: Path) -> dict:
     started = time.monotonic()
     with transcript.open("w", encoding="utf-8") as stream:
         proc = subprocess.run(argv, cwd=str(fixture), stdout=stream,
-                              stderr=subprocess.PIPE, text=True,
+                              stderr=subprocess.PIPE, text=True, encoding="utf-8",
                               stdin=subprocess.DEVNULL, env=env)
     elapsed = time.monotonic() - started
 

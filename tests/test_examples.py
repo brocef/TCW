@@ -57,7 +57,7 @@ def copy_setup(setup: str, dest: Path) -> Path:
     listed = subprocess.run(
         ["git", "-C", str(REPO), "ls-files", "--cached", "--others",
          "--exclude-standard", "-z", "--", prefix],
-        capture_output=True, text=True, check=True).stdout
+        capture_output=True, text=True, encoding="utf-8", check=True).stdout
     for name in filter(None, listed.split("\0")):
         source = REPO / name
         if not source.is_file():  # tracked but deleted in the working tree

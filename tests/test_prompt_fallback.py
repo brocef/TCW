@@ -77,13 +77,13 @@ def replayed(tmp_path_factory):
                    capture_output=True, check=True, stdin=subprocess.DEVNULL,
                    env=env)
     slug = subprocess.run(["tcw", "work", "new", "Baseline item"], cwd=root,
-                          capture_output=True, text=True, check=True,
+                          capture_output=True, text=True, encoding="utf-8", check=True,
                           stdin=subprocess.DEVNULL, env=env).stdout.strip()
     out = {}
     for stage in STAGES:
         reference = [] if stage == "inbox" else [slug]
         r = subprocess.run(["tcw", "work", "stage", "prompt", stage, *reference],
-                           cwd=root, capture_output=True, text=True,
+                           cwd=root, capture_output=True, text=True, encoding="utf-8",
                            stdin=subprocess.DEVNULL, env=env)
         out[stage] = {"returncode": r.returncode,
                       "stdout": r.stdout.replace(slug, "<slug>"),

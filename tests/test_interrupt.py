@@ -44,7 +44,7 @@ def _env(tmp_path: Path) -> dict[str, str]:
 def _tcw(argv: list[str], cwd: Path, tmp_path: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "tcw.cli", *argv], cwd=cwd,
                           env=_env(tmp_path), stdin=subprocess.DEVNULL,
-                          capture_output=True, text=True, timeout=WAIT)
+                          capture_output=True, text=True, encoding="utf-8", timeout=WAIT)
 
 
 def _new_item(project: Path, tmp_path: Path) -> str:
@@ -76,7 +76,7 @@ def _signalled(argv: list[str], cwd: Path, tmp_path: Path, ready: Path,
     child = subprocess.Popen(
         [sys.executable, "-m", "tcw.cli", *argv], cwd=cwd, env=_env(tmp_path),
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, process_group=0, preexec_fn=_default_signals)
+        text=True, encoding="utf-8", process_group=0, preexec_fn=_default_signals)
     try:
         deadline = time.monotonic() + WAIT
         while not (ready.exists() and (also_wait is None or also_wait())):
@@ -209,7 +209,7 @@ def _run_with(main_body: str, tmp_path: Path) -> subprocess.CompletedProcess:
               "tcw.cli.main = main\n"
               "tcw.cli.run()\n")
     return subprocess.run([sys.executable, "-c", script], cwd=tmp_path,
-                          capture_output=True, text=True, timeout=WAIT)
+                          capture_output=True, text=True, encoding="utf-8", timeout=WAIT)
 
 
 def test_run_ends_the_process_by_sigint_after_an_interrupt(tmp_path):

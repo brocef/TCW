@@ -50,7 +50,7 @@ def add_child(root: Path, child_id: str, location: str) -> None:
 
 def validate(cwd: Path) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "tcw.cli", "validate"], cwd=cwd,
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, encoding="utf-8", timeout=60)
 
 
 @pytest.fixture

@@ -52,7 +52,7 @@ def _env(home: Path) -> dict:
 
 def _run(root: Path, slug: str, env: dict, *args: str) -> dict:
     r = subprocess.run(["tcw", *args], cwd=str(root), capture_output=True,
-                       text=True, stdin=subprocess.DEVNULL, env=env)
+                       text=True, encoding="utf-8", stdin=subprocess.DEVNULL, env=env)
 
     def norm(t: str) -> str:
         return t.replace(slug, SLUG_TOKEN)
@@ -68,7 +68,7 @@ def build_project(root: Path, env: dict) -> str:
                    capture_output=True, check=True, stdin=subprocess.DEVNULL,
                    env=env)
     r = subprocess.run(["tcw", "work", "new", "Baseline item"], cwd=str(root),
-                       capture_output=True, text=True, check=True,
+                       capture_output=True, text=True, encoding="utf-8", check=True,
                        stdin=subprocess.DEVNULL, env=env)
     return r.stdout.strip()
 

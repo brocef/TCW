@@ -20,7 +20,7 @@ def usage_error(capsys, *argv: str) -> str:
 
 def stage(tmp_path, *argv: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "tcw.cli", "work", "stage", *argv],
-                          cwd=tmp_path, capture_output=True, text=True, timeout=60)
+                          cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", timeout=60)
 
 
 # ── 1-3: subcommands ─────────────────────────────────────────────────────────

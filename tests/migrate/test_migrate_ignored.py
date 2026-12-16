@@ -27,7 +27,7 @@ LOCAL = "user:\n  name: me\n"
 
 def _git(root: Path, *argv: str) -> str:
     return subprocess.run(["git", "-C", str(root), *argv], check=True,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def _committed(root: Path, files: dict[str, str]) -> Path:

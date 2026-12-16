@@ -37,7 +37,7 @@ def proj(root: Path, project_id: str, **relations) -> Path:
 
 def git(root: Path, *argv: str) -> str:
     return subprocess.run(["git", "-C", str(root), *argv], check=True,
-                          capture_output=True, text=True,
+                          capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL).stdout
 
 

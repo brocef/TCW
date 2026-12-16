@@ -223,7 +223,7 @@ def test_hooks_manifest_wires_one_executable_session_start_script():
     # one git records.
     mode = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "--",
                            script.relative_to(REPO).as_posix()],
-                          capture_output=True, text=True, check=True).stdout
+                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert mode.startswith("100755 "), f"hook command is not executable: {script}"
     if sys.platform != "win32":
         assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
@@ -244,7 +244,7 @@ def test_hooks_manifest_wires_the_stage_prompt_guard_on_bash():
     # one git records.
     mode = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "--",
                            script.relative_to(REPO).as_posix()],
-                          capture_output=True, text=True, check=True).stdout
+                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
     assert mode.startswith("100755 "), f"hook command is not executable: {script}"
     if sys.platform != "win32":
         assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
@@ -292,7 +292,7 @@ def test_no_tracked_symlink_resolves_to_its_own_ancestor():
     another name."""
     out = subprocess.run(
         ["git", "-C", str(REPO), "ls-files", "-s", "-z"],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", check=True,
     ).stdout
     links = [
         REPO / entry.split("\t", 1)[1]

@@ -19,7 +19,7 @@ from tests.statefiles import write_state, CAPABILITY_STATE
 
 def git(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True).stdout
+                          capture_output=True, text=True, encoding="utf-8").stdout
 
 
 @pytest.fixture

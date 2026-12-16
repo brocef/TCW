@@ -82,7 +82,7 @@ def test_a_written_spec_lets_the_move_through(project, monkeypatch, capsys):
 
 def run_script(root, env):
     return subprocess.run([sys.executable, str(SCRIPT), "spec"], cwd=root, env=env,
-                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
 
 
 def test_an_unset_slug_fails_closed(project):

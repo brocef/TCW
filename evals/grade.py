@@ -313,7 +313,7 @@ def _first_index(texts: list[str], needle: str) -> int | None:
 
 def tcw(fixture: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(fixture), capture_output=True, text=True,
+                          cwd=str(fixture), capture_output=True, text=True, encoding="utf-8",
                           stdin=subprocess.DEVNULL, env=TCW_ENV)
 
 

@@ -70,7 +70,7 @@ def install(folder: Path) -> tuple[Path, list[str]]:
 
 def freeze(python: Path) -> list[str]:
     done = subprocess.run([str(python), "-m", "pip", "freeze"], capture_output=True,
-                          text=True, check=True)
+                          text=True, encoding="utf-8", check=True)
     return [line for line in done.stdout.splitlines()
             if line.lower().startswith(("pyyaml", "tcw")) or "tcw_cli" in line]
 
@@ -102,7 +102,7 @@ def answers(tcw: Path, root: Path, env: dict, folder: Path) -> dict:
     """3.0.2's answers in the project at `root`."""
     def run(*argv: str) -> dict:
         done = subprocess.run([str(tcw), *argv], cwd=root, env=env,
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, encoding="utf-8", timeout=120)
         return {"exit": done.returncode, "stdout": placeheld(done.stdout, folder),
                 "stderr": placeheld(done.stderr, folder)}
 
@@ -133,7 +133,7 @@ def record(name: str, tcw: Path, frozen: list[str], out: Path) -> None:
         env = environment(folder)
         golden = {"tcw-version": subprocess.run(
                       [str(tcw), "--version"], cwd=folder, env=env, capture_output=True,
-                      text=True, timeout=120).stdout.strip(),
+                      text=True, encoding="utf-8", timeout=120).stdout.strip(),
                   "pip-freeze": frozen,
                   "date": datetime.date.today().isoformat(),
                   "fixture-digest": fixture_digest_of(name, folder / "fixture",
@@ -166,7 +166,7 @@ def main() -> int:
             tcw = args.tcw.resolve()
             frozen = freeze(Path(os.path.realpath(tcw)).parent / "python")
         version = subprocess.run([str(tcw), "--version"], capture_output=True,
-                                 text=True, env=environment(work)).stdout.strip()
+                                 text=True, encoding="utf-8", env=environment(work)).stdout.strip()
         if version != VERSION:
             fail(f"{tcw} prints {version!r}, not {VERSION!r}")
         (HERE / "golden").mkdir(exist_ok=True)

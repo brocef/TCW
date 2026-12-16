@@ -34,7 +34,7 @@ class Result:
 def tcw(argv, cwd, stdin=None) -> Result:
     script = (f"import sys; sys.path.insert(0, {str(REPO)!r}); "
               f"from tcw.cli import main; sys.exit(main({['work', *argv]!r}))")
-    r = subprocess.run([sys.executable, "-c", script], cwd=cwd, text=True,
+    r = subprocess.run([sys.executable, "-c", script], cwd=cwd, text=True, encoding="utf-8",
                        capture_output=True,
                        input=stdin, stdin=None if stdin is not None
                        else subprocess.DEVNULL)

@@ -77,7 +77,7 @@ def _run(root: Path, sentinel: Path, bindir: Path, path: str | None = None):
     }
     return subprocess.run(
         [str(SCRIPT), str(root), str(sentinel)],
-        capture_output=True, text=True, env=env, cwd=str(root.parent),
+        capture_output=True, text=True, encoding="utf-8", env=env, cwd=str(root.parent),
     )
 
 
@@ -605,7 +605,7 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
 
     r = subprocess.run(
         [str(SCRIPT), str(REPO), str(sentinel)],
-        capture_output=True, text=True, cwd=str(REPO),
+        capture_output=True, text=True, encoding="utf-8", cwd=str(REPO),
         env={**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"},
     )
 

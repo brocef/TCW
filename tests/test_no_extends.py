@@ -153,7 +153,7 @@ def test_ac30_no_code_names_the_federation_cycle_or_collision_checks():
     found = subprocess.run(
         ["grep", "-rn", "cycle in taxonomy federation\\|cycle in capability federation"
          "\\|collides with local top-level", str(REPO / "tcw")],
-        capture_output=True, text=True)
+        capture_output=True, text=True, encoding="utf-8")
     assert found.returncode == 1 and found.stdout == "", found.stdout
 
 

@@ -435,7 +435,7 @@ def _run(root: Path, *args: str, stdin: str | None = None) -> str:
     # as the caller, so the fixture cannot be seeded by a different install than
     # the one under test, and no dependency on PATH.
     proc = subprocess.run([sys.executable, "-m", "tcw.cli", *args],
-                          cwd=str(root), capture_output=True, text=True,
+                          cwd=str(root), capture_output=True, text=True, encoding="utf-8",
                           input=stdin if stdin is not None else "",
                           env=TCW_ENV)
     if proc.returncode != 0:
@@ -863,7 +863,7 @@ def _record(dest: Path, manifest: dict) -> dict:
     """
     manifest["seeded_head"] = subprocess.run(
         ["git", "-C", str(dest), "rev-parse", "HEAD"], check=True,
-        capture_output=True, text=True).stdout.strip()
+        capture_output=True, text=True, encoding="utf-8").stdout.strip()
     with (dest / ".git/info/exclude").open("a", encoding="utf-8") as exclude:
         exclude.write("/manifest.json\n__pycache__/\n.pytest_cache/\n")
     (dest / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")

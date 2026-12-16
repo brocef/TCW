@@ -102,7 +102,7 @@ def _pristine_checkout(tmp_path: Path) -> Path:
     names = subprocess.run(
         ["git", "-C", str(REPO), "ls-files", "--cached", "--others",
          "--exclude-standard", "-z"],
-        check=True, capture_output=True, text=True).stdout.split("\0")
+        check=True, capture_output=True, text=True, encoding="utf-8").stdout.split("\0")
     source = tmp_path / "source"
     for name in filter(None, names):
         if not (REPO / name).exists():

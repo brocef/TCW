@@ -97,6 +97,7 @@ def _kill_group(proc: subprocess.Popen) -> None:
     if killpg is None:
         if sys.platform == "win32":
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                           stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                            check=False)
         try:

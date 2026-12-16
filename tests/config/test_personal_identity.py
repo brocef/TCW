@@ -120,7 +120,7 @@ def test_a_project_usage_error_does_not_wait_for_piped_input(tmp_path):
     with subprocess.Popen([sys.executable, "-m", "tcw.cli", "work", "new", "X",
                            "--assign-me", "--project", "other"], cwd=root, env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, text=True) as child:
+                          stderr=subprocess.PIPE, text=True, encoding="utf-8") as child:
         # stdin stays open and silent until the command has exited.
         code = child.wait(timeout=30)
         elapsed = time.monotonic() - started

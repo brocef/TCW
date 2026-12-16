@@ -20,7 +20,7 @@ EXPECTED = "src/reports.py"
 
 def _git(root, *args) -> str:
     return subprocess.run(["git", "-C", str(root), *args], check=True,
-                          capture_output=True, text=True).stdout.strip()
+                          capture_output=True, text=True, encoding="utf-8").stdout.strip()
 
 
 def _seeded(tmp_path, last_seed_commit_touches: str) -> dict:

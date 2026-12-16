@@ -34,7 +34,7 @@ def _configure(root: Path, procedures) -> None:
 def test_tcw_validate_fails_on_a_bad_block(tmp_path):
     root = _node(tmp_path)
     _configure(root, {"serach": [{"blob": "A"}]})
-    r = subprocess.run(["tcw", "validate"], cwd=root, capture_output=True, text=True)
+    r = subprocess.run(["tcw", "validate"], cwd=root, capture_output=True, text=True, encoding="utf-8")
     assert r.returncode != 0
     assert "work.procedures.serach" in r.stdout + r.stderr
 
@@ -47,7 +47,7 @@ def test_a_removed_procedure_id_is_a_problem_naming_the_known_ids(tmp_path):
     from tcw.store.base import PROCEDURE_IDS
     root = _node(tmp_path)
     _configure(root, {"delegation": [{"blob": "A"}]})
-    r = subprocess.run(["tcw", "validate"], cwd=root, capture_output=True, text=True)
+    r = subprocess.run(["tcw", "validate"], cwd=root, capture_output=True, text=True, encoding="utf-8")
     assert r.returncode != 0
     out = r.stdout + r.stderr
     assert "work.procedures.delegation" in out

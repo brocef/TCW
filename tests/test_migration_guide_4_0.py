@@ -239,7 +239,7 @@ def _grep_matches(pattern: str, lines: list[str]) -> set[str]:
     a reader runs it rather than Python's reading of the pattern."""
     import subprocess
     r = subprocess.run(["grep", "-E", pattern], input="\n".join(lines) + "\n",
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     assert r.returncode in (0, 1), r.stderr
     return set(r.stdout.splitlines())
 

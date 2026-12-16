@@ -42,7 +42,7 @@ ALLOWED = [
 
 def guard(stdin: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(GUARD)], input=stdin,
-                          capture_output=True, text=True, timeout=30)
+                          capture_output=True, text=True, encoding="utf-8", timeout=30)
 
 
 def bash(command: str) -> str:
@@ -101,7 +101,7 @@ def git_mode(path: Path) -> str:
     executable bits, so the mode that ships is the one in the index."""
     out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "--",
                           path.relative_to(REPO).as_posix()],
-                         capture_output=True, text=True, check=True).stdout
+                         capture_output=True, text=True, encoding="utf-8", check=True).stdout
     return out.split()[0] if out else ""
 
 
@@ -119,7 +119,7 @@ needs_sh = pytest.mark.skipif(shutil.which("sh") is None, reason="no POSIX sh")
 
 def wrapper(stdin: str, env: dict | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(["sh", str(WRAPPER)], input=stdin, capture_output=True,
-                          text=True, timeout=30, env=env)
+                          text=True, encoding="utf-8", timeout=30, env=env)
 
 
 def assert_refused(result: subprocess.CompletedProcess) -> None:

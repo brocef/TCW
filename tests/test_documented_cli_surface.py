@@ -63,7 +63,7 @@ def _doc_files() -> list[Path]:
     out = subprocess.run(
         ["git", "-C", str(REPO), "ls-files",
          "--cached", "--others", "--exclude-standard", "-z", "--", "*.md"],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", check=True,
     ).stdout
     # Repo-relative POSIX paths, so matching does not depend on the invoking cwd.
     return sorted(REPO / p for p in out.split("\0")
@@ -154,9 +154,10 @@ def _help(argv: list[str]) -> str:
     path entry beats the editable install's finder for a plain `import tcw`.
     """
     script = (f"import sys; sys.path.insert(0, {str(REPO)!r}); "
-              f"from tcw.cli import main; sys.exit(main({[*argv, '--help']!r}))")
+              f"from tcw.cli import _write_utf8, main; _write_utf8(); "
+              f"sys.exit(main({[*argv, '--help']!r}))")
     r = subprocess.run([sys.executable, "-c", script],
-                       capture_output=True, text=True, cwd=REPO)
+                       capture_output=True, text=True, encoding="utf-8", cwd=REPO)
     return r.stdout + r.stderr if r.returncode == 0 else ""
 
 

@@ -75,7 +75,7 @@ def test_bump_files_updates_all_five(tmp_path):
 
 def _git_out(root: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(root), *args],
-                          capture_output=True, text=True, check=True).stdout
+                          capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
 
 def _entries(root: Path, kind: str, files: dict[str, str]) -> None:

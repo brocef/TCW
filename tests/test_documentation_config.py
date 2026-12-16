@@ -194,7 +194,7 @@ def _node(tmp_path: Path, documentation) -> Path:
 
 def _validate(root: Path):
     return subprocess.run(["tcw", "validate"], cwd=root, capture_output=True,
-                          text=True, stdin=subprocess.DEVNULL)
+                          text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
 
 
 def test_validate_reports_a_malformed_entry(tmp_path):
@@ -230,5 +230,5 @@ def test_a_malformed_block_does_not_break_the_board(tmp_path):
     when the configuration is wrong, which is what 'advisory' buys."""
     root = _node(tmp_path, "not-a-list")
     r = subprocess.run(["tcw", "work", "list"], cwd=root, capture_output=True,
-                       text=True, stdin=subprocess.DEVNULL)
+                       text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
     assert r.returncode == 0, r.stderr

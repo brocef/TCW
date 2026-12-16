@@ -1125,15 +1125,15 @@ def test_the_stand_in_refuses_a_clone_unless_allowed(tmp_path, stand_in_git):
     import subprocess
     remote = make_remote(tmp_path, "r", {"f": ""})
     refused = subprocess.run(["git", "clone", "-q", str(remote), str(tmp_path / "c1")],
-                             capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                             capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
     assert refused.returncode == 97 and "stand-in git: network call" in refused.stderr
     assert not (tmp_path / "c1").exists()
     stand_in_git.allow_clone()
     allowed = subprocess.run(["git", "clone", "-q", str(remote), str(tmp_path / "c2")],
-                             capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                             capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
     assert allowed.returncode == 0 and (tmp_path / "c2" / "f").exists()
     passed = subprocess.run(["git", "-C", str(tmp_path / "c2"), "rev-parse", "HEAD"],
-                            capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                            capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
     assert passed.returncode == 0
     assert [call[0] for call in stand_in_git.calls()] == ["clone", "clone", "-C"]
 

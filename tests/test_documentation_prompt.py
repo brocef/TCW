@@ -110,14 +110,14 @@ def _node(tmp_path: Path, documentation=None) -> tuple[Path, str]:
         conf.setdefault("work", {})["documentation"] = documentation
         write_config_file(cfg, yaml.safe_dump(conf, sort_keys=False))
     slug = subprocess.run(["tcw", "work", "new", "An item"], cwd=tmp_path,
-                          capture_output=True, text=True, check=True,
+                          capture_output=True, text=True, encoding="utf-8", check=True,
                           stdin=subprocess.DEVNULL).stdout.strip()
     return tmp_path, slug
 
 
 def _cli(root: Path, *argv):
     return subprocess.run(["tcw", *argv], cwd=root, capture_output=True,
-                          text=True, stdin=subprocess.DEVNULL)
+                          text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
 
 
 CONFIGURED = [
