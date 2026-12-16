@@ -156,6 +156,19 @@ event) and where its `tcw` imports from in each run's `timing.json`, as
 `isolation_problems` when either is not this checkout; `evals.grade` prints them
 and exits non-zero for any run that has one.
 
+**The agent runs Bash in Claude Code's sandbox, without your own Claude Code
+settings.** A headless session cannot ask for approval, so the runner turns on
+the sandbox, which lets Bash run without asking while writing only inside the
+fixture, and adds no allow rules, since any rule that lets an agent run its
+tests also lets it act elsewhere. It passes `--setting-sources project,local`,
+so your own `~/.claude/settings.json` does not load: its allow rules would
+decide what the agent may run, and its extra directories and `Edit` rules would
+widen where the sandbox lets it write. Your effort level, hooks and environment
+settings do not apply to eval sessions either. A run whose session reports the
+sandbox off, or extra directories, is listed in `isolation_problems`. The
+sandbox needs macOS, or Linux with bubblewrap and socat installed; where it
+cannot start, the session refuses to start.
+
 **The grader also lists every tool call Claude Code refused.** A refusal
 (a `permission_denied` event in the run's stream) is printed under the run's
 summary line, which ends ` REFUSED <n>`, with the tool, whether a subagent made
