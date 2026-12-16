@@ -189,9 +189,10 @@ Scenario 1 (filesystem mode). In a project kept in files that has a parent or
 child project on this machine, run `tcw serve`, click **+ New item**, give a
 title, and in **Parent** enter the full identifier of an item in the other
 project (for example `other.work/2026-01-01-x`). Click **Save**. Expected: the
-app opens the new item's page; a toast says "Created <id> with 1 validation
-issue"; an amber box headed "Saved with validation issues" lists a line
-saying the parent is in another project, which this page does not check.
+app opens the new item's page; a toast says "Created <id> with 2 validation
+issues"; an amber box headed "Saved with validation issues" lists a line
+saying the parent is in another project, which this page does not check, and
+a "not nested" line (the new item's folder is not under the parent's).
 
 Scenario 2 (Jira mode). In a Jira-mode project, create an item whose parent
 or blocker is in a project kept in files, or a ticket on another Jira site.
