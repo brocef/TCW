@@ -415,3 +415,22 @@ What the tests cannot check, and how it is checked instead:
 | 14 | 2 (snapshot), 5, 7 |
 | 15 | 9 |
 | 16 | every task; final run before review |
+
+## Where implement found this plan wrong
+
+Recorded on 2026-12-16; the implement round gives the detail.
+
+- **Task 5.** Running `scripts/stage_prompt_guard.py` directly, by its
+  `#!/usr/bin/env python3` line, turns the guard off silently on Windows,
+  where `python3` is often a Microsoft Store stand-in that exits 49 and
+  Claude Code shows nothing. The hook runs `scripts/stage_prompt_guard.sh`
+  instead, which finds a Python that runs. The executable-bit tests read
+  the mode git records, because Windows has none.
+- **Task 7, step 5.** Neither `.claude-plugin/plugin.json` nor
+  `marketplace.json` has a long description listing skills; only
+  `.codex-plugin/plugin.json` does, and only it changed.
+- **Task 12.** `README.md` has no list of skills; it points to
+  `docs/guide/ai-harness.md`, which gained the two skills instead.
+- **Task 11.** The eval harness needed two fixes before A8 could be graded at
+  all: the grader crashed on a refused tool call's text-only `message`, and
+  the isolation check counted Claude Code's built-in plugins as leaked.
