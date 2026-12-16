@@ -18,12 +18,21 @@ import sys
 from pathlib import Path
 from typing import Callable
 
+
 def retry_read_only(remove: Callable, name, error: BaseException) -> None:
     """Delete `name` with `remove` again after `error` refused it, when the
     read-only attribute is what refused it; otherwise raise `error`. A link is
     never made writable: `chmod` follows it on Windows, and would change its
     target. If the second delete fails too, the mode is put back and that
-    failure is raised."""
+    failure is raised.
+
+    On Windows the attribute belongs to the file, not to one of its names,
+    so for a file with another hard link, the name left behind stays
+    writable: the name deleted was the only one known here, so the attribute
+    cannot be put back. A clone made from a local path (`_remove_clone`) is
+    one such case, since git hard-links its objects; skipping the retry for
+    such a file would leave that clone undeletable (TCW-236 review round 2,
+    finding 2)."""
     if sys.platform != "win32" or not isinstance(error, PermissionError) \
             or remove not in (os.unlink, os.remove, os.rmdir):
         raise error

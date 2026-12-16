@@ -73,6 +73,24 @@ def test_a_rename_in_a_held_folder_replaces_only_an_empty_folder(tmp_path):
 
 
 @windows
+def test_a_rename_in_replaces_an_empty_read_only_folder(tmp_path):
+    """TCW-236 review round 2, finding 1: POSIX `rename` replaces an empty
+    folder whatever its mode, so on Windows the read-only attribute does not
+    keep the fetched clone from taking its place."""
+    (tmp_path / "from").mkdir()
+    (tmp_path / "from" / "f").write_text("moved\n", encoding="utf-8")
+    (tmp_path / "empty").mkdir()
+    os.chmod(tmp_path / "empty", stat.S_IREAD)
+    fd = _hold_folder(tmp_path)
+    try:
+        _rename_in(tmp_path, fd, "from", "empty")
+    finally:
+        os.close(fd)
+    assert not (tmp_path / "from").exists()
+    assert (tmp_path / "empty" / "f").read_text(encoding="utf-8") == "moved\n"
+
+
+@windows
 def test_a_fetch_into_an_empty_folder_replaces_it(tmp_path):
     remote = make_remote(tmp_path, "core", project_files("core"))
     target = tmp_path / "core"

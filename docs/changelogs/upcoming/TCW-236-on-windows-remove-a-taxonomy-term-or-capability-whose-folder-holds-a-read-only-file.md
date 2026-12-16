@@ -7,7 +7,10 @@
   `remove_emptied` for a folder a move or a deletion empties, which stopped
   every re-run in the same place), by `tcw project convert-records`, and by
   `tcw project new` when it replaces the pristine default work store (which
-  stopped with `[WinError 5] Access is denied`). Only an entry refused while
+  stopped with `[WinError 5] Access is denied`). A project fetched onto an
+  empty read-only folder (`_rename_in`, used by `fetch_project`) now takes
+  its place, as POSIX `rename` replaces it, instead of being refused with
+  "could not move the clone into …". Only an entry refused while
   it is read-only is made writable and deleted again; one refused for
   another reason, such as a file another program holds open, keeps its
   attribute and is reported as before (TCW-236).

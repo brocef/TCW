@@ -42,7 +42,7 @@ from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
 from tcw.front_matter import compose as compose_front_matter
 from tcw.front_matter import parse as parse_front_matter, read_exact
-from tcw.removal import remove_tree
+from tcw.removal import remove_empty_folder, remove_tree
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
@@ -4613,17 +4613,18 @@ def _mkdir_in(parent: Path, fd: int, name: str) -> None:
 def _rename_in(parent: Path, fd: int, source: str, target: str) -> None:
     """Move `source` to `target`, both relative to `parent`, held as `fd` by
     `_hold_folder`. An empty folder at `target` is replaced, as POSIX
-    `rename` replaces it. Windows refuses to rename onto anything, so there
-    the empty folder is removed first, with `rmdir`, which removes only an
-    empty folder; if the move then fails, an empty folder is made again in
-    its place."""
+    `rename` replaces it, whatever its mode. Windows refuses to rename onto
+    anything, so there the empty folder is removed first, with
+    `remove_empty_folder`, which removes only an empty folder, a read-only
+    one included (TCW-236); if the move then fails, an empty folder is made
+    again in its place."""
     if sys.platform != "win32":
         os.rename(source, target, src_dir_fd=fd, dst_dir_fd=fd)
         return
     destination = parent / target
     removed = False
     try:
-        os.rmdir(destination)
+        remove_empty_folder(destination)
         removed = True
     except FileNotFoundError:
         pass

@@ -1,5 +1,9 @@
 """`tcw project new` and `tcw project provision` on the 3.0 work store (TCW-70 AC 18)."""
 
+import os
+import stat
+import sys
+
 import pytest
 import yaml
 
@@ -57,14 +61,11 @@ def test_init_moves_an_empty_store(tmp_path, capsys, monkeypatch):
     assert not (root / "docs" / "work").exists()
 
 
-
-@pytest.mark.skipif(__import__("sys").platform != "win32",
+@pytest.mark.skipif(sys.platform != "win32",
                     reason="the read-only attribute stops a delete only on Windows")
 def test_init_moves_an_empty_store_whose_gitkeep_is_read_only(tmp_path, capsys, monkeypatch):
     """TCW-236: the store left behind is deleted on Windows too, where a
     read-only `.gitkeep` used to stop the command with a traceback."""
-    import os
-    import stat
     root = repository(tmp_path / "p")
     assert run(capsys, monkeypatch, root, "project", "new", "--id", "p", "work")[0] == 0
     os.chmod(root / "docs" / "work" / ".gitkeep", stat.S_IREAD)
@@ -74,6 +75,7 @@ def test_init_moves_an_empty_store_whose_gitkeep_is_read_only(tmp_path, capsys, 
     assert "Traceback" not in err
     assert (root / "elsewhere" / ".gitkeep").exists()
     assert not (root / "docs" / "work").exists()
+
 
 def test_provision_accepts_a_store_of_item_folders(tmp_path, capsys, monkeypatch):
     remote = repository(tmp_path / "remote")
