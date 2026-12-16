@@ -1,0 +1,3 @@
+## Fixed
+
+- `tcw validate` prints the lines about the run ("taxonomy and capabilities checks skipped: a YAML problem above stops them", "references in these files were not checked …", and with `--remote` the remote checks' narration) after the findings and before the closing count, and flushes standard output before them, so the order holds when both streams share one pipe (TCW-206). `_report` (`tcw/cli.py`) takes the run lines and prints them; `_cmd_validate` no longer prints the notes itself, and `_validate_remote` returns its narration instead of printing it. The `TCW_PROJECT_<ID>` override lines still come first.
