@@ -546,24 +546,51 @@ def _relative(root: Path, folder: Path) -> str:
     return _posix(os.path.relpath(folder, root))
 
 
-def plan_manifests(root: Path, located: list[Located], project_id: str) -> ManifestPlan:
+def plan_manifests(root: Path, located: list[Located], project_id: str, family,
+                   consulted: list[str]) -> ManifestPlan:
     """C4: for each project `located` names, the 3.x entry's location as an
     entry of `.tcw/tcw-manifest.yaml` (shared) or
     `.tcw/tcw-manifest.local.yaml` (personal), by TCW-107's mapping (M1 to
     M6); `finish_manifests` plans their writes, each checked by 4.0's parser
     (B3), once C5 has added its entries. An entry is
     decided from the declared locations, never from `TCW_PROJECT_<ID>`
-    (A11), and M6 compares only with what 4.0's search from this project
-    would find, never a parent's manifests."""
+    (A11). M6 leaves an entry out where 4.0's search from this project
+    finds the declared folder, unless a manifest 4.0 reads before its
+    search, one of the projects `consulted` names (`Links.consulted`, read
+    from `family`), places the project at another folder (TCW-166 Design 3)."""
     from tcw.migrate import family as family_module, legacy
+    from tcw.store.project import worktree_anchors
     root = Path(root).resolve()
     out = ManifestPlan()
+    anchors = worktree_anchors(root)
+    earlier = []
+    for pid in consulted:
+        member = family.quiet(pid) if family is not None else None
+        if member is not None and not member.three_x:
+            earlier.append((pid, family_module.manifest_entries_4(member.folder, anchors)))
     for item in located:
-        _plan_entry(root, item, out, legacy, family_module)
+        _plan_entry(root, item, out, legacy, family_module, earlier)
     return out
 
 
-def _plan_entry(root: Path, item: Located, out: ManifestPlan, legacy, family_module) -> None:
+def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
+    """Whether a manifest of `earlier` (each `(owner, entries)`), which
+    4.0 reads before its search, has an entry for `project_id` placing it at
+    a folder other than `declared`. Then that entry, not the search, would
+    decide, so the active project's own entry is written (TCW-166 Design 3).
+    An entry naming `declared` decides the same folder, so it changes
+    nothing."""
+    import os
+    for owner, entries in earlier:
+        if owner == project_id or project_id not in entries:
+            continue
+        if Path(os.path.realpath(entries[project_id][0])) != declared:
+            return True
+    return False
+
+
+def _plan_entry(root: Path, item: Located, out: ManifestPlan, legacy, family_module,
+                earlier: list) -> None:
     import os
     relation = item.relation
     pid = relation.id
@@ -581,12 +608,14 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, legacy, family_mod
             return
         declared = Path(os.path.realpath(item.folder))
         found = family_module.search_4(root, pid)
-        if not (len(found) == 1 and Path(os.path.realpath(found[0])) == declared):
+        if not (len(found) == 1 and Path(os.path.realpath(found[0])) == declared) \
+                or _overruled(pid, declared, earlier):
             out.shared.setdefault(pid, {"path": _relative(root, declared)})
         return
     if repo is None:
         found = family_module.search_4(root, pid)
-        if declared is not None and len(found) == 1 and found[0] == declared:
+        if declared is not None and len(found) == 1 and found[0] == declared \
+                and not _overruled(pid, declared, earlier):
             return                                      # M6
     shared: dict = {}
     personal: dict = {}
@@ -752,6 +781,11 @@ class Links:
     #: The projects of the family, found on this machine, that inherit
     #: capabilities from this one once converted (D4).
     below: list[str] = field(default_factory=list)
+    #: The 4.0 projects of the family whose manifests 4.0 reads, from this
+    #: project once converted, before its search: its ancestors in load
+    #: order, then the projects below it by any parent link (TCW-166
+    #: Design 3; M6 reads them).
+    consulted: list[str] = field(default_factory=list)
 
     def edits(self) -> list:
         """`projects:` removed and the links set (only when the file has
@@ -1070,6 +1104,7 @@ def plan_links(root: Path, project_id: str, mapping: dict, family) -> Links:
                             and pid in passing(axis, project_id, graph)]
                      for axis in EXTENDED_AXES}
     out.below = _below(project_id, family, converter, relations.children)
+    out.consulted = _consulted(project_id, order.ids, family, converter)
     # After `_below`, which has placed every project the 3.x walk reaches.
     relations.reports += still_3x_reports(family, order.ids, _predicting(converter))
     out.extends_edits = [Remove(axis, "extends") for axis in EXTENDED_AXES
@@ -1092,6 +1127,26 @@ def _below(project_id: str, family, converter, children: list[str]) -> list[str]
             continue
         graph = converter.graph(pid, converter.links_of(pid))
         if project_id in passing("capabilities", pid, graph):
+            out.append(pid)
+    return out
+
+
+def _consulted(project_id: str, order: tuple[str, ...], family, converter) -> list[str]:
+    """`Links.consulted`: the 4.0 projects among `project_id`'s converted
+    ancestors (`order`, its load order) and the projects of the family on
+    this machine whose converted links lead up to it, by any parent link,
+    as 4.0's lookup consults them (`FsProjectRegistry._family`). Called
+    after `_below`, which has placed every project the 3.x walk reaches."""
+    below = []
+    for pid in list(family.placed):
+        if pid == project_id or family.quiet(pid) is None:
+            continue
+        if project_id in converter.graph(pid, converter.links_of(pid)):
+            below.append(pid)
+    out: list[str] = []
+    for pid in [*order, *below]:
+        member = family.quiet(pid) if pid != project_id else None
+        if member is not None and not member.three_x and pid not in out:
             out.append(pid)
     return out
 
@@ -1370,7 +1425,9 @@ def clone_entries(root: Path) -> ManifestPlan:
     entries, problems = parse_manifest(data, path, personal=False)
     if problems:
         return out
-    personal = {pid for pid, (_, entry) in manifest_entries_4(root).items()
+    from tcw.store.project import worktree_anchors
+    personal = {pid for pid, (_, entry) in
+                manifest_entries_4(root, worktree_anchors(Path(root))).items()
                 if entry.file is not None and Path(str(entry.file)).name ==
                 Path(LOCAL_MANIFEST).name}
     for pid, entry in entries.items():

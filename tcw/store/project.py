@@ -296,6 +296,77 @@ def read_as_written(target: Path, anchors: tuple[Path, Path],
     return url is None or _names_repository(url, found)
 
 
+def entry_config_path(source_config: Path, written: str, url: str | None,
+                      anchors: tuple[Path, Path] | None) -> Path:
+    """The config file a locator or manifest entry path `written` in
+    `source_config` names, for a command run in the linked worktree whose
+    `(top, main)` are `anchors` (None for none); `url`, the repository its
+    entry names, if any. The lookup's rule (`FsProjectRegistry._locator_path`),
+    shared with `tcw migrate`, which must read an already-migrated project's
+    entries as TCW 4 will (TCW-166)."""
+    target = Path(written)
+    source_dir = root_of(source_config).resolve()
+    resolved = _config_file(
+        (target if target.is_absolute() else source_dir / target) / SENTINEL)
+    if anchors is None:
+        return resolved
+    top, main = anchors
+    # Rule 1 — re-anchor only on escape, and only a *relative* locator: an
+    # absolute one names a place, not an offset from the config. A target
+    # that stays inside the worktree is a sibling project on the same branch and
+    # belongs to the worktree (this is what keeps multi-project-in-one-repo
+    # working). Only a target that leaves the checkout was authored against
+    # the primary checkout's position on disk, so resolve it against the
+    # source directory's counterpart under the main worktree root instead
+    # — unless, read as written, it lands on a project in a checkout of the
+    # repository its entry names (`read_as_written`).
+    inside = _below(source_dir, top)
+    if (
+        not target.is_absolute()
+        and inside is not None
+        and _below(root_of(resolved), top) is None
+        and not (_declares_a_project(resolved)
+                 and read_as_written(root_of(resolved), anchors, url))
+    ):
+        counterpart = main / inside
+        resolved = _config_file(counterpart / target / SENTINEL)
+    return worktree_copy(resolved, anchors)
+
+
+def worktree_copy(resolved: Path, anchors: tuple[Path, Path] | None) -> Path:
+    """Rule 2 — a config path under the main worktree, as the copy in the
+    linked worktree whose `(top, main)` are `anchors` (None for none).
+
+    Projects outside this worktree point back into its repository as the *main*
+    worktree spells it — the current project, and every sibling in the same
+    repository — so the graph would load each twice under one ID and fail
+    reciprocity. A path under the main worktree whose counterpart under this
+    worktree holds a config, in this same repository, is the same project on the
+    checked-out branch, so it resolves there (GitHub #39). Anything else keeps
+    its path, so an ID repeated across *different* repositories is still a
+    duplicate — including a repository nested inside this one, which the
+    branch does not hold even when a copy sits at the same place. A path
+    already inside this worktree is left alone: TCW's own worktrees live under
+    the primary checkout (`.worktrees/<slug>`), where every worktree path is
+    also "under main". Applied to every way a project is declared — a locator,
+    absolute or relative, and a `repository:` checkout."""
+    if anchors is None:
+        return resolved
+    top, main = anchors
+    under_main = _below(resolved, main)
+    if under_main is None or _below(resolved, top) is not None:
+        return resolved
+    copy = top / under_main
+    if not _declares_a_project(copy):        # a 3.x copy here is the branch's
+        return resolved
+    between = root_of(copy)
+    while between != top and between.is_relative_to(top):
+        if not _same_repository(between / ".git", main):
+            return resolved                  # another repository's project
+        between = between.parent
+    return _config_file(copy)
+
+
 def passed_over(target: Path, anchors: tuple[Path, Path], url: str | None) -> bool:
     """Whether `target`, where such a path lands, is a folder in a checkout
     of another repository that is read beside the main checkout only
@@ -1466,66 +1537,12 @@ class FsProjectRegistry(ProjectRegistry):
     def _locator_path(self, source_config: Path, locator: str,
                       url: str | None = None) -> Path:
         """The config file a locator written in `source_config` names; `url`,
-        the repository its entry names, if any."""
-        target = Path(locator)
-        source_dir = root_of(source_config).resolve()
-        resolved = _config_file(
-            (target if target.is_absolute() else source_dir / target) / SENTINEL)
-        if self._anchors is None:
-            return resolved
-        top, main = self._anchors
-        # Rule 1 — re-anchor only on escape, and only a *relative* locator: an
-        # absolute one names a place, not an offset from the config. A target
-        # that stays inside the worktree is a sibling project on the same branch and
-        # belongs to the worktree (this is what keeps multi-project-in-one-repo
-        # working). Only a target that leaves the checkout was authored against
-        # the primary checkout's position on disk, so resolve it against the
-        # source directory's counterpart under the main worktree root instead
-        # — unless, read as written, it lands on a project in a checkout of the
-        # repository its entry names (`read_as_written`).
-        inside = _below(source_dir, top)
-        if (
-            not target.is_absolute()
-            and inside is not None
-            and _below(root_of(resolved), top) is None
-            and not (_declares_a_project(resolved)
-                     and read_as_written(root_of(resolved), self._anchors, url))
-        ):
-            counterpart = main / inside
-            resolved = _config_file(counterpart / target / SENTINEL)
-        return self._worktree_copy(resolved)
+        the repository its entry names, if any (`entry_config_path`)."""
+        return entry_config_path(source_config, locator, url, self._anchors)
 
     def _worktree_copy(self, resolved: Path) -> Path:
-        """Rule 2 — a config path under the main worktree, as this worktree's copy.
-
-        Projects outside this worktree point back into its repository as the *main*
-        worktree spells it — the current project, and every sibling in the same
-        repository — so the graph would load each twice under one ID and fail
-        reciprocity. A path under the main worktree whose counterpart under this
-        worktree holds a config, in this same repository, is the same project on the
-        checked-out branch, so it resolves there (GitHub #39). Anything else keeps
-        its path, so an ID repeated across *different* repositories is still a
-        duplicate — including a repository nested inside this one, which the
-        branch does not hold even when a copy sits at the same place. A path
-        already inside this worktree is left alone: TCW's own worktrees live under
-        the primary checkout (`.worktrees/<slug>`), where every worktree path is
-        also "under main". Applied to every way a project is declared — a locator,
-        absolute or relative, and a `repository:` checkout."""
-        if self._anchors is None:
-            return resolved
-        top, main = self._anchors
-        under_main = _below(resolved, main)
-        if under_main is None or _below(resolved, top) is not None:
-            return resolved
-        copy = top / under_main
-        if not _declares_a_project(copy):        # a 3.x copy here is the branch's
-            return resolved
-        between = root_of(copy)
-        while between != top and between.is_relative_to(top):
-            if not _same_repository(between / ".git", main):
-                return resolved                  # another repository's project
-            between = between.parent
-        return _config_file(copy)
+        """`resolved` as this worktree's copy (`worktree_copy`)."""
+        return worktree_copy(resolved, self._anchors)
 
     def _canonical(self, config_path: Path) -> Path:
         """`config_path` (see `_config_file`) under the first spelling seen of its
@@ -2074,11 +2091,7 @@ class FsProjectRegistry(ProjectRegistry):
             return order, named
         seen = {self._identity(named_by)}
         links = self._known_links()
-        try:
-            above = load_order_of(asker.project.id, links).ids[:-1]
-        except ValueError:                     # a loop, reported on its own
-            above = _reached_up(asker.project.id, links)
-        for member_id in [*reversed(above), *self._below(asker.project.id, links)]:
+        for member_id in family_order(asker.project.id, links, self._read_order):
             cfg = self._by_id.get(member_id) or self._outside_by_id.get(member_id)
             if cfg is None or member_id == project_id:
                 continue
@@ -2124,23 +2137,6 @@ class FsProjectRegistry(ProjectRegistry):
     def _known_config(self, root: Path) -> _Config | None:
         path = self._canonical(root / SENTINEL)
         return self._cache.get(path) or self._outside.get(path)
-
-    def _below(self, project_id: str, links: dict) -> list[str]:
-        """The projects read so far that reach `project_id` by parent links,
-        nearest first, and at one distance in the order read."""
-        place = {pid: index for index, pid in enumerate(self._read_order)}
-        found: list[str] = []
-        reached = {project_id}
-        frontier = [project_id]
-        while frontier:
-            layer = sorted({pid for pid, own in links.items()
-                            if pid not in reached
-                            and any(link.id in frontier for link in own)},
-                           key=lambda pid: place.get(pid, len(place)))
-            reached.update(layer)
-            found += layer
-            frontier = layer
-        return found
 
     def _locate(self, project_id: str, named_by: Path) -> _Answer:
         """Design 2.1-2.8, answered once per question for the whole command."""
@@ -2526,6 +2522,40 @@ def _named_ids(cfg: _Config | None) -> set[str]:
     if cfg is None:
         return set()
     return {*(link.id for link in cfg.links or []), *cfg.children}
+
+
+def family_order(project_id: str, links: dict, read_order) -> list[str]:
+    """The projects whose manifests a lookup asked from `project_id` reads
+    after its own, in Design 3.4's order (`FsProjectRegistry._family`): its
+    ancestors in the reverse of its load order over `links` (the depth-first
+    order when C3 finds none, or the projects reached on a loop), then the
+    projects below it (`projects_below`). `links` holds each project read so
+    far, and `read_order` their IDs in the order read. Shared with
+    `tcw migrate`, which predicts this lookup for an already-migrated
+    project (TCW-166)."""
+    try:
+        above = load_order_of(project_id, links).ids[:-1]
+    except ValueError:                     # a loop, reported on its own
+        above = _reached_up(project_id, links)
+    return [*reversed(above), *projects_below(project_id, links, read_order)]
+
+
+def projects_below(project_id: str, links: dict, read_order) -> list[str]:
+    """The projects of `links` that reach `project_id` by parent links,
+    nearest first, and at one distance in the order of `read_order`."""
+    place = {pid: index for index, pid in enumerate(read_order)}
+    found: list[str] = []
+    reached = {project_id}
+    frontier = [project_id]
+    while frontier:
+        layer = sorted({pid for pid, own in links.items()
+                        if pid not in reached
+                        and any(link.id in frontier for link in own)},
+                       key=lambda pid: place.get(pid, len(place)))
+        reached.update(layer)
+        found += layer
+        frontier = layer
+    return found
 
 
 def _reached_up(project_id: str, links: dict) -> tuple[str, ...]:
