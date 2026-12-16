@@ -172,7 +172,8 @@ cannot start, the session refuses to start.
 **The grader also lists every tool call Claude Code refused.** A refusal
 (a `permission_denied` event in the run's stream) is printed under the run's
 summary line, which ends ` REFUSED <n>`, with the tool, whether a subagent made
-the call, the refusal's text and the command, and is kept whole in
+the call, the refusal's text and the call's input (a Bash call's command), and
+is kept whole in
 `grading.json` as `refused_calls`. Refusals never change a verdict or the exit
 status: they tell you why a number may be low, so read them before blaming the
 agent. A hook's denial is not one of them; it shows only as a failed tool call.

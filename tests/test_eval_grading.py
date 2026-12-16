@@ -1111,6 +1111,27 @@ def test_a_run_with_refused_calls_is_flagged_and_listed(control, tmp_path,
     assert lines[5].startswith(("    pass ", "    FAIL ")), lines[5]
 
 
+def test_refusals_follow_the_isolation_lines_and_inputs_are_cut(
+        control, tmp_path, capsys):
+    """Rule 4: the refusals come after the run's `ISOLATION` lines and before
+    its assertions, and an input line is cut to 100 characters like the
+    reason."""
+    root, manifest = control
+    long_command = "python3 -m pytest " + "tests/test_report.py " * 10
+    refusal = [_bash(long_command, id="L"), _denied("L")]
+    run_dir, _ = _a6_run(tmp_path, "order", root, manifest, refusal)
+    timing_path = run_dir / "timing.json"
+    timing = json.loads(timing_path.read_text(encoding="utf-8"))
+    timing["isolation_problems"] = ["the agent's `tcw` imports from /elsewhere"]
+    timing_path.write_text(json.dumps(timing), encoding="utf-8")
+    grade.main([str(run_dir)])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith("    ISOLATION "), lines[:4]
+    assert lines[2] == f"    REFUSED Bash by subagent: {APPROVAL}", lines[:4]
+    assert lines[3] == "         " + long_command[:100], lines[:4]
+    assert lines[4].startswith(("    pass ", "    FAIL ")), lines[:5]
+
+
 def test_a_run_without_refused_calls_prints_no_refused_line(control, tmp_path,
                                                              capsys):
     root, manifest = control

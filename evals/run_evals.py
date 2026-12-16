@@ -90,7 +90,7 @@ def isolation_map() -> dict[str, bool]:
     keys: set[str] = set()
     for path in SETTINGS_FILES:
         try:
-            keys.update(json.loads(path.read_text()).get("enabledPlugins", {}))
+            keys.update(json.loads(path.read_text(encoding="utf-8")).get("enabledPlugins", {}))
         except (OSError, json.JSONDecodeError):
             continue
     return {key: False for key in sorted(keys)}
@@ -175,7 +175,7 @@ def variant_for(case: dict, arm: str) -> str:
 
 def read_init(transcript: Path) -> dict:
     """The `init` event, which carries what was actually loaded."""
-    for line in transcript.read_text().splitlines():
+    for line in transcript.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event.get("subtype") == "init":
             return event
@@ -274,7 +274,7 @@ def run_one(case: dict, arm: str, out: Path) -> dict:
     manifest = seed(fixture, variant_for(case, arm))
 
     settings_path = out / "settings.json"
-    settings_path.write_text(json.dumps(run_settings()))
+    settings_path.write_text(json.dumps(run_settings()), encoding="utf-8")
 
     argv = command(case, arm, settings_path, manifest)
     transcript = out / "transcript.jsonl"
@@ -284,14 +284,14 @@ def run_one(case: dict, arm: str, out: Path) -> dict:
     env = agent_env()
     tcw = spawned_tcw(env, fixture)
     started = time.monotonic()
-    with transcript.open("w") as stream:
+    with transcript.open("w", encoding="utf-8") as stream:
         proc = subprocess.run(argv, cwd=str(fixture), stdout=stream,
                               stderr=subprocess.PIPE, text=True,
                               stdin=subprocess.DEVNULL, env=env)
     elapsed = time.monotonic() - started
 
     result = {}
-    for line in transcript.read_text().splitlines():
+    for line in transcript.read_text(encoding="utf-8").splitlines():
         event = json.loads(line)
         if event.get("type") == "result":
             result = event
@@ -323,9 +323,9 @@ def run_one(case: dict, arm: str, out: Path) -> dict:
         "tcw": tcw,
         "isolation_problems": check_isolation(case, arm, init, tcw),
     }
-    (out / "timing.json").write_text(json.dumps(entry, indent=1) + "\n")
+    (out / "timing.json").write_text(json.dumps(entry, indent=1) + "\n", encoding="utf-8")
     if proc.stderr:
-        (out / "stderr.txt").write_text(proc.stderr)
+        (out / "stderr.txt").write_text(proc.stderr, encoding="utf-8")
     return entry
 
 
@@ -439,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
                   + (f" ISOLATION: {problems}" if problems else ""))
 
     benchmark = out_root / "benchmark.json"
-    benchmark.write_text(json.dumps(aggregate(entries), indent=1) + "\n")
+    benchmark.write_text(json.dumps(aggregate(entries), indent=1) + "\n", encoding="utf-8")
     print(f"\nwrote {benchmark}")
     return 0
 
