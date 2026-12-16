@@ -16,7 +16,7 @@
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/stage_prompt_guard.py"
+                        "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/stage_prompt_guard.sh"
                     }
                 ]
             }

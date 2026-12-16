@@ -8,8 +8,13 @@
   person decides, and tells the subagent not to run `tcw work advance` or
   `tcw work discard`. Both have fallbacks for harnesses that do not run
   injected commands, and both are `dynamic_skill: true` ("composes already").
-- `scripts/stage_prompt_guard.py`, wired in `hooks/hooks.json` as a
-  `PreToolUse` hook on `Bash`: denies a pipeline in which
+- `scripts/stage_prompt_guard.py`, run by `scripts/stage_prompt_guard.sh`,
+  which `hooks/hooks.json` wires as a `PreToolUse` hook on `Bash`. The `sh`
+  wrapper allows any call whose input does not mention `stage prompt` without
+  starting Python, and otherwise starts the guard with the first Python that
+  runs (the one behind the installed `tcw`, then `python3`, `python`, `py`),
+  so the Windows `python3` stand-in that exits 49 cannot turn the guard off
+  silently. The guard denies a pipeline in which
   `tcw work stage prompt` (bare, `*/tcw`, or `python -m tcw`, with any
   `-C <folder>`) is followed by `head`, `tail`, `sed`, `grep`, `egrep`,
   `fgrep`, `rg`, `awk`, `cut`, `less` or `more`. Here-document bodies and
