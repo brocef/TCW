@@ -25,4 +25,8 @@ later `tcw migrate` converts the tickets.
 A blocker, such as a file TCW 4 would refuse as planned, refuses the whole
 run before anything is written. A run that stops partway is finished by
 running it again; a run with nothing left to do changes nothing and says
-so.
+so. When a file the run still needs was changed after it stopped, the next
+run still refuses and writes nothing, and it says how to finish without
+losing the change; it never advises restoring the project or deleting the
+progress record until the person has copied the whole project folder
+outside it.

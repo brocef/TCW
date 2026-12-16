@@ -1,7 +1,7 @@
 ---
 name: taxonomy
 description: Drives `tcw taxonomy` — the Taxonomy axis of TCW (the registered Vocabulary + Feature registry). Use when declaring or maintaining a project's registered language and features. The capabilities axis is the `capabilities` skill, the work axis the `work` skill.
-when_to_use: Use when planning or maintaining a project's registered language and feature registry — declaring Vocabulary terms, declaring Features that operate on vocabulary, or linking related entries.
+when_to_use: Use when planning or maintaining a project's registered language and feature registry — declaring Vocabulary terms, declaring Features that operate on vocabulary, or linking related entries. Writing one term is the `taxonomy-create` skill.
 allowed-tools: Bash(tcw *), Read, Grep, Glob
 metadata:
     author: Brian Cefali
@@ -29,7 +29,11 @@ Drive `tcw taxonomy`; never hand-edit entry files when a command applies. Read
 with `list` / `show` / `search`; create with `add`; rename or move one of the
 project's own terms with `rename` and `move`; remove one with `rm`;
 `tcw validate` checks the tree with the rest of the project. The capabilities
-axis is **REQUIRED SUB-SKILL: Use the `capabilities` skill**.
+axis is **REQUIRED SUB-SKILL: Use the `capabilities` skill**. Each term is
+written with **REQUIRED SUB-SKILL: Use the `taxonomy-create` skill**, which
+carries the project's instructions for wording it and the rules that keep the
+registry sound; a term in another project follows that project's instructions,
+read with `tcw -C <folder> taxonomy procedure create`.
 
 **Naming a term.** Each term has a path inside the taxonomy store, such as
 `invoice/refund`, and a full identifier, `<project-id>.taxonomy/<path>` (for
@@ -81,16 +85,11 @@ so the records say what the code does by the time review reads them. The move
 out of implement checks every declared term: a `new` or `changed` one present,
 a `removed` one gone.
 
-## Judgment
+## Writing terms with the commands
 
-- **One entry per distinct concept or feature.** A near-synonym or
-  merely-related concept is a `relatesTo` link (in the term's
-  `tcw-taxonomy.yaml`, written as the other term's full identifier), not a
-  second term.
-- **Choose Vocabulary vs Feature deliberately.** Vocabulary is conceptual
-  language; Feature is how users or applications interact with that language.
-  Users do not interact with vocabulary directly — they interact through
-  features.
+How to word a term, and which kind it is, is the `taxonomy-create` skill. What
+the commands do with it:
+
 - **Features list vocabulary.** Create feature entries with `--kind feature` and
   repeat `--vocab <ref>` for each vocabulary term they operate on or involve.
   A `<ref>` is a term's full identifier, a path the project can read (one of
@@ -100,8 +99,8 @@ a `removed` one gone.
   identifier is what gets stored. `add` **refuses** a ref that does not
   resolve, one that is ambiguous, and one that points at a Feature, and it
   refuses a Feature carrying no `--vocab` at all; a refused `add` writes
-  nothing and exits non-zero. **So register vocabulary before the features
-  that name it.** The leaf-slug convenience is for `add` only:
+  nothing and exits non-zero, so vocabulary goes in before the features that
+  name it. The leaf-slug convenience is for `add` only:
   `tcw taxonomy show <ref>` and `rm <ref>` take a full identifier or a path.
 - **Entries stay inside their own store.** A ref is joined onto the store root,
   so a symlink planted inside the store would otherwise carry it out. Every
@@ -112,10 +111,7 @@ a `removed` one gone.
   written to; a stored ref of that shape reports as **dangling**. Inheriting
   from a parent project (below) is the supported way to reference another
   project.
-- **Stop at the registry boundary.** A taxonomy Feature names the interaction
-  area; it does not describe behavior, acceptance criteria, support status, or
-  user stories. Put those details in capabilities.
-- **Nest specializations** under a parent: `tcw taxonomy add <Name> --parent <path>`
+- **Nesting under a parent:** `tcw taxonomy add <Name> --parent <path>`
   records `parent:` (the parent's full identifier) in the new term's
   `tcw-taxonomy.yaml`, and makes the new term's folder inside the parent's
   when the parent is one of the project's own terms; under an inherited parent
@@ -138,24 +134,15 @@ a `removed` one gone.
   still points at the old identifiers. Both work only on the project's own
   terms; an override is refused (exit 3), since it must stay at the path of the
   term it overrides.
-- **Keep descriptions short** — one or two sentences of what the noun means here.
-- **Run `tcw validate` after edits** — it checks taxonomy kinds, feature
-  vocabulary refs, every relatesTo / subject reference (dangling refs), and
-  that a term overriding nothing is complete (below).
-- **Cross-reference in prose with `tcw://` links** — a term description may link
-  to another object by its address, `[text](tcw://<project-id>.taxonomy/<path>)`
-  (or `.capabilities` and `.work` in place of `.taxonomy`), in this project or
-  in any other project TCW can find. `tcw validate` resolves those links and
-  the `tcw serve` viewer makes them clickable.
+- **`tcw validate`** checks taxonomy kinds, feature vocabulary refs, every
+  relatesTo / subject reference (dangling refs), `tcw://` links in
+  descriptions, and that a term overriding nothing is complete (below).
 
 ## Labels
 
 A term can carry labels: key and value pairs, such as `audience: public`, that
-TCW stores and filters on but gives no meaning. Use them for a distinction the
-project already makes and readers need to filter on, such as product terms
-versus internal technical ones; follow the keys and values the project already
-uses (`tcw taxonomy list --json` shows them) rather than inventing new ones,
-and do not put in a label what belongs in the description. `add --label K=V`
+TCW stores and filters on but gives no meaning; when to use one is the
+`taxonomy-create` skill's instructions. `add --label K=V`
 labels a new term; `set <path> --label K=V` changes one, `K=` clears it. On an
 inherited term, `set` writes this project's override holding only labels, and
 inherited labels combine key by key, so a cleared key is written as `null`.

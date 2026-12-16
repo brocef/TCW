@@ -36,6 +36,6 @@ advisor alone.
 | A qa verdict                | Where the qa prompt lets the agent record the verdict, ask the advisors first, and add your own hands-on use of whatever the project produces. Where it says a person decides, or the qa stage is kept by the backend, post your findings with `tcw work comment <slug>`, leave the item at qa, and move on to other work. |
 | The same criterion failing review or qa three times | A hard blocker. Stop work on the item and say so in the report. |
 | Hands-on checking           | Use the real thing yourself, however this project runs it. Agent reports and passing tests are what someone says, not evidence. |
-| Capability records          | The `capabilities` skill, unchanged. |
+| Capability records          | The `capabilities-create` and `taxonomy-create` skills, unchanged. |
 | A release                   | Not yours to make. Nobody is present to ask for one, so let the upcoming changelog entries accumulate and move on. |
 | The audit trail             | Write each decision you made in a person's place, with the advisors' answers, into the round you write next: the implement round for decisions up to implement, the review or qa round for decisions there. Where no round gets written, because a person decides the qa verdict or the backend keeps qa, put them in the findings comment you post with `tcw work comment <slug>`, or in your report if you post none. The person reading it later then sees what was decided for them. |

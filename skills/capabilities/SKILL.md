@@ -1,7 +1,7 @@
 ---
 name: capabilities
 description: Drives `tcw capabilities` — the Capabilities axis of TCW (what a user can do). Use when a tcw work item has a product (user-facing) delta, or when coordinating capability wording across repos. The taxonomy axis is the `taxonomy` skill, the work axis the `work` skill.
-when_to_use: Use when specifying or implementing a tcw work item that has a product (user-facing) delta, or when coordinating capability wording across repos — declaring the capabilities a change adds, changes or removes, changing the records alongside the code, linking them to taxonomy Features, checking a change against the standing ledger, or asking another project for canonical product-layer wording.
+when_to_use: Use when specifying or implementing a tcw work item that has a product (user-facing) delta, or when coordinating capability wording across repos — declaring the capabilities a change adds, changes or removes, changing the records alongside the code, linking them to taxonomy Features, checking a change against the standing ledger, or asking another project for canonical product-layer wording. Writing one capability record is the `capabilities-create` skill.
 allowed-tools: Bash(tcw *), Read, Grep, Glob
 metadata:
     author: Brian Cefali
@@ -68,11 +68,14 @@ unresolved entry still has to be checked on a machine that has the project.
 ## Changing the records (at implement)
 
 **Implement adds, edits or removes the records in the same change as the code**,
-so the ledger describes the product the moment the code does:
+so the ledger describes the product the moment the code does. Each record is
+written with **REQUIRED SUB-SKILL: Use the `capabilities-create` skill**, which
+carries the project's instructions for wording it and the rules that protect
+the ledger; the commands are:
 
-- **New capability:** `tcw capabilities add <namespace/path> "<Capability name>" --status Supported`, with its description on stdin. `--parent <capability>` records the capability it belongs under and makes the folder inside the parent's: the path is then read inside the parent's folder (`--parent billing/invoices` with `bulk` makes `billing/invoices/bulk`), unless it already starts with the parent's path; the new folder must be directly inside the parent's, so a deeper path such as `extra/bulk` is refused (exit 2): give the deeper capability as `--parent` instead. An inherited parent holds the folder when the project has its own override at its path. `--flat` reads the path as without a parent; under any other inherited parent, or another project's, the path is read as given, and a `not nested:` line says so. **Every `tcw capabilities add` names its status**, because `add` without `--status` writes a `Missing` record, which the records check refuses for a declared `new` path. Use the status the capability really has: `Supported`, or `Partial` with the gap described in its `Gaps` field (`--field Gaps=<text>`), or `Blocked` with what blocks it in its `Blocked by` field (`--field "Blocked by=<capability>"`), each given in the same `add` command. `tcw validate` requires those fields, so `add` refuses `Partial` or `Blocked` without its field (exit 2) and writes nothing.
+- **New capability:** `tcw capabilities add <namespace/path> "<Capability name>" --status Supported`, with its description on stdin. `--parent <capability>` records the capability it belongs under and makes the folder inside the parent's: the path is then read inside the parent's folder (`--parent billing/invoices` with `bulk` makes `billing/invoices/bulk`), unless it already starts with the parent's path; the new folder must be directly inside the parent's, so a deeper path such as `extra/bulk` is refused (exit 2): give the deeper capability as `--parent` instead. An inherited parent holds the folder when the project has its own override at its path. `--flat` reads the path as without a parent; under any other inherited parent, or another project's, the path is read as given, and a `not nested:` line says so. **Every `tcw capabilities add` names its status**, because `add` without `--status` writes a `Missing` record, which the records check refuses for a declared `new` path. A `Partial` capability carries its gap in `--field Gaps=<text>`, and a `Blocked` one what blocks it in `--field "Blocked by=<capability>"`, in the same `add` command: `tcw validate` requires those fields, so `add` refuses either without its field (exit 2) and writes nothing.
 - **Changed capability:** edit its description and fields (`tcw capabilities set <path> --field K=V`, `--status <S>`).
-- **Removed capability:** `tcw capabilities rm <path>`. `rm` deletes one of the project's own capabilities, an override included (it then says what the path shows), and refuses — deleting nothing — an inherited one, one with capabilities nested under it, and one another capability still references through `Superseded by`, `Blocked by`, `Roles`, `When` or `parent`; the message names what to repoint or remove first. A behavior folded into another capability is removed, not marked `Omitted` (that means "we deliberately don't have this").
+- **Removed capability:** `tcw capabilities rm <path>`. `rm` deletes one of the project's own capabilities, an override included (it then says what the path shows), and refuses — deleting nothing — an inherited one, one with capabilities nested under it, and one another capability still references through `Superseded by`, `Blocked by`, `Roles`, `When` or `parent`; the message names what to repoint or remove first.
 - **Renamed or moved capability:** `tcw capabilities rename <path> <name>` changes the last part of its path, and `tcw capabilities move <path> --into <id-path>` (or `--top`) moves its folder; the capabilities nested in it go with it, and every reference to it in the project's own records and documents is rewritten. Each prints one `<old full id> -> <new full id>` line per identifier changed; references in other projects are not rewritten, so pass those lines on. Only the project's own capabilities can be renamed or moved, and never an override (exit 3), which must stay at the path of what it overrides.
 
 **No flipping at completion.** Nothing changes the records later. The move out
@@ -80,9 +83,6 @@ of implement checks the declaration against the ledger — every `new` and
 `changed` capability present, no `new` one still `Missing`, every `removed` one
 gone — and refuses the move until it holds. Review then checks that the records
 say what the code does.
-
-**`Missing` means a known gap the team has acknowledged**, not a plan: a
-capability users should have and do not, written down so it is not forgotten.
 
 **Changes in another project's ledger.** An entry is checked in the ledger of
 the project its full identifier names, against that project's own capability
@@ -97,34 +97,26 @@ the path inside its store: `tcw -C <folder> capabilities add <path> "<Name>" --s
 `set` and `rm` the same way, where `tcw project path <id>` prints the
 project's folder. Run from here, those commands are refused with exit 3, and
 the message names the folder to run them in. An entry naming a project not on
-this machine cannot be checked, and `tcw validate` reports it.
+this machine cannot be checked, and `tcw validate` reports it. The wording of
+a record in another project follows that project's instructions, read with
+`tcw -C <folder> capabilities procedure create`.
 
-## Contradiction-detection (at the moment of change)
+## Checks on references (at the moment of change)
 
-Before recording or altering a capability, check it against the standing ledger: `tcw capabilities search <term>` / `tcw capabilities show <path>` for an existing capability the change would contradict (a new capability that conflicts with a `Supported` one; a status that disagrees with reality). Add `--scope up` to include the capabilities the project inherits. Run `tcw validate` (non-zero ⇒ structural problems to fix first). A capability reported as incomplete because it "overrides nothing" usually overrode one that was moved or removed. Whether two capabilities _semantically_ contradict is judgment — surface candidates to the human; never silently overwrite.
+Before recording or altering a capability, the `capabilities-create` skill
+checks it against the standing ledger. Run `tcw validate` too (non-zero ⇒
+structural problems to fix first). A capability reported as incomplete because
+it "overrides nothing" usually overrode one that was moved or removed.
 
-When a capability describes behavior around a registered taxonomy feature, set
-`Feature=<feature-ref>` in addition to any useful `Subject=<taxonomy-ref>`.
 `tcw validate` checks that `Feature` resolves to a taxonomy entry whose kind is
 `Feature`, and **`set` checks it too** — a write carrying a reference that does
 not resolve is refused, in the same words, and writes nothing. That covers all
 six reference-bearing fields (`Subject`, `Feature`, `Superseded by`,
-`Blocked by`, `Roles`, `When`), so **order matters**: register the taxonomy
-Feature before the capability naming it, and a `roles/…` capability before the
-capability listing it. Only the references a write supplies are checked, so a
+`Blocked by`, `Roles`, `When`), so **order matters**: a `roles/…` capability
+goes in before the capability listing it, as a taxonomy Feature does before the
+capability naming it. Only the references a write supplies are checked, so a
 capability already holding a bad one is still repairable with
 `--status Omitted`.
-
-If no suitable Feature exists, do not invent an unregistered string in the
-capability. Use `taxonomy` to add or clarify the Feature first, then link it
-from the capability.
-
-A capability's `description.md` body may also cross-reference other objects in
-prose by their addresses, `[text](tcw://<project-id>.capabilities/<path>)` (or
-`.taxonomy` and `.work` in place of `.capabilities`), in this project or in any
-other project TCW can find — additive to the structured `Subject`/`Feature`
-pointers, not a replacement. `tcw validate` resolves these links and the
-`tcw serve` viewer makes them clickable.
 
 ## Inheritance (capabilities from parent projects)
 

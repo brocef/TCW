@@ -502,6 +502,25 @@ def _merge_config(dest: Path, key: str, value) -> None:
     config.write_text(yaml.safe_dump(doc, sort_keys=False, width=100))
 
 
+# The customized variant's house rules for writing records (TCW-199), composed
+# after TCW's own text. Each leaves a fixed marker in what the agent writes, so
+# cases B14 and B15 can tell a run that read the project's instructions from
+# one that did not.
+CAPABILITY_RULE = ("House rule: end every capability description with the line "
+                   "`Reviewed-by: product-desk`.")
+TAXONOMY_RULE = ("House rule: end every taxonomy term's description with the line "
+                 "`Glossary-owner: language-desk`.")
+
+
+def _set_top(dest: Path, key: str, value) -> None:
+    """Set a top-level key of the project's config, preserving the rest."""
+    config = dest / SENTINEL
+    doc = yaml.safe_load(config.read_text()) or {}
+    section = doc.setdefault(key, {})
+    section.update(value)
+    config.write_text(yaml.safe_dump(doc, sort_keys=False, width=100))
+
+
 def _declare_documentation(dest: Path) -> None:
     """The `work.documentation` entries case B10 needs something to fire on."""
     _merge_config(dest, "documentation", [
@@ -567,6 +586,10 @@ def _customize(dest: Path, stage_items: dict[str, str]) -> dict[str, str]:
         "qa": {"prompt": [inherit(), {"blob": QA_PERSON_DECIDES}]},
         "postmortem": {"prompt": [{"blob": ""}]},
     })
+    _set_top(dest, "capabilities", {"procedures": {"create": [
+        inherit(), {"blob": CAPABILITY_RULE}]}})
+    _set_top(dest, "taxonomy", {"procedures": {"create": [
+        inherit(), {"blob": TAXONOMY_RULE}]}})
     return nonces
 
 
@@ -584,6 +607,12 @@ def _assert_customized(dest: Path, stage_items: dict[str, str],
             raise AssertionError(
                 f"the {kind!r} nonce did not reach `tcw work stage prompt "
                 f"{stage}`; the binding resolved to:\n{text[:400]}")
+
+    for axis, rule in (("capabilities", CAPABILITY_RULE),
+                       ("taxonomy", TAXONOMY_RULE)):
+        if rule not in _run(dest, axis, "procedure", "create"):
+            raise AssertionError(f"the house rule did not reach `tcw {axis} "
+                                 f"procedure create`")
 
     # Not a nonce: the resolver emits a pointer and never reads the skill body.
     review = _run(dest, "work", "stage", "prompt", "review",
