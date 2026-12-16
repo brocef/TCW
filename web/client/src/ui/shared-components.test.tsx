@@ -4,6 +4,7 @@ import { capability, term, workItem } from "../test-fixtures"
 import { useState } from "react"
 import { LinkContext } from "./link-context"
 import { ProjectIdContext } from "./project-context"
+import { pathFor } from "./route-utils"
 import { ItemMeta, Markdown, MarkdownEditor, Tree } from "./shared-components"
 
 const modified = "2026-07-22T18:30:00Z"
@@ -133,14 +134,23 @@ test("a row the backend could not read says its stage is unavailable", () => {
 const URI = "tcw://orchestrator/W/2026-01-01-x"
 const OFF_BOARD = "In project orchestrator; open it there"
 
-function renderResolved(resolved: unknown, source?: string) {
+function renderResolved(resolved: unknown, source?: string, uri = URI) {
     globalThis.fetch = vi.fn().mockImplementation(async () => ({
         ok: true,
-        json: async () => ({ [URI]: resolved }),
+        json: async () => ({ [uri]: resolved }),
     }))
     return render(
-        <Markdown source={source ?? `See [the epic](${URI}).`} resolveLinks />
+        <Markdown source={source ?? `See [the epic](${uri}).`} resolveLinks />
     )
+}
+
+/** The `uris` the component asked `/api/resolve` about. */
+function askedUris(): string[] {
+    const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [path, init] = fetch.mock.calls[0]
+    expect(path).toBe("/api/resolve")
+    return JSON.parse(init.body).uris
 }
 
 test("labels another project's reference and names its project", async () => {
@@ -244,6 +254,40 @@ test("shows an unresolved reference inert, with the reason it failed", async () 
     await waitFor(() => expect(anchor).toHaveClass("tcw-inert"))
     expect(anchor).not.toHaveClass("tcw-other-project")
     expect(anchor).toHaveAttribute("title", "no such work item: x")
+    expect(container.querySelector(".tcw-project-badge")).toBeNull()
+})
+
+// TCW-155: a URI scheme is case-insensitive, and the server reads `TCW://` as
+// `tcw://`, so the component asks about such a link and applies the answer.
+const UPPER_URI = "TCW://p.work/x"
+
+test("resolves a link whose scheme is upper case", async () => {
+    renderResolved(
+        { ok: true, axis: "work", key: "p.work/x" },
+        undefined,
+        UPPER_URI
+    )
+    const anchor = await screen.findByText("the epic")
+    await waitFor(() =>
+        expect(anchor).toHaveAttribute("data-nav-key", "p.work/x")
+    )
+    expect(askedUris()).toEqual([UPPER_URI])
+    expect(anchor).toHaveAttribute("href", pathFor("work", "p.work/x"))
+    expect(anchor).toHaveAttribute("data-nav-axis", "work")
+    expect(anchor).not.toHaveClass("tcw-inert")
+})
+
+test("shows inert an upper-case link that does not resolve", async () => {
+    const { container } = renderResolved(
+        { ok: false, reason: "unresolved", detail: "d" },
+        undefined,
+        UPPER_URI
+    )
+    const anchor = await screen.findByText("the epic")
+    await waitFor(() => expect(anchor).toHaveClass("tcw-inert"))
+    expect(askedUris()).toEqual([UPPER_URI])
+    expect(anchor).not.toHaveAttribute("href")
+    expect(anchor).toHaveAttribute("title", "d")
     expect(container.querySelector(".tcw-project-badge")).toBeNull()
 })
 

@@ -86,8 +86,9 @@ function neutralize(anchor: HTMLAnchorElement, uri: string) {
  * matching how the inert class is applied to this same `marked` output.
  *
  * No guard against inserting twice, because the caller cannot reach the same
- * anchor twice: it selects `a[href^="tcw://"]` from the live DOM, and every
- * anchor treated here has had its href removed. */
+ * anchor twice: it selects the anchors whose href has the tcw:// scheme
+ * (`tcwAnchors`) from the live DOM, and every anchor treated here has had its
+ * href removed. */
 function markOtherProject(anchor: HTMLAnchorElement, project: string) {
     anchor.classList.add("tcw-other-project")
     anchor.title = `In project ${project}; open it there`
@@ -103,6 +104,17 @@ function markOtherProject(anchor: HTMLAnchorElement, project: string) {
     badge.after(note)
 }
 
+/** Every anchor under `root` whose href starts with the tcw:// scheme in any
+ * case: URI schemes are case-insensitive, and the server reads `TCW://` as
+ * `tcw://` (TCW-155). Compared here rather than with a CSS selector, whose
+ * attribute match is case-sensitive. */
+function tcwAnchors(root: ParentNode): HTMLAnchorElement[] {
+    return [...root.querySelectorAll<HTMLAnchorElement>("a[href]")].filter(
+        (anchor) =>
+            anchor.getAttribute("href")!.slice(0, 6).toLowerCase() === "tcw://"
+    )
+}
+
 export function Markdown({
     source,
     resolveLinks = false,
@@ -114,11 +126,7 @@ export function Markdown({
     const html = useMemo(() => marked.parse(source || "") as string, [source])
     useEffect(() => {
         if (!resolveLinks || !container.current) return
-        const anchors = [
-            ...container.current.querySelectorAll<HTMLAnchorElement>(
-                'a[href^="tcw://"]'
-            ),
-        ]
+        const anchors = tcwAnchors(container.current)
         if (!anchors.length) return
         const uris = anchors.map((anchor) => anchor.getAttribute("href")!)
         // Superseded by the next render: React runs this cleanup before the next
@@ -140,10 +148,7 @@ export function Markdown({
             // is a silent no-op, and it is why every reference on a work item's
             // document tab stayed unmarked (`work-document-tabs.tsx` resets state
             // in a mount effect, which runs after this one and re-renders).
-            const live =
-                container.current?.querySelectorAll<HTMLAnchorElement>(
-                    'a[href^="tcw://"]'
-                ) ?? []
+            const live = container.current ? tcwAnchors(container.current) : []
             for (const anchor of live) {
                 const uri = anchor.getAttribute("href")!
                 const resolved = result.data?.[uri]

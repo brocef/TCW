@@ -1,0 +1,4 @@
+id: gc
+projects:
+  parent:
+    c0: ..

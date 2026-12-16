@@ -202,6 +202,7 @@ RENAME = "no command can be given a folder whose name breaks that rule: rename i
     ("tcw://demo.taxonomy/has.dot", "taxonomy", "the id-part 'has.dot' breaks"),
     ("tcw://demo.work/2026-01-01-a.b", "work", "the id-part '2026-01-01-a.b' breaks"),
     ("tcw://demo.taxonomy/has.dot", "capabilities", "the id-part 'has.dot' breaks"),
+    ("TCW://demo.capabilities/cli/has.dot", "capabilities", "the id-part 'has.dot' breaks"),
 ])
 def test_input_naming_a_folder_that_breaks_the_rule_says_to_rename_it(text, namespace,
                                                                         says):
@@ -227,14 +228,46 @@ def test_a_typing_slip_is_not_called_a_folder_to_rename(text):
 
 @pytest.mark.parametrize("text", ["TCW://demo.work/x", "Tcw://demo.work/x",
                                   "TCW://demo.path/"])
-def test_an_upper_case_scheme_is_refused_as_an_address_not_a_folder(text):
-    """`TCW://` is refused as `tcw -C` and a store location refuse it, as an
-    address, never read as an id-path whose first part `TCW:` is a folder
-    to rename."""
+def test_an_upper_case_scheme_is_read_as_the_address(text):
+    """TCW-155: the scheme is read in any case (RFC 3986 section 3.1), so
+    `TCW://` gives exactly what `tcw://` gives: the object, or for a folder
+    address the same "names a folder" refusal. Never an id-path whose first
+    part `TCW:` is a folder to rename."""
+    lower = "tcw://" + text[len("tcw://"):]
+    try:
+        expected = sort_input(lower, "work", KEY)
+    except MalformedId as error:
+        with pytest.raises(MalformedId) as caught:
+            sort_input(text, "work", KEY)
+        assert str(caught.value) == str(error).replace(lower, text)
+        assert "names a folder, not a" in str(caught.value)
+        assert "is not a tcw:// address" not in str(caught.value)
+    else:
+        assert sort_input(text, "work", KEY) == expected
+
+
+def test_parse_address_reads_the_scheme_in_any_case():
+    """TCW-155: the same identifier for either case, written back in lower
+    case."""
+    found = parse_address("TCW://demo.work/x")
+    assert found == parse_address("tcw://demo.work/x")
+    assert found.address() == "tcw://demo.work/x"
+
+
+@pytest.mark.parametrize("text", ["tcw://Demo.work/x", "TCW://Demo.work/x"])
+def test_upper_case_after_the_scheme_is_still_refused(text):
+    """TCW-155 AC 5: only the scheme is read in any case."""
     with pytest.raises(MalformedId) as caught:
-        sort_input(text, "work", KEY)
-    message = str(caught.value)
-    assert message == f"{text!r} is not a tcw:// address", message
+        parse_address(text)
+    assert "the part before the first '/' is lowercase" in str(caught.value)
+
+
+@pytest.mark.parametrize("text", ["tcw://T/x", "TCW://T/x"])
+def test_a_3x_address_with_an_upper_case_scheme_is_still_3x(text):
+    """TCW-155 AC 6: told apart as a 3.x reference, not a malformed 4.x one."""
+    assert is_3x_address(text)
+    with pytest.raises(ThreeXReference):
+        parse_address(text)
 
 
 @pytest.mark.parametrize("namespace, noun", [

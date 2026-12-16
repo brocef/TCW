@@ -367,16 +367,22 @@ def test_a_worktree_of_this_project_is_not_compared_with_itself(tcw, tmp_path):
 
 
 @pytest.mark.parametrize("component", ["work", "taxonomy", "capabilities"])
-def test_a_location_with_an_uppercase_scheme_is_a_refused_address_not_a_folder(
+def test_a_location_with_an_uppercase_scheme_is_read_as_the_address(
         tcw, tmp_path, component):
-    """The scheme is told apart from a folder in any case, so `TCW://` gets
-    the address refusal rather than being looked for as a folder `TCW:`."""
-    app = _project(tmp_path, "app")
-    init(["taxonomy", "capabilities"], app)
-    set_location(app, component, "TCW://app.path/other")
-    checked = tcw(["validate"], app)
-    assert checked.code == 1
-    assert "not a directory" not in checked.out + checked.err
-    [line] = [line for line in checked.out.splitlines() if f"{component}.path" in line]
-    assert line.startswith("error: .tcw/tcw-config.yaml: ")
-    assert "is not a tcw:// address" in line
+    """TCW-155: a location written `TCW://` is the folder address
+    `tcw://app.path/other`, so validate says of it what it says of the
+    lower-case form, and never that it is not an address."""
+    reports = {}
+    for scheme, folder in (("tcw", "lower"), ("TCW", "upper")):
+        (tmp_path / folder).mkdir()
+        app = _project(tmp_path / folder, "app")
+        init(["taxonomy", "capabilities"], app)
+        set_location(app, component, f"{scheme}://app.path/other")
+        checked = tcw(["validate"], app)
+        assert "is not a tcw:// address" not in checked.out + checked.err
+        lines = [line.replace(f"{scheme}://", "tcw://").replace(str(tmp_path / folder), "<root>")
+                 for line in checked.out.splitlines() if f"{component}.path" in line]
+        reports[scheme] = (checked.code, lines)
+    assert reports["TCW"] == reports["tcw"]
+    [line] = reports["tcw"][1]
+    assert line.endswith("<root>/app/other"), line

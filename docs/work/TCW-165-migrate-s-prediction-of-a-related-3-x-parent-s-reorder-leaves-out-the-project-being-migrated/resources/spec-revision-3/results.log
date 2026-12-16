@@ -1,0 +1,139 @@
+== 2,522 pairs of families-400.json (OFF=1000), parents first
+main: agree 2421 of 2522; rounds of the first run {0: 2522}
+patchE.py alone (Design 3.1-3.4): agree 2481 of 2522; rounds of the first run {0: 697, 1: 1759, 2: 66}
+chosen (patchE.py, FIX5=1 E3D=1 ANC=own): agree 2481 of 2522; rounds of the first run {0: 697, 1: 1761, 2: 64}
+all-E: main agrees and it does not: []; it agrees and main does not: 60
+all-C: main agrees and it does not: []; it agrees and main does not: 60
+chosen and revision 2's patchD.py (its par-D run) differ in agreement on: []
+
+(compare400.py, patchE.py alone, with the trial counts)
+pairs 2522 main agrees 2421 patchE.py-alone agrees 2481
+main agrees, chosen not: []
+chosen agrees, main not: 60
+rounds of the first run (chosen): {0: 697, 1: 1759, 2: 66}
+chosen and patchD differ in agreement on: []
+chosen and patchD differ in the first run's order on: []
+re-checks (every migrate of the runs) 11970 with a pair recorded only in a trial 612 with such a pair failing 1 re-checks withholding 66
+
+== patchE.py without Design 3.5 (no E3D, FIX5=1), dry runs (first measurement)
+d400 chosen: runs 2522 rounds {0: 697, 1: 1759, 2: 66} one-round identical to main 2456 differ 0; rechecks with a trial-only pair 193, with one failing 1
+   TRIALFAIL {'cwd': '/private/tmp/claude-501/s/918814557299/scratchpad/r3/fam400/150/ws/c1', 'trial_only': ['c0'], 'trial_only_failing': ['c0'], 'failed': ['c0', 'p']}
+dg3 chosen: runs 926 rounds {0: 252, 1: 645, 2: 29} one-round identical to main 897 differ 0; rechecks with a trial-only pair 64, with one failing 2
+   TRIALFAIL {'cwd': '/private/tmp/claude-501/s/918814557299/scratchpad/r3/famg3/62/ws/c1', 'trial_only': ['c0'], 'trial_only_failing': ['c0'], 'failed': ['c0', 'p']}
+   TRIALFAIL {'cwd': '/private/tmp/claude-501/s/918814557299/scratchpad/r3/famg3/91/ws/c1', 'trial_only': ['c0'], 'trial_only_failing': ['c0'], 'failed': ['c0', 'p']}
+ds4 chosen: runs 3757 rounds {0: 1051, 1: 2615, 2: 91} one-round identical to main 3666 differ 0; rechecks with a trial-only pair 175, with one failing 2
+   TRIALFAIL {'cwd': '/private/tmp/claude-501/s/918814557299/scratchpad/r3/fams4/150/ws/c1', 'trial_only': ['c0'], 'trial_only_failing': ['c0'], 'failed': ['c0', 'p']}
+   TRIALFAIL {'cwd': '/private/tmp/claude-501/s/918814557299/scratchpad/r3/fams4/343/ws/c0', 'trial_only': ['p'], 'trial_only_failing': ['p'], 'failed': ['p']}
+
+== patchE.py with FIX5=1 E3D=1 (no Design 3.6): withholding pairs of the g3 and s4 sets
+/private/tmp/claude-501/s/918814557299/scratchpad/r3/withheld-main.json agree 5 of 119
+/private/tmp/claude-501/s/918814557299/scratchpad/r3/withheld-chosen.json agree 111 of 119
+withholding pairs 119
+main agrees 5 chosen agrees 111 of 119
+  REGRESSION {'name': 'ds4/188-c1', 'first': 'n3, n4, n2, p, c1', 'validate': 'n4, n3, n2, p, c1', 'restfail': 0, 'rounds': 2, 'firstcode': 0}
+  REGRESSION {'name': 'ds4/412-c0', 'first': 'n1, n2, n0, p, c0', 'validate': 'n2, n1, n0, p, c0', 'restfail': 0, 'rounds': 2, 'firstcode': 0}
+  REGRESSION {'name': 'ds4/555-c0', 'first': 'n2, n1, n3, n0, p, c0', 'validate': 'n2, n3, n1, n0, p, c0', 'restfail': 0, 'rounds': 2, 'firstcode': 0}
+  REGRESSION {'name': 'ds4/557-c0', 'first': 'n3, n4, n0, n1, p, c0', 'validate': 'n4, n3, n0, n1, p, c0', 'restfail': 0, 'rounds': 2, 'firstcode': 0}
+  REGRESSION {'name': 'ds4/571-gc', 'first': 'n2, n0, n3, p, n1, c0, gc', 'validate': 'n3, n2, n0, p, n1, c0, gc', 'restfail': 0, 'rounds': 2, 'firstcode': 0}
+
+== chosen design, dry runs (Goal 3) and withholding pairs
+d400 chosen: runs 2522 rounds {0: 697, 1: 1761, 2: 64} one-round identical to main 2458 differ 0; rechecks with a trial-only pair 0, with one failing 0
+dg3 chosen: runs 926 rounds {0: 252, 1: 644, 2: 30} one-round identical to main 896 differ 0; rechecks with a trial-only pair 0, with one failing 0
+ds4 chosen: runs 3757 rounds {0: 1051, 1: 2621, 2: 85} one-round identical to main 3672 differ 0; rechecks with a trial-only pair 0, with one failing 0
+/private/tmp/claude-501/s/918814557299/scratchpad/r3/withheld-main.json agree 1 of 115
+/private/tmp/claude-501/s/918814557299/scratchpad/r3/withheld-chosen.json agree 111 of 115
+withholding pairs 115
+main agrees 1 chosen agrees 111 of 115
+  REGRESSION {'name': 'ds4/571-gc', 'first': 'n2, n0, n3, p, n1, c0, gc', 'validate': 'n3, n2, n0, p, n1, c0, gc', 'restfail': 0, 'rounds': 2, 'firstcode': 0}
+
+== fixtures.json, run by run (fixcheck.log)
+premigrated 18 failed []
+fx-main.json agree 12 of 14
+fx-rev1.json agree 2 of 14
+fx-D.json agree 10 of 14
+fx-E.json agree 11 of 14
+fx-chosen.json agree 12 of 14
+seed-86 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n4, n3, n2, n0, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-150 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n0, n2, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-175 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n3, n2, n1, n0, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-292 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n2, n1, n3, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-356 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n2, n0, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-293 ws
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n3, n2, n1, n0, p | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-135 ws/c0
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n4, n3, n2, n1, p, n0, c0 | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-135 ws/c1
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n4, n3, n2, n1, p, c1 | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+uc4-other-repo other/a
+   main   DISAGREE migrate: n2, n1, n0, p, a | validate: n1, n2, n0, p, a | rounds 0 restfail 0
+   rev1   agree    migrate: n1, n2, n0, p, a | validate: n1, n2, n0, p, a | rounds 2 restfail 0
+   D      DISAGREE migrate: n2, n1, n0, p, a | validate: n1, n2, n0, p, a | rounds 1 restfail 0
+   E      agree    migrate: n1, n2, n0, p, a | validate: n1, n2, n0, p, a | rounds 2 restfail 0
+   chosen agree    migrate: n1, n2, n0, p, a | validate: n1, n2, n0, p, a | rounds 2 restfail 0
+shared-below other/a
+   main   agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n2, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 2 restfail 0
+   D      agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 1 restfail 0
+   E      agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 1 restfail 0
+   chosen agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 1 restfail 0
+upstream-then-parent ws/a
+   main   DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 0 restfail 0
+   rev1   DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+   D      DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+   E      DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+   chosen DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+seed-s4-343 ws/c0
+   main   agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 0 restfail 0
+   rev1   agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 2 restfail 0
+   D      agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 1 restfail 0
+   E      agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 2 restfail 0
+   chosen agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 1 restfail 0
+seed-s4-412 ws/c0
+   main   agree    migrate: n2, n1, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n2, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 2 restfail 0
+   D      DISAGREE migrate: n1, n2, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 2 restfail 0
+   E      DISAGREE migrate: n1, n2, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 2 restfail 0
+   chosen agree    migrate: n2, n1, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 1 restfail 0
+seed-s4-571 ws/c0/gc
+   main   agree    migrate: n3, n2, n0, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0
+   D      DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0
+   E      DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0
+   chosen DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0

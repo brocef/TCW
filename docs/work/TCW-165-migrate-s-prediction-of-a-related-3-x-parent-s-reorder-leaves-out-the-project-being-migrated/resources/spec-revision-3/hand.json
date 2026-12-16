@@ -1,0 +1,38 @@
+{
+ "repro": {
+  "repos": ["far/n0", "far/n1", "far/n2", "ws"],
+  "premigrate": ["far/n2", "far/n1", "far/n0"],
+  "files": {
+   "far/n1": "id: n1\n", "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/g": "id: g\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n"}},
+ "uc4-other-repo": {
+  "repos": ["far/n0", "far/n1", "far/n2", "ws", "other/a"],
+  "premigrate": ["far/n2", "far/n1", "far/n0"],
+  "files": {
+   "far/n1": "id: n1\n", "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/g": "id: g\nprojects:\n  parent:\n    p: ..\n  upstream:\n    n2: ../../far/n2\n",
+   "other/a": "id: a\nprojects:\n  upstream:\n    p: ../../ws\n    n1: ../../far/n1\n    n0: ../../far/n0\n    n2: ../../far/n2\n"}},
+ "shared-below": {
+  "repos": ["far/n0", "far/n1", "far/n2", "ws", "other/a"],
+  "premigrate": ["far/n2", "far/n1", "far/n0"],
+  "files": {
+   "far/n1": "id: n1\n", "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: p\nprojects:\n  children:\n    g: g\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/g": "id: g\nprojects:\n  parent:\n    p: ..\n",
+   "other/a": "id: a\nprojects:\n  parent:\n    g: ../../ws/g\n  upstream:\n    n2: ../../far/n2\n"}},
+ "upstream-then-parent": {
+  "repos": ["far/n0", "far/n1", "far/n2", "ws", "u", "x"],
+  "premigrate": ["far/n2", "far/n1", "far/n0"],
+  "files": {
+   "far/n1": "id: n1\n", "far/n2": "id: n2\n",
+   "far/n0": "id: n0\nprojects:\n  upstream:\n    n1: ../n1\n    n2: ../n2\n",
+   "ws": "id: r\nprojects:\n  children:\n    a: a\n  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
+   "ws/a": "id: a\nprojects:\n  parent:\n    r: ..\n  upstream:\n    u: ../../u\n",
+   "u": "id: u\nprojects:\n  parent:\n    x: ../x\n",
+   "x": "id: x\nprojects:\n  upstream:\n    r: ../ws\n    n2: ../far/n2\n"}}
+}

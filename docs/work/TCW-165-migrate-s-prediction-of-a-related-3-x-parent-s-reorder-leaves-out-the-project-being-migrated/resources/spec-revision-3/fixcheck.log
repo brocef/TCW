@@ -1,0 +1,90 @@
+premigrated 18 failed []
+fx-main.json agree 12 of 14
+fx-rev1.json agree 2 of 14
+fx-D.json agree 10 of 14
+fx-E.json agree 11 of 14
+fx-chosen.json agree 12 of 14
+seed-86 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n4, n3, n2, n0, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-150 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n0, n2, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-175 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n3, n2, n1, n0, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-292 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n2, n1, n3, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-356 ws/c0/gc
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n2, n0, p, c0, gc | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-293 ws
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n3, n2, n1, n0, p | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-135 ws/c0
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n4, n3, n2, n1, p, n0, c0 | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+seed-135 ws/c1
+   main   agree    migrate: None | validate: None | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n4, n3, n2, n1, p, c1 | validate: None | rounds 2 restfail 0
+   D      agree    migrate: None | validate: None | rounds 1 restfail 0
+   E      agree    migrate: None | validate: None | rounds 1 restfail 0
+   chosen agree    migrate: None | validate: None | rounds 1 restfail 0
+uc4-other-repo other/a
+   main   DISAGREE migrate: n2, n1, n0, p, a | validate: n1, n2, n0, p, a | rounds 0 restfail 0
+   rev1   agree    migrate: n1, n2, n0, p, a | validate: n1, n2, n0, p, a | rounds 2 restfail 0
+   D      DISAGREE migrate: n2, n1, n0, p, a | validate: n1, n2, n0, p, a | rounds 1 restfail 0
+   E      agree    migrate: n1, n2, n0, p, a | validate: n1, n2, n0, p, a | rounds 2 restfail 0
+   chosen agree    migrate: n1, n2, n0, p, a | validate: n1, n2, n0, p, a | rounds 2 restfail 0
+shared-below other/a
+   main   agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n2, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 2 restfail 0
+   D      agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 1 restfail 0
+   E      agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 1 restfail 0
+   chosen agree    migrate: n2, n1, n0, p, g, a | validate: n2, n1, n0, p, g, a | rounds 1 restfail 0
+upstream-then-parent ws/a
+   main   DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 0 restfail 0
+   rev1   DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+   D      DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+   E      DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+   chosen DISAGREE migrate: None | validate: n1, n2, n0, r, x, u, a | rounds 1 restfail 0
+seed-s4-343 ws/c0
+   main   agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 0 restfail 0
+   rev1   agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 2 restfail 0
+   D      agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 1 restfail 0
+   E      agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 2 restfail 0
+   chosen agree    migrate: n2, n3, n1, p, n0, c0 | validate: n2, n3, n1, p, n0, c0 | rounds 1 restfail 0
+seed-s4-412 ws/c0
+   main   agree    migrate: n2, n1, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n1, n2, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 2 restfail 0
+   D      DISAGREE migrate: n1, n2, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 2 restfail 0
+   E      DISAGREE migrate: n1, n2, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 2 restfail 0
+   chosen agree    migrate: n2, n1, n0, p, c0 | validate: n2, n1, n0, p, c0 | rounds 1 restfail 0
+seed-s4-571 ws/c0/gc
+   main   agree    migrate: n3, n2, n0, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 0 restfail 0
+   rev1   DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0
+   D      DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0
+   E      DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0
+   chosen DISAGREE migrate: n2, n0, n3, p, n1, c0, gc | validate: n3, n2, n0, p, n1, c0, gc | rounds 2 restfail 0

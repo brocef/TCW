@@ -140,8 +140,8 @@ Back and Forward work. Each list is a tree, filtered by the text box above it.
   entries carry; ticking two values of one key shows entries with either, and
   two keys shows entries with both. It is not shown when no entry has a label.
 
-Any `tcw://` link in a document renders as a link inside the app, as
-described above.
+Any `tcw://` link in a document, its scheme written in any case, renders as
+a link inside the app, as described above.
 
 The gear after the tabs chooses **Light**, **Dark** or **System** appearance;
 the choice is kept in the browser, not in the project.
@@ -211,7 +211,8 @@ fails, the item is still made, and the page shows what failed.
 The new-item form accepts a parent or a blocker in another project. One that
 is a ticket of another project on the same Jira site becomes a Jira link;
 any other is recorded in the new item's `tcw-work-item.yaml` file, and Jira
-shows no link for it.
+shows no link for it. Once the item is made, its page says so, in the box of
+warnings shown after a save.
 
 When Jira cannot be reached, or its credentials are not set, the server still
 starts. The board lists the item folders found on disk under a banner that
@@ -240,7 +241,8 @@ of taxonomy and capabilities, which is its own entries and those it inherits.
   parents and children on this machine whose work is kept in files. Another
   project's item, named by its full identifier, is kept with the warning
   "`<full id>` is in project `<id>`, which this page does not check; make sure
-  it exists". In Jira mode such a parent or blocker is placed as the section
+  it exists", and the same warning is shown again on the new item's page
+  once it is created. In Jira mode such a parent or blocker is placed as the section
   on Jira above says.
 - **Assignee** suggests the names already on items and you. In Jira mode it
   offers the people Jira lets the item be assigned to, shown by name, and

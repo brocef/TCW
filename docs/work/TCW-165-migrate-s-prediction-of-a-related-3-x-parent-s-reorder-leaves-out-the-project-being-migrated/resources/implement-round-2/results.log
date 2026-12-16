@@ -1,0 +1,195 @@
+# go.sh (the source as committed at bbf95518 against main at eaf067b3)
+
+01:14:14 start build400
+01:14:14 start buildg3
+01:14:14 start builds4
+families 150 premigrated 127 failed 0
+01:14:40 end buildg3
+families 400 premigrated 304 failed 0
+01:15:20 end build400
+families 600 premigrated 472 failed 0
+01:15:53 end builds4
+2522
+01:15:53 start dry400
+01:15:53 start dryg3
+01:15:53 start drys4
+dg3 new: runs 926 rounds {0: 252, 1: 644, 2: 30} one-round identical to main 896 differ 0; withheld 30
+01:18:45 end dryg3
+01:18:48 start new 0
+d400 new: runs 2522 rounds {0: 697, 1: 1761, 2: 64} one-round identical to main 2458 differ 0; withheld 64
+01:23:18 end dry400
+01:23:19 start new 1
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-new-0.json agree 620 of 631
+01:26:10 end new 0
+01:26:14 start new 2
+ds4 new: runs 3757 rounds {0: 1051, 1: 2621, 2: 85} one-round identical to main 3672 differ 0; withheld 85
+01:26:54 end drys4
+01:26:54 start new 3
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-new-1.json agree 621 of 631
+01:30:47 end new 1
+01:30:50 start main 0
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-new-2.json agree 620 of 630
+01:33:52 end new 2
+01:33:55 start main 1
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-new-3.json agree 621 of 630
+01:34:27 end new 3
+01:34:30 start main 2
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-main-0.json agree 604 of 631
+01:38:15 end main 0
+01:38:16 start main 3
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-main-1.json agree 600 of 631
+01:41:09 end main 1
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-main-2.json agree 607 of 630
+01:41:39 end main 2
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/all-main-3.json agree 612 of 630
+01:45:10 end main 3
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/withheld-main.json agree 2 of 115
+/private/tmp/claude-501/s/918814557299/scratchpad/impl165/withheld-new.json agree 111 of 115
+withholding pairs 115
+main agrees 2 new agrees 111 of 115
+  differs dg3/1-c0 main False new True n3, n2, n1, p, c0 | n3, n2, n1, p, c0
+  differs dg3/1-c1 main False new True n3, n2, n1, p, n0, c1 | n3, n2, n1, p, n0, c1
+  differs dg3/8-c0 main False new True n1, n3, n2, p, n0, c0 | n1, n3, n2, p, n0, c0
+  differs dg3/10-c0 main False new True n4, n3, n2, n1, n0, p, c0 | n4, n3, n2, n1, n0, p, c0
+  differs dg3/18-c1 main False new True n2, n4, n0, n3, p, c1 | n2, n4, n0, n3, p, c1
+  differs dg3/22-c0 main False new True n2, n0, n1, p, c0 | n2, n0, n1, p, c0
+  differs dg3/36-gc main False new True n3, n0, p, n2, c0, gc | n3, n0, p, n2, c0, gc
+  differs dg3/42-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs dg3/48-gc main False new True n4, n3, n0, n1, n2, p, c0, gc | n4, n3, n0, n1, n2, p, c0, gc
+  differs dg3/61-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs dg3/62-c0 main False new True n2, n4, n3, n1, n0, p, c0 | n2, n4, n3, n1, n0, p, c0
+  differs dg3/62-c1 main False new True n2, n4, n3, n1, n0, p, c1 | n2, n4, n3, n1, n0, p, c1
+  differs dg3/63-c1 main False new True n1, n3, n2, n0, p, c1 | n1, n3, n2, n0, p, c1
+  differs dg3/78-gc main False new True n4, n2, n0, p, c0, gc | n4, n2, n0, p, c0, gc
+  differs dg3/79-gc main False new True n1, n2, n0, p, c0, gc | n1, n2, n0, p, c0, gc
+  differs dg3/81-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs dg3/91-c0 main False new True n3, n2, n0, n4, n1, p, c0 | n3, n2, n0, n4, n1, p, c0
+  differs dg3/91-c1 main False new True n3, n2, n0, n4, n1, p, c1 | n3, n2, n0, n4, n1, p, c1
+  differs dg3/97-gc main False new True n2, n0, n1, p, c0, gc | n2, n0, n1, p, c0, gc
+  differs dg3/99-gc main False new True n2, n0, p, n1, c0, gc | n2, n0, p, n1, c0, gc
+  differs dg3/105-c1 main False new True n1, n2, n0, p, c1 | n1, n2, n0, p, c1
+  differs dg3/112-gc main False new True n3, n2, n0, p, c0, n1, gc | n3, n2, n0, p, c0, n1, gc
+  differs dg3/115-gc main False new True n3, n0, n1, p, n2, c0, gc | n3, n0, n1, p, n2, c0, gc
+  differs dg3/121-gc main False new True n4, n3, n2, n1, n0, p, c0, gc | n4, n3, n2, n1, n0, p, c0, gc
+  differs dg3/123-gc main False new True n2, n3, n1, p, c0, gc | n2, n3, n1, p, c0, gc
+  differs dg3/130-c0 main False new True n2, n3, n1, p, c0 | n2, n3, n1, p, c0
+  differs dg3/130-c1 main False new True n2, n3, n1, p, c1 | n2, n3, n1, p, c1
+  differs dg3/139-gc main False new True n0, n1, n2, p, c0, gc | n0, n1, n2, p, c0, gc
+  differs dg3/145-c0 main False new True n2, n3, n1, n0, p, c0 | n2, n3, n1, n0, p, c0
+  differs ds4/1-gc main False new True n3, n4, n2, n0, p, c0, gc | n3, n4, n2, n0, p, c0, gc
+  differs ds4/3-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs ds4/22-gc main False new True n4, n3, n0, p, n2, c0, n1, gc | n4, n3, n0, p, n2, c0, n1, gc
+  differs ds4/27-gc main False new True n2, n4, n3, p, c0, gc | n2, n4, n3, p, c0, gc
+  differs ds4/41-gc main False new True n4, n3, n1, n0, p, c0, n2, gc | n4, n3, n1, n0, p, c0, n2, gc
+  differs ds4/48-gc main False new True n1, n2, p, c0, n0, gc | n1, n2, p, c0, n0, gc
+  differs ds4/50-c0 main False new True n0, n4, n2, n1, p, c0 | n0, n4, n2, n1, p, c0
+  differs ds4/56-gc main False new True n1, n2, n0, p, c0, gc | n1, n2, n0, p, c0, gc
+  differs ds4/64-gc main False new True n2, n3, n0, n1, p, c0, gc | n2, n3, n0, n1, p, c0, gc
+  differs ds4/83-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs ds4/84-c1 main False new True n3, n2, n1, n0, p, c1 | n3, n2, n1, n0, p, c1
+  differs ds4/84-gc main False new True n3, n2, n1, n0, p, c0, gc | n3, n2, n1, n0, p, c0, gc
+  differs ds4/86-c0 main False new True n0, n3, n2, n1, p, c0 | n0, n3, n2, n1, p, c0
+  differs ds4/91-gc main False new True n3, n2, n0, p, c0, gc | n3, n2, n0, p, c0, gc
+  differs ds4/106-gc main False new True n4, n1, n0, p, c0, gc | n4, n1, n0, p, c0, gc
+  differs ds4/111-c0 main False new True n1, n2, n0, p, c0 | n1, n2, n0, p, c0
+  differs ds4/114-gc main False new True n3, n2, n0, p, c0, n1, gc | n3, n2, n0, p, c0, n1, gc
+  differs ds4/125-c0 main False new True n0, n3, n2, p, c0 | n0, n3, n2, p, c0
+  differs ds4/138-gc main False new True n4, n3, n2, p, c0, gc | n4, n3, n2, p, c0, gc
+  differs ds4/150-c0 main False new True n2, n0, n1, p, c0 | n2, n0, n1, p, c0
+  differs ds4/150-c1 main False new True n2, n0, n1, p, c1 | n2, n0, n1, p, c1
+  differs ds4/151-gc main False new True n4, n2, n1, n3, p, n0, c0, gc | n4, n2, n1, n3, p, n0, c0, gc
+  differs ds4/159-gc main False new True n0, n2, n1, p, c0, gc | n0, n2, n1, p, c0, gc
+  differs ds4/168-gc main False new True n4, n0, n3, n2, n1, p, c0, gc | n4, n0, n3, n2, n1, p, c0, gc
+  differs ds4/171-gc main False new True n4, n3, n0, p, c0, gc | n4, n3, n0, p, c0, gc
+  differs ds4/173-gc main False new True n1, n0, n2, p, c0, gc | n1, n0, n2, p, c0, gc
+  differs ds4/174-gc main False new True n3, n0, p, n2, c0, n1, gc | n3, n0, p, n2, c0, n1, gc
+  differs ds4/176-c0 main False new True n1, n3, n2, p, n0, c0 | n1, n3, n2, p, n0, c0
+  differs ds4/193-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs ds4/211-c1 main False new True n3, n1, n2, p, c1 | n3, n1, n2, p, c1
+  differs ds4/214-c1 main False new True n0, n2, n3, n1, p, c1 | n0, n2, n3, n1, p, c1
+  differs ds4/218-gc main False new True n4, n3, n2, p, n0, c0, gc | n4, n3, n2, p, n0, c0, gc
+  differs ds4/233-c0 main False new True n4, n3, n2, n1, p, n0, c0 | n4, n3, n2, n1, p, n0, c0
+  differs ds4/272-gc main False new True n1, n2, p, n0, c0, gc | n1, n2, p, n0, c0, gc
+  differs ds4/284-gc main False new True n0, n3, n2, n1, p, c0, gc | n0, n3, n2, n1, p, c0, gc
+  differs ds4/285-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs ds4/295-c0 main False new True n1, n0, n4, n2, p, c0 | n1, n0, n4, n2, p, c0
+  differs ds4/304-c0 main False new True n2, n3, n1, p, n4, c0 | n2, n3, n1, p, n4, c0
+  differs ds4/315-gc main False new True n3, n1, n0, n2, p, c0, gc | n3, n1, n0, n2, p, c0, gc
+  differs ds4/328-gc main False new True n2, n4, n1, n3, n0, p, c0, gc | n2, n4, n1, n3, n0, p, c0, gc
+  differs ds4/332-c0 main False new True n3, n1, n0, p, c0 | n3, n1, n0, p, c0
+  differs ds4/333-gc main False new True n2, n0, n1, p, c0, gc | n2, n0, n1, p, c0, gc
+  differs ds4/334-c0 main False new True n0, n4, n3, n1, p, c0 | n0, n4, n3, n1, p, c0
+  differs ds4/334-c1 main False new True n0, n4, n3, n1, p, c1 | n0, n4, n3, n1, p, c1
+  differs ds4/343-gc main False new True n2, n3, n1, p, n0, c0, gc | n2, n3, n1, p, n0, c0, gc
+  differs ds4/350-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs ds4/369-gc main False new True n4, n3, p, n0, c0, n2, gc | n4, n3, p, n0, c0, n2, gc
+  differs ds4/372-gc main False new True n3, n4, n2, p, c0, gc | n3, n4, n2, p, c0, gc
+  differs ds4/376-c0 main False new True n2, n4, n1, n3, n0, p, c0 | n2, n4, n1, n3, n0, p, c0
+  differs ds4/376-c1 main False new True n2, n4, n1, n3, n0, p, c1 | n2, n4, n1, n3, n0, p, c1
+  differs ds4/377-c1 main False new True n3, n0, n2, n1, p, c1 | n3, n0, n2, n1, p, c1
+  differs ds4/387-gc main False new True n3, n1, n2, p, c0, gc | n3, n1, n2, p, c0, gc
+  differs ds4/396-gc main False new True n4, n0, p, n3, c0, gc | n4, n0, p, n3, c0, gc
+  differs ds4/410-c0 main False new True n3, n4, n2, p, c0 | n3, n4, n2, p, c0
+  differs ds4/418-gc main False new True n2, n0, n3, n1, p, c0, gc | n2, n0, n3, n1, p, c0, gc
+  differs ds4/422-gc main False new True n2, n0, p, n1, c0, gc | n2, n0, p, n1, c0, gc
+  differs ds4/429-gc main False new True n4, n2, n1, n3, p, c0, gc | n4, n2, n1, n3, p, c0, gc
+  differs ds4/431-gc main False new True n4, n3, n1, p, n2, n0, c0, gc | n4, n3, n1, p, n2, n0, c0, gc
+  differs ds4/438-gc main False new True n4, n3, n2, n1, n0, p, c0, gc | n4, n3, n2, n1, n0, p, c0, gc
+  differs ds4/451-gc main False new True n3, n0, n2, n1, p, c0, gc | n3, n0, n2, n1, p, c0, gc
+  differs ds4/459-gc main False new True n3, n2, n1, n0, p, c0, gc | n3, n2, n1, n0, p, c0, gc
+  differs ds4/463-gc main False new True n2, n1, n0, p, c0, gc | n2, n1, n0, p, c0, gc
+  differs ds4/475-c0 main False new True n2, n1, n0, p, c0 | n2, n1, n0, p, c0
+  differs ds4/493-gc main False new True n2, n0, n1, p, c0, gc | n2, n0, n1, p, c0, gc
+  differs ds4/494-gc main False new True n3, n4, n2, p, c0, gc | n3, n4, n2, p, c0, gc
+  differs ds4/496-gc main False new True n3, n2, n1, n0, p, c0, gc | n3, n2, n1, n0, p, c0, gc
+  differs ds4/501-gc main False new True n1, n3, n2, n0, p, c0, gc | n1, n3, n2, n0, p, c0, gc
+  differs ds4/502-gc main False new True n2, n1, n0, p, n3, c0, gc | n2, n1, n0, p, n3, c0, gc
+  differs ds4/519-gc main False new True n1, n4, n3, p, n0, c0, gc | n1, n4, n3, p, n0, c0, gc
+  differs ds4/529-gc main False new True n3, n0, p, n2, c0, n1, gc | n3, n0, p, n2, c0, n1, gc
+  differs ds4/531-gc main False new True n1, n2, n0, p, c0, gc | n1, n2, n0, p, c0, gc
+  differs ds4/536-gc main False new True n0, n1, n2, p, c0, gc | n0, n1, n2, p, c0, gc
+  differs ds4/537-c1 main False new True n2, n0, n1, p, c1 | n2, n0, n1, p, c1
+  differs ds4/542-gc main False new True n1, n0, n2, p, c0, gc | n1, n0, n2, p, c0, gc
+  differs ds4/547-c0 main False new True n2, n1, n3, p, c0 | n2, n1, n3, p, c0
+  differs ds4/549-c0 main False new True n3, n4, n2, n1, p, c0 | n3, n4, n2, n1, p, c0
+  differs ds4/550-c1 main False new True n4, n3, n0, p, c1 | n4, n3, n0, p, c1
+  differs ds4/562-gc main False new True n2, n4, n3, n1, p, c0, gc | n2, n4, n3, n1, p, c0, gc
+  differs ds4/568-gc main False new True n3, n2, n1, n0, p, c0, gc | n3, n2, n1, n0, p, c0, gc
+  REGRESSION ds4/571-gc: first n2, n0, n3, p, n1, c0, gc | validate n3, n2, n0, p, n1, c0, gc (rounds 2)
+  differs ds4/580-c0 main False new True n1, n3, n2, p, c0 | n1, n3, n2, p, c0
+  differs ds4/596-c0 main False new True n1, n2, n0, p, c0 | n1, n2, n0, p, c0
+pairs 2522 agree: main 2423 new 2482
+main agrees, new not: []
+new agrees, main not: 59
+rounds of the first run (new): {0: 697, 1: 1761, 2: 64} most rounds of a later run: 1
+first-run failures: main 0 new 0 ; later-run failures: main 0 new 0
+first run withdrew nothing 2458, files after it differ from main 0 []
+  of those, files after the last run differ 0 []
+no run of the sequence withdrew anything 2458, final files differ 0 []
+first run withdrew 64, files after it differ from main 37
+01:47:40 DONE
+
+# against31.py old31 . (this round against spec revision 3.1's measured outputs)
+
+main: agree before 2421, now 2423; pairs whose orders changed 3
+   273-gc: first n2, n1, n0, p, n4, n3, c0, gc -> n2, n1, n0, p, n4, n3, c0, gc; validate None -> n2, n4, n1, n0, p, n3, c0, gc; agrees False -> False
+   334-c0: first None -> None; validate n4, n3, n2, n1, n0, p, c0 -> None; agrees False -> True
+   86-c0: first None -> None; validate n4, n3, n2, n0, p, c0 -> None; agrees False -> True
+   files after the first run changed: 0; after the last run: 31
+   rounds of the first run changed: 0
+new code against the chosen design as measured: agree before 2481, now 2482; pairs whose orders changed 2
+   273-gc: first n2, n1, n0, p, n4, n3, c0, gc -> n2, n1, n0, p, n4, n3, c0, gc; validate None -> n2, n4, n1, n0, p, n3, c0, gc; agrees False -> False
+   334-c0: first None -> None; validate n4, n3, n2, n1, n0, p, c0 -> None; agrees False -> True
+   files after the first run changed: 0; after the last run: 31
+   rounds of the first run changed: 0
+withheld, main: agree before 1, now 2; changed ['ds4/235-c0']
+   ds4/235-c0: first None -> None; validate n3, n2, n1, n0, p, c0 -> None
+withheld, new code against the chosen design: agree before 111, now 111; changed []
+
+# The four changed comparisons, main just before and just after the TCW-166 merge
+# (e2e2.py with trees from 180fee71^1 and 180fee71; cases in c166.json)
+
+273-gc: before n2, n1, n0, p, n4, n3, c0, gc | None; after n2, n1, n0, p, n4, n3, c0, gc | n2, n4, n1, n0, p, n3, c0, gc; files after the first run the same True, after the last False
+334-c0: before None | n4, n3, n2, n1, n0, p, c0; after None | None; files after the first run the same True, after the last False
+86-c0: before None | n4, n3, n2, n0, p, c0; after None | None; files after the first run the same True, after the last False
+ds4/235-c0: before None | n3, n2, n1, n0, p, c0; after None | None; files after the first run the same True, after the last False

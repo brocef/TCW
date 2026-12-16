@@ -537,9 +537,58 @@ test("a saved new item opens its page without asking about unsaved changes", asy
             )
         )
         expect(confirm).not.toHaveBeenCalled()
+        await screen.findAllByRole("tab")
+        expect(screen.queryByText("Saved with validation issues")).toBeNull()
     } finally {
         confirm.mockRestore()
     }
+})
+
+test("a new item's page shows the warnings its create answered with", async () => {
+    serve({}, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: [
+                    "the parent is not checked",
+                    {
+                        severity: "warning",
+                        where: "parent",
+                        message: "q.work/2026-01-01-x: Jira shows no link",
+                    },
+                ],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "New" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-02-new"
+        )
+    )
+    // Checked after the move, on the new item's page.
+    await screen.findAllByRole("tab")
+    const box = screen
+        .getAllByRole("alert")
+        .find((alert) =>
+            alert.textContent?.includes("Saved with validation issues")
+        )
+    expect(box).toBeDefined()
+    const lines = within(box as HTMLElement)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent)
+    expect(lines).toEqual([
+        "the parent is not checked",
+        "warning: parent: q.work/2026-01-01-x: Jira shows no link",
+    ])
 })
 
 test("staying put when the filter asks keeps the filter and the unsaved work", async () => {

@@ -245,19 +245,22 @@ def parse_full_id(text: Any, namespace: str | None = None) -> FullId:
 def has_scheme(text: str) -> bool:
     """Whether `text` starts with the tcw:// scheme in any case: what tells a
     store location or a `tcw -C` target that is an address from a folder.
-    `TCW://` is then refused by `parse_address`, which reads only the
-    lowercase scheme, rather than looked for as a folder named `TCW:`."""
+    `parse_address` reads the scheme in any case too, as URI schemes are
+    case-insensitive (RFC 3986 section 3.1), and TCW writes it in lower case
+    (TCW-155)."""
     return text[:len(SCHEME)].casefold() == SCHEME
 
 
 def is_3x_address(text: Any) -> bool:
     """Design 2.4: `tcw://[<project>/]<axis>/<ref>`, with no `.` before the
     first `/` after the scheme, an axis of T, C or W and a non-empty ref."""
-    if not isinstance(text, str) or not text.startswith(SCHEME):
+    if not isinstance(text, str) or not has_scheme(text):
         return False
     if looks_full(text[len(SCHEME):]):
         return False
-    return _THREE_X_ADDRESS.fullmatch(text) is not None
+    # The scheme alone is put in lower case: the axis letter after it must
+    # stay upper case, so the pattern is not matched ignoring case.
+    return _THREE_X_ADDRESS.fullmatch(SCHEME + text[len(SCHEME):]) is not None
 
 
 def three_x_address_message(text: str) -> str:
@@ -267,7 +270,7 @@ def three_x_address_message(text: str) -> str:
 
 def parse_address(text: Any) -> FullId | FolderAddress:
     """An object address or a folder address, by Design 2.1 and 2.2."""
-    if not isinstance(text, str) or not text.startswith(SCHEME):
+    if not isinstance(text, str) or not has_scheme(text):
         raise MalformedId(f"{text!r} is not a tcw:// address")
     if is_3x_address(text):
         raise ThreeXReference(three_x_address_message(text))
@@ -380,12 +383,12 @@ def sort_input(text: Any, namespace: str, key_pattern: re.Pattern | None = None)
         raise MalformedId(f"{text[:40]}... is {len(text)} characters; a full "
                           f"identifier is at most {ID_LIMIT}")
     if has_scheme(text):
-        # `TCW://` in any other case is refused by `parse_address` as an
-        # address, as `tcw -C` refuses it, never read as an id-path.
+        # `TCW://` in any other case is read by `parse_address` as the same
+        # address (TCW-155), never as an id-path.
         try:
             found = parse_address(text)
         except MalformedId as error:
-            rename = _address_rename(text) if text.startswith(SCHEME) else ""
+            rename = _address_rename(text)
             raise MalformedId(f"{error}{rename}") from None
         if isinstance(found, FolderAddress):
             raise MalformedId(

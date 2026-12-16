@@ -80,8 +80,13 @@ keeps, whatever it is made of.
 
 ### The rules both kinds share
 
-- Everything before the first `/` (the project ID, the namespace and `.path`)
-  is lowercase.
+- The scheme may be written in any case: `TCW://core.taxonomy/invoice` is
+  the same address as `tcw://core.taxonomy/invoice`, in a command, after
+  `tcw -C`, as a store's location and in a Markdown link. TCW always writes
+  it as `tcw://`, so a link that a rename or move rewrites comes out in lower
+  case.
+- Everything before the first `/` after the scheme (the project ID, the
+  namespace and `.path`) is lowercase.
 - An address holds only letters, digits, `-`, `_`, `.`, `~` and `/`: no
   query (`?`), no fragment (`#`), no port, no user name and no
   percent-encoding (`%20` and the like).
@@ -102,7 +107,9 @@ These are ordinary inline Markdown links, so any Markdown viewer shows them as
 links, and [the local web viewer](web-viewer.md) follows them inside the app.
 They are additional to the structured references (a capability's `Subject`
 and `Feature`, an object's `parent`, a work item's `blocked-by`), not a
-replacement for them. TCW never rewrites stored Markdown. In a project that
+replacement for them. TCW changes such a link only when a
+[rename or move](taxonomy-and-capabilities.md#renaming-and-moving) changes
+the identifier it names. In a project that
 keeps its records' fields as front matter at the top of `description.md`
 ([the record layouts](taxonomy-and-capabilities.md#where-a-records-fields-are-kept)),
 links are read in the description below the front matter only.

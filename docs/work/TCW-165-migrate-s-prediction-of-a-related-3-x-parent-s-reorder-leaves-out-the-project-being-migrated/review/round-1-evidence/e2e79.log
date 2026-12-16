@@ -1,0 +1,80 @@
+new agree 66 of 79
+  MISMATCH new (31, 'c0') migrate: n3, n1, n4, n0, p, c0 | validate: n4, n3, n1, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH new (57, 'gc') migrate: n2, n4, n0, n1, p, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH new (86, 'gc') migrate: n4, n3, n2, n0, p, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH new (135, 'c0') migrate: n4, n3, n2, n1, p, n0, c0 | validate: None | later failures: 0 first code 0
+  MISMATCH new (135, 'c1') migrate: n4, n3, n2, n1, p, c1 | validate: None | later failures: 0 first code 0
+  MISMATCH new (150, 'gc') migrate: n1, n0, n2, p, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH new (154, 'gc') migrate: n0, n3, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH new (175, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH new (179, 'gc') migrate: n0, n4, n2, n1, n3, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH new (273, 'gc') migrate: n1, n2, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH new (292, 'gc') migrate: n2, n1, n3, p, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH new (293, 'p') migrate: n3, n2, n1, n0, p | validate: None | later failures: 0 first code 0
+  MISMATCH new (356, 'gc') migrate: n1, n2, n0, p, c0, gc | validate: None | later failures: 0 first code 0
+old agree 14 of 79
+  MISMATCH old (3, 'c0') migrate: None | validate: n3, n1, n2, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (24, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (31, 'c0') migrate: None | validate: n4, n3, n1, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (56, 'c0') migrate: None | validate: n2, n0, n1, p, c0 | later failures: 0 first code 0
+  MISMATCH old (57, 'gc') migrate: n4, n2, n0, n1, p, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH old (60, 'gc') migrate: n1, n2, p, n0, c0, gc | validate: n2, n1, p, n0, c0, gc | later failures: 0 first code 0
+  MISMATCH old (62, 'gc') migrate: n2, n0, p, n1, c0, gc | validate: n0, n2, p, n1, c0, gc | later failures: 0 first code 0
+  MISMATCH old (71, 'gc') migrate: n2, n1, p, n0, c0, gc | validate: n1, n2, p, n0, c0, gc | later failures: 0 first code 0
+  MISMATCH old (72, 'gc') migrate: n3, n1, n2, n0, p, c0, gc | validate: n3, n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (86, 'c0') migrate: None | validate: n4, n3, n2, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (87, 'gc') migrate: n2, n1, n0, p, c0, gc | validate: n0, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (88, 'c1') migrate: None | validate: n3, n4, n2, p, c1 | later failures: 0 first code 0
+  MISMATCH old (90, 'c0') migrate: None | validate: n2, n3, n1, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (91, 'gc') migrate: None | validate: n2, n3, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (123, 'gc') migrate: n3, n1, p, n2, c0, gc | validate: n1, n3, p, n2, c0, gc | later failures: 0 first code 0
+  MISMATCH old (124, 'gc') migrate: None | validate: n1, n2, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (125, 'gc') migrate: n1, n2, p, c0, gc | validate: n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (142, 'gc') migrate: n2, n0, p, n1, c0, gc | validate: n0, n2, p, n1, c0, gc | later failures: 0 first code 0
+  MISMATCH old (147, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (148, 'gc') migrate: n3, n2, n0, n1, p, c0, gc | validate: n3, n0, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (150, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (150, 'c1') migrate: None | validate: n2, n1, n0, p, c1 | later failures: 0 first code 0
+  MISMATCH old (153, 'gc') migrate: None | validate: n1, n2, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (154, 'gc') migrate: n3, n0, n2, n1, p, n4, c0, gc | validate: n0, n3, n4, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (161, 'gc') migrate: n1, n4, n2, p, n3, c0, gc | validate: n4, n2, n1, p, n3, c0, gc | later failures: 0 first code 0
+  MISMATCH old (162, 'gc') migrate: n3, n0, n2, n1, p, c0, gc | validate: n3, n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (163, 'gc') migrate: None | validate: n2, n0, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (175, 'c0') migrate: None | validate: n3, n2, n0, n1, p, c0 | later failures: 0 first code 0
+  MISMATCH old (179, 'gc') migrate: None | validate: n4, n3, n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (184, 'c0') migrate: None | validate: n4, n0, n3, p, n2, c0 | later failures: 0 first code 0
+  MISMATCH old (191, 'gc') migrate: n2, n0, n3, n1, p, c0, gc | validate: n3, n1, n2, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (192, 'gc') migrate: n4, n2, n3, n0, n1, p, c0, gc | validate: n3, n4, n2, n0, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (194, 'gc') migrate: n1, n2, n0, p, n3, c0, gc | validate: n2, n1, n0, p, n3, c0, gc | later failures: 0 first code 0
+  MISMATCH old (197, 'gc') migrate: n2, n1, p, n0, c0, gc | validate: n1, n2, p, n0, c0, gc | later failures: 0 first code 0
+  MISMATCH old (200, 'gc') migrate: n3, n2, n1, p, c0, gc | validate: n2, n3, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (207, 'gc') migrate: n4, n1, n0, p, c0, gc | validate: n1, n4, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (208, 'gc') migrate: None | validate: n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (218, 'gc') migrate: n4, n3, n0, n2, n1, p, c0, gc | validate: n0, n4, n3, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (224, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (237, 'c1') migrate: None | validate: n1, n2, n0, p, c1 | later failures: 0 first code 0
+  MISMATCH old (243, 'gc') migrate: n3, n4, n1, p, c0, n0, gc | validate: n4, n3, n1, p, c0, n0, gc | later failures: 0 first code 0
+  MISMATCH old (255, 'c0') migrate: None | validate: n1, n0, n3, n2, p, c0 | later failures: 0 first code 0
+  MISMATCH old (271, 'c1') migrate: n3, n2, n1, p, n0, c1 | validate: n2, n3, n1, p, n0, c1 | later failures: 0 first code 0
+  MISMATCH old (273, 'gc') migrate: n2, n1, n0, p, n4, n3, c0, gc | validate: None | later failures: 0 first code 0
+  MISMATCH old (280, 'gc') migrate: None | validate: n4, n3, n0, n2, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (281, 'gc') migrate: n0, n2, n1, p, c0, gc | validate: n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (282, 'gc') migrate: n0, n2, n1, p, c0, gc | validate: n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (285, 'gc') migrate: n3, n2, n1, p, n0, c0, gc | validate: n2, n3, n1, p, n0, c0, gc | later failures: 0 first code 0
+  MISMATCH old (292, 'c0') migrate: None | validate: n3, n2, n1, p, c0 | later failures: 0 first code 0
+  MISMATCH old (309, 'gc') migrate: None | validate: n2, n3, n1, p, c0, n0, gc | later failures: 0 first code 0
+  MISMATCH old (323, 'gc') migrate: n3, n2, n1, n0, p, c0, gc | validate: n3, n2, n0, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (331, 'gc') migrate: None | validate: n3, n1, n4, n2, p, n0, c0, gc | later failures: 0 first code 0
+  MISMATCH old (332, 'gc') migrate: None | validate: n2, n1, p, c0, n0, gc | later failures: 0 first code 0
+  MISMATCH old (343, 'gc') migrate: None | validate: n3, n2, p, n1, n0, c0, gc | later failures: 0 first code 0
+  MISMATCH old (350, 'gc') migrate: n1, n3, n0, n2, p, c0, gc | validate: n1, n2, n3, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (355, 'gc') migrate: None | validate: n2, n0, n4, n3, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (356, 'c0') migrate: None | validate: n2, n1, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (358, 'gc') migrate: None | validate: n2, n1, n0, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (359, 'gc') migrate: None | validate: n3, n2, n1, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (362, 'c0') migrate: n2, n1, n0, p, c0 | validate: n1, n2, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (368, 'gc') migrate: None | validate: n0, n1, n2, p, c0, gc | later failures: 0 first code 0
+  MISMATCH old (369, 'c0') migrate: None | validate: n3, n4, n2, n0, p, c0 | later failures: 0 first code 0
+  MISMATCH old (369, 'c1') migrate: None | validate: n3, n4, n2, n0, p, c1 | later failures: 0 first code 0
+  MISMATCH old (383, 'c1') migrate: None | validate: n2, n0, n1, p, c1 | later failures: 0 first code 0
+  MISMATCH old (394, 'c0') migrate: None | validate: n3, n2, n0, n1, p, c0 | later failures: 0 first code 0
