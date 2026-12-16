@@ -895,8 +895,11 @@ issue #89), from Git Bash and PowerShell.
   form (TCW-229, `path_text` in `tcw/output.py`).
 - A hook or `generate` command runs in `sh` on all three systems, on
   Windows the `sh` of Git for Windows, found on `PATH` or beside `git.exe`
-  and never in the current folder; cmd runs it only where there is no `sh`
-  (TCW-233, `shell_args` in `tcw/work/hooks.py`).
+  and never in the current folder; cmd runs it only where there is no `sh`,
+  and a warning then says so, once (TCW-233, TCW-237, `shell_args` in
+  `tcw/work/hooks.py`). A `generate` command that runs past its time limit
+  is ended with everything it started, through `sh` on Windows too (TCW-237,
+  `test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows`).
 - A path TCW writes into a shared file, such as a store's `path` from
   `tcw project new`, uses `/`, and a store location absolute on any system
   is refused on every system (TCW-234).

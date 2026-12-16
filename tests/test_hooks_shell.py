@@ -20,8 +20,10 @@ windows = pytest.mark.skipif(sys.platform != "win32", reason="the Windows shell"
 @pytest.fixture(autouse=True)
 def fresh_lookup():
     hooks._windows_sh.cache_clear()
+    hooks._warn_no_sh.cache_clear()
     yield
     hooks._windows_sh.cache_clear()
+    hooks._warn_no_sh.cache_clear()
 
 
 def _run(command: str, tmp_path: Path, env: dict | None = None):
@@ -141,3 +143,36 @@ def test_the_sh_found_here_is_not_wsl_bash():
     assert found is not None
     assert Path(found).name.lower() == "sh.exe"
     assert "system32" not in found.lower()
+
+
+# --- TCW-237: running a hook in cmd is said, once -------------------------------
+
+NO_SH = ("warning: no sh was found on PATH or beside git.exe, so hooks and generate "
+         "commands run in cmd.exe, which reads a command written for sh differently; "
+         "install Git for Windows, or put its sh on PATH\n")
+
+
+def test_with_no_sh_a_warning_is_printed_once(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert shell_args("x") == ("x", True)
+    assert shell_args("y") == ("y", True)
+    printed = capsys.readouterr()
+    assert printed.err == NO_SH and printed.out == ""
+
+
+def test_with_sh_nothing_is_printed(monkeypatch, tmp_path, capsys):
+    sh = tmp_path / "bin" / "sh.exe"
+    sh.parent.mkdir()
+    sh.write_bytes(b"")
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("PATH", str(sh.parent))
+    assert shell_args("x") == ([str(sh), "-c", "x"], False)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_off_windows_nothing_is_printed(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert shell_args("x") == ("x", True)
+    assert capsys.readouterr() == ("", "")

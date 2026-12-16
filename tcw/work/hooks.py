@@ -79,14 +79,26 @@ def _windows_sh() -> str | None:
     return None
 
 
+@functools.lru_cache(maxsize=None)
+def _warn_no_sh() -> None:
+    """Say, once per process, that cmd runs hooks here (TCW-237): a hook
+    written for `sh` runs in cmd without failing, and does something else,
+    such as a `pre` hook's `exit 3` after a `;` that cmd never reaches."""
+    print("warning: no sh was found on PATH or beside git.exe, so hooks and generate "
+          "commands run in cmd.exe, which reads a command written for sh differently; "
+          "install Git for Windows, or put its sh on PATH", file=sys.stderr)
+
+
 def shell_args(command: str) -> tuple[list[str] | str, bool]:
     """`(args, shell)` for `subprocess`: the command through `/bin/sh` on
     macOS and Linux, and through a POSIX `sh` on Windows too, so one hook
-    works on all three. Where Windows has none, cmd.exe, as before."""
+    works on all three. Where Windows has none, cmd.exe, as before, and a
+    warning says so (`_warn_no_sh`)."""
     if sys.platform == "win32":
         sh = _windows_sh()
         if sh is not None:
             return [sh, "-c", command], False
+        _warn_no_sh()
     return command, True
 
 

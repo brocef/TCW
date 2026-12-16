@@ -217,3 +217,41 @@ def test_a_grandchild_does_not_survive_the_kill_on_windows(tmp_path):
     finally:
         if proc.poll() is None:
             proc.kill()
+
+
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="the tree kill through Git's sh on Windows (TCW-237)")
+def test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows(tmp_path):
+    """On Windows a `generate` command runs in Git's `sh` (TCW-233), which
+    starts what it runs as native processes. When the command times out, the
+    whole tree is ended (`taskkill /T`), so nothing it started holds the
+    pipes open (TCW-181's hang)."""
+    from tcw.work import hooks
+    if hooks._windows_sh() is None:
+        pytest.skip("no sh on PATH or beside git.exe: the command would run in cmd")
+    marker = tmp_path / "grandchild.pid"
+    program = (f"import os, time; open({marker.as_posix()!r}, 'w').write(str(os.getpid())); "
+               "time.sleep(60)")
+    command = f'"{Path(sys.executable).as_posix()}" -c "{program}" & sleep 30'
+    pid = None
+    try:
+        with pytest.raises(GenerateError) as e:
+            _run(command, tmp_path, timeout=2)
+        assert "timeout" in str(e.value)
+        assert marker.is_file() and marker.read_text().strip(), \
+            "the grandchild never started; the test proves nothing"
+        pid = marker.read_text().strip()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            listed = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace",
+                stdin=subprocess.DEVNULL).stdout
+            if f" {pid} " not in listed:
+                return
+            time.sleep(0.1)
+        pytest.fail(f"grandchild {pid}, started through sh, outlived the timeout")
+    finally:
+        if pid is not None:
+            subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                           stdin=subprocess.DEVNULL)
