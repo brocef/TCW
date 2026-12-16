@@ -22,4 +22,8 @@
   of the active project stay in `family.predicted` until `plan_links`
   returns, so finding the projects below no longer converts the active
   project again. A run that withholds nothing gives the same output and
-  writes the same files as before.
+  writes the same files as before, except where `Family`'s placement reaches
+  a migrated member below the active project only after the conversion: that
+  member now sees the active project's converted parents (including one
+  added by `capabilities.extends`), which can raise a B20 that was not raised
+  before.
