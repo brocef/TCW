@@ -12,12 +12,14 @@ into a tree-store core in Phase 4 (don't pre-abstract —
 from __future__ import annotations
 
 import dataclasses
+import errno
 import hashlib
 import os
 import re
 import secrets
 import shlex
 import shutil
+import stat
 from typing import Any
 import subprocess
 import sys
@@ -4440,7 +4442,7 @@ class FsStoreProvisioner(StoreProvisioner):
                 (staging / self.declaration.path) if self.declaration.path else staging)
             staging.rename(checkout)
         except BaseException:
-            shutil.rmtree(staging, ignore_errors=True)
+            _remove_clone(staging, keep_going=True)
             raise
 
     def _require_declared_checkout(self, checkout: Path) -> None:
@@ -4501,6 +4503,147 @@ def _same_file(a: os.stat_result, b: os.stat_result) -> bool:
     return (a.st_dev, a.st_ino) == (b.st_dev, b.st_ino)
 
 
+def _remove_clone(path: Path, *, keep_going: bool = False) -> None:
+    """Remove the clone at `path`, as `shutil.rmtree` does. git marks the
+    files under `.git/objects` read-only, and on Windows a read-only file
+    cannot be removed, so there each one refused is made writable and
+    removed again (TCW-230); elsewhere a read-only file is removed anyway.
+    With `keep_going`, a cleanup after a failure, what cannot be removed is
+    left and the rest removed, as `rmtree(ignore_errors=True)` does."""
+    if keep_going and sys.platform != "win32":
+        shutil.rmtree(path, ignore_errors=True)
+        return
+
+    def again(remove, name, error):
+        try:
+            if (sys.platform != "win32" or not isinstance(error, PermissionError)
+                    or remove not in (os.unlink, os.remove, os.rmdir)):
+                raise error
+            os.chmod(name, stat.S_IWRITE)
+            remove(name)
+        except OSError:
+            if not keep_going:
+                raise
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=again)
+    else:
+        shutil.rmtree(path, onerror=lambda remove, name, info: again(remove, name, info[1]))
+
+
+_NAME_SURROGATE = 0x20000000
+
+
+def _is_link(found: os.stat_result) -> bool:
+    """Whether `found`, from `os.lstat`, is a link: a symbolic link, or on
+    Windows any reparse point that stands for another name, as a junction
+    does. Other reparse points, such as a OneDrive placeholder's, are the
+    folder itself (TCW-230)."""
+    return stat.S_ISLNK(found.st_mode) or bool(
+        getattr(found, "st_reparse_tag", 0) & _NAME_SURROGATE)
+
+
+def _hold_folder(path: Path) -> int:
+    """A descriptor holding the folder at `path` open, so that `fetch_project`
+    writes into the folder it checked (TCW-115 Design 7.9).
+
+    On POSIX it is a directory descriptor, and the folder is reached through
+    it (`_mkdir_in`, `_rename_in`). Windows has no directory descriptors, so
+    there it is a handle opened without `FILE_SHARE_DELETE`, and the folder
+    is reached by path (TCW-230). While that handle is open, Windows refuses
+    to rename or remove the folder, or to rename a folder above it on the same
+    volume. The handle is refused unless the path the system gives for it is
+    `path` itself, so every name in `path` is one of those folders and none is
+    a link or a drive letter standing for another place; `path` then keeps
+    naming the folder held. It is wrapped as a C runtime descriptor, so
+    `os.fstat` and `os.close` work on it as on POSIX."""
+    if sys.platform != "win32":
+        return os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel32.CreateFileW
+    create.restype = wintypes.HANDLE
+    create.argtypes = (wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+    final_name = kernel32.GetFinalPathNameByHandleW
+    final_name.restype = wintypes.DWORD
+    final_name.argtypes = (wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD)
+    generic_read, share_read, share_write = 0x80000000, 0x1, 0x2
+    open_existing, backup_semantics = 3, 0x02000000
+    handle = create(str(path), generic_read, share_read | share_write, None,
+                    open_existing, backup_semantics, None)
+    if handle is None or handle == wintypes.HANDLE(-1).value:
+        code = ctypes.get_last_error()
+        raise OSError(0, ctypes.FormatError(code).strip(), str(path), code)
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY)
+    except OSError:
+        kernel32.CloseHandle(wintypes.HANDLE(handle))
+        raise
+    try:
+        if not stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(path))
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = final_name(handle, buffer, len(buffer), 0)
+        if not length or length >= len(buffer):
+            code = ctypes.get_last_error()
+            raise OSError(0, ctypes.FormatError(code).strip(), str(path), code)
+        final = _plain_path(buffer.value)
+        if os.path.normcase(final) != os.path.normcase(os.path.abspath(path)):
+            raise OSError(0, f"it leads to {final}", str(path))
+    except OSError:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _plain_path(final: str) -> str:
+    """`final`, as `GetFinalPathNameByHandleW` gives it, without the `\\\\?\\`
+    prefix it puts on every path, so that it compares with the path asked
+    for: `\\\\?\\UNC\\server\\share` is `\\\\server\\share`, and `\\\\?\\C:\\x`
+    is `C:\\x` (TCW-230)."""
+    if final.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + final[len("\\\\?\\UNC\\"):]
+    if final.startswith("\\\\?\\"):
+        return final[len("\\\\?\\"):]
+    return final
+
+
+def _mkdir_in(parent: Path, fd: int, name: str) -> None:
+    """Make folder `name` in `parent`, held as `fd` by `_hold_folder`."""
+    if sys.platform != "win32":
+        os.mkdir(name, dir_fd=fd)
+    else:
+        os.mkdir(parent / name)
+
+
+def _rename_in(parent: Path, fd: int, source: str, target: str) -> None:
+    """Move `source` to `target`, both relative to `parent`, held as `fd` by
+    `_hold_folder`. An empty folder at `target` is replaced, as POSIX
+    `rename` replaces it. Windows refuses to rename onto anything, so there
+    the empty folder is removed first, with `rmdir`, which removes only an
+    empty folder; if the move then fails, an empty folder is made again in
+    its place."""
+    if sys.platform != "win32":
+        os.rename(source, target, src_dir_fd=fd, dst_dir_fd=fd)
+        return
+    destination = parent / target
+    removed = False
+    try:
+        os.rmdir(destination)
+        removed = True
+    except FileNotFoundError:
+        pass
+    try:
+        os.rename(parent / source, destination)
+    except OSError:
+        if removed:
+            with suppress(OSError):
+                os.mkdir(destination)
+        raise
+
+
 def _inside(path: Path, top: Path) -> bool:
     """Whether `path`, every link followed, is `top` or below it."""
     return _below(Path(os.path.realpath(path)), Path(os.path.realpath(top))) is not None
@@ -4513,8 +4656,7 @@ def _empty_or_absent(target: Path) -> bool:
         found = os.lstat(target)
     except FileNotFoundError:
         return True
-    import stat as kinds
-    if not kinds.S_ISDIR(found.st_mode):
+    if _is_link(found) or not stat.S_ISDIR(found.st_mode):
         return False
     with os.scandir(target) as entries:
         return next(entries, None) is None
@@ -4606,7 +4748,7 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
                 raise FetchRefused(f"{project_id}: {parent} led elsewhere once it was made; "
                                    f"nothing was fetched for it")
         try:
-            parent_fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+            parent_fd = _hold_folder(parent)
         except OSError as error:
             raise FetchRefused(f"{project_id}: cannot open {parent}: "
                                f"{error.strerror or error}") from None
@@ -4617,7 +4759,7 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
         for _ in range(STAGING_TRIES):
             name = f".tcw-staging-{secrets.token_hex(4)}"
             try:
-                os.mkdir(name, dir_fd=parent_fd)
+                _mkdir_in(parent, parent_fd, name)
             except FileExistsError:
                 continue
             staging = name
@@ -4647,8 +4789,7 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
             raise FetchRefused(f"{project_id}: {target} is not empty; move it aside, or "
                                f"correct the manifest entry in {file}")
         try:
-            os.rename(f"{staging}/{target.name}", target.name,
-                      src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+            _rename_in(parent, parent_fd, f"{staging}/{target.name}", target.name)
         except OSError as error:
             raise FetchRefused(f"{project_id}: could not move the clone into {target}: "
                                f"{error.strerror or error}") from None
@@ -4657,7 +4798,7 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
         if staging is not None:
             try:
                 if _same_file(os.stat(parent), os.fstat(parent_fd)):
-                    shutil.rmtree(parent / staging)
+                    _remove_clone(parent / staging)
             except OSError as error:
                 warn(f"could not remove the staging folder {parent / staging}: "
                      f"{error.strerror or error}; remove it by hand")

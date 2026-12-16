@@ -882,6 +882,12 @@ issue #89), from Git Bash and PowerShell.
   everything it started: through its process group on macOS and Linux, with
   `taskkill /T` on Windows, which has no process groups
   (`tcw/work/generate.py`).
+- A project is fetched into the folder that was checked, on every system.
+  On macOS and Linux the parent is held by a directory descriptor. On
+  Windows, which has none, it is held by a handle that stops it or any folder
+  above it on the same volume being renamed, and the handle is refused if a link or a drive
+  letter in its path leads elsewhere (TCW-230, `_hold_folder` in
+  `tcw/store/fs.py`). A junction there is a link, as a symbolic link is.
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
@@ -893,13 +899,13 @@ issue #89), from Git Bash and PowerShell.
   `[Console]::OutputEncoding`, the console's code page, so `tcw`'s UTF-8
   output piped there shows `→` as `ΓåÆ` until that is set to UTF-8. No item
   yet.
+- A manifest entry whose path goes through a folder that does not exist and
+  back out of it, such as `../nowhere/../base`, is accepted on Windows,
+  which reads `..` as text, and refused on macOS and Linux, which find
+  `nowhere` missing. It leads to the same folder either way. No item yet.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
-- `tcw project provision`, and anything else that fetches a repository,
-  fails on Windows: `fetch_project` in `tcw/store/fs.py` opens folders with
-  `os.O_DIRECTORY` and makes and moves files relative to them, which Windows
-  does not support. No item yet.
 - The suite does not run on Windows in CI (TCW-207), and on Windows about
   670 of its tests fail, mostly ones that run POSIX shell commands, compare
   paths written with `/`, or make symbolic links. The Windows reading path
