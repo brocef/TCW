@@ -59,8 +59,10 @@ your own machine is the check that a change works on Windows. It needs:
   the Microsoft Store's or an older install, and pip then refuses this project.
   Give a newer Python's full path in its place. The environment's programs are
   in `.venv\Scripts\`, not `.venv/bin/`.
-- **Parallel workers**: `pytest -n auto`, or a number of workers. A full run
-  takes several minutes that way, and much longer without them.
+- **Parallel workers.** Install `pytest-xdist`, which the dev extras leave
+  out (`pip install pytest-xdist`), and run `pytest -n auto`, or a number of
+  workers. A full run takes several minutes that way, and much longer
+  without them.
 
 About 200 tests are skipped on Windows, each with its reason, such as a POSIX
 permission bit, `SIGINT` sent to one child process, or `pgrep`. A skip is not a
