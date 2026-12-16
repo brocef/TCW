@@ -28,7 +28,7 @@ from tests.projectfiles import write_manifest
 
 SOURCE = str(Path(__file__).resolve().parent.parent)
 
-LEGACY = ("is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/ folder); "
+LEGACY = ("is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); "
           "run 'tcw migrate' in it to move it to TCW 4")
 NO_PROJECT = "no TCW project here"
 NAMING = "must be lowercase letters and digits joined by single hyphens"
@@ -207,6 +207,18 @@ def test_ac5_a_subfolder_of_a_3x_project_is_refused_naming_its_root(tmp_path):
     old = legacy_project(tmp_path / "old")
     (old / "src").mkdir()
     assert_refused_as_legacy(tcw(old / "src", "work", "list"), old)
+
+
+def test_ac5_a_3x_project_with_a_tcw_folder_is_not_said_to_lack_one(tmp_path):
+    """A `tcw migrate` run that stopped before writing `.tcw/tcw-config.yaml`
+    leaves `.tcw/` holding its progress record (TCW-159 qa): the refusal names
+    the missing file, not a missing folder."""
+    old = legacy_project(tmp_path / "old")
+    (old / ".tcw").mkdir()
+    (old / ".tcw" / "tcw-migration-progress.yaml").write_text("tcw-version: 4.0.0\n")
+    ran = tcw(old, "work", "list")
+    assert_refused_as_legacy(ran, old)
+    assert "no .tcw/ folder" not in ran.err, ran
 
 
 @pytest.mark.parametrize("flag", ["--version", "--help"])
