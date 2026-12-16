@@ -120,13 +120,15 @@ uses Jira, it leaves the item waiting and moves on.
 
 **Everyday workflows**
 
-| Skill                                                                                          | What it does                                                                   |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it. |
-| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                         |
-| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                       |
-| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                           |
-| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                          |
+| Skill                                                                                          | What it does                                                                    |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it.  |
+| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                          |
+| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                        |
+| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                            |
+| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                           |
+| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                                           | Loads one stage's whole instructions for an item into the conversation.         |
+| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                                       | Hands one stage to a subagent that starts with that stage's whole instructions. |
 
 **Setting up and configuring**
 
@@ -168,9 +170,17 @@ the same. What differs is how much happens by itself:
 | Installing and updating the `tcw` command   | done when a session starts           | ask for the `setup` skill                  | run `/skill:setup`                         |
 | Check that `tcw` and the skills match       | done when a session starts           | the agent runs it once per session         | the agent runs it once per session         |
 | The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
+| Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
 Claude Code calls the third row **dynamic context injection**: a command's output
 becomes part of the skill before the agent reads it. Only Claude Code does this.
+It is how the `stage-prompt` skill delivers a stage's whole text; elsewhere the
+agent runs `tcw work stage prompt` and reads all of its output.
+
+The last row is a Claude Code hook in the plugin. It refuses a command that
+sends `tcw work stage prompt` through `head`, `tail`, `sed`, `grep` or another
+command that prints only part of what it reads. Saving the text to a file and
+reading the file in parts is allowed.
 
 Where a harness cannot start other agents, the agent you are talking to does every
 stage itself. `extras-autonomous-work` is the exception: it still needs its
