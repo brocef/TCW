@@ -66,21 +66,21 @@ def test_stage_prompt_front_matter():
 
 
 def test_stage_prompt_says_what_to_do_where_nothing_ran():
-    """Codex and Pi show the `!` line as text: the fallback names the command
-    and the filters it must not go through."""
+    """Codex and Pi show the `!` line as text: the fallback says to run it, and
+    not to cut its output short."""
     _, body = _split(STAGE_PROMPT)
     flat = _flat(body)
-    assert "tcw work stage prompt <stage> <item>" in flat
-    for word in ("`head`", "`tail`", "`sed`", "`grep`"):
-        assert word in flat, word
-    assert "read the file in parts" in flat
+    assert "as literal text" in flat
+    assert "Do not truncate the command's output" in flat
 
 
-def test_stage_prompt_says_what_to_do_with_a_saved_file_preview():
-    _, body = _split(STAGE_PROMPT)
-    flat = _flat(body)
-    assert "preview of a saved file" in flat
-    assert "until its last line" in flat
+def test_the_stage_skills_carry_no_saved_file_paragraph_or_command_summary():
+    """TCW-228: both were dropped; the fallback section is the whole of it."""
+    for skill in (STAGE_PROMPT, STAGE_SUBAGENT):
+        _, body = _split(skill)
+        flat = _flat(body)
+        assert "saved file" not in flat
+        assert "## Document command summary" not in body
 
 
 def test_stage_prompt_says_an_empty_injection_means_a_silenced_stage():

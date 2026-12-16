@@ -882,6 +882,10 @@ issue #89), from Git Bash and PowerShell.
   everything it started: through its process group on macOS and Linux, with
   `taskkill /T` on Windows, which has no process groups
   (`tcw/work/generate.py`).
+- Nothing TCW runs on its own, such as the plugin's hook before every Bash
+  call, may open a system dialog. On macOS the hook runs Apple's stand-in
+  `/usr/bin/python3` only when the developer tools hold a Python for it to
+  run, since without them it offers to install them (TCW-225).
 
 **Known gaps**
 

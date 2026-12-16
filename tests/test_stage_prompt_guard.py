@@ -179,3 +179,131 @@ def test_the_wrapper_allows_the_call_when_no_python_runs(tmp_path):
     stubs, tools = _stub_python3(tmp_path), _tools_only_path(tmp_path)
     env = {**os.environ, "PATH": os.pathsep.join(map(str, (stubs, tools)))}
     assert_allowed(wrapper(bash("tcw work stage prompt inbox | head -5"), env))
+
+
+# --- macOS: Apple's stand-in `python3`, beside `xcode-select` ---------------
+#
+# On a Mac, /usr/bin/python3 is one of xcode-select's tool shims: it runs the
+# python3 inside the active developer directory, and where there is none it
+# can open a dialog offering to install the developer tools. The wrapper
+# recognizes it as a Python in the same folder as `xcode-select`. These tests
+# put a stub `xcode-select` and a stub stand-in in one folder; the stand-in
+# writes a `dialog` file when run, standing for the dialog.
+
+mac_only_stubs = pytest.mark.skipif(sys.platform == "win32",
+                                    reason="builds a PATH of symlinks")
+PIPELINE = "tcw work stage prompt inbox | head -5"
+
+
+def _mac(tmp_path: Path, developer_dir: Path | None) -> Path:
+    """A folder holding a stub `xcode-select`, whose `-p` prints
+    `developer_dir` (or fails when it is None), and a stub stand-in
+    `python3` that leaves a `dialog` file behind when run."""
+    apple = tmp_path / "apple"
+    apple.mkdir()
+    selector = apple / "xcode-select"
+    if developer_dir is None:
+        answer = "echo 'xcode-select: error: unable to get active developer directory' >&2\nexit 2"
+    else:
+        answer = f"printf '%s\\n' '{developer_dir}'"
+    selector.write_text(f"#!/bin/sh\n: > '{apple}/xcode-select-ran'\n{answer}\n")
+    selector.chmod(0o755)
+    stand_in = apple / "python3"
+    stand_in.write_text(f"#!/bin/sh\n: > '{apple}/dialog'\nexit 1\n")
+    stand_in.chmod(0o755)
+    return apple
+
+
+def _real(tmp_path: Path, name: str) -> Path:
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / name).symlink_to(sys.executable)
+    return real
+
+
+def _assert_no_dialog(apple: Path) -> None:
+    assert not (apple / "dialog").exists(), "the macOS stand-in python3 was run"
+
+
+def _path(*folders: Path) -> dict:
+    return {**os.environ, "PATH": os.pathsep.join(map(str, folders))}
+
+
+@needs_sh
+@mac_only_stubs
+def test_the_mac_stand_in_is_not_run_without_developer_tools(tmp_path):
+    apple, tools = _mac(tmp_path, None), _tools_only_path(tmp_path)
+    result = wrapper(bash(PIPELINE), _path(apple, _real(tmp_path, "python"), tools))
+    _assert_no_dialog(apple)
+    assert_refused(result)
+
+
+@needs_sh
+@mac_only_stubs
+def test_the_mac_stand_in_is_not_run_when_the_developer_folder_has_no_python(tmp_path):
+    empty = tmp_path / "Developer"
+    empty.mkdir()
+    apple, tools = _mac(tmp_path, empty), _tools_only_path(tmp_path)
+    result = wrapper(bash(PIPELINE), _path(apple, _real(tmp_path, "python"), tools))
+    _assert_no_dialog(apple)
+    assert_refused(result)
+
+
+@needs_sh
+@mac_only_stubs
+def test_tcws_own_python_is_not_run_when_it_is_the_mac_stand_in(tmp_path):
+    apple, tools = _mac(tmp_path, None), _tools_only_path(tmp_path)
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    tcw = bin_ / "tcw"
+    tcw.write_text(f"#!{apple}/python3\n")
+    tcw.chmod(0o755)
+    result = wrapper(bash(PIPELINE),
+                     _path(bin_, apple, _real(tmp_path, "python"), tools))
+    _assert_no_dialog(apple)
+    assert_refused(result)
+
+
+@needs_sh
+@mac_only_stubs
+@pytest.mark.parametrize("inside", ["usr/bin/python3",
+                                    "Contents/Developer/usr/bin/python3"],
+                         ids=["developer folder", "Xcode application folder"])
+def test_the_mac_stand_in_is_used_when_the_developer_tools_hold_a_python(tmp_path, inside):
+    developer = tmp_path / "Developer"
+    python = developer / inside
+    python.parent.mkdir(parents=True)
+    python.write_text("")
+    python.chmod(0o755)
+    apple, tools = _mac(tmp_path, developer), _tools_only_path(tmp_path)
+    (apple / "python3").unlink()
+    (apple / "python3").symlink_to(sys.executable)
+    assert_refused(wrapper(bash(PIPELINE), _path(apple, tools)))
+
+
+@needs_sh
+@mac_only_stubs
+def test_a_python_outside_the_mac_stand_ins_folder_is_used(tmp_path):
+    apple, tools = _mac(tmp_path, None), _tools_only_path(tmp_path)
+    result = wrapper(bash(PIPELINE),
+                     _path(_real(tmp_path, "python3"), apple, tools))
+    _assert_no_dialog(apple)
+    assert not (apple / "xcode-select-ran").exists()
+    assert_refused(result)
+
+
+@needs_sh
+@mac_only_stubs
+def test_an_unrelated_call_does_not_ask_xcode_select(tmp_path):
+    apple, tools = _mac(tmp_path, None), _tools_only_path(tmp_path)
+    assert_allowed(wrapper(bash("ls -la"), _path(apple, tools)))
+    assert not (apple / "xcode-select-ran").exists()
+
+
+@needs_sh
+@mac_only_stubs
+def test_the_call_is_allowed_when_only_the_mac_stand_in_is_there(tmp_path):
+    apple, tools = _mac(tmp_path, None), _tools_only_path(tmp_path)
+    result = wrapper(bash(PIPELINE), _path(apple, tools))
+    _assert_no_dialog(apple)
+    assert_allowed(result)

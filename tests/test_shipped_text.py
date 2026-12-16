@@ -384,6 +384,13 @@ def test_every_injection_has_a_manual_fallback(skill):
     commands = [c.removesuffix("|| true").strip() for c in INJECTION.findall(text)]
     if not commands:
         return
+    _, fallback, rest = text.partition("## If the text above is not the stage's text")
+    rest = re.split(r"^## ", rest, maxsplit=1, flags=re.MULTILINE)[0]
+    if fallback:
+        # The stage skills (TCW-228) say what to do in this section instead.
+        assert "as literal text" in rest or "Codex" in rest, \
+            f"{_rel(skill)}'s fallback section names no harness that runs nothing"
+        return
     _, found, summary = text.partition("## Document command summary")
     assert found, f"{_rel(skill)} injects {commands} with no Document command summary"
     for command in commands:
