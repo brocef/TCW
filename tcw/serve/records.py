@@ -23,7 +23,6 @@ from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
 from tcw.tree_scope import (active_store, capability_detail, list_document, listing,
                             scope_keys, show_row, term_detail)
 from tcw.validate import ValidationTarget, validate
-from tcw.output import path_text
 
 # At most this many links per /api/resolve request (a rendered page's links).
 RESOLVE_MAX_URIS = 256

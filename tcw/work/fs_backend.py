@@ -105,7 +105,7 @@ class Unreadable(Exception):
 
     def __str__(self) -> str:
         where = f"{path_text(self.path)}" + (f" ({self.key})" if self.key else "")
-        return f"{path_text(where)}: {self.message}"
+        return f"{where}: {self.message}"
 
 
 def _reads_as_stage(raw: str, enabled: frozenset[str]) -> bool:

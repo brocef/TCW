@@ -18,10 +18,11 @@ class Finding:
     message: str
 
     def __post_init__(self) -> None:
-        """`where` spelled as `path_text` spells a path (TCW-229). A slug, a
-        constant or a Jira key holds no `\\` (`tcw/ids.py`), and a Windows
-        file name cannot either, so only a separator changes."""
-        from tcw.output import path_text
+        """`where` is display text, spelled as `path_text` spells a path
+        (TCW-229): converted here, when the finding is built, so every reader
+        gets one spelling. A slug, a constant or a Jira key holds no `\\`
+        (`tcw/ids.py`), and a Windows file name cannot either, so only a
+        separator changes. Nothing reads `where` back as a path."""
         object.__setattr__(self, "where", path_text(self.where))
 
     def __str__(self) -> str:

@@ -359,8 +359,8 @@ def _binding_label(b, role: str, hook_id: str) -> str:
     other binding by its kind, its value and the file that declared it."""
     if b.kind == "builtin":
         return f"TCW's built-in {role} for {hook_id}"
-    where = f" (from {b.origin})" if b.origin is not None else ""
-    return f"the {b.kind} binding '{b.ref}'{path_text(where)}"
+    where = f" (from {path_text(b.origin)})" if b.origin is not None else ""
+    return f"the {b.kind} binding '{b.ref}'{where}"
 
 
 def compose(bindings, *, role: str, hook_id: str, builtin_kind: str, item,

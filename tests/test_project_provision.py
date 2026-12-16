@@ -547,8 +547,8 @@ def test_ac27_every_run_and_the_way_out(tmp_path, stand_in_git):
     assert again.code == 1, again
     core = (tmp_path / "repos" / "core").resolve()
     assert f"tcw -C {Path(core).as_posix()} project provision base" in again.err, again.err
-    assert f"{core}/.tcw/tcw-manifest.local.yaml" in again.err, again.err
-    assert str(app / ".tcw/tcw-manifest.local.yaml") not in again.err
+    assert f"{core.as_posix()}/.tcw/tcw-manifest.local.yaml" in again.err, again.err
+    assert (app / ".tcw/tcw-manifest.local.yaml").as_posix() not in again.err
     there = provision(core, "base")
     assert there.code == 0, there
     assert (tmp_path / "base-far" / ".tcw").is_dir()
@@ -812,7 +812,7 @@ def test_ac32_the_refusal_names_the_deeper_of_two_holders(tmp_path, stand_in_git
     clone = (tmp_path / "mono").resolve()
     assert f"server: fetched into {Path(clone).as_posix()}, but" in done.err, done.err
     assert "'server' to .tcw/tcw-manifest.local.yaml" in done.err, done.err
-    assert f"top: fetched into {clone}, but" not in done.err, done.err
+    assert f"top: fetched into {clone.as_posix()}, but" not in done.err, done.err
 
 
 def test_ac32_a_malformed_parents_is_a_warning(tmp_path, stand_in_git):

@@ -102,7 +102,9 @@ class TicketEdit:
 class Report:
     """A report: `code` A1-A14 or D1-D8, where it is, and what it says.
     `predicts` is the 4.0 finding the report stands for, as `(file, kind)`,
-    so the check after the run can tell it from an A12 (Decided 13)."""
+    so the check after the run can tell it from an A12 (Decided 13).
+    `where` is display text, spelled with `/` on every system (`path_text`,
+    TCW-229), converted when the report is built."""
 
     code: str
     where: str
@@ -115,7 +117,9 @@ class Report:
 
 @dataclass(frozen=True)
 class Blocker:
-    """A blocker, B1-B20: where, why it cannot be converted, and what to do."""
+    """A blocker, B1-B20: where, why it cannot be converted, and what to do.
+    `where` is display text, spelled with `/` on every system (`path_text`,
+    TCW-229), converted when the blocker is built."""
 
     code: str
     where: str

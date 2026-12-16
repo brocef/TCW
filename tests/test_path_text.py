@@ -89,3 +89,62 @@ def test_a_config_error_loses_the_file_name_its_finding_gives(tmp_path, monkeypa
     root = tmp_path / "p"
     for named in (path_text(root / SENTINEL), str(root / SENTINEL)):
         assert _config_message(ValueError(f"{named}: id: missing"), root) == "id: missing"
+
+
+# ── Windows, simulated: these run on macOS and Linux CI too (review round 3,
+# finding 3). Each input holds `\`, as a Windows path does, and each would
+# keep it if the conversion it checks were removed.
+
+@pytest.fixture
+def on_windows(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+
+
+def test_shown_writes_a_relative_path_with_slashes(on_windows, tmp_path, monkeypatch):
+    from tcw.output import shown
+    monkeypatch.chdir(tmp_path)
+    assert shown("docs\\work\\x") == "docs/work/x"
+
+
+def test_a_state_file_problem_names_its_file_with_slashes(on_windows):
+    from tcw.errors import StateFileProblem
+    assert str(StateFileProblem("docs\\work\\a\\tcw-work-item.yaml", "x")) == \
+        "docs/work/a/tcw-work-item.yaml: x"
+
+
+def test_an_unreadable_record_keeps_its_key_as_written(on_windows):
+    """The path is converted; the key is text the file holds, not a path
+    (review round 3, low)."""
+    from tcw.work.fs_backend import Unreadable
+    assert str(Unreadable(Path("docs\\work\\a"), "k\\y", "x")) == "docs/work/a (k\\y): x"
+
+
+def test_a_yaml_error_names_its_file_with_slashes(on_windows):
+    import yaml
+    from tcw.store.yaml_source import load
+    with pytest.raises(yaml.YAMLError) as caught:
+        load("a: [\n", "docs\\taxonomy\\x.yaml")
+    assert "docs/taxonomy/x.yaml" in str(caught.value)
+    assert "\\" not in str(caught.value)
+
+
+def test_a_yaml_file_that_is_not_a_mapping_is_named_with_slashes(on_windows):
+    from tcw.store.fs import NotAMapping, _load_yaml_text
+    with pytest.raises(NotAMapping) as caught:
+        _load_yaml_text("- 1\n", Path("docs\\x.yaml"))
+    assert str(caught.value) == "docs/x.yaml: expected a mapping, found list"
+
+
+def test_a_migrate_report_and_blocker_name_their_place_with_slashes(on_windows):
+    from tcw.migrate.model import Blocker, Report
+    assert Report("A1", "docs\\a.md", "t").where == "docs/a.md"
+    assert Blocker("B1", "docs\\a.md", "why").where == "docs/a.md"
+
+
+def test_validate_drops_the_config_file_name_in_its_message_once(on_windows):
+    """A config error's text starts with the file, written with `/`; the
+    finding gives that file as `where`, so the message drops it."""
+    from tcw.validate import _config_message
+    root = Path("C:\\p")
+    error = ValueError(f"{path_text(root / '.tcw' / 'tcw-config.yaml')}: no good")
+    assert _config_message(error, root) == "no good"

@@ -118,7 +118,7 @@ def _way_out(placement, active_root: Path) -> str:
         first = (f"read {_file(placement)}; to fetch it as written, run {command}, where "
                  f"that manifest is the active project's own; ")
     return (f"{first}to place it elsewhere, add an entry for '{pid}' to "
-            f"{asker}/.tcw/tcw-manifest.local.yaml, which is read before "
+            f"{path_text(asker)}/.tcw/tcw-manifest.local.yaml, which is read before "
             f"{_file(placement)}, and run {command}")
 
 
@@ -153,7 +153,7 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     bound, unknown = _bound_of(owner, active_root, cloned, pid)
     if unknown is not None:
         return (f"{pid}: {path_text(file)} places it at {path_text(shown)}, but git could not say which "
-                f"repository holds '{owner}' ({unknown}), so the folder a manifest that is "
+                f"repository holds '{path_text(owner)}' ({unknown}), so the folder a manifest that is "
                 f"not this project's own may use is not known; {way_out}"), None, False, None
     if written.name in ("", ".", ".."):
         return outside(bound), None, False, bound
@@ -167,7 +167,7 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     h = Path(os.path.realpath(home))
     if (any(same_folder(bound, a) for a in (h, *h.parents)) or bound == bound.parent
             or _hidden_below(bound, h)):
-        return (f"{pid}: {path_text(file)} places it at {path_text(target)}; '{owner}' sits in {path_text(bound)}, which is "
+        return (f"{pid}: {path_text(file)} places it at {path_text(target)}; '{path_text(owner)}' sits in {path_text(bound)}, which is "
                 f"the home folder, a folder above it, or inside a hidden folder below it, so "
                 f"a manifest that is not this project's own may not place a clone there; "
                 f"{way_out}"), None, False, bound
@@ -567,7 +567,7 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
         except ValueError as error:
             holders = _holders(fetched_here, getattr(error, "files", []))
             where = "".join(f"{h.id}: fetched into {path_text(h.target)}, " for h in holders)
-            run.refuse(f"{path_text(where)}{'but ' if holders else ''}{error}. Until it is corrected, "
+            run.refuse(f"{where}{'but ' if holders else ''}{error}. Until it is corrected, "
                        f"commands in '{active}' that read the project graph refuse; "
                        + ("; ".join(f"remove {path_text(h.target)} to undo the fetch, or add an entry "
                                     f"for '{h.id}' to .tcw/tcw-manifest.local.yaml pointing "

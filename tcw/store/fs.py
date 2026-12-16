@@ -4413,7 +4413,7 @@ class FsStoreProvisioner(StoreProvisioner):
             return
         where = self.declaration.path or "."
         prefix = (f"{self.component}.repository: {self.declaration.url} has no "
-                  f"{self.component} store at '{path_text(where)}'")
+                  f"{self.component} store at '{where}'")
         raise ValueError(f"{prefix}: no such directory in the repository")
 
     # -- git plumbing (adapter-private; nothing above this class names it) --
@@ -4682,17 +4682,17 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
     if not config.is_file():
         if legacy_config(clone / at):
             return f"{project_id}: {url}: {legacy_message(clone / at)}"
-        return f"{project_id}: {url} has no TCW project at '{path_text(where)}'"
+        return f"{project_id}: {url} has no TCW project at '{where}'"
     try:
         mapping = yaml.safe_load(config.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        return f"{project_id}: {url}: {path_text(where)}/{SENTINEL} cannot be read: {error}"
+        return f"{project_id}: {url}: {where}/{SENTINEL} cannot be read: {error}"
     problem = version_problem(mapping)
     if problem:
-        return f"{project_id}: {url}: {path_text(where)}/{SENTINEL} {problem}"
+        return f"{project_id}: {url}: {where}/{SENTINEL} {problem}"
     declared = mapping.get("id") if isinstance(mapping, dict) else None
     if declared != project_id:
-        return f"{project_id}: {url} holds project '{declared}' at '{path_text(where)}', not '{project_id}'"
+        return f"{project_id}: {url} holds project '{declared}' at '{where}', not '{project_id}'"
     if subfolder and (clone / SENTINEL).is_file():
         try:
             top = yaml.safe_load((clone / SENTINEL).read_text(encoding="utf-8"))

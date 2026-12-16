@@ -11,11 +11,14 @@
     `tcw serve`'s included, is written the same way. So do `Report` and
     `Blocker` in `tcw/migrate/model.py`, and the file name a YAML error
     gives (`tcw/store/yaml_source.py`).
-  - About 300 messages that put a path in an f-string now pass it through
-    `path_text`.
+  - About 220 call sites that put a path in an f-string now pass it
+    through `path_text`.
   - A value a program reads is left native: `tcw work path`,
-    `tcw project path`, `--json` output, and a path written into a
-    configuration file.
+    `tcw project path`, the path fields of `--json` output (message text
+    inside it carries `/`), and a path written into a configuration file.
+    So is an identifier, a slug, a URL, and a value quoted as the user
+    wrote it, such as a `path`, `subfolder` or `repository.checkout` from a
+    configuration file, or a `tcw -C` argument.
 - `_located` (`tcw/cli.py`) tests a finding's `where` with `os.path.isabs`,
   not a leading `/`, so on Windows a finding inside the project is shown
   relative to it, as on macOS and Linux.

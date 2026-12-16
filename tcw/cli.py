@@ -323,7 +323,7 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     registry = FsProjectRegistry.open(project_root)
     for override in registry.overrides():
         print(f"connected project '{override.id}' is overridden by "
-              f"{override.source} to {override.locator}", file=sys.stderr)
+              f"{override.source} to {path_text(override.locator)}", file=sys.stderr)
         if override.warning:
             print(f"warning: {override.warning}", file=sys.stderr)
     notes: list[str] = []
@@ -346,7 +346,6 @@ def _located(finding, project_root: Path):
     inside it, absolute otherwise, so every finding names a file one way. The
     message loses a leading copy of that path, which some checks repeat."""
     from dataclasses import replace
-    from tcw.output import path_text
     where, line = finding.where, ""
     # `isabs`, not a leading `/`: on Windows an absolute path starts with a
     # drive (TCW-229).

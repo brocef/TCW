@@ -480,7 +480,7 @@ def test_ac14_the_variable_decides(tmp_path):
                                             {"by": "variable", "name": "TCW_PROJECT_LIB"})
     ran = tcw(app, "validate", env=env)
     assert ran.code == 0, ran
-    assert f"connected project 'lib' is overridden by TCW_PROJECT_LIB to {copy}" in ran.err
+    assert f"connected project 'lib' is overridden by TCW_PROJECT_LIB to {Path(copy).as_posix()}" in ran.err
     (tmp_path / "nothing").mkdir()
     ran = tcw(app, "validate", env={"TCW_PROJECT_LIB": str(tmp_path / "nothing")})
     assert ran.code == 1 and "TCW_PROJECT_LIB names a directory with no" in ran.out

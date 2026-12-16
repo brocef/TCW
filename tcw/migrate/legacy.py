@@ -629,22 +629,22 @@ def parse_repository_3x(raw: Any, where: str) -> tuple[RepoDecl3 | None, list[st
     if raw is None:
         return None, problems
     if not isinstance(raw, dict):
-        return None, [f"{path_text(where)}: expected a mapping, got {type(raw).__name__}"]
+        return None, [f"{where}: expected a mapping, got {type(raw).__name__}"]
     known = {"url", "ref", "path", "checkout"}
     unknown = set(raw) - known
     if unknown:
-        problems.append(f"{path_text(where)}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
+        problems.append(f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
                         f"expected {', '.join(repr(k) for k in sorted(known))}")
     url = raw.get("url")
     if not isinstance(url, str) or not url.strip():
-        problems.append(f"{path_text(where)}.url: expected a non-empty string")
+        problems.append(f"{where}.url: expected a non-empty string")
 
     def optional(key: str) -> str | None:
         value = raw.get(key)
         if value is None:
             return None
         if not isinstance(value, str) or not value.strip():
-            problems.append(f"{path_text(where)}.{key}: expected a non-empty string")
+            problems.append(f"{where}.{key}: expected a non-empty string")
             return None
         return value.strip()
 
@@ -653,15 +653,15 @@ def parse_repository_3x(raw: Any, where: str) -> tuple[RepoDecl3 | None, list[st
     raw_path = raw.get("path")
     if raw_path is not None:
         if not isinstance(raw_path, str) or not raw_path.strip():
-            problems.append(f"{path_text(where)}.path: expected a non-empty string")
+            problems.append(f"{where}.path: expected a non-empty string")
         else:
             candidate = raw_path.strip()
             parts = Path(candidate).parts
             if candidate.startswith("/") or (len(candidate) > 1 and candidate[1] == ":"):
-                problems.append(f"{path_text(where)}.path: must be relative to the repository root, "
+                problems.append(f"{where}.path: must be relative to the repository root, "
                                 f"got {candidate!r}")
             elif ".." in parts:
-                problems.append(f"{path_text(where)}.path: must not leave the repository root, "
+                problems.append(f"{where}.path: must not leave the repository root, "
                                 f"got {candidate!r}")
             else:
                 store_path = Path(candidate).as_posix().strip("/")
@@ -701,27 +701,27 @@ def parse_connected_3x(project_id: str, raw: Any, where: str
     problems: list[str] = []
     if isinstance(raw, str):
         if not raw.strip():
-            return None, [f"{path_text(where)}: locator must be a nonempty string"]
+            return None, [f"{where}: locator must be a nonempty string"]
         return (raw, None, None), problems
     if not isinstance(raw, dict):
-        return None, [f"{path_text(where)}: expected a locator string or a mapping, "
+        return None, [f"{where}: expected a locator string or a mapping, "
                       f"got {type(raw).__name__}"]
     known = {"path", "repository", "jira"}
     unknown = set(raw) - known
     if unknown:
-        problems.append(f"{path_text(where)}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
+        problems.append(f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
                         f"expected {', '.join(repr(k) for k in sorted(known))}")
     locator = raw.get("path")
     if locator is not None and (not isinstance(locator, str) or not locator.strip()):
-        problems.append(f"{path_text(where)}.path: expected a non-empty string")
+        problems.append(f"{where}.path: expected a non-empty string")
         locator = None
     declaration = None
     if "repository" in raw:
         declaration, more = parse_repository_3x(raw.get("repository"),
-                                                f"{path_text(where)}.repository")
+                                                f"{where}.repository")
         problems.extend(more)
     if locator is None and declaration is None and not problems:
-        problems.append(f"{path_text(where)}: needs 'path', 'repository', or both")
+        problems.append(f"{where}: needs 'path', 'repository', or both")
     if problems:
         return None, problems
     return (locator, declaration, raw.get("jira")), problems
