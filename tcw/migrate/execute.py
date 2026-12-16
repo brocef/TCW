@@ -215,16 +215,16 @@ NEW = ("{path} changed after the run stopped, and nothing was written; {path} di
 #: A file the run wrote that a re-run cannot write again: one written in
 #: phase A, which a re-run does not walk, or one whose 3.x input the run has
 #: since deleted. The record accepts it only as that write left it, and holds
-#: that text; `{command}` (`_write_back`) writes it back exactly.
+#: that text; `{run}` (`_written`) names each shell of this system with the
+#: command (`_write_back`) that writes it back exactly there.
 WRITTEN = ("{path} changed after the run wrote it, and nothing was written; to "
            "finish without losing that change, first " + KEEP + "; put {path} back "
            "exactly as the run wrote it: that text is in {record}, as the 'text' of "
            "the step whose 'write' is {path} and whose 'phase' is {phase}, and, run "
-           "from the project folder {shell}, `{command}` writes it back; run 'tcw migrate' "
+           "from the project folder {run} writes it back; run 'tcw migrate' "
            "again; " + REAPPLY + "; " + LOSE)
-#: Where `_write_back`'s command runs, by the system it is quoted for.
+#: Where `_write_back`'s command runs on macOS and Linux.
 POSIX_SHELL = "in a POSIX shell"
-COMMAND_PROMPT = "in Command Prompt (in PowerShell, with '& ' before it)"
 MOVED = ("{new} changed after the run moved {old} there, and nothing was written; "
          "to finish without losing that change, first " + KEEP.replace("{path}", "{new}")
          + "; put the files in {new} back as they were in {old} before the run, from "
@@ -237,50 +237,83 @@ LAST_RESORT = ("{path} changed after the run stopped, and nothing was written; "
                "'tcw migrate' again; " + REAPPLY)
 
 
-def _write_back(path: str, phase: str, record: str) -> str:
-    """One command, for this system's shell, that writes `path` back exactly
-    as the recorded write of `phase` left it: the record keeps that text as a
-    YAML string, which is easy to copy out wrong by hand. It names the Python
-    tcw itself runs under, which has PyYAML (a plain `python3` usually does
-    not, tcw being installed with pipx), and quotes it and the program for the
-    shell, so a path with a space or an apostrophe survives: for a POSIX
-    shell on macOS and Linux, and for Command Prompt on Windows
-    (`for_command_prompt`)."""
+def _write_back(path: str, phase: str, record: str) -> list[tuple[str, str]]:
+    """For each shell of this system, where it runs and the command that
+    writes `path` back exactly as the recorded write of `phase` left it: the
+    record keeps that text as a YAML string, which is easy to copy out wrong
+    by hand. The command names the Python tcw itself runs under, which has
+    PyYAML (a plain `python3` usually does not, tcw being installed with
+    pipx), and is quoted so that it runs as printed whatever the path holds:
+    in a POSIX shell on macOS and Linux, and on Windows in Command Prompt
+    (`for_command_prompt`) and in PowerShell (`for_powershell`), each quoted
+    for its own shell (TCW-235).
+
+    On Windows the program holds no `"`, which Windows PowerShell 5.1 passes
+    to a program wrongly: its strings are single-quoted Python literals."""
     import json
     import shlex
     import sys
+    if os.name != "nt":
+        program = ("import yaml; s = next(s for s in yaml.safe_load(open("
+                   f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
+                   f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
+                   f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
+        return [(POSIX_SHELL, shlex.join([sys.executable, "-c", program]))]
+
+    def text(value: str) -> str:
+        return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
     program = ("import yaml; s = next(s for s in yaml.safe_load(open("
-               f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
-               f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
-               f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
+               f"{text(record)}, encoding='utf-8'))['steps'] if s.get('write') == "
+               f"{text(path)} and s['phase'] == {text(phase)}); open("
+               f"{text(path)}, 'w', encoding='utf-8', newline='').write(s['text'])")
     argv = [sys.executable, "-c", program]
-    if os.name == "nt":
-        return for_command_prompt(argv)
-    return shlex.join(argv)
+    return [("in Command Prompt", for_command_prompt(argv)),
+            ("in PowerShell", for_powershell(argv))]
 
 
 def for_command_prompt(argv: list[str]) -> str:
-    """`argv` as one line for Command Prompt. Windows' shells do not read
-    POSIX quoting: the program reads the quoting of its C runtime
-    (`list2cmdline`), but cmd reads the line first, and to cmd every `"`
-    opens or closes a quote, `\\"` included. So an `&`, `|`, `<`, `>` or `^`
-    that cmd sees outside its quotes is escaped with `^`, which cmd removes
-    before the program reads the line."""
-    import subprocess
-    out, quoted = [], False
-    for ch in subprocess.list2cmdline(argv):
-        if ch == '"':
-            quoted = not quoted
-        elif not quoted and ch in "&|<>^":
-            out.append("^")
-        out.append(ch)
-    return "".join(out)
+    """`argv` as one line typed at Command Prompt. Every argument is put in
+    `"…"`, so cmd reads none of `& | < > ^ ( )` in it as its own. A `%` is
+    written `"%"`: the quote closes before it and opens again after it, so in
+    a `%name%` the text cmd finds between the two `%` is `"name"`, quotes
+    included, the name of no variable, and cmd leaves it as it is. The C
+    runtime joins the pieces into one argument. A run of `\\` before a quote
+    the quoting adds is doubled, so the C runtime does not read `\\"` as a
+    quote in the text. An argument holding `"` is refused: to cmd every `"`
+    opens or closes a quote, `\\"` included."""
+    line = []
+    for argument in argv:
+        if '"' in argument:
+            raise ValueError("cannot quote an argument holding '\"' for Command Prompt: "
+                             f"{argument!r}")
+        pieces = []
+        for piece in argument.split("%"):
+            ending = len(piece) - len(piece.rstrip("\\"))
+            pieces.append('"' + piece + "\\" * ending + '"')
+        line.append("%".join(pieces))
+    return " ".join(line)
+
+
+def for_powershell(argv: list[str]) -> str:
+    """`argv` as one line typed at PowerShell: `& ` and every argument in
+    `'…'`, with each `'` doubled. Inside single quotes PowerShell expands
+    nothing (`$`, a backtick, `%`). An argument Windows PowerShell 5.1 would
+    pass to the program changed is refused: one holding `"`, one ending in
+    `\\` (passed as `"…\\"` when it holds a space, which the C runtime reads
+    as an escaped quote), and an empty one (dropped)."""
+    for argument in argv:
+        if '"' in argument or argument.endswith("\\") or not argument:
+            raise ValueError("cannot quote this argument for Windows PowerShell 5.1, "
+                             f"which would pass it changed: {argument!r}")
+    return "& " + " ".join("'" + argument.replace("'", "''") + "'" for argument in argv)
 
 
 def _written(path: str, phase: str, record: str) -> str:
+    commands = _write_back(path, phase, record)
+    run = ", or ".join(f"{where}, `{command}`" for where, command in commands)
+    # Two commands close with a comma, as a list does; one, as before TCW-235.
     return WRITTEN.format(path=path, record=record, phase=phase,
-                          shell=COMMAND_PROMPT if os.name == "nt" else POSIX_SHELL,
-                          command=_write_back(path, phase, record))
+                          run=run + ("," if len(commands) > 1 else ""))
 
 
 def _touches(step: Step, path: str) -> bool:

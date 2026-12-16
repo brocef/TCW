@@ -907,6 +907,11 @@ issue #89), from Git Bash and PowerShell.
   system. On Windows the `tcw` on `PATH` is `tcw.exe`, a launcher, and the
   interpreter that owns it is the `#!` line inside it, not its first line
   (TCW-232, `tcw_interpreter` in `scripts/session_bootstrap.sh`).
+- A command TCW prints for a person to run, such as `tcw migrate`'s for
+  putting a file back, runs as printed whatever the path in it holds: on
+  macOS and Linux in a POSIX shell, and on Windows one command for Command
+  Prompt and one for PowerShell, each quoted for its own shell (TCW-235,
+  `_write_back` in `tcw/migrate/execute.py`).
 - A file or folder TCW deletes, as `taxonomy rm`, `capabilities rm` and
   `reset`, `tcw migrate`, `tcw project convert-records` and `tcw project new`
   do, is deleted on Windows when it has the read-only attribute, as macOS
@@ -931,12 +936,6 @@ issue #89), from Git Bash and PowerShell.
   and under Git's `sh` a `\\` reaches a native program as `\`, so a
   Windows path in a hook is written with `/` (TCW-233). No item: it is the
   documented behaviour.
-- `tcw migrate`'s advice for putting a file back is quoted for Command
-  Prompt on Windows, with `^` before an `&` or `^` that cmd would read as
-  its own, and says that PowerShell needs `&` before it (TCW-234). In
-  PowerShell such a `^` stays in the text, so a path holding `&` or `^` is
-  put back from Command Prompt only; and cmd expands a `%name%` in a path
-  where `name` is a variable it has. No item yet.
 - On Windows a record file with the read-only attribute cannot be written
   over, so changing that record stops where macOS and Linux, which need
   write access only to its folder, write it (TCW-239).
