@@ -251,3 +251,11 @@ line that makes it so.
 The note that handed this item over said the A8 customized stream holds four
 refusals; it holds six (`grep -c permission_denied` gives 6, and 8 for the
 control arm).
+
+Found at plan (2026-12-16): Design rule 5's assumption about hook denials is
+wrong for Claude Code 2.1.348. A `PreToolUse` hook's denial (TCW's own
+`stage_prompt_guard`, in a headless session) leaves no `permission_denied`
+event; it appears only as a `tool_result` marked `is_error` whose text begins
+`PreToolUse:Bash hook error:`. Rule 1 therefore does not count hook denials,
+which is what rule 1 already says; rule 5's decision stands on its other
+reasons.
