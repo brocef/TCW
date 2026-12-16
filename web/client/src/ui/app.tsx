@@ -982,6 +982,9 @@ export function App() {
         setDirty(false)
         setErrors([])
         setConflict(null)
+        // As `enterWorkMode` does: the last save's warnings end with its
+        // page (TCW-219).
+        setWarnings([])
     }
 
     const enterCore = () => {
@@ -1030,6 +1033,7 @@ export function App() {
         setDirty(false)
         setErrors([])
         setConflict(null)
+        setWarnings([]) // as in enterCreate
     }
 
     const cancelEditor = () => {

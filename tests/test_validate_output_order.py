@@ -7,6 +7,7 @@ process with standard error sent into standard output's pipe."""
 from __future__ import annotations
 
 import io
+import os
 import subprocess
 import sys
 
@@ -98,3 +99,25 @@ def test_an_override_is_still_said_first(tmp_path, monkeypatch, capsys):
                                "TCW_PROJECT_CORE_PROJECT"), lines
     assert any(is_finding(line) for line in lines), lines
     assert lines[-1].endswith(" unresolved"), lines
+
+
+def test_a_reader_that_stops_early_still_leaves_the_count(tmp_path):
+    """When whoever reads standard output has closed it before the findings
+    are written (`tcw validate | head -0`), the flush before the run lines
+    fails; the run lines and the count still go to standard error, as the
+    count did before TCW-206, and the exit code is 1."""
+    root = project(tmp_path, work={})
+    obj(root, "taxonomy", "invoice", name="Invoice")
+    (store(root, "taxonomy") / "invoice" / "sample.yaml").write_text("a: [unclosed\n")
+    read, write = os.pipe()
+    os.close(read)                  # the reader is gone before anything is written
+    try:
+        result = subprocess.run([sys.executable, "-m", "tcw.cli", "validate"], cwd=root,
+                                stdout=write, stderr=subprocess.PIPE, text=True,
+                                timeout=120)
+    finally:
+        os.close(write)
+    assert result.returncode == 1, result.stderr
+    lines = result.stderr.splitlines()
+    assert lines[-2:] == [SKIPPED, "1 error, 0 warnings, 0 unresolved"], result.stderr
+    assert "Traceback" not in result.stderr

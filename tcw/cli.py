@@ -374,17 +374,25 @@ def _report(findings, project_root: Path, run_lines=()) -> int:
     they come after them, and the count closes the run. Standard output is
     pushed out first: in a pipe Python holds it back, and the lines on
     standard error would otherwise land before it (TCW-206, as TCW-202 did
-    for rename and move)."""
+    for rename and move). A reader that has closed standard output makes that
+    push fail; the lines on standard error are still written, and the error
+    is raised after them, for `main` to handle."""
     counts = {"error": 0, "warning": 0, "unresolved": 0}
     for finding in findings:
         print(_located(finding, project_root))
         counts[finding.severity] += 1
-    sys.stdout.flush()
+    stopped: OSError | None = None
+    try:
+        sys.stdout.flush()
+    except OSError as error:
+        stopped = error
     for line in run_lines:
         print(line, file=sys.stderr)
     plural = {"error": "errors", "warning": "warnings", "unresolved": "unresolved"}
     print(", ".join(f"{n} {name if n == 1 else plural[name]}"
                     for name, n in counts.items()), file=sys.stderr)
+    if stopped is not None:
+        raise stopped
     return 1 if counts["error"] else 0
 
 

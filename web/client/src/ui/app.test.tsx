@@ -678,6 +678,27 @@ test("TCW-219 AC 3: a save's warnings show on its page and go with a tab", async
     expect(warningBox()).toBeNull()
 })
 
+test("TCW-219: opening a record's form again drops the last save's warnings", async () => {
+    // As opening a work item's form does (`enterWorkMode`).
+    const record = term("invoice", { name: "Invoice", kind: "Vocabulary" })
+    const detail = { term: record, coreRevision: "r1" }
+    serve({}, [
+        [/^GET \/api\/taxonomy\/invoice$/, 200, detail],
+        [
+            /^PATCH \/api\/taxonomy\/invoice$/,
+            200,
+            { ...detail, warnings: ["a link does not resolve"] },
+        ],
+        ["/api/taxonomy$", 200, { terms: [record] }],
+    ])
+    renderApp("/taxonomy/invoice")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(warningBox()).not.toBeNull())
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    expect(warningBox()).toBeNull()
+})
+
 test("staying put when the filter asks keeps the filter and the unsaved work", async () => {
     serve({}, [["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")]])
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
