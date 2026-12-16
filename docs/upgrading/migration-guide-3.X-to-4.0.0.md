@@ -48,31 +48,32 @@ is a 3.x file, and TCW 4.0 reads only 4.0 files.
    deletes files. Inside git, a commit made just before the run is your way
    back. A folder that is not in git has no way back unless you copy it first.
 
-   To try the migration on a copy before the real run, make the copy with
-   `git clone`, or by copying the folders, keeping each repository in the
-   same place inside the others as it is now (a child project's repository
-   inside the planning workspace's folder, say). In such a copy a relative
-   store path, such as `work.path: ../docs/app/work`, is read from the copy's
-   own folders, so the run changes only the copy. A copy made with
-   `git worktree add` works too, with the worktrees made one inside another
-   in the same way (a child repository's worktree placed inside the
-   workspace's worktree): a relative store path that leaves the child's
-   worktree is read as written when it lands in a checkout of the repository
-   the store declares in `repository`, or of any repository when it declares
-   none, so the run changes only the copy. A checkout's remote names the
-   declared repository in any of its usual forms: `https://` or `git@`, an
-   SSH host alias for the same owner and name, or a URL that a
-   `url.<base>.insteadOf` rule in git's configuration rewrites. When the path
-   lands on a checkout none of whose remotes names it, one with no remote
-   included, the run's summary says so, naming both folders: add or correct
-   that checkout's remote and run again. A worktree made anywhere else has
-   no such folder where the path leads, so the store is read beside its main
-   checkout, as TCW 3 read it, and converted there. If a run would change
-   files in another checkout of a repository the copy sits in, such as the
-   main checkout the copy's worktrees were made from (when the store declares
-   a repository the copy's checkout does not have as a remote, say), it
-   refuses with blocker **B19**, naming that folder, and writes nothing. A
-   single worktree whose stores are all inside it migrates in place.
+    To try the migration on a copy before the real run, make the copy with
+    `git clone`, or by copying the folders, keeping each repository in the
+    same place inside the others as it is now (a child project's repository
+    inside the planning workspace's folder, say). In such a copy a relative
+    store path, such as `work.path: ../docs/app/work`, is read from the copy's
+    own folders, so the run changes only the copy. A copy made with
+    `git worktree add` works too, with the worktrees made one inside another
+    in the same way (a child repository's worktree placed inside the
+    workspace's worktree): a relative store path that leaves the child's
+    worktree is read as written when it lands in a checkout of the repository
+    the store declares in `repository`, or of any repository when it declares
+    none, so the run changes only the copy. A checkout's remote names the
+    declared repository in any of its usual forms: `https://` or `git@`, an
+    SSH host alias for the same owner and name, or a URL that a
+    `url.<base>.insteadOf` rule in git's configuration rewrites. When the path
+    lands on a checkout none of whose remotes names it, one with no remote
+    included, the run's summary says so, naming both folders: add or correct
+    that checkout's remote and run again. A worktree made anywhere else has
+    no such folder where the path leads, so the store is read beside its main
+    checkout, as TCW 3 read it, and converted there. If a run would change
+    files in another checkout of a repository the copy sits in, such as the
+    main checkout the copy's worktrees were made from (when the store declares
+    a repository the copy's checkout does not have as a remote, say), it
+    refuses with blocker **B19**, naming that folder, and writes nothing. A
+    single worktree whose stores are all inside it migrates in place.
+
 3. **Upgrade together with everyone who works on the project.** TCW 4.0 reads
    only 4.0 files and refuses a 3.x project it reaches, and TCW 3.x cannot read
    a migrated project. So everyone working on the project, and every agent,
@@ -204,7 +205,7 @@ this order, each only when it applies:
   there (item 4 of
   [Migrating related projects](#migrating-related-projects));
 - in a dry run, `the files written in <folder> were not checked against git's
-  ignore rules: <git's message>`, when git cannot answer about a repository
+ignore rules: <git's message>`, when git cannot answer about a repository
   (see B18 below); a real run says it before its first step instead;
 - with `--no-jira` in a project whose work is kept in Jira,
   `tickets not converted (--no-jira): …`;
@@ -219,8 +220,8 @@ this order, each only when it applies:
     work store not checked after the run (--no-jira): run 'tcw validate' to check it
     ```
 
-  The findings of the check itself are A12 lines, under `needs attention:`
-  above the count.
+    The findings of the check itself are A12 lines, under `needs attention:`
+    above the count.
 
 Some of the reports need a word more:
 
@@ -277,25 +278,26 @@ Some of the reports need a word more:
       B18 .tcw/tcw-config.yaml: git would ignore it, by .gitignore:1:/*, so committing what git shows would leave it out; add the line '!/.tcw/' after that line of .gitignore, then run 'tcw migrate' again
     ```
 
-  A file can be re-included only once every folder above it is, so the lines
-  re-include each folder the rule ignores first, then the file if the rule
-  still ignores it. A rule of `/*` matches only what is at the top, so
-  `!/.tcw/` is enough; a rule of `*` matches at every depth, so it is
-  `!/.tcw/` and then `!/.tcw/tcw-config.yaml`. A rule outside a
-  `.gitignore`, such as one in `.git/info/exclude` or your own user-wide
-  ignore file, is named without a line to add. A file that comes only from
-  files git does not track, such as a `.DS_Store` or a `.log` moved with its
-  folder, was never committed, so it is not named; neither is anything in a
-  project that keeps its TCW files out of git on purpose, its configuration
-  and its stores alike, nor a new file in a store the project keeps out of
-  git while its configuration is tracked. The personal files
-  `.tcw/.gitignore` ignores on purpose are never named, and a project
-  outside git is not checked. When git cannot answer about a repository,
-  the run says so, naming the repository's folder and giving git's message:
-  a real run before it writes anything, a dry run among the lines after the
-  count. A run refused for another reason, or one Jira fails while it is
-  planned, says so too, before the refusal or the error. Nothing in that
-  repository is named.
+    A file can be re-included only once every folder above it is, so the lines
+    re-include each folder the rule ignores first, then the file if the rule
+    still ignores it. A rule of `/*` matches only what is at the top, so
+    `!/.tcw/` is enough; a rule of `*` matches at every depth, so it is
+    `!/.tcw/` and then `!/.tcw/tcw-config.yaml`. A rule outside a
+    `.gitignore`, such as one in `.git/info/exclude` or your own user-wide
+    ignore file, is named without a line to add. A file that comes only from
+    files git does not track, such as a `.DS_Store` or a `.log` moved with its
+    folder, was never committed, so it is not named; neither is anything in a
+    project that keeps its TCW files out of git on purpose, its configuration
+    and its stores alike, nor a new file in a store the project keeps out of
+    git while its configuration is tracked. The personal files
+    `.tcw/.gitignore` ignores on purpose are never named, and a project
+    outside git is not checked. When git cannot answer about a repository,
+    the run says so, naming the repository's folder and giving git's message:
+    a real run before it writes anything, a dry run among the lines after the
+    count. A run refused for another reason, or one Jira fails while it is
+    planned, says so too, before the refusal or the error. Nothing in that
+    repository is named.
+
 - **B19** names a folder the run would change files in that is another
   checkout of a repository the project sits in, such as the main checkout a
   linked worktree was made from (see step 2 of
@@ -334,9 +336,9 @@ Some of the reports need a word more:
       D8 tcw-config.yaml: load order: no order keeps every project's own order of parents (at 'app': 'a', 'b' cannot be placed); using depth-first order a, b, x, y, app; the order of each project's parents: list sets the load order, and listing the parents of 'y' as a, b instead gives an order that keeps every other project's own order; to choose a configuration value yourself, set the value in 'app' itself, which loads last and wins
     ```
 
-  Reorder the `parents:` list it names once that project is migrated, or set
-  the value you want in the project itself; `tcw validate` then gives no
-  load-order warning.
+    Reorder the `parents:` list it names once that project is migrated, or set
+    the value you want in the project itself; `tcw validate` then gives no
+    load-order warning.
 
 ### 3. Run it: `tcw migrate`
 
@@ -527,41 +529,42 @@ gives, word for word.
   stops the re-run with blocker **B17**, naming the file; nothing is written.
   The advice that follows keeps your change, and is safe to follow word for
   word:
-  1. Copy the changed file outside the project first, keeping its path within
-     the project (for example under a folder beside the project), and keep
-     every copy until the migration and your re-applied changes are finished.
-     If you deleted the file, note that you did.
-  2. Put back what the progress record expects there, which the message
-     names: the file as it was before the first run, from the commit or copy
-     of step 2 of [Before you start](#before-you-start); no file at all, when
-     the run created it; the moved files as they were before the run, when the
-     run had already moved them; or, for a file the run wrote that it cannot
-     write again (one written before the progress record, or one whose 3.x
-     file the run has since deleted), the text the record holds for that
-     write. The record keeps that text as a YAML string, which is easy to
-     copy out wrong by hand, so the message gives a one-line command that
-     writes the file back exactly. It names the Python tcw itself runs
-     under, which has PyYAML (a plain `python3` usually does not), and is
-     quoted for a POSIX shell: run it from the project folder. On Windows,
-     copy the text out of the record by hand instead.
-  3. Run `tcw migrate` again.
-  4. Re-apply your change by editing the file the migration made, never by
-     copying your kept copy over it: when step 2 put back a file as it was
-     before the first run, that copy is in the 3.x format, and in every case
-     the migration may have changed the file since. If your change was
-     deleting a file, delete the file the migration made from it; when the
-     message says the folder a move goes to does not exist either and your
-     change was deleting it, delete it once the run finishes.
+    1. Copy the changed file outside the project first, keeping its path within
+       the project (for example under a folder beside the project), and keep
+       every copy until the migration and your re-applied changes are finished.
+       If you deleted the file, note that you did.
+    2. Put back what the progress record expects there, which the message
+       names: the file as it was before the first run, from the commit or copy
+       of step 2 of [Before you start](#before-you-start); no file at all, when
+       the run created it; the moved files as they were before the run, when the
+       run had already moved them; or, for a file the run wrote that it cannot
+       write again (one written before the progress record, or one whose 3.x
+       file the run has since deleted), the text the record holds for that
+       write. The record keeps that text as a YAML string, which is easy to
+       copy out wrong by hand, so the message gives a one-line command that
+       writes the file back exactly. It names the Python tcw itself runs
+       under, which has PyYAML (a plain `python3` usually does not), and is
+       quoted for a POSIX shell: run it from the project folder. On Windows,
+       copy the text out of the record by hand instead.
+    3. Run `tcw migrate` again.
+    4. Re-apply your change by editing the file the migration made, never by
+       copying your kept copy over it: when step 2 put back a file as it was
+       before the first run, that copy is in the 3.x format, and in every case
+       the migration may have changed the file since. If your change was
+       deleting a file, delete the file the migration made from it; when the
+       message says the folder a move goes to does not exist either and your
+       change was deleting it, delete it once the run finishes.
 
-  Restoring the whole project or deleting the progress record would lose every
-  change made since the run stopped, so the advice does that only as a last
-  resort, and then first tells you to copy the whole project folder, including
-  files version control does not track, outside it; the same goes for a
-  progress record `tcw migrate` cannot read. The record holds only digests of
-  the files the run read, not their contents: if the advice needs a file as it
-  was before the run and no commit or copy holds it, it says to stop, and
-  running `tcw migrate` again will not bring it back. What is left then is to
-  finish the remaining steps by hand, from `tcw validate`'s findings.
+    Restoring the whole project or deleting the progress record would lose every
+    change made since the run stopped, so the advice does that only as a last
+    resort, and then first tells you to copy the whole project folder, including
+    files version control does not track, outside it; the same goes for a
+    progress record `tcw migrate` cannot read. The record holds only digests of
+    the files the run read, not their contents: if the advice needs a file as it
+    was before the run and no commit or copy holds it, it says to stop, and
+    running `tcw migrate` again will not bring it back. What is left then is to
+    finish the remaining steps by hand, from `tcw validate`'s findings.
+
 - **A store with a mount point inside it.** `tcw migrate` moves folders by
   renaming them, and does not copy across two filesystems. A move between two
   filesystems stops the run with
@@ -697,16 +700,16 @@ commands works in 4.0.
 
 ### Commands
 
-| 3.x command                         | In 4.0                                                                                                                           |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `tcw init`                          | `tcw project new --id <id>`, which writes `.tcw/tcw-config.yaml`                                                                 |
-| `tcw projects list`                 | `tcw project list`                                                                                                               |
-| `tcw config show`                   | `tcw project config`; `--origin` says where each value comes from                                                                |
-| `tcw provision`                     | `tcw project provision`                                                                                                          |
+| 3.x command                         | In 4.0                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `tcw init`                          | `tcw project new --id <id>`, which writes `.tcw/tcw-config.yaml`                                                                    |
+| `tcw projects list`                 | `tcw project list`                                                                                                                  |
+| `tcw config show`                   | `tcw project config`; `--origin` says where each value comes from                                                                   |
+| `tcw provision`                     | `tcw project provision`                                                                                                             |
 | `tcw taxonomy extends add <id>`     | a parent link to `<id>` whose `inherit` includes `taxonomy`, in `.tcw/tcw-config.yaml` ([Related projects](../guide/multi-repo.md)) |
-| `tcw taxonomy extends rm <id>`      | `taxonomy` left out of that parent link's `inherit`, or the link removed                                                         |
-| `tcw capabilities extends add <id>` | a parent link to `<id>` whose `inherit` includes `capabilities`                                                                  |
-| `tcw capabilities extends rm <id>`  | `capabilities` left out of that parent link's `inherit`, or the link removed                                                     |
+| `tcw taxonomy extends rm <id>`      | `taxonomy` left out of that parent link's `inherit`, or the link removed                                                            |
+| `tcw capabilities extends add <id>` | a parent link to `<id>` whose `inherit` includes `capabilities`                                                                     |
+| `tcw capabilities extends rm <id>`  | `capabilities` left out of that parent link's `inherit`, or the link removed                                                        |
 
 ### Flags
 
@@ -813,8 +816,8 @@ grammar.
 
 ### New in 4.0
 
-| Command or option                                  | What it does                                         | Where it is explained                                           |
-| -------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------- |
+| Command or option                                  | What it does                                         | Where it is explained                                              |
+| -------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------ |
 | `tcw project path <id>`                            | prints a related project's folder on this machine    | [Related projects](../guide/multi-repo.md)                         |
 | `tcw project info`                                 | shows the project's parents, children and load order | [Related projects](../guide/multi-repo.md)                         |
 | `tcw -C <folder>`                                  | runs any command as if started in that folder        | [The command line](../guide/cli.md)                                |
@@ -933,34 +936,35 @@ states the rules in full; in short:
    lists every line that uses a command or flag of the
    [Commands](#commands) and [Flags](#flags) tables, and no 4.0 command:
 
-   ```sh
-   grep -rnE --exclude-dir=.git 'tcw (init|projects|config|provision)([^a-z-]|$)|(taxonomy|capabilities) extends (add|rm)|tcw work new .*--project([^a-z-]|$)|--blocks([^a-z-]|$)|(taxonomy|capabilities) list .*--local([^a-z-]|$)' .
-   ```
+    ```sh
+    grep -rnE --exclude-dir=.git 'tcw (init|projects|config|provision)([^a-z-]|$)|(taxonomy|capabilities) extends (add|rm)|tcw work new .*--project([^a-z-]|$)|--blocks([^a-z-]|$)|(taxonomy|capabilities) list .*--local([^a-z-]|$)' .
+    ```
 
-   A second search lists every line that uses a 3.x file name or name form
-   of the [Files](#files) and [Names and addresses](#names-and-addresses)
-   tables, or the 3.x root `tcw-config.yaml` and `tcw-config.local.yaml`:
-   instructions such as "an item's stage is in its `item.yaml`" or "name
-   another project's item as `<project>/<folder>`":
+    A second search lists every line that uses a 3.x file name or name form
+    of the [Files](#files) and [Names and addresses](#names-and-addresses)
+    tables, or the 3.x root `tcw-config.yaml` and `tcw-config.local.yaml`:
+    instructions such as "an item's stage is in its `item.yaml`" or "name
+    another project's item as `<project>/<folder>`":
 
-   ```sh
-   grep -rnE --exclude-dir=.git --exclude=tcw-migration.yaml '(^|[^/]|(^|[^w])/|(^|[^c])w/|(^|[^t])cw/|(^|[^.])tcw/)tcw-config(\.local)?\.yaml|(^|[^-])item\.yaml|meta\.yaml|cap-[0-9a-f]{6}|tcw://([a-z0-9-]+/)?[CWT]/|(^|[^a-zA-Z0-9./_-])[a-z0-9-]+/([0-9]{4}-[0-9]{2}-[0-9]{2}|[A-Z][A-Z0-9_]*-[0-9]+)-|>/<folder>' .
-   ```
+    ```sh
+    grep -rnE --exclude-dir=.git --exclude=tcw-migration.yaml '(^|[^/]|(^|[^w])/|(^|[^c])w/|(^|[^t])cw/|(^|[^.])tcw/)tcw-config(\.local)?\.yaml|(^|[^-])item\.yaml|meta\.yaml|cap-[0-9a-f]{6}|tcw://([a-z0-9-]+/)?[CWT]/|(^|[^a-zA-Z0-9./_-])[a-z0-9-]+/([0-9]{4}-[0-9]{2}-[0-9]{2}|[A-Z][A-Z0-9_]*-[0-9]+)-|>/<folder>' .
+    ```
 
-   It leaves out the 4.0 forms, such as `.tcw/tcw-config.yaml`,
-   `tcw-work-item.yaml` and `app.work/2026-10-24-add-export`, and
-   `.tcw/tcw-migration.yaml`, whose lines name the 3.x capability IDs on
-   purpose. One hit in every migrated project is 4.0's own: the line
-   `/tcw-config.local.yaml` in `.tcw/.gitignore`, which names the personal
-   file beside `.tcw/tcw-config.yaml`. Each other hit still needs reading:
-   text that names a 3.x form on purpose, such as a
-   changelog, an old work item's documents or this guide, matches too, as
-   can a path that only looks like an item's slug, and a `meta.yaml` some
-   other tool uses.
+    It leaves out the 4.0 forms, such as `.tcw/tcw-config.yaml`,
+    `tcw-work-item.yaml` and `app.work/2026-10-24-add-export`, and
+    `.tcw/tcw-migration.yaml`, whose lines name the 3.x capability IDs on
+    purpose. One hit in every migrated project is 4.0's own: the line
+    `/tcw-config.local.yaml` in `.tcw/.gitignore`, which names the personal
+    file beside `.tcw/tcw-config.yaml`. Each other hit still needs reading:
+    text that names a 3.x form on purpose, such as a
+    changelog, an old work item's documents or this guide, matches too, as
+    can a path that only looks like an item's slug, and a `meta.yaml` some
+    other tool uses.
 
-   Run either search again with another folder in place of the final `.` for
-   instructions kept outside the project, such as an agent's memories. The
-   tables above give each replacement.
+    Run either search again with another folder in place of the final `.` for
+    instructions kept outside the project, such as an agent's memories. The
+    tables above give each replacement.
+
 2. **A script that reads `--json` output** reads `"schema": 2` and full
    identifiers (`full-id`, `owner`). One that reads `tcw project config --origin`
    comments reads their new shape. **A stage hook or `generate:` script**

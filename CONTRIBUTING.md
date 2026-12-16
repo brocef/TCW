@@ -41,6 +41,14 @@ The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Python
 tests build their own throwaway git repositories and never read this
 repository's board.
 
+The formatting check leaves out the files TCW itself writes (every
+`tcw-*.yaml`, the work item folders, the capability and taxonomy records, and
+the example projects), the text TCW prints or ships to agents (the stage
+prompts, the procedures and the skills), recorded test data, and each
+change's upcoming changelog and release-note entries. `.prettierignore` lists
+them and says why. Do not format those by hand: TCW's next save would put its
+own layout back, and prettier changes the structure of the text agents read.
+
 Every Markdown file must have a place in the folder map in
 [`docs/development/documentation.md`](docs/development/documentation.md), and
 `pytest` checks untracked files as well as committed ones. So a stray Markdown

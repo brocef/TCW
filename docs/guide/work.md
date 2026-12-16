@@ -306,6 +306,7 @@ forced past. In a copy of `bookshelf`, of [the unary example](../../examples/una
 `<clone>` stands for the folder TCW was cloned into:
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ tcw work advance 2026-12-10-show-a-book-s-shelf-on-its-page --to completed --force --reason "agreed at the volunteers' meeting"
 wrote docs/work/2026-12-10-show-a-book-s-shelf-on-its-page/tcw-work-item.yaml
@@ -319,14 +320,14 @@ title: Show a book's shelf on its page
 stage: completed
 created: 2026-12-10
 priority: medium
-effort: 
-complexity: 
+effort:
+complexity:
 tags: feature
-assignee: 
-parent: 
-blocked-by: 
-blocks: 
-children: 
+assignee:
+parent:
+blocked-by:
+blocks:
+children:
 path: <clone>/examples/unary/bookshelf/docs/work/2026-12-10-show-a-book-s-shelf-on-its-page
 
 request:
@@ -415,6 +416,7 @@ written by anyone, and it becomes an item when it is adopted:
 In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)):
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ printf 'A member can renew by replying to the reminder email.\n' | tcw work new "Renew from the reminder email" --priority high --tag feature
 created docs/work/2026-12-11-renew-from-the-reminder-email/
@@ -435,14 +437,14 @@ title: Search by author
 stage: review
 created: 2026-12-10
 priority: medium
-effort: 
-complexity: 
+effort:
+complexity:
 tags: feature
-assignee: 
-parent: 
+assignee:
+parent:
 blocked-by: bookshelf.work/2026-12-10-reserve-a-book
-blocks: 
-children: 
+blocks:
+children:
 path: <clone>/examples/unary/bookshelf/docs/work/2026-12-10-search-by-author
 
 request:
@@ -512,6 +514,7 @@ identifier it changed, the item first. In a copy of `bookshelf` ([the unary exam
 renaming an item that has a child:
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ tcw work rename 2026-12-10-reserve-a-book hold-a-book
 wrote docs/work/2026-12-10-reserve-a-book/2026-12-10-notify-a-member-when-a-reserved-book-is-back/tcw-work-item.yaml: parent bookshelf.work/2026-12-10-reserve-a-book -> bookshelf.work/2026-12-10-hold-a-book
@@ -550,6 +553,7 @@ Jira stops part way).
     child in [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
     <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
     ```console
     $ tcw work tags rm bug
     tcw work tags rm: tag 'bug' is inherited from 'recipes'; to drop it, list this project's tags under work.tags in .tcw/tcw-config.yaml without an 'inherit: true' entry

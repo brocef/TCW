@@ -2,8 +2,9 @@
 
 Some command samples in `README.md` and `docs/guide/` were run in the example
 projects under `examples/`, and show exactly what `tcw` printed. Each is marked
-by an HTML comment, `<!-- tcw-example: <folder> -->`, on the line before its
-fence, naming the project folder under `examples/` it ran in;
+by an HTML comment, `<!-- tcw-example: <folder> -->`, just before its
+fence, with only blank lines between them (prettier puts one there;
+TCW-222), naming the project folder under `examples/` it ran in;
 `examples/README.md`, "Samples in the guides", explains the convention.
 
 This module checks the shape of every marked sample: the folder it names is a
@@ -46,12 +47,16 @@ def sample_problems(text: str, examples: Path) -> list[str]:
         where = f"line {number}"
         if not (examples / folder / ".tcw" / "tcw-config.yaml").is_file():
             problems.append(f"{where}: examples/{folder} is not a project folder")
-        following = lines[number] if number < len(lines) else ""
+        # The fence is the next line that is not blank.
+        at = number
+        while at < len(lines) and not lines[at].strip():
+            at += 1
+        following = lines[at] if at < len(lines) else ""
         if following != f"{indent}```console":
             problems.append(f"{where}: the next line is not '{indent}```console'")
             continue
         block: list[str] = []
-        for body in lines[number + 1:]:
+        for body in lines[at + 1:]:
             if body.strip() == "```":
                 break
             block.append(body[len(indent):] if body.startswith(indent) else body)
@@ -86,6 +91,14 @@ GOOD = (
 
 def test_a_well_formed_sample_has_no_problems():
     assert sample_problems(GOOD, EXAMPLES) == []
+
+
+def test_a_blank_line_between_marker_and_fence_is_allowed():
+    """Prettier lays a comment and the fence after it out with one blank line
+    between them (TCW-222)."""
+    text = GOOD.replace("-->\n```", "-->\n\n```")
+    assert text != GOOD
+    assert sample_problems(text, EXAMPLES) == []
 
 
 def test_an_indented_sample_inside_a_list_item_has_no_problems():

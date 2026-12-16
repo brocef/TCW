@@ -175,6 +175,7 @@ first command writes a file, so run these in a copy of the example
 ([how the samples were run](../../examples/README.md#samples-in-the-guides)):
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
 wrote docs/capabilities/checkout/pay/tcw-capability.yaml
@@ -224,6 +225,7 @@ command needs that project's content.
   folder TCW was cloned into:
 
     <!-- tcw-example: complex/shop -->
+
     ```console
     $ mv ../shop-mobile ../libraries/
     $ tcw work list --scope down
@@ -298,6 +300,7 @@ where they apply:
 in the first command), with `--namespace checkout` to keep the listing short:
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
 wrote docs/capabilities/checkout/pay/tcw-capability.yaml
@@ -359,6 +362,7 @@ The same command with `--project shop-mobile`, in
 record alone, with no `statuses` and no `overridden-by`:
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw -C ../shop-mobile capabilities set checkout/pay --status Partial --field "Gaps=Gift cards are not taken yet"
 wrote docs/capabilities/checkout/pay/tcw-capability.yaml
@@ -398,6 +402,7 @@ when its parent `recipes` is not on this machine (moved away in a copy) gives
 each of `recipes-mobile`'s records from its own declaration alone:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
 ```console
 $ mkdir ../elsewhere
 $ mv ../recipes ../elsewhere/
@@ -475,6 +480,7 @@ In a copy of `bookshelf`, of [the unary example](../../examples/unary/README.md)
 `printf` stands in for a file or another program:
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ printf 'Members leave books on the shelf for others to borrow.\n' | tcw work new "Accept donated books"
 created docs/work/2026-12-11-accept-donated-books/
@@ -504,6 +510,7 @@ id-path (its folder's path in the work store) then becomes
 [the unary example](../../examples/unary/README.md):
 
 <!-- tcw-example: unary/bookshelf -->
+
 ```console
 $ printf 'Tell the member by email as well as on the shelf slip.\n' | tcw work new "Send the notice by email" --parent 2026-12-10-reserve-a-book
 created docs/work/2026-12-10-reserve-a-book/2026-12-11-send-the-notice-by-email/
@@ -582,17 +589,17 @@ Every command exits with one of these codes. The numbers live in
 `tcw/exit.py`. Inside TCW, each kind of failure is an exception class in
 `tcw/errors.py` that carries its code; a script needs only the numbers.
 
-| Code | Meaning                                                                      | Examples                                                                                                                                                                                                                                                                                                                                               |
-| ---- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0    | Success.                                                                     | The command did what it was asked; `tcw validate` found no errors (it may still have printed warnings); a covered project that could not be read was left out with a warning.                                                                                                                                                                          |
-| 1    | An error: TCW, the backend, or something it was told to read failed, such as a configuration problem or an unknown project ID. | `.tcw/tcw-config.yaml` has a problem every command refuses on; the folder holds a 3.x project, which every command refuses and asks to be moved over with `tcw migrate`; a full identifier names a project ID nothing here knows; a file could not be written; `tcw validate` found an error; no identity is configured for `--mine` or `--assign-me`. |
-| 2    | A usage error: the command was asked for something that cannot be asked.     | An unknown command, stage or option; `--force` without `--reason`; a malformed name; a `--project` the scope does not cover; a `-C` folder that does not exist. Nothing was read or changed.                                                                                                                                                           |
-| 3    | Refused: a legal request that a rule or a check turned down. Nothing changed. | A failing `pre` hook (a command a stage runs before an item moves into it) or a failing built-in check of a move (a gate, in [the work guide](work.md#built-in-gates)); a move that skips a stage without `--force`; a name already taken; removing a record another one depends on; changing an object that belongs to another project, whether or not that project is on this machine.                                                                                                |
-| 4    | Not found.                                                                   | No such item, taxonomy entry, capability, tag or ticket; a tracker key no item carries.                                                                                                                                                                                                                                                                |
-| 5    | Unreachable.                                                                 | Jira could not be reached; a command had to read a project that is not on this machine, named by a full identifier or a `tcw -C` address (the message says where TCW looked, and how to fetch it when a manifest entry gives its repository).                                                                                                          |
-| 6    | The item moved, but something after the move failed.                         | A `post` hook failed; the trace comment that records why the item moved could not be written. The move stands.                                                                                                                                                                                                                                         |
-| 7    | Something this project inherits is not available here.                       | A parent it inherits from is not on this machine, or that parent's own parent links could not be read, and the command needs what it passes down, such as `tcw project config` reading an inherited setting.                                                                                                                                           |
-| 130  | Interrupted: the command was stopped by Ctrl-C (SIGINT).                     | Ctrl-C pressed while a command waits on piped input or on a hook, or while `tcw serve` is serving. Standard error says `<command>: interrupted`, with no Python traceback. The process ends by SIGINT, as an interrupted program normally does, so a shell shows exit status 130 and a shell loop around it stops. What the command had already written stays. |
+| Code | Meaning                                                                                                                        | Examples                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Success.                                                                                                                       | The command did what it was asked; `tcw validate` found no errors (it may still have printed warnings); a covered project that could not be read was left out with a warning.                                                                                                                                                                                                            |
+| 1    | An error: TCW, the backend, or something it was told to read failed, such as a configuration problem or an unknown project ID. | `.tcw/tcw-config.yaml` has a problem every command refuses on; the folder holds a 3.x project, which every command refuses and asks to be moved over with `tcw migrate`; a full identifier names a project ID nothing here knows; a file could not be written; `tcw validate` found an error; no identity is configured for `--mine` or `--assign-me`.                                   |
+| 2    | A usage error: the command was asked for something that cannot be asked.                                                       | An unknown command, stage or option; `--force` without `--reason`; a malformed name; a `--project` the scope does not cover; a `-C` folder that does not exist. Nothing was read or changed.                                                                                                                                                                                             |
+| 3    | Refused: a legal request that a rule or a check turned down. Nothing changed.                                                  | A failing `pre` hook (a command a stage runs before an item moves into it) or a failing built-in check of a move (a gate, in [the work guide](work.md#built-in-gates)); a move that skips a stage without `--force`; a name already taken; removing a record another one depends on; changing an object that belongs to another project, whether or not that project is on this machine. |
+| 4    | Not found.                                                                                                                     | No such item, taxonomy entry, capability, tag or ticket; a tracker key no item carries.                                                                                                                                                                                                                                                                                                  |
+| 5    | Unreachable.                                                                                                                   | Jira could not be reached; a command had to read a project that is not on this machine, named by a full identifier or a `tcw -C` address (the message says where TCW looked, and how to fetch it when a manifest entry gives its repository).                                                                                                                                            |
+| 6    | The item moved, but something after the move failed.                                                                           | A `post` hook failed; the trace comment that records why the item moved could not be written. The move stands.                                                                                                                                                                                                                                                                           |
+| 7    | Something this project inherits is not available here.                                                                         | A parent it inherits from is not on this machine, or that parent's own parent links could not be read, and the command needs what it passes down, such as `tcw project config` reading an inherited setting.                                                                                                                                                                             |
+| 130  | Interrupted: the command was stopped by Ctrl-C (SIGINT).                                                                       | Ctrl-C pressed while a command waits on piped input or on a hook, or while `tcw serve` is serving. Standard error says `<command>: interrupted`, with no Python traceback. The process ends by SIGINT, as an interrupted program normally does, so a shell shows exit status 130 and a shell loop around it stops. What the command had already written stays.                           |
 
 A request about another project's work item shows how the codes fit
 together. Run in `app`, `tcw work show core.work/2026-10-24-shared-epic` prints

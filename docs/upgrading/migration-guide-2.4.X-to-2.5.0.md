@@ -2,7 +2,7 @@
 
 Version 2.5.0 has **exactly one break**: a TCW project now keeps all of its
 configuration in `tcw-config.yaml`. The two config files that used to live
-*inside* a store are no longer read.
+_inside_ a store are no longer read.
 
 **Most projects have nothing to do.** Those files only ever held one key,
 `extends`, and only a project that federates has one. If you have never run
@@ -90,7 +90,7 @@ own entries, with none of the `acme-shared/…` ones you expect, and `check`
 reporting overrides whose project is "not declared in capabilities.extends". If
 you see that after upgrading, this is why.
 
-A *corrupt* old file is also reported by `tcw validate` as a file that will not
+A _corrupt_ old file is also reported by `tcw validate` as a file that will not
 parse, because refusing to parse is worth saying whether or not anything reads
 it.
 
@@ -113,7 +113,7 @@ you were working around that failure, you can stop.
 **Inside a linked git worktree, `extends` follows the branch.** It is read from
 the worktree's own checked-out `tcw-config.yaml`, so two branches can declare
 different inheritance. This only differs from 2.x when `taxonomy.path` or
-`capabilities.path` is a relative path pointing *outside* the worktree; a tree
+`capabilities.path` is a relative path pointing _outside_ the worktree; a tree
 that stays inside it already belonged to the branch.
 
 ## One more thing: writing the key keeps the rest of the file

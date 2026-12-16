@@ -51,7 +51,7 @@ other command runs exactly as before. The parser's problem list is advisory, and
 the policy loader discards it.
 
 **Why it changed.** An empty list never said anything. Under 0.21.x that was
-merely useless. Under 1.0.0 a stage you have configured *nothing* for falls back
+merely useless. Under 1.0.0 a stage you have configured _nothing_ for falls back
 to TCW's own built-in instructions — so an empty list now reads like an opt-out,
 which it is not: it gets the default too. Rejecting it makes you say which one
 you meant.
@@ -61,7 +61,7 @@ is behind `pre:`, so an empty list there means exactly what it says.
 
 ## What changed under you
 
-None of these will fail on upgrade. They change what commands *return*, which
+None of these will fail on upgrade. They change what commands _return_, which
 matters if you have scripts, agent instructions, or documentation resting on the
 old answers.
 
@@ -100,12 +100,12 @@ and the rest of what it kept before, it still keeps.
 `tcw work list` column three used to show `R` on every item from the moment it
 was created, because creation wrote a request. Now:
 
-| Shows | Means                                                      |
-| ----- | ---------------------------------------------------------- |
-| `-`   | neither raw intake nor a written request                    |
-| `i`   | someone dropped this on us; nobody has written it up        |
-| `R`   | came in as a written request                                |
-| `iR`  | arrived as raw input and has since been written up          |
+| Shows | Means                                                |
+| ----- | ---------------------------------------------------- |
+| `-`   | neither raw intake nor a written request             |
+| `i`   | someone dropped this on us; nobody has written it up |
+| `R`   | came in as a written request                         |
+| `iR`  | arrived as raw input and has since been written up   |
 
 **Check for:** anything parsing that column. It will not error — it will quietly
 mean something else. An item that would have shown `R` under 0.21.x may now show
@@ -162,7 +162,7 @@ you. It is now an error.
 Every existing item's core revision token changes on first read after the
 upgrade, because the token now hashes which artifact the body resolved from. The
 token is compared within a session and never persisted, so this matters only to
-something holding one *across* the upgrade itself. In practice: restart it.
+something holding one _across_ the upgrade itself. In practice: restart it.
 
 ## Upgrade ordering: the CLI and the plugin version separately
 
@@ -175,7 +175,7 @@ holding the **0.21.1** skills against a **1.0.0** CLI is a state you can easily
 end up in.
 
 It matters because the 0.21.1 `tcw-work` skill directs the agent to
-`tcw work lifecycle --stage <id>`, which reports what is *bound* and never
+`tcw work lifecycle --stage <id>`, which reports what is _bound_ and never
 resolves a `builtin`. On a project that has configured nothing — which is most
 projects — that command prints nothing useful. The command that works is
 `tcw work stage <id> <slug>`, and only the 1.0.0 skill names it.
@@ -201,7 +201,7 @@ so it has none), which means this works on a project that has configured nothing
 at all. It checks the stage makes sense for the item's status, runs the stage's
 `pre` checks, and prints the result to stdout alone so you can pipe it. It writes
 nothing — no document, no draft, no status change. `--no-exec` runs nothing at
-all, printing what it *would* have run, which is how you read an unfamiliar
+all, printing what it _would_ have run, which is how you read an unfamiliar
 project's lifecycle before triggering any of it.
 
 **`tcw work scaffold <artifact> <slug>`** writes `<artifact>.draft.md` from a
@@ -231,7 +231,7 @@ work:
 
 Prompt lists **concatenate** in the order you wrote them. Templates under
 `artifacts:` are **first-match-wins**, so a `builtin` fallback belongs last —
-and a template of your own *replaces* TCW's rather than extending it.
+and a template of your own _replaces_ TCW's rather than extending it.
 
 Any binding can carry a `when:` condition (`tags:`, `not_tags:`, `type:`). A
 stage can carry a `pre:` check that must pass before its instructions are given.
@@ -244,7 +244,7 @@ harness-parity rule moving into `docs/lifecycle/*.md` files bound to the `spec`,
 `plan`, and `implement` stages. Five things it learned, in the order they hurt.
 
 **1. Find out what reads your agent guide before you empty it.** A rule another
-skill locates *by name* in `CLAUDE.md` cannot move into a stage prompt just by
+skill locates _by name_ in `CLAUDE.md` cannot move into a stage prompt just by
 being copied there — the skill would still go looking for the heading. TCW's own
 `documentation-sync` skill did this for a `## Documentation Sync` section, and
 its version-cut path still does it for a `## Versioning` section.
@@ -283,7 +283,7 @@ over `blob:` for anything referenced from outside the config. A module docstring
 can point at `docs/lifecycle/abstraction.md`; it cannot point at a string buried
 in `tcw-config.yaml`. TCW's litmus test was cited from two module docstrings, two
 README sections, and six planning documents — ten sites, four of which an initial
-review sweep missed because they cited the *rule* without naming it. Grep for the
+review sweep missed because they cited the _rule_ without naming it. Grep for the
 guide's filename, not for the rule's title.
 
 **3. Templates replace; prompts compose.** Worth repeating because the

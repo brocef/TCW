@@ -144,6 +144,7 @@ wins where both have something; `<clone>` stands for the folder TCW was
 cloned into:
 
 <!-- tcw-example: complex/shop -->
+
 ```console
 $ tcw project info
 id: shop
@@ -279,6 +280,7 @@ is made beside it, in a copy of the example
 and its child `recipes-mobile` then exits 1:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
 ```console
 $ cp -R ../recipes ../recipes-copy
 $ tcw capabilities list
@@ -318,6 +320,7 @@ needs:
   is run after its parent `recipes` is moved away in a copy of the example:
 
     <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
     ```console
     $ mkdir ../elsewhere
     $ mv ../recipes ../elsewhere/
@@ -336,6 +339,7 @@ needs:
   from [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
     <!-- tcw-example: simple-inheritance/recipes-mobile -->
+
     ```console
     $ mkdir ../elsewhere
     $ mv ../recipes ../elsewhere/
@@ -410,6 +414,7 @@ refuses with exit code 3 and names the folder to run it in. Here, in
 of its parent `shop` is named; nothing is written:
 
 <!-- tcw-example: complex/shop-web -->
+
 ```console
 $ tcw work edit shop.work/2026-12-10-launch-the-new-storefront --priority high
 tcw work edit: shop.work/2026-12-10-launch-the-new-storefront belongs to project 'shop'; run the command there: tcw -C <clone>/examples/complex/shop …
@@ -426,6 +431,7 @@ first command changes `shop`'s item and the second creates an item in
 `shop-mobile` whose parent is that item:
 
 <!-- tcw-example: complex/shop-web -->
+
 ```console
 $ tcw -C tcw://shop.path/ work edit shop.work/2026-12-10-launch-the-new-storefront --priority high
 wrote docs/work/2026-12-10-launch-the-new-storefront/tcw-work-item.yaml
