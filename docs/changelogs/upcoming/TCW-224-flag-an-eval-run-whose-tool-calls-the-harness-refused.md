@@ -16,6 +16,14 @@
   there are no process groups, `_kill_group` now ends the hook's process
   tree with `taskkill /F /T` and then kills the hook itself, so the timeout
   or cap is reported as on macOS and Linux.
+- `tcw/serve/server.py`: a write refused before its body was read (its
+  `Host` or `Origin`, or its content type) now has the body read and dropped
+  before the refusal is sent (`_drop_unread_body`, bounded at twice
+  `MAX_BODY_BYTES` like the 413). The server closed the socket with the body
+  unread, or still arriving, which resets the connection; on Windows the
+  client lost the refusal to `ConnectionAbortedError`, which made
+  `tests/serve/test_security.py::test_a_write_that_is_not_json_is_refused_and_creates_nothing`
+  fail now and then.
 
 ## Internal
 

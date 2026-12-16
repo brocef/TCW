@@ -4,6 +4,9 @@ is in `test_work_write.py`)."""
 
 from __future__ import annotations
 
+import socket
+import time
+
 import pytest
 
 from tcw.serve.server import MAX_BODY_BYTES, from_loopback
@@ -146,3 +149,28 @@ def test_a_write_with_no_content_length_is_refused_and_writes_nothing(fs):
     assert (status, body["code"]) == (400, "usage"), body
     assert "Content-Length" in body["error"]
     assert sorted(p.name for p in (fs.root / "docs" / "work").iterdir()) == before
+
+
+
+@pytest.mark.parametrize("host", [None, "example.com"])
+def test_a_refused_write_s_body_is_read_so_its_answer_arrives(fs, host):
+    """A write refused before its body was read (here for its content type,
+    or for its Host) left the body in the socket. Closing a socket with
+    unread bytes resets the connection, and a client that had not yet read
+    the answer lost it: on Windows it saw `ConnectionAbortedError` instead of
+    the refusal. The body is now read and dropped first. The client sends
+    the body late, as `http.client` can, and waits before reading."""
+    body = b'{"title": "x"}'
+    with socket.create_connection(("127.0.0.1", fs.port), timeout=30) as conn:
+        conn.sendall(
+            b"POST /api/work HTTP/1.1\r\n"
+            + f"Host: {host or fs.host}\r\n".encode()
+            + b"Content-Type: text/plain\r\n"
+            + f"Content-Length: {len(body)}\r\n\r\n".encode())
+        time.sleep(0.5)              # the headers alone, as `http.client` sends them
+        conn.sendall(body)
+        time.sleep(0.5)
+        answer = b""
+        while chunk := conn.recv(65536):
+            answer += chunk
+    assert answer.startswith(b"HTTP/1.0 403" if host else b"HTTP/1.0 400"), answer[:80]

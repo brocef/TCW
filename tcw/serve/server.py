@@ -319,6 +319,7 @@ class TcwHandler(BaseHTTPRequestHandler):
         self._handle("DELETE")
 
     def _handle(self, method: str) -> None:
+        self._body_read = False
         try:
             if not from_loopback(self.headers.get("Host"), self.headers.get("Origin")):
                 raise ApiError(HTTPStatus.FORBIDDEN, "forbidden",
@@ -334,6 +335,7 @@ class TcwHandler(BaseHTTPRequestHandler):
         except Exception as error:  # every failure is an answer, never a traceback
             status, body = error_answer(error)
             try:
+                self._drop_unread_body()
                 self._send_json(status, body)
             except OSError:
                 pass
@@ -389,9 +391,11 @@ class TcwHandler(BaseHTTPRequestHandler):
                 self._discard(length)
             else:
                 self.close_connection = True
+            self._body_read = True
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too-large",
                            f"request body too large (at most {MAX_BODY_BYTES} bytes)")
         raw = self.rfile.read(length)
+        self._body_read = True
         if len(raw) > MAX_BODY_BYTES:
             raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too-large",
                            f"request body too large (at most {MAX_BODY_BYTES} bytes)")
@@ -405,6 +409,23 @@ class TcwHandler(BaseHTTPRequestHandler):
             raise usage("the request body must be a JSON object")
         _check_encodable(body)
         return body
+
+    def _drop_unread_body(self) -> None:
+        """Read and drop a body a refusal came before, so it is not left in
+        the socket. Closing a socket with bytes unread, or one whose client
+        is still sending, resets the connection, and a client that has not
+        yet read the refusal loses it (on Windows, `ConnectionAbortedError`).
+        Bounded as the 413 is: a body declared over twice the cap, or with
+        no usable length, is not read."""
+        if self._body_read:
+            return
+        self._body_read = True
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return
+        if 0 < length <= 2 * MAX_BODY_BYTES:
+            self._discard(length)
 
     def _discard(self, length: int) -> None:
         while length > 0:
