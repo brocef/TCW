@@ -527,12 +527,35 @@ def main(argv: list[str] | None = None) -> int:
         os.chdir(start)
 
 
+def _write_utf8() -> None:
+    """Make stdout and stderr write UTF-8, whatever the system's encoding.
+
+    Everything TCW prints is text it read as UTF-8: stage instructions, item
+    titles, requests. On Windows, Python gives a stream redirected to a pipe
+    or a file the system's ANSI code page (cp1252 on an English install),
+    which cannot encode characters such as `→`: stdout then failed the whole
+    command with "'charmap' codec can't encode", and stderr wrote `\\u2192`
+    in place of the character. A console needs nothing (Python writes to it
+    through the console's own Unicode interface), and a stream that is
+    already UTF-8 is left alone. Only the console command does this: `main`
+    is called in-process by the suite and the eval harness, whose streams
+    are theirs."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").replace("-", "").lower()
+        if encoding != "utf8" and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (OSError, ValueError):
+                pass                   # a stream that cannot change: leave it
+
+
 def run() -> None:
     """The `tcw` console command (and `python -m tcw.cli`): `main`, and then
     the process ends with its code, or, after an interrupt, by SIGINT itself,
     as Python does after an unhandled `KeyboardInterrupt`. A shell shows that
     as status 130 and, unlike a normal exit with 130, stops a loop running
     `tcw`; so do `xargs` and `make` (TCW-139)."""
+    _write_utf8()
     code = main()
     if _interrupted:
         # A process killed by a signal does not flush Python's buffers.
