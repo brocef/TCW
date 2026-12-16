@@ -37,6 +37,7 @@ from tcw.work.model import (
     stage as table_stage,
 )
 from tcw.work.references import UNRESOLVED, reference_problems, stage_problems
+from tcw.output import path_text
 
 PROJECT_WIDE = "work.jira"
 #: Fields every create and edit sends or may send, besides the configured ones.

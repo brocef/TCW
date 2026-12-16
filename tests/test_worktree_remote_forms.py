@@ -94,7 +94,7 @@ def test_a_checkout_of_the_declared_repository_is_read_as_written(tcw, tmp_path,
     assert _store(linked) == copy / "sub/docs/work"
     dry = tcw(["migrate", "--dry-run", "--no-jira"], linked)
     assert dry.code == 0, dry.err
-    assert f"left in another repository: {copy}" in dry.err.splitlines()
+    assert f"left in another repository: {copy.as_posix()}" in dry.err.splitlines()
     assert NOTE not in dry.err
 
 
@@ -113,7 +113,7 @@ def test_an_insteadof_rule_rewrites_the_declared_url(tcw, tmp_path, where):
                 "checkout": planning / ".git/config"}[where])
     assert _store(linked) == copy / "sub/docs/work"
     dry = tcw(["migrate", "--dry-run", "--no-jira"], linked)
-    assert f"left in another repository: {copy}" in dry.err.splitlines()
+    assert f"left in another repository: {copy.as_posix()}" in dry.err.splitlines()
 
 
 @pytest.mark.parametrize("remote", ["git@github-work:org/other.git",
@@ -135,7 +135,7 @@ def test_a_checkout_of_another_repository_is_passed_over_and_said(tcw, tmp_path,
     assert len(said) == 1, dry.err
     assert str(copy / "sub/docs/work") in said[0] and str(beside) in said[0]
     assert DECLARED in said[0] and "remote" in said[0]
-    assert f"left in another repository: {copy}" not in dry.err.splitlines()
+    assert f"left in another repository: {copy.as_posix()}" not in dry.err.splitlines()
 
 
 def test_validate_warns_of_a_store_read_beside_the_main_checkout(tcw, tmp_path):
@@ -172,4 +172,4 @@ def test_a_worktree_made_elsewhere_is_unchanged_and_silent(tcw, tmp_path):
     dry = tcw(["migrate", "--dry-run", "--no-jira"], linked)
     assert dry.code == 0, dry.err
     assert NOTE not in dry.err
-    assert f"left in another repository: {planning.resolve()}" in dry.err.splitlines()
+    assert f"left in another repository: {Path(planning.resolve()).as_posix()}" in dry.err.splitlines()

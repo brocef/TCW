@@ -25,6 +25,7 @@ from typing import Any
 
 from tcw import exit as codes
 from tcw.errors import NO_PROJECT, BackendError, ConfigError
+from tcw.output import path_text
 
 #: A string YAML reads back as itself when written bare: no quoting needed.
 _PLAIN = re.compile(r"[A-Za-z0-9_./][A-Za-z0-9_./ -]*")
@@ -251,7 +252,7 @@ def _set_aside(config) -> list[str]:
             else:
                 where = ""
             lines.append(f"# {kind}: {dotted(s.key_path)}: {value} "
-                         f"({s.reason}, {where})")
+                         f"({s.reason}, {path_text(where)})")
     return lines
 
 

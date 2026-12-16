@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from tcw import __version__
+from tcw.output import path_text
 
 TCW_FOLDER = ".tcw"
 CONFIG_NAME = "tcw-config.yaml"
@@ -187,7 +188,7 @@ def unreadable_message(folder: Path) -> str:
     """The refusal for a working folder whose root `tcw-config.yaml` cannot be
     read (TCW-171 Design 4), naming the file and why."""
     path = Path(folder) / LEGACY_SENTINEL
-    return (f"{path} cannot be read; repair it, or remove it if it is not a TCW "
+    return (f"{path_text(path)} cannot be read; repair it, or remove it if it is not a TCW "
             f"configuration: {read_legacy_config(folder)[1]}")
 
 
@@ -202,7 +203,7 @@ LEGACY_PROJECT = (f"a TCW 3.x project ({LEGACY_SENTINEL} at its root, no "
 def legacy_message(folder: Path) -> str:
     """Design 4.1's refusal, naming the 3.x project's folder. A problem
     already printed after the folder says only `is <LEGACY_PROJECT>`."""
-    return f"{folder} is {LEGACY_PROJECT}"
+    return f"{path_text(folder)} is {LEGACY_PROJECT}"
 
 
 # ---------------------------------------------------------------------------

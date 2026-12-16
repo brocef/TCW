@@ -290,7 +290,7 @@ def test_ac23_two_repositories_at_one_folder_are_both_refused(tmp_path, stand_in
     assert done.code == 1, done
     assert stand_in_git.calls("clone") == []
     folder = str((tmp_path / "mono").resolve())
-    assert done.err.count(f"{folder} is placed by entries naming different") == 2, done.err
+    assert done.err.count(f"{Path(folder).as_posix()} is placed by entries naming different") == 2, done.err
 
 
 def test_ac23_a_clone_without_the_other_project(tmp_path, stand_in_git):
@@ -312,7 +312,7 @@ def test_ac24_an_occupied_folder(tmp_path, ac19, stand_in_git):
     assert done.code == 1, done
     assert stand_in_git.calls("clone") == []
     assert (tmp_path / "core" / "f").read_text() == "mine\n"
-    assert f"{(tmp_path / 'core').resolve()} is not empty" in done.err, done.err
+    assert f"{Path((tmp_path / 'core').resolve()).as_posix()} is not empty" in done.err, done.err
     assert str(app / ".tcw/tcw-manifest.yaml") in done.err, done.err
 
 
@@ -543,7 +543,7 @@ def test_ac27_every_run_and_the_way_out(tmp_path, stand_in_git):
     again = provision(app)
     assert again.code == 1, again
     core = (tmp_path / "repos" / "core").resolve()
-    assert f"tcw -C {core} project provision base" in again.err, again.err
+    assert f"tcw -C {Path(core).as_posix()} project provision base" in again.err, again.err
     assert f"{core}/.tcw/tcw-manifest.local.yaml" in again.err, again.err
     assert str(app / ".tcw/tcw-manifest.local.yaml") not in again.err
     there = provision(core, "base")
@@ -596,7 +596,7 @@ def test_ac27_a_manifest_already_here_is_bounded(tmp_path, stand_in_git):
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
-    assert f"outside {tmp_path.resolve()};" in done.err, done.err
+    assert f"outside {Path(tmp_path.resolve()).as_posix()};" in done.err, done.err
     assert "in this project; they are read first" in done.err, done.err
     # Entries never merge (TCW-107 Design 2.2), so app's own entry gives the
     # repository too.
@@ -651,7 +651,7 @@ def test_ac30_the_dry_run_plans_the_first_round(tmp_path, ac20, stand_in_git):
     assert stand_in_git.calls("clone") == []
     assert sorted(p.name for p in tmp_path.iterdir()) == before
     core = (tmp_path / "core").resolve()
-    assert f"core: would fetch into {core}" in done.err
+    assert f"core: would fetch into {Path(core).as_posix()}" in done.err
     assert "core: any projects it names cannot be listed until it is fetched" in done.err
     assert "base" not in done.err
 
@@ -807,7 +807,7 @@ def test_ac32_the_refusal_names_the_deeper_of_two_holders(tmp_path, stand_in_git
     done = provision(app)
     assert done.code == 1, done
     clone = (tmp_path / "mono").resolve()
-    assert f"server: fetched into {clone}, but" in done.err, done.err
+    assert f"server: fetched into {Path(clone).as_posix()}, but" in done.err, done.err
     assert "'server' to .tcw/tcw-manifest.local.yaml" in done.err, done.err
     assert f"top: fetched into {clone}, but" not in done.err, done.err
 
@@ -1069,7 +1069,7 @@ def test_ac36_h_git_location_variables_are_ignored(tmp_path, stand_in_git, hooke
     done = provision(app, env=env)
     assert done.code == 1, done
     assert (tmp_path / "wp" / ".tcw").is_dir()
-    assert f"wq: " in done.err and f"outside {tmp_path.resolve()};" in done.err, done.err
+    assert f"wq: " in done.err and f"outside {Path(tmp_path.resolve()).as_posix()};" in done.err, done.err
     assert (_hash(mono / ".git" / "index"), _hash(mono / ".git" / "HEAD")) == before
 
 
@@ -1155,8 +1155,8 @@ def test_ac38_another_projects_store(tmp_path):
     # declarations without its view (warning, exit 0); a scope that needs the
     # view stops with exit 7. Both carry the command run in `core`'s folder.
     # Decided by the implementing agent in implement round 3.
-    fetch = (f"tcw -C {core.resolve()} project provision --component taxonomy",
-             f"tcw -C {core} project provision --component taxonomy")
+    fetch = (f"tcw -C {core.resolve().as_posix()} project provision --component taxonomy",
+             f"tcw -C {Path(core).as_posix()} project provision --component taxonomy")
     own = tcw(app, "taxonomy", "list")
     assert own.code == 0, own
     assert any(text in own.err for text in fetch), own.err

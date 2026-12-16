@@ -107,7 +107,7 @@ def snapshot(root: Path) -> dict[str, bytes | None]:
 def assert_refused_as_legacy(ran: Ran, folder: Path) -> None:
     """Design 4.1's one line: exit 1, naming the folder and `tcw migrate`."""
     assert ran.code == 1, ran
-    assert f"{folder.resolve()} {LEGACY}" in ran.err, ran
+    assert f"{folder.resolve().as_posix()} {LEGACY}" in ran.err, ran
     assert NO_PROJECT not in ran.err, ran
 
 
@@ -478,7 +478,7 @@ def test_ac11_a_key_breaking_the_naming_rule_is_a_problem(tmp_path, which, key):
         shown = str(user)
     ran = tcw(root, "work", "list", env=env)
     assert ran.code == 1, ran
-    assert f"{shown}: work.hooks.{key}: key '{key}' {NAMING}" in ran.err, ran
+    assert f"{Path(shown).as_posix()}: work.hooks.{key}: key '{key}' {NAMING}" in ran.err, ran
 
 
 NOT_TAGS = """\
@@ -647,7 +647,7 @@ def test_ac13_a_variable_naming_a_3x_folder_says_so_once(tmp_path):
     write_manifest(ws, {"old": "../missing"})
     ran = tcw(ws, "validate", env={"TCW_PROJECT_OLD": str(old)})
     assert ran.code == 1, ran
-    assert ran.out.splitlines() == [f"error: {old.resolve()}: TCW_PROJECT_OLD names {LEGACY.removeprefix('is ')}"], ran
+    assert ran.out.splitlines() == [f"error: {old.resolve().as_posix()}: TCW_PROJECT_OLD names {LEGACY.removeprefix('is ')}"], ran
 
 
 # -- TCW-171: another tool's root tcw-config.yaml is not a 3.x project ------------------
@@ -675,7 +675,7 @@ def test_an_unreadable_root_file_in_a_subfolder_is_refused_by_name(tmp_path, tex
     (tools / "tcw-config.yaml").write_bytes(text)
     ran = tcw(tools, "project", "info")
     assert ran.code == 1, ran
-    assert f"{(tools / 'tcw-config.yaml').resolve()} cannot be read" in ran.err, ran
+    assert f"{Path((tools / 'tcw-config.yaml').resolve()).as_posix()} cannot be read" in ran.err, ran
     assert "3.x" not in ran.err, ran
     assert ran.out == "", ran
 
@@ -698,7 +698,7 @@ def test_a_variable_naming_another_tools_folder(tmp_path):
     ran = tcw(ws, "validate", env={"TCW_PROJECT_OTHER": str(other)})
     assert ran.code == 1, ran
     assert ran.out.splitlines() == [
-        f"error: {other.resolve()}: TCW_PROJECT_OTHER names a directory with no "
+        f"error: {other.resolve().as_posix()}: TCW_PROJECT_OTHER names a directory with no "
         f".tcw/tcw-config.yaml"], ran
 
 

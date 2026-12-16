@@ -19,6 +19,7 @@ from tcw.errors import UsageError
 from tcw.ids import FullId
 from tcw.ownership import writes
 from tcw.work.model import TERMINAL, Changes, Item, Slug, stage as table_stage
+from tcw.output import path_text
 
 
 def default_includes(item_stage: str | None) -> bool:
@@ -140,7 +141,7 @@ def nesting_parent(backend: WorkBackend, parent: Slug | None,
     if not nest or parent is None:
         return None, None
     if parent.project != backend.project:
-        return None, (f"not nested: {parent} belongs to project {parent.project!r}, "
+        return None, (f"not nested: {path_text(parent)} belongs to project {parent.project!r}, "
                       f"so the item's folder is made at the top of this project's "
                       f"work folder")
     if not backend.is_item_folder(parent.folder):

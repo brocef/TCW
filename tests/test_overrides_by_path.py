@@ -1028,7 +1028,7 @@ def test_choice9_set_of_a_project_that_is_not_a_source_is_refused(tcw, tmp_path)
     assert ran.code == 3, ran.err
     assert ("zz.capabilities/cli/x belongs to project 'zz', and 'app' does not "
             "inherit it, so it cannot be overridden here; run the command there: "
-            f"tcw -C {zz.resolve()} …") in ran.err
+            f"tcw -C {zz.resolve().as_posix()} …") in ran.err
     assert "change it in" not in ran.err
     assert snapshot(app) == before_app
     assert snapshot(zz) == before_zz

@@ -127,8 +127,8 @@ def test_a_project_that_must_be_read_and_is_not_here_is_b5(base, tmp_path):
     assert [(b.code, b.where) for b in found.blockers] == [("B5", "tcw-config.yaml")] * 2
     core, lib = (b.why for b in found.blockers)
     assert core == "E1: " + absent_project_message("core", base / "core", None)
-    assert f"put the project at {base / 'core'}" in core
-    assert f"'git clone {LIB_URL} {lib_clone(tmp_path / 'cache')}'" in lib
+    assert f"put the project at {Path(base / 'core').as_posix()}" in core
+    assert f"'git clone {LIB_URL} {Path(lib_clone(tmp_path / 'cache')).as_posix()}'" in lib
     for text in (core, lib):
         assert "then run 'tcw migrate' again" in text
         assert "'tcw project provision' fetches every related project" in text

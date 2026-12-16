@@ -221,7 +221,7 @@ def test_an_entry_into_a_project_not_on_this_machine_is_unresolved(tmp_path):
     entry, a project that is here and keeps no ledger, stays an error."""
     p, folder = _entries_into_a_missing_project(tmp_path)
     found, _ = findings(p)
-    declared = str(folder / "capabilities.yaml")
+    declared = (folder / "capabilities.yaml").as_posix()
     ghost = [f for f in by_severity(found, "unresolved") if f.where == declared]
     assert sorted(f.message.split(":")[0] for f in ghost) == [
         "ghost.capabilities/a/b", "term ghost.taxonomy/t"], found
@@ -246,7 +246,7 @@ def test_the_one_item_check_gives_the_full_runs_severities(tmp_path):
     """TCW-147 AC 7: the check of one item, run after a write."""
     from tcw.validate import ValidationTarget, validate
     p, folder = _entries_into_a_missing_project(tmp_path)
-    declared = str(folder / "capabilities.yaml")
+    declared = (folder / "capabilities.yaml").as_posix()
     one = [f for f in validate(p, target=ValidationTarget("work", "2026-10-01-a"))
            if f.where == declared]
     full = [f for f in findings(p)[0] if f.where == declared]

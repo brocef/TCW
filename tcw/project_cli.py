@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass, field
 from pathlib import Path
+from tcw.output import path_text
 
 NAME = "project"
 
@@ -253,7 +254,7 @@ def project_info(root: Path) -> ProjectInfo:
 def render_text(info: ProjectInfo) -> str:
     """Design 6.3's lines, in order."""
     from tcw.config_cli import origin_label
-    lines = [f"id: {info.id}", f"path: {info.path}"]
+    lines = [f"id: {info.id}", f"path: {path_text(info.path)}"]
 
     def listing(label: str, rows: list, notes) -> None:
         if not rows:
@@ -288,8 +289,10 @@ def render_text(info: ProjectInfo) -> str:
         else:
             lines.append(f"  {key}: {shown[0]}: {shown[1]}")
     lines.append("stores:")
-    for axis, (_, where) in info.stores.items():
-        lines.append(f"  {axis}: {where}")
+    for axis, (kind, where) in info.stores.items():
+        # A folder is shown with `/`; the reason a store is unavailable is a
+        # message, already written as one (TCW-229).
+        lines.append(f"  {axis}: {path_text(where) if kind == 'path' else where}")
     lines.append("overrides:")
     counts = []
     for axis, shown in info.overrides.items():

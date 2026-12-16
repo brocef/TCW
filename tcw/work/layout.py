@@ -20,6 +20,7 @@ import yaml
 
 from tcw.errors import Refused, UsageError
 from tcw.work.model import DOCUMENT, NO_ARTIFACT, ROUNDS, Slug, Stage, stage as table_stage
+from tcw.output import path_text
 
 ROUND_NAME = re.compile(r"^round-([1-9][0-9]*)\.md$")
 HANDOFF_NAME = re.compile(r"^handoff-\d{8}T\d{6}Z\.md$")
@@ -164,7 +165,7 @@ class Layout:
         stamp = now.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         path = self.stage_dir(slug, stage) / f"handoff-{stamp}.md"
         if path.exists():
-            raise Refused(f"{path} already exists; wait a second and ask again "
+            raise Refused(f"{path_text(path)} already exists; wait a second and ask again "
                           f"so no handoff is overwritten")
         return path
 

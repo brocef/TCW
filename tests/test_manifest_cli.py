@@ -28,7 +28,7 @@ NO_ENTRY = "no manifest lists it, and no folder next to {} or enclosing it decla
 def gone(tmp_path: Path, name: str = "gone") -> str:
     """The folder an entry `../<name>` in `app`'s manifest is resolved to,
     which "not on this machine" names (TCW-108 AC 36)."""
-    return str((tmp_path / name).resolve())
+    return (tmp_path / name).resolve().as_posix()
 
 
 def proj(root: Path, project_id: str, **relations) -> Path:
@@ -405,7 +405,7 @@ def test_ac11_two_matches(tmp_path):
     ran, lines = validated(app)
     errors = " ".join(line for line in lines if line.startswith("error:"))
     assert ran.code == 1
-    for named in (str(lib), str(copy), ".tcw/tcw-manifest.local.yaml"):
+    for named in (lib.as_posix(), copy.as_posix(), ".tcw/tcw-manifest.local.yaml"):
         assert named in errors, lines
     write_manifest(app, {"lib": "../lib"})
     assert listed(app)["lib"]["path"] == str(lib)
@@ -418,7 +418,7 @@ def test_ac11_one_beside_and_one_enclosing(tmp_path):
     beside = proj(tmp_path / "lib" / "lib2", "lib")
     ran, lines = validated(app)
     errors = " ".join(lines)
-    assert ran.code == 1 and str(outer) in errors and str(beside) in errors
+    assert ran.code == 1 and Path(outer).as_posix() in errors and Path(beside).as_posix() in errors
 
 
 def test_ac11_a_linked_worktree_of_lib_next_to_it(tmp_path):
@@ -428,7 +428,7 @@ def test_ac11_a_linked_worktree_of_lib_next_to_it(tmp_path):
     ran, lines = validated(app)
     errors = " ".join(lines)
     assert ran.code == 1, ran
-    assert str(lib) in errors and str((tmp_path / "lib-feature").resolve()) in errors
+    assert Path(lib).as_posix() in errors and Path((tmp_path / "lib-feature").resolve()).as_posix() in errors
 
 
 def test_ac12_one_folder_per_id(tmp_path):
@@ -443,7 +443,7 @@ def test_ac12_one_folder_per_id(tmp_path):
     ran, lines = validated(lib)
     errors = " ".join(lines)
     assert ran.code == 1 and "duplicate project id 'core'" in errors
-    assert str(one) in errors and str(two) in errors
+    assert Path(one).as_posix() in errors and Path(two).as_posix() in errors
 
 
 def test_ac13_unreadable_candidates(tmp_path):
@@ -461,7 +461,7 @@ def test_ac13_unreadable_candidates(tmp_path):
     newer = tmp_path / "newer"
     write_config(newer, "tcw-version: 99.0.0\nid: lib\n")
     ran, lines = validated(app)
-    assert ran.code == 1 and any(str(newer.resolve()) in line and "upgrade TCW" in line
+    assert ran.code == 1 and any(Path(newer.resolve()).as_posix() in line and "upgrade TCW" in line
                                  for line in lines), lines
     shutil.rmtree(newer)
     (tmp_path / "older").mkdir()
@@ -566,7 +566,7 @@ def test_ac22_a_dry_run_plans_the_project_and_contacts_nothing(tmp_path):
     assert ran.code == 0, ran
     assert ran.err.startswith("no store to fetch: no store declares a repository in "
                               ".tcw/tcw-config.yaml\n"), ran
-    assert f"lib: would fetch into {(tmp_path / 'lib').resolve()}" in ran.err, ran
+    assert f"lib: would fetch into {Path((tmp_path / 'lib').resolve()).as_posix()}" in ran.err, ran
     ran_git = calls.read_text() if calls.exists() else ""
     assert "example.invalid" not in ran_git and "clone" not in ran_git, ran_git
     assert not (tmp_path / "lib").exists()

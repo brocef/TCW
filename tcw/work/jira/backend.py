@@ -60,6 +60,7 @@ from tcw.work.model import (
     discard_stage, stage as table_stage, start_stage, title_words as make_title_words,
     validate_changes,
 )
+from tcw.output import path_text
 
 #: A whole Jira key.
 KEY = re.compile(r"^[A-Z][A-Z0-9_]*-[1-9][0-9]*$")
@@ -574,7 +575,7 @@ class JiraBackend:
             return None
         found = sorted(self._key_index().get(key, []))
         if len(found) > 1:
-            raise BackendError(f"two folders in {self.work_path} carry the key {key}: "
+            raise BackendError(f"two folders in {path_text(self.work_path)} carry the key {key}: "
                                f"{', '.join(found)}; rename or remove one")
         return found[0] if found else None
 
@@ -751,7 +752,7 @@ class JiraBackend:
             if slug is None or slug.project != self.project \
                     or not self.is_item_folder(slug.folder):
                 _warn(f"warning: Jira ticket {issue.get('key')} names the item "
-                      f"{value!r}, whose folder is not in {self.work_path}; it is "
+                      f"{value!r}, whose folder is not in {path_text(self.work_path)}; it is "
                       f"left out (it may exist in another copy of this "
                       f"repository)")
                 continue
@@ -1080,7 +1081,7 @@ class JiraBackend:
         try:
             self._item_file(folder, key, parent=noted_parent, blocked_by=noted_blockers)
         except OSError as error:
-            again = "".join([*([f" --parent {noted_parent}"] if noted_parent else []),
+            again = "".join([*([f" --parent {path_text(noted_parent)}"] if noted_parent else []),
                              *(f" --blocked-by {b}" for b in noted_blockers)])
             then = (f", then set again what Jira cannot link with `tcw work edit "
                     f"{slug}{again}`" if again else "")
@@ -1190,7 +1191,7 @@ class JiraBackend:
                 own_level, own_name = self._type_of(issue)
                 if level != own_level + 1:
                     raise Refused(f"{key} is a {own_name}, which cannot sit under "
-                                  f"{parent}, a {type_name}; Jira cannot change an "
+                                  f"{path_text(parent)}, a {type_name}; Jira cannot change an "
                                   f"issue's type here")
             else:
                 noted = placed.full_id

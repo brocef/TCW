@@ -28,6 +28,7 @@ from tcw.work.jira.client import TrackerError, TrackerNotFound, TrackerRequestIn
 from tcw.work.jira.mapping import document_text
 from tcw.work.layout import Layout
 from tcw.work.model import Slug, fitted_words, inbox_stage, start_stage
+from tcw.output import path_text
 
 
 def _say(line: str) -> None:
@@ -138,7 +139,7 @@ def adopt(backend: JiraBackend, key: str, *, config: WorkConfig, layout: Layout,
     # finish, or to refuse beside.
     named_for_key = backend.key_folders(key)
     if len(named_for_key) > 1:
-        raise BackendError(f"two folders in {backend.work_path} carry the key {key}: "
+        raise BackendError(f"two folders in {path_text(backend.work_path)} carry the key {key}: "
                            f"{', '.join(named_for_key)}; rename or remove one")
     here = named_for_key[0] if named_for_key else None
     if here is not None:
@@ -153,7 +154,7 @@ def adopt(backend: JiraBackend, key: str, *, config: WorkConfig, layout: Layout,
             raise Refused(f"{key} is already an item: its TCW Item is {tcw_item!r}")
         if here is not None and here != named.folder:
             raise Refused(f"a folder for {key} already exists here ({here}), but the "
-                          f"ticket names {named.folder}")
+                          f"ticket names {path_text(named.folder)}")
         # A folder without its state file is an adoption that stopped part way, but
         # only at a status nothing has moved it on from (Design 7.2).
         unfinished = (here is not None and status not in moved_on
@@ -279,7 +280,7 @@ def ticket_link(backend: JiraBackend, folder: str) -> tuple[str, str]:
     backend = jira_backend(backend)
     key = folder_key(folder)
     if key is None:
-        raise NotFound(f"{folder} is not a Jira item folder")
+        raise NotFound(f"{path_text(folder)} is not a Jira item folder")
     return "Jira", f"{backend.jira.site}/browse/{key}"
 
 

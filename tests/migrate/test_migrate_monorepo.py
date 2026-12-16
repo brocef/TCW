@@ -54,7 +54,7 @@ def test_a_package_migrated_before_its_root(tcw, mono):
     # The check after the run stops at the 3.x root, before any of the
     # package's own findings, and the summary says so (TCW-118 fix 18).
     assert done.err.splitlines()[-1] == STOPPED
-    assert f"migrate it with 'tcw -C {mono['mono']} migrate'" in done.err
+    assert f"migrate it with 'tcw -C {Path(mono['mono']).as_posix()} migrate'" in done.err
     # TCW 4 refuses a related project still in 3.x form before it reads
     # anything it would inherit (TCW-106 Design 4.2), so the stop is exit 1
     # naming the root, not criterion 46's exit 7 naming `work.jira`.

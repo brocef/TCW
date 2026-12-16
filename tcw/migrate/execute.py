@@ -25,6 +25,7 @@ from tcw.migrate.model import (ABSENT, Blocker, Delete, Move, Plan, Report, Step
                                Write, digest, file_digest, resolve)
 from tcw.store import fs
 from tcw.store.config_edit import read_text
+from tcw.output import path_text
 
 DONE, TODO, CHANGED = "done", "todo", "changed"
 
@@ -80,7 +81,7 @@ def _write(path: Path, text: str) -> None:
     _mkdir(path.parent)
     fs._atomic_write_all([(path, text)])
     if read_text(path) != text:
-        raise MigrateStopped(f"{path} does not read back as it was written")
+        raise MigrateStopped(f"{path_text(path)} does not read back as it was written")
 
 
 def _move(old: Path, new: Path, shown: tuple[str, str]) -> None:
@@ -312,10 +313,10 @@ def _changed_blocker(step: Step, where: str, root: Path, steps: list[Step]) -> B
     if isinstance(step, Delete):
         if where == step.path:
             return Blocker("B17", where, f"{recorded}, so it is not deleted", fix)
-        return Blocker("B17", where, f"{recorded}; {step.path} is deleted only once "
+        return Blocker("B17", where, f"{recorded}; {path_text(step.path)} is deleted only once "
                        f"it is", fix)
     if where != step.path:
-        return Blocker("B17", where, f"{recorded}; {step.path} was planned from it",
+        return Blocker("B17", where, f"{recorded}; {path_text(step.path)} was planned from it",
                        fix)
     return Blocker("B17", where, recorded, fix)
 
@@ -519,8 +520,10 @@ def check_after(root: Path, predicts: list[tuple[str, str]], *, work: bool
             continue
         # A8 names a related project's folder, which 4.0 reports in the file
         # whose entry or search reached it.
+        # The message names the folder with `/` on every system (TCW-229).
         if any(kind == "legacy" and KINDS["legacy"] in finding.message
-               and file in finding.message for file, kind in predicts):
+               and (file in finding.message or path_text(file) in finding.message)
+               for file, kind in predicts):
             continue
         out.append(Report("A12", finding.where, " ".join(finding.message.split())))
     return out, stopped

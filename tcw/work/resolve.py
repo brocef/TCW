@@ -21,6 +21,7 @@ from tcw.store.base import DEFAULT_OUTPUT_CAP, PROCEDURE_IDS, DocEntry
 from tcw.work.generate import GenerateError, run_generate
 from tcw.work.hooks import config_dir
 from tcw.work.passages import filter_backend
+from tcw.output import path_text
 
 
 class ResolveError(Exception):
@@ -129,7 +130,7 @@ def _confined(project_root: Path, rel: str) -> Path:
     target = (root / rel).resolve()
     if target != root and root not in target.parents:
         raise ResolveError(
-            f"file '{rel}' resolves outside {root} ({target})")
+            f"file '{rel}' resolves outside {path_text(root)} ({path_text(target)})")
     return target
 
 
@@ -141,9 +142,9 @@ def _read_file(project_root: Path, rel: str) -> str:
         # Validation catches a path that never existed; this is one that stopped
         # existing since, which is a runtime failure with a name rather than a
         # traceback.
-        raise ResolveError(f"file '{rel}' no longer exists ({target})")
+        raise ResolveError(f"file '{rel}' no longer exists ({path_text(target)})")
     except PermissionError:
-        raise ResolveError(f"file '{rel}' cannot be read ({target})")
+        raise ResolveError(f"file '{rel}' cannot be read ({path_text(target)})")
     except OSError as e:
         raise ResolveError(f"file '{rel}' could not be read: {e}")
 
@@ -183,7 +184,7 @@ def render_documentation(entries: Sequence[DocEntry]) -> str:
              "whose trigger fires:", ""]
     for entry in entries:
         description = " ".join(entry.description.split())
-        lines.append(f"- `{entry.path}` — **[{entry.trigger}]**")
+        lines.append(f"- `{path_text(entry.path)}` — **[{entry.trigger}]**")
         lines.append(f"  {description}")
     return "\n".join(lines)
 
@@ -359,7 +360,7 @@ def _binding_label(b, role: str, hook_id: str) -> str:
     if b.kind == "builtin":
         return f"TCW's built-in {role} for {hook_id}"
     where = f" (from {b.origin})" if b.origin is not None else ""
-    return f"the {b.kind} binding '{b.ref}'{where}"
+    return f"the {b.kind} binding '{b.ref}'{path_text(where)}"
 
 
 def compose(bindings, *, role: str, hook_id: str, builtin_kind: str, item,
@@ -468,7 +469,7 @@ def stage_header(target: str, lines: int) -> str:
     is `lines` long, header and footer included. It stays one line, so a
     count that includes it is stable."""
     return (f"> **This text ran no checks.** Gates run when an item moves; "
-            f"`tcw work advance {target} --dry-run` reports whether the next "
+            f"`tcw work advance {path_text(target)} --dry-run` reports whether the next "
             f"move would pass, and what would stop it. It is {lines} lines "
             f"long: read all of it before starting, and do not shorten it, "
             f"filter it or work from a summary of it. A subagent you hand this "
@@ -489,9 +490,9 @@ def stage_footer(row, external, target: str) -> str | None:
         return None              # how an arrival becomes work differs by backend
     if row.name in external:
         # A person decides; the agent carries out the move once told (TCW-100).
-        move = (f"`tcw work advance {target} --to <stage> --reason \"<who decided, "
+        move = (f"`tcw work advance {path_text(target)} --to <stage> --reason \"<who decided, "
                 f"and why>\"`" if row.verdict else
-                f"`tcw work advance {target} --reason \"<who told you>\"`")
+                f"`tcw work advance {path_text(target)} --reason \"<who told you>\"`")
         text = ("> **When this stage's work is done, a person decides whether the "
                 "item moves on.** Move it only when that person tells you to, in "
                 "this conversation; a question or an implied yes is not that. "
@@ -500,7 +501,7 @@ def stage_footer(row, external, target: str) -> str | None:
             text += " The verdict is that move."
         return text
     text = (f"> **When this stage's output is written, run "
-            f"`tcw work advance {target}`.**")
+            f"`tcw work advance {path_text(target)}`.**")
     if row.verdict:
         text += (" The verdict decides where the item goes, so write the round "
                  "first.")

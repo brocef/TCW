@@ -890,7 +890,7 @@ def test_a_config_that_is_not_utf_8_is_named(tmp_path, monkeypatch, capsys, comm
 
     assert main(command) == 1
     err = capsys.readouterr().err
-    assert err == (f"tcw {' '.join(command)}: {code / '.tcw/tcw-config.yaml'}: is not valid "
+    assert err == (f"tcw {Path(' '.join(command)).as_posix()}: {Path(code / '.tcw/tcw-config.yaml').as_posix()}: is not valid "
                    f"UTF-8 text (byte 0xe9 at position 17)\n"), err
     assert (code / ".tcw/tcw-config.yaml").read_bytes() == broken
 
@@ -1553,9 +1553,9 @@ def test_a_leftover_in_a_provisioned_tree_is_reported_by_its_absolute_path(tmp_p
     leftover = str(fs.provisioned_store_root(code, declaration).resolve() / "config.yaml")
 
     lines = [p for p in map(str, FsTaxonomyStore.open(code).check()) if "no longer read" in p]
-    assert len(lines) == 1 and lines[0].startswith(f"error: {leftover}: "), lines
+    assert len(lines) == 1 and lines[0].startswith(f"error: {Path(leftover).as_posix()}: "), lines
     lines = [p for p in map(str, validate(code)) if "no longer read" in p]
-    assert len(lines) == 1 and lines[0].startswith(f"error: {leftover}: "), lines
+    assert len(lines) == 1 and lines[0].startswith(f"error: {Path(leftover).as_posix()}: "), lines
 
 
 def test_an_unprovisioned_declared_tree_now_fails_validate(tmp_path):

@@ -48,6 +48,7 @@ from tcw.work.model import (
     UNSET, Item, Slug, _as_slug, apply_changes, check_encodable, fitted_words, is_stage, stage as table_stage, start_stage,
     title_words as make_title_words, validate_changes,
 )
+from tcw.output import path_text
 
 STATE_FILE = STATE_FILES["work"]
 COMMENTS = "comments"
@@ -103,8 +104,8 @@ class Unreadable(Exception):
         self.path, self.key, self.message = path, key, message
 
     def __str__(self) -> str:
-        where = f"{self.path}" + (f" ({self.key})" if self.key else "")
-        return f"{where}: {self.message}"
+        where = f"{path_text(self.path)}" + (f" ({self.key})" if self.key else "")
+        return f"{path_text(where)}: {self.message}"
 
 
 def _reads_as_stage(raw: str, enabled: frozenset[str]) -> bool:
@@ -358,7 +359,7 @@ class FsWorkBackend:
         folder = f"{under}/{name}" if under else name
         path = self.work_path / folder
         if path.exists():
-            raise Refused(f"{path} already exists; rename it, or choose another "
+            raise Refused(f"{path_text(path)} already exists; rename it, or choose another "
                           f"title")
         self._clear()
         self.work_path.mkdir(parents=True, exist_ok=True)
@@ -553,7 +554,7 @@ class FsWorkBackend:
         try:
             return path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
-            raise BackendError(f"{path}: cannot be read: {error}") from None
+            raise BackendError(f"{path_text(path)}: cannot be read: {error}") from None
 
     def read_comments(self, folder: str, limit: int | None = None) -> list[Comment]:
         directory = self._folder(folder) / COMMENTS

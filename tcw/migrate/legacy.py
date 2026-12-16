@@ -32,6 +32,7 @@ from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, SENTINEL, LOCAL_S
                                without_version)
 from tcw.store.config_edit import read_text
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
+from tcw.output import path_text
 
 TAG = "v3.0.2"
 
@@ -383,7 +384,7 @@ def own_jira_layers(root: Path) -> JiraLayers:
             continue
         found.files.append(path)
         if layer.problem:
-            found.problems.append(f"{path}: {layer.problem}")
+            found.problems.append(f"{path_text(path)}: {layer.problem}")
             continue
         mapping = _jira_only(without_version(layer.data))
         if name != "project":
@@ -628,22 +629,22 @@ def parse_repository_3x(raw: Any, where: str) -> tuple[RepoDecl3 | None, list[st
     if raw is None:
         return None, problems
     if not isinstance(raw, dict):
-        return None, [f"{where}: expected a mapping, got {type(raw).__name__}"]
+        return None, [f"{path_text(where)}: expected a mapping, got {type(raw).__name__}"]
     known = {"url", "ref", "path", "checkout"}
     unknown = set(raw) - known
     if unknown:
-        problems.append(f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
+        problems.append(f"{path_text(where)}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
                         f"expected {', '.join(repr(k) for k in sorted(known))}")
     url = raw.get("url")
     if not isinstance(url, str) or not url.strip():
-        problems.append(f"{where}.url: expected a non-empty string")
+        problems.append(f"{path_text(where)}.url: expected a non-empty string")
 
     def optional(key: str) -> str | None:
         value = raw.get(key)
         if value is None:
             return None
         if not isinstance(value, str) or not value.strip():
-            problems.append(f"{where}.{key}: expected a non-empty string")
+            problems.append(f"{path_text(where)}.{key}: expected a non-empty string")
             return None
         return value.strip()
 
@@ -652,15 +653,15 @@ def parse_repository_3x(raw: Any, where: str) -> tuple[RepoDecl3 | None, list[st
     raw_path = raw.get("path")
     if raw_path is not None:
         if not isinstance(raw_path, str) or not raw_path.strip():
-            problems.append(f"{where}.path: expected a non-empty string")
+            problems.append(f"{path_text(where)}.path: expected a non-empty string")
         else:
             candidate = raw_path.strip()
             parts = Path(candidate).parts
             if candidate.startswith("/") or (len(candidate) > 1 and candidate[1] == ":"):
-                problems.append(f"{where}.path: must be relative to the repository root, "
+                problems.append(f"{path_text(where)}.path: must be relative to the repository root, "
                                 f"got {candidate!r}")
             elif ".." in parts:
-                problems.append(f"{where}.path: must not leave the repository root, "
+                problems.append(f"{path_text(where)}.path: must not leave the repository root, "
                                 f"got {candidate!r}")
             else:
                 store_path = Path(candidate).as_posix().strip("/")
@@ -700,27 +701,27 @@ def parse_connected_3x(project_id: str, raw: Any, where: str
     problems: list[str] = []
     if isinstance(raw, str):
         if not raw.strip():
-            return None, [f"{where}: locator must be a nonempty string"]
+            return None, [f"{path_text(where)}: locator must be a nonempty string"]
         return (raw, None, None), problems
     if not isinstance(raw, dict):
-        return None, [f"{where}: expected a locator string or a mapping, "
+        return None, [f"{path_text(where)}: expected a locator string or a mapping, "
                       f"got {type(raw).__name__}"]
     known = {"path", "repository", "jira"}
     unknown = set(raw) - known
     if unknown:
-        problems.append(f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
+        problems.append(f"{path_text(where)}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
                         f"expected {', '.join(repr(k) for k in sorted(known))}")
     locator = raw.get("path")
     if locator is not None and (not isinstance(locator, str) or not locator.strip()):
-        problems.append(f"{where}.path: expected a non-empty string")
+        problems.append(f"{path_text(where)}.path: expected a non-empty string")
         locator = None
     declaration = None
     if "repository" in raw:
         declaration, more = parse_repository_3x(raw.get("repository"),
-                                                f"{where}.repository")
+                                                f"{path_text(where)}.repository")
         problems.extend(more)
     if locator is None and declaration is None and not problems:
-        problems.append(f"{where}: needs 'path', 'repository', or both")
+        problems.append(f"{path_text(where)}: needs 'path', 'repository', or both")
     if problems:
         return None, problems
     return (locator, declaration, raw.get("jira")), problems
@@ -735,11 +736,11 @@ def relations_3x(raw: dict, file: str) -> tuple[list[Relation3], list[str]]:
     if connected is None:
         return [], []
     if not isinstance(connected, dict):
-        return [], [f"{file}: projects must be a mapping"]
+        return [], [f"{path_text(file)}: projects must be a mapping"]
     problems: list[str] = []
     unknown = set(connected) - set(RELATIONS_3X)
     if unknown:
-        problems.append(f"{file}: unknown projects keys: "
+        problems.append(f"{path_text(file)}: unknown projects keys: "
                         f"{', '.join(sorted(map(str, unknown)))}")
     out: list[Relation3] = []
     for kind in RELATIONS_3X:
@@ -747,17 +748,17 @@ def relations_3x(raw: dict, file: str) -> tuple[list[Relation3], list[str]]:
         if value is None:
             continue
         if not isinstance(value, dict):
-            problems.append(f"{file}: projects.{kind} must be a mapping")
+            problems.append(f"{path_text(file)}: projects.{kind} must be a mapping")
             continue
         for key, entry in value.items():
             valid = _valid_id_3x(key)
             if valid is None:
-                problems.append(f"{file}: {kind} key: project ID must match "
+                problems.append(f"{path_text(file)}: {kind} key: project ID must match "
                                 f"^[a-z0-9]+(?:-[a-z0-9]+)*$")
                 continue
             parts, more = parse_connected_3x(valid, entry, f"projects.{kind}.{valid}")
             if parts is None:
-                problems += [f"{file}: {p}" for p in more]
+                problems += [f"{path_text(file)}: {p}" for p in more]
                 continue
             out.append(Relation3(kind, valid, *parts))
     return out, problems
@@ -813,7 +814,7 @@ def checkout_folder_3x(project_root: Path, declaration: RepoDecl3) -> Path:
         try:
             value = Path(declaration.checkout).expanduser()
         except RuntimeError as error:
-            raise ValueError(f"repository.checkout '{declaration.checkout}' cannot be "
+            raise ValueError(f"repository.checkout '{path_text(declaration.checkout)}' cannot be "
                              f"resolved: {error}") from None
         return value if value.is_absolute() else (Path(project_root) / value)
     return _cache_root_3x() / _cache_key_3x(declaration)
@@ -971,15 +972,15 @@ def route_entry_3x(path: str, *, extends: set[str], children: list[str],
         return None, path
     if head in children:
         if not rest:
-            return f"{path}: names project '{head}' but no capability"
+            return f"{path_text(path)}: names project '{head}' but no capability"
         if has_ledger and head in own_namespaces:
-            return (f"{path}: ambiguous — '{head}' is both a child project of this "
+            return (f"{path_text(path)}: ambiguous — '{head}' is both a child project of this "
                     f"project and a namespace in this project's capabilities ledger")
         return head, rest
     if has_ledger:
         return None, path
     qualifiers = ", ".join(children) or "it declares no child projects"
-    return (f"{path}: this project ('{project_id}') keeps no capabilities ledger; "
+    return (f"{path_text(path)}: this project ('{project_id}') keeps no capabilities ledger; "
             f"qualify the path with a child project id ({qualifiers})")
 
 
@@ -1032,7 +1033,7 @@ def route_term_entry_3x(path: str, *, children: list[str], own: set[str],
     owners = ([project_id] if own_has else []) + inherited
     ids = [f"'{head}.taxonomy/{rest}'", *(f"'{owner}.taxonomy/{path}'" for owner in owners)]
     return TermClash(
-        f"{path}: ambiguous — '{head}' is both a child project of this project and a "
+        f"{path_text(path)}: ambiguous — '{head}' is both a child project of this project and a "
         f"namespace in {' and '.join(places)}",
         f"write it as {_either_or(ids)}, then run 'tcw migrate' again")
 

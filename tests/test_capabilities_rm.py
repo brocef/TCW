@@ -190,7 +190,7 @@ def test_remove_of_a_path_two_parents_declare_names_the_one_the_view_shows(tmp_p
     with pytest.raises(TcwError) as caught:
         store(child).remove("auth/login")
     assert str(caught.value) == (f"{shown.full_id} belongs to project '{shown.owner}'; "
-                                 f"run the command there: tcw -C {base_b.resolve()} …")
+                                 f"run the command there: tcw -C {base_b.resolve().as_posix()} …")
     _assert_nothing_removed(child, before)
 
 

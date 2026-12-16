@@ -243,9 +243,9 @@ def test_ac36_not_on_this_machine_names_the_resolved_folder(tmp_path):
     folder = str((tmp_path / "lib2").resolve())
     ran, lines = findings(app)
     unresolved = [line for line in lines if line.startswith("unresolved:")]
-    assert len(unresolved) == 1 and f"places it at {folder}" in unresolved[0], lines
+    assert len(unresolved) == 1 and f"places it at {Path(folder).as_posix()}" in unresolved[0], lines
     shown = tcw(app, "work", "show", "lib2.work/x")
-    assert shown.code == 5 and f"places it at {folder}" in shown.err, shown
+    assert shown.code == 5 and f"places it at {Path(folder).as_posix()}" in shown.err, shown
 
 
 def test_ac36_in_a_linked_worktree_the_folder_beside_the_main_checkout(tmp_path):
@@ -257,7 +257,7 @@ def test_ac36_in_a_linked_worktree_the_folder_beside_the_main_checkout(tmp_path)
     beside_main = str((tmp_path / "lib2").resolve())
     ran, lines = findings(worktree)
     unresolved = [line for line in lines if line.startswith("unresolved:")]
-    assert len(unresolved) == 1 and f"places it at {beside_main}" in unresolved[0], lines
+    assert len(unresolved) == 1 and f"places it at {Path(beside_main).as_posix()}" in unresolved[0], lines
     assert str(tmp_path / "trees" / "lib2") not in unresolved[0]
 
 
@@ -348,7 +348,7 @@ def test_ac5_children_in_the_user_wide_file_is_refused(tmp_path):
     write_config_file(user, "children: [b]\n")
     ran, lines = findings(ws, env)
     assert ran.code == 1, ran
-    assert any(str(user) in line and "children may be listed only in this project's "
+    assert any(Path(user).as_posix() in line and "children may be listed only in this project's "
                "own files" in line for line in lines), lines
 
 

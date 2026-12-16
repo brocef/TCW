@@ -23,6 +23,7 @@ from tcw.tree_scope import (LEFT_OUT, active_store, capability_detail, covered_f
 from tcw.stdin import read_piped_stdin
 from tcw.store.base import CAP_STATUSES, Capability
 from tcw.store.fs import FsCapabilitiesStore, find_component_project, no_store_here
+from tcw.output import path_text
 
 NAME = "capabilities"
 
@@ -187,7 +188,7 @@ def _now_shows(st, target) -> None:
     except (InheritedUnavailable, BackendError):
         return
     if now is not None:
-        say(f"{target.id_path} now shows {now.full_id}")
+        say(f"{path_text(target.id_path)} now shows {now.full_id}")
 
 
 def _drift(args: argparse.Namespace) -> int:

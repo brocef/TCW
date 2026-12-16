@@ -256,7 +256,7 @@ def test_a5_names_the_user_files_line_and_leaves_it(tcw, tmp_path, monkeypatch):
     app = make(tmp_path / "app", {"tcw-config.yaml": SHARED})
     done = tcw(["migrate"], app)
     assert done.code == 0, done.err
-    assert f"  A5 {user}:7: work.stages.spec.prompt[0].when.not_tags: TCW 4 refuses " \
+    assert f"  A5 {Path(user).as_posix()}:7: work.stages.spec.prompt[0].when.not_tags: TCW 4 refuses " \
            f"not_tags; write not-tags (this file is shared with any TCW 3.x on this " \
            f"machine, which needs not_tags, so tcw migrate leaves it)" in lines(done.err)
     assert user.read_text() == text

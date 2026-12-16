@@ -19,6 +19,7 @@ from tcw.errors import TcwError
 from tcw.migrate.legacy import (ROOT_CONFIG, Layer3, Layers3, own_jira_layers,
                                 read_3x_layers, read_layer_3x)
 from tcw.migrate.model import PHASES, Blocker, Move, Plan, Write
+from tcw.output import path_text
 from tcw.project_files import (LOCAL_MANIFEST, LOCAL_SENTINEL, SENTINEL, VERSION_KEY,
                                without_version)
 
@@ -293,7 +294,7 @@ def _shown(root: Path, path: Path) -> str:
     try:
         return path.relative_to(root).as_posix()
     except ValueError:
-        return str(path)
+        return path_text(path)
 
 
 def _quoted(lines: list[str]) -> str:

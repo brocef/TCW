@@ -27,6 +27,7 @@ from tcw.ids import FullId
 from tcw.labels import LABELS_KEY, usable
 from tcw.ownership import writes
 from tcw.project_files import follows_naming_rule
+from tcw.output import path_text
 
 
 class RefError(NotFound):
@@ -272,7 +273,7 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
             how = (f", and listing the parents of '{fix[0]}' as {', '.join(fix[1])} "
                    f"instead gives an order that keeps every other project's own order")
         warning = (f"load order: no order keeps every project's own order of parents "
-                   f"(at '{where}': {named} cannot be placed); using depth-first order "
+                   f"(at '{path_text(where)}': {named} cannot be placed); using depth-first order "
                    f"{', '.join(ids)}; the order of each project's parents: list sets "
                    f"the load order{how}; to choose a configuration value yourself, set "
                    f"the value in '{project_id}' itself, which loads last and wins")
@@ -672,11 +673,11 @@ _COMPLETE = {"capabilities": "a name, a Status and a description",
 
 def clash_warning(axis: str, id_path: str, unused: str, winner: str, project: str) -> str:
     """Design 2.5's warning for an unused declarer."""
-    return (f"{axis} {id_path}: '{unused}' and '{winner}' each have an object at this "
+    return (f"{axis} {path_text(id_path)}: '{unused}' and '{winner}' each have an object at this "
             f"path, and neither inherits it from the other; '{project}' uses the one "
             f"from '{winner}', which comes later in its load order, and nothing from "
             f"'{unused}'; to choose for yourself, give '{project}' a complete object "
-            f"of its own at {id_path} ({_COMPLETE[axis]}), holding every field you want")
+            f"of its own at {path_text(id_path)} ({_COMPLETE[axis]}), holding every field you want")
 
 
 @dataclass(frozen=True)
@@ -1699,24 +1700,24 @@ def parse_repository_declaration(
     if raw is None:
         return None, problems
     if not isinstance(raw, dict):
-        return None, [f"{where}: expected a mapping, got {type(raw).__name__}"]
+        return None, [f"{path_text(where)}: expected a mapping, got {type(raw).__name__}"]
 
     known = {"url", "ref", "path", "checkout"}
     unknown = {k for k in set(raw) - known if follows_naming_rule(k)}
     if unknown:
-        problems.append(f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
+        problems.append(f"{path_text(where)}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
                         f"expected {', '.join(repr(k) for k in sorted(known))}")
 
     url = raw.get("url")
     if not isinstance(url, str) or not url.strip():
-        problems.append(f"{where}.url: expected a non-empty string")
+        problems.append(f"{path_text(where)}.url: expected a non-empty string")
 
     def _optional_string(key: str) -> str | None:
         value = raw.get(key)
         if value is None:
             return None
         if not isinstance(value, str) or not value.strip():
-            problems.append(f"{where}.{key}: expected a non-empty string")
+            problems.append(f"{path_text(where)}.{key}: expected a non-empty string")
             return None
         return value.strip()
 
@@ -1730,15 +1731,15 @@ def parse_repository_declaration(
     raw_path = raw.get("path")
     if raw_path is not None:
         if not isinstance(raw_path, str) or not raw_path.strip():
-            problems.append(f"{where}.path: expected a non-empty string")
+            problems.append(f"{path_text(where)}.path: expected a non-empty string")
         else:
             candidate = raw_path.strip()
             parts = PurePosixPath(candidate).parts
             if candidate.startswith("/") or (len(candidate) > 1 and candidate[1] == ":"):
-                problems.append(f"{where}.path: must be relative to the repository root, "
+                problems.append(f"{path_text(where)}.path: must be relative to the repository root, "
                                 f"got {candidate!r}")
             elif ".." in parts:
-                problems.append(f"{where}.path: must not leave the repository root, "
+                problems.append(f"{path_text(where)}.path: must not leave the repository root, "
                                 f"got {candidate!r}")
             else:
                 store_path = PurePosixPath(candidate).as_posix().strip("/")
@@ -1784,21 +1785,21 @@ def parse_documentation_entries(raw: Any) -> tuple[list["DocEntry"], list[str]]:
     for index, item in enumerate(raw):
         where = f"work.documentation entry {index}"
         if not isinstance(item, dict):
-            problems.append(f"{where}: expected a mapping, "
+            problems.append(f"{path_text(where)}: expected a mapping, "
                             f"got {type(item).__name__}")
             continue
 
         unknown = {k for k in set(item) - {"path", "trigger", "description"}
                    if follows_naming_rule(k)}
         if unknown:
-            problems.append(f"{where}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
+            problems.append(f"{path_text(where)}: unknown key(s) {', '.join(sorted(map(str, unknown)))}; "
                             f"expected 'path', 'trigger', 'description'")
 
         values: dict[str, str] = {}
         for key in ("path", "trigger", "description"):
             value = item.get(key)
             if not isinstance(value, str) or not value.strip():
-                problems.append(f"{where}: '{key}' is required and must be a "
+                problems.append(f"{path_text(where)}: '{key}' is required and must be a "
                                 f"non-empty string")
             else:
                 values[key] = value.strip()
@@ -1807,25 +1808,25 @@ def parse_documentation_entries(raw: Any) -> tuple[list["DocEntry"], list[str]]:
 
         path, trigger = values["path"], values["trigger"]
         if "\n" in path:
-            problems.append(f"{where}: 'path' must not contain a newline")
+            problems.append(f"{path_text(where)}: 'path' must not contain a newline")
             continue
         if "\n" in trigger:
-            problems.append(f"{where}: 'trigger' must not contain a newline")
+            problems.append(f"{path_text(where)}: 'trigger' must not contain a newline")
             continue
         if PurePosixPath(path).is_absolute() or path.startswith("/"):
-            problems.append(f"{where}: 'path' must be relative to the project, "
+            problems.append(f"{path_text(where)}: 'path' must be relative to the project, "
                             f"got an absolute path")
             continue
         if any(part == ".." for part in PurePosixPath(path).parts):
-            problems.append(f"{where}: 'path' must not escape the project")
+            problems.append(f"{path_text(where)}: 'path' must not escape the project")
             continue
         if any(character.isspace() for character in trigger):
-            problems.append(f"{where}: 'trigger' must not contain whitespace "
+            problems.append(f"{path_text(where)}: 'trigger' must not contain whitespace "
                             f"(got {trigger!r}) — a trigger is one bracketed name")
             continue
 
         if (path, trigger) in seen:
-            problems.append(f"{where}: duplicate 'path' {path!r} under trigger "
+            problems.append(f"{path_text(where)}: duplicate 'path' {path!r} under trigger "
                             f"{trigger!r}, already declared by entry "
                             f"{seen[(path, trigger)]}")
             continue

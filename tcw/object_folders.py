@@ -37,6 +37,7 @@ from tcw.findings import Finding
 from tcw.ids import FullId
 from tcw.output import shown
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
+from tcw.output import path_text
 
 #: Each namespace's state file (Design 1.1).
 STATE_FILES = {"taxonomy": "tcw-taxonomy.yaml",
@@ -733,8 +734,8 @@ def disagreement(child: FullId, folder_parent: FullId | None,
     if parent is not None and str(parent) == str(folder_parent):
         return None
     named = str(parent) if parent is not None else "not set"
-    return (f"{child} sits in the folder of {folder_parent}, but its parent is "
-            f"{named}; parent: decides (set it to {folder_parent}, or move the folder)")
+    return (f"{child} sits in the folder of {path_text(folder_parent)}, but its parent is "
+            f"{named}; parent: decides (set it to {path_text(folder_parent)}, or move the folder)")
 
 
 # ---------------------------------------------------------------------------
@@ -762,7 +763,7 @@ def move_object_folder(store_root: Path, old_path: str, new_path: str) -> list[s
             os.rename(root / old_path, root / new_path)
         except FileNotFoundError:
             if not (root / old_path).exists():
-                raise NotFound(f"{root / old_path} is no longer there") from None
+                raise NotFound(f"{path_text(root / old_path)} is no longer there") from None
             raise
     except BaseException:
         for rel in reversed(created):

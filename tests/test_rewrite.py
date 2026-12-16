@@ -291,5 +291,5 @@ def test_a_nested_part_is_named_by_its_whole_path(demo):
     (demo / "docs/work/2026-10-22-r/spec/more.md").write_text(
         f"Part demo.work/{OLD}/p here.\nAnd other-epic/p there.\n")
     said = [m for m in mentions(demo, nested) if "more.md" in m]
-    assert said == [f"{demo / 'docs/work/2026-10-22-r/spec/more.md'}:1: names "
+    assert said == [f"{Path(demo / 'docs/work/2026-10-22-r/spec/more.md').as_posix()}:1: names "
                     f"demo.work/{OLD}/p, not rewritten"]

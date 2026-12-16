@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
+from tcw.output import path_text
 
 #: What a write expects to find where it writes, when there is nothing.
 ABSENT = "absent"
@@ -108,6 +109,9 @@ class Report:
     text: str
     predicts: tuple[str, str] | None = None
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "where", path_text(self.where))
+
 
 @dataclass(frozen=True)
 class Blocker:
@@ -117,6 +121,9 @@ class Blocker:
     where: str
     why: str
     fix: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "where", path_text(self.where))
 
 
 @dataclass

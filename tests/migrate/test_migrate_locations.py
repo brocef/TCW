@@ -122,10 +122,10 @@ def test_a_store_repository_is_kept_and_its_clone_converted(tcw, tmp_path):
     assert shared(app)["taxonomy"] == {"repository": {"url": url}}
     assert (clone / "x/tcw-taxonomy.yaml").is_file()
     said = done.err.splitlines()
-    at = said.index(f"left in another repository: {clone.resolve()}")
+    at = said.index(f"left in another repository: {clone.resolve().as_posix()}")
     # The clone is in no checkout the project sits in: its files are named
     # by absolute paths, not by a relative path climbing towards `/`.
-    held = clone.resolve()
+    held = clone.resolve().as_posix()
     assert said[at + 1:at + 4] == [f"  {held}/x/description.md", f"  {held}/x/meta.yaml",
                                    f"  {held}/x/tcw-taxonomy.yaml"]
     assert not any("/.git/" in line for line in said)
@@ -151,7 +151,7 @@ def test_a_workspace_store_is_converted_and_left_in_the_workspace(tcw, tmp_path)
     done = migrate(tcw, app)
     assert shared(app)["work"] == {"path": "tcw://ws.path/docs/app/work"}
     said = done.err.splitlines()
-    at = said.index(f"left in another repository: {ws.resolve()}")
+    at = said.index(f"left in another repository: {Path(ws.resolve()).as_posix()}")
     assert said[at + 1:] [:4] == ["  ../docs/app/work/a-1/item.yaml",
                                   "  ../docs/app/work/a-1/notes.md",
                                   "  ../docs/app/work/a-1/resources/notes.md",
@@ -261,7 +261,7 @@ def test_a_copy_of_nested_worktrees_is_migrated_in_the_copy(tcw, tmp_path):
     for folder, store in ((copy / "app/apps/server", "srv"), (copy / "app", "app")):
         dry = tcw(["migrate", "--dry-run", "--no-jira"], folder)
         assert dry.code == 0, dry.err
-        assert f"left in another repository: {copy.resolve()}" in dry.err.splitlines()
+        assert f"left in another repository: {Path(copy.resolve()).as_posix()}" in dry.err.splitlines()
         assert "/real/" not in dry.err, dry.err
         migrate(tcw, folder)
         assert (copy / f"docs/{store}/work/{store[0]}-1/tcw-work-item.yaml").is_file()
@@ -282,7 +282,7 @@ def test_nested_worktrees_whose_store_names_another_repository_are_refused(tcw, 
         assert dry.code == 3, dry.err
         b19 = [line for line in dry.err.splitlines() if line.startswith("  B19 ")]
         assert len(b19) == 1, dry.err
-        assert b19[0].startswith(f"  B19 {ws.resolve()}: ")
+        assert b19[0].startswith(f"  B19 {Path(ws.resolve()).as_posix()}: ")
         assert not any("../real/" in line for line in dry.err.splitlines()), dry.err
         done = migrate(tcw, folder, 3)
         assert "  B19 " in done.err
@@ -319,6 +319,6 @@ def test_a_worktree_beside_the_workspace_still_reaches_its_store(tcw, tmp_path):
     assert "B19" not in done.err
     assert (ws / "docs/app/work/a-1/tcw-work-item.yaml").is_file()
     said = done.err.splitlines()
-    assert f"left in another repository: {ws.resolve()}" in said
-    assert f"  {ws.resolve()}/docs/app/work/a-1/tcw-work-item.yaml" in said
+    assert f"left in another repository: {ws.resolve().as_posix()}" in said
+    assert f"  {ws.resolve().as_posix()}/docs/app/work/a-1/tcw-work-item.yaml" in said
     assert not any("../" in line for line in said), done.err

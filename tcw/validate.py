@@ -46,6 +46,7 @@ from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
     WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
 )
+from tcw.output import path_text
 
 if TYPE_CHECKING:
     from tcw.work.model import Item
@@ -324,8 +325,10 @@ def _config_message(error: Exception, project_root: Path) -> str:
     """An error about the config file, without the path its finding already
     gives as `where`."""
     text = str(error)
-    prefix = f"{project_root / SENTINEL}: "
-    return text[len(prefix):] if text.startswith(prefix) else text
+    for prefix in (f"{path_text(project_root / SENTINEL)}: ", f"{project_root / SENTINEL}: "):
+        if text.startswith(prefix):
+            return text[len(prefix):]
+    return text
 
 
 def _run_check(project_root: Path, comp: str, identifier: str | None = None,
@@ -739,7 +742,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
         for comp, root in trees.items():
             if isinstance(root, ValueError):
                 problems.append(Finding("error", _config_file(project_root),
-                                        f"{comp}: {root}"))
+                                        f"{comp}: {path_text(root)}"))
                 continue
             try:
                 store = STORE_CLASSES[comp].open(project_root)
@@ -950,7 +953,7 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     note = None
     if unreadable:
         note = ("references in these files were not checked, because the files "
-                "could not be read: " + ", ".join(str(u.path) for u in unreadable))
+                "could not be read: " + ", ".join(path_text(u.path) for u in unreadable))
     return findings, note
 
 

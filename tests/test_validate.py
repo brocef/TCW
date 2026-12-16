@@ -468,7 +468,7 @@ def test_a_broken_path_is_reported_even_when_the_declaration_answers(tmp_path):
 
     problems = [str(f) for f in validate(root)]
 
-    assert any(str(half) in p for p in problems), problems
+    assert any(Path(half).as_posix() in p for p in problems), problems
 
 
 # ── the shape of a TCW-owned YAML file ───────────────────────────────────────

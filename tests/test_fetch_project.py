@@ -143,7 +143,7 @@ def test_step8_a_staging_folder_that_cannot_be_removed(tmp_path, remote, monkeyp
         monkeypatch.setattr(fs.shutil, "rmtree", real)
     [line] = warnings
     [left] = staging_left(tmp_path)
-    assert line == f"could not remove the staging folder {left}: Busy; remove it by hand"
+    assert line == f"could not remove the staging folder {left.as_posix()}: Busy; remove it by hand"
     assert (tmp_path / "core" / ".tcw").is_dir() is fetched
 
 
@@ -408,7 +408,7 @@ def test_ac36_i_a_submodule_is_its_own_repository(tmp_path, home):
     problem, _, _, bound = _bound_problem(_placement(ws, "../x"), active, {}, home)
     assert problem is None and bound == Path(os.path.realpath(sup / "vendor"))
     problem, _, _, _ = _bound_problem(_placement(ws, "../../x"), active, {}, home)
-    assert f"outside {Path(os.path.realpath(sup / 'vendor'))};" in problem, problem
+    assert f"outside {Path(Path(os.path.realpath(sup / 'vendor'))).as_posix()};" in problem, problem
 
 
 # -- the check made again before each clone ------------------------------------------------
@@ -426,8 +426,8 @@ def test_the_round_is_checked_again_before_each_clone(tmp_path, monkeypatch):
     run.say = run.refuse = lines.append
     assert provision._fetch(first, tmp_path, run) is False
     [line] = lines
-    assert line == (f"core: ../core led to {tmp_path / 'core'} when this round was "
-                    f"checked, and now leads to {tmp_path / 'other'}; nothing was fetched "
+    assert line == (f"core: ../core led to {Path(tmp_path / 'core').as_posix()} when this round was "
+                    f"checked, and now leads to {Path(tmp_path / 'other').as_posix()}; nothing was fetched "
                     f"for it")
 
 
@@ -440,9 +440,9 @@ def test_the_kept_answer_message_without_an_entry(tmp_path):
     run = _Run(root=tmp_path / "app", prefix="p", home=tmp_path)
     run.kept["lib"] = (tmp_path / "lib", tmp_path / "app")
     assert _changed_answer(registry, run) == (
-        f"lib: was at {tmp_path / 'lib'} when this run started, but this run's fetches now "
-        f"places it at {tmp_path / 'new'}; add an entry for 'lib' to "
-        f".tcw/tcw-manifest.local.yaml in {tmp_path / 'app'}, which that lookup reads "
+        f"lib: was at {Path(tmp_path / 'lib').as_posix()} when this run started, but this run's fetches now "
+        f"places it at {Path(tmp_path / 'new').as_posix()}; add an entry for 'lib' to "
+        f".tcw/tcw-manifest.local.yaml in {Path(tmp_path / 'app').as_posix()}, which that lookup reads "
         f"first, to keep it where it is")
 
 

@@ -17,6 +17,7 @@ from typing import Any, Callable, Iterable
 from tcw.errors import UsageError
 from tcw.ids import ID_LIMIT, FullId, parse_stored, sort_input
 from tcw.store.base import normalize_tag
+from tcw.output import path_text
 
 # ---------------------------------------------------------------------------
 # Identity
@@ -280,7 +281,7 @@ def validate_changes(changes: Changes, *, item_slug: Slug | None,
             and ancestor not in seen:
         if ancestor == item_slug:
             raise UsageError(
-                f"making {parent} the parent of {item_slug} would make a cycle")
+                f"making {path_text(parent)} the parent of {item_slug} would make a cycle")
         seen.add(ancestor)
         ancestor = parent_of(ancestor)
 

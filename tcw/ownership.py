@@ -29,6 +29,7 @@ from typing import Callable, Iterator, TypeVar
 from tcw.errors import (ProjectGraphError, Refused, TcwError, UnknownProject,
                         Unreachable)
 from tcw.ids import FullId
+from tcw.output import path_text
 
 F = TypeVar("F", bound=Callable)
 
@@ -75,7 +76,7 @@ def _where(owner: str, active_root: Path) -> str:
         return f"; project '{owner}' cannot be located: {error}"
     except (TcwError, ValueError, OSError):
         return not_here(owner, None)
-    return f"; run the command there: tcw -C {Path(folder).resolve()} …"
+    return f"; run the command there: tcw -C {path_text(Path(folder).resolve())} …"
 
 
 def not_here(owner: str, repository: str | None) -> str:

@@ -50,7 +50,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 removal_blockers, remove_emptied,
                                 shape_problems, spelled_part,
                                 state_text, walk)
-from tcw.output import shown as _shown
+from tcw.output import path_text, shown as _shown
 from tcw.ownership import require_clear
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
 from tcw.store.base import (
@@ -124,7 +124,7 @@ class WorkLocation:
                  active_root=None) -> "WorkLocation":
         if not raw_root.is_dir():
             raise StoreLocationUnusable(
-                f"{config_path}: work.path is not a directory: {raw_root}")
+                f"{path_text(config_path)}: work.path is not a directory: {path_text(raw_root)}")
         return cls(raw_root.resolve())
 
 
@@ -575,10 +575,10 @@ def init(components: list[str], root: Path, project_id: str | None = None,
             configured_path = section["path"]
             if (not isinstance(configured_path, str)
                     or not configured_path.strip()):
-                raise ValueError(f"{root / SENTINEL}: {c}.path must be a string")
+                raise ValueError(f"{path_text(root / SENTINEL)}: {c}.path must be a string")
             problem = store_location_problem(f"{c}.path", configured_path)
             if problem:
-                raise ValueError(f"{root / SENTINEL}: {problem}")
+                raise ValueError(f"{path_text(root / SENTINEL)}: {problem}")
             paths[c] = Path(configured_path)
             configured_text[c] = configured_path
             read_from_config.add(c)
@@ -616,7 +616,7 @@ def init(components: list[str], root: Path, project_id: str | None = None,
                 shown = ", ".join(held[:5]) + (f" and {len(held) - 5} more"
                                                if len(held) > 5 else "")
                 raise ValueError(
-                    f"refusing to replace non-pristine {default_root}"
+                    f"refusing to replace non-pristine {path_text(default_root)}"
                     + (f" (it holds {shown})" if held else "")
                     + "; move existing work manually, update work.path, then "
                     "re-run init"
@@ -643,11 +643,11 @@ def init(components: list[str], root: Path, project_id: str | None = None,
                 resolve_store(STORE_CLASSES[c], root)
             except ValueError:
                 raise ValueError(
-                    f"{root / SENTINEL}: {c} declares a repository; run `tcw project provision` "
+                    f"{path_text(root / SENTINEL)}: {c} declares a repository; run `tcw project provision` "
                     f"to fetch it rather than scaffolding an empty local store.{rest}"
                 ) from None
             raise ValueError(
-                f"{root / SENTINEL}: {c} is already provided by its declared "
+                f"{path_text(root / SENTINEL)}: {c} is already provided by its declared "
                 f"repository; there is nothing to scaffold.{rest}")
         plan.append((c, base, [base]))
     for component, _, leaves in plan:
@@ -672,7 +672,7 @@ def init(components: list[str], root: Path, project_id: str | None = None,
         section = existing_config.get(component)
         if section is not None and not isinstance(section, dict):
             # Used to be replaced by `{path: …}`, discarding what was typed.
-            raise ValueError(f"{config_path}: {component} must be a mapping, "
+            raise ValueError(f"{path_text(config_path)}: {component} must be a mapping, "
                              f"found {type(section).__name__}")
     config_text = config_edit.edit_text(
         config_path, config_edit.read_text(config_path),
@@ -747,7 +747,7 @@ class NotUtf8(UnicodeDecodeError):
 
     def __str__(self) -> str:
         bad = self.object[self.start:self.start + 1].hex()
-        return (f"{self.path}: is not valid UTF-8 text (byte 0x{bad} at "
+        return (f"{path_text(self.path)}: is not valid UTF-8 text (byte 0x{bad} at "
                 f"position {self.start})")
 
 
@@ -789,7 +789,7 @@ def load_yaml(path: Path, unique: bool = False) -> dict:
         return {}
     if not isinstance(data, dict):
         raise NotAMapping(
-            f"{path}: expected a mapping, found {type(data).__name__}")
+            f"{path_text(path)}: expected a mapping, found {type(data).__name__}")
     return data
 
 
@@ -802,7 +802,7 @@ def _load_yaml_text(text: str, path: Path) -> dict:
     if data is None:
         return {}
     if not isinstance(data, dict):
-        raise NotAMapping(f"{path}: expected a mapping, found {type(data).__name__}")
+        raise NotAMapping(f"{path_text(path)}: expected a mapping, found {type(data).__name__}")
     return data
 
 
@@ -822,15 +822,15 @@ def load_config(path: Path) -> dict:
     try:
         data = load_yaml(path, unique=True)
     except NotAMapping as error:
-        raise ValueError(f"malformed {path}: config must be a mapping") from error
+        raise ValueError(f"malformed {path_text(path)}: config must be a mapping") from error
     except yaml.YAMLError as error:
-        raise ValueError(f"malformed {path}: {error}") from error
+        raise ValueError(f"malformed {path_text(path)}: {error}") from error
     # A file whose format this TCW cannot read is refused before anything
     # reads or edits it (TCW-106 Design 3.4a). An absent file reads as `{}`.
     if path.exists():
         version = version_problem(data)
         if version:
-            raise ValueError(f"{path}: {version}")
+            raise ValueError(f"{path_text(path)}: {version}")
     return without_version(data)
 
 
@@ -941,7 +941,7 @@ def _refuse_other_spelling(root: Path, path: str) -> None:
         folder = folder / part
     found = exact_child(folder, last)
     if isinstance(found, str):
-        raise Refused(f"'{last}' in {path} differs only in letter case from {found} here "
+        raise Refused(f"'{last}' in {path_text(path)} differs only in letter case from {found} here "
                       f"({_shown(folder / found)}), which already exists; letter case "
                       f"counts in an id-path, and a folder cannot be made beside one "
                       f"whose name differs from it only in letter case")
@@ -958,11 +958,11 @@ def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
     legacy = [(where, name) for where, name in blockers if name != "state"]
     if legacy:
         where, name = legacy[0]
-        raise Refused(f"cannot remove '{id_path}': {where} holds a TCW 3.x {name}; "
+        raise Refused(f"cannot remove '{path_text(id_path)}': {path_text(where)} holds a TCW 3.x {name}; "
                       f"run 'tcw migrate' in this project first")
     nested = [where for where, _ in blockers]
     if nested:
-        raise Refused(f"cannot remove '{id_path}': nested under it: "
+        raise Refused(f"cannot remove '{path_text(id_path)}': nested under it: "
                       f"{', '.join(nested)} (remove those first)")
 
 
@@ -1451,10 +1451,10 @@ class FsTreeStore:
             # anything the store itself reports while opening.
             if raw_root.is_symlink() and not raw_root.exists():
                 raise StoreLocationUnusable(
-                    f"{config_path}: {cls.COMPONENT}.path is a broken symlink: {raw_root}")
+                    f"{path_text(config_path)}: {cls.COMPONENT}.path is a broken symlink: {path_text(raw_root)}")
             if not raw_root.is_dir():
                 raise StoreLocationUnusable(
-                    f"{config_path}: {cls.COMPONENT}.path is not a directory: {raw_root}")
+                    f"{path_text(config_path)}: {cls.COMPONENT}.path is not a directory: {path_text(raw_root)}")
         root = raw_root.resolve() if raw_root.exists() else raw_root
         owner = (git_root(root) if external else project_root) or project_root
         # The project stays the project — its parent links decide what it
@@ -2145,7 +2145,7 @@ class FsTreeStore:
 
     def _no_such(self, target) -> str:
         noun = "term" if self.COMPONENT == "taxonomy" else "capability"
-        return f"no such {noun}: {target}"
+        return f"no such {noun}: {path_text(target)}"
 
     def move(self, id_path: str, new_id_path: str, before_folder, *,
              report=None) -> list[tuple[FullId, FullId]]:
@@ -2447,7 +2447,7 @@ def _laid_labels(stored: Any, changes: dict[str, str | None], where: str) -> dic
     if stored is None:
         stored = {}
     if not isinstance(stored, dict):
-        raise UsageError(f"{where}: labels is not a mapping; correct it by hand "
+        raise UsageError(f"{path_text(where)}: labels is not a mapping; correct it by hand "
                          f"before setting labels (tcw validate names it)")
     merged = {**stored, **changes}
     return dict(sorted(merged.items(), key=lambda kv: str(kv[0])))
@@ -2512,7 +2512,7 @@ def _combined_or_problem(store: FsTreeStore, view, id_path: str,
     if found.unreadable != store.project_id:
         problem = view.unreadable_problem(id_path, found.unreadable)
         problems.append(store._store_finding(
-            f"could not check {store.COMPONENT} {id_path}: {problem}", "unresolved"))
+            f"could not check {store.COMPONENT} {path_text(id_path)}: {problem}", "unresolved"))
     return None
 
 
@@ -3300,18 +3300,18 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                              f"(choose: {', '.join(sorted(CAP_STATUSES))})")
         d = self.root / path
         if not self._within_store(d):
-            raise NotFound(f"no such capability: {path}")
+            raise NotFound(f"no such capability: {path_text(path)}")
         _refuse_other_spelling(self.root, path)
         if d.exists() or d.is_symlink():   # a dangling/looping link reads absent
-            raise Refused(f"capability already exists: {path}")
+            raise Refused(f"capability already exists: {path_text(path)}")
         # `add` writes a complete object, so at an inherited path it would be
         # a full copy, which nothing reports once the original moves (TCW-112
         # Design 4.1): `set` writes only what it is given.
         inherited = self.inherited_at(path)
         if inherited is not None:
-            raise Refused(f"cannot add '{path}': '{self.project_id}' already inherits "
+            raise Refused(f"cannot add '{path_text(path)}': '{self.project_id}' already inherits "
                           f"{inherited} there; to change it, override it with tcw "
-                          f"capabilities set {path} --field <name>=<value>")
+                          f"capabilities set {path_text(path)} --field <name>=<value>")
         # After the cheap string and stat refusals, because this one may open a
         # taxonomy store — and before `_write_entry`, which is the point: a create
         # carrying a field the store would reject must leave nothing behind.
@@ -3344,7 +3344,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 and not path.startswith(f"{parent_cap.path}/"):
             report(f"not nested: {parent_id} belongs to project "
                    f"{parent_cap.owner!r}, so the capability's folder is made at "
-                   f"{path}, the path as given")
+                   f"{path_text(path)}, the path as given")
         self._write_entry(d, meta, body)
         return self.get_local(path)
 
@@ -3390,7 +3390,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                          layout=self.layout)
         referrers = self._referrers(d)
         if referrers:
-            raise Refused(f"cannot remove '{target.id_path}': still referenced by "
+            raise Refused(f"cannot remove '{path_text(target.id_path)}': still referenced by "
                              f"{', '.join(referrers)} (repoint or clear those fields first)")
         self._rm_object(d, target.id_path)
 
@@ -3492,7 +3492,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         # The override's full identifier stops existing once it is removed.
         naming = self._naming(target)
         if naming:
-            raise Refused(f"cannot reset '{identifier}': {target} is still named by "
+            raise Refused(f"cannot reset '{identifier}': {path_text(target)} is still named by "
                           f"{', '.join(naming)}; repoint each at {inherited} first")
         self._rm_object(d, path)
 
@@ -4191,7 +4191,7 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
     configured = section.get("path")
     if configured is not None and (not isinstance(configured, str) or not configured.strip()):
         raise ValueError(
-            f"{config_path}: {component}.path must be a non-empty path string")
+            f"{path_text(config_path)}: {component}.path must be a non-empty path string")
     declaration, declaration_problems = parse_repository_declaration(
         section.get("repository"), f"{component}.repository")
     locator = None
@@ -4209,7 +4209,7 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         # Unusable here, so the declaration answers (rules 1.5 to 3).
         raw_root = None
     except StoreDeclarationError as wrong:
-        raise StoreDeclarationError(f"{config_path}: {wrong}") from None
+        raise StoreDeclarationError(f"{path_text(config_path)}: {wrong}") from None
 
     # Whether a candidate location has to prove it holds a store. It does once
     # anything points at it — a configured path, or a declaration that gives the
@@ -4241,7 +4241,7 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
             # hidden behind the dead local path.
             if declaration_problems:
                 raise StoreDeclarationError(
-                    f"{config_path}: {'; '.join(declaration_problems)}") from None
+                    f"{path_text(config_path)}: {'; '.join(declaration_problems)}") from None
             raise
 
     local_failure = None
@@ -4270,9 +4270,10 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         # that is a file, so the message cannot tell them apart.
         local_failure = str(unusable) if raw_root is not None and raw_root.exists() \
             else None
-        prefix = f"{config_path}: "
-        if local_failure and local_failure.startswith(prefix):
-            local_failure = local_failure[len(prefix):]
+        for prefix in (f"{path_text(config_path)}: ", f"{config_path}: "):
+            if local_failure and local_failure.startswith(prefix):
+                local_failure = local_failure[len(prefix):]
+                break
     local = _registry_checkout_root(project_root, declaration)
     if local is not None:
         try:                                                    # rule 1.5
@@ -4302,10 +4303,10 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
     # Design 7.2). `active_root` is given only for another project's store.
     command = f"tcw project provision --component {component}"
     if active_root is not None and not _same_root(active_root, project_root):
-        command = (f"tcw -C {shlex.quote(str(project_root))} project provision "
+        command = (f"tcw -C {shlex.quote(path_text(project_root))} project provision "
                    f"--component {component}")
     raise StoreNotProvisioned(                                  # rule 3
-        f"{config_path}: the {component} store is declared in "
+        f"{path_text(config_path)}: the {component} store is declared in "
         f"{declaration.url} but has not been provisioned here; "
         f"run `{command}` to obtain it"
         + (f" — and the configured {local_failure}" if local_failure else ""))
@@ -4355,7 +4356,7 @@ class FsStoreProvisioner(StoreProvisioner):
             return f"{self.component}: no home repository declared"
         d = self.declaration
         at = f" at {d.ref}" if d.ref else ""
-        within = f", store at {d.path}" if d.path else ""
+        within = f", store at {path_text(d.path)}" if d.path else ""
         return (f"{self.component}: {d.url}{at}{within} → "
                 f"{provisioned_store_root(self.project_root, d)}")
 
@@ -4387,7 +4388,7 @@ class FsStoreProvisioner(StoreProvisioner):
             # the two is wrong, contacting nothing.
             self._require_declared_checkout(checkout)
             self._require_store_layout(target)
-            raise ValueError(f"{self.component}.repository: {checkout} is not a "
+            raise ValueError(f"{self.component}.repository: {path_text(checkout)} is not a "
                              f"usable store; move it aside and run `tcw project provision` "
                              f"again")
         if dry_run:
@@ -4395,10 +4396,10 @@ class FsStoreProvisioner(StoreProvisioner):
             # and repeating it here read as "work: would obtain work: …".
             return ProvisionResult(action="planned", available=False,
                                    location=str(target),
-                                   detail=f"{self.component}: would obtain into {target}")
+                                   detail=f"{self.component}: would obtain into {path_text(target)}")
         self._obtain(checkout)
         return ProvisionResult(action="obtained", available=True, location=str(target),
-                               detail=f"{self.component}: obtained at {target}")
+                               detail=f"{self.component}: obtained at {path_text(target)}")
 
     def _require_store_layout(self, root: Path) -> None:
         """Refuse a repository that carries no store where the declaration says.
@@ -4412,7 +4413,7 @@ class FsStoreProvisioner(StoreProvisioner):
             return
         where = self.declaration.path or "."
         prefix = (f"{self.component}.repository: {self.declaration.url} has no "
-                  f"{self.component} store at '{where}'")
+                  f"{self.component} store at '{path_text(where)}'")
         raise ValueError(f"{prefix}: no such directory in the repository")
 
     # -- git plumbing (adapter-private; nothing above this class names it) --
@@ -4463,14 +4464,14 @@ class FsStoreProvisioner(StoreProvisioner):
                      capture_output=True, text=True, encoding="utf-8")
         if probe.returncode != 0:
             raise ValueError(
-                f"{self.component}.repository: {checkout} already exists and is not a "
+                f"{self.component}.repository: {path_text(checkout)} already exists and is not a "
                 f"git repository; move it aside or point `checkout` elsewhere")
         origin = _git(["git", "-C", str(checkout), "remote", "get-url", "origin"],
                       capture_output=True, text=True, encoding="utf-8")
         found = origin.stdout.strip() if origin.returncode == 0 else ""
         if _normalize_remote(found) != _normalize_remote(self.declaration.url):
             raise ValueError(
-                f"{self.component}.repository: {checkout} is a checkout of "
+                f"{self.component}.repository: {path_text(checkout)} is a checkout of "
                 f"{found or '(no origin)'}, not the declared "
                 f"{self.declaration.url}; nothing was contacted. Point `checkout` at a "
                 f"different directory, or spell the declared url the way that "
@@ -4664,17 +4665,17 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
     if not config.is_file():
         if legacy_config(clone / at):
             return f"{project_id}: {url}: {legacy_message(clone / at)}"
-        return f"{project_id}: {url} has no TCW project at '{where}'"
+        return f"{project_id}: {url} has no TCW project at '{path_text(where)}'"
     try:
         mapping = yaml.safe_load(config.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        return f"{project_id}: {url}: {where}/{SENTINEL} cannot be read: {error}"
+        return f"{project_id}: {url}: {path_text(where)}/{SENTINEL} cannot be read: {error}"
     problem = version_problem(mapping)
     if problem:
-        return f"{project_id}: {url}: {where}/{SENTINEL} {problem}"
+        return f"{project_id}: {url}: {path_text(where)}/{SENTINEL} {problem}"
     declared = mapping.get("id") if isinstance(mapping, dict) else None
     if declared != project_id:
-        return f"{project_id}: {url} holds project '{declared}' at '{where}', not '{project_id}'"
+        return f"{project_id}: {url} holds project '{declared}' at '{path_text(where)}', not '{project_id}'"
     if subfolder and (clone / SENTINEL).is_file():
         try:
             top = yaml.safe_load((clone / SENTINEL).read_text(encoding="utf-8"))
@@ -4686,7 +4687,7 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
                            Path(os.path.realpath(kept[other]))) != Path("."):
             return (f"{project_id}: the clone of {url} holds project '{other}' at its "
                     f"top, but '{other}' is already at {kept[other]}; placing the clone "
-                    f"at {target} would give '{other}' a second folder")
+                    f"at {path_text(target)} would give '{other}' a second folder")
     return None
 
 
@@ -4724,21 +4725,21 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
                 try:
                     os.mkdir(folder)
                 except OSError as error:
-                    raise FetchRefused(f"{project_id}: could not make {folder}: "
+                    raise FetchRefused(f"{project_id}: could not make {path_text(folder)}: "
                                        f"{error.strerror or error}") from None
                 made.append(folder)
             if _below(Path(os.path.realpath(parent)), parent) != Path("."):
-                raise FetchRefused(f"{project_id}: {parent} led elsewhere once it was made; "
+                raise FetchRefused(f"{project_id}: {path_text(parent)} led elsewhere once it was made; "
                                    f"nothing was fetched for it")
         try:
             parent_fd = _hold_folder(parent)
         except OSError as error:
-            raise FetchRefused(f"{project_id}: cannot open {parent}: "
+            raise FetchRefused(f"{project_id}: cannot open {path_text(parent)}: "
                                f"{error.strerror or error}") from None
         held = os.fstat(parent_fd)
         if bound is not None and not _same_file(held, os.stat(bound)):
-            raise FetchRefused(f"{project_id}: {parent} is no longer the folder directly "
-                               f"inside {bound}; nothing was fetched for it")
+            raise FetchRefused(f"{project_id}: {path_text(parent)} is no longer the folder directly "
+                               f"inside {path_text(bound)}; nothing was fetched for it")
         for _ in range(STAGING_TRIES):
             name = f".tcw-staging-{secrets.token_hex(4)}"
             try:
@@ -4748,7 +4749,7 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
             staging = name
             break
         else:
-            raise FetchRefused(f"{project_id}: could not make a staging folder in {parent}: "
+            raise FetchRefused(f"{project_id}: could not make a staging folder in {path_text(parent)}: "
                                f"five names in a row were already taken")
         clone = parent / staging / target.name
         argv = ["git", "clone", "--quiet", *(["--branch", branch] if branch else []),
@@ -4765,16 +4766,16 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
         if recheck is not None:
             again = recheck()
             if _below(Path(os.path.realpath(again)), target) != Path("."):
-                raise FetchRefused(f"{project_id}: {written or target} led to {target} when this round "
+                raise FetchRefused(f"{project_id}: {written or target} led to {path_text(target)} when this round "
                                    f"was checked, and now leads to {again}; nothing was "
                                    f"fetched for it")
         if not _same_file(os.stat(parent), held) or not _empty_or_absent(target):
-            raise FetchRefused(f"{project_id}: {target} is not empty; move it aside, or "
-                               f"correct the manifest entry in {file}")
+            raise FetchRefused(f"{project_id}: {path_text(target)} is not empty; move it aside, or "
+                               f"correct the manifest entry in {path_text(file)}")
         try:
             _rename_in(parent, parent_fd, f"{staging}/{target.name}", target.name)
         except OSError as error:
-            raise FetchRefused(f"{project_id}: could not move the clone into {target}: "
+            raise FetchRefused(f"{project_id}: could not move the clone into {path_text(target)}: "
                                f"{error.strerror or error}") from None
         fetched = True
     finally:
@@ -4783,7 +4784,7 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
                 if _same_file(os.stat(parent), os.fstat(parent_fd)):
                     _remove_clone(parent / staging)
             except OSError as error:
-                warn(f"could not remove the staging folder {parent / staging}: "
+                warn(f"could not remove the staging folder {path_text(parent / staging)}: "
                      f"{error.strerror or error}; remove it by hand")
         if parent_fd is not None:
             os.close(parent_fd)

@@ -166,7 +166,7 @@ def test_a_related_project_migrated_or_not_gives_the_same_files(tcw, tmp_path):
     # Only the run whose sib and ws are still 3.x names them, parents first.
     assert [l.split(":", 1)[0] for l in one.err.splitlines() if l.startswith("  A8 ")] \
         == [f"  A8 {tmp_path / 'one/ws'}", f"  A8 {tmp_path / 'one/ws/sib'}"]
-    assert f"migrate it with 'tcw -C {tmp_path / 'one/ws'} migrate'" in one.err
+    assert f"migrate it with 'tcw -C {(tmp_path / 'one/ws').as_posix()} migrate'" in one.err
     assert "  A8 " not in two.err and "  A12 " not in one.err
 
 
@@ -1026,7 +1026,7 @@ def test_an_absent_project_e1_must_read_is_b5(tcw, tmp_path):
     done = migrate(tcw, app, 3)
     assert "  B5 tcw-config.yaml: capabilities.extends: E1: project 'ws' is not on " \
            "this machine" in done.err
-    assert f"'git clone https://example.invalid/ws.git {tmp_path / 'ws'}'" in done.err
+    assert f"'git clone https://example.invalid/ws.git {Path(tmp_path / 'ws').as_posix()}'" in done.err
     assert tree(app) == before
 
 

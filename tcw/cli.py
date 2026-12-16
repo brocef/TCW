@@ -31,6 +31,7 @@ from tcw.store.project import FsProjectRegistry
 import yaml
 from tcw.taxonomy import cli as taxonomy_cli
 from tcw.work import cli as work_cli
+from tcw.output import path_text
 
 
 # Every component the provisioning verb can serve. This was narrowed to `work`
@@ -209,7 +210,7 @@ def run_provision(components: list[str], *, dry_run: bool = False,
             except ValueError:
                 pass
             else:
-                print(f"  {component}: already available at {resolved.root}", file=sys.stderr)
+                print(f"  {component}: already available at {path_text(resolved.root)}", file=sys.stderr)
                 continue
         if not declared_available:
             print(f"→ {provisioner.describe()}", file=sys.stderr)      # says what it will contact
@@ -344,13 +345,17 @@ def _located(finding, project_root: Path):
     inside it, absolute otherwise, so every finding names a file one way. The
     message loses a leading copy of that path, which some checks repeat."""
     from dataclasses import replace
+    from tcw.output import path_text
     where, line = finding.where, ""
-    if not where.startswith("/"):
+    # `isabs`, not a leading `/`: on Windows an absolute path starts with a
+    # drive (TCW-229).
+    if not os.path.isabs(where):
         return finding
     if (m := re.fullmatch(r"(.+?)(:\d+)", where)):
         where, line = m.group(1), m.group(2)
     message = finding.message
-    for spelling in (where, str(Path(where).resolve())):
+    for spelling in dict.fromkeys((where, str(Path(where).resolve()),
+                                   path_text(Path(where).resolve()))):
         if message.startswith(spelling + ": "):
             message = message[len(spelling) + 2:]
     for root in (project_root, project_root.resolve()):
@@ -638,22 +643,22 @@ def _enter(target: str, args: argparse.Namespace) -> None:
         found = parse_address(target)
         if not isinstance(found, FolderAddress):
             raise UsageError(
-                f"{target} names an object, not a folder; tcw -C takes a folder "
+                f"{path_text(target)} names an object, not a folder; tcw -C takes a folder "
                 f"address, tcw://<project>[.<namespace>].path/<folder>")
         try:
             _check_here(args)
         except TcwError as error:
             # The project refused here is the one the address is found from,
             # not the one it names, so the message says so.
-            raise _resolving(error, f"resolving {target} from {os.getcwd()}: ")
+            raise _resolving(error, f"resolving {path_text(target)} from {path_text(os.getcwd())}: ")
         here = find_project_root()
         if here is None:
-            raise TcwError(f"tcw -C {target} needs a TCW project here to find "
+            raise TcwError(f"tcw -C {path_text(target)} needs a TCW project here to find "
                            f"'{found.project}' from; give the folder's path instead")
         from tcw.locate import Locator, resolve_folder_address
         folder = resolve_folder_address(found, Locator.of(here), here)
     if not folder.is_dir():
-        raise UsageError(f"cannot run in {target}: no such folder")
+        raise UsageError(f"cannot run in {path_text(target)}: no such folder")
     os.chdir(folder)
     if has_scheme(target):
         _runs_as(found, target, folder)
@@ -678,11 +683,11 @@ def _runs_as(address, target: str, folder: Path) -> None:
     root = find_project_root()
     to_run = f"give tcw://{address.project}.path/ to run as '{address.project}'"
     if root is None:
-        raise UsageError(f"{target} is {folder.resolve()}, which is in no TCW project; "
+        raise UsageError(f"{path_text(target)} is {path_text(folder.resolve())}, which is in no TCW project; "
                          f"{to_run}")
     active = Locator.of(root).project_id
     if active != address.project:
-        raise UsageError(f"{target} is a folder of project '{active}', so the command "
+        raise UsageError(f"{path_text(target)} is a folder of project '{active}', so the command "
                          f"would run as '{active}', not '{address.project}'; {to_run}")
 
 

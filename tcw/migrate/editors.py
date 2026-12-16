@@ -20,6 +20,7 @@ from tcw.project_files import version_problem
 from tcw.reference_fields import Field
 from tcw.rewrite import Replace, rewrite_yaml
 from tcw.store.config_edit import ConfigEditRefused, Edit, edit_text
+from tcw.output import path_text
 
 
 @dataclass
@@ -57,11 +58,11 @@ def _check(path: Path | str, text: str, expect: dict | None) -> None:
     try:
         data = load(text, path, _UniqueKeyLoader)
     except yaml.YAMLError as error:
-        raise ConfigEditRefused(f"{path}: the converted text does not parse: {error}") \
+        raise ConfigEditRefused(f"{path_text(path)}: the converted text does not parse: {error}") \
             from None
     problem = version_problem(data)
     if problem is not None:
-        raise ConfigEditRefused(f"{path}: the converted text {problem}")
+        raise ConfigEditRefused(f"{path_text(path)}: the converted text {problem}")
     if expect is not None and data != expect:
-        raise ConfigEditRefused(f"{path}: the converted text would not mean what was "
+        raise ConfigEditRefused(f"{path_text(path)}: the converted text would not mean what was "
                                 f"intended")

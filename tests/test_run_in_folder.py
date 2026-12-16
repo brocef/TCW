@@ -291,8 +291,8 @@ def test_an_address_from_a_3x_project_says_it_was_resolving_the_address(tcw, tmp
     (old / "tcw-config.yaml").write_text("id: old\n")
     result = tcw(["-C", "tcw://x.path/", "work", "new", "t"], old)
     assert result.code == 1
-    assert (f"tcw work new: resolving tcw://x.path/ from {os.getcwd()}: "
-            f"{old} is a TCW 3.x project") in result.err
+    assert (f"tcw work new: resolving tcw://x.path/ from {Path(os.getcwd()).as_posix()}: "
+            f"{Path(old).as_posix()} is a TCW 3.x project") in result.err
     assert "run 'tcw migrate' in it to move it to TCW 4" in result.err
 
 
@@ -312,5 +312,5 @@ def test_each_configuration_problem_of_the_folder_says_it_was_resolving(tcw, tmp
     assert result.code == 1
     lines = result.err.splitlines()
     assert lines and all(line.startswith(
-        f"tcw work list: resolving tcw://x.path/ from {os.getcwd()}: ")
+        f"tcw work list: resolving tcw://x.path/ from {Path.cwd().as_posix()}: ")
         for line in lines), result.err

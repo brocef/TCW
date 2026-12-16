@@ -48,7 +48,7 @@ def _unreadable_in_list(tcw, app, *, shown: list[str], file: Path, words: str):
     assert ran.out.split() == shown, ran
     line = next((l for l in ran.err.splitlines() if words in l), None)
     assert line is not None, ran.err
-    assert str(file.relative_to(app)) in line, line
+    assert Path(file.relative_to(app)).as_posix() in line, line
     assert "Traceback" not in ran.err
 
 
@@ -152,7 +152,7 @@ def test_ac7_capabilities_report_the_other_layout_too(tmp_path, tcw):
     folder = _cap(app, "cli/old", layout="state-file")
     ran = tcw(app, "capabilities", "list")
     assert ran.code == 1, ran
-    assert str((folder / CAPABILITY_STATE).relative_to(app)) in ran.err, ran
+    assert Path((folder / CAPABILITY_STATE).relative_to(app)).as_posix() in ran.err, ran
     assert "this record is in the state-file layout" in ran.err
 
 

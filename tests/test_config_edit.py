@@ -204,7 +204,7 @@ def refused(text, *edits) -> str:
     with pytest.raises(ConfigEditRefused) as caught:
         edit(text, *edits)
     message = str(caught.value)
-    assert message.startswith(f"{PATH}: cannot "), message
+    assert message.startswith(f"{Path(PATH).as_posix()}: cannot "), message
     assert "would lose its comments and formatting" in message
     return message
 
@@ -230,7 +230,7 @@ def test_an_alias_target_is_refused():
 def test_removing_a_value_that_carries_an_aliased_anchor_is_refused():
     text = "taxonomy:\n  extends: &ids [a]\ncapabilities:\n  extends: *ids\n"
     message = refused(text, Remove("taxonomy", "extends"))
-    assert message.startswith(f"{PATH}: cannot remove taxonomy.extends ")
+    assert message.startswith(f"{Path(PATH).as_posix()}: cannot remove taxonomy.extends ")
 
 
 def test_a_block_scalar_target_is_refused():

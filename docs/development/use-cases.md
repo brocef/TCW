@@ -888,6 +888,11 @@ issue #89), from Git Bash and PowerShell.
   above it being renamed, and the handle is refused if a link or a drive
   letter in its path leads elsewhere (TCW-230, `_hold_folder` in
   `tcw/store/fs.py`). A junction there is a link, as a symbolic link is.
+- A path in text written for a person, such as a message, a finding or
+  `tcw project info`, is written with `/` on every system, so the same
+  message reads the same on all three. A value a program reads, such as
+  `tcw work path`, `tcw project path` or `--json`, stays in the system's own
+  form (TCW-229, `path_text` in `tcw/output.py`).
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
@@ -903,8 +908,8 @@ issue #89), from Git Bash and PowerShell.
   locale's encoding, and a character it lacks stops the command. No item
   yet.
 - The suite does not run on Windows in CI (TCW-207), and on Windows about
-  670 of its tests fail, mostly ones that run POSIX shell commands, compare
-  paths written with `/`, or make symbolic links. The Windows reading path
+  250 of its tests fail, mostly ones that run POSIX shell commands or make
+  symbolic links (TCW-231). The Windows reading path
   is tested by simulation on macOS and Linux; its tests that use the real
   `PeekNamedPipe` run only on Windows.
 

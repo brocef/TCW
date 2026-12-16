@@ -33,6 +33,7 @@ from tcw.object_folders import (exact_child, exact_path, fixed_folders, is_objec
 from tcw.output import print_json, shown
 from tcw.rewrite import (RewriteStopped, field_problems, mentions, rewrite_references,
                          unreadable_records)
+from tcw.output import path_text
 
 #: The closing line of every move (Design 5.6).
 OTHER_PROJECTS = ("references in other projects are not rewritten; tcw validate there "
@@ -541,7 +542,7 @@ def add_tree_commands(group, command, namespace: str, noun: str,
 
     def given(args, *words: str) -> str:
         chdir = "".join(f" -C {shlex.quote(c)}" for c in getattr(args, "chdir", None) or [])
-        return f"tcw{chdir} " + " ".join(shlex.quote(w) for w in words)
+        return f"tcw{path_text(chdir)} " + " ".join(shlex.quote(w) for w in words)
 
     def rename(args) -> int:
         return move_object(namespace, args.path, new_name=args.name, as_json=args.json,

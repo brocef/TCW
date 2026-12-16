@@ -80,6 +80,6 @@ def test_every_raise_is_an_exit_class():
 def test_the_check_sees_a_value_error():
     """The guard itself: a `ValueError` put back is reported."""
     source = FS.read_text(encoding="utf-8").replace(
-        'raise NotFound(f"no such capability: {path}")',
-        'raise ValueError(f"no such capability: {path}")', 1)
+        'raise NotFound(f"no such capability: {path_text(path)}")',
+        'raise ValueError(f"no such capability: {path_text(path)}")', 1)
     assert len(offenders(source)) == 1

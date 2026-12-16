@@ -37,6 +37,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from tcw.output import path_text
 
 #: Jira's largest page for searches and comment reads.
 PAGE = 100
@@ -190,7 +191,7 @@ class JiraClient:
 
         payload = None if body is None else json.dumps(body).encode("utf-8")
         request = urllib.request.Request(
-            f"{self.config.site}{path}", data=payload, method=method)
+            f"{self.config.site}{path_text(path)}", data=payload, method=method)
         credentials = base64.b64encode(f"{email}:{token}".encode("utf-8")).decode("ascii")
         # Unredirected: urllib copies every other header onto a redirected
         # request, whatever host it now goes to, and the token must reach
@@ -214,7 +215,7 @@ class JiraClient:
                 # The redirected request went without `Authorization`, so the
                 # 401 says nothing about the credentials.
                 raise TrackerAuthError(
-                    f"Jira redirected the request ({path}) to {landed}, and "
+                    f"Jira redirected the request ({path_text(path)}) to {landed}, and "
                     f"credentials are not sent on a redirect; set work.jira.site "
                     f"to the address Jira answers at") from error
             raise _for_status(error.code, dict(error.headers or {}), detail, path,
@@ -252,7 +253,7 @@ class JiraClient:
             return json.loads(raw)
         except ValueError as error:
             raise TrackerError(
-                f"the tracker returned a response that is not JSON for {path}") from error
+                f"the tracker returned a response that is not JSON for {path_text(path)}") from error
 
     # -- operations: reads --
 
@@ -487,7 +488,7 @@ def _quote(segment: str) -> str:
 
 
 def _shape_error(path: str) -> "TrackerError":
-    return TrackerError(f"the tracker returned a response of an unexpected shape for {path}")
+    return TrackerError(f"the tracker returned a response of an unexpected shape for {path_text(path)}")
 
 
 def _mapping(value, path: str) -> dict:
@@ -541,14 +542,14 @@ def _for_status(status: int, headers: dict, detail: str, path: str,
     experiment recorded three different 400 bodies for one condition, so reading
     them would encode a guess as a fact.
     """
-    where = f" ({path})"
+    where = f" ({path_text(path)})"
     if status == 401:
         return TrackerAuthError(
-            f"the tracker rejected the credentials{where}. Check the values of the "
+            f"the tracker rejected the credentials{path_text(where)}. Check the values of the "
             f"variables named in work.jira.credentials. {detail}".strip())
     if status == 403:
         return TrackerPermissionError(
-            f"the account is not permitted to see this{where}. {detail}".strip())
+            f"the account is not permitted to see this{path_text(where)}. {detail}".strip())
     if status == 404 and path.split("?")[0] in SITE_ENDPOINTS:
         at = f" at {site}" if site else ""
         return TrackerSiteMissing(f"Jira{at} has no {path.split('?')[0]}; check that "
@@ -562,9 +563,9 @@ def _for_status(status: int, headers: dict, detail: str, path: str,
                 retry = str(value)
         suffix = f" Retry after {retry}s." if retry else ""
         return TrackerRateLimited(
-            f"the tracker is rate limiting requests{where}.{suffix}".strip(), retry)
+            f"the tracker is rate limiting requests{path_text(where)}.{suffix}".strip(), retry)
     if status >= 500:
         return TrackerUnavailable(
-            f"the tracker returned {status}{where}. {detail}".strip())
+            f"the tracker returned {status}{path_text(where)}. {detail}".strip())
     return TrackerRequestInvalid(
-        f"the tracker refused the request{where}. {detail}".strip())
+        f"the tracker refused the request{path_text(where)}. {detail}".strip())

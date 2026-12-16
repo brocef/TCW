@@ -28,6 +28,7 @@ from tcw.migrate.legacy import (ROOT_CONFIG, STATE_3X, extends_3x, ledger_3x,
 from tcw.migrate.model import Blocker, Report
 from tcw.object_folders import DEFAULT_LAYOUT, DESCRIPTION, STATE_FILES, is_object, layout_of
 from tcw.store.config_edit import read_text
+from tcw.output import path_text
 
 B9_FIX = ("move the folder to the original's path and delete the overrides key by hand, "
           "then run 'tcw migrate' again")
@@ -159,11 +160,11 @@ def plan_overrides(store, convert: list[str], kept: set[str], mapping: dict, fam
             continue
         if len(matches) > 1:
             refuse("names more than one capability: " + ", ".join(
-                f"'{pid}' {target}" for pid, target in matches))
+                f"'{pid}' {path_text(target)}" for pid, target in matches))
             continue
         pid, target = matches[0]
         if target in sources[pid].gone:
-            refuse(f"the .tcw/tcw-migration.yaml of project '{pid}' gives {target}, "
+            refuse(f"the .tcw/tcw-migration.yaml of project '{pid}' gives {path_text(target)}, "
                    f"which '{pid}' no longer has")
             continue
         if target in by_target:
@@ -254,7 +255,7 @@ def reports_of(store, override: Override, data: dict, middle: bool) -> list[Repo
     out = []
     if not _documents(data) and _documents(original_meta(override)):
         out.append(Report("D3", where, f"lists no prependedDocs or appendedDocs while "
-                                       f"the original, {override.target} of project "
+                                       f"the original, {path_text(override.target)} of project "
                                        f"'{override.source}', does, "
                                        f"so its body now includes the original's "
                                        f"documents"))
@@ -297,6 +298,6 @@ def d2_reports(store, kept: set[str], ancestors: list[str], family,
         theirs = ancestor_paths(store.namespace, pid, family)
         for id_path in sorted(kept & theirs - overridden):
             out.append(Report("D2", f"{store.rel}/{id_path}/{state}",
-                              f"'{pid}' also has {id_path}; in TCW 4 this one overrides "
+                              f"'{pid}' also has {path_text(id_path)}; in TCW 4 this one overrides "
                               f"it and is merged with it field by field"))
     return out

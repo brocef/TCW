@@ -26,6 +26,7 @@ from tcw.migrate import legacy
 from tcw.migrate.legacy import Relation3, RepoDecl3
 from tcw.migrate.model import Blocker
 from tcw.project_files import SENTINEL, VERSION_KEY, without_version
+from tcw.output import path_text
 
 
 @dataclass
@@ -77,9 +78,9 @@ def absent_project_message(project: str, folder: Path,
     for after the migration (Decided 23)."""
     if repository is not None:
         source = repository.url + (f" (at {repository.ref})" if repository.ref else "")
-        fetch = f"fetch it with 'git clone {source} {folder}'"
+        fetch = f"fetch it with 'git clone {source} {path_text(folder)}'"
     else:
-        fetch = f"put the project at {folder}"
+        fetch = f"put the project at {path_text(folder)}"
     return (f"project '{project}' is not on this machine, and this run must read it; "
             f"{fetch}, then run 'tcw migrate' again; once this project is migrated, "
             f"'tcw project provision' fetches every related project its manifests name")
@@ -448,9 +449,9 @@ class Family:
                                                   key=lambda h: (str(h[1]), str(h[0])))[:2]
             blocker = Blocker(
                 "B20", str(member.folder / MANIFEST),
-                f"project '{project_id}' is placed at {one} by {by_one} and at {two} "
-                f"by {by_two}; which TCW 4 uses depends on the order it reads them",
-                f"add an entry for '{project_id}' to {MANIFEST} in {member.folder} "
+                f"project '{project_id}' is placed at {path_text(one)} by {path_text(by_one)} "
+                f"and at {path_text(two)} by {path_text(by_two)}; which TCW 4 uses depends on the order it reads them",
+                f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)} "
                 f"(or remove one of the two), then run 'tcw migrate' again")
             if blocker not in self.blockers:
                 self.blockers.append(blocker)

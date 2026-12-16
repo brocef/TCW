@@ -39,6 +39,7 @@ from tcw.work.open import (existing_item, external_stages_of, name_item, open_ba
                            resolve_work_input)
 from tcw.work.record import item_record, readable
 from tcw.work.scoped import COUNTED_ACROSS
+from tcw.output import path_text
 
 NAME = "work"
 
@@ -230,7 +231,7 @@ def _blocks_removed(args) -> UsageError:
     else:
         blocker = _quoted(blocker)
     return UsageError(f"work edit --blocks is removed in TCW 4: record it on the "
-                      f"blocked item instead: tcw{where} work edit {_quoted(target)} "
+                      f"blocked item instead: tcw{path_text(where)} work edit {_quoted(target)} "
                       f"--blocked-by {blocker}")
 
 
@@ -567,7 +568,7 @@ def _as_given(args, *words: str) -> str:
     again" (TCW-114 Design 5.8)."""
     import shlex
     chdir = "".join(f" -C {shlex.quote(c)}" for c in getattr(args, "chdir", None) or [])
-    return f"tcw{chdir} " + " ".join(shlex.quote(w) for w in words)
+    return f"tcw{path_text(chdir)} " + " ".join(shlex.quote(w) for w in words)
 
 
 def _rename(args) -> int:
@@ -769,7 +770,7 @@ def _docs(args) -> int:
     trigger_width = max(len(e.trigger) for e in entries) + 2
     for e in entries:
         description = " ".join(e.description.split())
-        print(f"{e.path:<{width}}  {'[' + e.trigger + ']':<{trigger_width}}  "
+        print(f"{path_text(e.path):<{width}}  {'[' + e.trigger + ']':<{trigger_width}}  "
               f"{description}")
     return codes.OK
 

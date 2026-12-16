@@ -35,6 +35,7 @@ from tcw.store.base import MIGRATION_GUIDE, RETIRED_PROJECTS_KEY
 from tcw.cli_suggest import REMOVED_COMMANDS
 from tcw.store.config_edit import ConfigEditRefused, RenameKey
 from tcw.store.fs import LOCAL_CONFIG_RULE, LOCAL_MANIFEST_RULE
+from tcw.output import path_text
 
 IGNORE = f"{TCW_FOLDER}/.gitignore"
 RECORD_NAME = f"{TCW_FOLDER}/tcw-migration.yaml"
@@ -289,7 +290,7 @@ def user_reports(user: Layer3 | None) -> list[Report]:
     if user is None or not user.present or not user.data:
         return []
     lines = key_lines(user.text or "")
-    return _unique([Report("A5", f"{user.path}:{lines.get(path, 0)}",
+    return _unique([Report("A5", f"{path_text(user.path)}:{lines.get(path, 0)}",
                            f"{dotted(path)}: TCW 4 refuses not_tags; write not-tags (this "
                            f"file is shared with any TCW 3.x on this machine, which needs "
                            f"not_tags, so tcw migrate leaves it)",
@@ -662,21 +663,21 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, legacy, family_mod
                 "B13", ".tcw/tcw-manifest.yaml",
                 f"projects.{pid}.path: the shared manifest's path {m5} already holds "
                 f"something other than the project '{pid}'",
-                f"move what is at {target} elsewhere, then run 'tcw migrate' again"))
+                f"move what is at {path_text(target)} elsewhere, then run 'tcw migrate' again"))
             return
         clone = legacy.cache_folder_3x(base, repo)
         if legacy.holds_project(clone):
             personal["path"] = str(clone)
             out.reports.append(Report(
                 "A6", ".tcw/tcw-manifest.local.yaml",
-                f"projects.{pid}.path: names TCW 3's clone of '{pid}' at {clone}, a "
+                f"projects.{pid}.path: names TCW 3's clone of '{pid}' at {path_text(clone)}, a "
                 f"cache folder that cleaning tools may empty; moving the clone to "
-                f"{target} and deleting this entry keeps it safe"))
+                f"{path_text(target)} and deleting this entry keeps it safe"))
         else:
             out.reports.append(Report(
                 "A6", ".tcw/tcw-manifest.yaml",
                 f"projects.{pid}: TCW 3's clone of '{pid}' is not on this machine; "
-                f"'tcw project provision' will fetch it into {target}"))
+                f"'tcw project provision' will fetch it into {path_text(target)}"))
     if "path" not in shared and "path" not in personal:
         return
     if shared:
@@ -697,7 +698,7 @@ def _only_here(root: Path, base: Path, relation, path: str) -> Report:
     pid = relation.id
     return Report(
         "A14", ".tcw/tcw-manifest.local.yaml",
-        f"projects.{pid}.path: {path}, which {source}'s projects.{relation.kind}.{pid} "
+        f"projects.{pid}.path: {path_text(path)}, which {source}'s projects.{relation.kind}.{pid} "
         f"held for everyone, is now only in this file, which is not shared; every "
         f"other person must add their own .tcw/tcw-manifest.local.yaml entry for "
         f"'{pid}'")
@@ -949,12 +950,12 @@ class _Converter:
             relations.children.remove(target)
             self._add(relations, Link(target, (axis,)), axis)
             relations.reports.append(Report(
-                "D6", rel, f"projects.children.{target}: dropped; {key} names it, so "
-                           f"'{target}' becomes a parent passing {axis} instead"))
+                "D6", rel, f"projects.children.{path_text(target)}: dropped; {key} names it, so "
+                           f"'{path_text(target)}' becomes a parent passing {axis} instead"))
             return
         graph = self.graph(subject.id, relations.parents)
         if target in passing(axis, subject.id, graph):                      # E1
-            out.already.append(f"{key}: '{target}' is already inherited through "
+            out.already.append(f"{key}: '{path_text(target)}' is already inherited through "
                                f"parents")
             return
         absent = sorted(self.absent & set(graph))
@@ -968,7 +969,7 @@ class _Converter:
         if member is None:
             if not self.family.blockers or self.family.place(target) is None:
                 relations.blockers.append(Blocker(
-                    "B14", rel, f"{key}: names project '{target}', which no projects: "
+                    "B14", rel, f"{key}: names project '{path_text(target)}', which no projects: "
                                 f"entry of the family names; TCW 3 refused it too",
                     "remove the entry, or name the project under projects:, then run "
                     "'tcw migrate' again"))
@@ -977,7 +978,7 @@ class _Converter:
             return
         if subject.id in self.ancestors(target) and target not in relations.children:
             relations.blockers.append(Blocker(                                # E5
-                "B4", rel, f"{key}: '{target}' is a descendant of this project and not "
+                "B4", rel, f"{key}: '{path_text(target)}' is a descendant of this project and not "
                            f"its listed child; TCW 4 has no link for a project extending "
                            f"its descendant", "remove the entry, then run 'tcw migrate' "
                                               "again"))
@@ -1461,7 +1462,7 @@ def still_3x_reports(family, order: tuple[str, ...] = (), links_of=None) -> list
             seen[pid] = Path(folder)
     ancestors = [pid for pid in seen if pid in order]
     return [Report("A8", str(seen[pid]), f"'{pid}' is still a TCW 3.x project; migrate "
-                                         f"it with 'tcw -C {seen[pid]} migrate'",
+                                         f"it with 'tcw -C {path_text(seen[pid])} migrate'",
                    predicts=(str(seen[pid]), "legacy"))
             for pid in [*ancestors, *_parents_first([pid for pid in seen
                                                      if pid not in order], links_of)]]
@@ -1622,7 +1623,7 @@ def clone_entries(root: Path) -> ManifestPlan:
         out.personal[pid] = {"path": str(clone)}
         out.reports.append(Report(
             "A6", ".tcw/tcw-manifest.local.yaml",
-            f"projects.{pid}.path: names TCW 3's clone of '{pid}' at {clone}, a cache "
-            f"folder that cleaning tools may empty; moving the clone to {target} and "
+            f"projects.{pid}.path: names TCW 3's clone of '{pid}' at {path_text(clone)}, a cache "
+            f"folder that cleaning tools may empty; moving the clone to {path_text(target)} and "
             f"deleting this entry keeps it safe"))
     return out

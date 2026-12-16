@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
+from tcw.output import path_text
 
 
 def load(text: str, path: Path | str, loader: type = yaml.SafeLoader):
@@ -19,7 +20,7 @@ def load(text: str, path: Path | str, loader: type = yaml.SafeLoader):
     key (`UniqueKeyLoader`) is raised with no position at all. A key that is a
     list or mapping (`UniqueKeyLoader`) names the file and its line."""
     parser = loader(text)
-    parser.name = str(path)
+    parser.name = path_text(path)
     try:
         return parser.get_single_data()
     finally:

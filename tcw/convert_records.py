@@ -41,6 +41,7 @@ from tcw.object_folders import (DESCRIPTION, FRONT_MATTER, LAYOUT_KEY, LAYOUT_SI
                                 LAYOUTS, STATE_FILE, STATE_FILES, exact_child, layout_of,
                                 no_front_matter_message, object_paths, walk)
 from tcw.project_files import VERSION_KEY, version_problem
+from tcw.output import path_text
 
 #: The stores this command converts: a work item always has its state file.
 NAMESPACES = ("taxonomy", "capabilities")
@@ -102,10 +103,10 @@ def _mapping(text: str, path: Path) -> tuple[dict | None, str | None]:
             raise (front_matter.on_file_lines(error) if path.name == DESCRIPTION
                    else error)
     except (yaml.YAMLError, ValueError) as error:    # ValueError: an impossible date
-        return None, f"{path}: cannot be read: {' '.join(str(error).split())}"
+        return None, f"{path_text(path)}: cannot be read: {' '.join(str(error).split())}"
     problem = version_problem(data, state=True)
     if problem is not None:
-        return None, f"{path}: {problem}"
+        return None, f"{path_text(path)}: {problem}"
     return data, None
 
 
@@ -123,7 +124,7 @@ def _record(folder: Path, namespace: str, target: str, current: str,
     try:
         state_text, desc_text = _raw(state), _raw(desc)
     except (OSError, UnicodeDecodeError) as error:
-        refusals.append(f"{folder}: cannot be read: {error}")
+        refusals.append(f"{path_text(folder)}: cannot be read: {error}")
         return []
     found = front_matter.parse(desc_text) if desc_text is not None else None
     is_front = desc_text is not None and front_matter.is_record_text(desc_text)
@@ -185,11 +186,11 @@ def _misplaced(files: tuple[Path, ...]) -> str | None:
     read as the same file."""
     for path in files:
         if path.is_symlink():
-            return (f"{path}: is a symbolic link, which converting would replace; put the "
+            return (f"{path_text(path)}: is a symbolic link, which converting would replace; put the "
                     f"file itself here")
         spelled = exact_child(path.parent, path.name)
         if isinstance(spelled, str):
-            return (f"{path.parent / spelled}: is not spelled as TCW reads it; rename it to "
+            return (f"{path_text(path.parent / spelled)}: is not spelled as TCW reads it; rename it to "
                     f"{path.name}")
     return None
 
@@ -200,12 +201,12 @@ def _not_records(root: Path, namespace: str, refusals: list[str]) -> None:
     object, so it must be moved first."""
     records = set(object_paths(root, namespace, layout=STATE_FILE))
     if (root / DESCRIPTION).is_file():
-        refusals.append(f"{root / DESCRIPTION}: the store's root would become a record "
+        refusals.append(f"{path_text(root / DESCRIPTION)}: the store's root would become a record "
                         f"under front-matter; move this file out of the store, or into "
                         f"an object's resources/")
     for path in object_paths(root, namespace, layout=FRONT_MATTER):
         if path not in records:
-            refusals.append(f"{root / path / DESCRIPTION}: this folder is not a record, "
+            refusals.append(f"{path_text(root / path / DESCRIPTION)}: this folder is not a record, "
                             f"and under front-matter this file would make it one; move "
                             f"the file into an object's resources/, or out of the store")
 
@@ -258,7 +259,7 @@ def plan(project_root: Path, to: str | None) -> Conversion:
             try:
                 read = {file: _raw(file) for file in files}
             except (OSError, UnicodeDecodeError) as error:
-                refusals.append(f"{folder}: cannot be read: {error}")
+                refusals.append(f"{path_text(folder)}: cannot be read: {error}")
                 continue
             steps = _record(folder, namespace, target, current, refusals)
             if not steps:
@@ -273,7 +274,7 @@ def plan(project_root: Path, to: str | None) -> Conversion:
     edits = _config_edits(config, raw, target, config.get(LAYOUT_KEY))
     if edits:
         if not os.access(config_path, os.W_OK):
-            refusals.append(f"{config_path}: cannot be written, and {LAYOUT_KEY} must be "
+            refusals.append(f"{path_text(config_path)}: cannot be written, and {LAYOUT_KEY} must be "
                             f"set in it; make it writable")
         else:
             try:
@@ -340,7 +341,7 @@ def run(args: argparse.Namespace) -> int:
         return codes.ERROR
     count = len(conversion.records)
     if not count and conversion.config_text is None:
-        print(f"nothing to convert; records are already {conversion.target}",
+        print(f"nothing to convert; records are already {path_text(conversion.target)}",
               file=sys.stderr)
         return codes.OK
     prefix = "would " if args.dry_run else ""
@@ -354,7 +355,7 @@ def run(args: argparse.Namespace) -> int:
                 say("write" if step.kind == "write" else "remove", step.path)
         if conversion.config_text is not None:
             say("write", conversion.config_path)
-        print(f"would convert {_records(count)} to {conversion.target}", file=sys.stderr)
+        print(f"would convert {_records(count)} to {path_text(conversion.target)}", file=sys.stderr)
         return codes.OK
     # Its writes go around the store's own methods, so the store layer's
     # shared-folder check is made here (TCW-154 Design 5).
@@ -362,7 +363,7 @@ def run(args: argparse.Namespace) -> int:
     require_clear(root, "taxonomy")
     require_clear(root, "capabilities")
     apply(conversion, say)
-    print(f"converted {_records(count)} to {conversion.target}", file=sys.stderr)
+    print(f"converted {_records(count)} to {path_text(conversion.target)}", file=sys.stderr)
     return codes.OK
 
 

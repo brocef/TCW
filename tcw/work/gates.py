@@ -31,6 +31,7 @@ from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
 from tcw.work.layout import ACCEPTED, Layout
 from tcw.work.model import STAGES, Item, Slug
+from tcw.output import path_text
 
 # ---------------------------------------------------------------------------
 # What a reader answers
@@ -125,7 +126,7 @@ class Declared:
 def _names(raw: object, where: str) -> tuple[str, ...] | str:
     if not isinstance(raw, list) or not all(
             isinstance(v, str) and v.strip() for v in raw):
-        return f"'{where}' must be a list of non-empty strings"
+        return f"'{path_text(where)}' must be a list of non-empty strings"
     return tuple(v.strip() for v in raw)
 
 
@@ -210,24 +211,24 @@ def _capability_problem(kind: str, path: str, reader: RecordsReader,
     if kind == "removed":
         answer = reader.removal(path)
         if isinstance(answer, Invalid):
-            return f"{path}: {answer.reason}"
+            return f"{path_text(path)}: {answer.reason}"
         if isinstance(answer, Unchecked):
             return _unchecked(path, answer)
         if answer is STILL_LOCAL and finished:
-            return (f"{path}: declared removed but still in the ledger (delete "
+            return (f"{path_text(path)}: declared removed but still in the ledger (delete "
                     f"it with `tcw capabilities rm`)")
         return None
     answer = reader.capability(path)
     if isinstance(answer, Invalid):
-        return f"{path}: {answer.reason}"
+        return f"{path_text(path)}: {answer.reason}"
     if isinstance(answer, Unchecked):
         return _unchecked(path, answer)
     if not finished:
         return None
     if answer is ABSENT:
-        return f"{path}: declared {kind} but not in the ledger"
+        return f"{path_text(path)}: declared {kind} but not in the ledger"
     if kind == "new" and isinstance(answer, Present) and answer.status == MISSING:
-        return (f"{path}: declared new but its status is still {MISSING}; set "
+        return (f"{path_text(path)}: declared new but its status is still {MISSING}; set "
                 f"the status it now has")
     return None
 
@@ -309,7 +310,7 @@ class DriftProblem(NamedTuple):
     message: str
 
     def __str__(self) -> str:
-        return f"{self.kind}: {self.where}: {self.message}"
+        return f"{self.kind}: {path_text(self.where)}: {self.message}"
 
 
 def drift_problems(layout: Layout, items: Iterable[Item],

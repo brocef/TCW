@@ -23,6 +23,7 @@ from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
 from tcw.tree_scope import (active_store, capability_detail, list_document, listing,
                             scope_keys, show_row, term_detail)
 from tcw.validate import ValidationTarget, validate
+from tcw.output import path_text
 
 # At most this many links per /api/resolve request (a rendered page's links).
 RESOLVE_MAX_URIS = 256
@@ -139,7 +140,7 @@ def OVERRIDE_HINT(id_path: str) -> str:
     """The end of the refusal of an inherited capability's edit: the page
     edits only this project's own objects, and the CLI makes an override."""
     return (f"; or override it in this project with `tcw capabilities set "
-            f"{id_path} --field <name>=<value>`")
+            f"{path_text(id_path)} --field <name>=<value>`")
 
 
 def _route_target(store: FsTaxonomyStore | FsCapabilitiesStore, key: str):

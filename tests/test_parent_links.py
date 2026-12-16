@@ -420,7 +420,7 @@ def test_ac31_an_unreadable_parent_stops_what_it_passes(tmp_path):
         registry.sources("taxonomy")
     assert str(raised.value).startswith(
         "'app' inherits its taxonomy through project 'lib', whose parents could not "
-        f"be read: {lib / '.tcw/tcw-config.yaml'}: parents")
+        f"be read: {Path(lib / '.tcw/tcw-config.yaml').as_posix()}: parents")
     assert raised.value.reason == "unreadable"
     proj(tmp_path / "app", "app", parents=[{"id": "lib", "inherit": "none"}])
     assert ids(FsProjectRegistry.open(app).sources("taxonomy")) == ["app"]
@@ -464,7 +464,7 @@ def test_tcw109_an_ancestors_unreadable_file_is_a_gap(tmp_path, reads, text):
     order = registry.load_order()
     assert order.unreadable == ("core",)
     problem = registry.link_problem("core")
-    assert str(core.resolve() / ".tcw" / "tcw-config.yaml") in problem
+    assert Path(core.resolve() / ".tcw" / "tcw-config.yaml").as_posix() in problem
     assert not any(path.parent.parent.name == "top" for path in reads)
     with pytest.raises(Exception) as raised:
         registry.sources("taxonomy")

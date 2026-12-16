@@ -75,7 +75,7 @@ def test_a_marked_route_is_refused_before_its_handler_runs(family, serve_project
     answer = served.post("/api/test-write", {})
     assert_error(answer, 403, "read-only")
     assert "belongs to project 'core'" in answer.json["error"]
-    assert f"tcw -C {core.resolve()}" in answer.json["error"]
+    assert f"tcw -C {core.resolve().as_posix()}" in answer.json["error"]
     assert not made.exists()
 
 
@@ -89,7 +89,7 @@ def test_patching_an_inherited_capability_is_refused_with_the_cli_hint(
     assert_error(answer, 403, "read-only")
     message = answer.json["error"]
     assert message.startswith("core.capabilities/cli/x belongs to project 'core'; "
-                              f"run the command there: tcw -C {core.resolve()} …")
+                              f"run the command there: tcw -C {core.resolve().as_posix()} …")
     assert message.endswith("; or override it in this project with `tcw capabilities "
                             "set cli/x --field <name>=<value>`")
 
@@ -100,7 +100,7 @@ def test_patching_an_inherited_term_is_refused_with_no_hint(family, serve_projec
                                       {"revision": "r", "name": "U"})
     assert_error(answer, 403, "read-only")
     assert answer.json["error"] == (f"core.taxonomy/t belongs to project 'core'; run "
-                                    f"the command there: tcw -C {core.resolve()} …")
+                                    f"the command there: tcw -C {core.resolve().as_posix()} …")
 
 
 def test_a_full_identifier_of_a_project_nothing_names_is_refused_not_missing(

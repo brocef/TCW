@@ -4,6 +4,8 @@ rather than refused."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import json
 import shutil
 
@@ -39,7 +41,7 @@ def test_ac12_the_lines_in_order(tmp_path):
     app = ac12(tmp_path)
     out = info(app, env=personal_env(tmp_path)).splitlines()
     root = app.resolve()
-    expected = ["id: app", f"path: {root}", "parents:", "  core (inherit: taxonomy)",
+    expected = ["id: app", f"path: {root.as_posix()}", "parents:", "  core (inherit: taxonomy)",
                 "  ws (inherit: none; not on this machine)", "children:", "  k",
                 "  p (personal; not on this machine)", "load order: core, ws, app",
                 "load order incomplete: not on this machine: ws", "settings:",
@@ -48,7 +50,7 @@ def test_ac12_the_lines_in_order(tmp_path):
     rest = out[len(expected):]
     assert [line.split(":")[0] for line in rest[:3]] == [
         "  taxonomy", "  capabilities", "  work"], out
-    assert rest[2] == f"  work: {root / 'docs' / 'work'}", out
+    assert rest[2] == f"  work: {Path(root / 'docs' / 'work').as_posix()}", out
     assert rest[3] == "overrides:", out
     assert rest[-1].startswith("same path in two unrelated projects: "), out
     assert not any("work.jira" in line for line in out), out

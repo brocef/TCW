@@ -70,7 +70,7 @@ def test_m1_a_relative_locator_is_the_shared_path_as_written(tcw, tmp_path, far)
 
 def only_here(path, relation: str = "upstream", source: str = "tcw-config.yaml") -> str:
     """A14's line for 'core' (review round 1, finding 1)."""
-    return (f"  A14 .tcw/tcw-manifest.local.yaml: projects.core.path: {path}, which "
+    return (f"  A14 .tcw/tcw-manifest.local.yaml: projects.core.path: {Path(path).as_posix()}, which "
             f"{source}'s projects.{relation}.core held for everyone, is now only in "
             f"this file, which is not shared; every other person must add their own "
             f".tcw/tcw-manifest.local.yaml entry for 'core'")
@@ -193,7 +193,7 @@ def test_m5_a_cache_clone_here_is_named_in_the_personal_manifest(tcw, tmp_path,
     assert manifests(app) == ({"core": {"repository": URL, "path": "../core"}},
                               {"core": {"path": str(clone.resolve())}})
     assert (f"  A6 .tcw/tcw-manifest.local.yaml: projects.core.path: names TCW 3's clone "
-            f"of 'core' at {clone.resolve()}, a cache folder") in done.err
+            f"of 'core' at {Path(clone.resolve()).as_posix()}, a cache folder") in done.err
     migrate(tcw, clone)
     from tcw.store.project import FsProjectRegistry, forget_registries
     forget_registries()
@@ -208,7 +208,7 @@ def test_m5_no_clone_here_says_where_provision_fetches_it(tcw, tmp_path):
     assert manifests(app) == ({"core": {"repository": URL, "path": "../core"}}, None)
     assert (f"  A6 .tcw/tcw-manifest.yaml: projects.core: TCW 3's clone of 'core' is "
             f"not on this machine; 'tcw project provision' will fetch it into "
-            f"{(tmp_path / 'w/core').resolve()}") in done.err
+            f"{Path((tmp_path / 'w/core').resolve()).as_posix()}") in done.err
 
 
 def test_m5_a_folder_holding_something_else_is_b13(tcw, tmp_path):

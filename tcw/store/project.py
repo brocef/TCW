@@ -28,6 +28,7 @@ from tcw.store.manifest import ManifestEntry, parse_manifest
 from tcw.store.checkouts import normalized_url
 from tcw.store.links import parse_children, parse_parents
 from tcw.store.yaml_source import UniqueKeyLoader as _UniqueKeyLoader, load as _load_named_yaml
+from tcw.output import path_text
 
 def override_variable(project_id: str) -> str:
     """The environment variable that says where `project_id` lives on this machine.
@@ -672,7 +673,7 @@ def _holds_only_git(path: str) -> str:
     clone or a submodule update leaves when it stopped before checking out a
     file. The fetching command refuses such a folder (TCW-115), so the person
     is told to deal with it first."""
-    return f"{path} holds only .git; finish or remove it with git"
+    return f"{path_text(path)} holds only .git; finish or remove it with git"
 
 
 @dataclass(frozen=True)
@@ -1001,7 +1002,7 @@ class FsProjectRegistry(ProjectRegistry):
             cfg = self._any_config(project_id)
             path = cfg.path if cfg else self._current_path
             self._problem(path, str(error))
-            raise ProjectGraphError(f"{path}: {error}") from None
+            raise ProjectGraphError(f"{path_text(path)}: {error}") from None
 
     def ancestors(self, project_id: str | None = None) -> list[Project]:
         """The load order without the project, the projects on this machine,
@@ -1310,7 +1311,7 @@ class FsProjectRegistry(ProjectRegistry):
         if previous and previous.path != config_path:
             self._problem(
                 config_path,
-                f"duplicate project id '{cfg.project.id}' also used by {previous.path}")
+                f"duplicate project id '{cfg.project.id}' also used by {path_text(previous.path)}")
         else:
             by_id[cfg.project.id] = cfg
             self._read_order.append(cfg.project.id)
@@ -1355,7 +1356,7 @@ class FsProjectRegistry(ProjectRegistry):
             that does not say which project it is."""
             if role in ("ancestor", "outside") and declared_id:
                 return _Config(project=Project(declared_id, root_of(path)), path=path,
-                               links=None, link_problem=f"{path}: {message}",
+                               links=None, link_problem=f"{path_text(path)}: {message}",
                                children=[], raw={})
             self._problem(path, message)
             return None
@@ -1413,7 +1414,7 @@ class FsProjectRegistry(ProjectRegistry):
         if retired is not None:
             if role in ("active", "descendant"):
                 self._problem(path, retired)
-            return None, f"{path}: {retired}", []
+            return None, f"{path_text(path)}: {retired}", []
         links, found = parse_parents(raw.get("parents"), str(path))
         link_problems = [f"{key}: {message}" for key, message in found]
         children, found = parse_children(raw.get("children"), str(path),
@@ -1436,7 +1437,7 @@ class FsProjectRegistry(ProjectRegistry):
         if role == "active":
             for problem in link_problems:
                 self._problem(path, problem)
-        return None, f"{path}: {link_problems[0]}", children
+        return None, f"{path_text(path)}: {link_problems[0]}", children
 
     def _personal_children_of(self, root: Path, project_id: str, committed: list[str],
                               parent_ids: set[str]) -> list[str]:
@@ -1523,7 +1524,7 @@ class FsProjectRegistry(ProjectRegistry):
             # acting on this graph" must not be told none.
             self._overrides.append(ProjectOverride(id=project_id, source=name,
                                                    locator=root,
-                                                   problem=f"{root}: {problem}"))
+                                                   problem=f"{path_text(root)}: {problem}"))
             return config_path
         # Recorded before the id is known to be right. An override that landed
         # on the wrong project still explains a path the reader will otherwise find
@@ -1637,7 +1638,7 @@ class FsProjectRegistry(ProjectRegistry):
                 return self._recorded(
                     decided.entry.file,
                     f"'{project_id}' is found at {match} by the search from {asker}, "
-                    f"but {decided.entry.file} places it at {placed}; add an entry for "
+                    f"but {path_text(decided.entry.file)} places it at {placed}; add an entry for "
                     f"'{project_id}' to {LOCAL_MANIFEST} in {asker}, which that lookup "
                     f"reads first, to say which folder it is")
         return None
@@ -1706,7 +1707,7 @@ class FsProjectRegistry(ProjectRegistry):
                 f"than the rest of the graph")
 
     def _problem(self, path: Path, message: str) -> None:
-        rendered = f"{path}: {message}"
+        rendered = f"{path_text(path)}: {message}"
         if rendered not in self._problems:
             self._problems.append(rendered)
             self._problem_files[rendered] = Path(path)
@@ -1904,18 +1905,18 @@ class FsProjectRegistry(ProjectRegistry):
         if probe.kind != "project" or probe.id != project_id:
             return self._recorded(
                 answer.folder / SENTINEL,
-                f"{override_variable(project_id)} names {answer.folder}, which does "
+                f"{override_variable(project_id)} names {path_text(answer.folder)}, which does "
                 f"not declare '{project_id}'")
         known = self._known_folder(project_id)
         if known is not None and self._identity(known) != self._identity(answer.folder):
             return self._recorded(
                 answer.folder / SENTINEL,
-                f"duplicate project id '{project_id}' also used by {known / SENTINEL}")
+                f"duplicate project id '{project_id}' also used by {path_text(known / SENTINEL)}")
         return None
 
     def _recorded(self, path: Path, message: str) -> str:
         self._problem(path, message)
-        return f"{path}: {message}"
+        return f"{path_text(path)}: {message}"
 
     def _settle(self, answer: _Answer) -> None:
         """Record an answer's deferred problem, where it is a graph problem."""
@@ -2069,7 +2070,7 @@ class FsProjectRegistry(ProjectRegistry):
             return None
         for path, problem in found:
             self._problem(path, problem)
-            self._manifest_problem.setdefault(root, f"{path}: {problem}")
+            self._manifest_problem.setdefault(root, f"{path_text(path)}: {problem}")
         self._manifests[root] = result
         return result
 
@@ -2203,7 +2204,7 @@ class FsProjectRegistry(ProjectRegistry):
                         not_here = answer
             if copy is not None:
                 file = copy.entry.file
-                return replace(copy, problem=f"{file}: {copy.problem}", deferred=None,
+                return replace(copy, problem=f"{path_text(file)}: {copy.problem}", deferred=None,
                                link_problem=(file, copy.problem))
             if not_here is not None:
                 return not_here
@@ -2212,7 +2213,7 @@ class FsProjectRegistry(ProjectRegistry):
             # A version this TCW cannot read: a gap in an ancestor (TCW-109
             # Design 1.6), a graph problem elsewhere, so recorded when settled.
             path, message = problems[0]
-            return _Answer(problem=f"{path}: {message}", named=True,
+            return _Answer(problem=f"{path_text(path)}: {message}", named=True,
                            unreadable=root_of(path), deferred=(path, message))
         if problems:
             rendered = [self._recorded(path, message) for path, message in problems]
@@ -2226,7 +2227,7 @@ class FsProjectRegistry(ProjectRegistry):
             return _Answer(problem=self._recorded(
                 named_by / SENTINEL,
                 f"project '{project_id}' is declared by more than one folder near "
-                f"this one: {folders}; add an entry for '{project_id}' to "
+                f"this one: {path_text(folders)}; add an entry for '{project_id}' to "
                 f"{LOCAL_MANIFEST} (this machine) or {MANIFEST} (everyone)"))
         if distinct:
             return _Answer(folder=next(iter(distinct.values())), by="search")
@@ -2250,7 +2251,7 @@ class FsProjectRegistry(ProjectRegistry):
         """Design 2.3: the deciding entry decides, whatever is on disk. A
         problem is recorded unless `record` is false, when it is only
         returned, unrendered (for `manifest_findings`)."""
-        named = f"entry for '{entry.id}' in {entry.file}"
+        named = f"entry for '{entry.id}' in {path_text(entry.file)}"
         try:
             written = str(Path(entry.path).expanduser())
         except RuntimeError as error:       # `~name` naming no user
@@ -2264,15 +2265,15 @@ class FsProjectRegistry(ProjectRegistry):
         copy = probe.kind if probe.kind in ("legacy", "version") \
             and probe.id == entry.id else None
         if probe.kind == "project":
-            wrong = f"places it at {folder}, which declares '{probe.id}', not '{entry.id}'"
+            wrong = f"places it at {path_text(folder)}, which declares '{probe.id}', not '{entry.id}'"
         elif probe.kind == "version":
-            wrong = f"places it at {folder}, whose {SENTINEL} {probe.detail}"
+            wrong = f"places it at {path_text(folder)}, whose {SENTINEL} {probe.detail}"
         elif probe.kind == "legacy":
-            wrong = f"places it at {folder}, which is {LEGACY_PROJECT}"
+            wrong = f"places it at {path_text(folder)}, which is {LEGACY_PROJECT}"
         elif probe.kind == "unreadable":
             read = (probe.file.relative_to(folder).as_posix()
                     if probe.file is not None else SENTINEL)
-            wrong = f"places it at {folder}, whose {read} cannot be read: {probe.detail}"
+            wrong = f"places it at {path_text(folder)}, whose {read} cannot be read: {probe.detail}"
         else:
             listing = self._listing(folder)
             if isinstance(listing, FileNotFoundError) or (
@@ -2283,10 +2284,10 @@ class FsProjectRegistry(ProjectRegistry):
                                remedy=remedy,
                                message=_not_here_message(entry.id, remedy))
             if isinstance(listing, OSError):
-                wrong = (f"places it at {folder}, which cannot be listed, so whether "
+                wrong = (f"places it at {path_text(folder)}, which cannot be listed, so whether "
                          f"it is empty is not known: {listing.strerror or listing}")
             else:
-                wrong = (f"places it at {folder}, which is not a TCW project: it "
+                wrong = (f"places it at {path_text(folder)}, which is not a TCW project: it "
                          f"holds files and no {SENTINEL}")
                 if not record:
                     return _Answer(entry=entry, problem=f"{named} {wrong}",
@@ -2300,7 +2301,7 @@ class FsProjectRegistry(ProjectRegistry):
             if not record:
                 return _Answer(entry=entry, problem=f"{named} {wrong}", unreadable=folder,
                                copy=copy)
-            return _Answer(entry=entry, problem=f"{entry.file}: {named} {wrong}",
+            return _Answer(entry=entry, problem=f"{path_text(entry.file)}: {named} {wrong}",
                            unreadable=folder, deferred=(entry.file, f"{named} {wrong}"),
                            copy=copy)
         return _Answer(entry=entry, problem=self._recorded(entry.file, f"{named} {wrong}")
@@ -2474,7 +2475,7 @@ class FsProjectRegistry(ProjectRegistry):
         entry places in a folder that is not here, or empty, naming the folder
         the entry was resolved to, as the error lines for a wrong folder do
         (TCW-108 AC 36)."""
-        message = f"{entry.file} places it at {folder}"
+        message = f"{path_text(entry.file)} places it at {path_text(folder)}"
         if entry.repository is None:
             return message + (f"; {_holds_only_git(str(folder))}" if only_git else "")
         fetch = f"fetch it with 'tcw project provision {entry.id}'"

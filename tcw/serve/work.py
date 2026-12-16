@@ -40,6 +40,7 @@ from tcw.work.model import (
 from tcw.work.open import name_item, read_work_config, work_path
 from tcw.work.record import item_record, readable
 from tcw.work.scoped import every_item, list_scope
+from tcw.output import path_text
 
 LOCAL, BACKEND = "local", "backend"
 # At most this many comments per item page; the page says when it got them all.
