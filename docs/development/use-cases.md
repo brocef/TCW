@@ -867,6 +867,10 @@ issue #89), from Git Bash and PowerShell.
   (`tests/test_stdin_windows.py`).
 - Standard input that cannot be read is refused, never skipped as though
   nothing had been sent (`StdinUnreadable` in `tcw/stdin.py`).
+- Nothing TCW runs on its own, such as the plugin's hook before every Bash
+  call, may open a system dialog. On macOS the hook runs Apple's stand-in
+  `/usr/bin/python3` only when the developer tools hold a Python for it to
+  run, since without them it offers to install them (TCW-225).
 
 **Known gaps**
 
