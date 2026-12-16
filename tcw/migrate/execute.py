@@ -534,9 +534,9 @@ def check_after(root: Path, predicts: list[tuple[str, str]], *, work: bool
     would be served from this check's (TCW-215)."""
     from tcw import config as layered
     outside = layered.command_state() is None
-    layered.end_command()
-    layered.begin_command()
     try:
+        layered.end_command()
+        layered.begin_command()
         return _check_after(root, predicts, work=work)
     finally:
         if outside:

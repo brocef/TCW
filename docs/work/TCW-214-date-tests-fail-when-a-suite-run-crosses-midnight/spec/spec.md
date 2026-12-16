@@ -137,7 +137,7 @@ the real behavior stays tested.
 | --- | -------------------------------------------- | -------------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
 | 1   | n/a: a grep of `tests/`                      | the grep                   | n/a: a grep of `tests/`                     | the grep                                                         |
 | 2   | the backend's day moved through `today`      | the files import `TODAY`   | the mutation with the pin removed           | n/a: `tests/work/test_cli_installed.py:34` runs a new process, which the pin cannot reach |
-| 3   | n/a: the child process uses the real clock   | `days_across`              | n/a: as above                               | `test_new_prints_exactly_the_slug`, `test_naming_an_item`, and the two others named in the plan |
+| 3   | n/a: the child process uses the real clock   | `days_across`              | n/a: as above                               | `test_new_prints_exactly_the_slug`, `test_piped_text_is_the_request`, `test_the_identity_flags_in_a_project` (with `days_across`); `test_naming_an_item` and `test_the_writing_work_commands_in_a_project` take the day from `new`'s slug and check that a rename keeps it |
 | 4   | `test_the_backend_asks_today_when_it_names`  | n/a: no test helper used   | n/a: the test replaces `today` itself       | n/a: in-process                                                  |
 | 5   | full suite                                   | full suite                 | full suite                                  | full suite                                                       |
 
