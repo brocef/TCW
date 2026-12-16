@@ -1019,8 +1019,6 @@ class _Converter:
         own second rounds, projects migrated or edited in between, and
         whether that run would make the same pair at all (spec, safety
         paragraph). Nothing of this family is changed."""
-        # A copy, so that the loop does not depend on the check's conversions,
-        # which another converter makes, leaving this one's record alone.
         written: dict[str, list[Link]] = {}
         return {pid for pid, (original, reordered) in list(self.reordered.items())
                 if self._fails_in_own_run(pid, original, reordered, active_links, written)}
@@ -1037,10 +1035,9 @@ class _Converter:
         file will hold them, and each of `project_id`'s parents as converted
         (`original`) as its own run will write it, since it is migrated
         first (`_written`, cached in `written`; spec Design 3.6). Each
-        project below is compared directly, the
-        list as converted against the list as reordered, since
-        `order_keeping_values` returns None as soon as C3 succeeds on the
-        list it is given."""
+        project below is compared directly, the list as converted against
+        the list as reordered, since `order_keeping_values` returns None as
+        soon as C3 succeeds on the list it is given."""
         from tcw.migrate.family import read_family
         from tcw.store.base import load_order_of
         active = self.family.active.id
