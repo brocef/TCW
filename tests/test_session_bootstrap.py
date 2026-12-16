@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from tests._gitbash import msys_path, resolve, script_command
+from tests._gitbash import BASH, msys_path, resolve, script_command, script_file
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "session_bootstrap.sh"
@@ -573,15 +573,38 @@ def test_script_and_probe_together_decide_on_a_tcw_cli_install(tmp_path, editabl
 # --- the real thing ----------------------------------------------------------
 
 
+def _owner_of_tcw() -> str | None:
+    """The interpreter the script itself asks about the `tcw` on PATH: its own
+    `tcw_interpreter`, run under BASH, as a native path. None where it names
+    none (a version manager's shim)."""
+    function = re.search(r"^tcw_interpreter\(\) \{\n.*?^\}\n", SCRIPT.read_text(encoding="utf-8"),
+                         re.MULTILINE | re.DOTALL).group(0)
+    code = (function + 'py="$(tcw_interpreter)" || exit 1\n'
+            'if command -v cygpath >/dev/null 2>&1; then cygpath -w "$py"; else printf "%s\\n" "$py"; fi\n')
+    with tempfile.TemporaryDirectory() as folder:
+        r = subprocess.run([BASH, script_file(folder, code)], capture_output=True, text=True,
+                           encoding="utf-8")
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
 def _this_machine_has_an_editable_tcw() -> bool:
+    """Whether the `tcw` on PATH is an editable install, asked of the
+    interpreter that owns it, as the script asks: the one running these tests
+    can be a different environment (a development venv beside a released
+    `tcw` on PATH), which is how this test once ran where it did not apply.
+    With no interpreter named (a shim), this one is asked, as before."""
     if shutil.which("tcw") is None:
         return False
+    owner = _owner_of_tcw() or sys.executable
     # From a neutral cwd: inside a TCW checkout the repo's own `tcw.egg-info`
     # would answer instead of the installed dist-info.
-    return subprocess.run(
-        [sys.executable, "-c", _EDITABLE_PROBE],
-        cwd=tempfile.gettempdir(), capture_output=True,
-    ).returncode == 0
+    try:
+        return subprocess.run(
+            [owner, "-c", _EDITABLE_PROBE],
+            cwd=tempfile.gettempdir(), capture_output=True,
+        ).returncode == 0
+    except OSError:
+        return False
 
 
 @pytest.mark.skipif(
@@ -608,7 +631,7 @@ def test_real_editable_checkout_is_left_alone(tmp_path):
     r = subprocess.run(
         script_command(SCRIPT, REPO, sentinel),
         capture_output=True, text=True, encoding="utf-8", cwd=str(REPO),
-        env={**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"},
+        env={**os.environ, "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"},
     )
 
     assert r.returncode == 0
@@ -627,8 +650,11 @@ def _launcher(bindir: Path, interpreter: Path, quoted: bool) -> Path:
     named = f'"{interpreter}"' if quoted else str(interpreter)
     bindir.mkdir(parents=True, exist_ok=True)
     p = bindir / "tcw"
+    # A decoy `#!` in the binary part, as a launcher's code can hold by chance:
+    # the interpreter is the last one, just before the archive.
+    decoy = b'#!C:\\nowhere\\python.exe\x00'
     p.write_bytes(b"MZ\x90\x00\x03\x00\x00\x00\x04\x00" + bytes(range(1, 9)) + b"\n"
-                  + b"\x00\x01binary\x00" + f"#!{named}\n".encode() + b"PK\x03\x04archive")
+                  + b"\x00\x01binary\x00" + decoy + f"#!{named}\n".encode() + b"PK\x03\x04archive")
     p.chmod(0o755)
     return p
 
