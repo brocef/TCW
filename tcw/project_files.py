@@ -192,8 +192,11 @@ def unreadable_message(folder: Path) -> str:
 
 
 #: What a 3.x project is, and what to do, after the words naming it.
+# "no .tcw/tcw-config.yaml" rather than "no .tcw/ folder": a run of
+# `tcw migrate` that stopped before writing that file leaves `.tcw/` holding
+# its progress record, and the project is still read as 3.x (TCW-159).
 LEGACY_PROJECT = (f"a TCW 3.x project ({LEGACY_SENTINEL} at its root, no "
-                  f"{TCW_FOLDER}/ folder); run 'tcw migrate' in it to move it to TCW 4")
+                  f"{SENTINEL}); run 'tcw migrate' in it to move it to TCW 4")
 
 
 def legacy_message(folder: Path) -> str:

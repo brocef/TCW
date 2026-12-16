@@ -47,11 +47,13 @@ root, not from `.tcw/`. `tcw project new` creates the folder. It can hold:
   as [recommended below](#your-own-files-in-tcw).
 
 A 3.x project keeps its configuration in a `tcw-config.yaml` at its root,
-naming the project's `id`, and has no `.tcw/` folder. TCW 4.0 refuses to work
+naming the project's `id`, and has no `.tcw/tcw-config.yaml` (a `.tcw/`
+folder may already hold the progress record of a `tcw migrate` run that
+stopped). TCW 4.0 refuses to work
 in such a project, naming `tcw migrate`, which converts the project in place:
 
 ```text
-tcw work list: <folder> is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/ folder); run 'tcw migrate' in it to move it to TCW 4
+tcw work list: <folder> is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); run 'tcw migrate' in it to move it to TCW 4
 ```
 
 A root `tcw-config.yaml` that names no `id` belongs to some other tool, not

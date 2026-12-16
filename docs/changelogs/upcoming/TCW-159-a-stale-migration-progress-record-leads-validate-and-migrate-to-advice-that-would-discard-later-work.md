@@ -26,3 +26,8 @@
 - A progress record `tcw migrate` cannot read advised restoring the project
   and deleting the record; it now says to copy the whole project folder,
   untracked files included, outside it first.
+- A command run in a TCW 3.x project said it had "no .tcw/ folder", which was
+  false after a `tcw migrate` run that stopped before writing
+  `.tcw/tcw-config.yaml`: by then `.tcw/` holds the progress record. The
+  refusal now says `no .tcw/tcw-config.yaml`, the file whose absence makes the
+  project 3.x (`tcw.project_files.LEGACY_PROJECT`).

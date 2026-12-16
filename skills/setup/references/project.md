@@ -17,9 +17,10 @@ nearest one the same way.
   TCW project here and to run `tcw project new --id <id>`. Start at "A new
   project" below.
 - **A command says the folder is a TCW 3.x project.** That project was made
-  with TCW 3.x: it has no `.tcw/` folder, and its configuration file is at its
-  root, as `tcw-config.yaml`, which `tcw migrate` moves into `.tcw/`. Go to
-  "A 3.x project".
+  with TCW 3.x: it has no `.tcw/tcw-config.yaml`, and its configuration file
+  is at its root, as `tcw-config.yaml`, which `tcw migrate` moves into
+  `.tcw/`. A `.tcw/` folder may already exist, holding only the progress
+  record of a `tcw migrate` run that stopped. Go to "A 3.x project".
 - **`.tcw/tcw-config.yaml` exists, and a command says a store or a related
   project is not on this machine.** The project uses TCW and this machine lacks
   part of it. Go to "A project that is set up elsewhere".
