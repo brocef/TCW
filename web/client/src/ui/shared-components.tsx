@@ -1,6 +1,7 @@
 import {
     useContext,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -479,6 +480,8 @@ export function MarkdownEditor({
     const [fraction, setFraction] = useState(0.5)
     const links = useContext(LinkContext)
     const area = useRef<HTMLTextAreaElement>(null)
+    // The caret wanted after a link is inserted, and the text it belongs to.
+    const pendingCaret = useRef<{ text: string; caret: number } | null>(null)
     // The `tcw://` text just before the caret, while one is being typed.
     const [typing, setTyping] = useState<{ text: string; end: number } | null>(
         null
@@ -525,14 +528,22 @@ export function MarkdownEditor({
         if (!typing) return
         const start = typing.end - typing.text.length
         const next = value.slice(0, start) + uri + value.slice(typing.end)
+        pendingCaret.current = { text: next, caret: start + uri.length }
         onChange(next)
         setTyping(null)
-        const caret = start + uri.length
-        window.requestAnimationFrame(() => {
-            area.current?.focus()
-            area.current?.setSelectionRange(caret, caret)
-        })
     }
+    // A layout effect, so the caret moves after React has written the new
+    // text into the box (which puts the caret at the end) and before the
+    // browser draws it. It waits until the box holds the text it was
+    // wanted for.
+    useLayoutEffect(() => {
+        const wanted = pendingCaret.current
+        const element = area.current
+        if (!wanted || !element || element.value !== wanted.text) return
+        pendingCaret.current = null
+        element.focus()
+        element.setSelectionRange(wanted.caret, wanted.caret)
+    })
     return (
         <div
             className="md-editor"
@@ -548,6 +559,8 @@ export function MarkdownEditor({
                     value={value}
                     placeholder={placeholder}
                     onChange={(event) => {
+                        // The text has moved on from any inserted link.
+                        pendingCaret.current = null
                         onChange(event.target.value)
                         track(
                             event.target.value,

@@ -434,6 +434,58 @@ test("a link typed in full ends the line on the first Enter", () => {
     expect(screen.queryByRole("listbox", { name: "Links" })).toBeNull()
 })
 
+/** Choose the offered link in the middle of a line, with every animation
+ * frame held back, and check the caret and focus straight after: a caret
+ * placed a frame late is never placed at all here (TCW-123). */
+function assertCaretPlacedWithTheText(choose: (area: HTMLElement) => void) {
+    const frame = vi
+        .spyOn(window, "requestAnimationFrame")
+        .mockImplementation(() => 0)
+    try {
+        globalThis.fetch = vi
+            .fn()
+            .mockResolvedValue({ ok: true, json: async () => ({}) })
+        render(
+            <ThemeProvider>
+                <LinkEditor onText={() => undefined} />
+            </ThemeProvider>
+        )
+        const area = screen.getByRole("textbox", {
+            name: "Markdown",
+        }) as HTMLTextAreaElement
+        fireEvent.change(area, {
+            target: {
+                value: "See tcw://x and more",
+                selectionStart: 11,
+                selectionEnd: 11,
+            },
+        })
+        expect(
+            screen.getByRole("listbox", { name: "Links" })
+        ).toBeInTheDocument()
+        choose(area)
+        expect(area.value).toBe("See tcw://p.work/2026-10-01-x and more")
+        expect([area.selectionStart, area.selectionEnd]).toEqual([29, 29])
+        expect(document.activeElement).toBe(area)
+    } finally {
+        frame.mockRestore()
+    }
+}
+
+test("choosing a link puts the caret after it in the same update, by key", () => {
+    assertCaretPlacedWithTheText((area) =>
+        fireEvent.keyDown(area, { key: "Enter" })
+    )
+})
+
+test("choosing a link puts the caret after it in the same update, by pointer", () => {
+    assertCaretPlacedWithTheText(() =>
+        fireEvent.pointerDown(
+            screen.getByRole("option", { name: /The X item/ })
+        )
+    )
+})
+
 // -- another project's rows, and a row's statuses (TCW-113 Design 6.7, 6.9) ---
 
 function meta(
