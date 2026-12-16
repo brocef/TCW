@@ -209,13 +209,16 @@ def test_posix_cleanup_after_a_failure_is_rmtree_ignoring_errors(tmp_path, monke
 @windows
 def test_a_cleanup_after_a_failure_removes_what_it_can(tmp_path):
     """Review round 1, finding 3, on Windows: a file held open by another
-    program is left, and everything else is removed."""
+    program is left, and everything else is removed, even what is reached
+    after it: `rmtree` visits `a` before `objects` (review round 2, finding
+    1), so a cleanup that stopped at the first failure would leave `loose`."""
     clone = tmp_path / "staging"
     (clone / "objects").mkdir(parents=True)
+    (clone / "a").mkdir()
     loose = clone / "objects" / "loose"
     loose.write_text("x")
     os.chmod(loose, stat.S_IREAD)
-    held = clone / "held"
+    held = clone / "a" / "held"
     with open(held, "w") as busy:
         busy.write("x")
         busy.flush()
