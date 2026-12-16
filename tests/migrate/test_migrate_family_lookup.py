@@ -298,3 +298,109 @@ def test_b20_comes_back_after_the_blockers_are_set_back(tmp_path):
     found.blockers[:] = []
     found._walk_to("\0")
     _assert_b20(found, p)
+
+
+# ── Review round 1, defect A: a parent read earlier is still climbed ───────
+
+def test_a_parent_read_earlier_still_has_its_own_parents_read(tmp_path):
+    """`m` names parents `p` and `x`; `p`'s parent `g` has the only entry for
+    `x`. TCW 4 climbs `p` to `g` before it asks for `x`, however `p` came to
+    be read; so does migrate when `p` was read first by another reading."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["p", "x"], children=[])
+    proj4(ws / "p", "p", parents=["g"], children=[])
+    g = proj4(ws / "g", "g", parents=[], children=[])
+    write_manifest(g, {"x": "../../far/x"})
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n    p: ../p\n",
+              git=False)
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    assert found.quiet("p") is not None
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == far
+
+
+# ── Review round 1, defect B: B20 comes back for a placement kept ──────────
+
+@pytest.mark.parametrize("reading", ["member", "quiet"])
+def test_b20_comes_back_when_a_kept_conflict_is_read_again(tmp_path, reading):
+    """After `blockers` is set back, a reading that finds `x` already placed
+    as a conflict, with no walk to run, records B20 again rather than
+    returning None with nothing said."""
+    p = copies_layout(tmp_path, ["x", "g"], "../../other/x")
+    found = family_of(p["a"])
+    found._walk_to("\0")
+    assert codes(found) == ["B20"]
+    found.blockers[:] = []
+    if reading == "member":
+        assert found.member("x", "t", "f") is None
+    else:
+        assert found.quiet("x") is None
+    assert codes(found) == ["B20"]
+    _assert_b20(found, p)
+
+
+# ── Review round 1, `_in_passing`: what TCW 4 moves on through ─────────────
+
+def test_in_passing_moves_on_only_through_a_migrated_holder(tmp_path):
+    """`m` (4.0, parent `x`) names `q` and `r` in its manifest; `q` is still
+    3.x and its manifest places `x` at `one/x`; `r` is 4.0 and its manifest
+    places `x` at `two/x`. Nothing else finds `x`. TCW 4 moves on only
+    through `r`, a project it can read, so it gives `two/x`."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["x"], children=[])
+    write_manifest(m, {"q": "../../q", "r": "../../r"})
+    q = proj3(tmp_path / "q", "id: q\n", git=False)
+    write_manifest(q, {"x": "../one/x"})
+    r = proj4(tmp_path / "r", "r", parents=[], children=[])
+    write_manifest(r, {"x": "../two/x"})
+    proj4(tmp_path / "one/x", "x", parents=[], children=[])
+    two = proj4(tmp_path / "two/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert tcw4_answer(m, "x", m) == two
+    found = family_of(a)
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == two
+
+
+def test_in_passing_follows_the_shared_entry_too(tmp_path):
+    """`m`'s personal manifest places `r` at a folder not on this machine,
+    its shared one at `r`, whose manifest places `x` at `far/x`. TCW 4 reads
+    both manifests in passing, so it moves on through the shared entry's
+    folder and gives `far/x`."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["x"], children=[])
+    write_manifest(m, {"r": "../../gone/r"}, local=True)
+    write_manifest(m, {"r": "../../r"})
+    r = proj4(tmp_path / "r", "r", parents=[], children=[])
+    write_manifest(r, {"x": "../far/x"})
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == far
+
+
+def test_in_passing_a_shared_entry_that_finds_it_beats_a_personal_one_that_does_not(
+        tmp_path):
+    """`r`, reached in passing, places `x` in its personal manifest at a
+    folder not on this machine and in its shared one at `far/x`. TCW 4
+    takes the first entry that finds the folder, so `far/x`."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["x"], children=[])
+    write_manifest(m, {"r": "../../r"})
+    r = proj4(tmp_path / "r", "r", parents=[], children=[])
+    write_manifest(r, {"x": "../gone/x"}, local=True)
+    write_manifest(r, {"x": "../far/x"})
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    member = found.member("x", "t", "f")
+    assert found.blockers == []
+    assert member is not None and member.folder == far

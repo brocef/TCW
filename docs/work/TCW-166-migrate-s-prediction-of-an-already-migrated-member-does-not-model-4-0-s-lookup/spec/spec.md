@@ -294,9 +294,9 @@ is matches what TCW 4 finds after the migration.
    criteria 1-3), not by hand.
 
 3. **Two copies of a related project block the run.** Build TCW 4 projects
-   `ws/m`, `ws/g` (a parent of `m`) and `ws/c` (a child of `m`), with
+   `ws/m`, `ws/g` (a parent of `m`) and `ws/kid` (a child of `m`), with
    `m` naming parents `g` and `x`. `g`'s `.tcw/tcw-manifest.yaml` lists
-   `x: ../../far/x`, and `c`'s lists `x: ../../other/x`; put a TCW 4 project
+   `x: ../../far/x`, and `kid`'s lists `x: ../../other/x`; put a TCW 4 project
    `x` at both `far/x` and `other/x`. Add a TCW 3.x project `ws/a` whose
    `tcw-config.yaml` names `m: ../m` as a parent. Run
    `tcw migrate --no-jira --dry-run` in `ws/a`. Expected: a blocker B20 naming
