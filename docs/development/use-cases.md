@@ -903,6 +903,10 @@ issue #89), from Git Bash and PowerShell.
 - A reader that stops reading, as `head` does, ends the output quietly on
   Windows too, where the write fails with EINVAL rather than a broken pipe
   (TCW-234, `_reader_gone` in `tcw/cli.py`).
+- The plugin keeps the CLI at its own version at session start on every
+  system. On Windows the `tcw` on `PATH` is `tcw.exe`, a launcher, and the
+  interpreter that owns it is the `#!` line inside it, not its first line
+  (TCW-232, `tcw_interpreter` in `scripts/session_bootstrap.sh`).
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
