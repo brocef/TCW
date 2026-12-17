@@ -20,6 +20,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from tcw import process_tree
 from tcw.output import shown
 from tcw.work.config import Binding
 
@@ -79,14 +80,26 @@ def _windows_sh() -> str | None:
     return None
 
 
+@functools.lru_cache(maxsize=None)
+def _warn_no_sh() -> None:
+    """Say, once per process, that cmd runs hooks here (TCW-237): a hook
+    written for `sh` runs in cmd without failing, and does something else,
+    such as a `pre` hook's `exit 3` after a `;` that cmd never reaches."""
+    print("warning: no sh was found on PATH or beside git.exe, so hooks and generate "
+          "commands run in cmd.exe, which reads a command written for sh differently; "
+          "install Git for Windows, or put its sh on PATH", file=sys.stderr)
+
+
 def shell_args(command: str) -> tuple[list[str] | str, bool]:
     """`(args, shell)` for `subprocess`: the command through `/bin/sh` on
     macOS and Linux, and through a POSIX `sh` on Windows too, so one hook
-    works on all three. Where Windows has none, cmd.exe, as before."""
+    works on all three. Where Windows has none, cmd.exe, as before, and a
+    warning says so (`_warn_no_sh`)."""
     if sys.platform == "win32":
         sh = _windows_sh()
         if sh is not None:
             return [sh, "-c", command], False
+        _warn_no_sh()
     return command, True
 
 
@@ -145,10 +158,11 @@ def run_bindings(bindings: list[Binding], project_root: Path, env: dict[str, str
             source = f" from {shown(file)}"
         args, shell = shell_args(binding.ref)
         try:
-            r = subprocess.run(
+            # On Windows a timeout ends what the hook started too (TCW-243).
+            r = process_tree.run(
                 args, shell=shell, cwd=str(project_root),
                 env={**env, "TCW_CONFIG_DIR": str(config_dir(binding, project_root))},
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                text=True, encoding="utf-8", errors="replace", timeout=timeout,
                 # A hook reads only the stdin it was given, which is none: an
                 # inherited descriptor would let it consume the caller's piped
                 # intake, or stall to the full timeout and abort the transition.

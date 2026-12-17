@@ -73,6 +73,24 @@ def test_a_rename_in_a_held_folder_replaces_only_an_empty_folder(tmp_path):
 
 
 @windows
+def test_a_rename_in_replaces_an_empty_read_only_folder(tmp_path):
+    """TCW-236 review round 2, finding 1: POSIX `rename` replaces an empty
+    folder whatever its mode, so on Windows the read-only attribute does not
+    keep the fetched clone from taking its place."""
+    (tmp_path / "from").mkdir()
+    (tmp_path / "from" / "f").write_text("moved\n", encoding="utf-8")
+    (tmp_path / "empty").mkdir()
+    os.chmod(tmp_path / "empty", stat.S_IREAD)
+    fd = _hold_folder(tmp_path)
+    try:
+        _rename_in(tmp_path, fd, "from", "empty")
+    finally:
+        os.close(fd)
+    assert not (tmp_path / "from").exists()
+    assert (tmp_path / "empty" / "f").read_text(encoding="utf-8") == "moved\n"
+
+
+@windows
 def test_a_fetch_into_an_empty_folder_replaces_it(tmp_path):
     remote = make_remote(tmp_path, "core", project_files("core"))
     target = tmp_path / "core"
@@ -228,3 +246,19 @@ def test_a_cleanup_after_a_failure_removes_what_it_can(tmp_path):
     with pytest.raises(PermissionError):
         with open(held, "w"):
             _remove_clone(clone)
+
+
+@windows
+def test_a_failed_rename_in_puts_back_a_read_only_folder_as_it_was(tmp_path):
+    """TCW-236 review round 3, finding 1: when the move fails after the empty
+    read-only folder was removed, it is made again read-only."""
+    (tmp_path / "empty").mkdir()
+    os.chmod(tmp_path / "empty", stat.S_IREAD)
+    fd = _hold_folder(tmp_path)
+    try:
+        with pytest.raises(OSError):
+            _rename_in(tmp_path, fd, "missing", "empty")
+    finally:
+        os.close(fd)
+    assert (tmp_path / "empty").is_dir()
+    assert not os.stat(tmp_path / "empty").st_mode & stat.S_IWRITE, "made again writable"

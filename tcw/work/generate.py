@@ -26,8 +26,11 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
+
+from tcw import process_tree
 
 
 class GenerateError(Exception):
@@ -89,20 +92,15 @@ def _kill_group(proc: subprocess.Popen) -> None:
     hanging the reader threads.
 
     Windows has no process groups (`os.killpg` does not exist there, and
-    `start_new_session` is ignored), so there the tree is ended with
-    `taskkill /T`, which follows each process's parent, before the child
-    itself is killed.
+    `start_new_session` is ignored), so there the child's Job Object is
+    ended, with `taskkill /T` for anything outside it (`tcw.process_tree`,
+    TCW-237).
     """
     killpg = getattr(os, "killpg", None)
     if killpg is None:
         if sys.platform == "win32":
-            # By full path: Windows searches the working folder first.
-            taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
-                                    "System32", "taskkill.exe")
-            subprocess.run([taskkill, "/F", "/T", "/PID", str(proc.pid)],
-                           stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           check=False)
+            process_tree.end(proc)
+            return
         try:
             proc.kill()
         except (ProcessLookupError, OSError):
@@ -241,6 +239,7 @@ def _run(command: str, project_root: Path, env: dict[str, str],
          catch: _SigtermCatch) -> GenerateResult:
     from tcw.work.hooks import shell_args
     args, shell = shell_args(command)
+    process_tree.prepare()              # Windows: so `contain` below is quick
     try:
         proc = subprocess.Popen(
             args, shell=shell, cwd=str(project_root), env=env,
@@ -258,6 +257,7 @@ def _run(command: str, project_root: Path, env: dict[str, str],
     # `Popen`, so a Ctrl-C while the buffers below are made cannot lose the
     # hook either.
     try:
+        process_tree.contain(proc)      # Windows: its Job Object, for the kill
         out_chunks: list[bytes] = []
         err_chunks: list[bytes] = []
         out_over, err_over = threading.Event(), threading.Event()
@@ -289,10 +289,11 @@ def _run(command: str, project_root: Path, env: dict[str, str],
         # Wait for the cap or the child, whichever comes first. Polling rather
         # than `proc.wait(timeout)` because the cap has to end the run *while*
         # the child is still happily printing — that is the whole point of
-        # bounding it.
-        deadline = timeout
+        # bounding it. The timeout is read from the clock, not counted in
+        # steps: a short wait lasts longer than it asks, about half as long
+        # again on Windows, whose timer ticks every 15.6 ms (TCW-242).
         step = 0.02
-        waited = 0.0
+        started = time.monotonic()
         while True:
             if out_over.is_set():
                 killed_for = "cap"
@@ -300,7 +301,7 @@ def _run(command: str, project_root: Path, env: dict[str, str],
                 break
             if proc.poll() is not None:
                 break
-            if waited >= deadline:
+            if time.monotonic() - started >= timeout:
                 killed_for = "timeout"
                 _kill_group(proc)
                 break
@@ -309,7 +310,7 @@ def _run(command: str, project_root: Path, env: dict[str, str],
             try:
                 proc.wait(timeout=step)
             except subprocess.TimeoutExpired:
-                waited += step
+                pass
 
         for t in (*readers, writer):
             t.join(timeout=5)
@@ -332,6 +333,8 @@ def _run(command: str, project_root: Path, env: dict[str, str],
         except BaseException:
             pass                      # collected later, or by the system
         raise
+    finally:
+        process_tree.release(proc)
 
     stderr_text = b"".join(err_chunks).decode("utf-8", errors="replace")
 

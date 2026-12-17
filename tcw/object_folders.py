@@ -36,6 +36,7 @@ from tcw.errors import Refused
 from tcw.findings import Finding
 from tcw.ids import FullId
 from tcw.output import shown
+from tcw.removal import remove_empty_folder
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
 from tcw.output import path_text
 
@@ -792,9 +793,10 @@ def remove_emptied(store_root: Path, old_path: str) -> list[str]:
     parts = old_path.split("/")[:-1]
     for depth in range(len(parts), 0, -1):
         rel = "/".join(parts[:depth])
-        # `rmdir` removes only an empty folder, so nothing is listed.
+        # `rmdir` removes only an empty folder, so nothing is listed; a
+        # read-only one too, on Windows as elsewhere (TCW-236).
         try:
-            os.rmdir(root / rel)
+            remove_empty_folder(root / rel)
         except OSError as error:
             if error.errno in (errno.ENOTEMPTY, errno.EEXIST):
                 break

@@ -179,3 +179,85 @@ def test_a_removal_deletes_everything_it_can_whatever_the_listing_order(
     assert code == 1 and printed.out == "", printed
     check(printed.err, root / "docs" / "taxonomy", d)
     assert "2 of 3 files removed" in printed.err, printed.err
+
+
+# --- TCW-236: a read-only file is removed on Windows too -----------------------
+
+windows = pytest.mark.skipif(
+    os.name != "nt", reason="the read-only attribute stops a delete only on Windows")
+
+
+def read_only_file(top: Path) -> Path:
+    """A read-only file in `top`'s `resources/` folder."""
+    import stat
+    f = top / "resources" / "locked.txt"
+    f.parent.mkdir(parents=True)
+    f.write_text("x")
+    os.chmod(f, stat.S_IREAD)
+    return f
+
+
+def _object(tmp_path: Path, command: str) -> tuple[Path, list[str], Path, Path]:
+    """`(cwd, argv, store root, object folder)` for one object `command`
+    removes, as the tests above build each one."""
+    if command == "taxonomy rm":
+        root = project(tmp_path)
+        d = root / "docs" / "taxonomy" / "zed"
+        d.mkdir()
+        write_state(d / TAXONOMY_STATE, yaml.safe_dump({"name": "zed"}))
+        (d / "description.md").write_text("")
+        return root, ["taxonomy", "rm", "zed"], root / "docs" / "taxonomy", d
+    if command == "capabilities rm":
+        root = project(tmp_path)
+        d = root / "docs" / "capabilities" / "pay"
+        d.mkdir()
+        write_state(d / CAPABILITY_STATE,
+                    yaml.safe_dump({"name": "Pay", "Status": "Supported"}))
+        (d / "description.md").write_text("")
+        return root, ["capabilities", "rm", "pay"], root / "docs" / "capabilities", d
+    base = project(tmp_path)
+    write_config(base, "id: base\n")
+    d = base / "docs" / "capabilities" / "login"
+    d.mkdir()
+    write_state(d / CAPABILITY_STATE, yaml.safe_dump({"name": "Login", "Status": "Supported"}))
+    (d / "description.md").write_text("")
+    child = tmp_path / "child"
+    child.mkdir()
+    init(["taxonomy", "capabilities"], child, "child")
+    write_config(child, "id: child\nparents:\n- id: base\n  inherit: [capabilities]\n")
+    write_manifest(child, {"base": "../solo"})
+    FsCapabilitiesStore.open(child).set("login", {"Status": "Missing"})
+    override = child / "docs" / "capabilities" / "login"
+    return child, ["capabilities", "reset", "login"], child / "docs" / "capabilities", override
+
+
+@windows
+@pytest.mark.parametrize("command", ["taxonomy rm", "capabilities rm", "capabilities reset"])
+def test_rm_removes_a_read_only_file(tmp_path, monkeypatch, capsys, command):
+    root, argv, store_root, top = _object(tmp_path, command)
+    locked_file = read_only_file(top)
+    monkeypatch.chdir(root)
+    code = main(argv)
+    printed = capsys.readouterr()
+    assert code == 0, printed.err
+    assert "removal was partial" not in printed.err
+    removed = [line for line in printed.err.splitlines() if line.startswith("removed ")]
+    assert any(line.endswith("resources/locked.txt") for line in removed), printed.err
+    assert not locked_file.exists() and not top.exists()
+
+
+@windows
+def test_a_file_held_open_keeps_its_read_only_attribute(tmp_path, monkeypatch, capsys):
+    """A file refused for another reason than the attribute is still
+    reported, and is left read-only, as it was found."""
+    import stat
+    root, argv, store_root, top = _object(tmp_path, "taxonomy rm")
+    locked_file = read_only_file(top)
+    monkeypatch.chdir(root)
+    with open(locked_file):
+        code = main(argv)
+    printed = capsys.readouterr()
+    assert code == 1, printed.err
+    assert "removal was partial" in printed.err and "locked.txt" in printed.err
+    assert locked_file.exists()
+    assert not os.lstat(locked_file).st_mode & stat.S_IWRITE

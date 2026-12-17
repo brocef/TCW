@@ -41,6 +41,7 @@ from tcw.object_folders import (DESCRIPTION, FRONT_MATTER, LAYOUT_KEY, LAYOUT_SI
                                 LAYOUTS, STATE_FILE, STATE_FILES, exact_child, layout_of,
                                 no_front_matter_message, object_paths, walk)
 from tcw.project_files import VERSION_KEY, version_problem
+from tcw.removal import remove_file
 from tcw.output import path_text
 
 #: The stores this command converts: a work item always has its state file.
@@ -317,7 +318,7 @@ def apply(conversion: Conversion, say) -> None:
                 if step.kind == "write":
                     fs._atomic_write_all([(step.path, step.text)])
                 else:
-                    os.remove(step.path)
+                    remove_file(step.path)
             except OSError as error:
                 raise stopped(step.path, error.strerror or error) from None
             say("wrote" if step.kind == "write" else "removed", step.path)
