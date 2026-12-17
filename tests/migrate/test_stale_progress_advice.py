@@ -520,6 +520,26 @@ def test_the_posix_program_writes_the_file_exactly_on_any_system(tmp_path, monke
         assert json.dumps(path) in program, "a path that worked before is printed as before"
 
 
+@pytest.mark.parametrize("value", ["docs/O\u2019Brien \u00e9t\u00e9/x.md", "\u2028\u2029\uffff",
+                                   "\u4e2d\u6587 \u0436", "\ud800 lone", "a\"b\\\\c\x01\x7f"])
+def test_the_posix_literal_is_json_for_any_text_inside_the_bmp(value):
+    """TCW-244 review round 1, finding 1: every `WRITE_BACK_PATHS` path inside
+    the BMP is ASCII, so the promise that such a path prints as before is
+    pinned here for text that is not."""
+    import ast
+    import json
+    assert execute._json_text(value) == json.dumps(value)
+    assert ast.literal_eval(execute._json_text(value)) == value
+
+
+def test_the_posix_literal_reads_back_a_character_outside_the_bmp():
+    import ast
+    value = "x \U0001f600 \U00010000 \U0010ffff"
+    literal = execute._json_text(value)
+    assert literal.isascii()
+    assert ast.literal_eval(literal) == value
+
+
 ARGUMENTS = ["plain", "a b", "a & b", "c ^ d", "x|y<z>w", "%USERNAME% x", "%NOSUCHVAR%",
              "100%", "%%", "$HOME `x", "it's", "50% (off) [x], y;z", "!x!", "C:\\a\\%x%\\b",
              "back\\slash \\\\ two"]
