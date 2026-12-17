@@ -20,7 +20,7 @@ test.beforeAll(async () => {
     const app = join(fixture, "app")
     await mkdir(app)
     spawnSync("git", ["init", "-q"], { cwd: app, stdio: "inherit" })
-    const initialized = spawnSync("tcw", ["init", "--id", "app"], {
+    const initialized = spawnSync("tcw", ["project", "new", "--id", "app"], {
         cwd: app,
         encoding: "utf8",
     })

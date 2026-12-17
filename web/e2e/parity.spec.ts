@@ -35,7 +35,7 @@ async function stableScreenshot(page: Page, name: string) {
 test.beforeAll(async () => {
     projectRoot = await mkdtemp(join(tmpdir(), "tcw-playwright-"))
     spawnSync("git", ["init", "-q"], { cwd: projectRoot, stdio: "inherit" })
-    const initialized = spawnSync("tcw", ["init", "--id", PROJECT], {
+    const initialized = spawnSync("tcw", ["project", "new", "--id", PROJECT], {
         cwd: projectRoot,
         encoding: "utf8",
     })
@@ -164,8 +164,13 @@ test("creates and edits Taxonomy and Capability objects", async ({ page }) => {
         .getByLabel("Markdown", { exact: true })
         .fill("Taxonomy from React.")
     await page.getByRole("button", { name: "Save" }).click()
+    // The new entry's page opens (TCW-245 D4), and its row joins the tree
+    // once the lists are read again.
     await expect(
-        page.getByText("React Vocabulary", { exact: true })
+        page.getByRole("heading", { name: "React Vocabulary" })
+    ).toBeVisible()
+    await expect(
+        page.getByRole("treeitem", { name: /React Vocabulary/ })
     ).toBeVisible()
     const taxonomyWidths = await page
         .locator(".list, .tree-row .item")
@@ -175,7 +180,6 @@ test("creates and edits Taxonomy and Capability objects", async ({ page }) => {
                 .map((element) => element.getBoundingClientRect().width)
         )
     expect(taxonomyWidths[1]).toBeGreaterThan(taxonomyWidths[0] * 0.8)
-    await page.getByText("React Vocabulary", { exact: true }).click()
     await expect(
         page.locator(".item-taxonomy .modified-at").first()
     ).toContainText("Modified at")
@@ -199,7 +203,12 @@ test("creates and edits Taxonomy and Capability objects", async ({ page }) => {
         .getByLabel("Markdown", { exact: true })
         .fill("Capability from React.")
     await page.getByRole("button", { name: "Save" }).click()
-    await expect(page.getByText("Native client", { exact: true })).toBeVisible()
+    await expect(
+        page.getByRole("heading", { name: "Native client" })
+    ).toBeVisible()
+    await expect(
+        page.getByRole("treeitem", { name: /Native client/ })
+    ).toBeVisible()
     const capabilityWidths = await page
         .locator(".list, .tree-row .item")
         .evaluateAll((elements) =>
@@ -217,7 +226,6 @@ test("creates and edits Taxonomy and Capability objects", async ({ page }) => {
         })
     expect(capabilityGap).toBeGreaterThan(6.5)
     expect(capabilityGap).toBeLessThan(8)
-    await page.getByText("Native client", { exact: true }).click()
     await expect(
         page.locator(".item-capabilities .modified-at").first()
     ).toContainText("Modified at")
