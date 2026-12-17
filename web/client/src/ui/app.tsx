@@ -584,9 +584,19 @@ export function App() {
         setVisit((count) => count + 1)
     }
     const openEditor = editor?.id ?? null
-    const current = useRef({ visit, scope: scopeKey, editor: openEditor })
+    const current = useRef({
+        visit,
+        scope: scopeKey,
+        editor: openEditor,
+        workMode,
+    })
     useLayoutEffect(() => {
-        current.current = { visit, scope: scopeKey, editor: openEditor }
+        current.current = {
+            visit,
+            scope: scopeKey,
+            editor: openEditor,
+            workMode,
+        }
     })
     /** Whether the page shown is still the one of the visit `started`, and,
      * when `editorId` is given, that editor is still the one open (D7). */
@@ -1208,7 +1218,9 @@ export function App() {
         } catch (error) {
             if (isCurrent(started, opened.id)) setErrors([errorText(error)])
         } finally {
-            setSavingEditor((running) => (running === opened.id ? null : running))
+            setSavingEditor((running) =>
+                running === opened.id ? null : running
+            )
         }
     }
 
@@ -1263,6 +1275,35 @@ export function App() {
         retryDetail()
         void reloadBoard()
     }
+    /** What a save, create or adoption that answers after its page was left
+     * still does (TCW-245 D2): its toast, and the item lists, read again
+     * only under the scope it started in, since a scope change reads them
+     * itself. */
+    const lateWorkAnswer = (startScope: string, toast: string) => {
+        showToast(toast)
+        setAllWork(null)
+        if (current.current.scope === startScope) void reloadBoard()
+    }
+    /** `onCurrent` while visit `bound` is still the current one, else
+     * `onLate`. For the callbacks a form calls after its own request
+     * (TCW-245 D3): each is an arrow made while rendering, holding that
+     * render's visit, and calls this only when the form calls it. */
+    const onVisit = (
+        bound: number,
+        onCurrent: () => void,
+        onLate?: () => void
+    ) => (current.current.visit === bound ? onCurrent : onLate)?.()
+    const workSavedIn = (
+        bound: number,
+        startScope: string,
+        message: string,
+        response: unknown
+    ) =>
+        onVisit(
+            bound,
+            () => workSaved(message, response),
+            () => lateWorkAnswer(startScope, saveMessage(message, response))
+        )
     /** Replace the item page with a form, after asking when anything on
      * the page is unsaved, since the page's drafts go with it. */
     const enterWorkMode = (mode: TWorkMode, asked = false) => {
@@ -1275,8 +1316,11 @@ export function App() {
     }
     const openFile = async (stage: string, path: string) => {
         if (!selected || !confirmLeave()) return
+        const started = visit
         try {
             const found = await readFile(path)
+            // A page left meanwhile gets no form (TCW-245 D2).
+            if (!isCurrent(started)) return
             const row = stages.find((candidate) => candidate.name === stage)
             // Asked above, before the read.
             enterWorkMode(
@@ -1302,6 +1346,7 @@ export function App() {
     }
     const newFile = async (stage: string, kind: TNewFileKind) => {
         if (!selected || !confirmLeave()) return
+        const started = visit
         const result = await requestJson<{ path: string; template: string }>(
             `/api/work/${encodeRef(selected)}/files`,
             "POST",
@@ -1311,6 +1356,8 @@ export function App() {
             showToast(result.error || `Could not start a new ${kind}`)
             return
         }
+        // A page left meanwhile gets no form (TCW-245 D2).
+        if (!isCurrent(started)) return
         const row = stages.find((candidate) => candidate.name === stage)
         // Asked above, before the request.
         enterWorkMode(
@@ -1732,39 +1779,83 @@ export function App() {
                             <NewItemForm
                                 project={project}
                                 references={references}
-                                onCreated={(folder, message, response) => {
-                                    setWorkMode(null)
-                                    setDirty(false)
-                                    setAllWork(null)
-                                    void reloadBoard()
-                                    if (folder) navigateTo("work", folder, true)
-                                    // After navigating, which clears the
-                                    // warnings: they show on the new
-                                    // item's page (TCW-125, TCW-219).
-                                    showSaveResult(message, response)
-                                }}
+                                onCreated={(folder, message, response) =>
+                                    onVisit(
+                                        visit,
+                                        () => {
+                                            // Only while this form is still open
+                                            // (TCW-245 D7): one cancelled while
+                                            // its create ran gets the toast alone.
+                                            if (
+                                                current.current.workMode !==
+                                                workMode
+                                            ) {
+                                                lateWorkAnswer(
+                                                    scopeKey,
+                                                    saveMessage(
+                                                        message,
+                                                        response
+                                                    )
+                                                )
+                                                return
+                                            }
+                                            setWorkMode(null)
+                                            setDirty(false)
+                                            setAllWork(null)
+                                            void reloadBoard()
+                                            if (folder)
+                                                navigateTo("work", folder, true)
+                                            // After navigating, which clears the
+                                            // warnings: they show on the new
+                                            // item's page (TCW-125, TCW-219).
+                                            showSaveResult(message, response)
+                                        },
+                                        () =>
+                                            lateWorkAnswer(
+                                                scopeKey,
+                                                saveMessage(message, response)
+                                            )
+                                    )
+                                }
                                 onCancel={leaveWorkMode}
-                                onDirty={setDirty}
+                                onDirty={(value) =>
+                                    onVisit(visit, () => setDirty(value))
+                                }
                             />
                         ) : axis === "work" && workMode?.mode === "tickets" ? (
                             <TicketsView
-                                onAdopted={(folder, message, failed) => {
-                                    showToast(message)
-                                    setWorkMode(null)
-                                    setAllWork(null)
-                                    void reloadBoard()
-                                    navigateTo("work", folder)
-                                    // After navigating, which clears it: the
-                                    // item is made, but say what failed.
-                                    if (failed) setProblem(failed)
-                                }}
+                                onAdopted={(folder, message, failed) =>
+                                    onVisit(
+                                        visit,
+                                        () => {
+                                            showToast(message)
+                                            setWorkMode(null)
+                                            setAllWork(null)
+                                            void reloadBoard()
+                                            navigateTo("work", folder)
+                                            // After navigating, which clears it: the
+                                            // item is made, but say what failed.
+                                            if (failed) setProblem(failed)
+                                        },
+                                        () => lateWorkAnswer(scopeKey, message)
+                                    )
+                                }
                             />
                         ) : axis === "work" && workMode?.mode === "file" ? (
                             <FileEditor
                                 session={workMode.session}
-                                onSaved={workSaved}
+                                onSaved={(message, response) =>
+                                    workSavedIn(
+                                        visit,
+                                        scopeKey,
+                                        message,
+                                        response
+                                    )
+                                }
                                 onCancel={leaveWorkMode}
-                                onDirty={setDirty}
+                                onDirty={(value) =>
+                                    onVisit(visit, () => setDirty(value))
+                                }
                             />
                         ) : axis === "work" &&
                           project &&
@@ -1776,9 +1867,18 @@ export function App() {
                                 item={workDetail.item}
                                 folder={workDetail.folder}
                                 references={references}
-                                onSaved={workSaved}
+                                onSaved={(message, response) =>
+                                    workSavedIn(
+                                        visit,
+                                        scopeKey,
+                                        message,
+                                        response
+                                    )
+                                }
                                 onCancel={leaveWorkMode}
-                                onDirty={setDirty}
+                                onDirty={(value) =>
+                                    onVisit(visit, () => setDirty(value))
+                                }
                                 onReload={() => {
                                     setWorkMode(null)
                                     setDirty(false)
@@ -1814,8 +1914,19 @@ export function App() {
                                     commentBox: ownsRecord ? (
                                         <CommentBox
                                             folder={workDetail.folder}
-                                            onSaved={workSaved}
-                                            onDirty={commentDirty}
+                                            onSaved={(message, response) =>
+                                                workSavedIn(
+                                                    visit,
+                                                    scopeKey,
+                                                    message,
+                                                    response
+                                                )
+                                            }
+                                            onDirty={(value) =>
+                                                onVisit(visit, () =>
+                                                    commentDirty(value)
+                                                )
+                                            }
                                         />
                                     ) : undefined,
                                     declaration: (
@@ -1834,8 +1945,19 @@ export function App() {
                                             }
                                             references={references}
                                             editable={ownsItem}
-                                            onSaved={workSaved}
-                                            onDirty={declarationDirty}
+                                            onSaved={(message, response) =>
+                                                workSavedIn(
+                                                    visit,
+                                                    scopeKey,
+                                                    message,
+                                                    response
+                                                )
+                                            }
+                                            onDirty={(value) =>
+                                                onVisit(visit, () =>
+                                                    declarationDirty(value)
+                                                )
+                                            }
                                         />
                                     ),
                                 }}

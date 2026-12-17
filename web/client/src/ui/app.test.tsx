@@ -2276,10 +2276,11 @@ function holdRequest(method: string, path: RegExp) {
 
 /** Clicks the tree row named `name` and agrees to leave without saving,
  * checking that the page asked. */
-function leaveTo(name: RegExp) {
+async function leaveTo(name: RegExp) {
+    const row = await screen.findByRole("treeitem", { name })
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
     try {
-        fireEvent.click(screen.getByRole("treeitem", { name }))
+        fireEvent.click(row)
         expect(confirm).toHaveBeenCalledTimes(1)
     } finally {
         confirm.mockRestore()
@@ -2314,7 +2315,9 @@ function serveCaps(
         [
             /^PATCH \/api\/capabilities\/a$/,
             patch[0],
-            patch[0] < 400 ? { ...detail(0), ...(patch[1] as object) } : patch[1],
+            patch[0] < 400
+                ? { ...detail(0), ...(patch[1] as object) }
+                : patch[1],
         ],
         ["/api/capabilities$", 200, { capabilities: CAPS }],
     ])
@@ -2339,7 +2342,7 @@ const ONE_WARNING = { warnings: ["Partial requires Gaps"] }
 test("TCW-245 C1: a record save's warnings do not follow the user to another page", async () => {
     serveCaps([200, ONE_WARNING])
     const hold = await saveAHeld()
-    leaveTo(/Cap B/)
+    await leaveTo(/Cap B/)
     await waitFor(() =>
         expect(screen.getByTestId("where")).toHaveTextContent("/capabilities/b")
     )
@@ -2352,7 +2355,7 @@ test("TCW-245 C1: a record save's warnings do not follow the user to another pag
 
 /** C2 and C3: after leaving A, B's editor is opened and changed. */
 async function openBChanged() {
-    leaveTo(/Cap B/)
+    await leaveTo(/Cap B/)
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
     fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
         target: { value: "B's draft." },
@@ -2448,4 +2451,182 @@ test("TCW-245 C16: a late save does not read the old scope's lists", async () =>
         await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(listPaths(fetch).slice(before)).not.toContain("/api/capabilities")
+})
+
+const BOARD_AB: [RegExp, number, unknown] = [
+    /^GET \/api\/work(\?|$)/,
+    200,
+    {
+        items: [
+            workItem("2026-10-01-a", { title: "Alpha" }),
+            workItem("2026-10-01-b", { title: "Beta" }),
+        ],
+        people: {},
+        fallback: false,
+    },
+]
+
+/** Items Alpha and Beta; Alpha's ask document exists when `asked`. */
+function serveWork(
+    asked: boolean,
+    extra: Array<[string | RegExp, number, unknown]> = []
+) {
+    const alpha = workDetail("2026-10-01-a")
+    if (asked)
+        alpha.files[0] = {
+            ...alpha.files[0],
+            document: { path: "ask/ask.md", revision: "r1", present: true },
+        } as (typeof alpha.files)[0]
+    return serve({}, [
+        ...extra,
+        BOARD_AB,
+        [
+            /^GET \/api\/work\/2026-10-01-a\/files\//,
+            200,
+            {
+                content: "Old.",
+                revision: "r1",
+            },
+        ],
+        [/^GET \/api\/work\/2026-10-01-a$/, 200, alpha],
+        [/^GET \/api\/work\/2026-10-01-b$/, 200, workDetail("2026-10-01-b")],
+    ])
+}
+
+async function onBeta() {
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-01-b"
+        )
+    )
+}
+
+test("TCW-245 C4: a work file save's warnings do not follow the user", async () => {
+    serveWork(true, [
+        [
+            /^PUT \/api\/work\/2026-10-01-a\/files\//,
+            200,
+            { revision: "r2", warnings: ["a link does not resolve"] },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    const panel = await screen.findByRole("tabpanel")
+    fireEvent.click(await within(panel).findByRole("button", { name: "Edit" }))
+    const field = await screen.findByPlaceholderText("Write Markdown...")
+    await waitFor(() => expect(field).toHaveValue("Old."))
+    fireEvent.change(field, { target: { value: "New." } })
+    const hold = holdRequest("PUT", /\/files\//)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    await leaveTo(/Beta/)
+    await onBeta()
+    await hold.release()
+    await screen.findAllByRole("tab")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C5: a new-item create the user left does not move them", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: ["the parent is not checked"],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "New" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    await leaveTo(/Beta/)
+    await onBeta()
+    await hold.release()
+    expect(
+        await screen.findByText(
+            "Created p.work/2026-10-02-new with 1 validation issue"
+        )
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where")).toHaveTextContent("/work/2026-10-01-b")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 D7: a new-item form cancelled while its create runs does not move", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: ["the parent is not checked"],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "New" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await hold.release()
+    expect(
+        await screen.findByText(
+            "Created p.work/2026-10-02-new with 1 validation issue"
+        )
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where").textContent).toBe("/work")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C6a: a file read the user left opens no form", async () => {
+    serveWork(true)
+    renderApp("/work/2026-10-01-a")
+    const panel = await screen.findByRole("tabpanel")
+    const edit = await within(panel).findByRole("button", { name: "Edit" })
+    const hold = holdRequest("GET", /\/files\/ask\/ask\.md$/)
+    fireEvent.click(edit)
+    await hold.reached
+    fireEvent.click(await screen.findByRole("treeitem", { name: /Beta/ }))
+    await onBeta()
+    await hold.release()
+    await screen.findAllByRole("tab")
+    expect(screen.queryByPlaceholderText("Write Markdown...")).toBeNull()
+})
+
+test("TCW-245 C6b: a new file started on a page the user left opens no form", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work\/2026-10-01-a\/files$/,
+            200,
+            { path: "ask/ask.md", template: "" },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    const create = within(await screen.findByRole("tabpanel")).getByRole(
+        "button",
+        { name: "Create" }
+    )
+    const hold = holdRequest("POST", /\/files$/)
+    fireEvent.click(create)
+    await hold.reached
+    fireEvent.click(await screen.findByRole("treeitem", { name: /Beta/ }))
+    await onBeta()
+    await hold.release()
+    await screen.findAllByRole("tab")
+    expect(screen.queryByRole("heading", { name: /^Create ask/ })).toBeNull()
 })
