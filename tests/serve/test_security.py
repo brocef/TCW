@@ -130,22 +130,30 @@ def test_the_api_has_no_delete(records):
 def test_a_write_with_no_content_length_is_refused_and_writes_nothing(fs):
     """Without a length the body cannot be checked against the cap before it
     is read, so the write is a usage error, answered without waiting for a
-    body, and nothing is created."""
+    body, and nothing is created.
+
+    No body is sent. A server that waited for one would hang here until the
+    client's timeout, so the test still proves the answer does not wait. A
+    body sent after the headers could arrive after the server had answered
+    and closed, and on Windows the connection is then reset and the client
+    loses the answer (`ConnectionAbortedError`); that happened under load
+    (TCW-241)."""
     import http.client
     import json
     before = sorted(p.name for p in (fs.root / "docs" / "work").iterdir())
     connection = http.client.HTTPConnection("127.0.0.1", fs.port, timeout=10)
+    started = time.monotonic()
     try:
         connection.putrequest("POST", "/api/work", skip_host=True,
                               skip_accept_encoding=True)
         connection.putheader("Host", fs.host)
         connection.putheader("Content-Type", "application/json")
         connection.endheaders()
-        connection.send(b'{"title": "No length"}')
         answer = connection.getresponse()
         status, body = answer.status, json.loads(answer.read())
     finally:
         connection.close()
+    assert time.monotonic() - started < 5, "the refusal waited for a body"
     assert (status, body["code"]) == (400, "usage"), body
     assert "Content-Length" in body["error"]
     assert sorted(p.name for p in (fs.root / "docs" / "work").iterdir()) == before
