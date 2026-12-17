@@ -2630,3 +2630,223 @@ test("TCW-245 C6b: a new file started on a page the user left opens no form", as
     await screen.findAllByRole("tab")
     expect(screen.queryByRole("heading", { name: /^Create ask/ })).toBeNull()
 })
+
+/** After the first `POST` to `list`, its list read answers `after`
+ * (`status` 200) or fails (`status` 500). Call after `serve`. */
+function listAfterCreate(list: string, after: unknown, status = 200) {
+    const inner = globalThis.fetch
+    let created = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const path = String(input)
+        const method = init?.method ?? "GET"
+        if (method === "POST" && path === list) {
+            const answer = await inner(input as RequestInfo, init)
+            created = true
+            return answer
+        }
+        if (created && method === "GET" && path === list)
+            return {
+                ok: status < 400,
+                status,
+                statusText: String(status),
+                json: async () =>
+                    status < 400 ? after : { error: "the lists broke" },
+            }
+        return inner(input as RequestInfo, init)
+    }) as unknown as typeof globalThis.fetch
+}
+
+const LEDGER = term("ledger", { name: "Ledger", kind: "Vocabulary" })
+
+/** A taxonomy create of "Ledger", answering `extra` with it. */
+function serveLedgerCreate(extra: object, listStatus = 200) {
+    const fetch = serve({}, [
+        [
+            /^POST \/api\/taxonomy$/,
+            201,
+            { term: LEDGER, coreRevision: "r", ...extra },
+        ],
+        [
+            /^GET \/api\/taxonomy\/ledger$/,
+            200,
+            { term: LEDGER, coreRevision: "r" },
+        ],
+    ])
+    listAfterCreate("/api/taxonomy", { terms: [LEDGER] }, listStatus)
+    return fetch
+}
+
+async function fillLedger() {
+    renderApp("/taxonomy")
+    fireEvent.click(
+        await screen.findByRole("button", { name: "+ Create Taxonomy" })
+    )
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+        target: { value: "Ledger" },
+    })
+}
+
+test("TCW-245 C8: '+ Create' is disabled while a create saves", async () => {
+    serveLedgerCreate(ONE_WARNING)
+    await fillLedger()
+    const hold = holdRequest("POST", /\/api\/taxonomy$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    expect(
+        screen.getByRole("button", { name: "+ Create Taxonomy" })
+    ).toBeDisabled()
+    await hold.release()
+    await waitFor(() =>
+        expect(
+            screen.getByRole("button", { name: "+ Create Taxonomy" })
+        ).toBeEnabled()
+    )
+})
+
+test("TCW-245 C9: a create form cancelled while its create runs opens no page", async () => {
+    serveLedgerCreate(ONE_WARNING)
+    await fillLedger()
+    const hold = holdRequest("POST", /\/api\/taxonomy$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await hold.release()
+    expect(
+        await screen.findByText("Taxonomy created with 1 validation issue")
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where").textContent).toBe("/taxonomy")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C12: a new taxonomy entry's page shows its create's warnings", async () => {
+    serveLedgerCreate({ warnings: ["a parent cannot hold the folder"] })
+    await fillLedger()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/taxonomy/ledger"
+        )
+    )
+    expect(
+        await screen.findByRole("heading", { name: "Ledger" })
+    ).toBeInTheDocument()
+    expect(warningBox()).toHaveTextContent("a parent cannot hold the folder")
+})
+
+test("TCW-245 C13: a new capability's page shows its create's warnings, until the user moves on", async () => {
+    const made = capability("newcap", {
+        name: "New cap",
+        status: "Partial",
+        fields: { Status: "Partial" },
+        body: "",
+    })
+    const other = capability("other", { name: "Other cap", body: "" })
+    serve({}, [
+        [
+            /^POST \/api\/capabilities$/,
+            201,
+            {
+                capability: made,
+                coreRevision: "r",
+                declaredDescription: "",
+                ...ONE_WARNING,
+            },
+        ],
+        [
+            /^GET \/api\/capabilities\/newcap$/,
+            200,
+            { capability: made, coreRevision: "r", declaredDescription: "" },
+        ],
+        [
+            /^GET \/api\/capabilities\/other$/,
+            200,
+            { capability: other, coreRevision: "r", declaredDescription: "" },
+        ],
+        ["/api/capabilities$", 200, { capabilities: [other] }],
+    ])
+    listAfterCreate("/api/capabilities", { capabilities: [other, made] })
+    renderApp("/capabilities")
+    fireEvent.click(
+        await screen.findByRole("button", { name: "+ Create Capabilities" })
+    )
+    fireEvent.change(screen.getByLabelText("Path"), {
+        target: { value: "newcap" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/capabilities/newcap"
+        )
+    )
+    expect(
+        await screen.findByRole("heading", { name: "New cap" })
+    ).toBeInTheDocument()
+    expect(warningBox()).toHaveTextContent("Partial requires Gaps")
+    fireEvent.click(screen.getByRole("treeitem", { name: /Other cap/ }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/capabilities/other"
+        )
+    )
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C14: a create with no warnings opens the new entry's page and shows no box", async () => {
+    serveLedgerCreate({})
+    await fillLedger()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/taxonomy/ledger"
+        )
+    )
+    expect(
+        await screen.findByRole("heading", { name: "Ledger" })
+    ).toBeInTheDocument()
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C15: a failed list read after a create does not look like a failed create", async () => {
+    const fetch = serveLedgerCreate(ONE_WARNING, 500)
+    await fillLedger()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(
+        await screen.findByText(
+            /^Saved, but the lists could not be read again: /
+        )
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where")).toHaveTextContent("/taxonomy/ledger")
+    expect(warningBox()).not.toBeNull()
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull()
+    expect(
+        fetch.calls.filter(
+            (call) => call.method === "POST" && call.path === "/api/taxonomy"
+        )
+    ).toHaveLength(1)
+})
+
+test("TCW-245 C17: '+ Create' asks before discarding an edit", async () => {
+    serveCaps()
+    renderApp("/capabilities/a")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Kept." },
+    })
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+        fireEvent.click(
+            screen.getByRole("button", { name: "+ Create Capabilities" })
+        )
+        expect(confirm).toHaveBeenCalledTimes(1)
+    } finally {
+        confirm.mockRestore()
+    }
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "Kept."
+    )
+})

@@ -1013,6 +1013,8 @@ export function App() {
 
     const enterCreate = () => {
         if (axis === "work") return
+        // Like every other way of leaving, it asks first (TCW-245 D6).
+        if (!confirmLeave()) return
         const draft =
             axis === "taxonomy"
                 ? {
@@ -1108,6 +1110,8 @@ export function App() {
         setSavingEditor(opened.id)
         setErrors([])
         setConflict(null)
+        // Whether the save succeeded and the lists should be read again.
+        let saved = false
         try {
             let path: string
             let method: "POST" | "PATCH"
@@ -1196,8 +1200,7 @@ export function App() {
             if (!isCurrent(started, opened.id)) {
                 if (!result.ok) return
                 showToast(saveMessage(label, result.data))
-                if (project && current.current.scope === startScope)
-                    await loadRecords(project)
+                saved = current.current.scope === startScope
                 return
             }
             if (opened.mode === "core" && isStaleWrite(result)) {
@@ -1211,15 +1214,44 @@ export function App() {
                 ])
                 return
             }
-            showSaveResult(label, result.data)
-            setEditor(null)
-            setDirty(false)
-            if (project) await loadRecords(project)
+            saved = true
+            const record =
+                opened.mode !== "create"
+                    ? null
+                    : opened.axis === "taxonomy"
+                      ? (result.data?.term as TaxonomyItem | undefined)
+                      : (result.data?.capability as CapabilityItem | undefined)
+            if (record?.["full-id"]) {
+                // A new record's page opens (TCW-245 D4). After moving,
+                // which clears the warnings, so they show on that page, as
+                // a new work item's do (TCW-219 D3).
+                navigateTo(
+                    opened.axis,
+                    itemKey(opened.axis, record, projectId),
+                    true
+                )
+                showSaveResult(label, result.data)
+            } else {
+                showSaveResult(label, result.data)
+                setEditor(null)
+                setDirty(false)
+            }
         } catch (error) {
             if (isCurrent(started, opened.id)) setErrors([errorText(error)])
         } finally {
             setSavingEditor((running) =>
                 running === opened.id ? null : running
+            )
+        }
+        // Read outside the save's own error handling (TCW-245 D4): a list
+        // read that fails is not a failed save, and must not leave a create
+        // form open for a second Save.
+        if (!saved || !project) return
+        try {
+            await loadRecords(project)
+        } catch (error) {
+            showToast(
+                `Saved, but the lists could not be read again: ${errorText(error)}`
             )
         }
     }
@@ -1623,6 +1655,12 @@ export function App() {
                                     variant="outline"
                                     type="button"
                                     onClick={enterCreate}
+                                    // Not while a create saves: a second
+                                    // create form would be discarded by the
+                                    // first one's move (TCW-245 D6).
+                                    disabled={
+                                        saving && editor?.mode === "create"
+                                    }
                                 >
                                     + Create {LABELS[axis]}
                                 </Button>
