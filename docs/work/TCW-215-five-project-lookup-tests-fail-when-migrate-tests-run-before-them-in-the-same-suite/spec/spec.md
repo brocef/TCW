@@ -160,7 +160,7 @@ plan commits to.
 | --- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | 1   | the five tests in `tests/test_project_lookup.py` after `test_stale_progress_advice` | guard runs after each of the 85 and finds nothing                          |
 | 2   | the same, after all of `tests/migrate/`                                             | the same, after all of `tests/migrate/`                                    |
-| 3   | `test_check_after_leaves_no_command_open`, `test_check_after_keeps_a_command_open`  | n/a: those tests call `check_after` directly; the guard is criterion 4's   |
+| 3   | `test_check_after_leaves_no_command_open`, `test_check_after_keeps_a_command_open`, `test_check_after_that_raises_leaves_no_command_open` (added at review) | n/a: those tests call `check_after` directly; the guard is criterion 4's   |
 | 4   | the mutation: `check_after`'s old body                                              | the guard's failure message on the migrate tests (recorded by hand)        |
 | 5   | full suite                                                                          | full suite                                                                 |
 

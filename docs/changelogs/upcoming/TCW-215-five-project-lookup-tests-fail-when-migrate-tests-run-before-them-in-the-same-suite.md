@@ -1,7 +1,8 @@
 ## Fixed
 
 - `tcw.migrate.execute.check_after` no longer leaves a command open when called
-  with none open (a library caller of `tcw.migrate.cli.run` or `apply_plan`).
+  with none open (a library caller of `tcw.migrate.cli.run` or
+  `follow_progress`).
   It ends the command it begins in that case, so later
   `FsProjectRegistry.open` calls and configuration reads in the same process
   read afresh instead of being served from the check's cache. Under
