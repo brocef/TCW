@@ -11,6 +11,8 @@ made, stale.
 
 from __future__ import annotations
 
+import pytest
+
 from tcw import config as layered
 from tcw.migrate import execute
 from tcw.store import project
@@ -43,3 +45,19 @@ def test_check_after_keeps_a_command_open(tmp_path):
         assert project._OPEN is not None
     finally:
         layered.end_command()
+
+
+def test_check_after_that_raises_leaves_no_command_open(tmp_path, monkeypatch):
+    """The command `check_after` began is ended on the way out of a check
+    that raises, not only one that returns."""
+    root = _project(tmp_path)
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("the check failed")
+
+    monkeypatch.setattr(execute, "_check_after", broken)
+    assert layered.command_state() is None
+    with pytest.raises(RuntimeError, match="the check failed"):
+        execute.check_after(root, [], work=False)
+    assert layered.command_state() is None, "check_after left a command open"
+    assert project._OPEN is None, "check_after left the registry cache on"

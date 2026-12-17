@@ -366,8 +366,9 @@ def test_every_json_output_is_one_object_with_schema_2(fx):
 
 
 def test_naming_an_item(fx):
-    slug = new(fx)
+    slug, days = days_across(lambda: new(fx))
     folder = slug.split("/", 1)[1]
+    assert folder[:10] in days, (slug, days)
     assert run(fx, "work", "show", "fx/no-such").code == 4
     # An id-path of several parts names no work item (TCW-110 Design 3.4).
     assert run(fx, "work", "show", "a/b/c").code == 4
@@ -677,8 +678,9 @@ def test_the_reading_commands_in_a_project(fx):
 
 def test_the_writing_work_commands_in_a_project(fx):
     configure(fx, tags=["a"])
-    slug = new(fx, "A b")
+    slug, days = days_across(lambda: new(fx, "A b"))
     day = slug.split("/", 1)[1][:10]          # a rename keeps the day
+    assert day in days, (slug, days)
     renamed = checked(fx, "work", "rename", slug, "other",
                       out=f"{slug} -> fx.work/{day}-other\n")
     assert any(MOVED.match(l) for l in renamed.err.splitlines()), renamed.err

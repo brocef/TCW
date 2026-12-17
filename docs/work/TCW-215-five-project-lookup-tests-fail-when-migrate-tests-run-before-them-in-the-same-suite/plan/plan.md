@@ -22,8 +22,12 @@ environment (`.venv/bin/pytest`, `.venv/bin/tcw`).
        `begin_command()`/`end_command()`, with a marker put in
        `command_state()` first; afterwards a command is still open, its
        state is a new dictionary without the marker.
-   - Done when: both tests pass, both fail against the old body (run once
-     by hand), and spec criteria 1 and 2 pass:
+   - Done when: both tests pass; `test_check_after_leaves_no_command_open`
+     fails against the old body (run once by hand), while
+     `test_check_after_keeps_a_command_open` passes against it, since it
+     guards the fix from ending a caller's command rather than showing the
+     defect (corrected at review; implement round 1 says so); and spec
+     criteria 1 and 2 pass:
      `pytest -q tests/migrate/test_stale_progress_advice.py tests/test_project_lookup.py`
      and `pytest -q tests/migrate/ tests/test_project_lookup.py`.
 

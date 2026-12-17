@@ -6,8 +6,10 @@
   `FsProjectRegistry.open` calls and configuration reads in the same process
   read afresh instead of being served from the check's cache. Under
   `tcw migrate` nothing changes: the command was open, is restarted as before,
-  and the CLI ends it. Seven migrate tests leaked a command this way, which
-  made five tests in `tests/test_project_lookup.py` fail when run after them.
+  and the CLI ends it. Nine migrate tests leaked a command this way (seven in
+  `tests/migrate/test_stale_progress_advice.py`, two in
+  `tests/migrate/test_migrate_execute.py`), which made five tests in
+  `tests/test_project_lookup.py` fail when run after them.
 
 ## Internal
 
