@@ -10,8 +10,9 @@
 ## Fixed
 
 - On Windows, a `generate` command that times out is ended with everything
-  it started. It runs in a Job Object (`tcw/process_tree.py`), and the job is
-  ended. Before, `taskkill /T`, which follows parent ids, missed any MSYS
+  it started. It runs in a Job Object (`tcw/process_tree.py`): `taskkill /T`
+  runs first, which reaches a process started before the job while its
+  parent still runs, and then the job is ended. Before, `taskkill /T`, which follows parent ids, missed any MSYS
   program Git's `sh` started, such as `sleep`, `cat` or `grep`: the process
   that started it has exited, so its parent id names nothing. Such a program
   kept running, and it held the output pipes open, so `tcw` waited 10 s more

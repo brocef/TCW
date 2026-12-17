@@ -28,8 +28,10 @@ def retry_read_only(remove: Callable, name, error: BaseException) -> None:
 
     On Windows the attribute belongs to the file, not to one of its names,
     so for a file with another hard link, the name left behind stays
-    writable: the name deleted was the only one known here, so the attribute
-    cannot be put back. A clone made from a local path (`_remove_clone`) is
+    writable: the attribute is not put back, since the name deleted was the
+    only one known here. (Windows 10 1809 and later can delete a read-only
+    name without clearing the attribute, through `FileDispositionInfoEx`;
+    that is not used here.) A clone made from a local path (`_remove_clone`) is
     one such case, since git hard-links its objects; skipping the retry for
     such a file would leave that clone undeletable (TCW-236 review round 2,
     finding 2)."""

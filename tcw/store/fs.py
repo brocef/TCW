@@ -4617,23 +4617,25 @@ def _rename_in(parent: Path, fd: int, source: str, target: str) -> None:
     anything, so there the empty folder is removed first, with
     `remove_empty_folder`, which removes only an empty folder, a read-only
     one included (TCW-236); if the move then fails, an empty folder is made
-    again in its place."""
+    again in its place, read-only again if it was."""
     if sys.platform != "win32":
         os.rename(source, target, src_dir_fd=fd, dst_dir_fd=fd)
         return
     destination = parent / target
-    removed = False
+    removed = None
     try:
+        mode = os.lstat(destination).st_mode
         remove_empty_folder(destination)
-        removed = True
+        removed = mode
     except FileNotFoundError:
         pass
     try:
         os.rename(parent / source, destination)
     except OSError:
-        if removed:
+        if removed is not None:
             with suppress(OSError):
                 os.mkdir(destination)
+                os.chmod(destination, stat.S_IMODE(removed))
         raise
 
 

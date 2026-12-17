@@ -239,6 +239,7 @@ def _run(command: str, project_root: Path, env: dict[str, str],
          catch: _SigtermCatch) -> GenerateResult:
     from tcw.work.hooks import shell_args
     args, shell = shell_args(command)
+    process_tree.prepare()              # Windows: so `contain` below is quick
     try:
         proc = subprocess.Popen(
             args, shell=shell, cwd=str(project_root), env=env,
@@ -248,7 +249,6 @@ def _run(command: str, project_root: Path, env: dict[str, str],
     except OSError as e:
         # A SIGTERM recorded meanwhile is handed back by `run_generate`.
         raise GenerateError(f"`{command}` could not be started: {e}")
-    process_tree.contain(proc)          # Windows: its Job Object, for the kill
 
     # Everything from here until the hook is collected is one region for the
     # kill below: not only the wait loop but the joins after it, because a
@@ -257,6 +257,7 @@ def _run(command: str, project_root: Path, env: dict[str, str],
     # `Popen`, so a Ctrl-C while the buffers below are made cannot lose the
     # hook either.
     try:
+        process_tree.contain(proc)      # Windows: its Job Object, for the kill
         out_chunks: list[bytes] = []
         err_chunks: list[bytes] = []
         out_over, err_over = threading.Event(), threading.Event()

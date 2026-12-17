@@ -246,3 +246,19 @@ def test_a_cleanup_after_a_failure_removes_what_it_can(tmp_path):
     with pytest.raises(PermissionError):
         with open(held, "w"):
             _remove_clone(clone)
+
+
+@windows
+def test_a_failed_rename_in_puts_back_a_read_only_folder_as_it_was(tmp_path):
+    """TCW-236 review round 3, finding 1: when the move fails after the empty
+    read-only folder was removed, it is made again read-only."""
+    (tmp_path / "empty").mkdir()
+    os.chmod(tmp_path / "empty", stat.S_IREAD)
+    fd = _hold_folder(tmp_path)
+    try:
+        with pytest.raises(OSError):
+            _rename_in(tmp_path, fd, "missing", "empty")
+    finally:
+        os.close(fd)
+    assert (tmp_path / "empty").is_dir()
+    assert not os.stat(tmp_path / "empty").st_mode & stat.S_IWRITE, "made again writable"

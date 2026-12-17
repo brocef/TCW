@@ -9,8 +9,10 @@ for Windows' `sh` (MSYS) starts: the process that started it has already
 exited, and its parent id names nothing.
 
 A process the command starts before `contain` returns is not in the job.
-Git's `sh` takes far longer than that to start anything, and `end` also runs
-`taskkill /T` for whatever escaped the job.
+`prepare`, called before the command starts, keeps that window to a fraction
+of a millisecond; Git's `sh` takes far longer to start anything. `end` runs
+`taskkill /T` before it ends the job, while the command still runs, so a
+process that escaped the job is reached through its parent.
 """
 
 from __future__ import annotations
@@ -44,6 +46,17 @@ def _kernel32():
     return kernel32
 
 
+def prepare() -> None:
+    """On Windows, load what `contain` needs before the command starts, so
+    that `contain` itself is quick: the first load takes milliseconds, time
+    in which a command could start a child outside the job."""
+    if sys.platform == "win32":
+        try:
+            _kernel32()
+        except (OSError, AttributeError):
+            pass
+
+
 def contain(proc: subprocess.Popen) -> None:
     """On Windows, put `proc` in a new Job Object, kept on `proc` for `end`
     and `release`. Elsewhere, or when Windows refuses, nothing is done, and
@@ -72,14 +85,11 @@ def contain(proc: subprocess.Popen) -> None:
 
 
 def end(proc: subprocess.Popen) -> None:
-    """Windows only: end `proc` and everything it started. The job first,
-    then `taskkill /T` for anything outside it, then `proc` itself."""
-    job = getattr(proc, _JOB, None)
-    if job:
-        try:
-            _kernel32().TerminateJobObject(job, 1)
-        except OSError:
-            pass
+    """Windows only: end `proc` and everything it started. `taskkill /T`
+    first, which follows parent ids and so reaches a process that escaped
+    the job only while `proc` still runs; then the job, which holds what
+    `taskkill /T` cannot reach, such as a program Git's `sh` started; then
+    `proc` itself."""
     # By full path: Windows searches the working folder first.
     taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
                             "System32", "taskkill.exe")
@@ -87,6 +97,12 @@ def end(proc: subprocess.Popen) -> None:
                    stdin=subprocess.DEVNULL,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                    check=False)
+    job = getattr(proc, _JOB, None)
+    if job:
+        try:
+            _kernel32().TerminateJobObject(job, 1)
+        except OSError:
+            pass
     try:
         proc.kill()
     except (ProcessLookupError, OSError):
@@ -115,6 +131,7 @@ def run(args, *, timeout: float, stdin, **popen_args) -> subprocess.CompletedPro
     if sys.platform != "win32":
         return subprocess.run(args, capture_output=True, timeout=timeout, stdin=stdin,
                               **popen_args)
+    prepare()
     proc = subprocess.Popen(args, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             **popen_args)
     contain(proc)

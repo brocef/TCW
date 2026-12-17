@@ -244,8 +244,10 @@ def test_a_grandchild_does_not_survive_the_kill_on_windows(tmp_path):
 def test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows(tmp_path):
     """On Windows a `generate` command runs in Git's `sh` (TCW-233), which
     starts what it runs as native processes. When the command times out, the
-    whole tree is ended (`taskkill /T`), so nothing it started holds the
-    pipes open (TCW-181's hang)."""
+    whole tree is ended, so nothing it started holds the pipes open
+    (TCW-181's hang). Since TCW-237 round 2 the Job Object alone ends this
+    one; `taskkill /T` alone ended it before, so it goes red only with both
+    removed."""
     from tcw.work import hooks
     if hooks._windows_sh() is None:
         pytest.skip("no sh on PATH or beside git.exe: the command would run in cmd")
