@@ -153,11 +153,6 @@ warnings after moving (`app.tsx:1685-1697`, TCW-125 and TCW-219 D3).
   server.
 - Telling the user that a save they left has failed. The user answered OK
   to leaving without saving; a late failure shows nothing (see Risks).
-- Work item forms on the same page: a comment or declaration saving while
-  the user opens a file form on the same item, or a file form cancelled and
-  opened again while its save runs. The page shown has not changed, and
-  D7's editor rule covers only the record editor and the new-item form, the
-  two whose answers this change makes move the user. These behave as today.
 - Opening the new record's tree row after a create when its parent row was
   already collapsed (see Risks).
 - Any server change.
@@ -281,6 +276,18 @@ answer from closing an edit form that the user cancelled and opened again on
 the same page. The new-item form gets the same rule: `onCreated` moves and
 shows its box only while the new-item form that started the create is still
 open. Otherwise it does D3's list.
+
+The same holds for every work form that replaces the item page (a stage
+document, the properties form, the new-item form and the Tickets view): the
+visit number of D1 also goes up whenever such a form opens or closes. Each
+opening is a new `workMode` object, so a form cancelled and opened again on
+the same page is a new visit too. A form's late `onSaved`, `onDirty`,
+`onCreated` or `onAdopted` then does D3's list, and a late `onDirty` is
+ignored, so it cannot mark the new form's draft as saved. `openFile` and
+`newFile` open no form once another form has opened or closed since they
+started. (Widened at review round 1, which found a new-item create, answering
+after its form was cancelled and reopened, clearing the new form's unsaved
+flag.)
 
 ## Abstraction litmus test
 

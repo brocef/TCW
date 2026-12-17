@@ -168,10 +168,11 @@ Everything below applies to the served project's own objects only.
   makes it at the top instead, as `tcw work new --flat` does. The box is
   unticked to begin with, and cannot be ticked while the parent is empty.
 - **Taxonomy entries and capabilities**, created and edited. A new one opens
-  on its own page once it is made. A capability's body edit changes only the capability's own description. Where the body the
-  page shows also holds attached documents or an inherited description, the
-  editor says "The body shown on the page also holds attached documents or an
-  inherited description, which this edit leaves unchanged."
+  on its own page once it is made. A capability's body edit changes only the
+  capability's own description. Where the body the page shows also holds
+  attached documents or an inherited description, the editor says "The body
+  shown on the page also holds attached documents or an inherited
+  description, which this edit leaves unchanged."
 - **A taxonomy entry's labels**, as rows of key and value with a remove button
   each, and **Add label**. A save sends only the labels you changed. A row with
   a bad key or value, or a key another row uses, is named under the row, and
@@ -184,9 +185,10 @@ keeping your draft until you choose. After a save TCW checks what was saved,
 offline, and shows anything wrong (a link that does not resolve, a round with
 no verdict, a declaration that names nothing) as a notice; the save stands.
 The notice belongs to the page that was saved. If you move to another page
-while a save is still running, the save still happens, and when it finishes
+while a save is still running, the save still happens, and when it succeeds
 a short message says so; nothing on the page you moved to changes, and a
-form you opened there keeps its changes.
+form you opened there keeps its changes. The same holds when you cancel a
+form while it saves and open another in its place.
 
 ### No lifecycle moves
 

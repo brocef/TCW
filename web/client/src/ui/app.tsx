@@ -570,33 +570,30 @@ export function App() {
     }
 
     // The visit: a number that goes up whenever the page shown changes (its
-    // axis, its selection or its scope), whatever changed it. A request's
-    // answer changes the page only while the visit it started in is still
-    // the current one (TCW-245 D1, D2). Adopted while rendering, as
+    // axis, its selection or its scope), whatever changed it, and whenever
+    // a work form opens on it or closes (TCW-245 D7): a work form's
+    // callbacks, and a read that opens one, must not act on a form opened
+    // after them, even one opened in its place on the same page. A
+    // request's answer changes the page only while the visit it started in
+    // is still the current one (TCW-245 D1, D2). Adopted while rendering, as
     // `shownPath` is, so no render is applied with the new page and the old
     // number; copied into `current` by a layout effect for the code that
     // runs after an `await`, since a ref may not be written while rendering.
     const pageNow = `${pageKey(axis, selected ?? "")}\u0000${scopeKey}`
     const [shownPage, setShownPage] = useState(pageNow)
+    // `workMode` is a new object each time a form opens (`enterWorkMode`),
+    // so a form closed and opened again is a change too.
+    const [shownForm, setShownForm] = useState(workMode)
     const [visit, setVisit] = useState(0)
-    if (pageNow !== shownPage) {
+    if (pageNow !== shownPage || workMode !== shownForm) {
         setShownPage(pageNow)
+        setShownForm(workMode)
         setVisit((count) => count + 1)
     }
     const openEditor = editor?.id ?? null
-    const current = useRef({
-        visit,
-        scope: scopeKey,
-        editor: openEditor,
-        workMode,
-    })
+    const current = useRef({ visit, scope: scopeKey, editor: openEditor })
     useLayoutEffect(() => {
-        current.current = {
-            visit,
-            scope: scopeKey,
-            editor: openEditor,
-            workMode,
-        }
+        current.current = { visit, scope: scopeKey, editor: openEditor }
     })
     /** Whether the page shown is still the one of the visit `started`, and,
      * when `editorId` is given, that editor is still the one open (D7). */
@@ -1317,7 +1314,8 @@ export function App() {
         if (current.current.scope === startScope) void reloadBoard()
     }
     /** `onCurrent` while visit `bound` is still the current one, else
-     * `onLate`. For the callbacks a form calls after its own request
+     * `onLate`. A work form closed, or replaced by another, ends its visit
+     * (D7), so its late callbacks take `onLate` even on the same page. For the callbacks a form calls after its own request
      * (TCW-245 D3): each is an arrow made while rendering, holding that
      * render's visit, and calls this only when the form calls it. */
     const onVisit = (
@@ -1821,22 +1819,6 @@ export function App() {
                                     onVisit(
                                         visit,
                                         () => {
-                                            // Only while this form is still open
-                                            // (TCW-245 D7): one cancelled while
-                                            // its create ran gets the toast alone.
-                                            if (
-                                                current.current.workMode !==
-                                                workMode
-                                            ) {
-                                                lateWorkAnswer(
-                                                    scopeKey,
-                                                    saveMessage(
-                                                        message,
-                                                        response
-                                                    )
-                                                )
-                                                return
-                                            }
                                             setWorkMode(null)
                                             setDirty(false)
                                             setAllWork(null)
