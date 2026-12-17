@@ -226,10 +226,9 @@ save started (checked in review for every form). `App` passes each form
 these callbacks wrapped with the visit number of the render that creates
 them. React applies no render whose page and visit number disagree: a state
 update made while rendering makes it render again before applying. A call
-made once that visit is over does only D2's list: for `onSaved`, the item
-lists; for `onCreated`, its toast and the item lists; for `onAdopted`, its
-toast and the item lists. An `onDirty` call is ignored. The forms do not
-change.
+made once that visit is over does only D2's list: for `onSaved`,
+`onCreated` and `onAdopted`, its toast and the item lists. An `onDirty` call
+is ignored. The forms do not change.
 
 **D4. A record create opens the new record's page.** When a taxonomy or
 capability create answers with success and D2's check passes, `save` moves
@@ -489,3 +488,7 @@ a page clears `saving`, and a late answer does not touch it") left `saving`
 set for good once D7 made a cancelled editor's answer late. The item went
 back to spec, and D5 now ties `saving` to the editor whose save is running.
 D2's toast list also names `newFile`'s failure toast, which it does today.
+
+Implement round 1: D3 said a late `onSaved` does only the item lists, which
+contradicted D2's rule that every late save shows its toast. D3 now agrees
+with D2, as the code does.

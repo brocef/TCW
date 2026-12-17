@@ -167,8 +167,8 @@ Everything below applies to the served project's own objects only.
   **Keep its folder at the top of the work folder, not inside the parent's**
   makes it at the top instead, as `tcw work new --flat` does. The box is
   unticked to begin with, and cannot be ticked while the parent is empty.
-- **Taxonomy entries and capabilities**, created and edited. A capability's
-  body edit changes only the capability's own description. Where the body the
+- **Taxonomy entries and capabilities**, created and edited. A new one opens
+  on its own page once it is made. A capability's body edit changes only the capability's own description. Where the body the
   page shows also holds attached documents or an inherited description, the
   editor says "The body shown on the page also holds attached documents or an
   inherited description, which this edit leaves unchanged."
@@ -183,6 +183,10 @@ since, the save is refused and the page offers to load the current version,
 keeping your draft until you choose. After a save TCW checks what was saved,
 offline, and shows anything wrong (a link that does not resolve, a round with
 no verdict, a declaration that names nothing) as a notice; the save stands.
+The notice belongs to the page that was saved. If you move to another page
+while a save is still running, the save still happens, and when it finishes
+a short message says so; nothing on the page you moved to changes, and a
+form you opened there keeps its changes.
 
 ### No lifecycle moves
 

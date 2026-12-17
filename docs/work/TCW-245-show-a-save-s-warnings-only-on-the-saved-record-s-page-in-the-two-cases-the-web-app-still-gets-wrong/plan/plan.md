@@ -153,25 +153,27 @@ reason named. The whole suite passes, TCW-219's four tests among them.
 
 **Code** in `app.tsx`:
 
-1. `bindVisit<A extends unknown[]>(onCurrent: (...a: A) => void, onLate?:
-   (...a: A) => void)`. It is called during render with the render's
-   `visit` (a state value, not the ref) and returns `(...a) =>
-   (current.current.visit === boundVisit ? onCurrent : onLate)?.(...a)`.
-2. `workSaved`, through `bindVisit(workSaved, lateWorkSaved)`, where
-   `lateWorkSaved(message, response)` shows `saveMessage`'s toast, runs
-   `setAllWork(null)`, and calls `reloadBoard()` only when
-   `current.current.scope` is the render's `scopeKey`. It is passed as
-   `onSaved` at `:1715`, `:1729`, `:1767` and `:1787`.
-3. `onDirty` at `:1697` (the new-item form), `:1717`, `:1731`, `:1768` and `:1788`: `bindVisit(fn)` with
-   no `onLate`, so a late call is ignored.
-4. `onCreated` (`:1685`): bound with `bindVisit` and with D7's form check.
-   The live branch also requires `current.current.workMode === <the
-   workMode object of this render>`. That object is `{ mode: "new" }`, made
-   once by `openNewItem` (`:1282`) and unchanged until another
-   `setWorkMode`. The late branch shows the toast, runs `setAllWork(null)`,
-   and reloads the board when the scope is unchanged.
-5. `onAdopted` (`:1701`): `bindVisit`. The late branch shows the toast and
-   refreshes as in 4.
+1. `onVisit(bound, onCurrent, onLate?)` runs `onCurrent` while
+   `current.current.visit === bound`, else `onLate`. Each callback prop is an
+   arrow written in the JSX, holding that render's `visit` (a state value),
+   that calls `onVisit` only when the form calls it. (Corrected in
+   implement: the first plan had a `bindVisit` factory called while
+   rendering, which `pnpm lint`'s `react-hooks/refs` refuses, since the
+   functions it returns read the ref.)
+2. `onSaved` at the four sites: `(message, response) => workSavedIn(visit,
+   scopeKey, message, response)`, which runs `workSaved` or, late,
+   `lateWorkAnswer(scopeKey, saveMessage(...))`: the toast,
+   `setAllWork(null)`, and `reloadBoard()` only when `current.current.scope`
+   is the scope it started under.
+3. `onDirty` at `:1697` (the new-item form), `:1717`, `:1731`, `:1768` and
+   `:1788`: `(value) => onVisit(visit, () => setter(value))`, so a late call
+   is ignored.
+4. `onCreated` (`:1685`): through `onVisit`, and with D7's form check: the
+   live branch also requires `current.current.workMode` to be this render's
+   `workMode` object (`{ mode: "new" }`, made once by `openNewItem`), or it
+   does the late branch: the toast and the item lists.
+5. `onAdopted` (`:1701`): through `onVisit`; late, the toast and the item
+   lists.
 6. `openFile` (`:1226`) and `newFile` (`:1253`): take `visit` at the start;
    after the `await`, if `!isCurrent({ visit })`, return without calling
    `enterWorkMode` or `setFileStage`. The failure toasts in their `catch` and
@@ -235,6 +237,17 @@ create request" (`:2186`), whose fake create answer must still carry a
 `full-id`. It does, from `term()`.
 
 ## Step 6 — The end-to-end test (criterion 19)
+
+(Corrected in implement: this step runs after step 7, since the test
+serves the built app. It also needs the worktree's own `tcw` first on the
+`PATH`, from a virtual environment with `pip install -e '.[dev]'`, or it
+serves the primary checkout's build. Run as
+`PATH="$PWD/.venv/bin:$PATH" pnpm test:e2e`. And it failed in setup before
+reaching this change: `web/e2e/parity.spec.ts` and
+`web/e2e/missing-parent.spec.ts` still called `tcw init`, which 4.0 renamed
+`tcw project new`. Both now call `tcw project new`. The wait after each
+create waits for the new page's heading and the new tree row, and the
+click that opened the record is removed.)
 
 **Changes** `web/e2e/parity.spec.ts`.
 
