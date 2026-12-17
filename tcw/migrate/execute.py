@@ -251,14 +251,14 @@ def _write_back(path: str, phase: str, record: str) -> list[tuple[str, str]]:
     On Windows the program holds no `"`, which Windows PowerShell 5.1 passes
     to a program wrongly, and nothing but printable ASCII: its strings are
     single-quoted Python literals (`_python_text`)."""
-    import json
     import shlex
     import sys
     if os.name != "nt":
+        text = _json_text
         program = ("import yaml; s = next(s for s in yaml.safe_load(open("
-                   f"{json.dumps(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
-                   f"{json.dumps(path)} and s[\"phase\"] == {json.dumps(phase)}); open("
-                   f"{json.dumps(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
+                   f"{text(record)}, encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
+                   f"{text(path)} and s[\"phase\"] == {text(phase)}); open("
+                   f"{text(path)}, \"w\", encoding=\"utf-8\", newline=\"\").write(s[\"text\"])")
         return [(POSIX_SHELL, shlex.join([sys.executable, "-c", program]))]
 
     text = _python_text
@@ -269,6 +269,17 @@ def _write_back(path: str, phase: str, record: str) -> list[tuple[str, str]]:
     argv = [sys.executable, "-c", program]
     return [("in Command Prompt", for_command_prompt(argv)),
             ("in PowerShell", for_powershell(argv))]
+
+
+def _json_text(value: str) -> str:
+    """`value` as a double-quoted Python string literal: what `json.dumps`
+    writes, which is also Python, except for a character outside the Basic
+    Multilingual Plane. JSON writes that as a surrogate pair, which Python
+    reads as two characters, so here it is `\\UXXXXXXXX` (TCW-244). Every
+    other value is written exactly as `json.dumps` writes it."""
+    import json
+    return '"' + "".join(f"\\U{ord(ch):08x}" if ord(ch) > 0xFFFF else json.dumps(ch)[1:-1]
+                         for ch in value) + '"'
 
 
 def _python_text(value: str) -> str:

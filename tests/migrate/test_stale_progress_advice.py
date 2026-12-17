@@ -496,6 +496,30 @@ def test_the_write_back_commands_write_the_file_exactly(tmp_path, path):
         assert files(root) == sorted([record, path]), (where, printed)
 
 
+@pytest.mark.parametrize("path", WRITE_BACK_PATHS)
+def test_the_posix_program_writes_the_file_exactly_on_any_system(tmp_path, monkeypatch, path):
+    """TCW-244: the macOS and Linux advice's program, handed over as a POSIX
+    shell would hand it (`shlex.split`), run on whatever system runs the
+    suite. Its literals came from `json.dumps`, whose surrogate pair for a
+    character outside the BMP Python reads as two characters, so the record
+    was never found."""
+    import json
+    import shlex
+    import subprocess
+    monkeypatch.setattr(execute.os, "name", "posix")
+    [(where, command)] = execute._write_back(path, "C", progress.PROGRESS)
+    monkeypatch.undo()
+    assert where == execute.POSIX_SHELL
+    one_record(tmp_path, path)
+    done = subprocess.run(shlex.split(command), cwd=tmp_path, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / path).read_bytes() == b"one\ntwo\n"
+    if all(ord(ch) < 0x10000 for ch in path):
+        program = shlex.split(command)[2]
+        assert json.dumps(path) in program, "a path that worked before is printed as before"
+
+
 ARGUMENTS = ["plain", "a b", "a & b", "c ^ d", "x|y<z>w", "%USERNAME% x", "%NOSUCHVAR%",
              "100%", "%%", "$HOME `x", "it's", "50% (off) [x], y;z", "!x!", "C:\\a\\%x%\\b",
              "back\\slash \\\\ two"]
