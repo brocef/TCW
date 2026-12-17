@@ -2996,3 +2996,121 @@ test("TCW-245 R4: an adoption answering after the Tickets view was left on the s
     expect(screen.getByTestId("where").textContent).toBe("/work")
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Mine")
 })
+
+// TCW-245 review round 2: a header button for the form already open does
+// not open it again, and a late page-part answer still shows on its page.
+
+test("TCW-245 R5: '+ New item' clicked while the new-item create runs leaves the create to finish", async () => {
+    const fetch = serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            { "full-id": "p.work/2026-10-02-new", warnings: [] },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "First" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "+ New item" }))
+        expect(confirm).not.toHaveBeenCalled()
+    } finally {
+        confirm.mockRestore()
+    }
+    await hold.release()
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-02-new"
+        )
+    )
+    expect(
+        fetch.calls.filter(
+            (call) => call.method === "POST" && call.path === "/api/work"
+        )
+    ).toHaveLength(1)
+})
+
+test("TCW-245 R6: 'Tickets' clicked again while an adoption runs leaves the adoption to finish", async () => {
+    serve({ recordOwner: "backend" }, [
+        [
+            "/api/tickets$",
+            200,
+            {
+                tickets: [
+                    {
+                        key: "X-1",
+                        summary: "Please",
+                        status: "Inbox",
+                        created: "2026-10-01",
+                        reporter: "Ann",
+                        url: "https://tracker.example/browse/X-1",
+                        description: null,
+                    },
+                ],
+                query: "q",
+            },
+        ],
+        [/^POST \/api\/tickets/, 201, { "full-id": "p.work/X-1-please" }],
+        ["/api/work/X-1-please$", 200, workDetail("X-1-please")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "Tickets" }))
+    const hold = holdRequest("POST", /\/api\/tickets/)
+    fireEvent.click(await screen.findByRole("button", { name: "Adopt" }))
+    await hold.reached
+    fireEvent.click(screen.getByRole("button", { name: "Tickets" }))
+    await hold.release()
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/X-1-please"
+        )
+    )
+})
+
+test("TCW-245 R7: a comment answering after a form opened and closed on its page reads the item again", async () => {
+    const fetch = serve({}, [
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+        [/^POST \/api\/work\/2026-10-01-a\/comments$/, 201, { warnings: [] }],
+    ])
+    renderApp("/work/2026-10-01-a")
+    fireEvent.change(
+        await screen.findByRole("textbox", { name: "New comment" }),
+        { target: { value: "A thought" } }
+    )
+    const hold = holdRequest("POST", /\/comments$/)
+    fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
+    await hold.reached
+    await cancelAfter(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+        await screen.findByRole("combobox", { name: "Parent" })
+    })
+    await screen.findByRole("textbox", { name: "New comment" })
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === "/api/work/2026-10-01-a"
+        ).length
+    const before = reads()
+    await hold.release()
+    await screen.findByText("Comment added")
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    expect(warningBox()).toBeNull()
+})
+
+/** Open a form with `open`, then Cancel it, agreeing to leave. */
+async function cancelAfter(open: () => Promise<void>) {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        await open()
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+}

@@ -591,9 +591,22 @@ export function App() {
         setVisit((count) => count + 1)
     }
     const openEditor = editor?.id ?? null
-    const current = useRef({ visit, scope: scopeKey, editor: openEditor })
+    const formOpen = workMode !== null
+    const current = useRef({
+        visit,
+        page: pageNow,
+        formOpen,
+        scope: scopeKey,
+        editor: openEditor,
+    })
     useLayoutEffect(() => {
-        current.current = { visit, scope: scopeKey, editor: openEditor }
+        current.current = {
+            visit,
+            page: pageNow,
+            formOpen,
+            scope: scopeKey,
+            editor: openEditor,
+        }
     })
     /** Whether the page shown is still the one of the visit `started`, and,
      * when `editorId` is given, that editor is still the one open (D7). */
@@ -1308,10 +1321,24 @@ export function App() {
      * still does (TCW-245 D2): its toast, and the item lists, read again
      * only under the scope it started in, since a scope change reads them
      * itself. */
-    const lateWorkAnswer = (startScope: string, toast: string) => {
+    const lateWorkAnswer = (
+        startScope: string,
+        toast: string,
+        startPage?: string
+    ) => {
         showToast(toast)
         setAllWork(null)
         if (current.current.scope === startScope) void reloadBoard()
+        // A save whose form was closed, or whose page part (a comment, the
+        // declaration) was hidden by a form since closed, while the page
+        // stayed: the page shown is still its item, so read it again to
+        // show what was saved. Not while another form is open over it.
+        if (
+            startPage !== undefined &&
+            current.current.page === startPage &&
+            !current.current.formOpen
+        )
+            retryDetail()
     }
     /** `onCurrent` while visit `bound` is still the current one, else
      * `onLate`. A work form closed, or replaced by another, ends its visit
@@ -1326,13 +1353,19 @@ export function App() {
     const workSavedIn = (
         bound: number,
         startScope: string,
+        startPage: string,
         message: string,
         response: unknown
     ) =>
         onVisit(
             bound,
             () => workSaved(message, response),
-            () => lateWorkAnswer(startScope, saveMessage(message, response))
+            () =>
+                lateWorkAnswer(
+                    startScope,
+                    saveMessage(message, response),
+                    startPage
+                )
         )
     /** Replace the item page with a form, after asking when anything on
      * the page is unsaved, since the page's drafts go with it. */
@@ -1406,8 +1439,15 @@ export function App() {
         )
         setFileStage({ folder: selected, stage })
     }
+    // The header's buttons stay shown while their own form is open. A
+    // second click does not open it again: that would end the running
+    // create's or adoption's visit while the user stays on its form
+    // (TCW-245 D7), and keep the draft of a form the user agreed to discard.
     const openNewItem = () => {
-        enterWorkMode({ mode: "new" })
+        if (workMode?.mode !== "new") enterWorkMode({ mode: "new" })
+    }
+    const openTickets = () => {
+        if (workMode?.mode !== "tickets") enterWorkMode({ mode: "tickets" })
     }
 
     return (
@@ -1637,9 +1677,7 @@ export function App() {
                                     <Button
                                         variant="outline"
                                         type="button"
-                                        onClick={() =>
-                                            enterWorkMode({ mode: "tickets" })
-                                        }
+                                        onClick={openTickets}
                                     >
                                         Tickets
                                     </Button>
@@ -1868,6 +1906,7 @@ export function App() {
                                     workSavedIn(
                                         visit,
                                         scopeKey,
+                                        pageNow,
                                         message,
                                         response
                                     )
@@ -1891,6 +1930,7 @@ export function App() {
                                     workSavedIn(
                                         visit,
                                         scopeKey,
+                                        pageNow,
                                         message,
                                         response
                                     )
@@ -1938,6 +1978,7 @@ export function App() {
                                                 workSavedIn(
                                                     visit,
                                                     scopeKey,
+                                                    pageNow,
                                                     message,
                                                     response
                                                 )
@@ -1969,6 +2010,7 @@ export function App() {
                                                 workSavedIn(
                                                     visit,
                                                     scopeKey,
+                                                    pageNow,
                                                     message,
                                                     response
                                                 )

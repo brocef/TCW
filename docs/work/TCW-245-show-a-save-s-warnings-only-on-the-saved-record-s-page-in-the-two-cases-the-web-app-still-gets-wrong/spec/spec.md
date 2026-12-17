@@ -202,8 +202,12 @@ check. A record save also requires its editor to be the one still open
 
 It does nothing else: no warnings box, no `problem`, `errors` or `conflict`,
 no editor or work form closed or opened, no `fileStage`, no unsaved flag
-cleared, no `retryDetail`, no move, and no change to another save's
-`saving` (D5). If the
+cleared, no move, and no change to another save's `saving` (D5). The one
+`retryDetail` it does is for a work save whose page is still the one shown
+with no form open over it (its own form closed, or a form opened over a page
+part and closed again): it reads that item again so the saved change shows.
+(Added at review round 2, which found a comment that answered after a form
+was opened and closed missing from its own page.) If the
 check passes, it does what it does today, and D4 for a record create.
 
 For case 1, this is the request's first alternative: **drop the warnings of
@@ -288,6 +292,13 @@ ignored, so it cannot mark the new form's draft as saved. `openFile` and
 started. (Widened at review round 1, which found a new-item create, answering
 after its form was cancelled and reopened, clearing the new form's unsaved
 flag.)
+
+The work list's "+ New item" and "Tickets" buttons stay shown while their own
+form is open. A click on the one whose form is already open does nothing: it
+does not ask and does not open the form again. Opening it again would end the
+running create's or adoption's visit while the user stays on its form, so
+its answer would not move them, and a second Save would make a duplicate
+item. (Added at review round 2.)
 
 ## Abstraction litmus test
 
