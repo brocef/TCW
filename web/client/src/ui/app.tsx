@@ -1,7 +1,9 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
+    useRef,
     useState,
     type CSSProperties,
     type KeyboardEvent as ReactKeyboardEvent,
@@ -165,6 +167,15 @@ function pageKey(axis: Axis, key: string): string {
     return `${axis}\u0000${key}`
 }
 
+/** A save's toast: its message, with the count of the validation issues
+ * its answer carries. */
+function saveMessage(message: string, response: unknown): string {
+    const count = findingLines(response).length
+    return count
+        ? `${message} with ${count} validation issue${count === 1 ? "" : "s"}`
+        : message
+}
+
 /** What a failed read says, for the page's error line. */
 function errorText(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
@@ -269,7 +280,14 @@ export function App() {
         [markDirty]
     )
     const editorRefusals = useRefusals()
-    const [saving, setSaving] = useState(false)
+    // The editor whose save is running (TCW-245 D5): an editor is saving
+    // only while it is that one, so closing or replacing it ends its saving
+    // state, and a late answer leaves another editor's alone.
+    const [savingEditor, setSavingEditor] = useState<number | null>(null)
+    // Each opening of the editor is numbered (TCW-245 D7). Written only in
+    // the event handlers that open one.
+    const nextEditor = useRef(1)
+    const saving = editor !== null && savingEditor === editor.id
     const [errors, setErrors] = useState<string[]>([])
     const [conflict, setConflict] = useState<unknown>(null)
     const [warnings, setWarnings] = useState<string[]>([])
@@ -302,13 +320,8 @@ export function App() {
     }, [])
     const showSaveResult = useCallback(
         (message: string, response: unknown) => {
-            const findings = findingLines(response)
-            setWarnings(findings)
-            showToast(
-                findings.length
-                    ? `${message} with ${findings.length} validation issue${findings.length === 1 ? "" : "s"}`
-                    : message
-            )
+            setWarnings(findingLines(response))
+            showToast(saveMessage(message, response))
         },
         [showToast]
     )
@@ -555,6 +568,31 @@ export function App() {
             setSelected(route.key)
         }
     }
+
+    // The visit: a number that goes up whenever the page shown changes (its
+    // axis, its selection or its scope), whatever changed it. A request's
+    // answer changes the page only while the visit it started in is still
+    // the current one (TCW-245 D1, D2). Adopted while rendering, as
+    // `shownPath` is, so no render is applied with the new page and the old
+    // number; copied into `current` by a layout effect for the code that
+    // runs after an `await`, since a ref may not be written while rendering.
+    const pageNow = `${pageKey(axis, selected ?? "")}\u0000${scopeKey}`
+    const [shownPage, setShownPage] = useState(pageNow)
+    const [visit, setVisit] = useState(0)
+    if (pageNow !== shownPage) {
+        setShownPage(pageNow)
+        setVisit((count) => count + 1)
+    }
+    const openEditor = editor?.id ?? null
+    const current = useRef({ visit, scope: scopeKey, editor: openEditor })
+    useLayoutEffect(() => {
+        current.current = { visit, scope: scopeKey, editor: openEditor }
+    })
+    /** Whether the page shown is still the one of the visit `started`, and,
+     * when `editorId` is given, that editor is still the one open (D7). */
+    const isCurrent = (started: number, editorId?: number) =>
+        current.current.visit === started &&
+        (editorId === undefined || current.current.editor === editorId)
 
     // A work item is read by its folder whether or not the board holds it:
     // the filters may hide it, and a Jira key in the URL names it too. The
@@ -977,7 +1015,7 @@ export function App() {
                       body: "",
                   }
                 : { path: "", name: "", status: "Missing", body: "" }
-        setEditor({ mode: "create", axis, draft })
+        setEditor({ mode: "create", id: nextEditor.current++, axis, draft })
         setSelected(null)
         setDirty(false)
         setErrors([])
@@ -1023,6 +1061,7 @@ export function App() {
         }
         setEditor({
             mode: "core",
+            id: nextEditor.current++,
             axis,
             ref,
             revision,
@@ -1051,15 +1090,24 @@ export function App() {
             setErrors(editorRefusals.pending)
             return
         }
-        setSaving(true)
+        // The answer belongs to this visit and this opening of the editor
+        // (TCW-245 D2, D7); `opened` is the editor as Save found it.
+        const opened = editor
+        const started = visit
+        const startScope = scopeKey
+        setSavingEditor(opened.id)
         setErrors([])
         setConflict(null)
         try {
-            if (editor.mode === "create") {
-                const draft = editor.draft
-                let path: string
-                let body: JsonRecord
-                if (editor.axis === "taxonomy") {
+            let path: string
+            let method: "POST" | "PATCH"
+            let body: JsonRecord
+            let label: string
+            if (opened.mode === "create") {
+                const draft = opened.draft
+                method = "POST"
+                label = `${LABELS[opened.axis]} created`
+                if (opened.axis === "taxonomy") {
                     if (!String(draft.name ?? "").trim()) {
                         setErrors(["Name is required"])
                         return
@@ -1094,37 +1142,29 @@ export function App() {
                         body: draft.body,
                     })
                 }
-                const result = await requestJson<JsonRecord>(path, "POST", body)
-                if (!result.ok) {
-                    setErrors([
-                        result.error || `Create failed (${result.status})`,
-                    ])
-                    return
-                }
-                showSaveResult(`${LABELS[editor.axis]} created`, result.data)
             } else {
                 const fields: JsonRecord = {}
-                for (const [key, value] of Object.entries(editor.draft)) {
+                for (const [key, value] of Object.entries(opened.draft)) {
                     if (
                         key !== "body" &&
                         key !== "labels" &&
                         JSON.stringify(value) !==
-                            JSON.stringify(editor.original[key])
+                            JSON.stringify(opened.original[key])
                     )
                         fields[key] = value
                 }
-                if (editor.axis === "taxonomy" && editor.draft.labels) {
+                if (opened.axis === "taxonomy" && opened.draft.labels) {
                     // Only the keys that changed, a removed one as null
                     // (TCW-179 spec D9.2).
                     const changes = labelChanges(
                         rowsToLabels(
-                            (editor.original.labels as TLabelRow[]) ?? []
+                            (opened.original.labels as TLabelRow[]) ?? []
                         ),
-                        rowsToLabels(editor.draft.labels as TLabelRow[])
+                        rowsToLabels(opened.draft.labels as TLabelRow[])
                     )
                     if (Object.keys(changes).length) fields.labels = changes
                 }
-                if (editor.axis === "capabilities") {
+                if (opened.axis === "capabilities") {
                     for (const key of [
                         "Feature",
                         "Blocked by",
@@ -1132,33 +1172,43 @@ export function App() {
                     ])
                         if (fields[key] === "") fields[key] = null
                 }
-                const body: JsonRecord = { revision: editor.revision, fields }
-                if (editor.draft.body !== editor.original.body)
-                    body.body = editor.draft.body
-                const result = await requestJson<JsonRecord>(
-                    `/api/${editor.axis}/${encodeRef(editor.ref)}`,
-                    "PATCH",
-                    body
-                )
-                if (isStaleWrite(result)) {
-                    setConflict({ local: structuredClone(editor.draft) })
-                    return
-                }
-                if (!result.ok) {
-                    setErrors([
-                        result.error || `Save failed (${result.status})`,
-                    ])
-                    return
-                }
-                showSaveResult("Saved", result.data)
+                method = "PATCH"
+                label = "Saved"
+                path = `/api/${opened.axis}/${encodeRef(opened.ref)}`
+                body = { revision: opened.revision, fields }
+                if (opened.draft.body !== opened.original.body)
+                    body.body = opened.draft.body
             }
+            const result = await requestJson<JsonRecord>(path, method, body)
+            // Taken once, before any state changes: a page left, or this
+            // editor closed, since Save was clicked gets only the toast and
+            // the lists (TCW-245 D2).
+            if (!isCurrent(started, opened.id)) {
+                if (!result.ok) return
+                showToast(saveMessage(label, result.data))
+                if (project && current.current.scope === startScope)
+                    await loadRecords(project)
+                return
+            }
+            if (opened.mode === "core" && isStaleWrite(result)) {
+                setConflict({ local: structuredClone(opened.draft) })
+                return
+            }
+            if (!result.ok) {
+                setErrors([
+                    result.error ||
+                        `${opened.mode === "create" ? "Create" : "Save"} failed (${result.status})`,
+                ])
+                return
+            }
+            showSaveResult(label, result.data)
             setEditor(null)
             setDirty(false)
             if (project) await loadRecords(project)
         } catch (error) {
-            setErrors([errorText(error)])
+            if (isCurrent(started, opened.id)) setErrors([errorText(error)])
         } finally {
-            setSaving(false)
+            setSavingEditor((running) => (running === opened.id ? null : running))
         }
     }
 

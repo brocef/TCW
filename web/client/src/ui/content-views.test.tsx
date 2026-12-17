@@ -186,6 +186,7 @@ test("a retired capability field is shown read-only and offered by no form", () 
             <EditorView
                 editor={{
                     mode: "core",
+                    id: 1,
                     axis: "capabilities",
                     ref: "web",
                     revision: "r",
@@ -220,6 +221,7 @@ test.each([
             <EditorView
                 editor={{
                     mode: "core",
+                    id: 1,
                     axis: "taxonomy",
                     ref: "term",
                     revision: "r",

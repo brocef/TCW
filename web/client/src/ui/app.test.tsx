@@ -2237,3 +2237,215 @@ test("an active Labels choice stays offered after the labels it chose are gone",
     )
     expect(screen.getByRole("button", { name: /^Labels/ })).toBeInTheDocument()
 })
+
+// --- TCW-245: a request's answer belongs to the page it started on ---------
+
+/** Holds the first request matching `method` and `path` until `release`,
+ * then answers it as `serve` would. Call after `serve`. */
+function holdRequest(method: string, path: RegExp) {
+    const inner = globalThis.fetch
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => {
+        open = resolve
+    })
+    let sent = () => {}
+    const reached = new Promise<void>((resolve) => {
+        sent = resolve
+    })
+    let held = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (
+            !held &&
+            (init?.method ?? "GET") === method &&
+            path.test(String(input))
+        ) {
+            held = true
+            sent()
+            await gate
+        }
+        return inner(input as RequestInfo, init)
+    }) as unknown as typeof globalThis.fetch
+    const release = async () => {
+        open()
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+    }
+    return { release, reached }
+}
+
+/** Clicks the tree row named `name` and agrees to leave without saving,
+ * checking that the page asked. */
+function leaveTo(name: RegExp) {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("treeitem", { name }))
+        expect(confirm).toHaveBeenCalledTimes(1)
+    } finally {
+        confirm.mockRestore()
+    }
+}
+
+const CAPS = ["a", "b", "c"].map((path) =>
+    capability(path, {
+        name: `Cap ${path.toUpperCase()}`,
+        status: "Supported",
+        fields: { Status: "Supported" },
+        body: "",
+    })
+)
+
+/** Three capabilities, A's save answering `patch` (status, body). */
+function serveCaps(
+    patch: [number, unknown] = [200, {}],
+    overrides: Partial<TProject> = {},
+    extra: Array<[string | RegExp, number, unknown]> = []
+) {
+    const detail = (index: number) => ({
+        capability: CAPS[index],
+        coreRevision: "r1",
+        declaredDescription: "",
+    })
+    return serve(overrides, [
+        ...extra,
+        [/^GET \/api\/capabilities\/a$/, 200, detail(0)],
+        [/^GET \/api\/capabilities\/b$/, 200, detail(1)],
+        [/^GET \/api\/capabilities\/c$/, 200, detail(2)],
+        [
+            /^PATCH \/api\/capabilities\/a$/,
+            patch[0],
+            patch[0] < 400 ? { ...detail(0), ...(patch[1] as object) } : patch[1],
+        ],
+        ["/api/capabilities$", 200, { capabilities: CAPS }],
+    ])
+}
+
+/** Opens capability A's editor, changes its body and clicks Save, with the
+ * save held. */
+async function saveAHeld() {
+    renderApp("/capabilities/a")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Changed." },
+    })
+    const hold = holdRequest("PATCH", /capabilities\/a$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    return hold
+}
+
+const ONE_WARNING = { warnings: ["Partial requires Gaps"] }
+
+test("TCW-245 C1: a record save's warnings do not follow the user to another page", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    leaveTo(/Cap B/)
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent("/capabilities/b")
+    )
+    await hold.release()
+    expect(
+        await screen.findByText("Saved with 1 validation issue")
+    ).toBeInTheDocument()
+    expect(warningBox()).toBeNull()
+})
+
+/** C2 and C3: after leaving A, B's editor is opened and changed. */
+async function openBChanged() {
+    leaveTo(/Cap B/)
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "B's draft." },
+    })
+}
+
+test("TCW-245 C2: a form opened on the next page survives a late save", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    await openBChanged()
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+    await hold.release()
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "B's draft."
+    )
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+        fireEvent.click(screen.getByRole("treeitem", { name: /Cap C/ }))
+        expect(confirm).toHaveBeenCalledTimes(1)
+    } finally {
+        confirm.mockRestore()
+    }
+})
+
+test("TCW-245 C3: a save refused after the user left shows nothing on the next page", async () => {
+    serveCaps([409, { error: "changed elsewhere", code: "stale-revision" }])
+    const hold = await saveAHeld()
+    await openBChanged()
+    await hold.release()
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "B's draft."
+    )
+    expect(screen.queryByText(/Stale write detected/)).toBeNull()
+    expect(screen.queryByText(/changed elsewhere/)).toBeNull()
+})
+
+test("TCW-245 C7: '+ Create' during an edit save keeps the create form", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    const create = screen.getByRole("button", {
+        name: "+ Create Capabilities",
+    })
+    expect(create).toBeEnabled()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(create)
+    } finally {
+        confirm.mockRestore()
+    }
+    expect(await screen.findByLabelText("Path")).toBeInTheDocument()
+    await hold.release()
+    expect(screen.getByLabelText("Path")).toBeInTheDocument()
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C10: an edit cancelled and reopened keeps its new draft", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Second draft." },
+    })
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+    await hold.release()
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "Second draft."
+    )
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+})
+
+test("TCW-245 C16: a late save does not read the old scope's lists", async () => {
+    const fetch = serveCaps([200, ONE_WARNING], { scopes: FAMILY })
+    const hold = await saveAHeld()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+        fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await waitFor(() =>
+        expect(listPaths(fetch)).toContain("/api/capabilities?scope=down")
+    )
+    const before = listPaths(fetch).length
+    await hold.release()
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(listPaths(fetch).slice(before)).not.toContain("/api/capabilities")
+})

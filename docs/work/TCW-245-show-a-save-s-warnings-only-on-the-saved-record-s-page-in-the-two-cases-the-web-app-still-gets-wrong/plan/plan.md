@@ -4,10 +4,11 @@ Implements the spec (`../spec/spec.md`, D1 to D7, criteria 1 to 20). All code
 is browser-side, in `web/client/src/ui/`. No Python changes except the
 rebuilt `tcw/serve/dist`.
 
-**Where the work is done.** On a branch `fix/TCW-245` cut from `main` in the
-primary checkout, `/Users/brian/Projects/TCW`. No Python source changes, so
-the shared editable install is not affected, and `node_modules` is already
-installed there. Merged to `main` after review.
+**Where the work is done.** In a git worktree at
+`.claude/worktrees/TCW-245` on a branch `fix/TCW-245` cut from `main`, as the
+implement stage's instructions require, with its own `pnpm install`. No
+Python source changes, so the shared editable install is not affected.
+Merged to `main` after review.
 
 **Checks after every step.** `pnpm test`, `pnpm typecheck` and `pnpm lint`
 pass. A step that adds tests names which ones must fail before its code
