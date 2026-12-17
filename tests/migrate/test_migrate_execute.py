@@ -362,3 +362,33 @@ def test_the_record_round_trips_any_text_exactly(tmp_path):
     assert progress.load(tmp_path).steps[0].text == text
     execute.follow(progress.load(tmp_path).steps, tmp_path, lambda step: None)
     assert (tmp_path / "f.yaml").read_bytes() == text.encode("utf-8")
+
+
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="the read-only attribute stops a delete only on Windows")
+def test_delete_removes_a_read_only_file(tmp_path):
+    """TCW-236: a 3.x file the migration deletes goes on Windows too when it
+    is read-only, as on macOS and Linux."""
+    import os
+    import stat
+    from tcw.migrate import execute
+    old = tmp_path / "tcw-config.yaml"
+    old.write_text("id: app\n")
+    os.chmod(old, stat.S_IREAD)
+    execute._delete(old)
+    assert not old.exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="the read-only attribute stops a delete only on Windows")
+def test_an_emptied_read_only_folder_is_removed_by_the_run(tmp_path):
+    """TCW-236 review round 1, finding 1: a folder the migration empties is
+    removed on Windows too when it is read-only. Left, it stopped every
+    re-run in the same place."""
+    import stat
+    folder = tmp_path / "docs" / "capabilities" / "x"
+    folder.mkdir(parents=True)
+    os.chmod(folder, stat.S_IREAD)
+    execute._remove_emptied([Delete("docs/capabilities/x/meta.yaml", "C", None)], tmp_path)
+    assert not folder.exists()
+    assert not (tmp_path / "docs").exists()

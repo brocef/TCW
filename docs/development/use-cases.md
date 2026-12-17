@@ -879,9 +879,14 @@ issue #89), from Git Bash and PowerShell.
   writes, so a checkout under a folder whose name is not ASCII is found on
   Windows too (`tests/test_child_output_encoding.py`).
 - A `generate` hook that goes over its time or output limit is ended with
-  everything it started: through its process group on macOS and Linux, with
-  `taskkill /T` on Windows, which has no process groups
-  (`tcw/work/generate.py`).
+  everything it started: through its process group on macOS and Linux, and
+  on Windows, which has no process groups, through the Job Object it was
+  started in. `taskkill /T` cannot reach a program Git's `sh` starts, whose
+  parent has exited (TCW-237, `tcw/process_tree.py`). Its time limit is
+  measured by the clock, which on Windows it was not (TCW-242).
+- A `pre` or `post` hook that goes over its time limit is stopped at the
+  limit on Windows too, with everything it started; before, `tcw` waited for
+  it to end by itself (TCW-243, `run` in `tcw/process_tree.py`).
 - A project is fetched into the folder that was checked, on every system.
   On macOS and Linux the parent is held by a directory descriptor. On
   Windows, which has none, it is held by a handle that stops it or any folder
@@ -895,8 +900,12 @@ issue #89), from Git Bash and PowerShell.
   form (TCW-229, `path_text` in `tcw/output.py`).
 - A hook or `generate` command runs in `sh` on all three systems, on
   Windows the `sh` of Git for Windows, found on `PATH` or beside `git.exe`
-  and never in the current folder; cmd runs it only where there is no `sh`
-  (TCW-233, `shell_args` in `tcw/work/hooks.py`).
+  and never in the current folder; cmd runs it only where there is no `sh`,
+  and a warning then says so, once (TCW-233, TCW-237, `shell_args` in
+  `tcw/work/hooks.py`). A `generate` command that runs past its time limit
+  is ended with everything it started, through `sh` on Windows too (TCW-237,
+  `test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows`,
+  `test_an_msys_program_a_script_started_does_not_survive_the_timeout_on_windows`).
 - A path TCW writes into a shared file, such as a store's `path` from
   `tcw project new`, uses `/`, and a store location absolute on any system
   is refused on every system (TCW-234).
@@ -907,6 +916,16 @@ issue #89), from Git Bash and PowerShell.
   system. On Windows the `tcw` on `PATH` is `tcw.exe`, a launcher, and the
   interpreter that owns it is the `#!` line inside it, not its first line
   (TCW-232, `tcw_interpreter` in `scripts/session_bootstrap.sh`).
+- A command TCW prints for a person to run, such as `tcw migrate`'s for
+  putting a file back, runs as printed whatever the path in it holds: on
+  macOS and Linux in a POSIX shell, and on Windows one command for Command
+  Prompt and one for PowerShell, each quoted for its own shell (TCW-235,
+  `_write_back` in `tcw/migrate/execute.py`).
+- A file or folder TCW deletes, as `taxonomy rm`, `capabilities rm` and
+  `reset`, `tcw migrate`, `tcw project convert-records` and `tcw project new`
+  do, is deleted on Windows when it has the read-only attribute, as macOS
+  and Linux delete it; one refused for another reason is left as it was,
+  attribute included (TCW-236, `tcw/removal.py`).
 - Nothing TCW runs on its own, such as the plugin's hook before every Bash
   call, may open a system dialog. On macOS the hook runs Apple's stand-in
   `/usr/bin/python3` only when the developer tools hold a Python for it to
@@ -918,6 +937,11 @@ issue #89), from Git Bash and PowerShell.
   `[Console]::OutputEncoding`, the console's code page, so `tcw`'s UTF-8
   output piped there shows `→` as `ΓåÆ` until that is set to UTF-8. No item
   yet.
+- In a Command Prompt with delayed expansion on (`cmd /V:ON`, or the
+  registry's `DelayedExpansion`), a `!name!` in a path in `tcw migrate`'s
+  advice is expanded, even inside quotes; it is off by default, and no
+  quoting works both ways (TCW-235). No item: run the command in a Command
+  Prompt with it off, or in PowerShell.
 - A manifest entry whose path goes through a folder that does not exist and
   back out of it, such as `../nowhere/../base`, is accepted on Windows,
   which reads `..` as text, and refused on macOS and Linux, which find
@@ -926,21 +950,14 @@ issue #89), from Git Bash and PowerShell.
   and under Git's `sh` a `\\` reaches a native program as `\`, so a
   Windows path in a hook is written with `/` (TCW-233). No item: it is the
   documented behaviour.
-- `tcw migrate`'s advice for putting a file back is quoted for Command
-  Prompt on Windows, with `^` before an `&` or `^` that cmd would read as
-  its own, and says that PowerShell needs `&` before it (TCW-234). In
-  PowerShell such a `^` stays in the text, so a path holding `&` or `^` is
-  put back from Command Prompt only; and cmd expands a `%name%` in a path
-  where `name` is a variable it has. No item yet.
-- On Windows a read-only file cannot be deleted, so removing a taxonomy
-  term or a capability whose folder holds one reports the removal as
-  partial and names the file (`FsTreeStore._rm`); macOS and Linux delete
-  it. No item yet.
+- On Windows a record file with the read-only attribute cannot be written
+  over, so changing that record stops where macOS and Linux, which need
+  write access only to its folder, write it (TCW-239).
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
-- The suite passes on Windows (TCW-231), but CI does not run it there
-  (TCW-207). Tests that need what Windows lacks (a POSIX permission bit,
+- The suite passes on Windows (TCW-231), and `CONTRIBUTING.md` says how to
+  run it there (TCW-238), but CI does not run it there (TCW-207). Tests that need what Windows lacks (a POSIX permission bit,
   `SIGINT` to one child, `pgrep`) are skipped there with that reason. The
   Windows reading path
   is tested by simulation on macOS and Linux; its tests that use the real

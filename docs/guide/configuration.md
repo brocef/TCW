@@ -448,7 +448,8 @@ A **hook** is a `command` binding in a `pre` or `post` list.
 - **They run from the project's root folder**, through the shell, with no
   input; what they print goes to TCW's standard error. The shell is `sh`:
   `/bin/sh` on macOS and Linux, and on Windows the `sh` that Git for Windows
-  installs (cmd only where there is none), so one hook works on all three.
+  installs (cmd only where there is none, and TCW then prints a warning that
+  says so), so one hook works on all three.
   Under Git's `sh` on Windows, `$PWD` reads `/c/…` or `C:/…`, while the
   `TCW_*` variables hold `C:\…`; each form works there. Write a Windows path
   in a hook with `/`: a `\\` reaches a program as `\`.
