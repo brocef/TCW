@@ -20,6 +20,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from tcw import process_tree
 from tcw.output import shown
 from tcw.work.config import Binding
 
@@ -157,10 +158,11 @@ def run_bindings(bindings: list[Binding], project_root: Path, env: dict[str, str
             source = f" from {shown(file)}"
         args, shell = shell_args(binding.ref)
         try:
-            r = subprocess.run(
+            # On Windows a timeout ends what the hook started too (TCW-243).
+            r = process_tree.run(
                 args, shell=shell, cwd=str(project_root),
                 env={**env, "TCW_CONFIG_DIR": str(config_dir(binding, project_root))},
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                text=True, encoding="utf-8", errors="replace", timeout=timeout,
                 # A hook reads only the stdin it was given, which is none: an
                 # inherited descriptor would let it consume the caller's piped
                 # intake, or stall to the full timeout and abort the transition.

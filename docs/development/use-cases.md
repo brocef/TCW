@@ -879,9 +879,14 @@ issue #89), from Git Bash and PowerShell.
   writes, so a checkout under a folder whose name is not ASCII is found on
   Windows too (`tests/test_child_output_encoding.py`).
 - A `generate` hook that goes over its time or output limit is ended with
-  everything it started: through its process group on macOS and Linux, with
-  `taskkill /T` on Windows, which has no process groups
-  (`tcw/work/generate.py`).
+  everything it started: through its process group on macOS and Linux, and
+  on Windows, which has no process groups, through the Job Object it was
+  started in. `taskkill /T` cannot reach a program Git's `sh` starts, whose
+  parent has exited (TCW-237, `tcw/process_tree.py`). Its time limit is
+  measured by the clock, which on Windows it was not (TCW-242).
+- A `pre` or `post` hook that goes over its time limit is stopped at the
+  limit on Windows too, with everything it started; before, `tcw` waited for
+  it to end by itself (TCW-243, `run` in `tcw/process_tree.py`).
 - A project is fetched into the folder that was checked, on every system.
   On macOS and Linux the parent is held by a directory descriptor. On
   Windows, which has none, it is held by a handle that stops it or any folder
@@ -899,7 +904,8 @@ issue #89), from Git Bash and PowerShell.
   and a warning then says so, once (TCW-233, TCW-237, `shell_args` in
   `tcw/work/hooks.py`). A `generate` command that runs past its time limit
   is ended with everything it started, through `sh` on Windows too (TCW-237,
-  `test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows`).
+  `test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows`,
+  `test_an_msys_program_a_script_started_does_not_survive_the_timeout_on_windows`).
 - A path TCW writes into a shared file, such as a store's `path` from
   `tcw project new`, uses `/`, and a store location absolute on any system
   is refused on every system (TCW-234).
