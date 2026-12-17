@@ -105,15 +105,18 @@ def release(proc: subprocess.Popen) -> None:
             pass
 
 
-def run(args, *, timeout: float, **popen_args) -> subprocess.CompletedProcess:
+def run(args, *, timeout: float, stdin, **popen_args) -> subprocess.CompletedProcess:
     """`subprocess.run(args, capture_output=True, timeout=timeout, ...)`,
     except that on Windows a timeout or an interrupt ends everything the
     command started, not only the command. There `subprocess.run` kills the
     command alone and then waits for its output pipes to close, which they do
-    only when whatever it started ends by itself."""
+    only when whatever it started ends by itself. `stdin` is required, so
+    each caller says what the command reads (`tests/test_subprocess_stdin.py`)."""
     if sys.platform != "win32":
-        return subprocess.run(args, capture_output=True, timeout=timeout, **popen_args)
-    proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **popen_args)
+        return subprocess.run(args, capture_output=True, timeout=timeout, stdin=stdin,
+                              **popen_args)
+    proc = subprocess.Popen(args, stdin=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            **popen_args)
     contain(proc)
     try:
         try:
