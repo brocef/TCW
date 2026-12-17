@@ -195,8 +195,9 @@ check. A record save also requires its editor to be the one still open
 (D7). If the check fails, the answer does only this:
 
 - its toast: the save's or create's message with its count of issues, as
-  `showSaveResult` would word it; "Adopted <key>"; and a failed file read's
-  "Could not open …" as today;
+  `showSaveResult` would word it; "Adopted <key>"; and the failure toasts of
+  `openFile` ("Could not open …") and `newFile` ("Could not start a new …")
+  as today;
 - refreshing the lists that show the change (`loadRecords`, the board, and
   the full item list), but only when the scope is the one the request
   started under. A scope change reads the lists itself, and the loaders
@@ -206,7 +207,8 @@ check. A record save also requires its editor to be the one still open
 
 It does nothing else: no warnings box, no `problem`, `errors` or `conflict`,
 no editor or work form closed or opened, no `fileStage`, no unsaved flag
-cleared, no `retryDetail`, no move, and no `saving` change (D5). If the
+cleared, no `retryDetail`, no move, and no change to another save's
+`saving` (D5). If the
 check passes, it does what it does today, and D4 for a record create.
 
 For case 1, this is the request's first alternative: **drop the warnings of
@@ -247,11 +249,18 @@ could not be read again: …"). It never reaches the editor's `errors`, and
 never makes a successful create look failed, which would leave the create
 form open for a second Save that makes a second record.
 
-**D5. `saving` belongs to the visit it started in.** Leaving a page clears
-`saving`, and a late answer does not touch it. Without this, an editor the
-user opens on the next page is drawn faded and takes no clicks until the old
-save answers (`style.css:349-352`). A late answer that cleared it could also
-re-enable the Save button of a second save already running.
+**D5. `saving` belongs to the editor whose save is running.** Today one
+`saving` flag serves every editor, so an editor the user opens on the next
+page, or after Cancel on the same page, is drawn faded and takes no clicks
+until the old save answers (`style.css:349-352`). Clearing the flag on a page
+change is not enough: D7 makes a cancelled editor's answer a late one, and a
+late answer that left the flag alone would leave it set for good, with every
+later Save refused (`save` returns early while `saving`, `:1049`). So `App`
+records which editor (D7's identity) has a save running, and an editor is
+saving only while that is its own identity. Closing or replacing the editor
+ends its saving state at once. An answer, late or not, clears the record only
+if it is still its own editor's, so it never re-enables the Save button of a
+second save already running.
 
 **D6. "+ Create" asks before discarding, and waits for a running create.**
 `enterCreate` asks "Leave without saving?" when the page has unsaved work,
@@ -345,8 +354,9 @@ asked.
    shown, and the toast appears.
 10. **Edit cancelled and reopened while its save runs.** On capability A,
     edit a field, click Save; while held, click Cancel, confirm, click Edit
-    and change a field. After the answer the edit form is still open with
-    the new change.
+    and change a field. Before the answer, the new form's Save button is
+    enabled (D5). After the answer the edit form is still open with the new
+    change, and its Save button is still enabled.
 11. **Record save, page kept.** TCW-219's "AC 3: a save's warnings show on
     its page and go with a tab" still passes unchanged.
 12. **Taxonomy create.** The faked `/api/taxonomy` list leaves the new entry
@@ -473,3 +483,9 @@ code:
 - **Accepted.** A late answer refreshed the lists through loaders bound to
   the old scope. D2 now refreshes only under the scope the request started
   under.
+
+Plan stage, first pass: writing the plan found that round 2's D5 ("leaving
+a page clears `saving`, and a late answer does not touch it") left `saving`
+set for good once D7 made a cancelled editor's answer late. The item went
+back to spec, and D5 now ties `saving` to the editor whose save is running.
+D2's toast list also names `newFile`'s failure toast, which it does today.
