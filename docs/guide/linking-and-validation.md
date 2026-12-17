@@ -129,6 +129,9 @@ each as an error that names `tcw migrate`, which rewrites a 3.x project's
 links, with its other files, into 4.0 addresses. For a link written
 `tcw://C/billing/pay`, it prints
 `tcw://C/billing/pay is a TCW 3.x reference; TCW 4 writes tcw://<project>.<namespace>/<id-path> (run 'tcw migrate' in this project)`.
+Since the scheme may be written in any case, so may a 3.x link's:
+`tcw migrate` rewrites a link to `TCW://C/billing/pay` too, writing the new
+address with `tcw://` in lower case.
 
 The [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) describes the move
 from 3.x.
@@ -169,10 +172,12 @@ Each finding has one of three severities:
 
 A count of each closes the run, on standard error, such as
 `1 error, 2 warnings, 0 unresolved`. What is said about the run rather than
-found in it also goes to standard error: a check that was skipped and why,
-and, before the findings, each related project that a `TCW_PROJECT_<ID>`
-variable places, in the form
+found in it also goes to standard error: after the findings and before the
+count, a check that was skipped and why; and, before the findings, each
+related project that a `TCW_PROJECT_<ID>` variable places, in the form
 `connected project '<id>' is overridden by TCW_PROJECT_<ID> to <folder>`.
+The order is the same when both streams go into one pipe or file, as with
+`tcw validate 2>&1 | less`.
 
 `tcw validate` exits with code 1 when there is any error, and 0 otherwise;
 with `--remote`, 5 when Jira could not be reached. Run in a folder that holds

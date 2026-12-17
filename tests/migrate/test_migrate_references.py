@@ -111,6 +111,27 @@ def test_a_link_outside_code_is_rewritten_and_one_inside_is_not(tcw, tmp_path):
     assert f"write {rel}: C16" in done.err.splitlines()
 
 
+def test_a_link_with_an_upper_case_scheme_is_rewritten_in_lower_case(tcw, tmp_path):
+    """TCW-220 AC 3 to 5: `tcw validate` calls `[x](TCW://C/cli/old)` a 3.x
+    reference and says to run `tcw migrate`, so migrate rewrites it, with the
+    scheme in lower case; a 4.0 address in upper case, and the same 3.x link
+    in code, are left as written. Afterwards validate has nothing to say."""
+    rel = f"{C}/cli/old/description.md"
+    text = ("See [x](TCW://C/cli/old) and [d](TCW://app.capabilities/cli/old).\n"
+            "In code: `[x](TCW://C/cli/old)`.\n\n```\n[x](TCW://C/cli/old)\n```\n")
+    app = make(tmp_path / "app", {"tcw-config.yaml": FILES, **BASE, rel: text})
+    done = tcw(["migrate"], app)
+    assert done.code == 0, done.err
+    assert read(app, rel) == (
+        "See [x](tcw://app.capabilities/cli/old) and [d](TCW://app.capabilities/cli/old).\n"
+        "In code: `[x](TCW://C/cli/old)`.\n\n```\n[x](TCW://C/cli/old)\n```\n")
+    assert f"write {rel}: C16" in done.err.splitlines()
+    assert "A12" not in done.err, done.err
+    checked = tcw(["validate"], app)
+    assert rel not in checked.out, checked.out
+    assert "TCW 3.x reference" not in checked.out, checked.out
+
+
 def test_f_single_names_its_own_objects(tcw, tmp_path):
     root = build_f_single(tmp_path / "app")
     done = tcw(["migrate", "--no-jira"], root)

@@ -547,6 +547,7 @@ export function App() {
         if (route.axis !== axis || route.key !== selected) {
             setFileStage(null)
             setProblem("")
+            setWarnings([])
             setEditor(null)
             setWorkMode(null)
             setDirty(false)
@@ -774,6 +775,9 @@ export function App() {
         if (!saved && !confirmLeave()) return false
         setFileStage(null)
         setProblem("")
+        // A save's warnings belong to the page saved (TCW-219); a move
+        // that should show them on the page it goes to sets them after it.
+        setWarnings([])
         setEditor(null)
         setWorkMode(null)
         setDirty(false)
@@ -978,6 +982,9 @@ export function App() {
         setDirty(false)
         setErrors([])
         setConflict(null)
+        // As `enterWorkMode` does: the last save's warnings end with its
+        // page (TCW-219).
+        setWarnings([])
     }
 
     const enterCore = () => {
@@ -1026,6 +1033,7 @@ export function App() {
         setDirty(false)
         setErrors([])
         setConflict(null)
+        setWarnings([]) // as in enterCreate
     }
 
     const cancelEditor = () => {
@@ -1675,15 +1683,15 @@ export function App() {
                                 project={project}
                                 references={references}
                                 onCreated={(folder, message, response) => {
-                                    // navigateTo does not clear the
-                                    // warnings, so they show on the new
-                                    // item's page.
-                                    showSaveResult(message, response)
                                     setWorkMode(null)
                                     setDirty(false)
                                     setAllWork(null)
                                     void reloadBoard()
                                     if (folder) navigateTo("work", folder, true)
+                                    // After navigating, which clears the
+                                    // warnings: they show on the new
+                                    // item's page (TCW-125, TCW-219).
+                                    showSaveResult(message, response)
                                 }}
                                 onCancel={leaveWorkMode}
                                 onDirty={setDirty}

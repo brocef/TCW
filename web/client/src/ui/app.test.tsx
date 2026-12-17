@@ -591,6 +591,114 @@ test("a new item's page shows the warnings its create answered with", async () =
     ])
 })
 
+// -- the warnings box belongs to the page saved (TCW-219) --------------------
+
+const SAVED_WITH_ISSUES = "Saved with validation issues"
+
+function warningBox() {
+    return (
+        screen
+            .queryAllByRole("alert")
+            .find((alert) => alert.textContent?.includes(SAVED_WITH_ISSUES)) ??
+        null
+    )
+}
+
+/** A new item created with a warning, left on its page with the box. */
+async function createWithAWarning() {
+    serve({}, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: ["the parent is not checked"],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "New" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-02-new"
+        )
+    )
+    await screen.findAllByRole("tab")
+    expect(warningBox()).not.toBeNull()
+}
+
+test("TCW-219 AC 2: a create's warnings are gone once another item is clicked", async () => {
+    await createWithAWarning()
+    fireEvent.click(screen.getByRole("treeitem", { name: /Alpha/ }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-01-a"
+        )
+    )
+    await screen.findAllByRole("tab")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-219 AC 4: a create's warnings are gone after the browser's back button", async () => {
+    await createWithAWarning()
+    fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where").textContent).toBe("/work")
+    )
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-219 AC 3: a save's warnings show on its page and go with a tab", async () => {
+    const record = term("invoice", { name: "Invoice", kind: "Vocabulary" })
+    const detail = { term: record, coreRevision: "r1" }
+    serve({}, [
+        [/^GET \/api\/taxonomy\/invoice$/, 200, detail],
+        [
+            /^PATCH \/api\/taxonomy\/invoice$/,
+            200,
+            { ...detail, warnings: ["a link does not resolve"] },
+        ],
+        ["/api/taxonomy$", 200, { terms: [record] }],
+    ])
+    renderApp("/taxonomy/invoice")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(warningBox()).not.toBeNull())
+    expect(screen.getByTestId("where")).toHaveTextContent("/taxonomy/invoice")
+    fireEvent.click(screen.getByRole("button", { name: "Capabilities" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where").textContent).toBe("/capabilities")
+    )
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-219: opening a record's form again drops the last save's warnings", async () => {
+    // As opening a work item's form does (`enterWorkMode`).
+    const record = term("invoice", { name: "Invoice", kind: "Vocabulary" })
+    const detail = { term: record, coreRevision: "r1" }
+    serve({}, [
+        [/^GET \/api\/taxonomy\/invoice$/, 200, detail],
+        [
+            /^PATCH \/api\/taxonomy\/invoice$/,
+            200,
+            { ...detail, warnings: ["a link does not resolve"] },
+        ],
+        ["/api/taxonomy$", 200, { terms: [record] }],
+    ])
+    renderApp("/taxonomy/invoice")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(warningBox()).not.toBeNull())
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    expect(warningBox()).toBeNull()
+})
+
 test("staying put when the filter asks keeps the filter and the unsaved work", async () => {
     serve({}, [["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")]])
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)

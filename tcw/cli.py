@@ -307,7 +307,8 @@ def collect_findings(project_root: Path, *, notes: list[str] | None = None,
 def _cmd_validate(args: argparse.Namespace) -> int:
     """Findings on stdout, one per line; overrides in effect, what was skipped
     and the closing count on stderr (TCW-73 Design 6). Exit 1 with any error,
-    5 when `--remote` could not reach Jira, else 0."""
+    5 when `--remote` could not reach Jira, else 0. In this order: the
+    overrides, the findings, the lines about the run, the count (TCW-206)."""
     from tcw.errors import NO_PROJECT, BackendError, UsageError
     project_root = find_project_root()
     if project_root is None:
@@ -331,14 +332,12 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     if registry.check():
         # A graph problem ends the run here, before any note or remote check.
         return _report(findings, project_root)
-    for note in notes:
-        print(note, file=sys.stderr)
     if args.remote:
-        remote, unreachable = _validate_remote(project_root)
+        remote, narration, unreachable = _validate_remote(project_root)
         findings += remote
-        code = _report(findings, project_root)
+        code = _report(findings, project_root, [*notes, *narration])
         return 5 if unreachable else code
-    return _report(findings, project_root)
+    return _report(findings, project_root, notes)
 
 
 def _located(finding, project_root: Path):
@@ -367,16 +366,33 @@ def _located(finding, project_root: Path):
     return replace(finding, where=where + line, message=message)
 
 
-def _report(findings, project_root: Path) -> int:
-    """Print each finding on stdout and the closing count on stderr; 1 when
-    any is an error."""
+def _report(findings, project_root: Path, run_lines=()) -> int:
+    """Print each finding on stdout, then each line about the run and the
+    closing count on stderr; 1 when any finding is an error.
+
+    The lines about the run explain the findings ("a YAML problem above"), so
+    they come after them, and the count closes the run. Standard output is
+    pushed out first: in a pipe Python holds it back, and the lines on
+    standard error would otherwise land before it (TCW-206, as TCW-202 did
+    for rename and move). A reader that has closed standard output makes that
+    push fail; the lines on standard error are still written, and the error
+    is raised after them, for `main` to handle."""
     counts = {"error": 0, "warning": 0, "unresolved": 0}
     for finding in findings:
         print(_located(finding, project_root))
         counts[finding.severity] += 1
+    stopped: OSError | None = None
+    try:
+        sys.stdout.flush()
+    except OSError as error:
+        stopped = error
+    for line in run_lines:
+        print(line, file=sys.stderr)
     plural = {"error": "errors", "warning": "warnings", "unresolved": "unresolved"}
     print(", ".join(f"{n} {name if n == 1 else plural[name]}"
                     for name, n in counts.items()), file=sys.stderr)
+    if stopped is not None:
+        raise stopped
     return 1 if counts["error"] else 0
 
 
@@ -397,8 +413,9 @@ def _not_jira_mode(project_root: Path) -> bool:
 
 def _validate_remote(root: Path):
     """The remote checks of this Jira-mode project (TCW-71 Design 9.2; TCW-73
-    Design 6.1): its findings, and whether Jira could not be reached. What
-    passed or was skipped goes to stderr."""
+    Design 6.1): its findings, the lines saying what passed or was skipped,
+    for stderr after the findings (TCW-206), and whether Jira could not be
+    reached."""
     from tcw.errors import TcwError
     from tcw.work.gates import project_reader
     from tcw.work.jira.backend import JiraBackend
@@ -407,19 +424,17 @@ def _validate_remote(root: Path):
     try:
         backend = open_backend(root)
     except TcwError:
-        return [], False             # the offline checks have reported it
+        return [], [], False         # the offline checks have reported it
     if not isinstance(backend, JiraBackend):
-        return [], False
+        return [], [], False
     reader = project_reader(root, FsProjectRegistry.open(root))
     findings, narration = remote_findings(backend, backend.layout, reader,
                                           reference_resolver(root))
-    for line in narration:
-        print(line, file=sys.stderr)
     # `remote_findings` reports Jira out of reach as one `unresolved` finding
     # located at the project itself; every other finding names a slug or a key.
     unreachable = any(f.severity == "unresolved" and f.where == backend.project
                       for f in findings)
-    return findings, unreachable
+    return findings, narration, unreachable
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:

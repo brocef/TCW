@@ -516,8 +516,13 @@ def store_folder_3x(root: Path, component: str, section: Any) -> StoreFolder3:
 # Links, as 3.x's link check read them
 
 
-#: `tcw/validate.py:48-56` at v3.0.2.
-_LINK_RE_3X = re.compile(r"\]\((tcw://[^)\s]+)\)")
+#: `tcw/validate.py:48-56` at v3.0.2, with one departure: the scheme is
+#: matched in any case. 3.x read only `tcw://`, but 4.0 reads the scheme in
+#: any case (TCW-155) and `tcw validate` calls `[x](TCW://C/…)` a 3.x
+#: reference that `tcw migrate` converts, so migrate must find it (TCW-220).
+#: The rest of the pattern holds no letters, so the flag reaches only the
+#: scheme.
+_LINK_RE_3X = re.compile(r"\]\((tcw://[^)\s]+)\)", re.IGNORECASE)
 _FENCE_RE_3X = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$",
                           re.MULTILINE | re.DOTALL)
 _INLINE_CODE_RE_3X = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.DOTALL)
@@ -589,7 +594,11 @@ def links_3x(text: str) -> list[Link3]:
     (`_strip_code`, `tcw/validate.py:69-71`, and `_LINK_RE`, `:48`, at
     v3.0.2): outside fenced and inline code, each with its position in the
     original text. A link whose characters a removed code span had split is
-    left out, since it is not one stretch of the file."""
+    left out, since it is not one stretch of the file.
+
+    A link whose scheme is in another case is found too, and parsed with the
+    scheme in lower case (see `_LINK_RE_3X`); its `uri` keeps the text as
+    written, so that the edit replaces exactly what the file holds."""
     index = list(range(len(text)))
     stripped, index = _removed(text, _FENCE_RE_3X, index)
     stripped, index = _removed(stripped, _INLINE_CODE_RE_3X, index)
@@ -599,8 +608,9 @@ def links_3x(text: str) -> list[Link3]:
         first, last = index[start], index[end - 1]
         if last - first != end - start - 1:
             continue
-        found.append(Link3(match.group(1), first, last + 1,
-                           parse_tcw_uri_3x(match.group(1))))
+        uri = match.group(1)
+        found.append(Link3(uri, first, last + 1,
+                           parse_tcw_uri_3x(_SCHEME_3X + uri[len(_SCHEME_3X):])))
     return found
 
 

@@ -323,6 +323,27 @@ def test_rejected_credentials_skip_the_rest(clean, monkeypatch, capsys):
     assert "remaining remote checks were skipped" in run.err
 
 
+def test_the_remote_narration_follows_the_finding_it_explains(clean, monkeypatch):
+    """TCW-206 AC 4: with both streams written to one buffer, which keeps
+    the order of the writes, the credentials error comes first, then the
+    line saying the rest was skipped, then the count, last."""
+    import io
+    import sys
+    clean.fake.unauthorized()
+    monkeypatch.chdir(clean.root)
+    one = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", one)
+    monkeypatch.setattr(sys, "stderr", one)
+    assert main(["validate", "--remote"]) == 1
+    lines = one.getvalue().splitlines()
+    finding = next(i for i, line in enumerate(lines)
+                   if line.startswith("error: work.jira: Jira rejected the credentials"))
+    skipped = next(i for i, line in enumerate(lines)
+                   if "remaining remote checks were skipped" in line)
+    assert finding < skipped < len(lines) - 1, lines
+    assert lines[-1] == "1 error, 0 warnings, 0 unresolved", lines
+
+
 def test_a_missing_status_without_the_definition_keeps_every_finding(
         tmp_path, fake, monkeypatch, capsys):
     project = configured(tmp_path, fake,

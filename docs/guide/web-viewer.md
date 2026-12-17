@@ -212,7 +212,9 @@ The new-item form accepts a parent or a blocker in another project. One that
 is a ticket of another project on the same Jira site becomes a Jira link;
 any other is recorded in the new item's `tcw-work-item.yaml` file, and Jira
 shows no link for it. Once the item is made, its page says so, in the box of
-warnings shown after a save.
+warnings shown after a save. That box belongs to the page that was saved: it
+goes as soon as you move to another page, by a link, the list, a tab or the
+browser's back and forward buttons.
 
 When Jira cannot be reached, or its credentials are not set, the server still
 starts. The board lists the item folders found on disk under a banner that
