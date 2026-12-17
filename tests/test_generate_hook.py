@@ -105,6 +105,26 @@ def test_the_timeout_fails_rather_than_truncating(tmp_path):
     assert "timeout" in str(e.value)
 
 
+def test_the_timeout_is_measured_by_the_clock(tmp_path, monkeypatch):
+    """TCW-242: each short wait is made to last 0.1 s longer than it asks,
+    as Windows' timer tick makes it last about 1.5 times as long. Counting
+    the waits instead of reading the clock would stop the command about 6 s
+    after a 1 s timeout."""
+    real_wait = subprocess.Popen.wait
+
+    def slow_wait(self, timeout=None):
+        if timeout is not None and timeout < 0.5:
+            time.sleep(0.1)
+        return real_wait(self, timeout=timeout)
+    monkeypatch.setattr(subprocess.Popen, "wait", slow_wait)
+    started = time.monotonic()
+    with pytest.raises(GenerateError) as e:
+        _run("sleep 30", tmp_path, timeout=1)
+    took = time.monotonic() - started
+    assert "timeout" in str(e.value)
+    assert took < 2.5, f"stopped {took:.1f}s after a 1s timeout"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="os.kill(pid, 0) terminates a process on Windows rather than probing it, and $$ there is an MSYS pid; test_a_grandchild_does_not_survive_the_kill_on_windows covers the tree kill")
 def test_a_grandchild_does_not_survive_the_timeout(tmp_path):
     """`shell=True` means the child is a shell; killing it alone leaves the
@@ -217,3 +237,80 @@ def test_a_grandchild_does_not_survive_the_kill_on_windows(tmp_path):
     finally:
         if proc.poll() is None:
             proc.kill()
+
+
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="the tree kill through Git's sh on Windows (TCW-237)")
+def test_a_grandchild_started_through_sh_does_not_survive_the_timeout_on_windows(tmp_path):
+    """On Windows a `generate` command runs in Git's `sh` (TCW-233), which
+    starts what it runs as native processes. When the command times out, the
+    whole tree is ended, so nothing it started holds the pipes open
+    (TCW-181's hang). Since TCW-237 round 2 the Job Object alone ends this
+    one; `taskkill /T` alone ended it before, so it goes red only with both
+    removed."""
+    from tcw.work import hooks
+    if hooks._windows_sh() is None:
+        pytest.skip("no sh on PATH or beside git.exe: the command would run in cmd")
+    marker = tmp_path / "grandchild.pid"
+    program = (f"import os, time; open({marker.as_posix()!r}, 'w').write(str(os.getpid())); "
+               "time.sleep(60)")
+    command = f'"{Path(sys.executable).as_posix()}" -c "{program}" & sleep 30'
+    pid = None
+    try:
+        with pytest.raises(GenerateError) as e:
+            _run(command, tmp_path, timeout=2)
+        assert "timeout" in str(e.value)
+        assert marker.is_file() and marker.read_text().strip(), \
+            "the grandchild never started; the test proves nothing"
+        pid = marker.read_text().strip()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            listed = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace",
+                stdin=subprocess.DEVNULL).stdout
+            if f" {pid} " not in listed:
+                return
+            time.sleep(0.1)
+        pytest.fail(f"grandchild {pid}, started through sh, outlived the timeout")
+    finally:
+        if pid is not None:
+            subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                           stdin=subprocess.DEVNULL)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="MSYS processes exist only on Windows")
+def test_an_msys_program_a_script_started_does_not_survive_the_timeout_on_windows(tmp_path):
+    """TCW-237 QA: Git's `sh` starts an MSYS program, here `sleep`, from a
+    process that then exits, so its parent id names nothing and `taskkill /T`
+    cannot reach it. It held the output pipes open, so each reader waited its
+    full 5 s, and it outlived the timeout."""
+    from tcw.work import hooks
+    if hooks._windows_sh() is None:
+        pytest.skip("no sh on PATH or beside git.exe: the command would run in cmd")
+    (tmp_path / "wait.sh").write_text(
+        "sleep 30 &\nsleep 1\ncat /proc/$!/winpid > sleep.pid\nwait\n", encoding="utf-8", newline="\n")
+    pid = None
+    try:
+        started = time.monotonic()
+        with pytest.raises(GenerateError) as e:
+            _run("sh wait.sh", tmp_path, timeout=3)
+        took = time.monotonic() - started
+        assert "timeout" in str(e.value)
+        pid = (tmp_path / "sleep.pid").read_text().strip()
+        assert pid, "the script never wrote its sleep's pid; the test proves nothing"
+        assert took < 8, f"returned {took:.1f}s after a 3s timeout"
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            listed = subprocess.run(
+                ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace",
+                stdin=subprocess.DEVNULL).stdout
+            if f" {pid} " not in listed:
+                return
+            time.sleep(0.1)
+        pytest.fail(f"the script's sleep ({pid}) outlived the timeout")
+    finally:
+        if pid:
+            subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                           stdin=subprocess.DEVNULL)

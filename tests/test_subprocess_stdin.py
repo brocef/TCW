@@ -29,7 +29,9 @@ def _spawning_calls(path: Path):
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        if ast.unparse(node.func) not in ("subprocess.run", "subprocess.Popen"):
+        # `process_tree.run` spawns too, and passes `stdin` on (TCW-243).
+        if ast.unparse(node.func) not in ("subprocess.run", "subprocess.Popen",
+                                          "process_tree.run"):
             continue
         yield (node.lineno,
                ast.unparse(node.args[0])[:60] if node.args else "?",

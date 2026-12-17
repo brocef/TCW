@@ -503,3 +503,16 @@ def test_a_record_file_that_is_a_symbolic_link_is_refused(tmp_path, tcw, running
     ran = _refused(tcw, app, f"docs/taxonomy/invoice/{name}")
     assert "symbolic link" in ran.err, ran
     assert (folder / name).is_symlink()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the read-only attribute stops a delete only on Windows")
+def test_convert_removes_a_read_only_state_file(tmp_path, tcw, running_ahead):
+    """TCW-236: the state file the conversion replaces is deleted on Windows
+    too when it is read-only, as on macOS and Linux."""
+    import stat
+    app, folder = _one_term(tmp_path, running_ahead)
+    os.chmod(folder / TAXONOMY_STATE, stat.S_IREAD)
+    ran = tcw(app, *CONVERT, "--to", "front-matter")
+    assert ran.code == 0, ran
+    assert not (folder / TAXONOMY_STATE).exists()
+    assert (folder / DESCRIPTION).read_text().startswith("---\n")

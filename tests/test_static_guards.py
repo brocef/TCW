@@ -55,6 +55,9 @@ EXEMPT = {
     # ignore refuses the run (B18); git's ignore rule is the reason, and the
     # advice is a line of .gitignore.
     ("migrate/plan.py", "ignored_blockers"),
+    # TCW-237: with no `sh` found, hooks run in cmd.exe; the `sh` TCW looks
+    # for is Git for Windows', beside `git.exe`, so the warning names it.
+    ("work/hooks.py", "_warn_no_sh"),
 }
 
 WORKTREE_SENTENCE = ("while this worktree has its own at",

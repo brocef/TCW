@@ -306,7 +306,8 @@ stage's `post` hooks, and no `pre` hooks. Creating an item with
 Each hook runs through the shell, from the project's root folder, with no
 input, and anything it prints goes to TCW's standard error. The shell is
 `sh`: `/bin/sh` on macOS and Linux, and on Windows
-the `sh` that Git for Windows installs (cmd only where there is none), so
+the `sh` that Git for Windows installs (cmd only where there is none, and
+TCW then prints a warning that says so), so
 write hooks for `sh` on every system. Under that `sh` on Windows, `$PWD`
 reads `/c/…` or `C:/…`, while the `TCW_*` variables hold `C:\…`; each form
 works there. Write a Windows path in a hook with `/`: a `\\` reaches a

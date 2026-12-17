@@ -315,15 +315,21 @@ FORMAT = "that copy is in the old format"
 
 
 def written_back(line: str, root: Path) -> None:
-    """Run the one command the advice quotes, between backticks, from the
+    """Run the first command the advice quotes, between backticks, from the
     project folder, through this system's shell (a POSIX shell, or Command
-    Prompt on Windows), exactly as the person would: the
+    Prompt on Windows, typed at its prompt), exactly as the person would: the
     interpreter it names is the one tcw runs under (this test's), with no
     substitution."""
     import subprocess
     import sys
     start = line.index("`") + 1
     command = line[start:line.index("`", start)]
+    if sys.platform == "win32":
+        # The first of the two is for Command Prompt; both are run, each in
+        # its own shell, by `test_the_write_back_commands_write_the_file_exactly`.
+        assert command.startswith(execute.for_command_prompt([sys.executable, "-c"])), command
+        typed_in("cmd", command, root)
+        return
     assert command.startswith(shell_command(sys.executable) + " -c "), command
     subprocess.run(command, shell=True, cwd=root, check=True)
 
@@ -417,35 +423,179 @@ def test_a_move_not_yet_made_does_not_say_the_new_place_is_gone(tmp_path,
     assert "delete docs/capabilities/auth" not in line
 
 
-@pytest.mark.parametrize("path", ["docs/bob's notes/a b.md", "docs/a & b/c^d.md"],
-                         ids=["apostrophe and space", "cmd metacharacters"])
-def test_the_write_back_command_survives_an_apostrophe_and_a_space(tmp_path, path):
-    """The command is quoted for the shell, so a file whose path holds an
-    apostrophe and a space, or a character Command Prompt reads as an
-    operator, is still written back exactly, by the interpreter tcw runs
-    under (TCW-234 review round 1, finding 3)."""
+WRITE_BACK_PATHS = ["docs/plain/x.md", "docs/a & b/c^d.md", "docs/bob's notes/a b.md",
+                    "docs/%USERNAME%/x.md", "docs/$HOME/x.md", "docs/50% (off) [x]/y;z.md",
+                    "docs/O\u2019Brien \u00e9t\u00e9 \U0001f600/x.md"]
+windows = pytest.mark.skipif(sys.platform != "win32", reason="Command Prompt and "
+                             "PowerShell are Windows' shells")
+
+
+def typed_in(shell: str, line: str, cwd: Path) -> str:
+    """What `shell` prints when `line` is typed at its prompt, as a person
+    pastes the advice: `cmd` and Windows PowerShell 5.1 read it from
+    standard input, as they would from the keyboard, not as a `/c`
+    argument, which it reads by other rules. Windows PowerShell 5.1 reads it
+    from a UTF-8 script outside `cwd`, which its tokenizer reads as it reads
+    a typed line, and which carries any character, where standard input
+    carries only the console's code page."""
+    import os
     import subprocess
+    import tempfile
+    system = Path(os.environ["SystemRoot"], "System32")
+    if shell == "cmd":
+        done = subprocess.run([str(system / "cmd.exe"), "/d", "/q"],
+                              input=line + "\r\nexit\r\n", cwd=cwd, capture_output=True,
+                              text=True, timeout=60)
+        return done.stdout + done.stderr
+    with tempfile.TemporaryDirectory() as folder:
+        script = Path(folder, "typed.ps1")
+        script.write_text(line + "\r\n", encoding="utf-8-sig")
+        done = subprocess.run([str(system / "WindowsPowerShell/v1.0/powershell.exe"),
+                               "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                               "-File", str(script)], cwd=cwd, capture_output=True,
+                              text=True, encoding="utf-8", errors="replace", timeout=60)
+    return done.stdout + done.stderr
+
+
+def one_record(root: Path, path: str) -> str:
     record = progress.PROGRESS
-    (tmp_path / record).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / record).write_text(yaml.safe_dump({"steps": [
+    (root / record).parent.mkdir(parents=True, exist_ok=True)
+    (root / record).write_text(yaml.safe_dump({"steps": [
         {"write": path, "phase": "C", "text": "one\ntwo\n"}]}))
-    (tmp_path / path).parent.mkdir(parents=True)
-    command = execute._write_back(path, "C", record)
-    subprocess.run(command, shell=True, cwd=tmp_path, check=True)
-    assert (tmp_path / path).read_bytes() == b"one\ntwo\n"
+    (root / path).parent.mkdir(parents=True)
+    return record
+
+
+def files(root: Path) -> list[str]:
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
+
+
+@pytest.mark.parametrize("path", WRITE_BACK_PATHS)
+def test_the_write_back_commands_write_the_file_exactly(tmp_path, path):
+    """Each command the advice gives is run as printed, in the shell it names,
+    and writes the file back byte for byte and nothing else, whatever the
+    path holds: a space, an apostrophe, an operator of either shell, or a
+    `%name%` cmd would expand (TCW-234 review round 1, finding 3; TCW-235)."""
+    import subprocess
+    commands = execute._write_back(path, "C", progress.PROGRESS)
+    if sys.platform != "win32":
+        [(where, command)] = commands
+        record = one_record(tmp_path, path)
+        subprocess.run(command, shell=True, cwd=tmp_path, check=True)
+        assert (tmp_path / path).read_bytes() == b"one\ntwo\n"
+        return
+    assert [where for where, _ in commands] == ["in Command Prompt", "in PowerShell"]
+    for where, command in commands:
+        root = tmp_path / where.split()[-1]
+        root.mkdir()
+        record = one_record(root, path)
+        printed = typed_in("cmd" if where == "in Command Prompt" else "powershell",
+                           command, root)
+        assert (root / path).exists(), (where, command, printed)
+        assert (root / path).read_bytes() == b"one\ntwo\n", (where, printed)
+        assert files(root) == sorted([record, path]), (where, printed)
+
+
+ARGUMENTS = ["plain", "a b", "a & b", "c ^ d", "x|y<z>w", "%USERNAME% x", "%NOSUCHVAR%",
+             "100%", "%%", "$HOME `x", "it's", "50% (off) [x], y;z", "!x!", "C:\\a\\%x%\\b",
+             "back\\slash \\\\ two"]
+SHOW = "import sys, json; print('<<' + json.dumps(sys.argv[1:]) + '>>')"
+
+
+def passed(shell: str, argv: list[str], cwd: Path) -> list[str]:
+    import json
+    quote = execute.for_command_prompt if shell == "cmd" else execute.for_powershell
+    printed = typed_in(shell, quote(argv), cwd)
+    assert "<<" in printed, printed
+    return json.loads(printed[printed.rindex("<<") + 2:printed.rindex(">>")])
+
+
+@windows
+@pytest.mark.parametrize("shell", ["cmd", "powershell"])
+@pytest.mark.parametrize("argument", ARGUMENTS)
+def test_each_shell_passes_every_argument_unchanged(tmp_path, shell, argument):
+    assert passed(shell, [sys.executable, "-c", SHOW, argument], tmp_path) == [argument]
+
+
+@windows
+@pytest.mark.parametrize("argument", ["O\u2019Brien", "a\u2018b\u201ac\u201bd", "it's \u2019 '",
+                                      "\u00e9t\u00e9 \U0001f600"])
+def test_powershell_passes_every_single_quote_unchanged(tmp_path, argument):
+    """PowerShell reads `‘ ’ ‚ ‛` as single quotes too, so each is doubled
+    like `'` (TCW-235 review round 1, finding 1)."""
+    assert passed("powershell", [sys.executable, "-c", SHOW, argument], tmp_path) == [argument]
+
+
+@pytest.mark.parametrize("value", ["plain", "a\\b", "it's", "O\u2019Brien", "\u00e9t\u00e9",
+                                   "\U0001f600", "\udc80 lone", "tab\tnew\nline", "\x7f\x80"])
+def test_the_program_s_strings_are_printable_ascii_and_read_back_exactly(value):
+    """No shell's code page and no quote character of PowerShell's can
+    change the program: its strings are printable ASCII, with no `"`, and
+    read back as the text they stand for, a lone surrogate included (TCW-235
+    review round 1, finding 3)."""
+    import ast
+    literal = execute._python_text(value)
+    assert literal.isascii() and literal.isprintable() and '"' not in literal, ascii(literal)
+    assert ast.literal_eval(literal) == value
+
+
+@windows
+@pytest.mark.parametrize("argument", ["ends with \\", "ends with two \\\\", "a b\\", "x\\"])
+def test_command_prompt_passes_a_trailing_backslash_unchanged(tmp_path, argument):
+    """The `\\` before the quote the quoting adds is doubled, so the C runtime
+    does not read `\\"` as a quote in the text."""
+    assert passed("cmd", [sys.executable, "-c", SHOW, argument], tmp_path) == [argument]
+
+
+@pytest.mark.parametrize("argument", ['say "hi"'])
+def test_command_prompt_refuses_a_double_quote(argument):
+    with pytest.raises(ValueError):
+        execute.for_command_prompt(["py", argument])
+
+
+@pytest.mark.parametrize("argument", ['say "hi"', "a b\\", "", "x\\"])
+def test_powershell_refuses_what_windows_powershell_would_change(argument):
+    """Windows PowerShell 5.1 passes `'a b\\'` as `a b"`, drops `''`, and
+    mangles a `"`. None of the write-back's arguments has any of these."""
+    with pytest.raises(ValueError):
+        execute.for_powershell(["py", argument])
 
 
 @pytest.mark.parametrize("argv, line", [
-    (["C:\\py.exe", "-c", "x"], "C:\\py.exe -c x"),
-    (["py", "-c", 'open("a & b")'], 'py -c "open(\\"a ^& b\\")"'),
-    (["py", "a&b", "c|d"], "py a^&b c^|d"),
-    (["py", "a b&c"], 'py "a b&c"'),
+    (["C:\\py.exe", "-c", "x"], '"C:\\py.exe" "-c" "x"'),
+    (["py", "a & b"], '"py" "a & b"'),
+    (["py", "%USERNAME%"], '"py" ""%"USERNAME"%""'),
+    (["py", "C:\\a\\"], '"py" "C:\\a\\\\"'),
+    (["py", "a\\%b"], '"py" "a\\\\"%"b"'),
 ])
-def test_command_prompt_sees_its_operators_escaped_outside_its_quotes(argv, line):
-    """To cmd every `"` opens or closes a quote, `\\"` included, so the `&`
-    in a quoted Python string falls outside cmd's quotes and is escaped; one
-    inside cmd's quotes is left as it is."""
+def test_command_prompt_quotes_every_argument(argv, line):
+    """Every argument in `"…"`, so no operator of cmd's is outside a quote;
+    a `%` outside them, so that the name between two is quoted, and no
+    variable's; and a
+    `\\` before a quote the quoting adds doubled."""
     assert execute.for_command_prompt(argv) == line
+
+
+def test_powershell_runs_every_argument_single_quoted():
+    assert execute.for_powershell(["C:\\py.exe", "-c", "it's $x"]) == \
+        "& 'C:\\py.exe' '-c' 'it''s $x'"
+
+
+def test_off_windows_the_advice_is_unchanged(monkeypatch):
+    """The POSIX command and its advice are byte for byte what they were
+    before TCW-235, captured from that code."""
+    import os
+    monkeypatch.setattr(os, "name", "posix")
+    monkeypatch.setattr(sys, "executable", "/usr/bin/python3")
+    command = ("/usr/bin/python3 -c 'import yaml; s = next(s for s in yaml.safe_load(open("
+               "\".tcw/r.yaml\", encoding=\"utf-8\"))[\"steps\"] if s.get(\"write\") == "
+               "\"docs/a b.md\" and s[\"phase\"] == \"C\"); open(\"docs/a b.md\", \"w\", "
+               "encoding=\"utf-8\", newline=\"\").write(s[\"text\"])'")
+    assert execute._write_back("docs/a b.md", "C", ".tcw/r.yaml") == \
+        [("in a POSIX shell", command)]
+    assert ("is C, and, run from the project folder in a POSIX shell, `" + command
+            + "` writes it back; run 'tcw migrate' again;") \
+        in execute._written("docs/a b.md", "C", ".tcw/r.yaml")
 
 
 def test_an_old_place_deleted_before_the_move_is_described_truly(tmp_path,
@@ -469,7 +619,9 @@ def test_the_advice_names_the_shell_its_command_is_quoted_for(tmp_path, monkeypa
     append(root, "docs/capabilities/x/tcw-capability.yaml")
     line = b17(run(root))
     if sys.platform == "win32":
-        assert "in Command Prompt (in PowerShell, with '& ' before it)" in line
+        assert "in Command Prompt, `\"" in line
+        assert "`, or in PowerShell, `& '" in line
+        assert "with '& ' before it" not in line
         assert "POSIX shell" not in line
     else:
         assert "in a POSIX shell" in line and "Command Prompt" not in line

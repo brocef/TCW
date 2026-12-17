@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -20,8 +22,10 @@ windows = pytest.mark.skipif(sys.platform != "win32", reason="the Windows shell"
 @pytest.fixture(autouse=True)
 def fresh_lookup():
     hooks._windows_sh.cache_clear()
+    hooks._warn_no_sh.cache_clear()
     yield
     hooks._windows_sh.cache_clear()
+    hooks._warn_no_sh.cache_clear()
 
 
 def _run(command: str, tmp_path: Path, env: dict | None = None):
@@ -141,3 +145,86 @@ def test_the_sh_found_here_is_not_wsl_bash():
     assert found is not None
     assert Path(found).name.lower() == "sh.exe"
     assert "system32" not in found.lower()
+
+
+# --- TCW-237: running a hook in cmd is said, once -------------------------------
+
+NO_SH = ("warning: no sh was found on PATH or beside git.exe, so hooks and generate "
+         "commands run in cmd.exe, which reads a command written for sh differently; "
+         "install Git for Windows, or put its sh on PATH\n")
+
+
+def test_with_no_sh_a_warning_is_printed_once(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert shell_args("x") == ("x", True)
+    assert shell_args("y") == ("y", True)
+    printed = capsys.readouterr()
+    assert printed.err == NO_SH and printed.out == ""
+
+
+def test_with_sh_nothing_is_printed(monkeypatch, tmp_path, capsys):
+    sh = tmp_path / "bin" / "sh.exe"
+    sh.parent.mkdir()
+    sh.write_bytes(b"")
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("PATH", str(sh.parent))
+    assert shell_args("x") == ([str(sh), "-c", "x"], False)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_off_windows_nothing_is_printed(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert shell_args("x") == ("x", True)
+    assert capsys.readouterr() == ("", "")
+
+
+def _running(pid: str) -> bool:
+    """Whether Windows process `pid` is still running."""
+    listed = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True,
+                            text=True, encoding="utf-8", errors="replace",
+                            stdin=subprocess.DEVNULL).stdout
+    return f" {pid} " in listed
+
+
+def test_a_hook_over_its_timeout_is_stopped_at_the_timeout(tmp_path):
+    """TCW-243: on Windows `tcw` used to wait for a timed-out hook to end by
+    itself, since only `sh` was killed and the `sleep` it started kept the
+    output pipes open."""
+    if sys.platform == "win32" and hooks._windows_sh() is None:
+        pytest.skip("no sh on PATH or beside git.exe")
+    started = time.monotonic()
+    failure = run_bindings([Binding("command", "sleep 30")], tmp_path, dict(os.environ),
+                           timeout=1, label="pre")
+    took = time.monotonic() - started
+    assert failure is not None and "exceeded the 1s timeout" in str(failure), failure
+    assert took < 6, f"returned {took:.1f}s after a 1s timeout"
+
+
+@windows
+def test_a_hook_over_its_timeout_leaves_nothing_it_started_running(tmp_path):
+    """TCW-243: what a script started, an MSYS `sleep` whose parent has exited
+    and which `taskkill /T` cannot reach, is ended with the hook."""
+    if hooks._windows_sh() is None:
+        pytest.skip("no sh on PATH or beside git.exe")
+    (tmp_path / "wait.sh").write_text(
+        "sleep 30 &\nsleep 1\ncat /proc/$!/winpid > sleep.pid\nwait\n", encoding="utf-8", newline="\n")
+    pid = None
+    try:
+        started = time.monotonic()
+        failure = run_bindings([Binding("command", "sh wait.sh")], tmp_path, dict(os.environ),
+                               timeout=3, label="pre")
+        took = time.monotonic() - started
+        assert failure is not None and "exceeded the 3s timeout" in str(failure), failure
+        pid = (tmp_path / "sleep.pid").read_text().strip()
+        assert pid, "the script never wrote its sleep's pid; the test proves nothing"
+        assert took < 8, f"returned {took:.1f}s after a 3s timeout"
+        deadline = time.monotonic() + 5
+        while _running(pid) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert not _running(pid), f"the hook's sleep ({pid}) outlived the timeout"
+    finally:
+        if pid:
+            subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True,
+                           stdin=subprocess.DEVNULL)

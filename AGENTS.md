@@ -124,7 +124,9 @@ python -m venv .venv
 
 Run both from the worktree's root, then run pytest and `tcw` from that
 environment (`.venv/bin/pytest`, `.venv/bin/tcw`), with the current directory
-set to the worktree. `.venv/` is ignored, so nothing needs undoing when the
+set to the worktree. On Windows the same programs are in `.venv\Scripts\`
+(`.venv\Scripts\pip`, `.venv\Scripts\pytest`, `.venv\Scripts\tcw`), and in
+Command Prompt the extras take double quotes, `".[dev]"`. `.venv/` is ignored, so nothing needs undoing when the
 worktree is removed.
 
 ## Measuring the skill layer
