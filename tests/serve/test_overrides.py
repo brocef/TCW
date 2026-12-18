@@ -256,3 +256,15 @@ def test_the_revision_covers_the_inherited_member(family, served):
     answer = served.patch("/api/capabilities/cli%2Fx",
                           {"revision": revision, "fields": {"Lifecycle": "Stable"}})
     assert_error(answer, 409, "stale-revision")
+
+
+def test_tcw208_a_link_into_a_store_not_fetched_says_so(family, serve_project):
+    """`core` is here, so the reason is not that it is another project."""
+    from nodeconfig import set_component_key
+    core, app = family
+    set_component_key(core, "taxonomy", "path", "../nowhere")
+    set_component_key(core, "taxonomy", "repository",
+                      {"url": "https://example.invalid/core-taxonomy.git"})
+    uri = "tcw://core.taxonomy/money"
+    answer = serve_project(app).post("/api/resolve", {"uris": [uri]}).json[uri]
+    assert answer["reason"] == "unresolved" and "project provision" in answer["detail"]
