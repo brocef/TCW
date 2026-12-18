@@ -251,6 +251,7 @@ def _configured_path_problem(project_root: Path, comp: str) -> str | None:
     looks like. A third spelling of the store layout is exactly the drift the
     shared ladder exists to prevent.
     """
+    from tcw.store.fs import LocationProjectAbsent
     config_path = project_root / SENTINEL
     try:
         config = load_yaml(config_path, unique=True)
@@ -261,12 +262,22 @@ def _configured_path_problem(project_root: Path, comp: str) -> str | None:
     if not isinstance(configured, str) or not configured.strip():
         return None
     store_cls = STORE_CLASSES[comp]
-    raw_root = store_cls._local_root(project_root, configured, url=declared_url(section))
-    if not raw_root.exists():
-        return None
     try:
+        # Raises for an address naming a project that is not here: the
+        # declaration answers for that one, or the opening itself reports it.
+        raw_root = store_cls._local_root(project_root, configured,
+                                         url=declared_url(section))
+        try:
+            raw_root.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        except OSError as error:
+            return (f"{path_text(config_path)}: {comp}.path cannot be read: "
+                    f"{path_text(raw_root)}: {error.strerror}")
         store_cls._open_at(raw_root, project_root, config_path,
                            external=True, must_exist=True)
+    except LocationProjectAbsent:
+        return None                      # not here, which is not wrong
     except StoreLocationUnusable as unusable:
         return str(unusable)
     except Exception:

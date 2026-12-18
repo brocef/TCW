@@ -30,6 +30,12 @@ Changed: `tcw.capabilities/cli/validate-a-project`.
 
 **D4.** The records gate is unchanged: what could not be checked still stops the move.
 
+**D5** (added at review). What names an object in a store that has not been fetched is `unresolved` too: a capability's `Subject` and `Feature`, a term's references, and a `tcw://` link. `Locator` answers so, as it already does for a project that is not here. Without this a fresh clone with one such reference still failed.
+
+**D6** (added at review). When the declared repository has been fetched and has no folder at `repository.path`, opening the store fails as a wrong declaration (`StoreDeclarationError`) and not as one not fetched. Something here is wrong, and `tcw project provision`, which the old message named, refuses that clone. A checkout of the same repository that is here as another project of the graph does not count: it may be at another commit, and the store can still be fetched.
+
+**D7** (added at review). A `path` that is an address into a project that is not here is not a wrong path, so it adds no error when a `repository` is declared beside it. It used to end the whole run with one line. A `path` that cannot be read is an error.
+
 ## Abstraction litmus test
 
 "Declared, and not available here" is a state any store reaches, as `StoreNotProvisioned` says: a tracker without credentials is the same case.
@@ -48,6 +54,9 @@ Changed: `tcw.capabilities/cli/validate-a-project`.
 4. With a `path` that names a file and an unfetched repository as well: one error for the path, one `unresolved`, exit 1.
 5. A malformed `repository` is still an error.
 6. `tcw work advance` past the records gate is still refused in case 1.
+7. A `Subject`, a vocabulary reference and a link into a store not fetched are `unresolved`, exit 0.
+8. A fetched repository without the declared folder is an error that names `repository.path` and not `tcw project provision`.
+9. With a `path` into a project that is not here and a `repository` beside it, every other finding is still listed.
 
 ## Risks
 

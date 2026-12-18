@@ -236,11 +236,14 @@ stops after the configuration findings and that problem.
   themselves. An object's address is checked in its owner's own store; a
   folder address is checked for its form and that its project can be
   located, not that the folder exists. A link into a project that is not on
-  this machine is **unresolved**.
+  this machine, or into a store whose repository has not been fetched here, is
+  **unresolved**.
 - **Each store**, that it can be opened. One declared in a repository that has
   not been fetched here is **unresolved**, with the command that fetches it, so
-  a fresh clone passes; its records are not checked. Any other reason, such as a
-  `path` that names a file, is an **error**.
+  a fresh clone passes; its records are not checked, and what names one of them,
+  such as a capability's `Subject`, is **unresolved** too. Any other reason is
+  an **error**, such as a `path` that names a file, or a `repository` that has
+  been fetched and has no folder at its `path`.
 - **Taxonomy and capabilities**: each of the project's own objects as the
   project sees it, combined with what it inherits; the references between
   records, `parent` included; and overrides, as

@@ -58,6 +58,7 @@ import sys
 import time
 from pathlib import Path
 
+from evals.coverage import shipped_skills
 from evals.seed_fixture import TCW_ENV, refuse_bare_inside_a_project, seed
 
 REPO = Path(__file__).resolve().parent.parent
@@ -118,8 +119,7 @@ def skill_rules() -> list[str]:
     settings, which may hold such a rule, are not loaded (TCW-240). Each is
     the exact form the refusal itself names. A rule names a skill and no
     folder, so it does not widen where the sandbox lets Bash write."""
-    return [f"Skill(tcw:{skill.parent.name})"
-            for skill in sorted((REPO / "skills").glob("*/SKILL.md"))]
+    return [f"Skill(tcw:{name})" for name in sorted(shipped_skills())]
 
 
 def run_settings() -> dict:

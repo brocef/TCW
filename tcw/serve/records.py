@@ -382,7 +382,7 @@ def resolve(request: Request):
         if not isinstance(uri, str):
             continue
         found = resolve_address(request.root, uri)
-        if not found.ok and found.outcome == UNRESOLVED:
+        if not found.ok and found.outcome == UNRESOLVED and not found.project_here:
             result[uri] = {"ok": False, "reason": "other-project",
                            "project": parse_address(uri).project}
         elif not found.ok:

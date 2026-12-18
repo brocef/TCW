@@ -3748,6 +3748,9 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 # capability checked here names a Subject or Feature: otherwise
                 # nothing went unchecked, and every save would carry the line.
                 unchecked = f"Subject and Feature not checked: {e}"
+                # Not fetched is not wrong, and a fresh clone passes (TCW-208).
+                unchecked_level = "unresolved" if isinstance(e, StoreNotProvisioned) \
+                    else "error"
         if identifier is None:
             problems += self._legacy_config_problems()     # see FsTaxonomyStore.check
         view, self.view_error = _view_or_error(self)
@@ -3811,7 +3814,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             for level, problem in self._ref_problems(declared, taxonomy):
                 problems.append(Finding(level, where, problem))
             if unchecked and (declared.get("Subject") or declared.get("Feature")):
-                error(unchecked)
+                problems.append(Finding(unchecked_level, where, unchecked))
                 unchecked = ""
             d = self.root / path
             listed = _as_list(decl.fields.get("prependedDocs")) + \
@@ -4341,7 +4344,16 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
             external=True, must_exist=True, declaration=declaration,
             active_root=active_root)
     except StoreLocationUnusable:
-        pass                                                    # same rule
+        # The declared repository is here, so fetching it is not what is
+        # missing: `tcw project provision` refuses this clone too, and never
+        # fetches into it. What is declared, or the clone, is wrong (TCW-208).
+        checkout = checkout_root(project_root, declaration)
+        if checkout.exists():
+            raise StoreDeclarationError(
+                f"{path_text(config_path)}: {component}.repository: {declaration.url} is "
+                f"here, at {path_text(checkout)}, and has no {component} store at "
+                f"'{declaration.path or '.'}'; correct {component}.repository.path, or "
+                f"bring that clone up to date") from None
     # The command that fetches *this* store: run in its own project, which
     # is not the active one when an inheriting project reads it (TCW-115
     # Design 7.2). `active_root` is given only for another project's store.

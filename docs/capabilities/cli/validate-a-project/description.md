@@ -41,7 +41,9 @@ There are three severities, and only one fails the run:
   still exits 0.
 - `unresolved` — something declared that cannot be checked from here: a project
   that is not on this machine, a reference into one, or a store kept in a
-  repository that has not been fetched. The run still exits 0.
+  repository that has not been fetched, and a reference into that store. The run
+  still exits 0. A repository that has been fetched and does not hold the folder
+  its `path` names is an error.
 
 **Connections between projects.** Missing or invalid IDs, a malformed
 `parents:` or `children:` entry, a project named both as a parent and as a

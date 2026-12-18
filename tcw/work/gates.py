@@ -582,7 +582,7 @@ class _LedgerReader:
             return Present()
         if found.kind == MISSING_OBJECT:
             return ABSENT
-        # The locator answers UNRESOLVED only for a project not on this machine.
+        # The locator answers UNRESOLVED only for what is not on this machine.
         return Unchecked(found.message, absent=True) if found.kind == UNRESOLVED \
             else Invalid(found.message)
 
