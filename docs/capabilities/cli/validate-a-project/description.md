@@ -95,15 +95,14 @@ reported once for each store that has one.
 error naming the file and the key, and the other checks still run over the items
 that can be read. An item whose stage is not in the stage table, or is disabled
 in this project, is reported. While an item is still being worked, its
-`capabilities.yaml` is checked for paths that cannot be right. The
-`capabilities-start.yaml` that TCW writes beside it is an error when it cannot be
-read. An entry there
+`capabilities.yaml` is checked for paths that cannot be right. An entry there
 that could not be checked because what it needs is not on this machine (its
 project, the repository its ledger is kept in, or a project that ledger
 inherits from, or the repository that project's ledger is kept in) is
 `unresolved`; an entry that could not be checked for a
 reason on this machine (a project that keeps no ledger, or a ledger that
-cannot be read) is an error. A work store
+cannot be read) is an error. So is a `capabilities-start.yaml`, the file TCW
+writes beside it, that cannot be read. A work store
 shared with another project in this repository, which would mix their items, is
 an error.
 
