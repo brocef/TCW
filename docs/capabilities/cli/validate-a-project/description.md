@@ -84,7 +84,7 @@ other two are errors. The last is
 reported even when no local store can be opened to report it through. A store
 that cannot be opened is one finding beside the others rather than the end of
 the run, so one unprovisioned store does not hide the rest. A `<component>.path`
-that names a folder holding no store, in a project that also declares a home
+that names a file rather than a folder, in a project that also declares a home
 repository it has not obtained, is two findings, not one; a configured path that
 simply does not exist stays silent when a home repository is declared, because
 that is the ordinary state of a checkout holding only the code. A taxonomy or

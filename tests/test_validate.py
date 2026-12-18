@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from nodeconfig import set_component_key
+
 from tcw.cli import main
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore, init
 from tcw.validate import validate
@@ -419,8 +421,6 @@ def test_a_broken_path_and_an_unprovisioned_declaration_are_two_problems(tmp_pat
     joined = "\n".join(problems)
     assert str(half) in joined, "the unusable configured path must be named"
     assert "has not been provisioned here" in joined
-    # The path is wrong here; the store is only not here yet (TCW-208).
-    assert [f.severity for f in validate(root)] == ["error", "unresolved"]
 
 
 def test_an_absent_path_with_a_declaration_is_one_problem(tmp_path):
@@ -437,6 +437,32 @@ def test_an_absent_path_with_a_declaration_is_one_problem(tmp_path):
     assert "nowhere" not in problems[0]
     assert [f.severity for f in validate(root)] == ["unresolved"]
     assert "tcw project provision" in problems[0]
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_a_path_that_is_a_file_is_an_error_beside_the_store_not_fetched(tmp_path, component):
+    """The path is wrong here; the store is only not here yet (TCW-208)."""
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "a-file").write_text("not a store")
+    set_component_key(root, component, "path", "../a-file")
+    set_component_key(root, component, "repository",
+                      {"url": "https://example.invalid/orchestrator.git"})
+    found = [f for f in validate(root) if f.message.startswith(component)
+             or "has not been provisioned here" in f.message]
+    assert [f.severity for f in found] == ["error", "unresolved"], found
+    assert "a-file" in found[0].message
+    assert "tcw project provision" in found[1].message
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_a_path_that_is_a_file_is_an_error_with_no_declaration(tmp_path, component):
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "a-file").write_text("not a store")
+    set_component_key(root, component, "path", "../a-file")
+    found = [f for f in validate(root) if "a-file" in f.message]
+    assert found and {f.severity for f in found} == {"error"}, found
+    if component == "work":
+        assert len(found) == 1, found
 
 
 def test_a_malformed_declaration_is_still_an_error(tmp_path):

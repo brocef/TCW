@@ -26,7 +26,7 @@ Changed: `tcw.capabilities/cli/validate-a-project`.
 
 **D2.** `InheritedUnavailable` gets a property-like field `absent`: true when the reason is `missing`, or when it is `store` and the store's own error is `StoreNotProvisioned`. `registry.unavailable` takes the error in place of its text, so the message is unchanged. `_unchecked_from` asks `absent`.
 
-**D3.** `tcw validate` reports `StoreNotProvisioned` of one of the project's own stores as `unresolved`, for all three axes. Every other failure to open a store stays an error, with a `path` that names a folder with no store among them: a project with both problems has one error and one `unresolved` finding.
+**D3.** `tcw validate` reports `StoreNotProvisioned` of one of the project's own stores as `unresolved`, for all three axes. Every other failure to open a store stays an error, with a `path` that names a file among them (since 4.0 any folder can be a store): a project with both problems has one error and one `unresolved` finding.
 
 **D4.** The records gate is unchanged: what could not be checked still stops the move.
 
@@ -45,7 +45,7 @@ Changed: `tcw.capabilities/cli/validate-a-project`.
 1. An entry owned by a parent that is here, whose ledger is in an unfetched repository, is `unresolved`, and so is one whose owner inherits from such a parent. The run exits 0.
 2. The same parent with a ledger that is here and cannot be read: the entry is an error, exit 1.
 3. A project whose own taxonomy, capabilities or work store is in an unfetched repository: one `unresolved` finding that names `tcw project provision`, and exit 0.
-4. With a `path` that holds no store and an unfetched repository as well: one error for the path, one `unresolved`, exit 1.
+4. With a `path` that names a file and an unfetched repository as well: one error for the path, one `unresolved`, exit 1.
 5. A malformed `repository` is still an error.
 6. `tcw work advance` past the records gate is still refused in case 1.
 

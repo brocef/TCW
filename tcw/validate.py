@@ -766,6 +766,14 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     # work store, and an unreadable item is one of their own findings.
     if work and target is None and "work" not in unusable and _checks_work(project_root):
         findings, note = _work_findings(project_root, registry)
+        # A path that cannot be used, when the store it falls back to opens or
+        # is only not fetched; any other failure to open already names it.
+        configured = _configured_path_problem(project_root, "work")
+        if configured is not None:
+            configured = _config_message(ValueError(configured), project_root)
+            if not any(f.severity == "error" and configured in f.message
+                       for f in findings):
+                problems.append(Finding("error", _config_file(project_root), configured))
         problems += findings
         if note is not None:
             notes.append(note)

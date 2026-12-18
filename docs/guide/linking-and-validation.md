@@ -240,7 +240,7 @@ stops after the configuration findings and that problem.
 - **Each store**, that it can be opened. One declared in a repository that has
   not been fetched here is **unresolved**, with the command that fetches it, so
   a fresh clone passes; its records are not checked. Any other reason, such as a
-  `path` that names a folder holding no store, is an **error**.
+  `path` that names a file, is an **error**.
 - **Taxonomy and capabilities**: each of the project's own objects as the
   project sees it, combined with what it inherits; the references between
   records, `parent` included; and overrides, as
