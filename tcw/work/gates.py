@@ -23,9 +23,11 @@ from typing import Callable, Iterable, NamedTuple, Protocol
 
 import yaml
 
-from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
+from tcw.errors import (InheritedUnavailable, ProjectGraphError, StateFileProblem,
+                        Unreachable)
 from tcw.ids import FullId, IdError, parse_stored
 from tcw.locate import FOUND, MISSING as MISSING_OBJECT, UNRESOLVED
+from tcw.output import wrote
 from tcw.reference_fields import names as ref_names
 from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
@@ -91,6 +93,11 @@ class RecordsReader(Protocol):
 
     def term(self, term: str) -> Present | _Answer | Unchecked | Invalid: ...
 
+    def revision(self, namespace: str, name: str) -> str | None:
+        """A token for the owner's own object, which changes when its content
+        does, or None when there is none or it cannot be read."""
+        ...
+
 
 # ---------------------------------------------------------------------------
 # The declaration file
@@ -136,7 +143,7 @@ def parse_declarations(path: Path) -> Declared | str:
         return Declared()
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+    except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if raw is None:
         return Declared()
@@ -168,6 +175,109 @@ def parse_declarations(path: Path) -> Declared | str:
                     return names
                 fields[f"term_{kind}"] = names
     return Declared(**fields)
+
+
+# ---------------------------------------------------------------------------
+# The starting revisions (TCW-5)
+
+_STARTS_SCHEMA = 1
+
+
+def _changed(declared: Declared) -> Iterable[tuple[str, str]]:
+    """Each record declared changed, as `(namespace, full identifier)`."""
+    yield from (("capabilities", name) for name in declared.changed)
+    yield from (("taxonomy", name) for name in declared.term_changed)
+
+
+def read_starts(path: Path) -> dict[str, str] | str:
+    """The revision each declared change started from, by full identifier, or
+    a string saying what is wrong with the file. A missing file records none."""
+    if not path.exists():
+        return {}
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        return f"cannot be read: {error}"
+    if not isinstance(raw, dict) or set(raw) != {"schema", "revisions"} \
+            or raw["schema"] != _STARTS_SCHEMA:
+        return (f"must hold `schema: {_STARTS_SCHEMA}` and `revisions`; only TCW "
+                f"writes this file")
+    found = raw["revisions"]
+    if not isinstance(found, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in found.items()):
+        return "'revisions' must map full identifiers to text"
+    return found
+
+
+def _write_starts(layout: Layout, slug: Slug, found: dict[str, str]) -> None:
+    path = layout.starts_file(slug)
+    path.write_text(yaml.safe_dump({"schema": _STARTS_SCHEMA, "revisions": found},
+                                   sort_keys=False), encoding="utf-8")
+    wrote(path)
+
+
+def mark_started(layout: Layout, slug: Slug) -> None:
+    """Record that the implementation has started and that what the records
+    were then is not known, so that no later move takes a start from a record
+    that may have been edited."""
+    _write_starts(layout, slug, {})
+
+
+def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
+    """Record what each record the item declares it changes is now. The caller
+    does this once, as the implementation starts; the records gate compares.
+    An item with a declaration gets the file even when there is nothing to
+    record, as `mark_started` says why."""
+    path = layout.capabilities_file(slug)
+    if not path.exists():
+        return
+    declared = parse_declarations(path)
+    # What is wrong with a declaration is the records gate's to say.
+    changed = () if isinstance(declared, str) else _changed(declared)
+    found = {name: revision for namespace, name in changed
+             if (revision := reader.revision(namespace, name)) is not None}
+    _write_starts(layout, slug, found)
+
+
+def not_compared(layout: Layout, slug: Slug) -> list[str]:
+    """The declared changes with no recorded start, which the records gate
+    let past without knowing whether they were made."""
+    declared = parse_declarations(layout.capabilities_file(slug))
+    starts = read_starts(layout.starts_file(slug))
+    if isinstance(declared, str) or isinstance(starts, str):
+        return []
+    return [name for _, name in _changed(declared) if name not in starts]
+
+
+def starts_file_problem(layout: Layout, slug: Slug) -> str | None:
+    """What is wrong with the item's starts file itself, or None."""
+    path = layout.starts_file(slug)
+    starts = read_starts(path)
+    return f"{path.name}: {starts}" if isinstance(starts, str) else None
+
+
+def _start_problems(layout: Layout, slug: Slug, declared: Declared,
+                    reader: RecordsReader) -> list[str]:
+    if (problem := starts_file_problem(layout, slug)):
+        return [problem]
+    starts, problems = read_starts(layout.starts_file(slug)), []
+    for namespace, name in _changed(declared):
+        if name not in starts:
+            continue
+        # As the gate's other questions name it.
+        label = f"term {name}" if namespace == "taxonomy" else name
+        revision = reader.revision(namespace, name)
+        if revision is None:
+            problems.append(f"{label}: declared changed, but it could not be read to "
+                            f"compare it with what it was when the implementation "
+                            f"started; `tcw validate` says why")
+        elif revision == starts[name]:
+            problems.append(f"{label}: declared changed, but in this checkout it is as it "
+                            f"was when the implementation started; change the record, or "
+                            f"take the entry out of "
+                            f"{layout.capabilities_file(slug).name} if it was listed by "
+                            f"mistake")
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -255,7 +365,8 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
     With `finished=False` (mid-work, for `tcw validate`) only what is wrong at
     any point is reported: an unreadable or malformed file, an answer that
     could not be checked, and a removal no local change can satisfy. A change
-    simply not made yet is not reported until `finished`.
+    simply not made yet is not reported until `finished`, and neither is a bad
+    starts file, which `tcw validate` asks `starts_file_problem` about.
     """
     path = layout.capabilities_file(slug)
     declared = parse_declarations(path)
@@ -265,6 +376,11 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
                 if (p := _capability_problem(kind, name, reader, finished))]
     problems += [p for kind, name in declared.terms()
                  if (p := _term_problem(kind, name, reader, finished))]
+    if finished:
+        # An entry the questions above already refuse is not refused twice.
+        refused = {p.split(": ", 1)[0] for p in problems}
+        problems += [p for p in _start_problems(layout, slug, declared, reader)
+                     if p.split(": ", 1)[0] not in refused]
     return problems
 
 
@@ -421,18 +537,20 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
 
 # An entry whose owner's view cannot be built here is unchecked, like one
 # that cannot be read (TCW-112 Design 7.1).
-_READ_ERRORS = (RefError, ValueError, yaml.YAMLError, InheritedUnavailable)
+_READ_ERRORS = (RefError, ValueError, yaml.YAMLError, InheritedUnavailable,
+                StateFileProblem)
 
 
 def _unchecked_from(error: Exception) -> Unchecked:
     """The `Unchecked` answer for a caught exception, saying whether its cause
     is that something is not on this machine (TCW-147): a project
-    (`Unreachable`), a store's repository (`StoreNotProvisioned`), or a
-    project the owner inherits from (`InheritedUnavailable` whose `reason` is
-    `"missing"`). An `InheritedUnavailable` for an unreadable parent or store,
-    and every other error, is something on this machine that is wrong."""
+    (`Unreachable`), a store's repository (`StoreNotProvisioned`), or either
+    of the two for a project the owner inherits from (`InheritedUnavailable`
+    that is `absent`, TCW-208). An `InheritedUnavailable` for an unreadable
+    parent or store, and every other error, is something on this machine that
+    is wrong."""
     absent = isinstance(error, (Unreachable, StoreNotProvisioned)) or (
-        isinstance(error, InheritedUnavailable) and error.reason == "missing")
+        isinstance(error, InheritedUnavailable) and error.absent)
     return Unchecked(str(error), absent=absent, cause=error)
 
 
@@ -500,9 +618,25 @@ class _LedgerReader:
             return Present()
         if found.kind == MISSING_OBJECT:
             return ABSENT
-        # The locator answers UNRESOLVED only for a project not on this machine.
+        # The locator answers UNRESOLVED only for what is not on this machine.
         return Unchecked(found.message, absent=True) if found.kind == UNRESOLVED \
             else Invalid(found.message)
+
+
+    def revision(self, namespace: str, name: str) -> str | None:
+        # What cannot be found or read has none: the gate's own questions say
+        # why, and a start that is not recorded is named as not compared.
+        try:
+            full_id = parse_stored(name, namespace)
+            if full_id.project == self.project_id:
+                store = self.own if namespace == "capabilities" else self.taxonomy
+            else:
+                store = self.locator.owner_store(full_id.project, namespace,
+                                                 self.project_root)
+            return None if store is None else store.own_revision(full_id.id_path)
+        except (IdError, Unreachable, ProjectGraphError, OSError, TypeError,
+                *_READ_ERRORS):              # TypeError: a key that is no text
+            return None
 
 
 def ledger_reader(own: FsCapabilitiesStore | None, project_id: str, locator,

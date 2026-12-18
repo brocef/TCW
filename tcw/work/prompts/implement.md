@@ -33,8 +33,8 @@ finished: never first, to fill in later.
 
 1. Work the plan's steps in order.
 2. **Change the taxonomy and capability records in the same change as the
-   code**, as `capabilities.yaml` in the folder `tcw work path <slug>` prints
-   declares, so review finds them true. Write that file first if no earlier
+   code**, and not before this stage, as `capabilities.yaml` in the folder
+   `tcw work path <slug>` prints declares. Write that file first if no earlier
    stage did. Give every new capability its status, normally `Supported`.
 3. **Write the failing test first and watch it fail** before the code that
    makes it pass. A test that has never been red proves nothing. When a new

@@ -1249,7 +1249,9 @@ test("an unavailable project's notice gives its reason", async () => {
     const notice = await screen.findByText(/Project mobile could not be read/)
     expect(notice).toHaveTextContent("tcw project provision mobile")
     expect(
-        screen.getAllByText(/could not be read, so its objects/)
+        screen.getAllByText(
+            /could not be read, so its work items are not listed/
+        )
     ).toHaveLength(1)
 })
 
@@ -1591,14 +1593,15 @@ test("a listed term whose read failed is not left loading once the board answers
 
 test("a listed term read again after it failed shows loading, not unselected", async () => {
     const fake = serve({}, [
+        ["/api/work", 500, { error: "no board" }],
         [
             "/api/taxonomy$",
             200,
             { terms: [term("thing", { name: "Thing", kind: "Vocabulary" })] },
         ],
     ])
-    // The term's first read fails; the next one (a list change, such as the
-    // board's answer, reads it again) never answers.
+    // The term's first read fails; the next one, for the lists read again by
+    // the notice's Retry, never answers.
     let reads = 0
     globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
         if (String(input).startsWith("/api/taxonomy/thing")) {
@@ -1618,6 +1621,11 @@ test("a listed term read again after it failed shows loading, not unselected", a
         )
     }) as unknown as typeof globalThis.fetch
     renderApp("/taxonomy/thing")
+    await screen.findByText(/broke/)
+    const unread = screen.getByText(/no board/).closest(".unread")
+    fireEvent.click(
+        within(unread as HTMLElement).getByRole("button", { name: "Retry" })
+    )
     await waitFor(() => expect(reads).toBe(2))
     await waitFor(() => expect(screen.queryByText(/broke/)).toBeNull())
     expect(screen.getByText("Loading...")).toBeInTheDocument()
@@ -3616,4 +3624,458 @@ test("TCW-246 C18: the notice says what is limited, and is red only when somethi
     await screen.findByText("Failed to load: own broke")
     expect(screen.queryByText(/are suggested/)).toBeNull()
     expect(box()).toHaveAttribute("data-accent-color", "red")
+})
+
+// --- TCW-249: Back and Forward across a scope, as the scope control does it --
+
+/** The app on Alpha under `down`, with the same page under `back`'s query
+ * behind it in the browser's history. */
+function alphaAcrossScopes(back = "", here = "?scope=down") {
+    const fetch = serve({ scopes: FAMILY }, [
+        [
+            /^GET \/api\/work\/2026-10-01-a(\?|$)/,
+            200,
+            workDetail("2026-10-01-a"),
+        ],
+        [
+            /^PATCH \/api\/work\/2026-10-01-a/,
+            200,
+            { revision: "r2", warnings: [] },
+        ],
+    ])
+    renderApp([`/work/2026-10-01-a${back}`, `/work/2026-10-01-a${here}`], 1)
+    return fetch
+}
+
+const titleField = () => screen.queryByRole("textbox", { name: "Title" })
+
+async function openProperties() {
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    await screen.findByRole("textbox", { name: "Title" })
+}
+
+/** Presses a browser button and waits for the address's query to be
+ * `search`, answering the leave question with `answer`. Returns how often it
+ * was asked. */
+async function browserMove(
+    button: "Browser back" | "Browser forward",
+    search: string,
+    answer = true
+) {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(answer)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: button }))
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        await waitFor(() =>
+            expect(screen.getByTestId("search").textContent).toBe(search)
+        )
+        return confirm.mock.calls.length
+    } finally {
+        confirm.mockRestore()
+    }
+}
+
+test("TCW-249 C1: Back across a scope closes a form with nothing typed, and asks nothing", async () => {
+    alphaAcrossScopes()
+    await openProperties()
+    expect(await browserMove("Browser back", "")).toBe(0)
+    expect(titleField()).toBeNull()
+    expect(
+        await screen.findByRole("button", { name: "Edit" })
+    ).toBeInTheDocument()
+})
+
+test("TCW-249 C2: Back across a scope asks about typed text, and obeys the answer", async () => {
+    alphaAcrossScopes()
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "Typed" } })
+    expect(await browserMove("Browser back", "?scope=down", false)).toBe(1)
+    expect(titleField()).toHaveValue("Typed")
+    expect(await browserMove("Browser back", "", true)).toBe(1)
+    expect(titleField()).toBeNull()
+    // Nothing is unsaved any more, so the next move asks nothing.
+    expect(await browserMove("Browser forward", "?scope=down")).toBe(0)
+})
+
+test("TCW-249 C2: a comment typed before such a move is gone with its unsaved mark", async () => {
+    alphaAcrossScopes()
+    const box = () => screen.findByRole("textbox", { name: /comment/i })
+    fireEvent.change(await box(), { target: { value: "Typed" } })
+    expect(await browserMove("Browser back", "?scope=down", false)).toBe(1)
+    expect(await box()).toHaveValue("Typed")
+    expect(await browserMove("Browser back", "", true)).toBe(1)
+    expect(await box()).toHaveValue("")
+})
+
+test("TCW-249 C2: so is a declaration edited before such a move", async () => {
+    alphaAcrossScopes()
+    const section = () => screen.findByRole("region", { name: "Declaration" })
+    fireEvent.click(
+        await within(await section()).findByRole("button", { name: "Create" })
+    )
+    const added = within(await section()).getByRole("combobox", {
+        name: "Capabilities: new",
+    })
+    fireEvent.change(added, { target: { value: "web/x" } })
+    fireEvent.keyDown(added, { key: "Enter" })
+    expect(await browserMove("Browser back", "?scope=down", false)).toBe(1)
+    expect(within(await section()).getByText("web/x")).toBeInTheDocument()
+    expect(await browserMove("Browser back", "", true)).toBe(1)
+    expect(within(await section()).queryByText("web/x")).toBeNull()
+})
+
+test("TCW-249 C3: so do Forward, a move that changes only the project, and an editor", async () => {
+    alphaAcrossScopes("?scope=down&project=p")
+    await browserMove("Browser back", "?scope=down&project=p")
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "Typed" } })
+    expect(await browserMove("Browser forward", "?scope=down")).toBe(1)
+    expect(titleField()).toBeNull()
+})
+
+test("TCW-249 C3: a capability's editor closes on Back across a scope", async () => {
+    const record = capability("x", { name: "X", status: "Supported" })
+    serve({ scopes: FAMILY }, [
+        [
+            /^GET \/api\/capabilities\/x(\?|$)/,
+            200,
+            { capability: record, coreRevision: "r1", declaredDescription: "" },
+        ],
+        [/^GET \/api\/capabilities(\?|$)/, 200, { capabilities: [record] }],
+    ])
+    renderApp(["/capabilities/x", "/capabilities/x?scope=down"], 1)
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    const body = screen.getByPlaceholderText("Write Markdown...")
+    fireEvent.change(body, { target: { value: "Typed" } })
+    expect(await browserMove("Browser back", "", false).catch(() => -1)).toBe(
+        -1
+    )
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "Typed"
+    )
+    expect(await browserMove("Browser back", "")).toBe(1)
+    expect(screen.queryByPlaceholderText("Write Markdown...")).toBeNull()
+})
+
+test("TCW-249 C4: a save answering after Back across a scope leaves no form open", async () => {
+    const fetch = alphaAcrossScopes()
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "Saved title" } })
+    const hold = holdRequest("PATCH", /\/api\/work\/2026-10-01-a/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    await browserMove("Browser back", "")
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === "/api/work/2026-10-01-a"
+        ).length
+    await waitFor(() => expect(reads()).toBeGreaterThan(0))
+    const before = reads()
+    await hold.release()
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    expect(titleField()).toBeNull()
+})
+
+test("TCW-249 C5: an address that differs only in an unknown parameter is the same scope", async () => {
+    alphaAcrossScopes("?scope=down&other=1")
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "Typed" } })
+    expect(await browserMove("Browser back", "?scope=down&other=1")).toBe(0)
+    expect(titleField()).toHaveValue("Typed")
+})
+
+// --- TCW-126: an entry is read again for its lists, not for the board --------
+
+const ENTRY = {
+    taxonomy: {
+        list: {
+            terms: [term("thing", { name: "Thing", kind: "Vocabulary" })],
+        },
+        detail: {
+            term: term("thing", { name: "Thing", kind: "Vocabulary" }),
+            coreRevision: "r1",
+        },
+    },
+    capabilities: {
+        list: {
+            capabilities: [capability("thing", { name: "Thing", body: "" })],
+        },
+        detail: {
+            capability: capability("thing", { name: "Thing", body: "" }),
+            coreRevision: "r1",
+            declaredDescription: "",
+        },
+    },
+}
+
+/** An axis whose list holds the one entry `thing`. */
+function serveEntry(axis: "taxonomy" | "capabilities", status = 200) {
+    const fetch = serve({}, [
+        [`/api/${axis}$`, 200, ENTRY[axis].list],
+        [
+            new RegExp(`^GET /api/${axis}/thing`),
+            status,
+            status === 200 ? ENTRY[axis].detail : { error: "broke" },
+        ],
+        [new RegExp(`^PATCH /api/${axis}/thing`), 200, ENTRY[axis].detail],
+    ])
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === `/api/${axis}/thing`
+        ).length
+    return { fetch, reads }
+}
+
+const totals = () => screen.findByText(/· 1 work items$/)
+
+test.each(["taxonomy", "capabilities"] as const)(
+    "TCW-126 C1: a board that answers after the lists does not read a %s entry twice",
+    async (axis) => {
+        const { reads } = serveEntry(axis)
+        const board = holdRequest("GET", /^\/api\/work(\?|$)/)
+        renderApp(`/${axis}/thing`)
+        await screen.findByRole("button", { name: "Edit" })
+        expect(reads()).toBe(1)
+        await board.release()
+        await totals()
+        expect(reads()).toBe(1)
+    }
+)
+
+test("TCW-126 C2: a board read again reads no entry again", async () => {
+    const { fetch, reads } = serveEntry("capabilities")
+    renderApp(["/capabilities/thing", "/work"], 1)
+    await screen.findByText("Alpha")
+    const board = holdRequest("GET", /^\/api\/work\?all=1/)
+    fireEvent.click(screen.getByRole("button", { name: /^Stage/ }))
+    fireEvent.click(await screen.findByRole("checkbox", { name: "done" }))
+    await board.reached
+    fireEvent.click(screen.getByText("Browser back"))
+    await screen.findByRole("button", { name: "Edit" })
+    expect(reads()).toBe(1)
+    await board.release()
+    expect(boardPaths(fetch)).toContain("/api/work?all=1")
+    expect(reads()).toBe(1)
+})
+
+test("TCW-126 C3: a saved entry is read again, also when its list cannot be", async () => {
+    const { fetch, reads } = serveEntry("capabilities")
+    const answers = failingUntil(fetch, /^\/api\/capabilities$/, false)
+    renderApp("/capabilities/thing")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    const before = reads()
+    answers.failing = true
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "New." },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByText("Failed to load: broke")
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+})
+
+test("TCW-126 C4: a board that answers keeps an entry's error, and reads it no second time", async () => {
+    const { reads } = serveEntry("capabilities", 500)
+    const board = holdRequest("GET", /^\/api\/work(\?|$)/)
+    renderApp("/capabilities/thing")
+    await screen.findByText("Failed to load: broke")
+    await board.release()
+    await totals()
+    expect(screen.getByText("Failed to load: broke")).toBeInTheDocument()
+    expect(reads()).toBe(1)
+})
+
+// --- TCW-127: an unavailable project's gap, in the command line's words ------
+
+test.each([
+    ["work", "its work items are not listed"],
+    ["taxonomy", "its taxonomy entries are not listed"],
+    ["capabilities", "its capabilities are not listed"],
+])("TCW-127 C1: the %s page says that %s", async (axis, words) => {
+    const projects = [
+        { id: "p", relation: "current" },
+        { id: "mobile", relation: "descendant", unavailable: "not here" },
+    ]
+    serve({ scopes: FAMILY }, [
+        [
+            /^GET \/api\/work\?/,
+            200,
+            { items: [], people: {}, fallback: false, projects },
+        ],
+        [/^GET \/api\/taxonomy\?scope=down/, 200, { terms: [], projects }],
+        [
+            /^GET \/api\/capabilities\?scope=down/,
+            200,
+            { capabilities: [], projects },
+        ],
+    ])
+    renderApp(`/${axis}?scope=down`)
+    expect(
+        await screen.findByText(/Project mobile could not be read/)
+    ).toHaveTextContent(
+        `Project mobile could not be read, so ${words}: not here`
+    )
+    expect(screen.queryByText(/its objects are not listed/)).toBeNull()
+})
+
+// --- TCW-249 D3: a save answering under another scope refreshes what shows --
+
+test("TCW-249 C7: a late work save reads the board again under the scope now shown", async () => {
+    const fetch = alphaAcrossScopes()
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "Saved title" } })
+    const hold = holdRequest("PATCH", /\/api\/work\/2026-10-01-a/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    await browserMove("Browser back", "")
+    await waitFor(() => expect(boardPaths(fetch)).toContain("/api/work"))
+    // The board's own reads: `?all=1` is what the item's page suggests.
+    const boards = () =>
+        boardPaths(fetch).filter((path) => path === "/api/work")
+    const before = boards().length
+    await hold.release()
+    await waitFor(() => expect(boards()).toHaveLength(before + 1))
+})
+
+test("TCW-249 C8: an entry edited again at once starts from what was saved", async () => {
+    const fetch = serveCaps([
+        200,
+        {
+            capability: { ...CAPS[0], status: "Missing", body: "Changed." },
+            coreRevision: "r2",
+            declaredDescription: "Changed.",
+        },
+    ])
+    const save = await saveAHeld()
+    const read = holdRequest("GET", /\/api\/capabilities\/a$/)
+    await save.release()
+    // The page shows the saved record while its next read is still under way.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    const body = screen.getByPlaceholderText("Write Markdown...")
+    expect(body).toHaveValue("Changed.")
+    fireEvent.change(body, { target: { value: "Changed again." } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const saves = () => fetch.calls.filter((call) => call.method === "PATCH")
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(saves()[1]!.body).toMatchObject({ revision: "r2" })
+    await read.release()
+})
+
+test("TCW-249 C8: a read begun before the second save does not put the first one back", async () => {
+    const saved = (body: string, revision: string) => ({
+        capability: { ...CAPS[0], status: "Missing", body },
+        coreRevision: revision,
+        declaredDescription: body,
+    })
+    serveCaps([200, saved("First.", "r2")], {}, [
+        [/^GET \/api\/capabilities\/a$/, 200, saved("First.", "r2")],
+    ])
+    const save = await saveAHeld()
+    const read = holdRequest("GET", /\/api\/capabilities\/a$/)
+    await save.release()
+    const type = async (text: string) => {
+        fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+        fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+            target: { value: text },
+        })
+    }
+    await type("Second.")
+    // From the second save on, the server answers with what it saved.
+    const inner = globalThis.fetch
+    let second = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (init?.method === "PATCH") second = true
+        return second && /\/api\/capabilities\/a$/.test(String(input))
+            ? new Response(JSON.stringify(saved("Second.", "r3")), {
+                  status: 200,
+                  headers: { "Content-Type": "application/json" },
+              })
+            : inner(input as RequestInfo, init)
+    }) as unknown as typeof globalThis.fetch
+    const lists = holdRequest("GET", /\/api\/capabilities$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByText("Second.")
+    // The read that began after the first save answers only now.
+    await read.release()
+    expect(screen.getByText("Second.")).toBeInTheDocument()
+    expect(screen.queryByText("First.")).toBeNull()
+    await lists.release()
+})
+
+test("TCW-249 C8: an item edited again at once starts from what was saved", async () => {
+    const shown = workDetail("2026-10-01-a")
+    const item = shown.item as ReturnType<typeof workItem>
+    const fetch = serve({}, [
+        [
+            /^GET \/api\/work\/2026-10-01-a(\?|$)/,
+            200,
+            {
+                ...shown,
+                item: {
+                    ...item,
+                    children: ["kid.work/kid-b"],
+                    blocks: ["kid.work/kid-c"],
+                },
+            },
+        ],
+        [
+            /^PATCH \/api\/work\/2026-10-01-a/,
+            200,
+            { item: { ...item, title: "First", children: [], blocks: [] } },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "First" } })
+    const read = holdRequest("GET", /\/api\/work\/2026-10-01-a(\?|$)/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    // The page shows the saved title while its next read is under way, and
+    // keeps what only that read can tell.
+    await screen.findByRole("heading", { name: "First" })
+    expect(screen.getAllByText(/kid-b/)).not.toHaveLength(0)
+    expect(screen.getAllByText(/kid-c/)).not.toHaveLength(0)
+    await openProperties()
+    expect(titleField()).toHaveValue("First")
+    fireEvent.change(titleField()!, { target: { value: "Second" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const saves = () => fetch.calls.filter((call) => call.method === "PATCH")
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(saves()[1]!.body).toMatchObject({ expected: { title: "First" } })
+    await read.release()
+})
+
+test("TCW-249 C7: a late capability save reads its lists and its page again under the scope now shown", async () => {
+    const fetch = serveCaps([200, {}], { scopes: FAMILY }, [
+        [/^GET \/api\/capabilities\?scope=down/, 200, { capabilities: CAPS }],
+        [
+            /^GET \/api\/capabilities\/a\?scope=down/,
+            200,
+            {
+                capability: CAPS[0],
+                coreRevision: "r1",
+                declaredDescription: "",
+            },
+        ],
+    ])
+    const hold = await saveAHeld()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+        fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    } finally {
+        confirm.mockRestore()
+    }
+    const entry = "/api/capabilities/a?scope=down"
+    const reads = () => fetch.calls.filter((call) => call.path === entry).length
+    // Read for the new scope, and again for that scope's lists.
+    await waitFor(() => expect(reads()).toBe(2))
+    const before = listPaths(fetch).length
+    await hold.release()
+    await waitFor(() => expect(reads()).toBe(3))
+    const after = listPaths(fetch).slice(before)
+    expect(after).toContain("/api/capabilities?scope=down")
+    expect(after).not.toContain("/api/capabilities")
 })

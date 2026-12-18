@@ -19,13 +19,14 @@ from tcw import exit as codes
 from tcw.errors import MovedWithoutNote, NotFound, Refused, UsageError
 from tcw.work.backend import WorkBackend
 from tcw.work.config import Binding, WorkConfig
-from tcw.work.gates import RecordsReader, completion_gate, records_gate
+from tcw.work.gates import (RecordsReader, completion_gate, mark_started,
+                            not_compared, record_starts, records_gate)
 from tcw.work.hooks import HookFailure, run_bindings
 from tcw.work.layout import ACCEPTED, REJECTED, Layout
 from tcw.work.model import (
     COMPLETION_GATE, FLOW, RECORDS_GATE, SIDE, TERMINAL, Item, Slug,
-    discard_stage, gates_for, inbox_stage, is_skip, next_stage, position,
-    stage as table_stage,
+    discard_stage, gates_for, implementation_stage, inbox_stage, is_skip, next_stage,
+    position, records_gate_stage, stage as table_stage,
 )
 from tcw.output import path_text
 
@@ -226,6 +227,29 @@ def _run_gates(item: Item, target: str, force: bool, config: WorkConfig,
     return failures
 
 
+def _keep_starts(item: Item, target: str, config: WorkConfig, layout: Layout,
+                 reader: RecordsReader) -> None:
+    """Record what the declared records are as the implementation starts
+    (TCW-5), once. A move to the implementation stage or before it, from a
+    stage where the work may have begun, or from none, records that the start
+    has passed instead: a later move must not take an edited record for it.
+    So does discarding it, since it may be taken up again at any stage. A
+    round says the same."""
+    begins = implementation_stage(config.enabled)
+    if (position(target) > position(begins) and target != discard_stage()) \
+            or layout.starts_file(item.slug).exists() \
+            or layout.next_round(item.slug, begins).name != "round-1.md":
+        return
+    if item.stage is None:
+        if target == begins:
+            mark_started(layout, item.slug)
+    elif position(item.stage) >= position(begins):
+        if item.stage != discard_stage():    # which was marked on the way in
+            mark_started(layout, item.slug)
+    elif target == begins:
+        record_starts(layout, item.slug, reader)
+
+
 # -- 6.7 the trace -------------------------------------------------------------
 
 def _note(item: Item, target: str, force: bool, reason: str,
@@ -294,6 +318,22 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
         return Outcome(codes.ERROR, reported,
                        (f"asked the backend to move {item.slug} to {target}, but "
                         f"it reports {reported}",), overridden)
+
+    # Before the `post` hooks, so one that commits the folder takes it too.
+    try:
+        _keep_starts(item, target, config, layout, reader)
+    except Exception as error:
+        # Whatever it is: the stage is set, so the rest of the move goes on.
+        code = codes.MOVED_WITH_PROBLEM
+        messages.append(f"moved to {target}, but what the declared records are "
+                        f"now could not be recorded ({error}), so the records "
+                        f"gate may not know whether they were changed")
+    if target == records_gate_stage(config.enabled):
+        unknown = not_compared(layout, item.slug)
+        if unknown:
+            messages.append(f"declared changed, and not compared, since what they "
+                            f"were when the implementation started is not recorded: "
+                            f"{', '.join(unknown)}")
 
     failure = run_post(config, layout, project_root, item, target, env=env)  # 6.8
     post_failures = ()

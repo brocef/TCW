@@ -196,8 +196,9 @@ with a warning; a complete term of the project's own at that path settles it.
 `--scope own`, and `show` of one of the project's own terms, still work, with a
 warning naming the missing parent: each JSON record read that way has
 `"partial": true` and no `overrides` key, since what it overrides is not
-known. The commands that need the inherited terms (`list` and `search` with
-`--scope up`, `add`, `show` of an inherited term by its path) stop with exit
+known. `--scope down --project <id>` still lists a project below this one that
+is here, marked the same way. The commands that need the inherited terms (`list` and `search` with
+`--scope up`, `down` or `all`, `add`, `show` of an inherited term by its path) stop with exit
 code 7, and the message says where TCW looked and how to make the parent
 known; `show` of an inherited term by its full identifier exits 5. Report
 which project is missing and pass on the message; do not retry.

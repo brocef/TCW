@@ -161,8 +161,10 @@ and exits non-zero for any run that has one.
 **The agent runs Bash in Claude Code's sandbox, without your own Claude Code
 settings.** A headless session cannot ask for approval, so the runner turns on
 the sandbox, which lets Bash run without asking while writing only inside the
-fixture, and adds no allow rules, since any rule that lets an agent run its
-tests also lets it act elsewhere. It passes `--setting-sources project,local`,
+fixture. The only allow rules it adds are for this plugin's own skills, one
+`Skill(tcw:<name>)` for each folder in `skills/`, because a headless session
+refuses a skill that no rule allows. It adds none for Bash, since any rule that
+lets an agent run its tests also lets it act elsewhere. It passes `--setting-sources project,local`,
 so your own `~/.claude/settings.json` does not load: its allow rules would
 decide what the agent may run, and its extra directories and `Edit` rules would
 widen where the sandbox lets it write. Your effort level, hooks and environment
@@ -208,7 +210,7 @@ that drift from each other if nobody is told to look.
 
 The version string is **duplicated across 5 files** — a release bumps _all_ of them in lockstep, not just `pyproject.toml`. Keep them identical. `tests/test_plugin_manifests.py` guards that they agree.
 
-**Cut a release with `python scripts/cut_version.py <patch|minor|major|X.Y.Z>`** — it bumps all 5 files, combines the entry files in `docs/{changelogs,release-notes}/upcoming/` into each folder's `v{version}.md` (merging sections by heading, deleting the entry files, keeping each folder's `README.md`), commits, and tags. It aborts on version drift or a missing `upcoming/` folder; it does **not** push (publishing stays a human step). Each change adds its own `upcoming/<work-item-folder>.md` entry files, named by the item's folder name, _before_ the cut — never edit another change's file. The 5 files:
+**Cut a release with `python scripts/cut_version.py <patch|minor|major|X.Y.Z>`** — it bumps all 5 files, combines the entry files in `docs/{changelogs,release-notes}/upcoming/` into each folder's `v{version}.md` (merging sections by heading, deleting the entry files, keeping each folder's `README.md`), commits, and tags. It aborts on version drift or a missing `upcoming/` folder; it does **not** push (publishing stays a human step). **Before pushing a release, run `python scripts/cut_version.py --check`** and pass on what it prints: it says whether CI is red on `main` and which pushed tags never reached PyPI, and changes nothing. Each change adds its own `upcoming/<work-item-folder>.md` entry files, named by the item's folder name, _before_ the cut — never edit another change's file. The 5 files:
 
 1. `pyproject.toml` — `project.version`
 2. `tcw/__init__.py` — `__version__`

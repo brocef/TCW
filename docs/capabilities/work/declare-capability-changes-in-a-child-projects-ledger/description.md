@@ -16,8 +16,10 @@ The project can be any project TCW can locate from mine, a child or not. When
 the item leaves implementation, `tcw work advance` checks each entry against
 that project's own ledger, with the same rules as an entry of my own project: a
 `new:` capability must exist and no longer read `Missing`, a `changed:` one
-must still exist, and a `removed:` one must no longer exist as one of that
-project's own capabilities. While the item is still being worked, `tcw validate`
+must still exist and differ from what it was when the item's implementation
+started, and a `removed:` one must no longer exist as one of that project's own
+capabilities. When that project was not on this machine at the start, the move
+goes ahead and names the `changed:` entry as not compared. While the item is still being worked, `tcw validate`
 checks the same file for entries that cannot be right; an entry whose project,
 or the repository its ledger is kept in, is not on this machine is reported
 there as unresolved rather than as an error, though the gate still refuses

@@ -40,7 +40,10 @@ There are three severities, and only one fails the run:
   latest verdict round is invalid, or a stage ahead of its artifacts. The run
   still exits 0.
 - `unresolved` — something declared that cannot be checked from here: a project
-  that is not on this machine, or a reference into one. The run still exits 0.
+  that is not on this machine, a reference into one, or a store kept in a
+  repository that has not been fetched, and a reference into that store. The run
+  still exits 0. A repository that has been fetched and does not hold the folder
+  its `path` names is an error.
 
 **Connections between projects.** Missing or invalid IDs, a malformed
 `parents:` or `children:` entry, a project named both as a parent and as a
@@ -77,11 +80,13 @@ refuses like every other command.
 `<component>.path` that is simply wrong, a store declared in another repository
 but not yet provisioned here (naming the declared remote and the command that
 fetches that store, `tcw project provision --component <axis>`),
-and a malformed `repository` block (naming the configuration key). The last is
+and a malformed `repository` block (naming the configuration key). The second is
+`unresolved`, since nothing is wrong and a fresh clone is in that state; the
+other two are errors. The last is
 reported even when no local store can be opened to report it through. A store
 that cannot be opened is one finding beside the others rather than the end of
 the run, so one unprovisioned store does not hide the rest. A `<component>.path`
-that names a folder holding no store, in a project that also declares a home
+that names a file rather than a folder, in a project that also declares a home
 repository it has not obtained, is two findings, not one; a configured path that
 simply does not exist stays silent when a home repository is declared, because
 that is the ordinary state of a checkout holding only the code. A taxonomy or
@@ -95,23 +100,25 @@ in this project, is reported. While an item is still being worked, its
 `capabilities.yaml` is checked for paths that cannot be right. An entry there
 that could not be checked because what it needs is not on this machine (its
 project, the repository its ledger is kept in, or a project that ledger
-inherits from) is `unresolved`; an entry that could not be checked for a
+inherits from, or the repository that project's ledger is kept in) is
+`unresolved`; an entry that could not be checked for a
 reason on this machine (a project that keeps no ledger, or a ledger that
-cannot be read) is an error. A work store
+cannot be read) is an error. So is a `capabilities-start.yaml`, the file TCW
+writes beside it, that cannot be read. A work store
 shared with another project in this repository, which would mix their items, is
 an error.
 
 **Jira mode.** When the project keeps its work items in Jira, plain
 `tcw validate` checks only what is on this machine: each item folder's name and
-`tcw-work-item.yaml`, the latest `review` round, and each folder's `capabilities.yaml`,
-which is an error when it cannot be read or is malformed, whatever the item's
-stage, since the stage is kept in Jira. A folder for a stage Jira keeps, such as
+`tcw-work-item.yaml`, the latest `review` round, and each folder's `capabilities.yaml`
+and `capabilities-start.yaml`, each of which is an error when it cannot be read
+or is malformed, whatever the item's stage, since the stage is kept in Jira. A folder for a stage Jira keeps, such as
 `qa/`, is a warning that the folder is ignored, and its rounds are not read.
 `tcw validate --remote` also checks the project against Jira itself — its
 workflow, its fields, the stages and links of its items, and the records each
 unfinished item's `capabilities.yaml` declares, with the same severities as
 in a project that keeps its items in files — and only reads; a
-`capabilities.yaml` already reported as malformed is not reported again. A Jira
+file already reported as malformed is not reported again. A Jira
 that cannot be reached is exit 5. In a project that keeps its items in files,
 `--remote` is a usage error (exit 2).
 

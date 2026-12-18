@@ -18,6 +18,7 @@ from tcw.errors import (BackendError, NotFound, ProjectGraphError, TcwError,
                         Unreachable)
 from tcw.ids import FullId, is_project_id, sort_input
 from tcw.output import path_text
+from tcw.store.base import StoreNotProvisioned
 from tcw.store.project import FsProjectRegistry
 
 #: Design 6.3's four answers.
@@ -32,15 +33,24 @@ class Outcome:
     kind: str
     value: Any = None
     message: str = ""
+    #: With `unresolved`: the project is on this machine, and what is not is
+    #: the repository its store is kept in (TCW-208).
+    project_here: bool = False
+
+
+#: What a lookup answers with rather than raises.
+_ANSWERED = (Unreachable, ProjectGraphError, StoreNotProvisioned)
 
 
 def outcome_of(error: Exception) -> Outcome:
     """The answer a lookup's failure gives, for a caller that reports it
-    rather than stops: `unresolved` for a project that is not on this
-    machine, `error` for a problem in the project graph or an ID nothing
-    knows."""
+    rather than stops: `unresolved` for a project, or a store's repository,
+    that is not on this machine, `error` for a problem in the project graph
+    or an ID nothing knows."""
     if isinstance(error, Unreachable):
         return Outcome(UNRESOLVED, message=str(error))
+    if isinstance(error, StoreNotProvisioned):
+        return Outcome(UNRESOLVED, message=str(error), project_here=True)
     if isinstance(error, ProjectGraphError):
         return Outcome(ERROR, message=str(error))
     raise error
@@ -94,7 +104,7 @@ class Locator:
             return self._read_work(full_id, named_by)
         try:
             owner = self.owner_store(full_id.project, full_id.namespace, named_by)
-        except (Unreachable, ProjectGraphError) as error:
+        except _ANSWERED as error:
             return outcome_of(error)
         return _answer(owner.get_local(full_id.id_path), full_id)
 
@@ -108,7 +118,7 @@ class Locator:
             return self._read_work(full_id, named_by)
         try:
             owner = self.owner_store(full_id.project, full_id.namespace, named_by)
-        except (Unreachable, ProjectGraphError) as error:
+        except _ANSWERED as error:
             return outcome_of(error)
         return _answer(full_id if owner.has_own(full_id.id_path) else None, full_id)
 
@@ -152,6 +162,8 @@ class Locator:
         except NotFound:
             return _answer(None, full_id)
         except BackendError as error:
+            if isinstance(error.__cause__, StoreNotProvisioned):
+                return outcome_of(error.__cause__)
             return Outcome(ERROR, message=str(error))
 
 

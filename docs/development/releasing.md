@@ -9,8 +9,16 @@ version's changelog and release notes, commits, and tags; pushing that tag is wh
 
 ```sh
 python scripts/cut_version.py <patch|minor|major|X.Y.Z>
+python scripts/cut_version.py --check
 git push origin main --tags
 ```
+
+`--check` changes nothing. It says whether the last finished CI run on `main`
+failed, and which of the newest ten pushed version tags PyPI does not have, with
+"not checked" and the reason when it cannot ask (it needs `gh`, signed in, and a
+network). Run it whenever you are asked to push a release: a failing suite stops
+the upload, and nothing else reports it. A cut prints the same notices first and
+goes on, since a release may be meant to go out anyway.
 
 When the version files already hold the version to release, as on a major
 version's branch whose files record the version its code writes, cut it by

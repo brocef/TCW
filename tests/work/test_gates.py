@@ -532,3 +532,168 @@ def test_every_list_reports_a_3x_entry_even_mid_work(tmp_path, text):
     declare(layout, text)
     [problem] = records_problems(layout, SLUG, production_reader(root), finished=False)
     assert "TCW 3.x reference" in problem and "tcw migrate" in problem
+
+
+# -- TCW-208: an owner whose parent's ledger is not on this machine ----------------------
+
+
+def _owner_inheriting_from(tmp_path, config: str, stores=("taxonomy",)):
+    from tests.projectfiles import write_manifest
+    from tests.test_tree_inheritance import capability, inherits, project
+    core = project(tmp_path, "core", stores=stores, config=config)
+    far = project(tmp_path, "far")
+    capability(far, "cli/x", Status="Supported")       # its name is core's to give
+    inherits(far, core)
+    app = project(tmp_path, "app")
+    write_manifest(app, {"far": "../far", "core": "../core"})
+    return app, core
+
+
+def test_tcw208_an_owner_whose_parents_ledger_is_not_fetched_is_absent(tmp_path):
+    from tcw.work.gates import _unchecked, problem_level
+    app, _ = _owner_inheriting_from(tmp_path, (
+        "capabilities:\n  repository:\n"
+        "    url: https://example.invalid/core-capabilities.git\n"))
+    answer = production_reader(app).capability("far.capabilities/cli/x")
+    assert isinstance(answer, Unchecked), answer
+    assert "whose capabilities store cannot be read here" in answer.reason
+    assert "has not been provisioned here" in answer.reason
+    assert answer.absent
+    assert problem_level(_unchecked("far.capabilities/cli/x", answer)) == "unresolved"
+
+
+def test_tcw208_an_owner_whose_parents_ledger_is_declared_wrongly_is_not(tmp_path):
+    app, _ = _owner_inheriting_from(tmp_path, "capabilities:\n  repository:\n    url: 7\n")
+    answer = production_reader(app).capability("far.capabilities/cli/x")
+    assert isinstance(answer, Unchecked), answer
+    assert not answer.absent
+
+
+# -- TCW-5: a token for a record's own content --------------------------------------------
+
+
+def test_tcw5_a_revision_follows_the_records_own_content(tmp_path):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing")
+    name = ("capabilities", "solo.capabilities/x/y")
+    first = production_reader(root).revision(*name)
+    assert first and first == production_reader(root).revision(*name)
+    write_cap(root, "x/y", Status="Supported")
+    second = production_reader(root).revision(*name)
+    [folder] = [p for p in (root / "docs/capabilities").rglob("y") if p.is_dir()]
+    (folder / "description.md").write_text("What it does now.\n")
+    assert len({first, second, production_reader(root).revision(*name)}) == 3
+    # TCW's own version stamp is no one's edit.
+    third = production_reader(root).revision(*name)
+    state = folder / "tcw-capability.yaml"
+    state.write_text("tcw-version: 4.0.99\n" + "".join(
+        line for line in state.read_text().splitlines(keepends=True)
+        if not line.startswith("tcw-version")))
+    assert production_reader(root).revision(*name) == third
+    for absent in ("solo.capabilities/x/z", "nowhere.capabilities/x", "x/y"):
+        assert production_reader(root).revision("capabilities", absent) is None
+    assert production_reader(root).revision("taxonomy", "solo.taxonomy/t") is None
+
+
+@pytest.mark.parametrize("namespace", ["capabilities", "taxonomy"])
+def test_tcw5_a_parents_edit_does_not_change_an_overrides_revision(tmp_path, namespace):
+    from tests.test_tree_inheritance import capability, inherits, project, term
+    core, app = project(tmp_path, "core"), project(tmp_path, "app")
+    write, name = (capability, "cli/x") if namespace == "capabilities" else (term, "money")
+    fields = {"Status": "Supported"} if namespace == "capabilities" \
+        else {"kind": "Vocabulary"}
+    write(core, name, name="X", description="One.", **fields)
+    write(app, name, description="Ours.")
+    inherits(app, core)
+    ask = lambda project: production_reader(app).revision(namespace, f"{project}.{namespace}/{name}")
+    before, parents = ask("app"), ask("core")
+    assert before and parents
+    write(core, name, name="X", description="Two.", **fields)
+    assert (ask("app") == before, ask("core") == parents) == (True, False)
+
+
+def test_tcw5_the_gate_reads_the_starts_file(layout):
+    declare(layout, "changed: [solo.capabilities/x]\n")
+    reader = FakeReader(capabilities={"solo.capabilities/x": Present("Supported")},
+                        revisions={("capabilities", "solo.capabilities/x"): "r"})
+    layout.starts_file(SLUG).write_text(
+        "schema: 1\nrevisions:\n  solo.capabilities/x: r\n")
+    assert records_problems(layout, SLUG, reader, finished=False) == []
+    [problem] = records_problems(layout, SLUG, reader, finished=True)
+    assert "declared changed, but in this checkout it is as it was" in problem
+    layout.starts_file(SLUG).write_text("schema: 9\n")
+    assert records_problems(layout, SLUG, reader, finished=False) == []
+    [problem] = records_problems(layout, SLUG, reader, finished=True)
+    assert problem.startswith("capabilities-start.yaml: ")
+
+
+def test_tcw5_another_form_of_the_same_record_is_not_a_change(tmp_path):
+    """What TCW's own rewriting does: other spacing, or the other layout."""
+    from tcw.cli import main
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing", body="What it does.")
+    name = ("capabilities", "solo.capabilities/x/y")
+    first = production_reader(root).revision(*name)
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    state.write_text(state.read_text().replace("Status: Missing", "Status:   'Missing'"))
+    assert production_reader(root).revision(*name) == first
+    assert main(["-C", str(root), "project", "convert-records", "--to", "front-matter"]) == 0
+    assert not state.exists()
+    assert production_reader(root).revision(*name) == first
+
+
+def test_tcw5_an_attachment_is_part_of_the_record(tmp_path):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing")
+    name = ("capabilities", "solo.capabilities/x/y")
+    seen = {production_reader(root).revision(*name)}
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    notes = state.parent / "resources" / "notes.md"
+    notes.parent.mkdir()
+    for text in ("One.", "Two."):
+        notes.write_text(text)
+        seen.add(production_reader(root).revision(*name))
+    assert len(seen) == 3
+
+
+def test_tcw5_the_revision_counts_what_is_said_and_not_how(tmp_path):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing", body="What it does.")
+    name = ("capabilities", "solo.capabilities/x/y")
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    ask = lambda: production_reader(root).revision(*name)
+    version, rest = state.read_text().split("\n", 1)
+    state.write_text(f"{version}\nPriority: P1\nSince: 2026-01-01\n{rest}")
+    first = ask()
+    assert first
+    state.write_text(f"{version}\n{rest}Since: 2026-01-01\nPriority: P1\n")
+    (state.parent / "description.md").write_text("\nWhat it does.\n\n")
+    assert ask() == first
+    (state.parent / "resources").mkdir()
+    (state.parent / "resources" / "a.md").write_text("A")
+    second = ask()
+    (state.parent / "resources" / "a.md").rename(state.parent / "resources" / "b.md")
+    assert len({first, second, ask()}) == 3
+
+
+@pytest.mark.parametrize("damage", [
+    lambda text: text.split("\n", 1)[1],                     # no version
+    lambda text: "tcw-version: 99.0.0\n" + text.split("\n", 1)[1],
+    lambda text: text + "on: 1\n",                           # a key that is no text
+])
+def test_tcw5_a_record_this_tcw_cannot_read_has_no_revision(tmp_path, damage):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing")
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    state.write_text(damage(state.read_text()))
+    assert production_reader(root).revision("capabilities", "solo.capabilities/x/y") is None
+
+
+def test_tcw5_an_impossible_date_is_a_malformed_file(layout):
+    """PyYAML raises a plain `ValueError` for one."""
+    from tcw.work.gates import parse_declarations, read_starts
+    for path, read in ((layout.capabilities_file(SLUG), parse_declarations),
+                       (layout.starts_file(SLUG), read_starts)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("changed: [2026-13-45]\n")
+        assert "cannot be read" in read(path), path

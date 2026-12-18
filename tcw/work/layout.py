@@ -4,7 +4,9 @@ An item's folder is created by its backend and never moved or deleted by TCW.
 Inside it, each stage that has an artifact gets a folder named after the stage:
 a document stage holds `<stage>.md`, a rounds stage holds numbered
 `round-N.md` files, and any stage may hold timestamped handoffs. The records an
-item declares it changes sit at the item's root, in `capabilities.yaml`.
+item declares it changes sit at the item's root, in `capabilities.yaml`, and
+what those records were when the implementation started in
+`capabilities-start.yaml`, which only TCW writes.
 
 Every path is computed here, and nothing here creates a file or a folder.
 """
@@ -25,6 +27,7 @@ from tcw.output import path_text
 ROUND_NAME = re.compile(r"^round-([1-9][0-9]*)\.md$")
 HANDOFF_NAME = re.compile(r"^handoff-\d{8}T\d{6}Z\.md$")
 CAPABILITIES_FILE = "capabilities.yaml"
+STARTS_FILE = "capabilities-start.yaml"
 
 ACCEPTED, REJECTED, INVALID = "accepted", "rejected", "invalid"
 NO_ROUNDS, STALE = "none", "stale"
@@ -99,6 +102,9 @@ class Layout:
 
     def capabilities_file(self, slug: Slug) -> Path:
         return self.item_dir(slug) / CAPABILITIES_FILE
+
+    def starts_file(self, slug: Slug) -> Path:
+        return self.item_dir(slug) / STARTS_FILE
 
     def item_folders(self) -> list[str]:
         """The id-path of every folder in the work path holding an item's

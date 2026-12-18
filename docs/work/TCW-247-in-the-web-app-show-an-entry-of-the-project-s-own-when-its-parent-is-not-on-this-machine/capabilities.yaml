@@ -1,0 +1,5 @@
+new: []
+changed:
+    - tcw.capabilities/web
+    - tcw.capabilities/web/editing
+removed: []

@@ -144,13 +144,14 @@ type TBoardState = {
 }
 
 /** A detail read's answer and the page it was read for (`pageKey`).
- * `against`, when set, is the list data the read answered for: the answer
- * stops counting once that data is replaced, since that reads it again. */
+ * `against`, when set, is the read of the lists (`listsRead`) it answered
+ * for: the answer stops counting once they are read again, since that reads
+ * it again. */
 type TAnswer<T> = {
     page: string
     detail: T | null
     message: string
-    against?: unknown
+    against?: number
 }
 
 /** A page whose read failed. One already shown is kept, with what was typed
@@ -160,12 +161,41 @@ function failedAnswer<T>(
     page: string,
     reason: string,
     message = reason,
-    against?: unknown
+    against?: number
 ) {
     return (old: TAnswer<T> | null): TAnswer<T> =>
         old?.page === page && old.detail !== null
             ? { page, detail: old.detail, message: reason }
             : { page, detail: null, message, against }
+}
+
+/** The entry shown, with what the answer to its save says of it. What only a
+ * read under a scope gives, such as `statuses`, stays until the next read. */
+function savedDetail(shown: Detail, answer: JsonRecord | null): Detail {
+    if (typeof answer?.coreRevision !== "string") return shown
+    const noun = "term" in shown ? "term" : "capability"
+    return {
+        ...shown,
+        ...answer,
+        [noun]: {
+            ...((shown as unknown as JsonRecord)[noun] as JsonRecord),
+            ...(answer[noun] as JsonRecord | undefined),
+        },
+    } as Detail
+}
+
+/** The item shown, with the properties the answer to its save gives. What the
+ * item's links to others say is kept until the next read, which counts the
+ * projects the scope covers; the save's answer knows this project's alone. */
+function savedItem(shown: WorkDetail, answer: unknown): WorkDetail {
+    const saved = (answer as { item?: WorkItem } | null)?.item
+    const item = shown.item
+    if (!saved || isUnavailable(item) || saved["full-id"] !== item["full-id"])
+        return shown
+    return {
+        ...shown,
+        item: { ...saved, blocks: item.blocks, children: item.children },
+    }
 }
 
 /** The reads the whole page rests on. Each keeps its own failure, which
@@ -251,6 +281,21 @@ function saveMessage(message: string, response: unknown): string {
         : message
 }
 
+/** What an unavailable project leaves out of each axis's list, in the words
+ * of the command line (`LEFT_OUT` in `tcw/tree_scope.py`, and
+ * `tcw/work/cli.py`). */
+const LEFT_OUT: Record<Axis, string> = {
+    work: "its work items are not listed",
+    taxonomy: "its taxonomy entries are not listed",
+    capabilities: "its capabilities are not listed",
+}
+
+/** The scope and project a query string names, as the page writes them, so
+ * that two addresses with the same one compare equal. */
+function scopeOf(search: string): string {
+    return scopeSearch(scopeParams(search))
+}
+
 /** What a failed read says, for the page's error line. */
 function errorText(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
@@ -261,7 +306,7 @@ export function App() {
     const navigate = useNavigate()
     // The scope and the project the page covers, kept in the URL's query
     // string on every path (TCW-113 Design 6.6, plan choice 14).
-    const scopeKey = scopeSearch(scopeParams(location.search))
+    const scopeKey = scopeOf(location.search)
     const scopeChoice = useMemo(() => scopeParams(scopeKey), [scopeKey])
     // Seeded from the path the page loaded with; later paths are adopted
     // where `shownPath` is compared below.
@@ -484,6 +529,10 @@ export function App() {
         },
         [scopeChoice]
     )
+    // How often the two lists were read. An entry's page is read again for
+    // it: not for `data`, which a board's answer replaces too, nor for its
+    // list, which stays the same when it could not be read again (TCW-126).
+    const [listsRead, setListsRead] = useState(0)
     const applyRecords = useCallback(
         ({
             taxonomy,
@@ -492,6 +541,7 @@ export function App() {
             // What a failed read would have replaced is left as it was.
             const terms = foundIn(taxonomy.shown)
             const records = foundIn(capabilities.shown)
+            setListsRead((count) => count + 1)
             setData((old) => ({
                 ...old,
                 taxonomy: terms ? terms.terms : old.taxonomy,
@@ -608,7 +658,9 @@ export function App() {
             ({ currentLocation, nextLocation, historyAction }) =>
                 dirty &&
                 historyAction === NavigationType.Pop &&
-                currentLocation.pathname !== nextLocation.pathname,
+                (currentLocation.pathname !== nextLocation.pathname ||
+                    scopeOf(currentLocation.search) !==
+                        scopeOf(nextLocation.search)),
             [dirty]
         )
     )
@@ -630,6 +682,16 @@ export function App() {
     // among it, as `navigateTo` drops it. A path `navigateTo` pushed
     // already matches `axis` and `selected`, so only `shownPath` moves.
     const [shownPath, setShownPath] = useState(location.pathname)
+    // The scope is adopted the same way (TCW-249): a form or an editor open
+    // under another one is closed, as the scope control closes it before it
+    // moves.
+    const [shownScope, setShownScope] = useState(scopeKey)
+    if (scopeKey !== shownScope) {
+        setShownScope(scopeKey)
+        setEditor(null)
+        setWorkMode(null)
+        setDirty(false)
+    }
     if (location.pathname !== shownPath) {
         setShownPath(location.pathname)
         const route = parsePath(location.pathname)
@@ -655,7 +717,8 @@ export function App() {
     // `shownPath` is, so no render is applied with the new page and the old
     // number; copied into `current` by a layout effect for the code that
     // runs after an `await`, since a ref may not be written while rendering.
-    const pageNow = `${pageKey(axis, selected ?? "")}\u0000${scopeKey}`
+    const objectNow = pageKey(axis, selected ?? "")
+    const pageNow = `${objectNow}\u0000${scopeKey}`
     const [shownPage, setShownPage] = useState(pageNow)
     // `workMode` is a new object each time a form opens (`enterWorkMode`),
     // so a form closed and opened again is a change too.
@@ -670,7 +733,7 @@ export function App() {
     const formOpen = workMode !== null
     const current = useRef({
         visit,
-        page: pageNow,
+        object: objectNow,
         formOpen,
         scope: scopeKey,
         editor: openEditor,
@@ -678,7 +741,7 @@ export function App() {
     useLayoutEffect(() => {
         current.current = {
             visit,
-            page: pageNow,
+            object: objectNow,
             formOpen,
             scope: scopeKey,
             editor: openEditor,
@@ -745,7 +808,7 @@ export function App() {
     const leftOut = (id: string) =>
         axis === "work" && scopeChoice.project && scopeChoice.project !== id
             ? "its items are not counted in children and blocks"
-            : "its objects are not listed"
+            : LEFT_OUT[axis]
 
     // A term or capability of the served project is read when the list
     // shown holds it, and its page is cleared when the list no longer does.
@@ -782,7 +845,7 @@ export function App() {
                   : null
               : recordAnswer?.page === detailPage &&
                   (recordAnswer.against === undefined ||
-                      recordAnswer.against === data)
+                      recordAnswer.against === listsRead)
                 ? recordAnswer
                 : null
     const workDetail =
@@ -806,7 +869,7 @@ export function App() {
         failures.project || failures[axis === "work" ? "board" : axis]
     )
     const loadingDetail = detailPage !== null && shownAnswer === null
-    const listRead = elsewhere ? null : data
+    const listRead = elsewhere ? null : listsRead
     useEffect(() => {
         if (axis === "work" || !selected || !(listed || elsewhere)) return
         let stale = false
@@ -824,9 +887,9 @@ export function App() {
             .catch((error: unknown) => {
                 if (stale) return
                 // Said on the entry's own page, and nowhere else (TCW-246
-                // D5). A listed entry's is tied to the list data it answered
-                // for: a new list reads the entry again, and the page shows
-                // that read loading.
+                // D5). A listed entry's is tied to the read of the lists it
+                // answered for: a newer one reads the entry again, and the
+                // page shows that read loading.
                 const reason = errorText(error)
                 setRecordAnswer(
                     listed
@@ -834,7 +897,7 @@ export function App() {
                               page,
                               reason,
                               `Failed to load: ${reason}`,
-                              elsewhere ? undefined : data
+                              elsewhere ? undefined : listsRead
                           )
                         : failedAnswer(page, reason)
                 )
@@ -844,7 +907,7 @@ export function App() {
         }
         // A list reload reads the served project's entry again, after a
         // save; another project's, which nothing here writes, is read once.
-        // `detailVersion` is the page's own Retry.
+        // `detailVersion` is the page's own Retry, or a save's.
     }, [axis, selected, listRead, projectId, scopeChoice, detailVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Only views that offer items to choose read every item: the forms
@@ -1284,6 +1347,11 @@ export function App() {
                 if (!result.ok) return
                 showToast(saveMessage(label, result.data))
                 saved = current.current.scope === startScope
+                // Under another scope the lists are read as it shows them,
+                // since `loadRecords` below is the old scope's. Its own read
+                // of them may have been answered before the save was
+                // (TCW-249 D3).
+                if (!saved) setProjectReads((count) => count + 1)
                 return
             }
             if (opened.mode === "core" && isStaleWrite(result)) {
@@ -1315,6 +1383,27 @@ export function App() {
                 )
                 showSaveResult(label, result.data)
             } else {
+                // The saved record and its revision at once, not only when
+                // the page is read again: an editor opened before that would
+                // start from the old text and be refused as stale (TCW-249
+                // D4). A read of it under way may have been answered before
+                // this save, and would put the old record back, so it is
+                // dropped and the record read again.
+                if (opened.mode === "core") {
+                    setDetailVersion((count) => count + 1)
+                    const page = pageKey(opened.axis, opened.ref)
+                    setRecordAnswer((current) =>
+                        current?.page === page && current.detail
+                            ? {
+                                  ...current,
+                                  detail: savedDetail(
+                                      current.detail,
+                                      result.data
+                                  ),
+                              }
+                            : current
+                    )
+                }
                 showSaveResult(label, result.data)
                 setEditor(null)
                 setDirty(false)
@@ -1384,6 +1473,12 @@ export function App() {
     }
     const workSaved = (message: string, response: unknown) => {
         showSaveResult(message, response)
+        // As a saved entry's record is (TCW-249 D4).
+        setWorkAnswer((current) =>
+            current?.page === objectNow && current.detail
+                ? { ...current, detail: savedItem(current.detail, response) }
+                : current
+        )
         // A form that replaced the page is done; a part of the page (the
         // declaration, blocks, a comment) clears its own unsaved state, and
         // the other parts keep theirs.
@@ -1395,24 +1490,20 @@ export function App() {
         reloadBoard()
     }
     /** What a save, create or adoption that answers after its page was left
-     * still does (TCW-245 D2): its toast, and the item lists, read again
-     * only under the scope it started in, since a scope change reads them
-     * itself. */
-    const lateWorkAnswer = (
-        startScope: string,
-        toast: string,
-        startPage?: string
-    ) => {
+     * still does (TCW-245 D2): its toast, and the item lists read again,
+     * under the scope now shown. That scope's own read may have been
+     * answered before the save was (TCW-249 D3). */
+    const lateWorkAnswer = (toast: string, startObject?: string) => {
         showToast(toast)
         setAllWork(null)
-        if (current.current.scope === startScope) reloadBoard()
+        reloadBoard()
         // A save whose form was closed, or whose page part (a comment, the
-        // declaration) was hidden by a form since closed, while the page
-        // stayed: the page shown is still its item, so read it again to
-        // show what was saved. Not while another form is open over it.
+        // declaration) was hidden by a form since closed, while its item
+        // stayed on the page, under whatever scope: read it again to show
+        // what was saved. Not while another form is open over it.
         if (
-            startPage !== undefined &&
-            current.current.page === startPage &&
+            startObject !== undefined &&
+            current.current.object === startObject &&
             !current.current.formOpen
         )
             retryDetail()
@@ -1429,20 +1520,14 @@ export function App() {
     ) => (current.current.visit === bound ? onCurrent : onLate)?.()
     const workSavedIn = (
         bound: number,
-        startScope: string,
-        startPage: string,
+        startObject: string,
         message: string,
         response: unknown
     ) =>
         onVisit(
             bound,
             () => workSaved(message, response),
-            () =>
-                lateWorkAnswer(
-                    startScope,
-                    saveMessage(message, response),
-                    startPage
-                )
+            () => lateWorkAnswer(saveMessage(message, response), startObject)
         )
     /** Replace the item page with a form, after asking when anything on
      * the page is unsaved, since the page's drafts go with it. */
@@ -1977,7 +2062,6 @@ export function App() {
                                         },
                                         () =>
                                             lateWorkAnswer(
-                                                scopeKey,
                                                 saveMessage(message, response)
                                             )
                                     )
@@ -2002,7 +2086,7 @@ export function App() {
                                             // item is made, but say what failed.
                                             if (failed) setProblem(failed)
                                         },
-                                        () => lateWorkAnswer(scopeKey, message)
+                                        () => lateWorkAnswer(message)
                                     )
                                 }
                             />
@@ -2012,8 +2096,7 @@ export function App() {
                                 onSaved={(message, response) =>
                                     workSavedIn(
                                         visit,
-                                        scopeKey,
-                                        pageNow,
+                                        objectNow,
                                         message,
                                         response
                                     )
@@ -2036,8 +2119,7 @@ export function App() {
                                 onSaved={(message, response) =>
                                     workSavedIn(
                                         visit,
-                                        scopeKey,
-                                        pageNow,
+                                        objectNow,
                                         message,
                                         response
                                     )
@@ -2080,12 +2162,16 @@ export function App() {
                                         : undefined,
                                     commentBox: ownsRecord ? (
                                         <CommentBox
+                                            // A scope change drops the unsaved
+                                            // mark, so it drops the text too
+                                            // (TCW-249 D2); the declaration
+                                            // below likewise.
+                                            key={`comment:${workDetail.folder}:${scopeKey}`}
                                             folder={workDetail.folder}
                                             onSaved={(message, response) =>
                                                 workSavedIn(
                                                     visit,
-                                                    scopeKey,
-                                                    pageNow,
+                                                    objectNow,
                                                     message,
                                                     response
                                                 )
@@ -2105,7 +2191,7 @@ export function App() {
                                                 ownsItem
                                                     ? workDetail.folder
                                                     : (selected ?? "")
-                                            }`}
+                                            }:${scopeKey}`}
                                             folder={
                                                 ownsItem
                                                     ? workDetail.folder
@@ -2116,8 +2202,7 @@ export function App() {
                                             onSaved={(message, response) =>
                                                 workSavedIn(
                                                     visit,
-                                                    scopeKey,
-                                                    pageNow,
+                                                    objectNow,
                                                     message,
                                                     response
                                                 )

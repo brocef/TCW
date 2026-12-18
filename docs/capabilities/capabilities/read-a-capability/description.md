@@ -2,6 +2,6 @@ As a user, I run `tcw capabilities show <path>` to read a capability: its full i
 
 A capability's record carries its `parent`, and `prependedDocs` and `appendedDocs` name files in its `resources/` folder.
 
-When a parent is not on this machine, `show` of one of my project's own capabilities still works: it prints the capability's own declaration alone, with `partial: inherited content could not be read` in place of an `overrides:` line, and the JSON record carries `"partial": true` and no `overrides`. A warning on standard error says only my project's own declarations are shown, and it exits 0. `show` of a capability my project inherits stops with exit 7.
+When a parent is not on this machine, `show` of one of my project's own capabilities still works: it prints the capability's own declaration alone, with `partial: inherited content could not be read` in place of an `overrides:` line, and the JSON record carries `"partial": true` and no `overrides`. A warning on standard error says only my project's own declarations are shown, and it exits 0. `show` of a capability my project inherits stops with exit 7. With `--project <id>`, `show` of a capability of that project works in the same way when something that project inherits is not here.
 
 Under `--scope down` or `all`, `show` also prints `overridden by:`, naming each override of the capability in the projects the scope covers, and a `status by project:` block, each status with the projects that give it.

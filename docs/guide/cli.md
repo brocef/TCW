@@ -241,6 +241,10 @@ command needs that project's content.
   each with `--scope up`, exit 7 when a parent that passes down that axis is
   missing, with a line naming the parent, such as
   `tcw capabilities list: 'app' inherits its capabilities from project 'core', which is not on this machine: …`.
+  `--scope down` and `--scope all` exit 7 too: they say which entries override
+  which and what status each project gives, and without the parent some of that
+  would be wrong. `--scope own` still lists the project's own entries, and
+  `--scope down --project <id>` those of a project below it, each with a warning.
 
 The words after "so" say what was left out. A listing or search says "its
 taxonomy entries are not listed" or "its capabilities are not listed";
@@ -250,11 +254,18 @@ items are not counted in children and blocks"; `tcw work list --project <id>`
 says the same of a covered project it does not keep, which it reads only for
 those counts.
 
+Under the default scope, `tcw work show` of an item of a project that has
+children prints a note on standard error, since an epic's parts are often in
+them: `note: blocks and children count only the items of 'core'; --scope down
+adds its child projects: app, site`. The children's items are not read to say it.
+
 The project the command runs in is different. When something it inherits
 cannot be read, such as a parent's capabilities, a listing under the default
 `--scope own` shows only its own declarations with a warning (and marks them
-`partial`, below); under `--scope up` it stops with exit code 7, as does a
-command that needs an inherited setting.
+`partial`, below); under `--scope up`, `down` or `all` it stops with exit code
+7, as does a command that needs an inherited setting. A covered project that
+`--project` keeps is listed and shown in the same way when something _it_
+inherits cannot be read: its own declarations, marked `partial`, with a warning.
 
 ## Output records: `--json`
 
@@ -291,8 +302,9 @@ where they apply:
   whose row holds more than one project's entry: one entry per project, with
   its `project`, `full-id` and `labels` as that project sees them;
 - **`partial`**, set to `true` in place of `overrides`, on a record of this
-  project read from its own declaration alone because what it inherits could
-  not be read, so whether it overrides anything is not known.
+  project, or of the one `--project` keeps, read from its own declaration alone
+  because what it inherits could not be read, so whether it overrides anything is
+  not known.
 
 `tcw capabilities list --scope down --json`, run in `shop` of
 [the complex example](../../examples/complex/README.md), whose children are

@@ -512,11 +512,18 @@ def test_tcw112_unavailable_builds_the_store_message(tmp_path):
     proj(tmp_path / "core", "core")
     app = proj(tmp_path / "app", "app", parents=["core"])
     registry = FsProjectRegistry.open(app)
-    error = registry.unavailable("app", "core", "taxonomy", store_message="<msg>")
+    error = registry.unavailable("app", "core", "taxonomy", store_error=ValueError("<msg>"))
     assert error.code == codes.INHERITED_UNAVAILABLE == 7
     assert (error.project, error.axis, error.reason, error.detail) == \
         ("core", "taxonomy", "store", "<msg>")
     assert str(error) == ("'app' inherits its taxonomy from project 'core', whose "
                           "taxonomy store cannot be read here: <msg>")
+    # A store that is here and wrong, against one not fetched (TCW-208).
+    assert not error.absent
+    from tcw.store.base import StoreNotProvisioned
+    assert registry.unavailable("app", "core", "taxonomy",
+                                store_error=StoreNotProvisioned("<msg>")).absent
+    assert registry.unavailable("app", "core", "taxonomy", missing=True).absent
+    assert not registry.unavailable("app", "core", "taxonomy", missing=False).absent
     assert registry.unavailable("app", "core", "taxonomy", missing=True).detail is None
     assert registry.unavailable("app", "core", "taxonomy", missing=False).detail is None

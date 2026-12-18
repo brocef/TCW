@@ -131,19 +131,26 @@ def _store(covered: Covered, axis: str, project_id: str, root: Path):
     return covered.locator.store(project_id, axis, root)
 
 
-def _readable_own(store) -> list:
+def _readable_own(store, say: Callable[[str], None] | None = None) -> list:
     """Another project's own objects as it sees it. An object whose file
     cannot be read makes the project unavailable, its reason naming the file
-    (Design 1.6 g, h): its rows would otherwise be left out unsaid."""
-    found = store.list_all(local_only=True)
+    (Design 1.6 g, h): its rows would otherwise be left out unsaid. With
+    `say`, a project whose view cannot be built gives each object from its
+    own declaration alone, with the warning, as `_p_own` does; only for rows
+    that are not grouped, since grouping needs the views (TCW-248)."""
+    said: list[str] = []
+    found = store.list_all(local_only=True) if say is None \
+        else _p_own(store, said.append)[0]
     if store.unreadable:
         raise BackendError("; ".join(f"{path_text(path)}: {problem}" for path, problem
                                      in sorted(store.unreadable.items())))
+    for line in said:
+        say(line)
     return found
 
 
 def _p_own(store, say: Callable[[str], None]) -> tuple[list, bool]:
-    """`P`'s own objects as it sees them or, when its view cannot be built,
+    """A project's own objects as it sees them or, when its view cannot be built,
     each from its own declaration alone, marked partial, with the warning
     (TCW-112 Design 3.4). The flag says whether the view was built."""
     try:
@@ -195,7 +202,7 @@ def list_rows(covered: Covered, axis: str, *, status: str | None = None,
         else:
             view_built = False
             got = covered.read(only, lambda root: _readable_own(
-                _store(covered, axis, only, root)))
+                _store(covered, axis, only, root), say))
             objs = [] if got is UNAVAILABLE else got
         rows = [TreeRow(o) for o in objs
                 if _keep(o, status=status, namespace=namespace, query=query,
@@ -319,6 +326,28 @@ def _sets_status(store, own: dict[str, Any]) -> dict[str, bool]:
     return out
 
 
+def _of_kept_project(store, text: str):
+    """The object `text` names in the project `--project` keeps: as
+    `find_tree` finds it or, when that project's view cannot be built, from
+    its own declaration alone, as the listing with `--project` gives it
+    (TCW-248). Without `--project`, another project's object is shown only as
+    its owner sees it (TCW-112 Design 3.1)."""
+    from tcw.locate import find_tree
+    try:
+        return find_tree(store, text)
+    except InheritedUnavailable:
+        full_id = sort_input(text, store.COMPONENT).full_id
+        if full_id is None or full_id.project == store.project_id:
+            raise
+        owner = store.locator.owner_store(full_id.project, store.COMPONENT,
+                                          store.locator.root)
+        found = owner.own_or_partial(full_id.id_path)
+        if found is None:
+            raise
+        store.view_error = owner.view_error
+        return store._as_seen_here(found)
+
+
 def show_row(covered: Covered, axis: str, text: str, *,
              say: Callable[[str], None] | None = None) -> TreeRow:
     """The object `text` names under the scope (Design 4.8, 2.3). `say`,
@@ -335,7 +364,7 @@ def show_row(covered: Covered, axis: str, text: str, *,
             text = f"{covered.only}.{axis}/{found.id_path}"
         # Read as that full identifier is read (Design 2.3), outside any
         # catch: the object asked for is never made unavailable (Design 1.7).
-        return TreeRow(find_tree(store, text))
+        return TreeRow(_of_kept_project(store, text))
     if named is not None:
         obj = find_tree(store, text)
         if rows_scope(covered) in ("down", "all"):

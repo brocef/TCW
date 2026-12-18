@@ -570,7 +570,8 @@ def _model_checks(run: _Run, layout: Layout, reader: Any, resolve: Callable[[Slu
         path = layout.capabilities_file(item.slug)
         if not path.exists():
             continue
-        # Offline validation has already reported a file that does not parse.
+        # Offline validation has already reported a file that does not parse,
+        # and a bad starts file.
         if isinstance(parse_declarations(path), str):
             continue
         for message in records_problems(layout, item.slug, reader, finished=False):

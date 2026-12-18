@@ -220,7 +220,7 @@ stops after the configuration findings and that problem.
   (its **state file**, the YAML file that holds its fields and marks the
   folder as an object: `tcw-taxonomy.yaml`, `tcw-capability.yaml` or
   `tcw-work-item.yaml`, and a `description.md` or a work item's
-  `capabilities.yaml`), its child objects, a work item's stage and comment
+  `capabilities.yaml` and `capabilities-start.yaml`), its child objects, a work item's stage and comment
   folders, and its `resources/` folder for anything else; see the table
   below. In a project whose `record-layout` is `front-matter`, a term's or
   capability's folder is marked by its `description.md` instead, which holds
@@ -236,7 +236,14 @@ stops after the configuration findings and that problem.
   themselves. An object's address is checked in its owner's own store; a
   folder address is checked for its form and that its project can be
   located, not that the folder exists. A link into a project that is not on
-  this machine is **unresolved**.
+  this machine, or into a store whose repository has not been fetched here, is
+  **unresolved**.
+- **Each store**, that it can be opened. One declared in a repository that has
+  not been fetched here is **unresolved**, with the command that fetches it, so
+  a fresh clone passes; its records are not checked, and what names one of them,
+  such as a capability's `Subject`, is **unresolved** too. Any other reason is
+  an **error**, such as a `path` that names a file, or a `repository` that has
+  been fetched and has no folder at its `path`.
 - **Taxonomy and capabilities**: each of the project's own objects as the
   project sees it, combined with what it inherits; the references between
   records, `parent` included; and overrides, as
@@ -247,9 +254,9 @@ stops after the configuration findings and that problem.
   check below. In a Jira-mode project the stage, parent and blocking items are
   kept in Jira, so plain `tcw validate` checks only each item folder's name and
   its `tcw-work-item.yaml`, a ticket key used by two folders, a record folder
-  for a stage Jira keeps, the latest `review` round, and each folder's
-  `capabilities.yaml` file's form: one that cannot be read or is malformed is
-  an error, whatever the item's stage. The `parent` and `blocked-by` and
+  for a stage Jira keeps, the latest `review` round, and the form of each
+  folder's `capabilities.yaml` and `capabilities-start.yaml`: one that cannot be
+  read or is malformed is an error, whatever the item's stage. The `parent` and `blocked-by` and
   stage-ahead checks, and the check of the records a `capabilities.yaml`
   declares, run only under `tcw validate --remote`, which reads each item's
   properties from Jira.
@@ -273,8 +280,8 @@ stops after the configuration findings and that problem.
   naming another project that is here and keeps none, and an entry whose
   ledger is here but cannot be read. An entry that could not be checked
   because what it needs is not on this machine is **unresolved**: its
-  project, the repository its ledger is kept in, or a project that ledger
-  inherits from. `tcw validate --remote` reports these the same way in a
+  project, the repository its ledger is kept in, a project that ledger
+  inherits from, or the repository that project's ledger is kept in. `tcw validate --remote` reports these the same way in a
   Jira-mode project. A change not
   made yet is not reported; the records gate, the check TCW itself runs before
   an item moves into the stage after `implement`

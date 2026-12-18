@@ -36,11 +36,15 @@ def jsonable(value: Any) -> Any:
         # `parent` as text, never its parts; then `overrides` or `partial`,
         # as the CLI's records carry them (TCW-112 Design 3.3, 3.4).
         rest = {k: v for k, v in asdict(value).items()
-                if k not in ("slug", "path", "origin", "parent", "overrides", "partial")}
+                if k not in ("slug", "path", "origin", "parent", "overrides", "partial",
+                             "status_from")}
         data = {**identity(value.full_id), "parent": parent_text(value.parent),
                 **inherited_keys(value), **rest}
         if isinstance(value, Capability):
             data["status"] = value.status
+            # Whose declaration sets it, so the page can say that a status is
+            # inherited (TCW-128). The CLI's records do not carry it.
+            data["statusFrom"] = value.status_from
         return jsonable(data)
     if is_dataclass(value):
         data = asdict(value)
@@ -85,6 +89,15 @@ def _listed(request: Request, axis: str, **filters):
     return HTTPStatus.OK, list_document(covered, axis, read, extra=jsonable)
 
 
+def _unavailable(store, obj) -> dict:
+    """`unavailable`, for an answer that shows `obj` from its own declaration
+    alone: why its inherited content could not be read, which the CLI prints
+    as a warning (TCW-247 D4). Empty for an object read whole."""
+    if not obj.partial or store.view_error is None:
+        return {}
+    return {"unavailable": str(store.view_error)}
+
+
 def _shown(request: Request, axis: str):
     """The row a detail route's key names under its scope (Design 4.8), the
     detail read from the owner's store, and `projects` for the answer. The
@@ -106,7 +119,8 @@ def _shown(request: Request, axis: str):
         noun = "term" if axis == "taxonomy" else "capability"
         raise not_found(f"no such {noun}: {request.param(1)}")
     projects = covered.projects_json()
-    return row, detail, {} if projects is None else {"projects": projects}
+    return row, detail, {**_unavailable(store, row.obj),
+                         **({} if projects is None else {"projects": projects})}
 
 
 def finding_record(finding: Finding) -> dict[str, str]:
@@ -251,7 +265,8 @@ def update_term(request: Request):
     found = _route_target(store, request.param(1))
     with request.lock:
         detail = store.update_term(found.full_id, **changes)
-    response = {"term": jsonable(detail.term), "coreRevision": detail.core_revision}
+    response = {"term": jsonable(detail.term), "coreRevision": detail.core_revision,
+                **_unavailable(store, detail.term)}
     return HTTPStatus.OK, checked(response, request,
                                   ValidationTarget("taxonomy", detail.term.slug))
 
@@ -343,7 +358,7 @@ def update_capability(request: Request):
         _subjects_are_vocabulary(request, fields)
     with request.lock:
         detail = store.update_capability(found.full_id, **changes)
-    response = _capability_answer(detail)
+    response = {**_capability_answer(detail), **_unavailable(store, detail.capability)}
     return HTTPStatus.OK, checked(response, request,
                                   ValidationTarget("capabilities", detail.capability.path))
 
@@ -367,7 +382,7 @@ def resolve(request: Request):
         if not isinstance(uri, str):
             continue
         found = resolve_address(request.root, uri)
-        if not found.ok and found.outcome == UNRESOLVED:
+        if not found.ok and found.outcome == UNRESOLVED and not found.project_here:
             result[uri] = {"ok": False, "reason": "other-project",
                            "project": parse_address(uri).project}
         elif not found.ok:

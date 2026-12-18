@@ -1338,22 +1338,21 @@ def test_a_declared_tree_store_is_found_even_with_no_local_component_folder(
 
 
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
-def test_validate_reports_a_declared_tree_store_rather_than_aborting(
+def test_validate_reports_a_store_not_fetched_as_unresolved(
         tmp_path, monkeypatch, capsys, component):
     """`tcw validate`'s job is to list configuration faults, so a store it cannot
-    open is a problem to report, not a reason to stop. Only the work branch was
-    guarded; the tree branches let the exception escape to the top-level
-    handler, which prints one line and abandons every other check."""
+    open is reported beside the rest, not a reason to stop. A store that has
+    not been fetched is not a fault: a fresh clone passes (TCW-208)."""
     code = _tree_node(tmp_path, component,
                       path=f"../orchestrator/trees/{component}",
                       repository={"url": "https://example.invalid/orchestrator.git",
                                   "path": f"trees/{component}"})
     monkeypatch.chdir(code)
 
-    assert main(["validate"]) == 1
+    assert main(["validate"]) == 0
 
     out = capsys.readouterr().out
-    assert f"error: .tcw/tcw-config.yaml: {component}: " in out, out
+    assert f"unresolved: .tcw/tcw-config.yaml: {component}: " in out, out
     assert "has not been provisioned here" in out, out
     assert "tcw project provision" in out, out
 
@@ -1559,12 +1558,12 @@ def test_a_leftover_in_a_provisioned_tree_is_reported_by_its_absolute_path(tmp_p
     assert len(lines) == 1 and lines[0].startswith(f"error: {Path(leftover).as_posix()}: "), lines
 
 
-def test_an_unprovisioned_declared_tree_now_fails_validate(tmp_path):
+def test_an_unprovisioned_declared_tree_is_reported_once(tmp_path):
     """A taxonomy declared only through `taxonomy.repository`, not yet obtained
     on this machine, and no `docs/taxonomy`. `validate` never selected such a
     store for a check, so it used to say nothing; the work store has always
     been reported in this state. Now the tree is too — once, naming the
-    command that fixes it."""
+    command that fetches it, and without failing the run (TCW-208)."""
     code = _repo(tmp_path / "code")
     init(["work"], code, "corelib")
     set_component_key(code, "taxonomy", "repository",
@@ -1572,8 +1571,9 @@ def test_an_unprovisioned_declared_tree_now_fails_validate(tmp_path):
                        "path": "trees/taxonomy"})
 
     problems = [p for p in map(str, validate(code))
-                if p.startswith("error: .tcw/tcw-config.yaml: taxonomy: ")]
+                if ".tcw/tcw-config.yaml: taxonomy: " in p]
     assert len(problems) == 1, problems
+    assert problems[0].startswith("unresolved: "), problems
     assert "tcw project provision" in problems[0], problems
 
 

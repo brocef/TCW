@@ -237,3 +237,16 @@ def test_the_3x_hint_for_a_project_that_is_found(pair):
     app, _ = pair
     assert three_x_hint(Locator.of(app), "taxonomy", "core/term") == \
         "; to name an object in project 'core', write core.taxonomy/term"
+
+
+@pytest.mark.parametrize("ask", ["read", "exists"])
+@pytest.mark.parametrize("namespace", ["taxonomy", "capabilities", "work"])
+def test_tcw208_an_owner_whose_store_is_not_fetched_is_unresolved_and_here(
+        pair, ask, namespace):
+    from nodeconfig import set_component_key
+    app, core = pair
+    set_component_key(core, namespace, "path", "../nowhere")
+    set_component_key(core, namespace, "repository",
+                      {"url": "https://example.invalid/orchestrator.git"})
+    found = getattr(Locator.of(app), ask)(FullId("core", namespace, "x"), app)
+    assert found.kind == UNRESOLVED and found.project_here, found

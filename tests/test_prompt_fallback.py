@@ -46,6 +46,12 @@ many lines the text is, to read all of it, and that a subagent loads the text
 itself. A comparison of the old and new bytes showed that line 1 of each
 stage's output changed, the old line 1 being a prefix of the new, and that no
 other line, exit code or standard error moved.
+
+**Re-captured again by TCW-5**, for two passages it changed on purpose: the
+implement prompt's step 2, which now says not to change a record before that
+stage, and the review prompt's opening paragraph, which says what the move past
+implement checks of a changed record. The review header's count of lines rose by
+one. A comparison of the old and new bytes showed nothing else moved.
 """
 
 import json

@@ -57,7 +57,9 @@ Every item has the same **properties**, in either backend:
 | blocked-by         | items that must finish first                               |
 
 `blocks` and `children` are not stored; `tcw work show` works them out from
-the other items' `blocked-by` and `parent`.
+the other items' `blocked-by` and `parent`. It counts this project's own items
+unless `--scope` says otherwise; in a project with child projects it says so on
+standard error, naming them.
 
 Where the properties live depends on the backend:
 
@@ -138,6 +140,7 @@ docs/work/2026-10-01-payments/
 └── 2026-10-15-refund-a-payment/    a child item, nested in its parent's folder
     ├── tcw-work-item.yaml          the item's properties (filesystem mode)
     ├── capabilities.yaml           the product records this item changes
+    ├── capabilities-start.yaml     what those records were at the start (written by TCW)
     ├── comments/                   comments, one file each (filesystem mode)
     │   └── 20261015T190634Z.md
     ├── request/request.md          what the item asks for (filesystem mode)
@@ -153,7 +156,8 @@ docs/work/2026-10-01-payments/
 
 An item's folder holds a fixed set of things, and nothing else:
 
-- its two files, `tcw-work-item.yaml` and `capabilities.yaml`;
+- its files, `tcw-work-item.yaml`, `capabilities.yaml` and
+  `capabilities-start.yaml`;
 - `comments/` and one folder per stage, named after the stage;
 - the folders of the items nested in it, each holding its own
   `tcw-work-item.yaml`;
@@ -266,6 +270,16 @@ the code. The records gate checks them when the item moves into the stage
 after `implement`. How the chain runs from a request to the records is in
 [Taxonomy and Capabilities](taxonomy-and-capabilities.md).
 
+When an item with a `capabilities.yaml` first moves into `implement`, TCW
+writes `capabilities-start.yaml` beside it: what each record listed as
+`changed` was at that moment, as a short code made from its content. The
+records gate compares the records with it. Only TCW writes this file. Commit
+it with the item's folder, and do not edit it. An item that goes back from
+`implement` or a later stage, or is discarded there, and has neither this file
+nor an implementation round gets an empty one, also when it has no
+`capabilities.yaml`: it says that the start has
+passed, so that a record edited in the meantime is never taken for the start.
+
 ## Moving an item
 
 Only one command changes an item's stage, `tcw work advance` (and
@@ -369,6 +383,30 @@ has two of its own:
   `changed` exists, a `new` capability's status is not still `Missing`,
   everything declared `removed` is gone, and the same for taxonomy terms. A
   declaration that cannot be checked counts as a failure.
+
+    A record declared `changed` must also differ from what it was when the
+    implementation started. When it does not, change the record, or take its
+    entry out of `capabilities.yaml` if it was listed by mistake. The check
+    reads the checkout the command runs in, so run it where the record was
+    changed. It compares the record's own fields, description and attachments;
+    other spacing, or a conversion to the other record layout, is no change.
+
+    An entry whose start is not recorded passes, and the move names it as not
+    compared: one listed after the implementation started, a record that did not
+    exist then or was renamed since, one whose project was not on this machine
+    then, and any entry of an item that was moved into `implement` by hand or
+    before TCW recorded starts.
+
+    When a record was edited before the item moved into `implement`, the gate
+    sees no change, so move on with `--force` and a `--reason` that says so. Two
+    ways to get there: an epic moved into `implement` after one of its parts
+    changed the record, and an item whose record was edited, which was then taken
+    back to an earlier stage by hand (in Jira, by dragging its ticket) before TCW
+    had written anything about its start. When the change is committed on a
+    branch and the item has not moved yet, move it into `implement` in a checkout
+    that does not have the branch's change, and commit the file: the start is
+    then the old text.
+
 - **The completion gate** runs on the move into `completed`. Every verdict
   stage TCW can read must have an accepted verdict about the latest
   implementation.
@@ -477,7 +515,8 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   blocked item, by `tcw work new` or `tcw work edit` run on that item;
   `tcw work show` of the other item lists it under `blocks`.
 - **Parents.** `--parent <item>` puts an item under another. An item with
-  children is an **epic**; `tcw work show` lists its children, and
+  children is an **epic**; `tcw work show` lists its children (with
+  `--scope down`, also those in this project's child projects), and
   `tcw work list --parent <item>` prints them. The `parent` property is what
   makes an item a child, wherever its folder is. On `tcw work new`, `--parent`
   also makes the new folder inside the parent's folder, so the child's full

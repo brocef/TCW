@@ -58,6 +58,7 @@ import sys
 import time
 from pathlib import Path
 
+from evals.coverage import shipped_skills
 from evals.seed_fixture import TCW_ENV, refuse_bare_inside_a_project, seed
 
 REPO = Path(__file__).resolve().parent.parent
@@ -112,9 +113,19 @@ SANDBOX = {
 }
 
 
+def skill_rules() -> list[str]:
+    """One allow rule for each skill of this checkout's plugin. A headless
+    session refuses a Skill call that no rule allows, and the person's own
+    settings, which may hold such a rule, are not loaded (TCW-240). Each is
+    the exact form the refusal itself names. A rule names a skill and no
+    folder, so it does not widen where the sandbox lets Bash write."""
+    return [f"Skill(tcw:{name})" for name in sorted(shipped_skills())]
+
+
 def run_settings() -> dict:
     """The settings file each run passes with `--settings`."""
-    return {"enabledPlugins": isolation_map(), "sandbox": dict(SANDBOX)}
+    return {"enabledPlugins": isolation_map(), "permissions": {"allow": skill_rules()},
+            "sandbox": dict(SANDBOX)}
 
 
 def prompt_for(case: dict, manifest: dict | None) -> str:

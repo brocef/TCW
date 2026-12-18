@@ -25,6 +25,8 @@ the `notes` list a caller passes, for stderr.
 
 from __future__ import annotations
 
+import errno
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,7 +43,7 @@ from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml
-from tcw.store.base import StoreLocationUnusable
+from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
     WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
@@ -251,6 +253,7 @@ def _configured_path_problem(project_root: Path, comp: str) -> str | None:
     looks like. A third spelling of the store layout is exactly the drift the
     shared ladder exists to prevent.
     """
+    from tcw.store.fs import LocationProjectAbsent
     config_path = project_root / SENTINEL
     try:
         config = load_yaml(config_path, unique=True)
@@ -261,12 +264,27 @@ def _configured_path_problem(project_root: Path, comp: str) -> str | None:
     if not isinstance(configured, str) or not configured.strip():
         return None
     store_cls = STORE_CLASSES[comp]
-    raw_root = store_cls._local_root(project_root, configured, url=declared_url(section))
-    if not raw_root.exists():
-        return None
     try:
+        # Raises for an address naming a project that is not here: the
+        # declaration answers for that one, or the opening itself reports it.
+        raw_root = store_cls._local_root(project_root, configured,
+                                         url=declared_url(section))
+        try:
+            raw_root.stat()
+            if raw_root.is_dir() and not os.access(raw_root, os.R_OK | os.X_OK):
+                return (f"{path_text(config_path)}: {comp}.path cannot be read: "
+                        f"{path_text(raw_root)}: {os.strerror(errno.EACCES)}")
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        except OSError as error:
+            if not section.get("repository"):
+                return None              # the opening itself reports it
+            return (f"{path_text(config_path)}: {comp}.path cannot be read: "
+                    f"{path_text(raw_root)}: {error.strerror}")
         store_cls._open_at(raw_root, project_root, config_path,
                            external=True, must_exist=True)
+    except LocationProjectAbsent:
+        return None                      # not here, which is not wrong
     except StoreLocationUnusable as unusable:
         return str(unusable)
     except Exception:
@@ -331,6 +349,13 @@ def _config_message(error: Exception, project_root: Path) -> str:
     return text
 
 
+def _store_severity(error: BaseException | None) -> str:
+    """The severity of one of the project's own stores that cannot be opened:
+    `unresolved` when it is declared and has not been fetched here, so that a
+    fresh clone passes (UC-6), and `error` for anything else (TCW-208)."""
+    return "unresolved" if isinstance(error, StoreNotProvisioned) else "error"
+
+
 def _run_check(project_root: Path, comp: str, identifier: str | None = None,
                unavailable: list | None = None) -> list[Finding]:
     """One component's `check()`, or the reason its store could not be opened.
@@ -376,7 +401,7 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
                 problems.append(Finding("unresolved", _config_file(project_root),
                                         f"{comp}: {missed}"))
     except ValueError as e:
-        return [Finding("error", _config_file(project_root),
+        return [Finding(_store_severity(e), _config_file(project_root),
                         f"{comp}: {_config_message(e, project_root)}")]
     except InheritedUnavailable as e:
         if unavailable is not None:
@@ -741,8 +766,8 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     if yaml_syntax_error and target is None:
         for comp, root in trees.items():
             if isinstance(root, ValueError):
-                problems.append(Finding("error", _config_file(project_root),
-                                        f"{comp}: {root}"))
+                problems.append(Finding(_store_severity(root),
+                                        _config_file(project_root), f"{comp}: {root}"))
                 continue
             try:
                 store = STORE_CLASSES[comp].open(project_root)
@@ -759,6 +784,14 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     # work store, and an unreadable item is one of their own findings.
     if work and target is None and "work" not in unusable and _checks_work(project_root):
         findings, note = _work_findings(project_root, registry)
+        # A path that cannot be used, when the store it falls back to opens or
+        # is only not fetched; any other failure to open already names it.
+        configured = _configured_path_problem(project_root, "work")
+        if configured is not None:
+            configured = _config_message(ValueError(configured), project_root)
+            if not any(f.severity == "error" and configured in f.message
+                       for f in findings):
+                problems.append(Finding("error", _config_file(project_root), configured))
         problems += findings
         if note is not None:
             notes.append(note)
@@ -796,7 +829,8 @@ def _work_target_findings(project_root: Path, registry,
     left to a full `tcw validate`."""
     from tcw.errors import TcwError
     from tcw.work.fs_backend import FsWorkBackend, work_store_problems
-    from tcw.work.gates import problem_level, project_reader, records_problems
+    from tcw.work.gates import (problem_level, project_reader, records_problems,
+                                starts_file_problem)
     from tcw.work.jira.backend import JiraBackend, jira_store_problems
     from tcw.work.model import TERMINAL, Slug, stage as table_stage
     from tcw.work.open import open_backend
@@ -809,7 +843,8 @@ def _work_target_findings(project_root: Path, registry,
         # Never stopped by an undecided key (TCW-109 Design 3.6).
         return []
     except TcwError as error:
-        return [Finding("error", config_file, _config_message(error, project_root))]
+        return [Finding(_store_severity(error.__cause__), config_file,
+                        _config_message(error, project_root))]
     folder = Path(backend.work_path) / target.ref
     # An id-path at any depth (TCW-111 Design 5); a folder that is no item of
     # this backend's is no target, whatever is on the disk.
@@ -854,19 +889,22 @@ def _work_target_findings(project_root: Path, registry,
             problems += _declaration_findings(layout, backend.project,
                                               folders={target.ref})
         return problems
-    if item.stage is not None and table_stage(item.stage).kind != TERMINAL \
-            and layout.capabilities_file(item.slug).exists():
+    active = item.stage is not None and table_stage(item.stage).kind != TERMINAL
+    if active and layout.capabilities_file(item.slug).exists():
         reader = project_reader(project_root, registry)
         problems += [Finding(problem_level(message),
                              str(layout.capabilities_file(item.slug)), message)
                      for message in records_problems(layout, item.slug, reader,
                                                      finished=False)]
     elif isinstance(backend, JiraBackend):
+        active = False               # what follows reads the starts file too
         # A finished item's records are not checked, but in Jira mode a full
         # `tcw validate` reports a malformed file whatever the stage, so this
         # does too.
         problems += _declaration_findings(layout, backend.project,
                                           folders={target.ref})
+    if active and (problem := starts_file_problem(layout, item.slug)):
+        problems.append(Finding("error", str(layout.starts_file(item.slug)), problem))
     refs = ([("parent", item.parent)] if item.parent else []) + \
         [("blocked-by", ref) for ref in item.blocked_by]
     for name, ref in refs:
@@ -888,7 +926,8 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     from tcw.findings import Finding
     from tcw.work.fs_backend import FsWorkBackend, read_all, work_store_problems
     from tcw.work.jira.backend import JiraBackend, jira_store_problems
-    from tcw.work.gates import problem_level, project_reader, records_problems
+    from tcw.work.gates import (problem_level, project_reader, records_problems,
+                                starts_file_problem)
     from tcw.work.model import TERMINAL, stage as table_stage
     from tcw.work.open import open_backend, reference_resolver
     from tcw.work.references import reference_problems, stage_problems
@@ -905,7 +944,8 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
         # parent passes with a problem, as a warning there (TCW-109 1.6).
         return [], None
     except BackendError as error:
-        return [Finding("error", config_file, _config_message(error, project_root))], None
+        return [Finding(_store_severity(error.__cause__), config_file,
+                        _config_message(error, project_root))], None
     if isinstance(backend, JiraBackend):
         # Offline: nothing Jira owns is checked here (TCW-71 Design 9.1).
         # Rounds and declarations are files in both modes, so they are
@@ -943,6 +983,8 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     for item in items:
         if item.stage is None or table_stage(item.stage).kind == TERMINAL:
             continue
+        if (problem := starts_file_problem(layout, item.slug)):
+            findings.append(Finding("error", str(layout.starts_file(item.slug)), problem))
         path = layout.capabilities_file(item.slug)
         if not path.exists():
             continue
@@ -959,15 +1001,15 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
 
 def _declaration_findings(layout, project: str, folders=None) -> list[Finding]:
     """Jira mode, offline: an error for each item folder's `capabilities.yaml`
-    that cannot be read or is malformed, worded as `records_problems` words
-    it. Every key-named folder is read, finished or not, since the stage that
+    or `capabilities-start.yaml` that cannot be read or is malformed, worded
+    as the records gate words it. Every key-named folder is read, finished or not, since the stage that
     says an item is finished is kept in Jira and a malformed file is wrong
     whatever the stage; a folder not named for a key is
     `jira_store_problems`'s to report. The records the file declares are
     checked only under `--remote`, which then skips a file that does not
     parse, so it is reported once. `folders` narrows the check to those item
     folders' names."""
-    from tcw.work.gates import parse_declarations
+    from tcw.work.gates import parse_declarations, starts_file_problem
     from tcw.work.jira.backend import folder_key
     from tcw.work.model import Slug
 
@@ -975,10 +1017,13 @@ def _declaration_findings(layout, project: str, folders=None) -> list[Finding]:
     for name in layout.item_folders():
         if folder_key(name) is None or (folders is not None and name not in folders):
             continue
-        path = layout.capabilities_file(Slug(project, name))
+        slug = Slug(project, name)
+        path = layout.capabilities_file(slug)
         declared = parse_declarations(path)
         if isinstance(declared, str):
             findings.append(Finding("error", str(path), f"{path.name}: {declared}"))
+        if (problem := starts_file_problem(layout, slug)):
+            findings.append(Finding("error", str(layout.starts_file(slug)), problem))
     return findings
 
 

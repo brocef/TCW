@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from nodeconfig import set_component_key
+
 from tcw.cli import main
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore, init
 from tcw.validate import validate
@@ -433,6 +435,39 @@ def test_an_absent_path_with_a_declaration_is_one_problem(tmp_path):
 
     assert len(problems) == 1, problems
     assert "nowhere" not in problems[0]
+    assert [f.severity for f in validate(root)] == ["unresolved"]
+    assert "tcw project provision" in problems[0]
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_a_path_that_is_a_file_is_an_error_beside_the_store_not_fetched(tmp_path, component):
+    """The path is wrong here; the store is only not here yet (TCW-208)."""
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "a-file").write_text("not a store")
+    set_component_key(root, component, "path", "../a-file")
+    set_component_key(root, component, "repository",
+                      {"url": "https://example.invalid/orchestrator.git"})
+    found = [f for f in validate(root) if f.message.startswith(component)
+             or "has not been provisioned here" in f.message]
+    assert [f.severity for f in found] == ["error", "unresolved"], found
+    assert "a-file" in found[0].message
+    assert "tcw project provision" in found[1].message
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_a_path_that_is_a_file_is_an_error_with_no_declaration(tmp_path, component):
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "a-file").write_text("not a store")
+    set_component_key(root, component, "path", "../a-file")
+    found = [f for f in validate(root) if "a-file" in f.message]
+    assert found and {f.severity for f in found} == {"error"}, found
+    if component == "work":
+        assert len(found) == 1, found
+
+
+def test_a_malformed_declaration_is_still_an_error(tmp_path):
+    root = _node_with(tmp_path, work={"path": "../nowhere", "repository": {"url": 7}})
+    assert "error" in [f.severity for f in validate(root)]
 
 
 def test_a_broken_path_is_reported_even_when_the_declaration_answers(tmp_path):
@@ -634,3 +669,152 @@ def test_links_outside_code_yield_an_upper_case_scheme_as_written():
     found = list(links_outside_code(text))
     assert [a for _, _, a in found] == ["TCW://p.work/x", "Tcw://p.work/w"]
     assert all(text[s:e] == a for s, e, a in found)
+
+
+# -- TCW-208: what is only not fetched, and what is wrong here --------------------
+
+
+def _unfetched(root: Path, component: str, **extra) -> None:
+    set_component_key(root, component, "path", "../nowhere")
+    set_component_key(root, component, "repository",
+                      {"url": "https://example.invalid/orchestrator.git", **extra})
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_path_into_a_project_not_here_falls_back_to_the_repository(
+        tmp_path, component):
+    """A work store kept in a planning project, with its repository as the
+    other way to it (UC-4)."""
+    from tests.projectfiles import config_file, write_config_file, write_manifest
+    root = _node_with(tmp_path, work={})
+    config = yaml.safe_load(config_file(root).read_text())
+    config["parents"] = [{"id": "planning", "inherit": "none"}]
+    write_config_file(config_file(root), yaml.safe_dump(config, sort_keys=False))
+    write_manifest(root, {"planning": {"path": "../planning"}})
+    _unfetched(root, component)
+    set_component_key(root, component, "path", "tcw://planning.path/docs/store")
+    found = [f for f in validate(root) if "has not been provisioned here" in f.message]
+    assert [f.severity for f in found] == ["unresolved"], found
+    assert "error" not in [f.severity for f in validate(root)]
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_fetched_repository_without_the_folder_is_an_error(tmp_path, component):
+    """The clone is here, so its `repository.path` is what is wrong."""
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "clone" / ".git").mkdir(parents=True)
+    _unfetched(root, component, path="docs/mistyped", checkout="../clone")
+    [found] = [f for f in validate(root) if "mistyped" in f.message]
+    assert found.severity == "error", found
+    assert "project provision" not in found.message, found
+
+
+@pytest.mark.skipif(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
+                    reason="needs a folder its own user cannot read")
+def test_tcw208_a_path_that_cannot_be_read_is_an_error(tmp_path):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, "taxonomy")
+    (tmp_path / "closed").mkdir()
+    set_component_key(root, "taxonomy", "path", "../closed/taxonomy")
+    (tmp_path / "closed").chmod(0)
+    try:
+        found = [f for f in validate(root) if "closed" in f.message]
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert [f.severity for f in found] == ["error"], found
+
+
+def test_tcw208_references_into_a_store_not_fetched_are_unresolved(tmp_path):
+    """A capability's Subject and a link in a document, the taxonomy and the
+    other axes alike: a fresh clone passes."""
+    from tests.test_capabilities_rm import write_cap
+    root = _node_with(tmp_path, work={})
+    write_cap(root, "x/y", Status="Supported", Subject=["corelib.taxonomy/money"])
+    folder = root / "docs" / "capabilities" / "x" / "y"
+    (folder / "description.md").write_text(
+        "See [money](tcw://corelib.taxonomy/money) and [it](tcw://corelib.work/i).\n")
+    _unfetched(root, "taxonomy")
+    _unfetched(root, "work")
+    found = validate(root)
+    assert {f.severity for f in found} == {"unresolved"}, found
+    text = "\n".join(f.message for f in found)
+    assert "Subject and Feature not checked" in text
+    assert "tcw://corelib.taxonomy/money" in text and "tcw://corelib.work/i" in text
+
+
+def test_tcw208_a_yaml_problem_does_not_make_an_unfetched_store_an_error(tmp_path):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, "taxonomy")
+    broken = root / "docs" / "capabilities" / "x"
+    broken.mkdir(parents=True)
+    (broken / "tcw-capability.yaml").write_text("a: [\n")
+    [found] = [f for f in validate(root) if "has not been provisioned here" in f.message]
+    assert found.severity == "unresolved"
+
+
+@pytest.mark.skipif(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
+                    reason="needs a folder its own user cannot read")
+@pytest.mark.parametrize("fetchable", [False, True])
+@pytest.mark.parametrize("where", ["../closed", "../closed/store"])
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_an_unreadable_path_is_said_once(tmp_path, component, where, fetchable):
+    """The store's folder itself, or one above it, with a repository declared
+    beside it or without."""
+    root = _node_with(tmp_path, work={})
+    if fetchable:
+        _unfetched(root, component)
+    (tmp_path / "closed").mkdir()
+    set_component_key(root, component, "path", where)
+    (tmp_path / "closed").chmod(0)
+    try:
+        found = [f for f in validate(root) if "closed" in f.message]
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert [f.severity for f in found if f.severity == "error"] == ["error"], found
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_folder_in_the_clones_place_is_not_called_the_clone(tmp_path, component):
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "clone").mkdir()
+    _unfetched(root, component, path="docs/store", checkout="../clone")
+    [found] = [f for f in validate(root) if "clone" in f.message]
+    assert found.severity == "error", found
+    assert "is not a clone" in found.message and "up to date" not in found.message
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_another_projects_checkout_does_not_count_as_fetched(
+        tmp_path, monkeypatch, component):
+    """Spec D6: it may be at another commit, and the store can still be fetched."""
+    from tcw.store.project import FsProjectRegistry
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, component, path="docs/elsewhere")
+    (tmp_path / "planning").mkdir()
+    asked = []
+    monkeypatch.setattr(FsProjectRegistry, "checkout_of",
+                        lambda self, url: asked.append(url) or tmp_path / "planning")
+    found = [f for f in validate(root) if "has not been provisioned here" in f.message]
+    assert asked and [f.severity for f in found] == ["unresolved"], found
+
+
+def test_tcw208_a_blocker_in_a_store_not_fetched_is_unresolved(tmp_path):
+    from tests.projectfiles import connect_projects, write_manifest
+    from tests.statefiles import ITEM_STATE, write_state
+    root = _node_with(tmp_path, work={})
+    other = tmp_path / "other"
+    other.mkdir()
+    subprocess.run(["git", "init", "-q", str(other)], check=True)
+    init(["work"], other, "other")
+    _unfetched(other, "work")
+    connect_projects(root, "children", "other")
+    write_manifest(root, {"other": "../other"})
+    connect_projects(other, "parent", "corelib", inherit="none")
+    write_manifest(other, {"corelib": "../code"})
+    folder = root / "docs" / "work" / "2026-01-01-x"
+    folder.mkdir(parents=True)
+    write_state(folder / ITEM_STATE, yaml.safe_dump(
+        {"title": "X", "stage": "spec",
+         "blocked-by": ["other.work/2026-01-01-y"]}))
+    [found] = [f for f in validate(root) if "other.work/2026-01-01-y" in f.message]
+    assert found.severity == "unresolved" and "not been fetched" in found.message, found

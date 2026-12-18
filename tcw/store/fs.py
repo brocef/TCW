@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 import errno
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -1878,7 +1879,7 @@ class FsTreeStore:
                 # Not provisioned, declared wrongly, or any other reason its
                 # store cannot open (Design 1.3's third case).
                 raise registry.unavailable(self.project_id, entry.id, self.COMPONENT,
-                                           store_message=str(error)) from None
+                                           store_error=error) from None
             if store.root.is_dir():
                 found.append((entry.id, store))
         return found
@@ -1989,6 +1990,21 @@ class FsTreeStore:
             return None
         found = self._combined(id_path)
         return None if found is None else self._record(id_path, found, self._view().stores)
+
+    def own_revision(self, id_path: str) -> str | None:
+        """A hash of the entry's own fields, description and attachments.
+        Of what they say, not of the files' text, since TCW rewrites that:
+        its version line, the spacing, the record layout. Reads no other
+        project."""
+        if not self.has_own(id_path):
+            return None
+        d = self.root / id_path
+        own = self._own_declaration(id_path)
+        return _revision_multi(
+            json.dumps(own.fields, sort_keys=True, default=str),
+            (own.description or "").strip(),
+            *(f"{name}\0{hashlib.sha256((d / name).read_bytes()).hexdigest()}"
+              for name in self._resource_files(d)))
 
     def get_local(self, id_path: str):
         """This project's own object at `id_path` as this project sees it,
@@ -2126,6 +2142,24 @@ class FsTreeStore:
         if full_id is None:
             return self.get_view(id_path)
         return self._as_seen_here(self._owner_store(full_id.project).get_local(id_path))
+
+    def _read_for_detail(self, target: "FullId | str") -> tuple:
+        """`(object, texts)` for a detail of `target`: the object, or None,
+        and the text its revision covers. An object whose project's view
+        cannot be built is its own declaration alone, marked partial, and its
+        revision covers its own files, with `view_error` set, as `show` reads
+        it (TCW-112 Design 3.4, TCW-247)."""
+        full_id, id_path = self._target_parts(target)
+        store = self if full_id is None else self._owner_store(full_id.project)
+        try:
+            found = self._found(target)
+            return found, [] if found is None else self._chain_texts(store, id_path)
+        except InheritedUnavailable as error:
+            if not store.has_own(id_path):
+                raise
+            self.view_error = error
+            return (self._as_seen_here(store.declaration(id_path)),
+                    store._entry_texts(store.root / id_path))
 
     def _as_seen_here(self, obj):
         """`obj`, read from its owner's store, with `origin` said from this
@@ -2868,8 +2902,12 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
 
     def _require_ref(self, ref, label: str, expect_vocabulary: bool = False) -> str:
         """A reference value given to a write (`add`, `update_term`), in any
-        input form, as the full identifier it stores — or a usage error."""
+        input form, as the full identifier it stores — or a usage error. A
+        kind that only the missing inherited content tells is not guessed."""
         term = self._input_ref(ref, label)
+        if expect_vocabulary and term.partial \
+                and self._declarations()[term.slug].fields.get("kind") is None:
+            raise self.view_error
         if expect_vocabulary and term.kind != "Vocabulary":
             raise UsageError(_wrong_kind_ref(ref, term.kind))
         return str(term.full_id)
@@ -3022,20 +3060,17 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
     # -- revision-bearing detail + update --
 
     def get_term_detail(self, ref: "FullId | str") -> "TermDetail" | None:
-        full_id, slug = self._target_parts(ref)
-        store = self if full_id is None else self._owner_store(full_id.project)
-        term = self._found(ref)
+        term, texts = self._read_for_detail(ref)
         if term is None:
             return None
-        return TermDetail(term=term,
-                          core_revision=_revision_multi(*self._chain_texts(store, slug)))
+        return TermDetail(term=term, core_revision=_revision_multi(*texts))
 
     def update_term(self, ref: "FullId | str", *,
                     name=_UNSET, description=_UNSET, relates_to=_UNSET,
                     vocabulary=_UNSET, kind=_UNSET, labels=_UNSET,
                     core_revision: str | None = None) -> "TermDetail":
         # The project's own term only, an override included (TCW-112 choice 6).
-        term = self._found(ref)
+        term, _ = self._read_for_detail(ref)
         if term is None:
             raise NotFound(f"no such term: {ref}")
         if term.owner != self.project_id:
@@ -3098,18 +3133,33 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # the project will see it, its own new declaration combined over its
         # sources (TCW-112 choice 6); when this edit keeps the vocabulary, the
         # kept values are checked as stored.
-        combined = self._view().combined(term.slug, without=self.project_id)
+        # Without the view, an edit that leaves both alone cannot change the
+        # answer and is not checked, and one that does not is checked on the
+        # project's own declaration where that decides it (TCW-247 D3).
+        checked = built = True
+        try:
+            combined = self._view().combined(term.slug, without=self.project_id)
+        except InheritedUnavailable:
+            combined, built = None, False
+            checked = bool({"kind", "vocabulary"} & set(provided))
+            feature = _normalize_taxonomy_kind(meta.get("kind")) == "Feature"
+            if checked and not ("kind" in meta
+                                and ("vocabulary" in meta or not feature)):
+                raise
         inherited = combined.fields if combined is not None else {}
         merged = {**inherited, **{k: v for k, v in meta.items() if v is not None}}
         for k, v in meta.items():
             if v is None:
                 merged.pop(k, None)
-        if _normalize_taxonomy_kind(merged.get("kind")) == "Feature":
+        if checked and _normalize_taxonomy_kind(merged.get("kind")) == "Feature":
             vocs = merged.get("vocabulary") or []
             if not vocs:
                 raise UsageError("Feature requires at least one vocabulary ref")
             if "vocabulary" not in provided:
                 for r in vocs:
+                    if not built:
+                        self._require_ref(r, "vocabulary", expect_vocabulary=True)
+                        continue
                     problem = self._ref_problem(r, "vocabulary", expect_vocabulary=True)[1]
                     if problem:
                         raise UsageError(problem[1])
@@ -3247,6 +3297,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             overrides=None if partial or found.overrides is None
             else FullId(found.overrides, "capabilities", path),
             partial=partial,
+            status_from=found.declared_by.get("Status"),
         )
 
     def list_all(self, status=None, namespace=None, local_only=False) -> list[Capability]:
@@ -3704,6 +3755,9 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 # capability checked here names a Subject or Feature: otherwise
                 # nothing went unchecked, and every save would carry the line.
                 unchecked = f"Subject and Feature not checked: {e}"
+                # Not fetched is not wrong, and a fresh clone passes (TCW-208).
+                unchecked_level = "unresolved" if isinstance(e, StoreNotProvisioned) \
+                    else "error"
         if identifier is None:
             problems += self._legacy_config_problems()     # see FsTaxonomyStore.check
         view, self.view_error = _view_or_error(self)
@@ -3767,7 +3821,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             for level, problem in self._ref_problems(declared, taxonomy):
                 problems.append(Finding(level, where, problem))
             if unchecked and (declared.get("Subject") or declared.get("Feature")):
-                error(unchecked)
+                problems.append(Finding(unchecked_level, where, unchecked))
                 unchecked = ""
             d = self.root / path
             listed = _as_list(decl.fields.get("prependedDocs")) + \
@@ -3945,10 +3999,10 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
 
     def get_capability_detail(self, identifier: "FullId | str") -> "CapabilityDetail" | None:
         full_id, path = self._target_parts(identifier)
-        store = self if full_id is None else self._owner_store(full_id.project)
-        cap = self._found(identifier)
+        cap, texts = self._read_for_detail(identifier)
         if cap is None:
             return None
+        store = self if full_id is None else self._owner_store(full_id.project)
         owner = store if cap.owner == store.project_id else store._view().stores[cap.owner]
         declared = owner._declared_description(owner.root / path)
         # Every chain member's files are part of what the caller sees, so they
@@ -3956,7 +4010,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         # identically and a stale write sails through.
         return CapabilityDetail(
             capability=cap,
-            core_revision=_revision_multi(*self._chain_texts(store, path)),
+            core_revision=_revision_multi(*texts),
             declared_description=None if declared is None else declared.strip())
 
     def update_capability(self, identifier: "FullId | str", *, body=_UNSET, fields=_UNSET,
@@ -4297,7 +4351,21 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
             external=True, must_exist=True, declaration=declaration,
             active_root=active_root)
     except StoreLocationUnusable:
-        pass                                                    # same rule
+        # The declared repository is here, so fetching it is not what is
+        # missing: `tcw project provision` refuses this clone too, and never
+        # fetches into it. What is declared, or the clone, is wrong (TCW-208).
+        checkout = checkout_root(project_root, declaration)
+        if checkout.exists() and not (checkout / ".git").exists():
+            raise StoreDeclarationError(
+                f"{path_text(config_path)}: {component}.repository: "
+                f"{path_text(checkout)} already exists and is not a clone; "
+                f"move it aside or point `checkout` elsewhere") from None
+        if checkout.exists():
+            raise StoreDeclarationError(
+                f"{path_text(config_path)}: {component}.repository: {declaration.url} is "
+                f"here, at {path_text(checkout)}, and has no {component} store at "
+                f"'{declaration.path or '.'}'; correct {component}.repository.path, or "
+                f"bring that clone up to date") from None
     # The command that fetches *this* store: run in its own project, which
     # is not the active one when an inheriting project reads it (TCW-115
     # Design 7.2). `active_root` is given only for another project's store.

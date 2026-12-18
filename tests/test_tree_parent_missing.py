@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from tcw.errors import InheritedUnavailable
 from tests.projectfiles import write_manifest
 from tests.statefiles import CAPABILITY_STATE, read_state, write_state
 from tests.test_tree_inheritance import (capability, core_with_unprovisioned_taxonomy,
@@ -93,6 +94,24 @@ def test_ac16_text_show_has_a_partial_line_and_no_overrides_line(app, tcw):
     lines = ran.out.splitlines()
     assert "partial: inherited content could not be read" in lines, lines
     assert not any(line.startswith("overrides:") for line in lines), lines
+
+
+@pytest.mark.parametrize("axis,own,inherited", [("capabilities", "cli/x", "cli/z"),
+                                                ("taxonomy", "money", "invoice")])
+def test_tcw247_the_detail_of_an_own_object_is_its_own_declaration(app, axis, own,
+                                                                   inherited):
+    """TCW-247 D1: without the parent, a detail of an own object is read from
+    its own declaration alone, and says why; one of an object the project
+    holds nothing of still cannot be read."""
+    from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
+    store = (FsCapabilitiesStore if axis == "capabilities" else FsTaxonomyStore).open(app)
+    read = store.get_capability_detail if axis == "capabilities" else store.get_term_detail
+    found = read(own)
+    assert (found.capability if axis == "capabilities" else found.term).partial is True
+    assert found.core_revision
+    assert store.view_error.project == "core"
+    with pytest.raises(InheritedUnavailable):
+        read(inherited)
 
 
 def test_ac16_every_list_local_json_record_is_partial(app, tcw):

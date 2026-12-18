@@ -408,6 +408,16 @@ def _show(args) -> int:
         if bad:
             _say("warning: these items could not be read, so blocks and children "
                  "may be incomplete: " + ", ".join(bad))
+    if covered is None:
+        registry = FsProjectRegistry.open(root)
+        children = (registry.declared_child_ids()
+                    if backend.project == registry.current.id else [])
+        if children:
+            # Their names alone, from this project's own configuration: to say
+            # how many items are there would mean reading each of them.
+            _say(f"note: blocks and children count only the items of "
+                 f"'{backend.project}'; --scope down adds its child projects: "
+                 f"{', '.join(children)}")
     record = item_record(item, every, _layout(backend))
     request = backend.read_request(slug.folder)
     comments = backend.read_comments(slug.folder)
@@ -989,7 +999,10 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = command(cmds, "advance", help="move an item to its next stage",
                 prints="the stage the item is at after the move; with --dry-run, "
                        "the target stage when the move would be allowed",
-                writes="the item's stage, and the trace comment",
+                writes="the item's stage, the trace comment, and, when the "
+                       "implementation starts or is left for an earlier stage, "
+                       "capabilities-start.yaml in the item's folder: what the "
+                       "records it declares changed were at the start",
                 examples=["advance 2026-10-01-refund-a-payment",
                           f"advance 2026-10-01-refund-a-payment --to {completion_stage()} "
                           f"--dry-run",
@@ -1006,7 +1019,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
 
     p = command(cmds, "discard", help="abandon an item, with a reason",
                 prints="the stage the item is at after the move",
-                writes="the item's stage, and the trace comment",
+                writes="the item's stage, the trace comment, and, when its "
+                       "implementation had started, capabilities-start.yaml in the "
+                       "item's folder if it has none",
                 examples=["discard 2026-10-01-refund-a-payment --reason 'duplicate'"])
     p.add_argument("slug", help=SLUG_HELP)
     p.add_argument("--reason", required=True, help="why, recorded in the trace comment")

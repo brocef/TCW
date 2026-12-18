@@ -44,7 +44,13 @@ import { personName } from "../model/work"
 import { CreatedAt, ModifiedAt } from "./modified-at"
 import { useThemePreference } from "../theme-context"
 import { parseThemePreference } from "../theme-preference"
-import { inherited, itemKey, itemTitle, pathFor } from "./route-utils"
+import {
+    inherited,
+    itemKey,
+    itemTitle,
+    pathFor,
+    statusInheritedFrom,
+} from "./route-utils"
 import { beginResize } from "./ui-state"
 
 /** What `POST /api/resolve` answers for one `tcw://` link. */
@@ -462,6 +468,9 @@ export function ItemMeta({
             {capability.statuses
                 ? statusSummary(capability.statuses)
                 : capability.status}
+            {!capability.statuses &&
+                statusInheritedFrom(capability) !== null &&
+                " (inherited)"}
             {inherited(capability, projectId) && (
                 <>
                     {" "}

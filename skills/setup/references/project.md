@@ -99,11 +99,13 @@ them, and what still works depends on what is missing:
 
 - **A store declared in another repository and not fetched here:** every
   command that needs that store exits 1, naming the repository and the command
-  that fetches it, `tcw project provision --component <axis>`.
+  that fetches it, `tcw project provision --component <axis>`. `tcw validate`
+  reports it as unresolved and exits 0.
 - **A related project not on this machine:** commands that need only this
   project still work, and its own taxonomy and capabilities listings warn and
   show only its own entries. A command that needs what the missing project
-  passes down exits 7: a listing with `--scope up`, and the commands that read
+  passes down exits 7: a taxonomy or capabilities listing with `--scope up`,
+  `down` or `all`, and the commands that read
   or register tags when that project passes `config`. `tcw validate` reports
   what it could not check as unresolved and exits 0. Each message ends with the
   command that fetches the project, such as `tcw project provision core`, when

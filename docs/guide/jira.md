@@ -238,8 +238,8 @@ what the item folders hold on their own: each folder's name and
 file written by TCW 4.0.0, whose address must be on `work.jira.site` and name
 the folder's key), a ticket key used by two folders at any depth, a record
 folder for a stage Jira keeps, the latest `review` round, each folder's
-`capabilities.yaml` (reported when the file cannot be read or is malformed,
-whatever the item's stage), and each parent or blocker recorded in a folder.
+`capabilities.yaml` and `capabilities-start.yaml` (reported when the file cannot
+be read or is malformed, whatever the item's stage), and each parent or blocker recorded in a folder.
 A recorded reference that names a ticket on this site is an error, since it
 should be a Jira link, and the message gives the `tcw work edit` command that
 makes it one. Whether the records `capabilities.yaml` declares have been
