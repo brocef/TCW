@@ -437,8 +437,20 @@ names.
 - `tcw validate` reports references into a missing project, and what the
   project inherits from it, as unresolved ("could not check"), not as broken,
   so a fresh clone in CI can run it (S-4).
+- The web app, under its default scope, lists the project's own items,
+  taxonomy and capabilities, and says what it could not read in a notice that
+  takes nothing else away (`web/e2e/missing-parent.spec.ts`).
 
-**Known gaps**: none recorded.
+**Known gaps**
+
+- In the web app, the page of one of the project's own taxonomy entries or
+  capabilities says it cannot be read when the parent is missing, where
+  `tcw taxonomy show` and `tcw capabilities show` print it, marked partial
+  (TCW-247).
+- `tcw taxonomy list` and `tcw capabilities list` with `--scope up`, `down` or
+  `all` stop with exit 7 when the project's own parent is missing, rather than
+  listing the projects that are here, and the web app cannot show those views
+  (TCW-248).
 
 ### UC-7 A library published to the public, read by private projects
 

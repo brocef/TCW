@@ -25,6 +25,13 @@ test.beforeAll(async () => {
         encoding: "utf8",
     })
     if (initialized.status !== 0) throw new Error(initialized.stderr)
+    // Before the parent is named: an entry of the project's own.
+    const added = spawnSync("tcw", ["capabilities", "add", "own-cap"], {
+        cwd: app,
+        encoding: "utf8",
+        input: "",
+    })
+    if (added.status !== 0) throw new Error(added.stderr)
     // No folder next to `app` or enclosing it declares `core`.
     await appendFile(join(app, ".tcw", "tcw-config.yaml"), "parents: [core]\n")
     server = spawn("tcw", ["serve", "--no-open", "--port", String(PORT)], {
@@ -101,4 +108,34 @@ test("the Tags filter says the tags could not be read, and why", async ({
     await page.getByRole("button", { name: /^Tags/ }).click()
     await expect(page.getByText(reason)).toBeVisible()
     await expect(page.getByText("none available")).toHaveCount(0)
+})
+
+// The suggestions a form offers are read with the parent's entries, so that
+// read fails here. Its answer used to take the place of whatever the page
+// showed, so the page depended on which answer came last (TCW-246).
+test("a form stays open, with its draft, when the suggestions fail after it opened", async ({
+    page,
+}) => {
+    let answer = () => {}
+    const typed = new Promise<void>((resolve) => {
+        answer = resolve
+    })
+    await page.route("**/api/*?scope=up", async (route) => {
+        await typed
+        await route.continue()
+    })
+    await page.goto(`${baseUrl}/work`)
+    await page.getByRole("button", { name: "+ New item" }).click()
+    const title = page.getByRole("textbox", { name: "Title" })
+    await title.fill("Typed before the answer")
+    answer()
+    await expect(
+        page.getByText(/Only this project's own capabilities are suggested/)
+    ).toBeVisible()
+    await expect(title).toHaveValue("Typed before the answer")
+})
+
+test("the project's own capability is listed", async ({ page }) => {
+    await page.goto(`${baseUrl}/capabilities`)
+    await expect(page.getByRole("treeitem", { name: /Own Cap/ })).toBeVisible()
 })

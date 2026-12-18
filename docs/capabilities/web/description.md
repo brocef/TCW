@@ -11,6 +11,13 @@ in the page's address, so a link reproduces the view. The control is shown only
 for a project that has parents or children. A project the scope covers that
 cannot be read is named in a notice above the list, with its reason.
 
+When part of what the page reads fails, I still see and use the rest. A notice
+above the page says what could not be read and why, and offers to try again; it
+never closes the page or the form I have open. So in a project whose parent is
+not on this machine, the project's own items are listed, its own terms and
+capabilities are listed under the default scope, though not under a wider one,
+and forms suggest its own entries.
+
 The Work board lists the items of the projects the scope covers, coloured by the kind of stage each
 is at. It filters by stage (finished and dropped items are hidden until their
 stage is ticked), by tag and by assignee, and sorts by name, creation date or

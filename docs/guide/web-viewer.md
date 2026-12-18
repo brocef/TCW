@@ -104,6 +104,23 @@ unreadable project is read only to count the kept items' children and blocks,
 so the notice says instead "so its items are not counted in children and
 blocks".
 
+### When part of the page cannot be read
+
+What was read is shown, whatever else failed. A notice above the page gives
+each reason, with **Retry**, and stays until that part is read. It never
+closes the page or the form you have open, and what you typed is kept. When the
+page you are on could not be read again, the notice says that it shows what was
+read before.
+
+The usual case is a project that inherits from a parent that is not on this
+machine. Its work items are listed under every scope. Its taxonomy and
+capabilities are listed with the scope on `own`; a wider scope cannot read them,
+and the notice says so; the lists then keep showing what they showed before the
+scope was changed, or nothing when the page was opened at that scope. Under every scope, forms suggest its own entries alone,
+and the notice says why and how to add the parent. Opening one of its taxonomy
+entries or capabilities still fails, with the reason on its page;
+`tcw taxonomy show` and `tcw capabilities show` print it.
+
 ### The records are the command line's
 
 Each object in a list carries the keys the matching `--json` record of
