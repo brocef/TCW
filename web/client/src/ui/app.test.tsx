@@ -2237,3 +2237,915 @@ test("an active Labels choice stays offered after the labels it chose are gone",
     )
     expect(screen.getByRole("button", { name: /^Labels/ })).toBeInTheDocument()
 })
+
+// --- TCW-245: a request's answer belongs to the page it started on ---------
+
+/** Holds the first request matching `method` and `path` until `release`,
+ * then answers it as `serve` would. Call after `serve`. */
+function holdRequest(method: string, path: RegExp) {
+    const inner = globalThis.fetch
+    let open = () => {}
+    const gate = new Promise<void>((resolve) => {
+        open = resolve
+    })
+    let sent = () => {}
+    const reached = new Promise<void>((resolve) => {
+        sent = resolve
+    })
+    let held = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (
+            !held &&
+            (init?.method ?? "GET") === method &&
+            path.test(String(input))
+        ) {
+            held = true
+            sent()
+            await gate
+        }
+        return inner(input as RequestInfo, init)
+    }) as unknown as typeof globalThis.fetch
+    const release = async () => {
+        open()
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+    }
+    return { release, reached }
+}
+
+/** Clicks the tree row named `name` and agrees to leave without saving,
+ * checking that the page asked. */
+async function leaveTo(name: RegExp) {
+    const row = await screen.findByRole("treeitem", { name })
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(row)
+        expect(confirm).toHaveBeenCalledTimes(1)
+    } finally {
+        confirm.mockRestore()
+    }
+}
+
+const CAPS = ["a", "b", "c"].map((path) =>
+    capability(path, {
+        name: `Cap ${path.toUpperCase()}`,
+        status: "Supported",
+        fields: { Status: "Supported" },
+        body: "",
+    })
+)
+
+/** Three capabilities, A's save answering `patch` (status, body). */
+function serveCaps(
+    patch: [number, unknown] = [200, {}],
+    overrides: Partial<TProject> = {},
+    extra: Array<[string | RegExp, number, unknown]> = []
+) {
+    const detail = (index: number) => ({
+        capability: CAPS[index],
+        coreRevision: "r1",
+        declaredDescription: "",
+    })
+    return serve(overrides, [
+        ...extra,
+        [/^GET \/api\/capabilities\/a$/, 200, detail(0)],
+        [/^GET \/api\/capabilities\/b$/, 200, detail(1)],
+        [/^GET \/api\/capabilities\/c$/, 200, detail(2)],
+        [
+            /^PATCH \/api\/capabilities\/a$/,
+            patch[0],
+            patch[0] < 400
+                ? { ...detail(0), ...(patch[1] as object) }
+                : patch[1],
+        ],
+        ["/api/capabilities$", 200, { capabilities: CAPS }],
+    ])
+}
+
+/** Opens capability A's editor, changes its body and clicks Save, with the
+ * save held. */
+async function saveAHeld() {
+    renderApp("/capabilities/a")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Changed." },
+    })
+    const hold = holdRequest("PATCH", /capabilities\/a$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    return hold
+}
+
+const ONE_WARNING = { warnings: ["Partial requires Gaps"] }
+
+test("TCW-245 C1: a record save's warnings do not follow the user to another page", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    await leaveTo(/Cap B/)
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent("/capabilities/b")
+    )
+    await hold.release()
+    expect(
+        await screen.findByText("Saved with 1 validation issue")
+    ).toBeInTheDocument()
+    expect(warningBox()).toBeNull()
+})
+
+/** C2 and C3: after leaving A, B's editor is opened and changed. */
+async function openBChanged() {
+    await leaveTo(/Cap B/)
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "B's draft." },
+    })
+}
+
+test("TCW-245 C2: a form opened on the next page survives a late save", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    await openBChanged()
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+    await hold.release()
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "B's draft."
+    )
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+        fireEvent.click(screen.getByRole("treeitem", { name: /Cap C/ }))
+        expect(confirm).toHaveBeenCalledTimes(1)
+    } finally {
+        confirm.mockRestore()
+    }
+})
+
+test("TCW-245 C3: a save refused after the user left shows nothing on the next page", async () => {
+    serveCaps([409, { error: "changed elsewhere", code: "stale-revision" }])
+    const hold = await saveAHeld()
+    await openBChanged()
+    await hold.release()
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "B's draft."
+    )
+    expect(screen.queryByText(/Stale write detected/)).toBeNull()
+    expect(screen.queryByText(/changed elsewhere/)).toBeNull()
+})
+
+test("TCW-245 C7: '+ Create' during an edit save keeps the create form", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    const create = screen.getByRole("button", {
+        name: "+ Create Capabilities",
+    })
+    expect(create).toBeEnabled()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(create)
+    } finally {
+        confirm.mockRestore()
+    }
+    expect(await screen.findByLabelText("Path")).toBeInTheDocument()
+    await hold.release()
+    expect(screen.getByLabelText("Path")).toBeInTheDocument()
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C10: an edit cancelled and reopened keeps its new draft", async () => {
+    serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Second draft." },
+    })
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+    await hold.release()
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "Second draft."
+    )
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled()
+})
+
+test("TCW-245 C16: a late save does not read the old scope's lists", async () => {
+    const fetch = serveCaps([200, ONE_WARNING], { scopes: FAMILY })
+    const hold = await saveAHeld()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+        fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await waitFor(() =>
+        expect(listPaths(fetch)).toContain("/api/capabilities?scope=down")
+    )
+    const before = listPaths(fetch).length
+    await hold.release()
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(listPaths(fetch).slice(before)).not.toContain("/api/capabilities")
+})
+
+const BOARD_AB: [RegExp, number, unknown] = [
+    /^GET \/api\/work(\?|$)/,
+    200,
+    {
+        items: [
+            workItem("2026-10-01-a", { title: "Alpha" }),
+            workItem("2026-10-01-b", { title: "Beta" }),
+        ],
+        people: {},
+        fallback: false,
+    },
+]
+
+/** Items Alpha and Beta; Alpha's ask document exists when `asked`. */
+function serveWork(
+    asked: boolean,
+    extra: Array<[string | RegExp, number, unknown]> = []
+) {
+    const alpha = workDetail("2026-10-01-a")
+    if (asked)
+        alpha.files[0] = {
+            ...alpha.files[0],
+            document: { path: "ask/ask.md", revision: "r1", present: true },
+        } as (typeof alpha.files)[0]
+    return serve({}, [
+        ...extra,
+        BOARD_AB,
+        [
+            /^GET \/api\/work\/2026-10-01-a\/files\//,
+            200,
+            {
+                content: "Old.",
+                revision: "r1",
+            },
+        ],
+        [/^GET \/api\/work\/2026-10-01-a$/, 200, alpha],
+        [/^GET \/api\/work\/2026-10-01-b$/, 200, workDetail("2026-10-01-b")],
+    ])
+}
+
+async function onBeta() {
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-01-b"
+        )
+    )
+}
+
+test("TCW-245 C4: a work file save's warnings do not follow the user", async () => {
+    serveWork(true, [
+        [
+            /^PUT \/api\/work\/2026-10-01-a\/files\//,
+            200,
+            { revision: "r2", warnings: ["a link does not resolve"] },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    const panel = await screen.findByRole("tabpanel")
+    fireEvent.click(await within(panel).findByRole("button", { name: "Edit" }))
+    const field = await screen.findByPlaceholderText("Write Markdown...")
+    await waitFor(() => expect(field).toHaveValue("Old."))
+    fireEvent.change(field, { target: { value: "New." } })
+    const hold = holdRequest("PUT", /\/files\//)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    await leaveTo(/Beta/)
+    await onBeta()
+    await hold.release()
+    await screen.findAllByRole("tab")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C5: a new-item create the user left does not move them", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: ["the parent is not checked"],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "New" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    await leaveTo(/Beta/)
+    await onBeta()
+    await hold.release()
+    expect(
+        await screen.findByText(
+            "Created p.work/2026-10-02-new with 1 validation issue"
+        )
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where")).toHaveTextContent("/work/2026-10-01-b")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 D7: a new-item form cancelled while its create runs does not move", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: ["the parent is not checked"],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "New" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await hold.release()
+    expect(
+        await screen.findByText(
+            "Created p.work/2026-10-02-new with 1 validation issue"
+        )
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where").textContent).toBe("/work")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C6a: a file read the user left opens no form", async () => {
+    serveWork(true)
+    renderApp("/work/2026-10-01-a")
+    const panel = await screen.findByRole("tabpanel")
+    const edit = await within(panel).findByRole("button", { name: "Edit" })
+    const hold = holdRequest("GET", /\/files\/ask\/ask\.md$/)
+    fireEvent.click(edit)
+    await hold.reached
+    fireEvent.click(await screen.findByRole("treeitem", { name: /Beta/ }))
+    await onBeta()
+    await hold.release()
+    await screen.findAllByRole("tab")
+    expect(screen.queryByPlaceholderText("Write Markdown...")).toBeNull()
+})
+
+test("TCW-245 C6b: a new file started on a page the user left opens no form", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work\/2026-10-01-a\/files$/,
+            200,
+            { path: "ask/ask.md", template: "" },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    const create = within(await screen.findByRole("tabpanel")).getByRole(
+        "button",
+        { name: "Create" }
+    )
+    const hold = holdRequest("POST", /\/files$/)
+    fireEvent.click(create)
+    await hold.reached
+    fireEvent.click(await screen.findByRole("treeitem", { name: /Beta/ }))
+    await onBeta()
+    await hold.release()
+    await screen.findAllByRole("tab")
+    expect(screen.queryByRole("heading", { name: /^Create ask/ })).toBeNull()
+})
+
+/** After the first `POST` to `list`, its list read answers `after`
+ * (`status` 200) or fails (`status` 500). Call after `serve`. */
+function listAfterCreate(list: string, after: unknown, status = 200) {
+    const inner = globalThis.fetch
+    let created = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const path = String(input)
+        const method = init?.method ?? "GET"
+        if (method === "POST" && path === list) {
+            const answer = await inner(input as RequestInfo, init)
+            created = true
+            return answer
+        }
+        if (created && method === "GET" && path === list)
+            return {
+                ok: status < 400,
+                status,
+                statusText: String(status),
+                json: async () =>
+                    status < 400 ? after : { error: "the lists broke" },
+            }
+        return inner(input as RequestInfo, init)
+    }) as unknown as typeof globalThis.fetch
+}
+
+const LEDGER = term("ledger", { name: "Ledger", kind: "Vocabulary" })
+
+/** A taxonomy create of "Ledger", answering `extra` with it. */
+function serveLedgerCreate(extra: object, listStatus = 200) {
+    const fetch = serve({}, [
+        [
+            /^POST \/api\/taxonomy$/,
+            201,
+            { term: LEDGER, coreRevision: "r", ...extra },
+        ],
+        [
+            /^GET \/api\/taxonomy\/ledger$/,
+            200,
+            { term: LEDGER, coreRevision: "r" },
+        ],
+    ])
+    listAfterCreate("/api/taxonomy", { terms: [LEDGER] }, listStatus)
+    return fetch
+}
+
+async function fillLedger() {
+    renderApp("/taxonomy")
+    fireEvent.click(
+        await screen.findByRole("button", { name: "+ Create Taxonomy" })
+    )
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), {
+        target: { value: "Ledger" },
+    })
+}
+
+test("TCW-245 C8: '+ Create' is disabled while a create saves", async () => {
+    serveLedgerCreate(ONE_WARNING)
+    await fillLedger()
+    const hold = holdRequest("POST", /\/api\/taxonomy$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    expect(
+        screen.getByRole("button", { name: "+ Create Taxonomy" })
+    ).toBeDisabled()
+    await hold.release()
+    await waitFor(() =>
+        expect(
+            screen.getByRole("button", { name: "+ Create Taxonomy" })
+        ).toBeEnabled()
+    )
+})
+
+test("TCW-245 C9: a create form cancelled while its create runs opens no page", async () => {
+    serveLedgerCreate(ONE_WARNING)
+    await fillLedger()
+    const hold = holdRequest("POST", /\/api\/taxonomy$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await hold.release()
+    expect(
+        await screen.findByText("Taxonomy created with 1 validation issue")
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where").textContent).toBe("/taxonomy")
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C12: a new taxonomy entry's page shows its create's warnings", async () => {
+    serveLedgerCreate({ warnings: ["a parent cannot hold the folder"] })
+    await fillLedger()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/taxonomy/ledger"
+        )
+    )
+    expect(
+        await screen.findByRole("heading", { name: "Ledger" })
+    ).toBeInTheDocument()
+    expect(warningBox()).toHaveTextContent("a parent cannot hold the folder")
+})
+
+test("TCW-245 C13: a new capability's page shows its create's warnings, until the user moves on", async () => {
+    const made = capability("newcap", {
+        name: "New cap",
+        status: "Partial",
+        fields: { Status: "Partial" },
+        body: "",
+    })
+    const other = capability("other", { name: "Other cap", body: "" })
+    serve({}, [
+        [
+            /^POST \/api\/capabilities$/,
+            201,
+            {
+                capability: made,
+                coreRevision: "r",
+                declaredDescription: "",
+                ...ONE_WARNING,
+            },
+        ],
+        [
+            /^GET \/api\/capabilities\/newcap$/,
+            200,
+            { capability: made, coreRevision: "r", declaredDescription: "" },
+        ],
+        [
+            /^GET \/api\/capabilities\/other$/,
+            200,
+            { capability: other, coreRevision: "r", declaredDescription: "" },
+        ],
+        ["/api/capabilities$", 200, { capabilities: [other] }],
+    ])
+    listAfterCreate("/api/capabilities", { capabilities: [other, made] })
+    renderApp("/capabilities")
+    fireEvent.click(
+        await screen.findByRole("button", { name: "+ Create Capabilities" })
+    )
+    fireEvent.change(screen.getByLabelText("Path"), {
+        target: { value: "newcap" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/capabilities/newcap"
+        )
+    )
+    expect(
+        await screen.findByRole("heading", { name: "New cap" })
+    ).toBeInTheDocument()
+    expect(warningBox()).toHaveTextContent("Partial requires Gaps")
+    fireEvent.click(screen.getByRole("treeitem", { name: /Other cap/ }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/capabilities/other"
+        )
+    )
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C14: a create with no warnings opens the new entry's page and shows no box", async () => {
+    serveLedgerCreate({})
+    await fillLedger()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/taxonomy/ledger"
+        )
+    )
+    expect(
+        await screen.findByRole("heading", { name: "Ledger" })
+    ).toBeInTheDocument()
+    expect(warningBox()).toBeNull()
+})
+
+test("TCW-245 C15: a failed list read after a create does not look like a failed create", async () => {
+    const fetch = serveLedgerCreate(ONE_WARNING, 500)
+    await fillLedger()
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(
+        await screen.findByText(
+            /^Saved, but the lists could not be read again: /
+        )
+    ).toBeInTheDocument()
+    expect(screen.getByTestId("where")).toHaveTextContent("/taxonomy/ledger")
+    expect(warningBox()).not.toBeNull()
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull()
+    expect(
+        fetch.calls.filter(
+            (call) => call.method === "POST" && call.path === "/api/taxonomy"
+        )
+    ).toHaveLength(1)
+})
+
+test("TCW-245 C17: '+ Create' asks before discarding an edit", async () => {
+    serveCaps()
+    renderApp("/capabilities/a")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Kept." },
+    })
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+        fireEvent.click(
+            screen.getByRole("button", { name: "+ Create Capabilities" })
+        )
+        expect(confirm).toHaveBeenCalledTimes(1)
+    } finally {
+        confirm.mockRestore()
+    }
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "Kept."
+    )
+})
+
+// TCW-245 review round 1: a form's late answer must not change a form opened
+// after it on the same page, even when the page itself never changed.
+
+/** Leaving the page asks before the open form's draft is thrown away. */
+async function leavingAsks() {
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(false)
+    try {
+        fireEvent.click(await screen.findByRole("treeitem", { name: /Beta/ }))
+        expect(asked).toHaveBeenCalledTimes(1)
+    } finally {
+        asked.mockRestore()
+    }
+}
+
+function cancelConfirmed() {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+}
+
+test("TCW-245 R1: a new-item create answering after its form was cancelled and reopened keeps the new form's draft unsaved", async () => {
+    serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            {
+                "full-id": "p.work/2026-10-02-new",
+                warnings: ["the parent is not checked"],
+            },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "First" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    cancelConfirmed()
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "Second draft" },
+    })
+    await hold.release()
+    await screen.findByText(
+        "Created p.work/2026-10-02-new with 1 validation issue"
+    )
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
+        "Second draft"
+    )
+    expect(warningBox()).toBeNull()
+    await leavingAsks()
+})
+
+test("TCW-245 R2: a file save answering after its form was cancelled and reopened keeps the new form", async () => {
+    serveWork(true, [
+        [
+            /^PUT \/api\/work\/2026-10-01-a\/files\//,
+            200,
+            { revision: "r2", warnings: ["a link does not resolve"] },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    const edit = async () => {
+        const panel = await screen.findByRole("tabpanel")
+        fireEvent.click(
+            await within(panel).findByRole("button", { name: "Edit" })
+        )
+        const field = await screen.findByPlaceholderText("Write Markdown...")
+        await waitFor(() => expect(field).toHaveValue("Old."))
+        return field
+    }
+    fireEvent.change(await edit(), { target: { value: "First." } })
+    const hold = holdRequest("PUT", /\/files\//)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    cancelConfirmed()
+    fireEvent.change(await edit(), { target: { value: "Second." } })
+    await hold.release()
+    await screen.findByText("ask/ask.md saved with 1 validation issue")
+    expect(screen.getByPlaceholderText("Write Markdown...")).toHaveValue(
+        "Second."
+    )
+    expect(warningBox()).toBeNull()
+    await leavingAsks()
+})
+
+test("TCW-245 R3: a file read answering after another form opened on the same page opens no file form", async () => {
+    serveWork(true)
+    renderApp("/work/2026-10-01-a")
+    const panel = await screen.findByRole("tabpanel")
+    const hold = holdRequest("GET", /\/files\/ask\/ask\.md$/)
+    fireEvent.click(await within(panel).findByRole("button", { name: "Edit" }))
+    await hold.reached
+    const head = document.querySelector(".detail-head") as HTMLElement
+    fireEvent.click(within(head).getByRole("button", { name: "Edit" }))
+    await screen.findByRole("textbox", { name: "Title" })
+    await hold.release()
+    await act(async () => {})
+    expect(screen.queryByPlaceholderText("Write Markdown...")).toBeNull()
+    expect(screen.getByRole("textbox", { name: "Title" })).toBeInTheDocument()
+})
+
+test("TCW-245 R4: an adoption answering after the Tickets view was left on the same page does not move the user", async () => {
+    serve({ recordOwner: "backend" }, [
+        [
+            "/api/tickets$",
+            200,
+            {
+                tickets: [
+                    {
+                        key: "X-1",
+                        summary: "Please",
+                        status: "Inbox",
+                        created: "2026-10-01",
+                        reporter: "Ann",
+                        url: "https://tracker.example/browse/X-1",
+                        description: null,
+                    },
+                ],
+                query: "q",
+            },
+        ],
+        [/^POST \/api\/tickets/, 201, { "full-id": "p.work/X-1-please" }],
+        ["/api/work/X-1-please$", 200, workDetail("X-1-please")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "Tickets" }))
+    const hold = holdRequest("POST", /\/api\/tickets/)
+    fireEvent.click(await screen.findByRole("button", { name: "Adopt" }))
+    await hold.reached
+    fireEvent.click(screen.getByRole("button", { name: "+ New item" }))
+    fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+        target: { value: "Mine" },
+    })
+    await hold.release()
+    await act(async () => {})
+    expect(screen.getByTestId("where").textContent).toBe("/work")
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Mine")
+})
+
+// TCW-245 review round 2: a header button for the form already open does
+// not open it again, and a late page-part answer still shows on its page.
+
+test("TCW-245 R5: '+ New item' clicked while the new-item create runs leaves the create to finish", async () => {
+    const fetch = serveWork(false, [
+        [
+            /^POST \/api\/work$/,
+            201,
+            { "full-id": "p.work/2026-10-02-new", warnings: [] },
+        ],
+        ["/api/work/2026-10-02-new$", 200, workDetail("2026-10-02-new")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "+ New item" }))
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+        target: { value: "First" },
+    })
+    const hold = holdRequest("POST", /\/api\/work$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "+ New item" }))
+        expect(confirm).not.toHaveBeenCalled()
+    } finally {
+        confirm.mockRestore()
+    }
+    await hold.release()
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/2026-10-02-new"
+        )
+    )
+    expect(
+        fetch.calls.filter(
+            (call) => call.method === "POST" && call.path === "/api/work"
+        )
+    ).toHaveLength(1)
+})
+
+test("TCW-245 R6: 'Tickets' clicked again while an adoption runs leaves the adoption to finish", async () => {
+    serve({ recordOwner: "backend" }, [
+        [
+            "/api/tickets$",
+            200,
+            {
+                tickets: [
+                    {
+                        key: "X-1",
+                        summary: "Please",
+                        status: "Inbox",
+                        created: "2026-10-01",
+                        reporter: "Ann",
+                        url: "https://tracker.example/browse/X-1",
+                        description: null,
+                    },
+                ],
+                query: "q",
+            },
+        ],
+        [/^POST \/api\/tickets/, 201, { "full-id": "p.work/X-1-please" }],
+        ["/api/work/X-1-please$", 200, workDetail("X-1-please")],
+    ])
+    renderApp("/work")
+    fireEvent.click(await screen.findByRole("button", { name: "Tickets" }))
+    const hold = holdRequest("POST", /\/api\/tickets/)
+    fireEvent.click(await screen.findByRole("button", { name: "Adopt" }))
+    await hold.reached
+    fireEvent.click(screen.getByRole("button", { name: "Tickets" }))
+    await hold.release()
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/work/X-1-please"
+        )
+    )
+})
+
+test("TCW-245 R7: a comment answering after a form opened and closed on its page reads the item again", async () => {
+    const fetch = serve({}, [
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+        [/^POST \/api\/work\/2026-10-01-a\/comments$/, 201, { warnings: [] }],
+    ])
+    renderApp("/work/2026-10-01-a")
+    fireEvent.change(
+        await screen.findByRole("textbox", { name: "New comment" }),
+        { target: { value: "A thought" } }
+    )
+    const hold = holdRequest("POST", /\/comments$/)
+    fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
+    await hold.reached
+    await cancelAfter(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+        await screen.findByRole("combobox", { name: "Parent" })
+    })
+    await screen.findByRole("textbox", { name: "New comment" })
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === "/api/work/2026-10-01-a"
+        ).length
+    const before = reads()
+    await hold.release()
+    await screen.findByText("Comment added")
+    await waitFor(() => expect(reads()).toBe(before + 1))
+    expect(warningBox()).toBeNull()
+})
+
+/** Open a form with `open`, then Cancel it, agreeing to leave. */
+async function cancelAfter(open: () => Promise<void>) {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        await open()
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    } finally {
+        confirm.mockRestore()
+    }
+}
+
+test("TCW-245 R8: a comment answering while a form is open over its page leaves that form's draft alone", async () => {
+    const fetch = serve({}, [
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+        [/^POST \/api\/work\/2026-10-01-a\/comments$/, 201, { warnings: [] }],
+    ])
+    renderApp("/work/2026-10-01-a")
+    fireEvent.change(
+        await screen.findByRole("textbox", { name: "New comment" }),
+        { target: { value: "A thought" } }
+    )
+    const hold = holdRequest("POST", /\/comments$/)
+    fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await screen.findByRole("combobox", { name: "Parent" })
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === "/api/work/2026-10-01-a"
+        ).length
+    const before = reads()
+    await hold.release()
+    await screen.findByText("Comment added")
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(reads()).toBe(before)
+    expect(screen.getByRole("combobox", { name: "Parent" })).toBeInTheDocument()
+})

@@ -21,9 +21,17 @@ export type TDraft = Record<string, unknown> & { body?: string }
 
 /** The taxonomy and capability editor. */
 export type TEditorSession =
-    | { mode: "create"; axis: Exclude<Axis, "work">; draft: TDraft }
+    | {
+          mode: "create"
+          /** Which opening of the editor this is (TCW-245 D7): a save's
+           * answer changes the page only while its editor is still open. */
+          id: number
+          axis: Exclude<Axis, "work">
+          draft: TDraft
+      }
     | {
           mode: "core"
+          id: number
           axis: Exclude<Axis, "work">
           ref: string
           revision: string

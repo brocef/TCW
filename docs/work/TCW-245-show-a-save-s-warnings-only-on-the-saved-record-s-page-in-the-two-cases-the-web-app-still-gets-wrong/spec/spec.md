@@ -153,11 +153,6 @@ warnings after moving (`app.tsx:1685-1697`, TCW-125 and TCW-219 D3).
   server.
 - Telling the user that a save they left has failed. The user answered OK
   to leaving without saving; a late failure shows nothing (see Risks).
-- Work item forms on the same page: a comment or declaration saving while
-  the user opens a file form on the same item, or a file form cancelled and
-  opened again while its save runs. The page shown has not changed, and
-  D7's editor rule covers only the record editor and the new-item form, the
-  two whose answers this change makes move the user. These behave as today.
 - Opening the new record's tree row after a create when its parent row was
   already collapsed (see Risks).
 - Any server change.
@@ -207,8 +202,12 @@ check. A record save also requires its editor to be the one still open
 
 It does nothing else: no warnings box, no `problem`, `errors` or `conflict`,
 no editor or work form closed or opened, no `fileStage`, no unsaved flag
-cleared, no `retryDetail`, no move, and no change to another save's
-`saving` (D5). If the
+cleared, no move, and no change to another save's `saving` (D5). The one
+`retryDetail` it does is for a work save whose page is still the one shown
+with no form open over it (its own form closed, or a form opened over a page
+part and closed again): it reads that item again so the saved change shows.
+(Added at review round 2, which found a comment that answered after a form
+was opened and closed missing from its own page.) If the
 check passes, it does what it does today, and D4 for a record create.
 
 For case 1, this is the request's first alternative: **drop the warnings of
@@ -226,10 +225,9 @@ save started (checked in review for every form). `App` passes each form
 these callbacks wrapped with the visit number of the render that creates
 them. React applies no render whose page and visit number disagree: a state
 update made while rendering makes it render again before applying. A call
-made once that visit is over does only D2's list: for `onSaved`, the item
-lists; for `onCreated`, its toast and the item lists; for `onAdopted`, its
-toast and the item lists. An `onDirty` call is ignored. The forms do not
-change.
+made once that visit is over does only D2's list: for `onSaved`,
+`onCreated` and `onAdopted`, its toast and the item lists. An `onDirty` call
+is ignored. The forms do not change.
 
 **D4. A record create opens the new record's page.** When a taxonomy or
 capability create answers with success and D2's check passes, `save` moves
@@ -282,6 +280,25 @@ answer from closing an edit form that the user cancelled and opened again on
 the same page. The new-item form gets the same rule: `onCreated` moves and
 shows its box only while the new-item form that started the create is still
 open. Otherwise it does D3's list.
+
+The same holds for every work form that replaces the item page (a stage
+document, the properties form, the new-item form and the Tickets view): the
+visit number of D1 also goes up whenever such a form opens or closes. Each
+opening is a new `workMode` object, so a form cancelled and opened again on
+the same page is a new visit too. A form's late `onSaved`, `onDirty`,
+`onCreated` or `onAdopted` then does D3's list, and a late `onDirty` is
+ignored, so it cannot mark the new form's draft as saved. `openFile` and
+`newFile` open no form once another form has opened or closed since they
+started. (Widened at review round 1, which found a new-item create, answering
+after its form was cancelled and reopened, clearing the new form's unsaved
+flag.)
+
+The work list's "+ New item" and "Tickets" buttons stay shown while their own
+form is open. A click on the one whose form is already open does nothing: it
+does not ask and does not open the form again. Opening it again would end the
+running create's or adoption's visit while the user stays on its form, so
+its answer would not move them, and a second Save would make a duplicate
+item. (Added at review round 2.)
 
 ## Abstraction litmus test
 
@@ -489,3 +506,7 @@ a page clears `saving`, and a late answer does not touch it") left `saving`
 set for good once D7 made a cancelled editor's answer late. The item went
 back to spec, and D5 now ties `saving` to the editor whose save is running.
 D2's toast list also names `newFile`'s failure toast, which it does today.
+
+Implement round 1: D3 said a late `onSaved` does only the item lists, which
+contradicted D2's rule that every late save shows its toast. D3 now agrees
+with D2, as the code does.

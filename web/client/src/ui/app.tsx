@@ -1,7 +1,9 @@
 import {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
+    useRef,
     useState,
     type CSSProperties,
     type KeyboardEvent as ReactKeyboardEvent,
@@ -165,6 +167,15 @@ function pageKey(axis: Axis, key: string): string {
     return `${axis}\u0000${key}`
 }
 
+/** A save's toast: its message, with the count of the validation issues
+ * its answer carries. */
+function saveMessage(message: string, response: unknown): string {
+    const count = findingLines(response).length
+    return count
+        ? `${message} with ${count} validation issue${count === 1 ? "" : "s"}`
+        : message
+}
+
 /** What a failed read says, for the page's error line. */
 function errorText(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
@@ -269,7 +280,14 @@ export function App() {
         [markDirty]
     )
     const editorRefusals = useRefusals()
-    const [saving, setSaving] = useState(false)
+    // The editor whose save is running (TCW-245 D5): an editor is saving
+    // only while it is that one, so closing or replacing it ends its saving
+    // state, and a late answer leaves another editor's alone.
+    const [savingEditor, setSavingEditor] = useState<number | null>(null)
+    // Each opening of the editor is numbered (TCW-245 D7). Written only in
+    // the event handlers that open one.
+    const nextEditor = useRef(1)
+    const saving = editor !== null && savingEditor === editor.id
     const [errors, setErrors] = useState<string[]>([])
     const [conflict, setConflict] = useState<unknown>(null)
     const [warnings, setWarnings] = useState<string[]>([])
@@ -302,13 +320,8 @@ export function App() {
     }, [])
     const showSaveResult = useCallback(
         (message: string, response: unknown) => {
-            const findings = findingLines(response)
-            setWarnings(findings)
-            showToast(
-                findings.length
-                    ? `${message} with ${findings.length} validation issue${findings.length === 1 ? "" : "s"}`
-                    : message
-            )
+            setWarnings(findingLines(response))
+            showToast(saveMessage(message, response))
         },
         [showToast]
     )
@@ -555,6 +568,51 @@ export function App() {
             setSelected(route.key)
         }
     }
+
+    // The visit: a number that goes up whenever the page shown changes (its
+    // axis, its selection or its scope), whatever changed it, and whenever
+    // a work form opens on it or closes (TCW-245 D7): a work form's
+    // callbacks, and a read that opens one, must not act on a form opened
+    // after them, even one opened in its place on the same page. A
+    // request's answer changes the page only while the visit it started in
+    // is still the current one (TCW-245 D1, D2). Adopted while rendering, as
+    // `shownPath` is, so no render is applied with the new page and the old
+    // number; copied into `current` by a layout effect for the code that
+    // runs after an `await`, since a ref may not be written while rendering.
+    const pageNow = `${pageKey(axis, selected ?? "")}\u0000${scopeKey}`
+    const [shownPage, setShownPage] = useState(pageNow)
+    // `workMode` is a new object each time a form opens (`enterWorkMode`),
+    // so a form closed and opened again is a change too.
+    const [shownForm, setShownForm] = useState(workMode)
+    const [visit, setVisit] = useState(0)
+    if (pageNow !== shownPage || workMode !== shownForm) {
+        setShownPage(pageNow)
+        setShownForm(workMode)
+        setVisit((count) => count + 1)
+    }
+    const openEditor = editor?.id ?? null
+    const formOpen = workMode !== null
+    const current = useRef({
+        visit,
+        page: pageNow,
+        formOpen,
+        scope: scopeKey,
+        editor: openEditor,
+    })
+    useLayoutEffect(() => {
+        current.current = {
+            visit,
+            page: pageNow,
+            formOpen,
+            scope: scopeKey,
+            editor: openEditor,
+        }
+    })
+    /** Whether the page shown is still the one of the visit `started`, and,
+     * when `editorId` is given, that editor is still the one open (D7). */
+    const isCurrent = (started: number, editorId?: number) =>
+        current.current.visit === started &&
+        (editorId === undefined || current.current.editor === editorId)
 
     // A work item is read by its folder whether or not the board holds it:
     // the filters may hide it, and a Jira key in the URL names it too. The
@@ -965,6 +1023,8 @@ export function App() {
 
     const enterCreate = () => {
         if (axis === "work") return
+        // Like every other way of leaving, it asks first (TCW-245 D6).
+        if (!confirmLeave()) return
         const draft =
             axis === "taxonomy"
                 ? {
@@ -977,7 +1037,7 @@ export function App() {
                       body: "",
                   }
                 : { path: "", name: "", status: "Missing", body: "" }
-        setEditor({ mode: "create", axis, draft })
+        setEditor({ mode: "create", id: nextEditor.current++, axis, draft })
         setSelected(null)
         setDirty(false)
         setErrors([])
@@ -1023,6 +1083,7 @@ export function App() {
         }
         setEditor({
             mode: "core",
+            id: nextEditor.current++,
             axis,
             ref,
             revision,
@@ -1051,15 +1112,26 @@ export function App() {
             setErrors(editorRefusals.pending)
             return
         }
-        setSaving(true)
+        // The answer belongs to this visit and this opening of the editor
+        // (TCW-245 D2, D7); `opened` is the editor as Save found it.
+        const opened = editor
+        const started = visit
+        const startScope = scopeKey
+        setSavingEditor(opened.id)
         setErrors([])
         setConflict(null)
+        // Whether the save succeeded and the lists should be read again.
+        let saved = false
         try {
-            if (editor.mode === "create") {
-                const draft = editor.draft
-                let path: string
-                let body: JsonRecord
-                if (editor.axis === "taxonomy") {
+            let path: string
+            let method: "POST" | "PATCH"
+            let body: JsonRecord
+            let label: string
+            if (opened.mode === "create") {
+                const draft = opened.draft
+                method = "POST"
+                label = `${LABELS[opened.axis]} created`
+                if (opened.axis === "taxonomy") {
                     if (!String(draft.name ?? "").trim()) {
                         setErrors(["Name is required"])
                         return
@@ -1094,37 +1166,29 @@ export function App() {
                         body: draft.body,
                     })
                 }
-                const result = await requestJson<JsonRecord>(path, "POST", body)
-                if (!result.ok) {
-                    setErrors([
-                        result.error || `Create failed (${result.status})`,
-                    ])
-                    return
-                }
-                showSaveResult(`${LABELS[editor.axis]} created`, result.data)
             } else {
                 const fields: JsonRecord = {}
-                for (const [key, value] of Object.entries(editor.draft)) {
+                for (const [key, value] of Object.entries(opened.draft)) {
                     if (
                         key !== "body" &&
                         key !== "labels" &&
                         JSON.stringify(value) !==
-                            JSON.stringify(editor.original[key])
+                            JSON.stringify(opened.original[key])
                     )
                         fields[key] = value
                 }
-                if (editor.axis === "taxonomy" && editor.draft.labels) {
+                if (opened.axis === "taxonomy" && opened.draft.labels) {
                     // Only the keys that changed, a removed one as null
                     // (TCW-179 spec D9.2).
                     const changes = labelChanges(
                         rowsToLabels(
-                            (editor.original.labels as TLabelRow[]) ?? []
+                            (opened.original.labels as TLabelRow[]) ?? []
                         ),
-                        rowsToLabels(editor.draft.labels as TLabelRow[])
+                        rowsToLabels(opened.draft.labels as TLabelRow[])
                     )
                     if (Object.keys(changes).length) fields.labels = changes
                 }
-                if (editor.axis === "capabilities") {
+                if (opened.axis === "capabilities") {
                     for (const key of [
                         "Feature",
                         "Blocked by",
@@ -1132,33 +1196,73 @@ export function App() {
                     ])
                         if (fields[key] === "") fields[key] = null
                 }
-                const body: JsonRecord = { revision: editor.revision, fields }
-                if (editor.draft.body !== editor.original.body)
-                    body.body = editor.draft.body
-                const result = await requestJson<JsonRecord>(
-                    `/api/${editor.axis}/${encodeRef(editor.ref)}`,
-                    "PATCH",
-                    body
-                )
-                if (isStaleWrite(result)) {
-                    setConflict({ local: structuredClone(editor.draft) })
-                    return
-                }
-                if (!result.ok) {
-                    setErrors([
-                        result.error || `Save failed (${result.status})`,
-                    ])
-                    return
-                }
-                showSaveResult("Saved", result.data)
+                method = "PATCH"
+                label = "Saved"
+                path = `/api/${opened.axis}/${encodeRef(opened.ref)}`
+                body = { revision: opened.revision, fields }
+                if (opened.draft.body !== opened.original.body)
+                    body.body = opened.draft.body
             }
-            setEditor(null)
-            setDirty(false)
-            if (project) await loadRecords(project)
+            const result = await requestJson<JsonRecord>(path, method, body)
+            // Taken once, before any state changes: a page left, or this
+            // editor closed, since Save was clicked gets only the toast and
+            // the lists (TCW-245 D2).
+            if (!isCurrent(started, opened.id)) {
+                if (!result.ok) return
+                showToast(saveMessage(label, result.data))
+                saved = current.current.scope === startScope
+                return
+            }
+            if (opened.mode === "core" && isStaleWrite(result)) {
+                setConflict({ local: structuredClone(opened.draft) })
+                return
+            }
+            if (!result.ok) {
+                setErrors([
+                    result.error ||
+                        `${opened.mode === "create" ? "Create" : "Save"} failed (${result.status})`,
+                ])
+                return
+            }
+            saved = true
+            const record =
+                opened.mode !== "create"
+                    ? null
+                    : opened.axis === "taxonomy"
+                      ? (result.data?.term as TaxonomyItem | undefined)
+                      : (result.data?.capability as CapabilityItem | undefined)
+            if (record?.["full-id"]) {
+                // A new record's page opens (TCW-245 D4). After moving,
+                // which clears the warnings, so they show on that page, as
+                // a new work item's do (TCW-219 D3).
+                navigateTo(
+                    opened.axis,
+                    itemKey(opened.axis, record, projectId),
+                    true
+                )
+                showSaveResult(label, result.data)
+            } else {
+                showSaveResult(label, result.data)
+                setEditor(null)
+                setDirty(false)
+            }
         } catch (error) {
-            setErrors([errorText(error)])
+            if (isCurrent(started, opened.id)) setErrors([errorText(error)])
         } finally {
-            setSaving(false)
+            setSavingEditor((running) =>
+                running === opened.id ? null : running
+            )
+        }
+        // Read outside the save's own error handling (TCW-245 D4): a list
+        // read that fails is not a failed save, and must not leave a create
+        // form open for a second Save.
+        if (!saved || !project) return
+        try {
+            await loadRecords(project)
+        } catch (error) {
+            showToast(
+                `Saved, but the lists could not be read again: ${errorText(error)}`
+            )
         }
     }
 
@@ -1213,6 +1317,56 @@ export function App() {
         retryDetail()
         void reloadBoard()
     }
+    /** What a save, create or adoption that answers after its page was left
+     * still does (TCW-245 D2): its toast, and the item lists, read again
+     * only under the scope it started in, since a scope change reads them
+     * itself. */
+    const lateWorkAnswer = (
+        startScope: string,
+        toast: string,
+        startPage?: string
+    ) => {
+        showToast(toast)
+        setAllWork(null)
+        if (current.current.scope === startScope) void reloadBoard()
+        // A save whose form was closed, or whose page part (a comment, the
+        // declaration) was hidden by a form since closed, while the page
+        // stayed: the page shown is still its item, so read it again to
+        // show what was saved. Not while another form is open over it.
+        if (
+            startPage !== undefined &&
+            current.current.page === startPage &&
+            !current.current.formOpen
+        )
+            retryDetail()
+    }
+    /** `onCurrent` while visit `bound` is still the current one, else
+     * `onLate`. A work form closed, or replaced by another, ends its visit
+     * (D7), so its late callbacks take `onLate` even on the same page. For the callbacks a form calls after its own request
+     * (TCW-245 D3): each is an arrow made while rendering, holding that
+     * render's visit, and calls this only when the form calls it. */
+    const onVisit = (
+        bound: number,
+        onCurrent: () => void,
+        onLate?: () => void
+    ) => (current.current.visit === bound ? onCurrent : onLate)?.()
+    const workSavedIn = (
+        bound: number,
+        startScope: string,
+        startPage: string,
+        message: string,
+        response: unknown
+    ) =>
+        onVisit(
+            bound,
+            () => workSaved(message, response),
+            () =>
+                lateWorkAnswer(
+                    startScope,
+                    saveMessage(message, response),
+                    startPage
+                )
+        )
     /** Replace the item page with a form, after asking when anything on
      * the page is unsaved, since the page's drafts go with it. */
     const enterWorkMode = (mode: TWorkMode, asked = false) => {
@@ -1225,8 +1379,11 @@ export function App() {
     }
     const openFile = async (stage: string, path: string) => {
         if (!selected || !confirmLeave()) return
+        const started = visit
         try {
             const found = await readFile(path)
+            // A page left meanwhile gets no form (TCW-245 D2).
+            if (!isCurrent(started)) return
             const row = stages.find((candidate) => candidate.name === stage)
             // Asked above, before the read.
             enterWorkMode(
@@ -1252,6 +1409,7 @@ export function App() {
     }
     const newFile = async (stage: string, kind: TNewFileKind) => {
         if (!selected || !confirmLeave()) return
+        const started = visit
         const result = await requestJson<{ path: string; template: string }>(
             `/api/work/${encodeRef(selected)}/files`,
             "POST",
@@ -1261,6 +1419,8 @@ export function App() {
             showToast(result.error || `Could not start a new ${kind}`)
             return
         }
+        // A page left meanwhile gets no form (TCW-245 D2).
+        if (!isCurrent(started)) return
         const row = stages.find((candidate) => candidate.name === stage)
         // Asked above, before the request.
         enterWorkMode(
@@ -1279,8 +1439,15 @@ export function App() {
         )
         setFileStage({ folder: selected, stage })
     }
+    // The header's buttons stay shown while their own form is open. A
+    // second click does not open it again: that would end the running
+    // create's or adoption's visit while the user stays on its form
+    // (TCW-245 D7), and keep the draft of a form the user agreed to discard.
     const openNewItem = () => {
-        enterWorkMode({ mode: "new" })
+        if (workMode?.mode !== "new") enterWorkMode({ mode: "new" })
+    }
+    const openTickets = () => {
+        if (workMode?.mode !== "tickets") enterWorkMode({ mode: "tickets" })
     }
 
     return (
@@ -1510,9 +1677,7 @@ export function App() {
                                     <Button
                                         variant="outline"
                                         type="button"
-                                        onClick={() =>
-                                            enterWorkMode({ mode: "tickets" })
-                                        }
+                                        onClick={openTickets}
                                     >
                                         Tickets
                                     </Button>
@@ -1526,6 +1691,12 @@ export function App() {
                                     variant="outline"
                                     type="button"
                                     onClick={enterCreate}
+                                    // Not while a create saves: a second
+                                    // create form would be discarded by the
+                                    // first one's move (TCW-245 D6).
+                                    disabled={
+                                        saving && editor?.mode === "create"
+                                    }
                                 >
                                     + Create {LABELS[axis]}
                                 </Button>
@@ -1682,39 +1853,68 @@ export function App() {
                             <NewItemForm
                                 project={project}
                                 references={references}
-                                onCreated={(folder, message, response) => {
-                                    setWorkMode(null)
-                                    setDirty(false)
-                                    setAllWork(null)
-                                    void reloadBoard()
-                                    if (folder) navigateTo("work", folder, true)
-                                    // After navigating, which clears the
-                                    // warnings: they show on the new
-                                    // item's page (TCW-125, TCW-219).
-                                    showSaveResult(message, response)
-                                }}
+                                onCreated={(folder, message, response) =>
+                                    onVisit(
+                                        visit,
+                                        () => {
+                                            setWorkMode(null)
+                                            setDirty(false)
+                                            setAllWork(null)
+                                            void reloadBoard()
+                                            if (folder)
+                                                navigateTo("work", folder, true)
+                                            // After navigating, which clears the
+                                            // warnings: they show on the new
+                                            // item's page (TCW-125, TCW-219).
+                                            showSaveResult(message, response)
+                                        },
+                                        () =>
+                                            lateWorkAnswer(
+                                                scopeKey,
+                                                saveMessage(message, response)
+                                            )
+                                    )
+                                }
                                 onCancel={leaveWorkMode}
-                                onDirty={setDirty}
+                                onDirty={(value) =>
+                                    onVisit(visit, () => setDirty(value))
+                                }
                             />
                         ) : axis === "work" && workMode?.mode === "tickets" ? (
                             <TicketsView
-                                onAdopted={(folder, message, failed) => {
-                                    showToast(message)
-                                    setWorkMode(null)
-                                    setAllWork(null)
-                                    void reloadBoard()
-                                    navigateTo("work", folder)
-                                    // After navigating, which clears it: the
-                                    // item is made, but say what failed.
-                                    if (failed) setProblem(failed)
-                                }}
+                                onAdopted={(folder, message, failed) =>
+                                    onVisit(
+                                        visit,
+                                        () => {
+                                            showToast(message)
+                                            setWorkMode(null)
+                                            setAllWork(null)
+                                            void reloadBoard()
+                                            navigateTo("work", folder)
+                                            // After navigating, which clears it: the
+                                            // item is made, but say what failed.
+                                            if (failed) setProblem(failed)
+                                        },
+                                        () => lateWorkAnswer(scopeKey, message)
+                                    )
+                                }
                             />
                         ) : axis === "work" && workMode?.mode === "file" ? (
                             <FileEditor
                                 session={workMode.session}
-                                onSaved={workSaved}
+                                onSaved={(message, response) =>
+                                    workSavedIn(
+                                        visit,
+                                        scopeKey,
+                                        pageNow,
+                                        message,
+                                        response
+                                    )
+                                }
                                 onCancel={leaveWorkMode}
-                                onDirty={setDirty}
+                                onDirty={(value) =>
+                                    onVisit(visit, () => setDirty(value))
+                                }
                             />
                         ) : axis === "work" &&
                           project &&
@@ -1726,9 +1926,19 @@ export function App() {
                                 item={workDetail.item}
                                 folder={workDetail.folder}
                                 references={references}
-                                onSaved={workSaved}
+                                onSaved={(message, response) =>
+                                    workSavedIn(
+                                        visit,
+                                        scopeKey,
+                                        pageNow,
+                                        message,
+                                        response
+                                    )
+                                }
                                 onCancel={leaveWorkMode}
-                                onDirty={setDirty}
+                                onDirty={(value) =>
+                                    onVisit(visit, () => setDirty(value))
+                                }
                                 onReload={() => {
                                     setWorkMode(null)
                                     setDirty(false)
@@ -1764,8 +1974,20 @@ export function App() {
                                     commentBox: ownsRecord ? (
                                         <CommentBox
                                             folder={workDetail.folder}
-                                            onSaved={workSaved}
-                                            onDirty={commentDirty}
+                                            onSaved={(message, response) =>
+                                                workSavedIn(
+                                                    visit,
+                                                    scopeKey,
+                                                    pageNow,
+                                                    message,
+                                                    response
+                                                )
+                                            }
+                                            onDirty={(value) =>
+                                                onVisit(visit, () =>
+                                                    commentDirty(value)
+                                                )
+                                            }
                                         />
                                     ) : undefined,
                                     declaration: (
@@ -1784,8 +2006,20 @@ export function App() {
                                             }
                                             references={references}
                                             editable={ownsItem}
-                                            onSaved={workSaved}
-                                            onDirty={declarationDirty}
+                                            onSaved={(message, response) =>
+                                                workSavedIn(
+                                                    visit,
+                                                    scopeKey,
+                                                    pageNow,
+                                                    message,
+                                                    response
+                                                )
+                                            }
+                                            onDirty={(value) =>
+                                                onVisit(visit, () =>
+                                                    declarationDirty(value)
+                                                )
+                                            }
                                         />
                                     ),
                                 }}
