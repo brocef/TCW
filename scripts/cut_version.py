@@ -2,6 +2,7 @@
 """Cut a new tcw version, deterministically.
 
     python scripts/cut_version.py <patch|minor|major|X.Y.Z>
+    python scripts/cut_version.py --check
 
 Bumps the version in all 5 version-bearing files in lockstep, combines the
 entry files in `docs/{changelogs,release-notes}/upcoming/` into each folder's
@@ -12,14 +13,22 @@ Naming the current version (X.Y.Z equal to what the files hold) cuts it
 without bumping, when it has no tag yet; while it has none, patch, minor and
 major are refused, since they would skip it.
 
+`--check` changes nothing. It says whether the last finished CI run on `main`
+failed, and which recently pushed version tags are not on PyPI. A cut prints
+the same notices first and goes on: they inform, and never stop a release.
+
 The version string lives in 5 files (see CLAUDE.md "Versioning");
 `.agents/plugins/marketplace.json` deliberately carries none and is untouched.
 """
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
+import time
+import urllib.request
 from pathlib import Path
 
 # file → regex capturing the version (one match expected per file)
@@ -107,6 +116,92 @@ def _tagged(root: Path, version: str) -> bool:
     return bool(out.strip())
 
 
+#: How long each question of `release_notices` may take, in seconds.
+ASK_SECONDS = 10
+#: A tag younger than this may still be on its way to PyPI, in seconds.
+PUBLISHING = 3600
+#: How many of the newest pushed version tags are looked up on PyPI.
+RECENT_TAGS = 10
+
+
+def _ask(root: Path, *argv: str) -> str:
+    """What a program prints, for a question to another machine. `OSError`
+    with one line of reason when it cannot be asked."""
+    try:
+        ran = subprocess.run(argv, cwd=root, capture_output=True, text=True,
+                             timeout=ASK_SECONDS, stdin=subprocess.DEVNULL,
+                             env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    except FileNotFoundError:
+        raise OSError(f"`{argv[0]}` is not installed") from None
+    except subprocess.TimeoutExpired:
+        raise OSError(f"`{argv[0]}` gave no answer in {ASK_SECONDS} seconds") from None
+    if ran.returncode != 0:
+        lines = ran.stderr.strip().splitlines()
+        raise OSError(lines[0] if lines else f"`{argv[0]}` exited {ran.returncode}")
+    return ran.stdout
+
+
+def last_run(root: Path) -> dict | None:
+    """The last finished run of the test workflow on `main`, or None."""
+    runs = json.loads(_ask(root, "gh", "run", "list", "--workflow", "test.yml",
+                           "--branch", "main", "--status", "completed", "--limit", "1",
+                           "--json", "conclusion,headSha,url"))
+    return runs[0] if runs else None
+
+
+def pushed_tags(root: Path) -> list[str]:
+    """The newest version tags `origin` has, newest first. A tag that is only
+    here was never sent to be published, so it is not one that failed to be."""
+    names = re.findall(r"refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$",
+                       _ask(root, "git", "ls-remote", "--tags", "origin", "v*"), re.M)
+    return sorted(set(names), key=lambda n: [int(p) for p in n[1:].split(".")],
+                  reverse=True)[:RECENT_TAGS]
+
+
+def released(root: Path) -> set[str]:
+    """The versions PyPI lists for the project `pyproject.toml` names."""
+    name = re.search(r'(?m)^name = "([^"]+)"',
+                     (root / "pyproject.toml").read_text(encoding="utf-8")).group(1)
+    with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/json",
+                                timeout=ASK_SECONDS) as answer:
+        return set(json.load(answer)["releases"])
+
+
+def _age(root: Path, tag: str) -> float | None:
+    """How long ago `tag` was made, in seconds; None when it is not here."""
+    made = subprocess.run(["git", "-C", str(root), "for-each-ref",
+                           "--format=%(creatordate:unix)", f"refs/tags/{tag}"],
+                          capture_output=True, text=True).stdout.strip()
+    return time.time() - int(made) if made else None
+
+
+def release_notices(root: Path) -> list[str]:
+    """What the person about to release should know, one line each (TCW-21).
+    A question that cannot be asked is said too: silence reads as all well."""
+    notices = []
+    try:
+        run = last_run(root)
+        if run is not None and run["conclusion"] != "success":
+            notices.append(f"the last finished CI run on main ended in "
+                           f"{run['conclusion']}, at {run['headSha'][:9]}: {run['url']}")
+    except (OSError, ValueError) as error:
+        notices.append(f"CI on main was not checked: {error}")
+    try:
+        have = released(root)
+        missing = [tag for tag in pushed_tags(root) if tag[1:] not in have]
+        young = [t for t in missing if (age := _age(root, t)) is not None
+                 and age < PUBLISHING]
+        old = [t for t in missing if t not in young]
+        if old:
+            notices.append(f"pushed, and not on PyPI: {', '.join(old)}")
+        if young:
+            notices.append(f"not on PyPI yet, and tagged less than an hour ago, so "
+                           f"perhaps still being published: {', '.join(young)}")
+    except (OSError, ValueError) as error:
+        notices.append(f"the version tags were not checked against PyPI: {error}")
+    return notices
+
+
 def combine(texts: list[str], order: tuple[str, ...] = ()) -> str:
     """Combine entry files into one body, merging `## ` sections by heading.
 
@@ -170,10 +265,19 @@ def combine_upcoming(root: Path, version: str) -> list[str]:
 
 def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     ap = argparse.ArgumentParser(description="Cut a new tcw version.")
-    ap.add_argument("bump", help="patch | minor | major | explicit X.Y.Z")
+    ap.add_argument("bump", nargs="?", help="patch | minor | major | explicit X.Y.Z")
+    ap.add_argument("--check", action="store_true",
+                    help="change nothing: say whether CI is red on main, and which "
+                         "pushed version tags are not on PyPI")
     args = ap.parse_args(argv)
+    if args.check == (args.bump is not None):
+        ap.error("give either a version to cut or --check")
 
     root = root or repo_root()
+    if args.check:
+        for line in release_notices(root) or ["nothing to report"]:
+            print(line)
+        return 0
     old = current_version(root)
     tagged = _tagged(root, old)
     if args.bump in ("patch", "minor", "major") and not tagged:
@@ -190,6 +294,9 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
         # ship empty notes under a real version number.
         sys.exit(f"cut_version: no entry folder at {', '.join(missing)}")
 
+    for line in release_notices(root):
+        print(f"notice: {line}")
+
     if new != old:   # else the files already hold the version, as on a new major's branch
         bump_files(root, old, new)
     combined = combine_upcoming(root, new)
@@ -198,6 +305,8 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     _git(root, "tag", f"v{new}")
     was = "the version files already held it" if new == old else f"was v{old}"
     print(f"cut v{new} ({was}). Push with: git push origin main --tags")
+    print("Before the push, `python scripts/cut_version.py --check` says whether CI is "
+          "red on main")
     return 0
 
 

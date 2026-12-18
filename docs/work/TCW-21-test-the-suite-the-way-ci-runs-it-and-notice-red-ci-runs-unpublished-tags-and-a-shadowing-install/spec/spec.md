@@ -29,7 +29,7 @@ Two parts of the request are left; its part 3 was taken out of scope on 2026-09-
 **D2. `python scripts/cut_version.py --check`** prints what it finds and changes nothing:
 
 - the last finished run of `test.yml` on `main`, asked with `gh run list`: a line when it did not succeed, with its address;
-- the newest ten `v*` tags that are not among the releases PyPI lists for the project named in `pyproject.toml`: one line that names them. A tag made less than an hour ago may still be publishing, and the line says so for such a tag.
+- the newest ten version tags that `origin` has and that are not among the releases PyPI lists for the project named in `pyproject.toml`: one line that names them. A tag that is only on this machine was never sent to be published, so it is not named: otherwise the version just cut would always be. A tag made less than an hour ago may still be publishing, and the line says so for such a tag.
 - When either cannot be asked (no `gh`, no network), a line says that it was not checked and why. Silence would read as "all is well".
 
 It exits 0 in every case where it could run: it is a notice and not a gate.
@@ -50,7 +50,7 @@ None of the setups in `docs/development/use-cases.md` is touched. The script is 
 
 1. With `pythonpath` taken out of `pyproject.toml`, the new test fails; with it, it passes.
 2. With a failed last run on `main`, `--check` and a cut print a line with the run's address. With a successful one they print no such line. A run still going is passed over for the last finished one.
-3. With a tag that PyPI does not list, `--check` and a cut name it. One less than an hour old is said to be possibly still publishing.
+3. With a pushed tag that PyPI does not list, `--check` and a cut name it. One less than an hour old is said to be possibly still publishing.
 4. Without `gh`, or without a network, each part says that it was not checked; the cut still succeeds.
 5. `--check` changes no file, makes no commit and no tag.
 6. The tests of the script use no network.

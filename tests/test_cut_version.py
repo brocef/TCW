@@ -16,6 +16,25 @@ def _load():
 
 cv = _load()
 
+GREEN = {"conclusion": "success", "headSha": "a" * 40, "url": "https://ci.test/1"}
+
+
+@pytest.fixture(autouse=True)
+def outside(monkeypatch):
+    """What CI, the remote and PyPI answer, so that no test asks them. A value
+    that is an exception is raised."""
+    answers = {"last_run": GREEN, "pushed_tags": [], "released": set()}
+
+    def answer(name):
+        def given(root):
+            if isinstance(answers[name], Exception):
+                raise answers[name]
+            return answers[name]
+        return given
+    for name in answers:
+        monkeypatch.setattr(cv, name, answer(name))
+    return answers
+
 
 README = "# Upcoming entries\n\nDrafting guidance for whoever writes an entry.\n"
 
@@ -287,3 +306,72 @@ def test_a_relative_bump_is_refused_while_the_current_version_has_no_tag(tmp_pat
     with pytest.raises(SystemExit, match=r"cut_version\.py 4\.0\.0"):
         cv.main([bump], root=root)
     assert _state(root) == before
+
+
+# -- what the person releasing should know (TCW-21) --------------------------------------
+
+
+def test_check_has_nothing_to_report_and_changes_nothing(tmp_path, capsys, outside):
+    root = make_repo(tmp_path)
+    outside.update(pushed_tags=["v0.2.2"], released={"0.2.2"})
+    before = _state(root)
+    assert cv.main(["--check"], root=root) == 0
+    assert capsys.readouterr().out == "nothing to report\n"
+    assert _state(root) == before
+
+
+def test_a_failed_run_is_named_by_the_check_and_by_a_cut(tmp_path, capsys, outside):
+    root = make_repo(tmp_path)
+    outside["last_run"] = {**GREEN, "conclusion": "failure", "url": "https://ci.test/7"}
+    said = "the last finished CI run on main ended in failure, at aaaaaaaaa: https://ci.test/7"
+    cv.main(["--check"], root=root)
+    assert capsys.readouterr().out.splitlines() == [said]
+    assert cv.main(["patch"], root=root) == 0
+    assert capsys.readouterr().out.splitlines()[0] == f"notice: {said}"
+    assert cv.current_version(root) == "0.2.3"
+
+
+def test_a_pushed_tag_that_is_not_on_pypi_is_named(tmp_path, capsys, outside):
+    root = make_repo(tmp_path)
+    # v0.2.2 was made a moment ago; v0.2.1 is not in this checkout.
+    outside.update(pushed_tags=["v0.2.2", "v0.2.1", "v0.2.0"], released={"0.2.0"})
+    cv.main(["--check"], root=root)
+    assert capsys.readouterr().out.splitlines() == [
+        "pushed, and not on PyPI: v0.2.1",
+        "not on PyPI yet, and tagged less than an hour ago, so perhaps still being "
+        "published: v0.2.2"]
+
+
+def test_what_could_not_be_asked_is_said_and_stops_no_cut(tmp_path, capsys, outside):
+    root = make_repo(tmp_path)
+    outside.update(last_run=OSError("`gh` is not installed"), released=OSError("no network"))
+    assert cv.main(["patch"], root=root) == 0
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        "notice: CI on main was not checked: `gh` is not installed",
+        "notice: the version tags were not checked against PyPI: no network"]
+
+
+def test_the_pushed_tags_are_the_remotes_newest_first(tmp_path):
+    root = make_repo(tmp_path, version="0.9.0")
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    subprocess.run(["git", "-C", str(root), "tag", "v0.10.0"], check=True)
+    subprocess.run(["git", "-C", str(root), "remote", "add", "origin", str(remote)],
+                   check=True)
+    subprocess.run(["git", "-C", str(root), "push", "-q", "origin", "v0.9.0", "v0.10.0"],
+                   check=True)
+    subprocess.run(["git", "-C", str(root), "tag", "v0.11.0"], check=True)   # only here
+    assert _load().pushed_tags(root) == ["v0.10.0", "v0.9.0"]
+
+
+def test_a_program_that_is_missing_or_fails_gives_its_reason(tmp_path):
+    with pytest.raises(OSError, match="`no-such-program-here` is not installed"):
+        cv._ask(tmp_path, "no-such-program-here")
+    with pytest.raises(OSError, match="does not appear to be a git repository"):
+        cv._ask(tmp_path, "git", "ls-remote", "--tags", "origin")
+
+
+@pytest.mark.parametrize("argv", [[], ["patch", "--check"]])
+def test_either_a_version_or_the_check_is_given(tmp_path, argv):
+    with pytest.raises(SystemExit):
+        cv.main(argv, root=make_repo(tmp_path))
