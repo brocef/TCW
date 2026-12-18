@@ -184,7 +184,11 @@ export function PropertiesForm({
     onDirty: (dirty: boolean) => void
     onReload: () => void
 }) {
-    const [draft, setDraftState] = useState(() => propertiesDraft(item))
+    // The item as it was when the form opened. `item` may be read again
+    // under the form, and a save compared with that reading would send
+    // another writer's change back as this form's own (TCW-246 D8).
+    const [opened] = useState(item)
+    const [draft, setDraftState] = useState(() => propertiesDraft(opened))
     const [saving, setSaving] = useState(false)
     const [errors, setErrors] = useState<string[]>([])
     const [stale, setStale] = useState("")
@@ -198,7 +202,7 @@ export function PropertiesForm({
             setErrors(refusals.pending)
             return
         }
-        const { changes, expected } = propertyChanges(item, draft)
+        const { changes, expected } = propertyChanges(opened, draft)
         if (!Object.keys(changes).length) {
             setErrors(["Nothing has changed."])
             return

@@ -50,9 +50,10 @@ awaits four reads with one `Promise.all`: the taxonomy and capability lists
 shown, and the same two with `scope=up` for the suggestions in forms. When a
 parent is missing, the `scope=up` reads answer 503
 (`tcw/serve/server.py:97`), so the two lists, which answered 200, are never
-stored. After a save the same happens: `loadRecords` throws (`:1261`), so the
-lists are not refreshed and the page says "Saved, but the lists could not be
-read again". `refreshConflict` (`:1280`) does not catch it at all.
+stored. After a save `loadRecords` throws in the same way (`:1261`), so the
+lists would not be refreshed and the page would say "Saved, but the lists could
+not be read again". With a missing parent the server refuses such a save
+itself, so this needs the suggestions to fail for another reason. `refreshConflict` (`:1280`) does not catch it at all.
 
 The setup is UC-6 of `docs/development/use-cases.md`, whose first requirement
 is that "listing, reading and moving its own items, and reading its own
@@ -142,6 +143,14 @@ item's page is drawn only while the item is known, so dropping the item closed
 the form. TCW-185 recorded the old behavior in a test while rewriting this
 code; it was not chosen there for a reason of its own.
 
+**D8. The properties form saves against the item it opened with.** D7 lets an
+item be read again under its open form. The form took its draft once, but
+compared it on saving with the item as last read, and sent that reading's
+values as the expected ones. Another writer's change then went back as the
+form's own, and the server's check for a changed property could not see it. The
+form keeps the item it opened with for both. The same could happen before this
+change, when the reread after a comment succeeded under an open form.
+
 ## Abstraction litmus test
 
 No new operation, and none changed. The browser code alone changes; it reads
@@ -206,6 +215,9 @@ answers.
 14. With two Retries, an older failure that answers last is not shown.
 15. Criterion 5 holds when the list shown has none of the project's own
     entries.
+16. A properties form whose item was read again since it opened sends only what
+    its user changed, with the values it opened with as the expected ones
+    (`work-forms.test.tsx`).
 
 ## Risks
 

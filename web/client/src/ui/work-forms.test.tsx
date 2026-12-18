@@ -165,6 +165,41 @@ describe("the properties form", () => {
         })
     })
 
+    // The item can be read again under an open form (TCW-246 D8). Compared
+    // with the new reading, another writer's change looks like this form's
+    // own, and the save would undo it with the server's agreement.
+    test("sends the values it opened with, though the item was read again since", async () => {
+        const fetch = fakeFetch([[/^PATCH /, 200, { item: {} }]])
+        globalThis.fetch = fetch as unknown as typeof globalThis.fetch
+        const onSaved = vi.fn()
+        const form = (item: ReturnType<typeof workItem>) => (
+            <ThemeProvider>
+                <PropertiesForm
+                    project={project()}
+                    item={item}
+                    folder="x"
+                    references={references}
+                    onSaved={onSaved}
+                    onCancel={() => undefined}
+                    onDirty={() => undefined}
+                    onReload={() => undefined}
+                />
+            </ThemeProvider>
+        )
+        const opened = { title: "Opened", priority: "medium" }
+        const { rerender } = render(form(workItem("x", opened)))
+        fireEvent.change(screen.getByRole("textbox", { name: "Title" }), {
+            target: { value: "Mine" },
+        })
+        rerender(form(workItem("x", { title: "Theirs", priority: "high" })))
+        fireEvent.click(screen.getByRole("button", { name: "Save" }))
+        await waitFor(() => expect(onSaved).toHaveBeenCalled())
+        expect(fetch.calls[0].body).toEqual({
+            changes: { title: "Mine" },
+            expected: { title: "Opened" },
+        })
+    })
+
     test("a stale answer names the property and keeps the draft", async () => {
         globalThis.fetch = fakeFetch([
             [

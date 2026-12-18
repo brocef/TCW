@@ -7,6 +7,7 @@
 - Web app: the failure of a listed taxonomy entry or capability is kept in that page's answer, as a work item's is, and shown on that page alone (this replaces the rule of TCW-186). A page's own failure has a Retry that reads that page again.
 - Web app: a page already shown stays when a later read of it fails, with the reason in the notice (`failedAnswer`). An item's failed re-read used to drop the item, and with it the properties form or a comment being typed. This changes what a test of TCW-185 recorded.
 - Web app: Retry and `reloadBoard` raise a number the reading effects depend on, in place of `load` and a second board read of their own, so an older answer that arrives last is dropped. A board failure is cleared when the project no longer keeps work.
+- Web app: the properties form compares its draft, on saving, with the item it opened with (`PropertiesForm`, `opened`). It compared with the item as last read, so after a reread under the open form another writer's change was sent back as the form's own, with the new value as `expected`, and the server's stale check let it through.
 
 ## Internal
 
