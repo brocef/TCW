@@ -15,8 +15,10 @@ When part of what the page reads fails, I still see and use the rest. A notice
 above the page says what could not be read and why, and offers to try again; it
 never closes the page or the form I have open. So in a project whose parent is
 not on this machine, the project's own items are listed, its own terms and
-capabilities are listed under the default scope, though not under a wider one,
-and forms suggest its own entries.
+capabilities are listed under the default scope, though not under a wider one
+unless I keep one project below it, and forms suggest its own entries. The page of
+one of its own terms or capabilities shows what the project itself says, marked
+partial, with the reason the rest could not be read.
 
 The Work board lists the items of the projects the scope covers, coloured by the kind of stage each
 is at. It filters by stage (finished and dropped items are hidden until their
@@ -29,7 +31,9 @@ project, and each under the entry its `parent:` names: under that entry's row
 when it is listed, and under a label naming it when it is not. Under a scope
 that reaches the projects below, each capability shows how many of them give
 each status, as `Missing(1), Supported(1)`, and its page
-lists each status with its projects.
+lists each status with its projects. A capability that sets no status and takes it
+from the one it overrides says so: "(inherited)" in its row, and the project that
+sets it on its page.
 
 Any object of another project TCW can locate opens in the app, read-only
 ([Edit TCW content in a local web app](tcw://tcw.capabilities/web/editing)), and a link to

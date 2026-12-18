@@ -36,7 +36,7 @@ There are two, and the ticket names the first.
 
 **D1.** When `--project` keeps one project and that project's view cannot be built because something it inherits is missing, its own entries are read from their own declarations alone, marked `partial`, with the warning `--scope own` gives in that project: "showing only the declarations of project 'kid' itself". Exit 0. Nothing is grouped under `--project`, so no row can be wrong. An entry whose file cannot be read still makes the project unavailable, as now.
 
-**D2.** In the web app, the same list shows the rows. The page of such an entry, named by its full identifier, opens marked partial with the reason, as TCW-247 makes the project's own do. It stays read-only, as every other project's.
+**D2.** `show` with the same `--project` prints such an entry, marked partial, with the same warning. In the web app, the same list shows the rows, and the page of one of them, opened from that list, is marked partial with the reason, as TCW-247 makes the project's own. It stays read-only, as every other project's. Without `--project`, `show` of another project's entry by its full identifier still exits 7, which TCW-112 chose (its acceptance criterion 26): there it answers with the entry as its owner sees it, or not at all.
 
 **D3.** UC-6 states the exception and the reason, names `--scope own` and `--project` as what still works, and loses its known gap. The guides say the same where they speak of `--scope up` alone.
 
@@ -56,7 +56,7 @@ No new operation. Any store that keeps declarations per project can list one pro
 With `app`, `kid` and the missing `core` above, on both axes:
 
 1. `list --scope down --project kid` prints `kid`'s own entries, warns once that only the declarations of project `kid` are shown, naming `core`, and exits 0. With `--json` each record is `partial` and has no `overrides`, and `projects` does not call `kid` unavailable.
-2. `search` with the same options finds them.
+2. `search` with the same options finds them, and `show` prints one, marked partial. `show` by full identifier without `--project` still exits 7.
 3. `--status`, `--namespace` and `--label` still filter such a list.
 4. `list --scope up`, `down` and `all` without `--project` still exit 7 and print nothing.
 5. A `kid` with an entry file that cannot be read is still called unavailable, with the file named.

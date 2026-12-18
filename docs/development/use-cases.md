@@ -432,25 +432,24 @@ names.
   entry names its repository) (`tcw/exit.py`). A command that names an object
   of a project that is not here exits 5.
 - A view with `--scope` that covers a project that is not here reports that
-  project as unavailable on standard error and exits 0.
+  project as unavailable on standard error and exits 0. There is one exception.
+  When the missing project is one that the project the command runs in inherits
+  its taxonomy or capabilities from, that axis's `--scope up`, `down` and `all`
+  stop with exit 7, as the requirement above says. Such a view tells which
+  entries are the same, which override which, and what status each project
+  gives, and without the missing project some of that would be wrong, not only
+  incomplete. What still works is `--scope own`, and `--project <id>` with a
+  project below that is here: each lists that one project's own entries, marked
+  partial (`tests/test_scope_trees.py`, the `tcw248` tests).
 - Reading another project's records over the network is never implicit.
 - `tcw validate` reports references into a missing project, and what the
   project inherits from it, as unresolved ("could not check"), not as broken,
   so a fresh clone in CI can run it (S-4).
 - The web app, under its default scope, lists the project's own items,
   taxonomy and capabilities, and says what it could not read in a notice that
-  takes nothing else away (`web/e2e/missing-parent.spec.ts`).
-
-**Known gaps**
-
-- In the web app, the page of one of the project's own taxonomy entries or
-  capabilities says it cannot be read when the parent is missing, where
-  `tcw taxonomy show` and `tcw capabilities show` print it, marked partial
-  (TCW-247).
-- `tcw taxonomy list` and `tcw capabilities list` with `--scope up`, `down` or
-  `all` stop with exit 7 when the project's own parent is missing, rather than
-  listing the projects that are here, and the web app cannot show those views
-  (TCW-248).
+  takes nothing else away (`web/e2e/missing-parent.spec.ts`). The page of one of
+  the project's own taxonomy entries or capabilities opens, marked partial with
+  the reason, and can be edited.
 
 ### UC-7 A library published to the public, read by private projects
 

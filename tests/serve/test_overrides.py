@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 
 import pytest
+import yaml
 
 from tests.projectfiles import write_config, write_manifest
 from tests.serve.test_records import assert_error, detail
@@ -256,3 +257,225 @@ def test_the_revision_covers_the_inherited_member(family, served):
     answer = served.patch("/api/capabilities/cli%2Fx",
                           {"revision": revision, "fields": {"Lifecycle": "Stable"}})
     assert_error(answer, 409, "stale-revision")
+
+
+# -- TCW-128: whose declaration sets a capability's Status ---------------------------
+
+
+def statuses_from(served, scope: str = "") -> dict:
+    """`statusFrom` of every listed capability, which its own page repeats."""
+    listed = {c["full-id"]: c["statusFrom"] for c in
+              served.get(f"/api/capabilities{scope}").json["capabilities"]}
+    for full_id, found in listed.items():
+        key = full_id.replace("/", "%2F")
+        assert detail(served, "capabilities",
+                      f"{key}{scope}")["capability"]["statusFrom"] == found, full_id
+    return listed
+
+
+def test_tcw128_a_status_names_the_project_that_sets_it(family, serve_project, tcw):
+    core, app = family
+    write_cap(app, "cli/y", complete=False, Gaps="No refunds")
+    write_cap(app, "cli/none", complete=False, Gaps="No status")
+    served = serve_project(app)
+    assert statuses_from(served) == {
+        "app.capabilities/cli/x": "app",            # sets its own
+        "app.capabilities/cli/y": "core",           # inherits it
+        "app.capabilities/cli/none": None}
+    # Its own declaration of the same value is its own.
+    assert tcw(["capabilities", "set", "cli/y", "--status", "Supported"], app).code == 0
+    assert statuses_from(served)["app.capabilities/cli/y"] == "app"
+
+
+def test_tcw128_a_status_two_levels_up_names_that_project(family, tmp_path,
+                                                          serve_project):
+    _, app = family
+    write_cap(app, "cli/y", complete=False, Gaps="From app")
+    kid = repo(tmp_path, "kid")
+    write_config(kid, "id: kid\nparents:\n- app\n")
+    write_manifest(kid, {"app": "../app"})
+    write_cap(kid, "cli/y", complete=False, Gaps="From kid")
+    served = serve_project(kid)
+    assert statuses_from(served) == {"kid.capabilities/cli/y": "core"}
+    # The parent's own capability, as the child's page shows it.
+    assert statuses_from(served, "?scope=up")["app.capabilities/cli/x"] == "app"
+
+
+def test_tcw128_the_command_lines_records_are_as_before(family, tcw):
+    import json
+    _, app = family
+    shown = tcw_show(tcw, app, "cli/x")
+    assert sorted(shown) == ["body", "fields", "full-id", "name", "overrides", "owner",
+                             "parent", "status"]
+    listed = json.loads(tcw(["capabilities", "list", "--json"], app).out)
+    assert [sorted(c) for c in listed["capabilities"]] == [
+        ["full-id", "name", "overrides", "owner", "parent", "status"]]
+
+
+# -- TCW-247: the served project's own entries while its parent is missing ----------
+
+
+def remove_project(root) -> None:
+    __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(root)
+
+
+def write_term(root, slug: str, description: str = "", **fields) -> None:
+    folder = root / "docs" / "taxonomy" / slug
+    folder.mkdir(parents=True)
+    (folder / TAXONOMY_STATE).write_text(yaml.safe_dump({"tcw-version": "4.0.0",
+                                                         **fields}))
+    (folder / "description.md").write_text(description)
+
+
+def term_state(root, slug: str) -> dict:
+    return read_state(root / "docs" / "taxonomy" / slug / TAXONOMY_STATE)
+
+
+@pytest.fixture
+def alone(family, serve_project):
+    """`app` served with `core` gone: the override `cli/x`, its own complete
+    `own` and `widget`, and the override `thing`, which sets no kind."""
+    core, app = family
+    write_term(core, "thing", name="Thing", kind="Feature",
+               vocabulary=["core.taxonomy/money"])
+    write_term(core, "money", name="Money", kind="Vocabulary")
+    write_cap(app, "own", Status="Partial", Gaps="x", body="Own text")
+    write_term(app, "widget", "A widget.", name="Widget", kind="Vocabulary")
+    write_term(app, "use", "Uses it.", name="Use", kind="Feature",
+               vocabulary=["app.taxonomy/widget"])
+    write_term(app, "thing", name="App's thing")
+    remove_project(core)
+    return app, serve_project(app)
+
+
+@pytest.mark.parametrize("axis,key,noun", [
+    ("capabilities", "cli/x", "capability"), ("capabilities", "own", "capability"),
+    ("taxonomy", "widget", "term"), ("taxonomy", "thing", "term")])
+def test_tcw247_an_own_entry_opens_marked_partial(alone, tcw, axis, key, noun):
+    import json
+    app, served = alone
+    answer = served.get(f"/api/{axis}/{key.replace('/', '%2F')}")
+    assert answer.status == 200, answer.body
+    record = answer.json[noun]
+    shown = json.loads(tcw([axis, "show", key, "--json"], app).out)[noun]
+    assert {k: record[k] for k in shown} == shown
+    assert record["partial"] is True and "overrides" not in record
+    assert "project 'core', which is not on this machine" in answer.json["unavailable"]
+
+
+def save(served, axis: str, key: str, payload: dict, revision: str | None = None):
+    path = f"/api/{axis}/{key.replace('/', '%2F')}"
+    return served.patch(path, {
+        "revision": revision or served.get(path).json["coreRevision"], **payload})
+
+
+def test_tcw247_an_own_capability_is_saved(alone):
+    app, served = alone
+    old = served.get("/api/capabilities/own").json["coreRevision"]
+    first = save(served, "capabilities", "own", {"fields": {"Gaps": "y"}, "body": "New"})
+    assert first.status == 200, first.body
+    assert "'core'" in first.json["unavailable"]
+    assert state(app, "own")["Gaps"] == "y"
+    assert (app / "docs/capabilities/own/description.md").read_text().strip() == "New"
+    again = save(served, "capabilities", "own", {"fields": {"Gaps": "z"}},
+                 first.json["coreRevision"])
+    assert again.status == 200, again.body
+    assert_error(save(served, "capabilities", "own", {"fields": {"Gaps": "!"}}, old),
+                 409, "stale-revision")
+    assert state(app, "own")["Gaps"] == "z"
+
+
+def test_tcw247_an_own_term_is_saved(alone):
+    app, served = alone
+    old = served.get("/api/taxonomy/widget").json["coreRevision"]
+    first = save(served, "taxonomy", "widget",
+                 {"fields": {"labels": {"tier": "core"}}, "body": "Better."})
+    assert first.status == 200, first.body
+    assert "'core'" in first.json["unavailable"]
+    assert term_state(app, "widget")["labels"] == {"tier": "core"}
+    again = save(served, "taxonomy", "widget", {"fields": {"name": "Gadget"}},
+                 first.json["coreRevision"])
+    assert again.status == 200, again.body
+    assert_error(save(served, "taxonomy", "widget", {"fields": {"name": "No"}}, old),
+                 409, "stale-revision")
+    assert term_state(app, "widget")["name"] == "Gadget"
+
+
+def test_tcw247_a_revision_does_not_survive_the_parents_return(family, serve_project,
+                                                               tmp_path):
+    core, app = family
+    served = serve_project(app)
+    path = "/api/capabilities/cli%2Fx"
+    whole = served.get(path).json["coreRevision"]
+    shutil.move(core, tmp_path / "away")
+    alone = served.get(path).json["coreRevision"]
+    assert_error(save(served, "capabilities", "cli/x", {"fields": {"Gaps": "a"}}, whole),
+                 409, "stale-revision")
+    shutil.move(tmp_path / "away", core)
+    assert_error(save(served, "capabilities", "cli/x", {"fields": {"Gaps": "b"}}, alone),
+                 409, "stale-revision")
+    assert "Gaps" not in state(app, "cli/x")
+
+
+def test_tcw247_a_feature_is_checked_on_what_the_project_itself_says(alone):
+    app, served = alone
+    assert save(served, "taxonomy", "use", {"body": "Better."}).status == 200
+    assert save(served, "taxonomy", "use", {"fields": {"kind": "Vocabulary"}}).status \
+        == 200
+    assert save(served, "taxonomy", "use", {"fields": {"kind": "Feature"}}).status == 200
+    before = term_state(app, "use")
+    emptied = save(served, "taxonomy", "use", {"fields": {"vocabulary": []}})
+    assert_error(emptied, 400, "usage")
+    assert "Feature requires at least one vocabulary ref" in emptied.json["error"]
+    assert term_state(app, "use") == before
+
+
+@pytest.mark.parametrize("fields", [{"vocabulary": ["app.taxonomy/widget"]},
+                                    {"kind": "Feature"}])
+def test_tcw247_a_kind_or_vocabulary_that_depends_on_the_parent_is_refused(alone, fields):
+    app, served = alone
+    before = term_state(app, "thing")
+    answer = save(served, "taxonomy", "thing", {"fields": fields})
+    assert_error(answer, 503, "inherited-unavailable")
+    assert "'core'" in answer.json["error"]
+    assert term_state(app, "thing") == before
+    assert save(served, "taxonomy", "thing", {"body": "Text."}).status == 200
+
+
+def test_tcw247_an_entry_only_the_parent_has_answers_503(alone):
+    _, served = alone
+    for path in ("/api/capabilities/cli%2Fy", "/api/taxonomy/money",
+                 "/api/capabilities/core.capabilities%2Fcli%2Fy"):
+        assert served.get(path).status in (503, 404), path
+    assert_error(served.get("/api/taxonomy/money"), 404, "not-found")
+
+
+def test_tcw247_with_the_parent_here_nothing_is_unavailable(served):
+    answer = served.get("/api/capabilities/cli%2Fx").json
+    assert "unavailable" not in answer and "partial" not in answer["capability"]
+
+
+# -- TCW-248: a child's entries while what it inherits is missing -----------------
+
+
+def test_tcw248_a_childs_entries_are_listed_and_open(tmp_path, serve_project):
+    from tests.families import build_family
+    family = build_family(tmp_path, docs_passes="all")
+    family.remove("docs")
+    served = serve_project(family["shared"])
+    kept = "?scope=down&project=desktop"
+    listed = served.get(f"/api/capabilities{kept}")
+    assert listed.status == 200, listed.body
+    assert [(c["full-id"], c["partial"]) for c in listed.json["capabilities"]] == [
+        ("desktop.capabilities/abc", True), ("desktop.capabilities/def", True)]
+    answer = served.get(f"/api/capabilities/desktop.capabilities%2Fabc{kept}")
+    assert answer.status == 200, answer.body
+    assert answer.json["capability"]["owner"] == "desktop"
+    assert answer.json["capability"]["partial"] is True
+    assert "project 'docs', which is not on this machine" in answer.json["unavailable"]
+    assert_error(served.get("/api/capabilities/desktop.capabilities%2Fabc"),
+                 503, "inherited-unavailable")
+    refused = served.patch("/api/capabilities/desktop.capabilities%2Fabc",
+                           {"revision": answer.json["coreRevision"], "body": "x"})
+    assert_error(refused, 403, "read-only")
+    assert not (family["desktop"] / "docs/capabilities/abc/description.md").exists()

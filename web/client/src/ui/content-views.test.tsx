@@ -156,6 +156,7 @@ test("an entry that overrides another names it, and a partial one says so", () =
                     detail={{
                         term: term("t", { name: "T", partial: true }),
                         coreRevision: "",
+                        unavailable: "project 'core' is not on this machine",
                     }}
                     onEdit={vi.fn()}
                 />
@@ -165,8 +166,40 @@ test("an entry that overrides another names it, and a partial one says so", () =
     expect(screen.getByText("core.capabilities/x")).toBeInTheDocument()
     expect(screen.getByText(/^overrides/)).toBeInTheDocument()
     expect(
-        screen.getByText("partial: inherited content could not be read")
+        screen.getByText(/^partial: inherited content could not be read/)
     ).toBeInTheDocument()
+    // Why, and only for the partial one (TCW-247 C2).
+    expect(
+        screen.getAllByText("project 'core' is not on this machine")
+    ).toHaveLength(1)
+})
+
+test("TCW-128: a page says which project an inherited status comes from", () => {
+    const page = (statusFrom?: string | null) => {
+        const { unmount } = render(
+            <ThemeProvider>
+                <DetailView
+                    axis="capabilities"
+                    detail={{
+                        capability: capability("x", {
+                            name: "X",
+                            status: "Supported",
+                            statusFrom,
+                        }),
+                        coreRevision: "",
+                    }}
+                    onEdit={vi.fn()}
+                />
+            </ThemeProvider>
+        )
+        const said = screen.queryByText(/^inherited from/)?.textContent ?? null
+        unmount()
+        return said
+    }
+    expect(page("core")).toBe("inherited from core")
+    expect(page("p")).toBeNull()
+    expect(page(null)).toBeNull()
+    expect(page(undefined)).toBeNull()
 })
 
 test("a retired capability field is shown read-only and offered by no form", () => {

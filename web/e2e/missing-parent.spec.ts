@@ -115,3 +115,18 @@ test("the project's own capability is listed", async ({ page }) => {
     await page.goto(`${baseUrl}/capabilities`)
     await expect(page.getByRole("treeitem", { name: /Own Cap/ })).toBeVisible()
 })
+
+test("the project's own capability opens, says it is partial, and is saved", async ({
+    page,
+}) => {
+    await page.goto(`${baseUrl}/capabilities`)
+    await page.getByRole("treeitem", { name: /Own Cap/ }).click()
+    await expect(
+        page.getByText(/^partial: inherited content could not be read/)
+    ).toContainText("project 'core', which is not on this machine")
+    await page.getByRole("button", { name: "Edit", exact: true }).click()
+    await page.getByLabel("Priority").click()
+    await page.getByRole("option", { name: "P1", exact: true }).click()
+    await page.getByRole("button", { name: "Save" }).click()
+    await expect(page.locator(".fields")).toContainText("P1")
+})

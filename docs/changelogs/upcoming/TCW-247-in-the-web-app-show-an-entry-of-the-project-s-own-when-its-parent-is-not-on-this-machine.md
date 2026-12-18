@@ -1,0 +1,4 @@
+## Fixed
+
+- Web app: the page of one of the project's own taxonomy entries or capabilities opens when a parent it inherits from is missing (TCW-247). `get_term_detail` and `get_capability_detail` fall back to the entry's own declaration, marked `partial`, with a revision over its own files (`_read_for_detail`), where they raised and the server answered 503. The answer carries the reason as `unavailable`, which the page shows.
+- Such an entry can be edited. `update_term` checks a Feature's vocabulary on the project's own declaration where that decides it, skips the check when the edit changes neither `kind` nor `vocabulary`, and refuses the edit with `InheritedUnavailable` otherwise.

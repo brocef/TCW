@@ -67,6 +67,13 @@ export function inherited(
     return item.owner !== projectId
 }
 
+/** The project a capability inherits its status from, or null when its own
+ * declaration sets it, or nothing does (TCW-128). */
+export function statusInheritedFrom(capability: CapabilityItem): string | null {
+    const from = capability.statusFrom
+    return from && from !== capability.owner ? from : null
+}
+
 export function itemTitle(axis: Axis, item: AxisItem): string {
     if (axis === "work")
         return (item as WorkItem).title || (item as WorkItem)["full-id"]
