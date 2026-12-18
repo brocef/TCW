@@ -799,8 +799,10 @@ until the records themselves change:
 4. **The records gate**, on any move into the stage after `implement`, checks
    each entry in the store of the project its full identifier names, against
    that project's own object at the path: everything `new` or `changed`
-   exists, a `new` capability's status is not still `Missing`, and everything
-   `removed` is gone. An entry is satisfied only by an object of the named
+   exists, a `new` capability's status is not still `Missing`, everything
+   `changed` differs from what it was when the implementation started
+   ([how that is known](work.md#built-in-gates)), and everything `removed` is
+   gone. An entry is satisfied only by an object of the named
    project's own, so a project that changes an inherited capability declares
    its override under its own ID. A path removed from a project that still
    shows an inherited object there counts as removed.

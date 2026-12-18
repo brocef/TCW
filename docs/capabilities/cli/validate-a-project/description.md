@@ -95,7 +95,9 @@ reported once for each store that has one.
 error naming the file and the key, and the other checks still run over the items
 that can be read. An item whose stage is not in the stage table, or is disabled
 in this project, is reported. While an item is still being worked, its
-`capabilities.yaml` is checked for paths that cannot be right. An entry there
+`capabilities.yaml` is checked for paths that cannot be right. The
+`capabilities-start.yaml` that TCW writes beside it is an error when it cannot be
+read. An entry there
 that could not be checked because what it needs is not on this machine (its
 project, the repository its ledger is kept in, or a project that ledger
 inherits from, or the repository that project's ledger is kept in) is

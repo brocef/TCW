@@ -583,6 +583,13 @@ def test_tcw5_a_revision_follows_the_records_own_content(tmp_path):
     [folder] = [p for p in (root / "docs/capabilities").rglob("y") if p.is_dir()]
     (folder / "description.md").write_text("What it does now.\n")
     assert len({first, second, production_reader(root).revision(*name)}) == 3
+    # TCW's own version stamp is no one's edit.
+    third = production_reader(root).revision(*name)
+    state = folder / "tcw-capability.yaml"
+    state.write_text("tcw-version: 4.0.99\n" + "".join(
+        line for line in state.read_text().splitlines(keepends=True)
+        if not line.startswith("tcw-version")))
+    assert production_reader(root).revision(*name) == third
     for absent in ("solo.capabilities/x/z", "nowhere.capabilities/x", "x/y"):
         assert production_reader(root).revision("capabilities", absent) is None
     assert production_reader(root).revision("taxonomy", "solo.taxonomy/t") is None
@@ -613,7 +620,7 @@ def test_tcw5_validate_reads_the_starts_file(layout):
         "schema: 1\nrevisions:\n  solo.capabilities/x: r\n")
     assert records_problems(layout, SLUG, reader, finished=False) == []
     [problem] = records_problems(layout, SLUG, reader, finished=True)
-    assert "declared changed, but it is as it was" in problem
+    assert "declared changed, but in this checkout it is as it was" in problem
     layout.starts_file(SLUG).write_text("schema: 9\n")
     for finished in (False, True):
         [problem] = records_problems(layout, SLUG, reader, finished=finished)

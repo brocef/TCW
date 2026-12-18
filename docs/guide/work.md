@@ -140,6 +140,7 @@ docs/work/2026-10-01-payments/
 └── 2026-10-15-refund-a-payment/    a child item, nested in its parent's folder
     ├── tcw-work-item.yaml          the item's properties (filesystem mode)
     ├── capabilities.yaml           the product records this item changes
+    ├── capabilities-start.yaml     what those records were at the start (written by TCW)
     ├── comments/                   comments, one file each (filesystem mode)
     │   └── 20261015T190634Z.md
     ├── request/request.md          what the item asks for (filesystem mode)
@@ -155,7 +156,8 @@ docs/work/2026-10-01-payments/
 
 An item's folder holds a fixed set of things, and nothing else:
 
-- its two files, `tcw-work-item.yaml` and `capabilities.yaml`;
+- its files, `tcw-work-item.yaml`, `capabilities.yaml` and
+  `capabilities-start.yaml`;
 - `comments/` and one folder per stage, named after the stage;
 - the folders of the items nested in it, each holding its own
   `tcw-work-item.yaml`;
@@ -268,6 +270,12 @@ the code. The records gate checks them when the item moves into the stage
 after `implement`. How the chain runs from a request to the records is in
 [Taxonomy and Capabilities](taxonomy-and-capabilities.md).
 
+When an item with a `capabilities.yaml` first moves into `implement`, TCW
+writes `capabilities-start.yaml` beside it: what each record listed as
+`changed` was at that moment, as a short code made from its content. The
+records gate compares the records with it. Only TCW writes this file. Commit
+it with the item's folder, and do not edit it.
+
 ## Moving an item
 
 Only one command changes an item's stage, `tcw work advance` (and
@@ -371,6 +379,18 @@ has two of its own:
   `changed` exists, a `new` capability's status is not still `Missing`,
   everything declared `removed` is gone, and the same for taxonomy terms. A
   declaration that cannot be checked counts as a failure.
+
+    A record declared `changed` must also differ from what it was when the
+    implementation started. When it does not, change the record, or take its
+    entry out of `capabilities.yaml` if it was listed by mistake. The check
+    reads the checkout the command runs in, so run it where the record was
+    changed. An entry whose start is not recorded passes, and the move names it
+    as not compared: one listed after the implementation started, one whose
+    project was not on this machine then, a record renamed since, and any entry
+    of an item that was moved into `implement` by hand or before TCW recorded
+    starts. If you edited a record before the item moved into `implement`, the
+    gate sees no change: move on with `--force` and a `--reason` that says so.
+
 - **The completion gate** runs on the move into `completed`. Every verdict
   stage TCW can read must have an accepted verdict about the latest
   implementation.

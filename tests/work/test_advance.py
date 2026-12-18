@@ -552,11 +552,27 @@ def test_tcw5_an_item_already_worked_on_gets_no_starts(changing, came_from):
     assert CAP[1] in line and TERM[1] in line
 
 
-def test_tcw5_an_item_that_declares_no_change_gets_no_file(world):
+def test_tcw5_an_item_with_no_declaration_gets_no_file(world):
     slug = world.item("plan")
-    world.declare(slug, "new: [p.capabilities/y]\n")
     world.advance(slug)
     assert starts(world, slug) is None
+
+
+@pytest.mark.parametrize("first", ["", "new: [p.capabilities/y]\n", "changed: 7\n"])
+def test_tcw5_a_change_declared_after_a_first_start_is_not_refused(changing, first):
+    """The plan proved wrong, so the item went back to it with no round
+    written; the record was edited by then."""
+    w, slug = changing
+    w.declare(slug, first)
+    w.advance(slug)
+    assert starts(w, slug) == {}
+    w.reader.revisions[CAP] = "c2"
+    w.declare(slug, f"changed: [{CAP[1]}]\n")
+    w.backend.set_reported_stage(slug.folder, "plan")
+    assert w.advance(slug).stage == "implement"
+    assert starts(w, slug) == {}
+    outcome = w.advance(slug)
+    assert outcome.stage == "review" and CAP[1] in outcome.messages[0]
 
 
 def test_tcw5_an_owner_that_cannot_be_read_at_the_start_is_not_recorded(changing):

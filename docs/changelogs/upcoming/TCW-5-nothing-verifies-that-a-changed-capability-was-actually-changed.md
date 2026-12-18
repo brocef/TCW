@@ -1,0 +1,3 @@
+## Added
+
+- The records gate refuses a `changed:` entry, capability or taxonomy term, whose record is the same as when the item first moved into the implementation stage (TCW-5). `tcw work advance` records the starting revisions in `capabilities-start.yaml` in the item's folder (`record_starts`, `read_starts` and `not_compared` in `tcw/work/gates.py`), once, before the stage's `post` hooks. `TaxonomyStore` and `CapabilitiesStore` have a new abstract method, `own_revision`: a token for a record's own content, without what it inherits. An entry with no recorded start passes, and the move names it.

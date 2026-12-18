@@ -210,16 +210,20 @@ def read_starts(path: Path) -> dict[str, str] | str:
 def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
     """Record what each record the item declares it changes is now. The caller
     does this once, as the implementation starts; the records gate compares.
-    Records nothing when the declaration names no change that can be read."""
-    declared = parse_declarations(layout.capabilities_file(slug))
-    if isinstance(declared, str):
-        return          # the records gate says what is wrong with it
-    found = {name: revision for namespace, name in _changed(declared)
+    An item with a declaration gets the file even when there is nothing to
+    record, since the file is also what says that the start has passed: an
+    entry listed later may name a record that was edited by then."""
+    path = layout.capabilities_file(slug)
+    if not path.exists():
+        return
+    declared = parse_declarations(path)
+    # What is wrong with a declaration is the records gate's to say.
+    changed = () if isinstance(declared, str) else _changed(declared)
+    found = {name: revision for namespace, name in changed
              if (revision := reader.revision(namespace, name)) is not None}
-    if found:
-        layout.starts_file(slug).write_text(
-            yaml.safe_dump({"schema": _STARTS_SCHEMA, "revisions": found},
-                           sort_keys=False), encoding="utf-8")
+    layout.starts_file(slug).write_text(
+        yaml.safe_dump({"schema": _STARTS_SCHEMA, "revisions": found},
+                       sort_keys=False), encoding="utf-8")
 
 
 def not_compared(layout: Layout, slug: Slug) -> list[str]:
@@ -240,8 +244,8 @@ def _start_problems(layout: Layout, slug: Slug, declared: Declared,
         return [f"{path.name}: {starts}"]
     if not finished:
         return []
-    return [f"{name}: declared changed, but it is as it was when the "
-            f"implementation started; change the record, or take the entry out of "
+    return [f"{name}: declared changed, but in this checkout it is as it was when "
+            f"the implementation started; change the record, or take the entry out of "
             f"{layout.capabilities_file(slug).name} if it was listed by mistake"
             for namespace, name in _changed(declared)
             if name in starts and reader.revision(namespace, name) == starts[name]]

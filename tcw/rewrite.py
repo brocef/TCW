@@ -35,6 +35,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE
                                 read_record, walk)
 from tcw.reference_fields import Field, fields_of
 from tcw.output import path_text
+from tcw.work.layout import STARTS_FILE
 
 #: `(old, new)` pairs of full identifiers a move changes.
 Changes = Iterable[tuple[FullId, FullId]]
@@ -147,10 +148,12 @@ def yaml_span(text: str, front: bool) -> tuple[int, int] | None:
 
 def _text_files(roots: Mapping[str, Path]) -> Iterator[Path]:
     """Every file under the three stores, `resources/` included, in name
-    order: for links and mentions, not objects."""
+    order: for links and mentions, not objects. Not what an item's records
+    were when its implementation started: that names them as they were then."""
     for root in roots.values():
         for path in sorted(root.rglob("*")):
-            if path.is_file() and not any(p.startswith(".")
+            if path.is_file() and path.name != STARTS_FILE \
+                    and not any(p.startswith(".")
                                           for p in path.relative_to(root).parts):
                 yield path
 

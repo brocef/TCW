@@ -286,6 +286,14 @@ def test_mentions_skip_a_file_that_is_not_utf8(demo):
     assert not [m for m in mentions(demo, WORK) if "notes.md" in m]
 
 
+def test_tcw5_what_an_item_started_from_is_not_a_mention(demo):
+    """It names the records as they were then, in finished items too."""
+    (demo / "docs/work/2026-10-22-r/capabilities-start.yaml").write_text(
+        "schema: 1\nrevisions:\n  demo.capabilities/roles/admin: abc\n")
+    said = mentions(demo, ADMIN)
+    assert said and not [m for m in said if "capabilities-start.yaml" in m]
+
+
 def test_a_nested_part_is_named_by_its_whole_path(demo):
     nested = pairs((f"demo.work/{OLD}/p", "demo.work/2026-10-22-new/p"))
     (demo / "docs/work/2026-10-22-r/spec/more.md").write_text(

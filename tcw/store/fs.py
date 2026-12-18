@@ -50,7 +50,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 fields_text, object_paths, read_record, read_state,
                                 removal_blockers, remove_emptied,
                                 shape_problems, spelled_part,
-                                state_text, walk)
+                                state_text, version_line_in, walk)
 from tcw.output import path_text, shown as _shown
 from tcw.ownership import require_clear
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
@@ -1991,10 +1991,13 @@ class FsTreeStore:
         return None if found is None else self._record(id_path, found, self._view().stores)
 
     def own_revision(self, id_path: str) -> str | None:
-        """A hash of the entry's own state file and description. Reads no
-        other project."""
-        return _revision_multi(*self._entry_texts(self.root / id_path)) \
-            if self.has_own(id_path) else None
+        """A hash of the entry's own state file and description, without the
+        `tcw-version` line, which TCW changes and no one's edit does. Reads
+        no other project."""
+        if not self.has_own(id_path):
+            return None
+        return _revision_multi(*(text.replace(version_line_in(text) or "", "", 1)
+                                 for text in self._entry_texts(self.root / id_path)))
 
     def get_local(self, id_path: str):
         """This project's own object at `id_path` as this project sees it,
