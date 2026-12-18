@@ -3282,7 +3282,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         modified = []
         for pid in found.chain:
             member = stores[pid]
-            declaration = member._declarations().get(path)
+            # This one object's, so a sibling's malformed file stops nothing.
+            _, declaration = member._declaration_at(path)
             modified.append(member._object_modified(
                 member.root / path, declaration.fields if declaration else {}))
         return Capability(
