@@ -470,6 +470,26 @@ def test_tcw247_an_entry_only_the_parent_has_cannot_be_read(alone, path, status,
     assert_error(alone[1].get(path), status, code)
 
 
+def test_tcw247_a_parents_store_not_fetched_is_a_503_too(family, serve_project):
+    """`core` is here, and the repository its taxonomy is kept in is not."""
+    from nodeconfig import set_component_key
+    core, app = family
+    write_term(app, "widget", name="Widget", kind="Vocabulary")
+    write_term(app, "use", name="Use", kind="Feature", vocabulary=["app.taxonomy/widget"])
+    set_component_key(core, "taxonomy", "path", "../nowhere")
+    set_component_key(core, "taxonomy", "repository",
+                      {"url": "https://example.invalid/core-taxonomy.git"})
+    served = serve_project(app)
+    before = term_state(app, "use")
+    read = served.get("/api/taxonomy/core.taxonomy%2Fmoney")
+    saved = save(served, "taxonomy", "use",
+                 {"fields": {"vocabulary": ["core.taxonomy/money"]}})
+    for answer in (read, saved):
+        assert_error(answer, 503, "unreachable")
+        assert "tcw -C" in answer.json["error"]
+    assert term_state(app, "use") == before
+
+
 def test_tcw247_with_the_parent_here_nothing_is_unavailable(served):
     answer = served.get("/api/capabilities/cli%2Fx").json
     assert "unavailable" not in answer and "partial" not in answer["capability"]
