@@ -109,8 +109,9 @@ when its read fails.
 top of the right-hand pane lists each failure on its own line, with one Retry
 that reads everything again, as now. A list's, the board's or the project's
 line keeps its text, "Failed to load: <reason>". A suggestion read's line says
-"Only this project's own entries are suggested: <reason>". The same text is
-shown once. The notice is red when a list, the board or the project failed,
+"Only this project's own entries are suggested: <reason>", and is shown only
+when its list was read: without the list there are no such entries to suggest.
+The same reason is shown once. The notice is red when a list, the board or the project failed,
 and amber when only suggestions did.
 
 "Select an entry." is not shown when the project or the list of the axis
@@ -190,5 +191,8 @@ answers.
   Today it shows a blocking error or nothing, by chance. The notice names what
   is missing and how to add it.
 - The notice can appear after the page has been drawn and push it down.
-- TCW-186's tests assert the rule D5 replaces; they are changed on purpose, in
-  the two places D5 names.
+- Tests of TCW-186 and TCW-185 assert the rule D5 replaces; three are changed
+  on purpose: a failed entry's error on another entry's page, an entry's and
+  the board's failures together, and an entry's error wiped by the board's
+  answer (found in implement; the page then said "Select an entry." for an
+  entry that was selected and had failed).
