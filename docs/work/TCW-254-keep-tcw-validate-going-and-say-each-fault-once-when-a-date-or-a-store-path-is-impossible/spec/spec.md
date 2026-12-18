@@ -37,7 +37,7 @@ Each was run on 2026-12-18 with the `tcw` of `main` at `cd9f2478d`, in a project
 
 ## Design
 
-- **D1. One way to read YAML.** `yaml_source.load` turns a plain `ValueError` raised while a value is built into a `yaml.constructor.ConstructorError` holding the reason and the value's place, which prints the file and line as a syntax error does. A new `yaml_source.safe_load(text, path=None)` does the same for the places that call `yaml.safe_load` on a file's text, and those outside `tcw/migrate` use it. A `ConstructorError` is a `MarkedYAMLError`, so `tcw validate` treats it as a syntax error.
+- **D1. One way to read YAML.** `yaml_source.load` turns a plain `ValueError` raised while a value is built into a `yaml.constructor.ConstructorError` holding the reason and the value's place, which prints the file and line as a syntax error does. A new `yaml_source.safe_load(text, path=None)` does the same for every other place outside `tcw/migrate` that calls `yaml.safe_load`, on a file's text or on one value typed on the command line (`_scalar` in `tcw/config_cli.py`, `_reads_as_text` in `tcw/rewrite.py`). A `ConstructorError` is a `MarkedYAMLError`, so `tcw validate` treats it as a syntax error.
 - **D2. A path with an unknown user.** `store_location` raises `StoreDeclarationError`, as `checkout_root` does. `passed_over_stores` passes over such a path. `config_findings` already reports any `~` path.
 - **D3. Said once.** In the component checks, the finding from opening a store is dropped when an error already says the same thing about that store's path, as the work checks do, and the configuration file is named once.
 - **D4. The capabilities check without its taxonomy.** When the taxonomy's location is already reported, the capabilities' failure with the same reason becomes a note: the capabilities were not checked, because the taxonomy they refer to cannot be opened. Dropping it without a word would make the capabilities look checked.
@@ -64,9 +64,9 @@ No new operation. All of it is how the file store reads its files and how `tcw v
 6. With `taxonomy.path` or `capabilities.path` naming a file, `tcw validate` prints one error about it, which names the configuration file once.
 7. With `taxonomy.path` naming an unknown project, `tcw validate` prints one error, and a note that the capabilities were not checked and why.
 8. With a declared repository that is here without the folder, `tcw project new taxonomy` says what `tcw project provision` would say, and does not advise it.
-9. No code outside `tcw/migrate` calls `yaml.safe_load` on a file's text. A test holds this.
+9. No code outside `tcw/migrate` and `tcw/store/yaml_source.py` calls `yaml.safe_load`. A test holds this.
 
 ## Risks
 
-- A caller that catches `ValueError` and not `YAMLError` would now miss the error. The plan lists every caller that catches one of the two.
+- A caller that catches `ValueError` and not `YAMLError` would now miss the error. Such a caller already misses a syntax error in the same file, so a date becomes what a syntax error is there, which is the aim.
 - D4 takes away an error. The exit code stays 1, since the taxonomy's own error is still there.
