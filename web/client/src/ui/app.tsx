@@ -67,6 +67,7 @@ import {
     scopeParams,
     scopeSearch,
     withScope,
+    type TScopeChoice,
 } from "../model/scope"
 import { RefusalContext, useRefusals } from "./refusals"
 import {
@@ -152,20 +153,64 @@ type TAnswer<T> = {
     against?: unknown
 }
 
+/** A page whose read failed. One already shown is kept, with what was typed
+ * on it or in a form over it, and the notice gives the reason (TCW-246 D7).
+ * Otherwise `message` is shown where the page would be. */
+function failedAnswer<T>(
+    page: string,
+    reason: string,
+    message = reason,
+    against?: unknown
+) {
+    return (old: TAnswer<T> | null): TAnswer<T> =>
+        old?.page === page && old.detail !== null
+            ? { page, detail: old.detail, message: reason }
+            : { page, detail: null, message, against }
+}
+
 /** The reads the whole page rests on. Each keeps its own failure, which
  * only its own success clears, so that the order the answers arrive in
- * decides nothing (TCW-246 D1). `taxonomyUp` and `capabilitiesUp` are the
- * reads of what the forms suggest. */
+ * decides nothing (TCW-246 D1). `Suggested` is what an axis's forms offer;
+ * `Limited` is why that is the project's own entries alone. */
 type TRead =
     | "project"
     | "board"
     | "taxonomy"
+    | "taxonomySuggested"
+    | "taxonomyLimited"
     | "capabilities"
-    | "taxonomyUp"
-    | "capabilitiesUp"
+    | "capabilitiesSuggested"
+    | "capabilitiesLimited"
 
 /** A read that has answered: what it found, or why it failed. */
 type TOutcome<T> = { found: T } | { failure: string }
+
+/** One axis's two lists: the one shown, and what the forms suggest, with why
+ * only the served project's own entries are suggested, if so. */
+type TAxisRead<T> = {
+    shown: TOutcome<T>
+    suggested: TOutcome<T>
+    limited: string
+}
+
+/** Reads an axis's lists. Each is settled alone, so one that fails takes
+ * nothing from the other (TCW-246 D2). When the suggestions cannot be read,
+ * the served project's own list stands in for them (D3): the list shown when
+ * it is that one, and otherwise a read of it. */
+async function readAxis<T>(
+    list: string,
+    choice: TScopeChoice
+): Promise<TAxisRead<T>> {
+    const path = withScope(list, choice)
+    const [shown, upward] = await Promise.all([
+        outcome(fetchJson<T>(path)),
+        outcome(fetchJson<T>(`${list}?scope=up`)),
+    ])
+    const limited = failureOf(upward)
+    if (!limited) return { shown, suggested: upward, limited }
+    const own = path === list ? shown : await outcome(fetchJson<T>(list))
+    return { shown, suggested: own, limited: failureOf(own) ? "" : limited }
+}
 
 async function outcome<T>(read: Promise<T>): Promise<TOutcome<T>> {
     try {
@@ -178,6 +223,18 @@ async function outcome<T>(read: Promise<T>): Promise<TOutcome<T>> {
 /** Why a read failed, or "" when it did not. */
 function failureOf(read: TOutcome<unknown>): string {
     return "failure" in read ? read.failure : ""
+}
+
+/** The reasons given, each once, without the empty ones. */
+function reasons(given: Array<string | undefined>): string[] {
+    return [...new Set(given)].filter(
+        (reason) => reason !== undefined && reason !== ""
+    ) as string[]
+}
+
+/** What a read found, or null when it failed. */
+function foundIn<T>(read: TOutcome<T>): T | null {
+    return "found" in read ? read.found : null
 }
 
 /** The key of one page: its axis and its selection. */
@@ -377,20 +434,21 @@ export function App() {
         () => fetchJson<TProject>("/api/project"),
         []
     )
-    const applyProject = useCallback((found: TProject) => {
-        setProject(found)
-        setStageFilter((current) =>
-            Object.keys(current).length
-                ? current
-                : defaultStageFilter(found.stages)
-        )
-    }, [])
-    const loadProject = useCallback(async () => {
-        const found = await readProject()
-        applyProject(found)
-        return found
-    }, [readProject, applyProject])
-
+    const applyProject = useCallback(
+        (found: TProject) => {
+            setProject(found)
+            // A project that keeps no work has no board to fail.
+            settle(
+                found.axes.work ? { project: "" } : { project: "", board: "" }
+            )
+            setStageFilter((current) =>
+                Object.keys(current).length
+                    ? current
+                    : defaultStageFilter(found.stages)
+            )
+        },
+        [settle]
+    )
     const readBoard = useCallback(
         (search: string) =>
             fetchJson<TBoard>(withScope(`/api/work${search}`, scopeChoice)),
@@ -405,62 +463,36 @@ export function App() {
             projects: found.projects,
         })
     }, [])
-    const loadBoard = useCallback(
-        async (search: string) => applyBoard(await readBoard(search)),
-        [readBoard, applyBoard]
-    )
-
+    // The lists shown, and apart from them what the pickers offer: the
+    // served project's view, `scope=up`, whatever the lists show (TCW-113
+    // Design 6.6, plan choice 15).
     const readRecords = useCallback(
         async (found: TProject) => {
-            // The lists shown, and apart from them what the pickers offer: the
-            // served project's view, `scope=up`, whatever the lists show
-            // (TCW-113 Design 6.6, plan choice 15).
-            const none: TaxonomyList & CapabilityList = {
-                terms: [],
-                capabilities: [],
-            }
-            const terms = (path: string) =>
-                outcome(
-                    found.axes.taxonomy
-                        ? fetchJson<TaxonomyList>(path)
-                        : Promise.resolve(none)
-                )
-            const records = (path: string) =>
-                outcome(
-                    found.axes.capabilities
-                        ? fetchJson<CapabilityList>(path)
-                        : Promise.resolve(none)
-                )
-            // Each is settled alone: one that fails takes nothing from the
-            // others (TCW-246 D2).
-            const [taxonomy, capabilities, taxonomyUp, capabilitiesUp] =
-                await Promise.all([
-                    terms(withScope("/api/taxonomy", scopeChoice)),
-                    records(withScope("/api/capabilities", scopeChoice)),
-                    terms("/api/taxonomy?scope=up"),
-                    records("/api/capabilities?scope=up"),
-                ])
-            return {
-                owner: found.id,
-                taxonomy,
-                capabilities,
-                taxonomyUp,
-                capabilitiesUp,
-            }
+            const none = <T,>(empty: T): TAxisRead<T> => ({
+                shown: { found: empty },
+                suggested: { found: empty },
+                limited: "",
+            })
+            const [taxonomy, capabilities] = await Promise.all([
+                found.axes.taxonomy
+                    ? readAxis<TaxonomyList>("/api/taxonomy", scopeChoice)
+                    : none<TaxonomyList>({ terms: [] }),
+                found.axes.capabilities
+                    ? readAxis<CapabilityList>("/api/capabilities", scopeChoice)
+                    : none<CapabilityList>({ capabilities: [] }),
+            ])
+            return { taxonomy, capabilities }
         },
         [scopeChoice]
     )
     const applyRecords = useCallback(
         ({
-            owner,
             taxonomy,
             capabilities,
-            taxonomyUp,
-            capabilitiesUp,
         }: Awaited<ReturnType<typeof readRecords>>) => {
             // What a failed read would have replaced is left as it was.
-            const terms = "found" in taxonomy ? taxonomy.found : null
-            const records = "found" in capabilities ? capabilities.found : null
+            const terms = foundIn(taxonomy.shown)
+            const records = foundIn(capabilities.shown)
             setData((old) => ({
                 ...old,
                 taxonomy: terms ? terms.terms : old.taxonomy,
@@ -470,27 +502,19 @@ export function App() {
                 taxonomy: terms ? terms.projects : old.taxonomy,
                 capabilities: records ? records.projects : old.capabilities,
             }))
-            // Without the suggestions, the listed entries the served project
-            // owns are offered (TCW-246 D3).
             setPickable((old) => ({
-                taxonomy:
-                    "found" in taxonomyUp
-                        ? taxonomyUp.found.terms
-                        : (terms?.terms.filter(
-                              (entry) => entry.owner === owner
-                          ) ?? old.taxonomy),
+                taxonomy: foundIn(taxonomy.suggested)?.terms ?? old.taxonomy,
                 capabilities:
-                    "found" in capabilitiesUp
-                        ? capabilitiesUp.found.capabilities
-                        : (records?.capabilities.filter(
-                              (entry) => entry.owner === owner
-                          ) ?? old.capabilities),
+                    foundIn(capabilities.suggested)?.capabilities ??
+                    old.capabilities,
             }))
             settle({
-                taxonomy: failureOf(taxonomy),
-                capabilities: failureOf(capabilities),
-                taxonomyUp: failureOf(taxonomyUp),
-                capabilitiesUp: failureOf(capabilitiesUp),
+                taxonomy: failureOf(taxonomy.shown),
+                capabilities: failureOf(capabilities.shown),
+                taxonomySuggested: failureOf(taxonomy.suggested),
+                capabilitiesSuggested: failureOf(capabilities.suggested),
+                taxonomyLimited: taxonomy.limited,
+                capabilitiesLimited: capabilities.limited,
             })
         },
         [settle]
@@ -501,32 +525,22 @@ export function App() {
         async (found: TProject) => {
             const read = await readRecords(found)
             applyRecords(read)
-            return failureOf(read.taxonomy) || failureOf(read.capabilities)
+            return (
+                failureOf(read.taxonomy.shown) ||
+                failureOf(read.capabilities.shown)
+            )
         },
         [readRecords, applyRecords]
     )
 
-    const load = useCallback(async () => {
-        try {
-            const found = await loadProject()
-            settle({ project: "" })
-            await loadRecords(found)
-        } catch (error) {
-            settle({ project: errorText(error) })
-        }
-    }, [loadProject, loadRecords, settle])
-
-    // The board reloads when its query changes: a terminal stage ticked or
-    // unticked, or the ticked tags, which the backend matches.
-    const reloadBoard = useCallback(async () => {
-        if (!project?.axes.work) return
-        try {
-            await loadBoard(query)
-            settle({ board: "" })
-        } catch (error) {
-            settle({ board: errorText(error) })
-        }
-    }, [loadBoard, project, query, settle])
+    // Asking for a read again raises its number, which the effects below
+    // answer to: they drop an answer once a newer read has started.
+    const [projectReads, setProjectReads] = useState(0)
+    const [boardReads, setBoardReads] = useState(0)
+    const reloadBoard = useCallback(
+        () => setBoardReads((count) => count + 1),
+        []
+    )
 
     // The project and its lists, again whenever the scope changes.
     useEffect(() => {
@@ -535,7 +549,6 @@ export function App() {
             .then((found) => {
                 if (stale) return
                 applyProject(found)
-                settle({ project: "" })
                 return readRecords(found).then((lists) => {
                     if (!stale) applyRecords(lists)
                 })
@@ -546,7 +559,16 @@ export function App() {
         return () => {
             stale = true
         }
-    }, [readProject, applyProject, readRecords, applyRecords, settle])
+    }, [
+        readProject,
+        applyProject,
+        readRecords,
+        applyRecords,
+        settle,
+        projectReads,
+    ])
+    // The board, again when its query changes: a terminal stage ticked or
+    // unticked, or the ticked tags, which the backend matches.
     useEffect(() => {
         if (!project?.axes.work) return
         let stale = false
@@ -562,7 +584,7 @@ export function App() {
         return () => {
             stale = true
         }
-    }, [readBoard, applyBoard, project, query, settle])
+    }, [readBoard, applyBoard, project, query, settle, boardReads])
     useEffect(() => {
         localStorage.setItem(
             "tcw.treeExpanded",
@@ -710,11 +732,9 @@ export function App() {
             })
             .catch((error: unknown) => {
                 if (stale) return
-                setWorkAnswer({
-                    page: pageKey("work", selected),
-                    detail: null,
-                    message: errorText(error),
-                })
+                setWorkAnswer(
+                    failedAnswer(pageKey("work", selected), errorText(error))
+                )
             })
         return () => {
             stale = true
@@ -772,23 +792,22 @@ export function App() {
     const detail =
         axis !== "work" ? ((shownAnswer?.detail as Detail) ?? null) : null
     const detailError = shownAnswer?.message ?? ""
-    // What the page says could not be read (TCW-246 D4), each reason once.
-    // Suggestions are spoken of only where their list was read: without it
-    // there are no entries of the project's own to suggest.
-    const unread = [
-        ...new Set(
-            (["project", "board", "taxonomy", "capabilities"] as const)
-                .map((read) => failures[read])
-                .filter(Boolean)
-        ),
-    ]
-    const unsuggested = [
-        ...new Set(
-            (["taxonomy", "capabilities"] as const)
-                .map((list) => (failures[list] ? "" : failures[`${list}Up`]))
-                .filter(Boolean)
-        ),
-    ]
+    // The page shown stands though its last read failed (TCW-246 D7).
+    const outdated = shownAnswer?.detail ? detailError : ""
+    // What the page says could not be read (D4), each reason once.
+    const unread = reasons([
+        failures.project,
+        failures.board,
+        failures.taxonomy,
+        failures.capabilities,
+        failures.taxonomySuggested,
+        failures.capabilitiesSuggested,
+        outdated,
+    ])
+    const limited = reasons([
+        failures.taxonomyLimited,
+        failures.capabilitiesLimited,
+    ])
     const listUnread = Boolean(
         failures.project || failures[axis === "work" ? "board" : axis]
     )
@@ -814,14 +833,17 @@ export function App() {
                 // D5). A listed entry's is tied to the list data it answered
                 // for: a new list reads the entry again, and the page shows
                 // that read loading.
-                setRecordAnswer({
-                    page,
-                    detail: null,
-                    message: listed
-                        ? `Failed to load: ${String(error)}`
-                        : errorText(error),
-                    against: listed && !elsewhere ? data : undefined,
-                })
+                const reason = errorText(error)
+                setRecordAnswer(
+                    listed
+                        ? failedAnswer(
+                              page,
+                              reason,
+                              `Failed to load: ${reason}`,
+                              elsewhere ? undefined : data
+                          )
+                        : failedAnswer(page, reason)
+                )
             })
         return () => {
             stale = true
@@ -1336,6 +1358,12 @@ export function App() {
     }
 
     const retryDetail = () => setDetailVersion((count) => count + 1)
+    /** The notice's Retry: everything it may be speaking of. */
+    const reloadAll = () => {
+        setProjectReads((count) => count + 1)
+        reloadBoard()
+        if (outdated) retryDetail()
+    }
     const kept = project ? project.axes[axis] : true
     const assignees = knownAssignees(data.work, project?.user ?? null)
     const people = { ...(project?.people ?? {}), ...board.people }
@@ -1370,7 +1398,7 @@ export function App() {
         // Something was saved, so the full list may have changed.
         setAllWork(null)
         retryDetail()
-        void reloadBoard()
+        reloadBoard()
     }
     /** What a save, create or adoption that answers after its page was left
      * still does (TCW-245 D2): its toast, and the item lists, read again
@@ -1383,7 +1411,7 @@ export function App() {
     ) => {
         showToast(toast)
         setAllWork(null)
-        if (current.current.scope === startScope) void reloadBoard()
+        if (current.current.scope === startScope) reloadBoard()
         // A save whose form was closed, or whose page part (a comment, the
         // declaration) was hidden by a form since closed, while the page
         // stayed: the page shown is still its item, so read it again to
@@ -1711,7 +1739,7 @@ export function App() {
                                         size="1"
                                         variant="soft"
                                         type="button"
-                                        onClick={() => void reloadBoard()}
+                                        onClick={() => reloadBoard()}
                                     >
                                         Retry
                                     </Button>
@@ -1853,7 +1881,7 @@ export function App() {
                                 </Callout.Text>
                             </Callout.Root>
                         )}
-                        {(unread.length > 0 || unsuggested.length > 0) && (
+                        {(unread.length > 0 || limited.length > 0) && (
                             <Callout.Root
                                 className="unread"
                                 mb="3"
@@ -1865,7 +1893,7 @@ export function App() {
                                         Failed to load: {reason}
                                     </Callout.Text>
                                 ))}
-                                {unsuggested.map((reason) => (
+                                {limited.map((reason) => (
                                     <Callout.Text key={reason}>
                                         Only this project&apos;s own entries are
                                         suggested: {reason}
@@ -1876,10 +1904,7 @@ export function App() {
                                         size="1"
                                         variant="soft"
                                         type="button"
-                                        onClick={() => {
-                                            void load()
-                                            void reloadBoard()
-                                        }}
+                                        onClick={reloadAll}
                                     >
                                         Retry
                                     </Button>
@@ -1932,7 +1957,7 @@ export function App() {
                                             setWorkMode(null)
                                             setDirty(false)
                                             setAllWork(null)
-                                            void reloadBoard()
+                                            reloadBoard()
                                             if (folder)
                                                 navigateTo("work", folder, true)
                                             // After navigating, which clears the
@@ -1961,7 +1986,7 @@ export function App() {
                                             showToast(message)
                                             setWorkMode(null)
                                             setAllWork(null)
-                                            void reloadBoard()
+                                            reloadBoard()
                                             navigateTo("work", folder)
                                             // After navigating, which clears it: the
                                             // item is made, but say what failed.
@@ -2096,7 +2121,7 @@ export function App() {
                                     ),
                                 }}
                             />
-                        ) : detailError ? (
+                        ) : detailError && !outdated ? (
                             <>
                                 <Text className="empty" color="gray">
                                     {detailError}

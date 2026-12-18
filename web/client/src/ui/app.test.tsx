@@ -1481,7 +1481,7 @@ test("a capability's error does not follow to the board", async () => {
     expect(screen.queryByText(/not found/)).toBeNull()
 })
 
-test("a work item's failed reread replaces its page with the error", async () => {
+test("a work item's failed reread is said above its page, which stays", async () => {
     const fake = serve({}, [
         [/^POST .*comments/, 201, { folder: "2026-10-01-a" }],
         ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
@@ -1510,8 +1510,13 @@ test("a work item's failed reread replaces its page with the error", async () =>
         { target: { value: "Saved" } }
     )
     fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
-    expect(await screen.findByText(/reread broke/)).toBeInTheDocument()
-    expect(screen.queryByRole("textbox", { name: "New comment" })).toBeNull()
+    expect(
+        await screen.findByText("Failed to load: reread broke")
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/reread broke/)).toHaveLength(1)
+    expect(
+        screen.getByRole("textbox", { name: "New comment" })
+    ).toBeInTheDocument()
 })
 
 test("another project's capability that failed shows once a reread answers", async () => {
@@ -3261,10 +3266,16 @@ test("TCW-246 C5: without the suggestions a form offers the project's own entrie
                 200,
                 {
                     terms: [
-                        term("money", { name: "Money", ...kind }),
                         term("monday", { name: "Monday", ...kind }, "desktop"),
                     ],
                 },
+            ],
+            // The list shown holds none of the project's own entries, as
+            // under a project filter; they are read for themselves.
+            [
+                "/api/taxonomy$",
+                200,
+                { terms: [term("money", { name: "Money", ...kind })] },
             ],
             ["/api/capabilities?scope=down$", 200, { capabilities: CAPS }],
             [
@@ -3375,23 +3386,150 @@ test("TCW-246 C8: Retry clears the notice and keeps the open form's draft", asyn
 
 test("TCW-246 C9: Retry beside an entry's failure reads that entry again", async () => {
     const thing = term("thing", { name: "Thing", kind: "Vocabulary" })
-    const fake = serve({}, [
-        ["/api/taxonomy$", 200, { terms: [thing] }],
-        [
-            /^GET \/api\/taxonomy\/thing/,
-            200,
-            { term: thing, coreRevision: "r1" },
-        ],
-    ])
-    let reads = 0
-    holdEntryReadsUntilBoard(fake, () =>
-        (reads += 1) === 1 ? BROKEN("broke") : undefined
+    const answers = failingUntil(
+        serve({}, [
+            ["/api/taxonomy$", 200, { terms: [thing] }],
+            [
+                /^GET \/api\/taxonomy\/thing/,
+                200,
+                { term: thing, coreRevision: "r1" },
+            ],
+        ]),
+        /^\/api\/taxonomy\/thing/,
+        true
     )
     renderApp("/taxonomy/thing")
-    await screen.findByText(/Failed to load: .*broke/)
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await screen.findByText("Failed to load: broke")
+    await screen.findByText("1 taxonomy · 0 capabilities · 1 work items")
+    expect(screen.queryByRole("heading", { name: "Thing" })).toBeNull()
+    answers.failing = false
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }))
     expect(
         await screen.findByRole("heading", { name: "Thing" })
     ).toBeInTheDocument()
     expect(screen.queryByText(/Failed to load/)).toBeNull()
+})
+
+/** The reads of `path` fail while `failing` is true. Call after `serve`. */
+function failingUntil(
+    fake: ReturnType<typeof serve>,
+    path: RegExp,
+    failing: boolean
+) {
+    const answers = { failing }
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) =>
+        answers.failing &&
+        (init?.method ?? "GET") === "GET" &&
+        path.test(String(input))
+            ? BROKEN("broke")
+            : (fake as unknown as typeof globalThis.fetch)(
+                  input as RequestInfo,
+                  init
+              )) as unknown as typeof globalThis.fetch
+    return answers
+}
+
+test("TCW-246 C12: a form over an item stays, with its draft, when the item's reread fails", async () => {
+    const answers = failingUntil(
+        serve({}, [
+            [/^POST .*comments/, 201, { folder: "2026-10-01-a" }],
+            ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+        ]),
+        /^\/api\/work\/2026-10-01-a$/,
+        false
+    )
+    renderApp("/work/2026-10-01-a")
+    fireEvent.change(
+        await screen.findByRole("textbox", { name: "New comment" }),
+        { target: { value: "Saved" } }
+    )
+    answers.failing = true
+    const hold = holdRequest("GET", /^\/api\/work\/2026-10-01-a$/)
+    fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
+    await hold.reached
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+    fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), {
+        target: { value: "Typed" },
+    })
+    await hold.release()
+    expect(await screen.findByText("Failed to load: broke")).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Typed")
+    // The notice's Retry reads the item again.
+    answers.failing = false
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+        expect(screen.queryByText("Failed to load: broke")).toBeNull()
+    )
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Typed")
+})
+
+test("TCW-246 C12: a term's page stays when its reread fails", async () => {
+    const thing = term("thing", { name: "Thing", kind: "Vocabulary" })
+    const answers = failingUntil(
+        serveMissingParent([
+            [
+                /^GET \/api\/taxonomy\/thing/,
+                200,
+                { term: thing, coreRevision: "r1" },
+            ],
+        ]),
+        /^\/api\/taxonomy\/thing/,
+        false
+    )
+    renderApp("/taxonomy/thing")
+    await notice()
+    await screen.findByRole("heading", { name: "Thing" })
+    answers.failing = true
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    expect(await screen.findByText("Failed to load: broke")).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Thing" })).toBeInTheDocument()
+})
+
+test("TCW-246 C13: the board's failure goes when the project keeps no work any more", async () => {
+    failingUntil(serve(), /^\/api\/work(\?|$)/, true)
+    renderApp("/taxonomy")
+    await screen.findByText("Failed to load: broke")
+    failingUntil(
+        serve({ axes: { work: false, taxonomy: true, capabilities: true } }),
+        /^\/api\/work(\?|$)/,
+        true
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+        expect(screen.queryByText("Failed to load: broke")).toBeNull()
+    )
+})
+
+test("TCW-246 C14: an older Retry's answer does not bring a failure back", async () => {
+    const fake = serve()
+    const board = /^\/api\/work(\?|$)/
+    const answers = failingUntil(fake, board, true)
+    renderApp("/taxonomy")
+    await screen.findByText("Failed to load: broke")
+    // The first Retry's reads of the board fail, and answer last.
+    const inner = globalThis.fetch
+    const held: Array<() => void> = []
+    let holding = true
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (!holding || !board.test(String(input)))
+            return inner(input as RequestInfo, init)
+        await new Promise<void>((resolve) => held.push(resolve))
+        return BROKEN("broke")
+    }) as unknown as typeof globalThis.fetch
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() => expect(held.length).toBeGreaterThan(0))
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    holding = false
+    answers.failing = false
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await waitFor(() =>
+        expect(screen.queryByText("Failed to load: broke")).toBeNull()
+    )
+    await act(async () => {
+        held.forEach((answer) => answer())
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByText("Failed to load: broke")).toBeNull()
 })

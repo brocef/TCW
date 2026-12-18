@@ -93,7 +93,11 @@ TCW-186 left that as it was and named it a non-goal.
 **D1. A failure belongs to the read it came from.** The slot becomes one
 message for each of six reads: `project`, `board`, `taxonomy`,
 `capabilities`, and the two suggestion reads. A read's success clears its own
-message and no other; its failure sets its own.
+message and no other; its failure sets its own. A project that keeps no work
+has no board read, so its board message is cleared. Retry, and every re-read of
+the board, starts the same effect that made the first read, which drops an
+answer once a newer read has started; so an older answer cannot bring a failure
+back.
 
 **D2. The four record reads are settled one by one.** Each that succeeded is
 stored; each that failed leaves what was there before and sets its message.
@@ -101,24 +105,25 @@ stored; each that failed leaves what was there before and sets its message.
 once and not twice.
 
 **D3. Suggestions fall back to the project's own entries.** When a suggestion
-read fails and its list succeeded, the entries of that list the served
-project owns are offered. This is what the list of every item already does
-when its read fails.
+read fails, the project's own list (`/api/taxonomy` or `/api/capabilities` with
+no scope) is offered instead. It is the list shown when the scope is `own`;
+under any other scope it is read for this, since the list shown may hold none
+of the project's own entries (a project filter) or may have failed.
 
 **D4. Failures are shown above the page, not in place of it.** A notice at the
 top of the right-hand pane lists each failure on its own line, with one Retry
 that reads everything again, as now. A list's, the board's or the project's
 line keeps its text, "Failed to load: <reason>". A suggestion read's line says
-"Only this project's own entries are suggested: <reason>", and is shown only
-when its list was read: without the list there are no such entries to suggest.
-The same reason is shown once. The notice is red when a list, the board or the project failed,
+"Only this project's own entries are suggested: <reason>". When those cannot be
+read either, the line is "Failed to load: <reason>". The same reason is shown
+once on each kind of line. The notice is red when a list, the board or the project failed,
 and amber when only suggestions did.
 
 "Select an entry." is not shown when the project or the list of the axis
 shown failed, since there is nothing to select from.
 
 **D5. A listed entry's failure is kept with its page**, as an unlisted entry's
-and a work item's already are, with its text unchanged ("Failed to load: …").
+and a work item's already are, as "Failed to load: <reason>".
 It is shown on that entry's page and nowhere else, and is gone once the entry
 is read again. This replaces TCW-186's rule that the line stays while another
 entry is shown: that rule came from the shared slot, and under D4 it would put
@@ -130,6 +135,12 @@ own failure has a Retry beside it that reads that page again.
 **D6. After a save**, the message "Saved, but the lists could not be read
 again" is shown only when a list failed, not when only suggestions did. The
 notice shows either.
+
+**D7. A page already shown stays when a later read of it fails.** The reason
+goes in the notice, whose Retry then reads the page again too. A form over an
+item's page is drawn only while the item is known, so dropping the item closed
+the form. TCW-185 recorded the old behavior in a test while rewriting this
+code; it was not chosen there for a reason of its own.
 
 ## Abstraction litmus test
 
@@ -143,8 +154,11 @@ the same addresses, which both backends serve.
   entry still answers 503; a separate item is filed, and recorded here as a
   known gap.
 - **UC-1**: no change unless a read fails. Nothing to configure.
-- **UC-3, UC-4**: a scope that covers a missing project is already answered
-  with `unavailable` in the list itself, which is unchanged.
+- **UC-3, UC-4**: a scope that covers a missing project is answered with
+  `unavailable` in the list itself, which is unchanged, unless the missing
+  project is the served project's own parent: the server then answers 503 for
+  every scope but `own`, and the page says so. That is a separate item (TCW-248),
+  and a known gap of UC-6.
 - **UC-5, S-3**: in Jira mode the board read can fail while the records
   succeed (Jira unreachable and no fallback). The Taxonomy and Capabilities
   pages now stay usable under the notice.
@@ -184,6 +198,14 @@ answers.
     typed, so that the order that failed is always tried.
 11. `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm check:build` and CI's
     `pytest` pass.
+12. An item's page, and a form over it with what was typed, stay when a later
+    read of the item fails, with "Failed to load: <reason>" above; Retry reads
+    the item again. A term's page stays likewise.
+13. After the board failed and the project stops keeping work, Retry removes
+    the board's failure.
+14. With two Retries, an older failure that answers last is not shown.
+15. Criterion 5 holds when the list shown has none of the project's own
+    entries.
 
 ## Risks
 
@@ -191,8 +213,15 @@ answers.
   Today it shows a blocking error or nothing, by chance. The notice names what
   is missing and how to add it.
 - The notice can appear after the page has been drawn and push it down.
-- Tests of TCW-186 and TCW-185 assert the rule D5 replaces; three are changed
-  on purpose: a failed entry's error on another entry's page, an entry's and
+- Tests of TCW-186 and TCW-185 assert the rules D5 and D7 replace; four are
+  changed on purpose: a failed reread replacing an item's page, a failed entry's error on another entry's page, an entry's and
   the board's failures together, and an entry's error wiped by the board's
   answer (found in implement; the page then said "Select an entry." for an
   entry that was selected and had failed).
+
+## Notes
+
+A reviewer read the change on 2026-12-18, before the first implement round was
+written, and recommended a rejection. D7, the last three sentences of D1, the
+read of the own list in D3, the UC-3 and UC-4 line, and criteria 12 to 15 come
+from that review.
