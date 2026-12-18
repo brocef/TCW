@@ -44,10 +44,13 @@ class ResolveResult:
     # Design 6.3's answer: `found`, `missing`, `unresolved` or `error`.
     outcome: str = FOUND
     folder: bool = False   # a folder address, checked for form and owner only
+    # With `unresolved`: the project is here, and its store is not fetched.
+    project_here: bool = False
 
 
 def _failed(outcome: Outcome, namespace: str | None = None) -> ResolveResult:
-    return ResolveResult(False, namespace, None, outcome.message, outcome=outcome.kind)
+    return ResolveResult(False, namespace, None, outcome.message, outcome=outcome.kind,
+                         project_here=outcome.project_here)
 
 
 def resolve_address(project_root: Path | None, uri: str) -> ResolveResult:

@@ -669,3 +669,84 @@ def test_links_outside_code_yield_an_upper_case_scheme_as_written():
     found = list(links_outside_code(text))
     assert [a for _, _, a in found] == ["TCW://p.work/x", "Tcw://p.work/w"]
     assert all(text[s:e] == a for s, e, a in found)
+
+
+# -- TCW-208: what is only not fetched, and what is wrong here --------------------
+
+
+def _unfetched(root: Path, component: str, **extra) -> None:
+    set_component_key(root, component, "path", "../nowhere")
+    set_component_key(root, component, "repository",
+                      {"url": "https://example.invalid/orchestrator.git", **extra})
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_path_into_a_project_not_here_falls_back_to_the_repository(
+        tmp_path, component):
+    """A work store kept in a planning project, with its repository as the
+    other way to it (UC-4)."""
+    from tests.projectfiles import config_file, write_config_file, write_manifest
+    root = _node_with(tmp_path, work={})
+    config = yaml.safe_load(config_file(root).read_text())
+    config["parents"] = [{"id": "planning", "inherit": "none"}]
+    write_config_file(config_file(root), yaml.safe_dump(config, sort_keys=False))
+    write_manifest(root, {"planning": {"path": "../planning"}})
+    _unfetched(root, component)
+    set_component_key(root, component, "path", "tcw://planning.path/docs/store")
+    found = [f for f in validate(root) if "has not been provisioned here" in f.message]
+    assert [f.severity for f in found] == ["unresolved"], found
+    assert "error" not in [f.severity for f in validate(root)]
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_fetched_repository_without_the_folder_is_an_error(tmp_path, component):
+    """The clone is here, so its `repository.path` is what is wrong."""
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "clone" / ".git").mkdir(parents=True)
+    _unfetched(root, component, path="docs/mistyped", checkout="../clone")
+    [found] = [f for f in validate(root) if "mistyped" in f.message]
+    assert found.severity == "error", found
+    assert "project provision" not in found.message, found
+
+
+@pytest.mark.skipif(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
+                    reason="needs a folder its own user cannot read")
+def test_tcw208_a_path_that_cannot_be_read_is_an_error(tmp_path):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, "taxonomy")
+    (tmp_path / "closed").mkdir()
+    set_component_key(root, "taxonomy", "path", "../closed/taxonomy")
+    (tmp_path / "closed").chmod(0)
+    try:
+        found = [f for f in validate(root) if "closed" in f.message]
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert [f.severity for f in found] == ["error"], found
+
+
+def test_tcw208_references_into_a_store_not_fetched_are_unresolved(tmp_path):
+    """A capability's Subject and a link in a document, the taxonomy and the
+    other axes alike: a fresh clone passes."""
+    from tests.test_capabilities_rm import write_cap
+    root = _node_with(tmp_path, work={})
+    write_cap(root, "x/y", Status="Supported", Subject=["corelib.taxonomy/money"])
+    folder = root / "docs" / "capabilities" / "x" / "y"
+    (folder / "description.md").write_text(
+        "See [money](tcw://corelib.taxonomy/money) and [it](tcw://corelib.work/i).\n")
+    _unfetched(root, "taxonomy")
+    _unfetched(root, "work")
+    found = validate(root)
+    assert {f.severity for f in found} == {"unresolved"}, found
+    text = "\n".join(f.message for f in found)
+    assert "Subject and Feature not checked" in text
+    assert "tcw://corelib.taxonomy/money" in text and "tcw://corelib.work/i" in text
+
+
+def test_tcw208_a_yaml_problem_does_not_make_an_unfetched_store_an_error(tmp_path):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, "taxonomy")
+    broken = root / "docs" / "capabilities" / "x"
+    broken.mkdir(parents=True)
+    (broken / "tcw-capability.yaml").write_text("a: [\n")
+    [found] = [f for f in validate(root) if "has not been provisioned here" in f.message]
+    assert found.severity == "unresolved"

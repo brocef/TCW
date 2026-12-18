@@ -375,6 +375,16 @@ def test_no_answer_of_any_shape_stops_a_cut(tmp_path, capsys, outside, error):
     assert _git_out(root, "tag", "--list", "v0.2.3").strip() == "v0.2.3"
 
 
+@pytest.mark.parametrize("error, reason", [
+    (OSError("gh is not here"), "gh is not here"),
+    (KeyError("url"), "the answer could not be read (KeyError)")])
+def test_a_question_that_went_unanswered_says_why(tmp_path, capsys, outside, error, reason):
+    outside.update(last_run=error, released=error)
+    cv.main(["patch"], root=make_repo(tmp_path))
+    for line in capsys.readouterr().out.splitlines()[:2]:
+        assert line.endswith(f": {reason}"), line
+
+
 def test_the_last_finished_run_on_main_is_asked_for(tmp_path, monkeypatch):
     """`gh` itself passes over a run still going and other branches."""
     script, asked = _load(), []
