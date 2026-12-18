@@ -691,3 +691,33 @@ def test_tcw5_a_record_that_can_no_longer_be_read_is_not_taken_for_a_change(chan
     outcome = w.advance(slug)
     assert outcome.code == codes.REFUSED and CAP[1] in outcome.messages[0], outcome
     assert "could not be read" in outcome.messages[0] and TERM[1] not in outcome.messages[0]
+
+
+def test_tcw5_reopening_a_finished_item_keeps_that_it_had_started(changing):
+    w, slug = changing
+    w.backend.set_reported_stage(slug.folder, "completed")
+    w.reader.revisions[CAP] = "c2"
+    assert w.advance(slug, to="plan", reason="reopen").stage == "plan"
+    assert w.advance(slug).stage == "implement"
+    assert w.advance(slug).stage == "review"
+
+
+def test_tcw5_nothing_stops_the_move_once_the_stage_is_set(changing, monkeypatch):
+    """Whatever goes wrong with the starts, the stage was moved by then, so the
+    `post` hooks still run and the result says both."""
+    def wrong(*_):
+        raise RuntimeError("no one thought of this")
+    monkeypatch.setattr("tcw.work.advance.record_starts", wrong)
+    w, slug = changing
+    outcome = w.advance(slug)
+    assert (outcome.code, outcome.stage) == (codes.MOVED_WITH_PROBLEM, "implement")
+    assert "no one thought of this" in outcome.messages[0]
+
+
+def test_tcw5_a_term_that_is_gone_is_refused_once(changing):
+    w, slug = changing
+    w.advance(slug)
+    w.reader.revisions[CAP] = "c2"
+    del w.reader.revisions[TERM], w.reader.terms[TERM[1]]
+    outcome = w.advance(slug)
+    assert outcome.code == codes.REFUSED and outcome.messages[0].count(TERM[1]) == 1, outcome

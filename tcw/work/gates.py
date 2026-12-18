@@ -143,7 +143,7 @@ def parse_declarations(path: Path) -> Declared | str:
         return Declared()
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+    except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if raw is None:
         return Declared()
@@ -196,7 +196,7 @@ def read_starts(path: Path) -> dict[str, str] | str:
         return {}
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+    except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if not isinstance(raw, dict) or set(raw) != {"schema", "revisions"} \
             or raw["schema"] != _STARTS_SCHEMA:
@@ -264,13 +264,15 @@ def _start_problems(layout: Layout, slug: Slug, declared: Declared,
     for namespace, name in _changed(declared):
         if name not in starts:
             continue
+        # As the gate's other questions name it.
+        label = f"term {name}" if namespace == "taxonomy" else name
         revision = reader.revision(namespace, name)
         if revision is None:
-            problems.append(f"{name}: declared changed, but it could not be read to "
+            problems.append(f"{label}: declared changed, but it could not be read to "
                             f"compare it with what it was when the implementation "
-                            f"started")
+                            f"started; `tcw validate` says why")
         elif revision == starts[name]:
-            problems.append(f"{name}: declared changed, but in this checkout it is as it "
+            problems.append(f"{label}: declared changed, but in this checkout it is as it "
                             f"was when the implementation started; change the record, or "
                             f"take the entry out of "
                             f"{layout.capabilities_file(slug).name} if it was listed by "

@@ -244,7 +244,7 @@ def _keep_starts(item: Item, target: str, config: WorkConfig, layout: Layout,
         if target == begins:
             mark_started(layout, item.slug)
     elif position(item.stage) >= position(begins):
-        if table_stage(item.stage).kind == FLOW:
+        if item.stage != discard_stage():    # which was marked on the way in
             mark_started(layout, item.slug)
     elif target == begins:
         record_starts(layout, item.slug, reader)
@@ -322,7 +322,8 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
     # Before the `post` hooks, so one that commits the folder takes it too.
     try:
         _keep_starts(item, target, config, layout, reader)
-    except OSError as error:
+    except Exception as error:
+        # Whatever it is: the stage is set, so the rest of the move goes on.
         code = codes.MOVED_WITH_PROBLEM
         messages.append(f"moved to {target}, but what the declared records are "
                         f"now could not be recorded ({error}), so the records "

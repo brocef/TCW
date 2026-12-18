@@ -29,7 +29,7 @@ An item's `capabilities.yaml` lists the records it changes. When the item leaves
 
 **D4. The refusal** names the entry and both ways out: change the record, or take the entry out of `capabilities.yaml` when it was listed by mistake. It says that this checkout was read, since the records may have been changed in another one. `--force` overrides it as it does any gate, and still names what was not compared.
 
-**D5. What could not be compared** because its start is not known passes, and the move says so in one line that names the entries: no start recorded, or an owner that was not on this machine at the start. A record that was renamed has a new identifier and so no start: a rename is itself a change. The rename commands therefore leave the starts file alone, and do not list it among the files that still name the old identifier. A record that has a start and can no longer be read is refused: it is not known to have changed. At the start such a record is left out, and the move goes on, since the item has moved by then.
+**D5. What could not be compared** because its start is not known passes, and the move says so in one line that names the entries: no start recorded, or an owner that was not on this machine at the start. A record that was renamed has a new identifier and so no start: a rename is itself a change. The rename commands therefore leave the starts file alone, and do not list it among the files that still name the old identifier. A record that has a start and can no longer be read is refused: it is not known to have changed. At the start such a record is left out, and whatever else goes wrong while the starts are recorded is reported and stops nothing, since the item has moved by then.
 
 ## Abstraction litmus test
 

@@ -274,9 +274,10 @@ When an item with a `capabilities.yaml` first moves into `implement`, TCW
 writes `capabilities-start.yaml` beside it: what each record listed as
 `changed` was at that moment, as a short code made from its content. The
 records gate compares the records with it. Only TCW writes this file. Commit
-it with the item's folder, and do not edit it. An item that leaves `implement`
-for an earlier stage, or is discarded there, and has no such file yet gets an
-empty one, also when it has no `capabilities.yaml`: it says that the start has
+it with the item's folder, and do not edit it. An item that goes back from
+`implement` or a later stage, or is discarded there, and has neither this file
+nor an implementation round gets an empty one, also when it has no
+`capabilities.yaml`: it says that the start has
 passed, so that a record edited in the meantime is never taken for the start.
 
 ## Moving an item
@@ -401,7 +402,10 @@ has two of its own:
     ways to get there: an epic moved into `implement` after one of its parts
     changed the record, and an item whose record was edited, which was then taken
     back to an earlier stage by hand (in Jira, by dragging its ticket) before TCW
-    had written anything about its start.
+    had written anything about its start. When the change is committed on a
+    branch and the item has not moved yet, move it into `implement` in a checkout
+    that does not have the branch's change, and commit the file: the start is
+    then the old text.
 
 - **The completion gate** runs on the move into `completed`. Every verdict
   stage TCW can read must have an accepted verdict about the latest

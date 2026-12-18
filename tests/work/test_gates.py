@@ -687,3 +687,13 @@ def test_tcw5_a_record_this_tcw_cannot_read_has_no_revision(tmp_path, damage):
     [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
     state.write_text(damage(state.read_text()))
     assert production_reader(root).revision("capabilities", "solo.capabilities/x/y") is None
+
+
+def test_tcw5_an_impossible_date_is_a_malformed_file(layout):
+    """PyYAML raises a plain `ValueError` for one."""
+    from tcw.work.gates import parse_declarations, read_starts
+    for path, read in ((layout.capabilities_file(SLUG), parse_declarations),
+                       (layout.starts_file(SLUG), read_starts)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("changed: [2026-13-45]\n")
+        assert "cannot be read" in read(path), path

@@ -1019,7 +1019,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
 
     p = command(cmds, "discard", help="abandon an item, with a reason",
                 prints="the stage the item is at after the move",
-                writes="the item's stage, and the trace comment",
+                writes="the item's stage, the trace comment, and, when its "
+                       "implementation had started, capabilities-start.yaml in the "
+                       "item's folder if it has none",
                 examples=["discard 2026-10-01-refund-a-payment --reason 'duplicate'"])
     p.add_argument("slug", help=SLUG_HELP)
     p.add_argument("--reason", required=True, help="why, recorded in the trace comment")
