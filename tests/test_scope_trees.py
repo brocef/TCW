@@ -518,6 +518,8 @@ def test_tcw248_a_child_with_an_unreadable_file_is_still_unavailable(tmp_path):
     assert (ran.code, ran.out) == (0, "")
     [line] = warned(ran, "desktop")
     assert Path(state).as_posix() in line
+    # Nothing of it is shown, so nothing says that its declarations are.
+    assert "showing only" not in ran.err
 
 
 @pytest.mark.parametrize("scope", ["own", "down"])

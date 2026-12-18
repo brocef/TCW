@@ -438,8 +438,8 @@ names.
   stop with exit 7, as the requirement above says. Such a view tells which
   entries are the same, which override which, and what status each project
   gives, and without the missing project some of that would be wrong, not only
-  incomplete. What still works is `--scope own`, and `--project <id>` with a
-  project below that is here: each lists that one project's own entries, marked
+  incomplete. What still works is `--scope own`, and `--project <id>` with another
+  project the scope covers that is here, such as a child: each lists that one project's own entries, marked
   partial (`tests/test_scope_trees.py`, the `tcw248` tests).
 - Reading another project's records over the network is never implicit.
 - `tcw validate` reports references into a missing project, and what the

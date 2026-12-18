@@ -2886,8 +2886,12 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
 
     def _require_ref(self, ref, label: str, expect_vocabulary: bool = False) -> str:
         """A reference value given to a write (`add`, `update_term`), in any
-        input form, as the full identifier it stores — or a usage error."""
+        input form, as the full identifier it stores — or a usage error. A
+        kind that only the missing inherited content tells is not guessed."""
         term = self._input_ref(ref, label)
+        if expect_vocabulary and term.partial \
+                and self._declarations()[term.slug].fields.get("kind") is None:
+            raise self.view_error
         if expect_vocabulary and term.kind != "Vocabulary":
             raise UsageError(_wrong_kind_ref(ref, term.kind))
         return str(term.full_id)
@@ -3116,11 +3120,11 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # Without the view, an edit that leaves both alone cannot change the
         # answer and is not checked, and one that does not is checked on the
         # project's own declaration where that decides it (TCW-247 D3).
-        checked = True
+        checked = built = True
         try:
             combined = self._view().combined(term.slug, without=self.project_id)
         except InheritedUnavailable:
-            combined = None
+            combined, built = None, False
             checked = bool({"kind", "vocabulary"} & set(provided))
             feature = _normalize_taxonomy_kind(meta.get("kind")) == "Feature"
             if checked and not ("kind" in meta
@@ -3137,6 +3141,9 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
                 raise UsageError("Feature requires at least one vocabulary ref")
             if "vocabulary" not in provided:
                 for r in vocs:
+                    if not built:
+                        self._require_ref(r, "vocabulary", expect_vocabulary=True)
+                        continue
                     problem = self._ref_problem(r, "vocabulary", expect_vocabulary=True)[1]
                     if problem:
                         raise UsageError(problem[1])

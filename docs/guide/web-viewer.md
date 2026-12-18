@@ -127,8 +127,9 @@ project's entries are listed. Under every scope, forms suggest its own entries a
 and the notice says why and how to add the parent. The page of one of its own
 taxonomy entries or capabilities shows what the project itself says, with
 "partial: inherited content could not be read" and the reason, and you can edit
-it. Changing the kind or the vocabulary of a taxonomy entry that takes either
-from the parent is refused until the parent is there.
+it. A change that cannot be checked without the parent is refused until the
+parent is there: one to the kind or the vocabulary of a taxonomy entry that may
+take either from the parent, and one that names an entry of the parent.
 
 ### The records are the command line's
 

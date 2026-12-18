@@ -443,6 +443,24 @@ def test_tcw247_a_kind_or_vocabulary_that_depends_on_the_parent_is_refused(alone
     assert save(served, "taxonomy", "thing", {"body": "Text."}).status == 200
 
 
+def test_tcw247_a_vocabulary_entry_whose_kind_is_inherited_is_refused(alone):
+    """`thing` sets no kind, and is a Feature in `core`: a Feature may not
+    name it, which only `core` can tell."""
+    app, served = alone
+    write_term(app, "later", name="Later", kind="Vocabulary",
+               vocabulary=["app.taxonomy/thing"])
+    for key, fields in (("use", {"vocabulary": ["app.taxonomy/thing"]}),
+                        ("later", {"kind": "Feature"})):
+        before = term_state(app, key)
+        answer = save(served, "taxonomy", key, {"fields": fields})
+        assert_error(answer, 503, "inherited-unavailable")
+        assert "'core'" in answer.json["error"]
+        assert term_state(app, key) == before
+    # One whose own declaration says it is Vocabulary is fine.
+    assert save(served, "taxonomy", "later", {"fields": {
+        "kind": "Feature", "vocabulary": ["app.taxonomy/widget"]}}).status == 200
+
+
 @pytest.mark.parametrize("path,status,code", [
     ("/api/capabilities/cli%2Fy", 404, "not-found"),
     ("/api/taxonomy/money", 404, "not-found"),

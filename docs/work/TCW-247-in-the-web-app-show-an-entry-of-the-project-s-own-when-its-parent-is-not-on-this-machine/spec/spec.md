@@ -42,6 +42,8 @@ The page needs no new part: it already prints the "partial" line for a record ma
 - when the edit changes the kind or the vocabulary and the answer depends on what is inherited, the save is refused with the message that names the missing project, 503 as today;
 - an edit of other fields is allowed, as it cannot change the answer.
 
+The same holds for what the vocabulary names (added at review): an entry there must be a Vocabulary entry, and when its own declaration gives no kind, only the missing project can tell, so the save is refused.
+
 **D4. The reason.** The answer carries `unavailable`, the message the command line prints as its warning, and the page shows it under the "partial" line. It says what is missing and how to get it.
 
 ## Abstraction litmus test
@@ -62,7 +64,7 @@ With `app` as above, holding a capability `own-cap`, a term `widget`, and `share
 1. `GET` of each answers 200 with `"partial": true`, no `overrides`, and `unavailable` naming `core`. The record equals what `show --json` prints.
 2. The page shows the entry, "partial: inherited content could not be read" and the reason, and no "Failed to load".
 3. Saving a field or the description of `own-cap`, and the description or a label of `widget`, writes it, answers 200 with the new revision, and a second save with that revision works. A save with an old revision is refused with 409.
-4. A revision read without `core` is refused as stale once `core` is back, and the other way round.
+4. For an entry that overrides one of `core`'s, a revision read without `core` is refused as stale once `core` is back, and the other way round. An entry that overrides nothing has the same revision in both states, since it is the same text.
 5. A Feature whose own declaration has both kind and vocabulary can be saved, and emptying its vocabulary is refused as today. Changing the kind or vocabulary of an own term that does not set both is refused with 503 naming `core`, and nothing is written. Changing its description is saved.
 6. `GET` of an entry that only `core` has answers as before: 404 by its path alone, as the command line exits 4, and 503 by `core`'s full identifier or under `scope=up`.
 7. With `core` present, every answer is as before and has no `unavailable`.

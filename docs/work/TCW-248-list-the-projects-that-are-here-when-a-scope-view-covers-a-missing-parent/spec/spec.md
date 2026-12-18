@@ -2,7 +2,7 @@
 
 ## Capability changes
 
-Changed: the four records that describe `list` and `search` on the two axes, and `tcw.capabilities/web`.
+Changed: the six records that describe `list`, `search` and `show` on the two axes, and `tcw.capabilities/web`.
 
 ## Reproduction
 

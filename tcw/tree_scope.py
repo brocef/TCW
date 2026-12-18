@@ -138,13 +138,14 @@ def _readable_own(store, say: Callable[[str], None] | None = None) -> list:
     `say`, a project whose view cannot be built gives each object from its
     own declaration alone, with the warning, as `_p_own` does; only for rows
     that are not grouped, since grouping needs the views (TCW-248)."""
-    if say is None:
-        found = store.list_all(local_only=True)
-    else:
-        found, _ = _p_own(store, say)
+    said: list[str] = []
+    found = store.list_all(local_only=True) if say is None \
+        else _p_own(store, said.append)[0]
     if store.unreadable:
         raise BackendError("; ".join(f"{path_text(path)}: {problem}" for path, problem
                                      in sorted(store.unreadable.items())))
+    for line in said:
+        say(line)
     return found
 
 
