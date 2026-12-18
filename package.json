@@ -12,7 +12,7 @@
     "packageManager": "pnpm@10.14.0",
     "pnpm": {
         "overrides": {
-            "minimatch": "^11.0.10"
+            "minimatch": "^11.0.12"
         }
     },
     "engines": {

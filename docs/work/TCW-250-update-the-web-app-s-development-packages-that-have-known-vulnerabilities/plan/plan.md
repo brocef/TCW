@@ -5,7 +5,7 @@ Implements `../spec/spec.md`, Design 1 to 4. One agent, in order.
 ## Steps
 
 1. **Package versions.** `package.json`: `vite` 7.3.8, `vitest` 5.0.5, the
-   `minimatch` override `^11.0.10`. `pnpm-lock.yaml`: lock the versions of
+   `minimatch` override `^11.0.12`. `pnpm-lock.yaml`: lock the versions of
    Design 2 and 3 by adding overrides for them, running
    `pnpm install --lockfile-only`, removing those overrides and running it
    again, which keeps the locked versions. Proved by `pnpm audit` (criterion
