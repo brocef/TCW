@@ -128,6 +128,8 @@ five files that carry it, combines the waiting changelog and release-note entrie
 into that version's files, commits and tags. Each change adds its entries as its
 own file in `docs/changelogs/upcoming/` and `docs/release-notes/upcoming/`, named
 after its work item's folder name (`<folder>.md`), so changes finished on
-separate branches never edit the same file. Pushing the tag publishes the release to
-PyPI. Details, including the one-time PyPI setup, are in
+separate branches never edit the same file. Before the push,
+`python scripts/cut_version.py --check` says whether CI is red on `main` and
+whether an earlier tag never reached PyPI. Pushing the tag publishes the release
+to PyPI. Details, including the one-time PyPI setup, are in
 [`docs/development/releasing.md`](docs/development/releasing.md).

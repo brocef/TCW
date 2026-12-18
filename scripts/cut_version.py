@@ -175,17 +175,28 @@ def _age(root: Path, tag: str) -> float | None:
     return time.time() - int(made) if made else None
 
 
+def _why(error: Exception) -> str:
+    """The reason a question went unanswered, in one line."""
+    if isinstance(error, (OSError, ValueError)):
+        return str(error)
+    return f"the answer could not be read ({type(error).__name__})"
+
+
 def release_notices(root: Path) -> list[str]:
     """What the person about to release should know, one line each (TCW-21).
-    A question that cannot be asked is said too: silence reads as all well."""
+    A question that cannot be asked is said too: silence reads as all well.
+    Every exception is caught, whatever its kind: these inform, and a reply
+    that breaks off or has another shape must not stop a release."""
     notices = []
     try:
         run = last_run(root)
-        if run is not None and run["conclusion"] != "success":
+        if run is None:
+            notices.append("CI on main was not checked: no finished run was found")
+        elif run["conclusion"] != "success":
             notices.append(f"the last finished CI run on main ended in "
                            f"{run['conclusion']}, at {run['headSha'][:9]}: {run['url']}")
-    except (OSError, ValueError) as error:
-        notices.append(f"CI on main was not checked: {error}")
+    except Exception as error:
+        notices.append(f"CI on main was not checked: {_why(error)}")
     try:
         have = released(root)
         missing = [tag for tag in pushed_tags(root) if tag[1:] not in have]
@@ -197,8 +208,8 @@ def release_notices(root: Path) -> list[str]:
         if young:
             notices.append(f"not on PyPI yet, and tagged less than an hour ago, so "
                            f"perhaps still being published: {', '.join(young)}")
-    except (OSError, ValueError) as error:
-        notices.append(f"the version tags were not checked against PyPI: {error}")
+    except Exception as error:
+        notices.append(f"the version tags were not checked against PyPI: {_why(error)}")
     return notices
 
 

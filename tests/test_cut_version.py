@@ -1,5 +1,9 @@
+import http.client
 import importlib.util
+import io
+import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -349,6 +353,76 @@ def test_what_could_not_be_asked_is_said_and_stops_no_cut(tmp_path, capsys, outs
     assert capsys.readouterr().out.splitlines()[:2] == [
         "notice: CI on main was not checked: `gh` is not installed",
         "notice: the version tags were not checked against PyPI: no network"]
+
+
+def test_no_finished_run_is_said(tmp_path, capsys, outside):
+    outside["last_run"] = None
+    cv.main(["--check"], root=make_repo(tmp_path))
+    assert capsys.readouterr().out.splitlines() == [
+        "CI on main was not checked: no finished run was found"]
+
+
+@pytest.mark.parametrize("error", [
+    http.client.IncompleteRead(b"{"), http.client.BadStatusLine("x"), KeyError("releases"),
+    TypeError("not subscriptable"), ValueError("no JSON")])
+def test_no_answer_of_any_shape_stops_a_cut(tmp_path, capsys, outside, error):
+    root = make_repo(tmp_path)
+    outside.update(last_run=error, released=error)
+    assert cv.main(["patch"], root=root) == 0
+    ci, tags = capsys.readouterr().out.splitlines()[:2]
+    assert ci.startswith("notice: CI on main was not checked: ")
+    assert tags.startswith("notice: the version tags were not checked against PyPI: ")
+    assert _git_out(root, "tag", "--list", "v0.2.3").strip() == "v0.2.3"
+
+
+def test_the_last_finished_run_on_main_is_asked_for(tmp_path, monkeypatch):
+    """`gh` itself passes over a run still going and other branches."""
+    script, asked = _load(), []
+    monkeypatch.setattr(script, "_ask",
+                        lambda root, *argv: asked.append(argv) or json.dumps([GREEN]))
+    assert script.last_run(tmp_path) == GREEN
+    [argv] = asked
+    said = dict(zip(argv, argv[1:]))
+    assert (said["--workflow"], said["--branch"], said["--status"]) == \
+        ("test.yml", "main", "completed")
+    monkeypatch.setattr(script, "_ask", lambda root, *argv: "[]")
+    assert script.last_run(tmp_path) is None
+
+
+def test_the_released_versions_are_those_pypi_lists(tmp_path, monkeypatch):
+    script, asked = _load(), []
+
+    def urlopen(url, timeout):
+        asked.append((url, timeout))
+        return io.BytesIO(b'{"info": {}, "releases": {"1.0.0": [], "1.1.0": []}}')
+    monkeypatch.setattr(script.urllib.request, "urlopen", urlopen)
+    assert script.released(make_repo(tmp_path)) == {"1.0.0", "1.1.0"}
+    assert asked == [("https://pypi.org/pypi/tcw/json", script.ASK_SECONDS)]
+
+
+def test_only_the_newest_ten_tags_are_looked_up(tmp_path, monkeypatch):
+    script = _load()
+    monkeypatch.setattr(script, "_ask", lambda root, *argv: "".join(
+        f"{'a' * 40}\trefs/tags/v1.{n}.0\n" for n in range(12)))
+    assert script.pushed_tags(tmp_path) == [f"v1.{n}.0" for n in range(11, 1, -1)]
+
+
+def test_an_old_tag_is_not_called_recent(tmp_path, monkeypatch):
+    root = make_repo(tmp_path)
+    monkeypatch.setattr(cv.time, "time", lambda now=cv.time.time(): now + 2 * 3600)
+    assert 3600 < cv._age(root, "v0.2.2") < 3 * 3600
+    assert cv.PUBLISHING == 3600
+
+
+def test_a_program_that_gives_no_answer_is_given_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(cv, "ASK_SECONDS", 0.2)
+    with pytest.raises(OSError, match="gave no answer"):
+        cv._ask(tmp_path, sys.executable, "-c", "import time; time.sleep(30)")
+
+
+def test_a_cut_ends_by_naming_the_check(tmp_path, capsys):
+    cv.main(["patch"], root=make_repo(tmp_path))
+    assert "cut_version.py --check" in capsys.readouterr().out.splitlines()[-1]
 
 
 def test_the_pushed_tags_are_the_remotes_newest_first(tmp_path):

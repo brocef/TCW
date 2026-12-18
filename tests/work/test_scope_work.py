@@ -441,6 +441,11 @@ def test_tcw160_show_names_the_child_projects_it_did_not_count(family):
         as_json = family.run("shared", "work", "show", named, "--json")
         assert as_json.err_lines == [NOT_COUNTED]
         assert as_json.json["item"]["children"] == []
+    # Also when some of the parts are here: the list is as incomplete.
+    family.item("shared", "2026-10-07-part-here", parent="shared.work/2026-10-05-epic")
+    some = family.run("shared", "work", "show", "2026-10-05-epic")
+    assert "children: shared.work/2026-10-07-part-here\n" in some.out
+    assert some.err_lines == [NOT_COUNTED]
 
 
 @pytest.mark.parametrize("project,argv", [
