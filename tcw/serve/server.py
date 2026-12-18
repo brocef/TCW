@@ -29,7 +29,7 @@ from tcw.ownership import clearance, refuse_shared_store
 from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused, TcwError,
                         Unreachable, UsageError)
 from tcw.serve.services import Services
-from tcw.store.base import MultipleMatch, StaleRevision
+from tcw.store.base import MultipleMatch, StaleRevision, StoreNotProvisioned
 
 DEFAULT_PORT = 8765
 HOST = "127.0.0.1"
@@ -88,7 +88,8 @@ def error_answer(error: BaseException) -> tuple[int, dict[str, Any]]:
         return HTTPStatus.CONFLICT, body
     if isinstance(error, MultipleMatch):
         return HTTPStatus.CONFLICT, {"error": message, "code": "refused"}
-    if isinstance(error, Unreachable):
+    if isinstance(error, (Unreachable, StoreNotProvisioned)):
+        # A project, or the repository a store is kept in, is not here.
         return HTTPStatus.SERVICE_UNAVAILABLE, {"error": message, "code": "unreachable"}
     if isinstance(error, InheritedUnavailable):
         # A project the served one inherits from is not readable here
