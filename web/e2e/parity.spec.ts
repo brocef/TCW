@@ -1,16 +1,15 @@
 import { expect, test, type Page } from "@playwright/test"
-import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { appendFile, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { startServer, type TServer } from "./server"
 
-const PUBLIC_PORT = 8891
 // The served project's ID: every object it owns is named
 // `<PROJECT>.<namespace>/<id-path>`.
 const PROJECT = "playwright-project"
-const baseUrl = `http://127.0.0.1:${PUBLIC_PORT}`
-let server: ChildProcess
-let serverError = ""
+let baseUrl = ""
+let server: TServer | undefined
 let projectRoot = ""
 
 test.describe.configure({ mode: "serial" })
@@ -45,38 +44,14 @@ test.beforeAll(async () => {
         join(projectRoot, ".tcw", "tcw-config.yaml"),
         "work:\n  tags: [ui, api]\n"
     )
-    server = spawn(
-        "tcw",
-        ["serve", "--no-open", "--port", String(PUBLIC_PORT)],
-        {
-            cwd: projectRoot,
-            stdio: ["ignore", "pipe", "pipe"],
-        }
-    )
-    server.stderr?.on("data", (chunk: Buffer) => {
-        serverError += chunk.toString()
+    server = await startServer("tcw", ["serve", "--no-open", "--port", "0"], {
+        cwd: projectRoot,
     })
-    const deadline = Date.now() + 15_000
-    while (Date.now() < deadline) {
-        if (server.exitCode !== null)
-            throw new Error(
-                `tcw serve exited before readiness: ${serverError.trim()}`
-            )
-        try {
-            const response = await fetch(`${baseUrl}/api/work`)
-            if (response.ok) return
-        } catch {
-            // The listener is not ready yet.
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-    throw new Error("tcw serve did not become ready")
+    baseUrl = server.baseUrl
 })
 
 test.afterAll(async () => {
-    if (!server || server.exitCode !== null) return
-    server.kill("SIGTERM")
-    await new Promise<void>((resolve) => server.once("exit", () => resolve()))
+    await server?.stop()
 })
 
 test("loads the React shell and navigates every axis", async ({ page }) => {

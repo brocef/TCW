@@ -1,16 +1,15 @@
 import { expect, test } from "@playwright/test"
-import { spawn, spawnSync, type ChildProcess } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { startServer, type TServer } from "./server"
 
 // A filesystem project whose parent is not on this machine (TCW-109): the
 // parent may set the tags, so the project summary answers them as
 // `{"unavailable": <why>}`, and the page must stay usable.
-const PORT = 8895
-const baseUrl = `http://127.0.0.1:${PORT}`
-let server: ChildProcess
-let serverError = ""
+let baseUrl = ""
+let server: TServer | undefined
 let fixture = ""
 
 test.describe.configure({ mode: "serial" })
@@ -34,37 +33,14 @@ test.beforeAll(async () => {
     if (added.status !== 0) throw new Error(added.stderr)
     // No folder next to `app` or enclosing it declares `core`.
     await appendFile(join(app, ".tcw", "tcw-config.yaml"), "parents: [core]\n")
-    server = spawn("tcw", ["serve", "--no-open", "--port", String(PORT)], {
+    server = await startServer("tcw", ["serve", "--no-open", "--port", "0"], {
         cwd: app,
-        stdio: ["ignore", "pipe", "pipe"],
     })
-    server.stderr?.on("data", (chunk: Buffer) => {
-        serverError += chunk.toString()
-    })
-    const deadline = Date.now() + 15_000
-    while (Date.now() < deadline) {
-        if (server.exitCode !== null)
-            throw new Error(
-                `tcw serve exited before readiness: ${serverError.trim()}`
-            )
-        try {
-            const response = await fetch(`${baseUrl}/api/work`)
-            if (response.ok) return
-        } catch {
-            // The listener is not ready yet.
-        }
-        await new Promise((resolve) => setTimeout(resolve, 100))
-    }
-    throw new Error("tcw serve did not become ready")
+    baseUrl = server.baseUrl
 })
 
 test.afterAll(async () => {
-    if (server && server.exitCode === null) {
-        server.kill("SIGTERM")
-        await new Promise<void>((resolve) =>
-            server.once("exit", () => resolve())
-        )
-    }
+    await server?.stop()
     if (fixture) await rm(fixture, { recursive: true, force: true })
 })
 

@@ -1,19 +1,17 @@
 import { expect, test } from "@playwright/test"
-import { spawn, type ChildProcess } from "node:child_process"
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
+import { startServer, type TServer } from "./server"
 
 // A Jira-mode project served against TCW-71's fake Jira by
 // `tests/serve/jira_launcher.py`: no socket to Jira is opened. The fake logs
 // each request it answers to `requests.log`, and fails every request while
 // the `unreachable` marker file exists.
-const PORT = 8892
-const baseUrl = `http://127.0.0.1:${PORT}`
+let baseUrl = ""
 const SITE = "https://acme.atlassian.net"
 const repo = resolve(__dirname, "..", "..")
-let server: ChildProcess
-let serverError = ""
+let server: TServer | undefined
 let fixture = ""
 
 test.describe.configure({ mode: "serial" })
@@ -37,9 +35,9 @@ async function specFolder(): Promise<string> {
 
 test.beforeAll(async () => {
     fixture = await mkdtemp(join(tmpdir(), "tcw-playwright-jira-"))
-    server = spawn(
+    server = await startServer(
         process.env.TCW_PYTHON ?? "python",
-        ["-m", "tests.serve.jira_launcher", fixture, "--port", String(PORT)],
+        ["-m", "tests.serve.jira_launcher", fixture, "--port", "0"],
         {
             cwd: repo,
             env: {
@@ -47,32 +45,13 @@ test.beforeAll(async () => {
                 TCW_TEST_JIRA_EMAIL: "dev@example.test",
                 TCW_TEST_JIRA_TOKEN: "token",
             },
-            stdio: ["ignore", "pipe", "pipe"],
         }
     )
-    server.stderr?.on("data", (chunk: Buffer) => {
-        serverError += chunk.toString()
-    })
-    const deadline = Date.now() + 30_000
-    while (Date.now() < deadline) {
-        if (server.exitCode !== null)
-            throw new Error(`the launcher exited: ${serverError.trim()}`)
-        try {
-            const response = await fetch(`${baseUrl}/api/project`)
-            if (response.ok) return
-        } catch {
-            // The listener is not ready yet.
-        }
-        await new Promise((done) => setTimeout(done, 100))
-    }
-    throw new Error("the launcher did not become ready")
+    baseUrl = server.baseUrl
 })
 
 test.afterAll(async () => {
-    if (server && server.exitCode === null) {
-        server.kill("SIGTERM")
-        await new Promise<void>((done) => server.once("exit", () => done()))
-    }
+    await server?.stop()
     if (fixture) await rm(fixture, { recursive: true, force: true })
 })
 
