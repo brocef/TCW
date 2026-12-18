@@ -3709,6 +3709,23 @@ test("TCW-249 C2: a comment typed before such a move is gone with its unsaved ma
     expect(await box()).toHaveValue("")
 })
 
+test("TCW-249 C2: so is a declaration edited before such a move", async () => {
+    alphaAcrossScopes()
+    const section = () => screen.findByRole("region", { name: "Declaration" })
+    fireEvent.click(
+        await within(await section()).findByRole("button", { name: "Create" })
+    )
+    const added = within(await section()).getByRole("combobox", {
+        name: "Capabilities: new",
+    })
+    fireEvent.change(added, { target: { value: "web/x" } })
+    fireEvent.keyDown(added, { key: "Enter" })
+    expect(await browserMove("Browser back", "?scope=down", false)).toBe(1)
+    expect(within(await section()).getByText("web/x")).toBeInTheDocument()
+    expect(await browserMove("Browser back", "", true)).toBe(1)
+    expect(within(await section()).queryByText("web/x")).toBeNull()
+})
+
 test("TCW-249 C3: so do Forward, a move that changes only the project, and an editor", async () => {
     alphaAcrossScopes("?scope=down&project=p")
     await browserMove("Browser back", "?scope=down&project=p")
