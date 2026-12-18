@@ -32,7 +32,13 @@ import { labelRowProblems, labelsToRows, type TLabelRow } from "../model/labels"
 import { RefusalContext } from "./refusals"
 import { ReferenceInput } from "./reference-input"
 import { ProjectIdContext } from "./project-context"
-import { LABELS, idPathOf, inherited, pathFor } from "./route-utils"
+import {
+    LABELS,
+    idPathOf,
+    inherited,
+    pathFor,
+    statusInheritedFrom,
+} from "./route-utils"
 import {
     Errors,
     Field,
@@ -206,13 +212,16 @@ function EditOrOwned({ owner, onEdit }: { owner: string; onEdit: () => void }) {
  * that its inherited content could not be read. */
 function OverridesLine({
     record,
+    unavailable,
 }: {
     record: { overrides?: string | null; partial?: boolean }
+    unavailable?: string
 }) {
     if (record.partial)
         return (
             <Text as="div" className="item-meta" color="amber" size="2">
                 partial: inherited content could not be read
+                {unavailable && <div>{unavailable}</div>}
             </Text>
         )
     if (!record.overrides) return null
@@ -244,7 +253,10 @@ export function DetailView({
                         <Text className="item-meta" color="gray" size="2">
                             {term["full-id"]}
                         </Text>
-                        <OverridesLine record={term} />
+                        <OverridesLine
+                            record={term}
+                            unavailable={detail.unavailable}
+                        />
                         <ModifiedAt value={term.modified} />
                     </div>
                     <Flex className="detail-actions" align="center" gap="2">
@@ -297,6 +309,7 @@ export function DetailView({
         )
     }
     const capability = (detail as CapabilityDetail).capability
+    const statusFrom = statusInheritedFrom(capability)
     return (
         <>
             <div className="detail-head">
@@ -307,11 +320,19 @@ export function DetailView({
                     <Text className="item-meta" color="gray" size="2">
                         {capability["full-id"]}
                     </Text>
-                    <OverridesLine record={capability} />
+                    <OverridesLine
+                        record={capability}
+                        unavailable={detail.unavailable}
+                    />
                     <ModifiedAt value={capability.modified} />
                 </div>
                 <Flex className="detail-actions" align="center" gap="2">
                     <Badge>{capability.status}</Badge>
+                    {statusFrom !== null && (
+                        <Text color="gray" size="2">
+                            inherited from {statusFrom}
+                        </Text>
+                    )}
                     <EditOrOwned owner={capability.owner} onEdit={onEdit} />
                 </Flex>
             </div>

@@ -26,8 +26,12 @@ starts from that description, not from the body shown on the page, and says,
 when they differ, that the body shown also holds attached documents or an
 inherited description, which the edit leaves unchanged. Clearing the field
 leaves the capability with an empty description of its own, so the page falls
-back to the inherited one. When inherited content cannot be read, the request
-is answered with `503 Service Unavailable`.
+back to the inherited one. When inherited content cannot be read, I still edit my
+project's own entries. What cannot be decided without that content is answered
+with `503 Service Unavailable`, and nothing is written: an entry my project only
+inherits; a change to a term's kind or vocabulary when the term, or an entry its
+vocabulary names, may take its kind or vocabulary from the missing project; and a
+field that names an entry of that project.
 
 Every save carries the revision the page loaded, so a save over a change made
 elsewhere is refused and the page offers to load the current version. A save

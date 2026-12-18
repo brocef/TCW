@@ -2127,6 +2127,24 @@ class FsTreeStore:
             return self.get_view(id_path)
         return self._as_seen_here(self._owner_store(full_id.project).get_local(id_path))
 
+    def _read_for_detail(self, target: "FullId | str") -> tuple:
+        """`(object, texts)` for a detail of `target`: the object, or None,
+        and the text its revision covers. An object whose project's view
+        cannot be built is its own declaration alone, marked partial, and its
+        revision covers its own files, with `view_error` set, as `show` reads
+        it (TCW-112 Design 3.4, TCW-247)."""
+        full_id, id_path = self._target_parts(target)
+        store = self if full_id is None else self._owner_store(full_id.project)
+        try:
+            found = self._found(target)
+            return found, [] if found is None else self._chain_texts(store, id_path)
+        except InheritedUnavailable as error:
+            if not store.has_own(id_path):
+                raise
+            self.view_error = error
+            return (self._as_seen_here(store.declaration(id_path)),
+                    store._entry_texts(store.root / id_path))
+
     def _as_seen_here(self, obj):
         """`obj`, read from its owner's store, with `origin` said from this
         store's side: "local" only when this project owns it."""
@@ -2868,8 +2886,12 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
 
     def _require_ref(self, ref, label: str, expect_vocabulary: bool = False) -> str:
         """A reference value given to a write (`add`, `update_term`), in any
-        input form, as the full identifier it stores — or a usage error."""
+        input form, as the full identifier it stores — or a usage error. A
+        kind that only the missing inherited content tells is not guessed."""
         term = self._input_ref(ref, label)
+        if expect_vocabulary and term.partial \
+                and self._declarations()[term.slug].fields.get("kind") is None:
+            raise self.view_error
         if expect_vocabulary and term.kind != "Vocabulary":
             raise UsageError(_wrong_kind_ref(ref, term.kind))
         return str(term.full_id)
@@ -3022,20 +3044,17 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
     # -- revision-bearing detail + update --
 
     def get_term_detail(self, ref: "FullId | str") -> "TermDetail" | None:
-        full_id, slug = self._target_parts(ref)
-        store = self if full_id is None else self._owner_store(full_id.project)
-        term = self._found(ref)
+        term, texts = self._read_for_detail(ref)
         if term is None:
             return None
-        return TermDetail(term=term,
-                          core_revision=_revision_multi(*self._chain_texts(store, slug)))
+        return TermDetail(term=term, core_revision=_revision_multi(*texts))
 
     def update_term(self, ref: "FullId | str", *,
                     name=_UNSET, description=_UNSET, relates_to=_UNSET,
                     vocabulary=_UNSET, kind=_UNSET, labels=_UNSET,
                     core_revision: str | None = None) -> "TermDetail":
         # The project's own term only, an override included (TCW-112 choice 6).
-        term = self._found(ref)
+        term, _ = self._read_for_detail(ref)
         if term is None:
             raise NotFound(f"no such term: {ref}")
         if term.owner != self.project_id:
@@ -3098,18 +3117,33 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         # the project will see it, its own new declaration combined over its
         # sources (TCW-112 choice 6); when this edit keeps the vocabulary, the
         # kept values are checked as stored.
-        combined = self._view().combined(term.slug, without=self.project_id)
+        # Without the view, an edit that leaves both alone cannot change the
+        # answer and is not checked, and one that does not is checked on the
+        # project's own declaration where that decides it (TCW-247 D3).
+        checked = built = True
+        try:
+            combined = self._view().combined(term.slug, without=self.project_id)
+        except InheritedUnavailable:
+            combined, built = None, False
+            checked = bool({"kind", "vocabulary"} & set(provided))
+            feature = _normalize_taxonomy_kind(meta.get("kind")) == "Feature"
+            if checked and not ("kind" in meta
+                                and ("vocabulary" in meta or not feature)):
+                raise
         inherited = combined.fields if combined is not None else {}
         merged = {**inherited, **{k: v for k, v in meta.items() if v is not None}}
         for k, v in meta.items():
             if v is None:
                 merged.pop(k, None)
-        if _normalize_taxonomy_kind(merged.get("kind")) == "Feature":
+        if checked and _normalize_taxonomy_kind(merged.get("kind")) == "Feature":
             vocs = merged.get("vocabulary") or []
             if not vocs:
                 raise UsageError("Feature requires at least one vocabulary ref")
             if "vocabulary" not in provided:
                 for r in vocs:
+                    if not built:
+                        self._require_ref(r, "vocabulary", expect_vocabulary=True)
+                        continue
                     problem = self._ref_problem(r, "vocabulary", expect_vocabulary=True)[1]
                     if problem:
                         raise UsageError(problem[1])
@@ -3247,6 +3281,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             overrides=None if partial or found.overrides is None
             else FullId(found.overrides, "capabilities", path),
             partial=partial,
+            status_from=found.declared_by.get("Status"),
         )
 
     def list_all(self, status=None, namespace=None, local_only=False) -> list[Capability]:
@@ -3945,10 +3980,10 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
 
     def get_capability_detail(self, identifier: "FullId | str") -> "CapabilityDetail" | None:
         full_id, path = self._target_parts(identifier)
-        store = self if full_id is None else self._owner_store(full_id.project)
-        cap = self._found(identifier)
+        cap, texts = self._read_for_detail(identifier)
         if cap is None:
             return None
+        store = self if full_id is None else self._owner_store(full_id.project)
         owner = store if cap.owner == store.project_id else store._view().stores[cap.owner]
         declared = owner._declared_description(owner.root / path)
         # Every chain member's files are part of what the caller sees, so they
@@ -3956,7 +3991,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         # identically and a stale write sails through.
         return CapabilityDetail(
             capability=cap,
-            core_revision=_revision_multi(*self._chain_texts(store, path)),
+            core_revision=_revision_multi(*texts),
             declared_description=None if declared is None else declared.strip())
 
     def update_capability(self, identifier: "FullId | str", *, body=_UNSET, fields=_UNSET,

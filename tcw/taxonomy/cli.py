@@ -62,7 +62,7 @@ def _show(args: argparse.Namespace) -> int:
     term = row.obj
     covered.warn(LEFT_OUT[NAME][1], say)
     if term.partial and st.view_error is not None:
-        own_only(st.view_error, st.project_id)
+        own_only(st.view_error, term.owner)
     detail = term_detail(term)
     if args.json:
         projects = covered.projects_json()

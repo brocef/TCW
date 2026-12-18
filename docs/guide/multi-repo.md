@@ -330,8 +330,9 @@ needs:
     ```
 
 - **A command that needs what the missing project passes down exits 7**: a
-  taxonomy or capabilities command with `--scope up`, which shows what the
-  project inherits, and a command that needs a setting the project inherits
+  taxonomy or capabilities command with `--scope up`, `down` or `all`, which
+  needs what the project inherits (`--scope down --project <id>` still lists one
+  project below it), and a command that needs a setting the project inherits
   through `config`. The commands that read or register tags
   (`tcw work tags list`, `tcw work tags add`, `tcw work tags rm`, and
   `--tag` on `tcw work new` and `tcw work edit`) exit 7 when a parent that passes `config` is missing,

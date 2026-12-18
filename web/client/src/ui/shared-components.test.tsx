@@ -601,6 +601,37 @@ test("a capability row under down shows each status counted", () => {
     ).toBeInTheDocument()
 })
 
+test("TCW-128: a row marks a status its own project does not set", () => {
+    meta(
+        "capabilities",
+        capability("abc", { status: "Supported", statusFrom: "core" })
+    )
+    expect(
+        screen.getByText("Supported (inherited)", { exact: false })
+    ).toBeInTheDocument()
+})
+
+test("TCW-128: a row whose project sets its status, or that counts statuses, has no mark", () => {
+    const statuses = [
+        {
+            project: "p",
+            status: "Supported",
+            inherited: true,
+            "full-id": "p.capabilities/abc",
+        },
+    ]
+    meta(
+        "capabilities",
+        capability("abc", { status: "Supported", statusFrom: "p" })
+    )
+    meta(
+        "capabilities",
+        capability("abc", { status: "Supported", statusFrom: "core", statuses })
+    )
+    expect(screen.getAllByText("Supported", { exact: false })).toHaveLength(2)
+    expect(screen.queryByText(/\(inherited\)/)).toBeNull()
+})
+
 test("a capability row with no statuses shows its status alone", () => {
     meta("capabilities", capability("abc", { status: "Supported" }, "desktop"))
     expect(screen.queryByText(/\(1\)/)).toBeNull()

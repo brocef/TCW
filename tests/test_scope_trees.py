@@ -445,6 +445,83 @@ def test_another_projects_listing_needs_no_view_of_the_active_one(family):
     assert ran.lines == [ABC, GHI]
 
 
+def _without_docs(tmp_path):
+    """The family with `shared` inheriting from `docs`, and `docs` gone, so
+    neither `shared`'s view nor its child `desktop`'s can be built."""
+    family = build_family(tmp_path, docs_passes="all")
+    family.term("desktop", "abc", description="Kid words")
+    family.term("desktop", "def", description="", name="Def", kind="Vocabulary",
+                labels={"tier": "one"})
+    family.capability("desktop", "abc", description="Kid words", Status="Omitted")
+    family.remove("docs")
+    return family
+
+
+KEPT = ("--scope", "down", "--project", "desktop")
+
+
+@pytest.mark.parametrize("axis,key,narrow", [
+    ("capabilities", "capabilities", ("--status", "Supported")),
+    ("capabilities", "capabilities", ("--namespace", "def")),
+    ("taxonomy", "terms", ("--label", "tier=one"))])
+def test_tcw248_one_childs_entries_are_listed_without_the_missing_parent(
+        tmp_path, axis, key, narrow):
+    family = _without_docs(tmp_path)
+    ids = [f"desktop.{axis}/abc", f"desktop.{axis}/def"]
+    ran = family.run("shared", axis, "list", *KEPT)
+    assert ran.code == 0, ran.err
+    assert ran.lines == ids
+    [line] = [x for x in ran.err_lines if "'docs'" in x]
+    assert "project 'docs', which is not on this machine" in line
+    assert line.endswith("showing only the declarations of project 'desktop' itself")
+    assert not warned(ran, "desktop")
+    ran = family.run("shared", axis, "list", *KEPT, "--json")
+    assert [(r["full-id"], r["partial"], "overrides" in r) for r in ran.json[key]] == [
+        (i, True, False) for i in ids]
+    [project] = [p for p in ran.json["projects"] if p["id"] == "desktop"]
+    assert "unavailable" not in project
+    found = family.run("shared", axis, "search", "Kid words", *KEPT)
+    assert (found.code, found.lines) == (0, ids[:1])
+    assert family.run("shared", axis, "list", *KEPT, *narrow).lines == ids[1:]
+
+
+@pytest.mark.parametrize("axis,noun", [("capabilities", "capability"),
+                                       ("taxonomy", "term")])
+def test_tcw248_a_childs_entry_is_shown_without_the_missing_parent(
+        tmp_path, axis, noun):
+    family = _without_docs(tmp_path)
+    ran = family.run("shared", axis, "show", "abc", *KEPT, "--json")
+    assert ran.code == 0, ran.err
+    assert ran.json[noun]["partial"] is True and "overrides" not in ran.json[noun]
+    assert ran.err_lines[-1].endswith(
+        "showing only the declarations of project 'desktop' itself")
+    # Named without `--project`, or by a write, it is still needed as
+    # `desktop` sees it (TCW-112 AC 26).
+    assert family.run("shared", axis, "show", f"desktop.{axis}/abc").code == 7
+    assert family.run("shared", axis, "add", "new", "--parent",
+                      f"desktop.{axis}/abc").code == 7
+
+
+@pytest.mark.parametrize("axis", ["capabilities", "taxonomy"])
+@pytest.mark.parametrize("scope", ["up", "down", "all"])
+def test_tcw248_a_view_that_groups_still_stops(tmp_path, axis, scope):
+    ran = _without_docs(tmp_path).run("shared", axis, "list", "--scope", scope)
+    assert (ran.code, ran.out) == (7, "")
+    assert "project 'docs', which is not on this machine" in ran.err
+
+
+def test_tcw248_a_child_with_an_unreadable_file_is_still_unavailable(tmp_path):
+    family = _without_docs(tmp_path)
+    state = family["desktop"] / "docs" / "capabilities" / "def" / CAPABILITY_STATE
+    state.write_text("[broken\n")
+    ran = family.run("shared", "capabilities", "list", *KEPT)
+    assert (ran.code, ran.out) == (0, "")
+    [line] = warned(ran, "desktop")
+    assert Path(state).as_posix() in line
+    # Nothing of it is shown, so nothing says that its declarations are.
+    assert "showing only" not in ran.err
+
+
 @pytest.mark.parametrize("scope", ["own", "down"])
 def test_a_path_not_found_keeps_find_trees_hints(family, scope):
     ran = family.run("shared", "capabilities", "show", "desktop/abc", "--scope", scope)

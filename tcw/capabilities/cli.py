@@ -67,7 +67,7 @@ def _show(args: argparse.Namespace) -> int:
     cap = row.obj
     covered.warn(LEFT_OUT[NAME][1], say)
     if cap.partial and st.view_error is not None:
-        own_only(st.view_error, st.project_id)
+        own_only(st.view_error, cap.owner)
     if args.json:
         projects = covered.projects_json()
         print_json(None, {"capability": {**capability_detail(cap), **scope_keys(row)},

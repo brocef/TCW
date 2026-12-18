@@ -95,10 +95,15 @@ is shown as its name with a badge naming the project, described as "In
 project `<id>`; open it there", and does not navigate. A link that does not
 resolve stays plain text with the reason.
 
+A capability of your project that overrides a parent's and sets no status of its
+own takes the parent's. Its row then says "(inherited)" after the status, and its
+page says "inherited from" and the project that sets it.
+
 ### When another project cannot be read
 
 A project the scope covers that cannot be read is named above the list, with
-the reason: "Project `<id>` could not be read, so its objects are not listed".
+the reason: "Project `<id>` could not be read, so its work items are not listed", or its taxonomy entries, or its
+capabilities, as the command line says it.
 On the work board, while the project filter keeps a different project, the
 unreadable project is read only to count the kept items' children and blocks,
 so the notice says instead "so its items are not counted in children and
@@ -116,10 +121,15 @@ The usual case is a project that inherits from a parent that is not on this
 machine. Its work items are listed under every scope. Its taxonomy and
 capabilities are listed with the scope on `own`; a wider scope cannot read them,
 and the notice says so; the lists then keep showing what they showed before the
-scope was changed, or nothing when the page was opened at that scope. Under every scope, forms suggest its own entries alone,
-and the notice says why and how to add the parent. Opening one of its taxonomy
-entries or capabilities still fails, with the reason on its page;
-`tcw taxonomy show` and `tcw capabilities show` print it.
+scope was changed, or nothing when the page was opened at that scope. With the
+scope on `down` and one project below it chosen in the project filter, that
+project's entries are listed. Under every scope, forms suggest its own entries alone,
+and the notice says why and how to add the parent. The page of one of its own
+taxonomy entries or capabilities shows what the project itself says, with
+"partial: inherited content could not be read" and the reason, and you can edit
+it. A change that cannot be checked without the parent is refused until the
+parent is there: one to the kind or the vocabulary of a taxonomy entry that may
+take either from the parent, and one that names an entry of the parent.
 
 ### The records are the command line's
 

@@ -241,6 +241,9 @@ export interface CapabilityItem extends JsonRecord, TOverrides {
     owner: string
     name?: string
     status?: string
+    /** The project whose declaration sets the status: another than the owner
+     * when it is inherited (TCW-128). */
+    statusFrom?: string | null
     /** The full identifier of the capability this one belongs under. */
     parent?: string | null
     fields?: Record<string, string | string[]>
@@ -268,6 +271,9 @@ export type AxisItem = WorkItem | TaxonomyItem | CapabilityItem
 export interface TaxonomyDetail {
     term: TaxonomyItem
     coreRevision: string
+    /** Why the entry's inherited content could not be read, when its record
+     * is `partial` (TCW-247). */
+    unavailable?: string
     /** Under a scope other than `own` (TCW-113 Design 6.2). */
     projects?: TScopeProject[]
 }
@@ -275,6 +281,8 @@ export interface TaxonomyDetail {
 export interface CapabilityDetail {
     capability: CapabilityItem
     coreRevision: string
+    /** As `TaxonomyDetail.unavailable`. */
+    unavailable?: string
     /** The owner's own declared description, trimmed, or null when it
      * declares none: what the editor edits, never the combined `body`
      * (TCW-112 Design 4.5). */

@@ -1342,6 +1342,9 @@ class Capability:
     parent: "FullId | str | None" = None
     overrides: "FullId | None" = None
     partial: bool = False
+    # The project whose declaration sets the Status, or None when none does:
+    # another than `owner` when the capability inherits it (TCW-128).
+    status_from: str | None = None
 
     @property
     def status(self) -> str | None:

@@ -640,7 +640,7 @@ machine only; parent links, inheritance and overrides are what every store
 keeps. When a parent that passes an axis cannot be found here, a listing of
 this project's own objects warns and shows only its own declarations, an
 override shows `partial: inherited content could not be read`, and a command
-that needs the inherited content (`--scope up`, `set` at an inherited path,
+that needs the inherited content (`--scope up`, `down` or `all`, `set` at an inherited path,
 `reset`, `drift`) exits with code 7. [Related projects](multi-repo.md) says how
 TCW finds a project's folder.
 
