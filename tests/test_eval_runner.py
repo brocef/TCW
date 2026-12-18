@@ -144,19 +144,32 @@ def test_the_plugin_comes_from_this_checkout_not_the_marketplace_clone(tmp_path)
     assert run_evals.isolation_map().get("tcw@tcw") is False
 
 
-def test_the_run_settings_turn_the_sandbox_on_and_allow_nothing_by_rule():
+def test_the_run_settings_turn_the_sandbox_on_and_allow_only_the_plugins_skills():
     """Bash runs in Claude Code's sandbox, auto-allowed because it is confined
-    there, and no allow rule is added: every rule that would let the agent
-    run its tests (`Bash(python3 *)` and narrower) also lets it act outside
-    the fixture. Compared whole, so a `permissions` key or a loosened sandbox
-    key fails it."""
+    there, and no allow rule is added for it: every rule that would let the
+    agent run its tests (`Bash(python3 *)` and narrower) also lets it act
+    outside the fixture. The plugin's own skills are allowed, since a headless
+    session refuses a Skill call otherwise (TCW-240). Compared whole, so any
+    other rule or a loosened sandbox key fails it."""
+    skills = sorted(p.parent.name for p in (run_evals.REPO / "skills").glob("*/SKILL.md"))
+    assert "stage-subagent" in skills
     assert run_evals.run_settings() == {
+        "permissions": {"allow": [f"Skill(tcw:{name})" for name in skills]},
         "enabledPlugins": run_evals.isolation_map(),
         "sandbox": {"enabled": True,
                     "autoAllowBashIfSandboxed": True,
                     "allowUnsandboxedCommands": False,
                     "failIfUnavailable": True},
     }
+
+
+def test_every_skill_a_case_names_may_be_loaded():
+    from evals import coverage
+    allowed = run_evals.run_settings()["permissions"]["allow"]
+    # `skill` also carries values that are no skill, such as `cross-axis`.
+    named = coverage.covered_skills(coverage.load()) & coverage.shipped_skills()
+    assert "stage-subagent" in named
+    assert {f"Skill(tcw:{name})" for name in named} <= set(allowed)
 
 
 def test_the_isolation_map_unions_every_settings_file(tmp_path, monkeypatch):

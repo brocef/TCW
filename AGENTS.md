@@ -161,8 +161,10 @@ and exits non-zero for any run that has one.
 **The agent runs Bash in Claude Code's sandbox, without your own Claude Code
 settings.** A headless session cannot ask for approval, so the runner turns on
 the sandbox, which lets Bash run without asking while writing only inside the
-fixture, and adds no allow rules, since any rule that lets an agent run its
-tests also lets it act elsewhere. It passes `--setting-sources project,local`,
+fixture. The only allow rules it adds are for this plugin's own skills, one
+`Skill(tcw:<name>)` for each folder in `skills/`, because a headless session
+refuses a skill that no rule allows. It adds none for Bash, since any rule that
+lets an agent run its tests also lets it act elsewhere. It passes `--setting-sources project,local`,
 so your own `~/.claude/settings.json` does not load: its allow rules would
 decide what the agent may run, and its extra directories and `Edit` rules would
 widen where the sandbox lets it write. Your effort level, hooks and environment
