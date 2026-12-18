@@ -7,8 +7,9 @@ None. No command, page or record behaves differently.
 ## Problem
 
 On 2026-12-18 `pnpm audit` on main (`f32679899`) lists 12 problems: 2 critical,
-4 high and 6 moderate. GitHub's Dependabot lists 9 alerts for the same
-packages, counting `vite` once for each of two files.
+4 high and 6 moderate. GitHub's Dependabot lists 9 alerts, for
+`vite` (counted once for each of two files), `cross-spawn`, `minimatch` and
+`@vitest/mocker`, and none for `ws` or `semver`.
 
 | Package          | Locked now     | Problems                          | Fixed from    | Brought in by                             |
 | ---------------- | -------------- | --------------------------------- | ------------- | ----------------------------------------- |
@@ -71,7 +72,8 @@ by Python.
 4. The built page is rebuilt, and committed if it differs.
 
 `pnpm install` keeps locked versions. `pnpm update`, or a change to what
-`package.json` asks for, may move them to newer ones.
+`package.json` asks for, may move them to newer ones, published the same day
+included. So does installing from another branch's lock file.
 
 ## Abstraction litmus test
 
@@ -106,9 +108,9 @@ package.
   may open alerts for them later. They let hostile input slow, crash or exhaust
   a program, or concern rules for web domains; here these packages read only
   this repository's own files and tests.
-- Four packages could not be checked this way, as they name no GitHub
-  repository: `@radix-ui/colors`, `@radix-ui/react-icons`, `std-env` and
-  `tinybench`.
+- Two packages name no repository to check this way: `@radix-ui/colors` and
+  `@radix-ui/react-icons`. `radix-ui/colors` and `radix-ui/icons`, which are
+  probably theirs, publish no advisory.
 - `cross-spawn` 7.1 changes how commands are quoted on Windows. Here only
   `eslint` uses it. The web tooling is not run on Windows by CI.
 - `pnpm audit` knows only what has been published. A new problem may appear the
