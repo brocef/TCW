@@ -281,7 +281,6 @@ function saveMessage(message: string, response: unknown): string {
         : message
 }
 
-/** What a failed read says, for the page's error line. */
 /** What an unavailable project leaves out of each axis's list, in the words
  * of the command line (`LEFT_OUT` in `tcw/tree_scope.py`, and
  * `tcw/work/cli.py`). */
@@ -297,6 +296,7 @@ function scopeOf(search: string): string {
     return scopeSearch(scopeParams(search))
 }
 
+/** What a failed read says, for the page's error line. */
 function errorText(error: unknown): string {
     return error instanceof Error ? error.message : String(error)
 }
@@ -907,7 +907,7 @@ export function App() {
         }
         // A list reload reads the served project's entry again, after a
         // save; another project's, which nothing here writes, is read once.
-        // `detailVersion` is the page's own Retry.
+        // `detailVersion` is the page's own Retry, or a save's.
     }, [axis, selected, listRead, projectId, scopeChoice, detailVersion]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Only views that offer items to choose read every item: the forms
@@ -1386,8 +1386,11 @@ export function App() {
                 // The saved record and its revision at once, not only when
                 // the page is read again: an editor opened before that would
                 // start from the old text and be refused as stale (TCW-249
-                // D4).
+                // D4). A read of it under way may have been answered before
+                // this save, and would put the old record back, so it is
+                // dropped and the record read again.
                 if (opened.mode === "core") {
+                    setDetailVersion((count) => count + 1)
                     const page = pageKey(opened.axis, opened.ref)
                     setRecordAnswer((current) =>
                         current?.page === page && current.detail
@@ -2159,6 +2162,11 @@ export function App() {
                                         : undefined,
                                     commentBox: ownsRecord ? (
                                         <CommentBox
+                                            // A scope change drops the unsaved
+                                            // mark, so it drops the text too
+                                            // (TCW-249 D2); the declaration
+                                            // below likewise.
+                                            key={`comment:${workDetail.folder}:${scopeKey}`}
                                             folder={workDetail.folder}
                                             onSaved={(message, response) =>
                                                 workSavedIn(
@@ -2183,7 +2191,7 @@ export function App() {
                                                 ownsItem
                                                     ? workDetail.folder
                                                     : (selected ?? "")
-                                            }`}
+                                            }:${scopeKey}`}
                                             folder={
                                                 ownsItem
                                                     ? workDetail.folder

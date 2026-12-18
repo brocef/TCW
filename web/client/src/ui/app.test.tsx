@@ -3695,6 +3695,18 @@ test("TCW-249 C2: Back across a scope asks about typed text, and obeys the answe
     expect(titleField()).toHaveValue("Typed")
     expect(await browserMove("Browser back", "", true)).toBe(1)
     expect(titleField()).toBeNull()
+    // Nothing is unsaved any more, so the next move asks nothing.
+    expect(await browserMove("Browser forward", "?scope=down")).toBe(0)
+})
+
+test("TCW-249 C2: a comment typed before such a move is gone with its unsaved mark", async () => {
+    alphaAcrossScopes()
+    const box = () => screen.findByRole("textbox", { name: /comment/i })
+    fireEvent.change(await box(), { target: { value: "Typed" } })
+    expect(await browserMove("Browser back", "?scope=down", false)).toBe(1)
+    expect(await box()).toHaveValue("Typed")
+    expect(await browserMove("Browser back", "", true)).toBe(1)
+    expect(await box()).toHaveValue("")
 })
 
 test("TCW-249 C3: so do Forward, a move that changes only the project, and an editor", async () => {
@@ -3935,6 +3947,47 @@ test("TCW-249 C8: an entry edited again at once starts from what was saved", asy
     await read.release()
 })
 
+test("TCW-249 C8: a read begun before the second save does not put the first one back", async () => {
+    const saved = (body: string, revision: string) => ({
+        capability: { ...CAPS[0], status: "Missing", body },
+        coreRevision: revision,
+        declaredDescription: body,
+    })
+    serveCaps([200, saved("First.", "r2")], {}, [
+        [/^GET \/api\/capabilities\/a$/, 200, saved("First.", "r2")],
+    ])
+    const save = await saveAHeld()
+    const read = holdRequest("GET", /\/api\/capabilities\/a$/)
+    await save.release()
+    const type = async (text: string) => {
+        fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+        fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+            target: { value: text },
+        })
+    }
+    await type("Second.")
+    // From the second save on, the server answers with what it saved.
+    const inner = globalThis.fetch
+    let second = false
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        if (init?.method === "PATCH") second = true
+        return second && /\/api\/capabilities\/a$/.test(String(input))
+            ? new Response(JSON.stringify(saved("Second.", "r3")), {
+                  status: 200,
+                  headers: { "Content-Type": "application/json" },
+              })
+            : inner(input as RequestInfo, init)
+    }) as unknown as typeof globalThis.fetch
+    const lists = holdRequest("GET", /\/api\/capabilities$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await screen.findByText("Second.")
+    // The read that began after the first save answers only now.
+    await read.release()
+    expect(screen.getByText("Second.")).toBeInTheDocument()
+    expect(screen.queryByText("First.")).toBeNull()
+    await lists.release()
+})
+
 test("TCW-249 C8: an item edited again at once starts from what was saved", async () => {
     const shown = workDetail("2026-10-01-a")
     const item = shown.item as ReturnType<typeof workItem>
@@ -3942,12 +3995,19 @@ test("TCW-249 C8: an item edited again at once starts from what was saved", asyn
         [
             /^GET \/api\/work\/2026-10-01-a(\?|$)/,
             200,
-            { ...shown, item: { ...item, children: ["kid.work/kid-b"] } },
+            {
+                ...shown,
+                item: {
+                    ...item,
+                    children: ["kid.work/kid-b"],
+                    blocks: ["kid.work/kid-c"],
+                },
+            },
         ],
         [
             /^PATCH \/api\/work\/2026-10-01-a/,
             200,
-            { item: { ...item, title: "First", children: [] } },
+            { item: { ...item, title: "First", children: [], blocks: [] } },
         ],
     ])
     renderApp("/work/2026-10-01-a")
@@ -3959,6 +4019,7 @@ test("TCW-249 C8: an item edited again at once starts from what was saved", asyn
     // keeps what only that read can tell.
     await screen.findByRole("heading", { name: "First" })
     expect(screen.getAllByText(/kid-b/)).not.toHaveLength(0)
+    expect(screen.getAllByText(/kid-c/)).not.toHaveLength(0)
     await openProperties()
     expect(titleField()).toHaveValue("First")
     fireEvent.change(titleField()!, { target: { value: "Second" } })

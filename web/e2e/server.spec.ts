@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { tmpdir } from "node:os"
-import { startServer } from "./server"
+import { START_LIMIT, startServer } from "./server"
 
 // What the other files' servers rest on (TCW-129), with small Node programs
 // in place of `tcw serve`.
@@ -56,6 +56,12 @@ test("a server that prints no address fails in time, and is ended", async () => 
     const pid = /printed no address in 2000 ms: (\d+)$/.exec(failure)?.[1]
     expect(pid, failure).toBeDefined()
     expect(runs(Number(pid))).toBe(false)
+})
+
+test("a server that prints no address is ended before the test that waits for it is", () => {
+    // Playwright ends a hook that takes as long as a test may, and what that
+    // hook started is then never stopped. Half leaves time for its set-up.
+    expect(START_LIMIT).toBeLessThanOrEqual(test.info().timeout / 2)
 })
 
 test("a command that is not there fails", async () => {

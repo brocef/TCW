@@ -1,5 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process"
 
+/** How long a server may take to print its address, in milliseconds. Shorter
+ * than the time Playwright gives a hook (`timeout` in `playwright.config.ts`):
+ * a hook it ends first never stops the server, and loses its error text. */
+export const START_LIMIT = 15_000
+
 /** A server the tests started, and how to end it. */
 export type TServer = { baseUrl: string; stop: () => Promise<void> }
 
@@ -51,7 +56,7 @@ export async function startServer(
                     )
                 )
             )
-            const limit = options.limit ?? 30_000
+            const limit = options.limit ?? START_LIMIT
             timer = setTimeout(
                 () =>
                     fail(

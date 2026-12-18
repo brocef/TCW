@@ -36,7 +36,7 @@ So a save that is running when Back is pressed finds its form open on a page rea
 
 **D1.** The blocker also holds a move whose scope differs. Two addresses have the same scope when `scopeSearch(scopeParams(search))` is equal, the form the page itself uses, so an unknown parameter or another order of parameters is no change.
 
-**D2.** The code that adopts an address from history remembers the scope beside the path. When only the scope changed, it closes the form and the editor and drops the unsaved mark, which is what the scope control does. When the page changed too, it does what it does today.
+**D2.** The code that adopts an address from history remembers the scope beside the path. When only the scope changed, it closes the form and the editor and drops the unsaved mark, which is what the scope control does. Text typed in an item's comment box or declaration form goes with the mark, for the scope control too (added at review): until now it stayed on the page without counting as unsaved, so leaving the page next lost it without a question. When the page changed too, it does what it does today.
 
 The scope control and `navigateTo` close forms before they move, so for them D2 finds nothing open.
 
@@ -44,7 +44,9 @@ The scope control and `navigateTo` close forms before they move, so for them D2 
 
 **D4** (added at QA, which met it). When a taxonomy entry, a capability or a work item's properties are saved, the page takes the saved record, and an entry's revision, from the save's answer at once. Until now it kept the old ones until it had read it again, so an editor opened in that moment held the old values, and its save was refused as stale though nobody else had changed anything. This was so before this item, and is the same refusal this item is about.
 
-This replaces the rule of TCW-245 D2 that the lists are read again only under the scope the save started in. Its reason was that the old read would put the old scope's lists back. The lists are now read for the scope shown.
+A save also drops a read of the same record that is still under way, and reads the record again (added at review): an older read that answers after a second save would otherwise put the first save's text back.
+
+D3 replaces the rule of TCW-245 D2 that the lists are read again only under the scope the save started in. Its reason was that the old read would put the old scope's lists back. The lists are now read for the scope shown.
 
 ## Abstraction litmus test
 
