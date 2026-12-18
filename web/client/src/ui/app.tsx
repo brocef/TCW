@@ -169,6 +169,35 @@ function failedAnswer<T>(
             : { page, detail: null, message, against }
 }
 
+/** The entry shown, with what the answer to its save says of it. What only a
+ * read under a scope gives, such as `statuses`, stays until the next read. */
+function savedDetail(shown: Detail, answer: JsonRecord | null): Detail {
+    if (typeof answer?.coreRevision !== "string") return shown
+    const noun = "term" in shown ? "term" : "capability"
+    return {
+        ...shown,
+        ...answer,
+        [noun]: {
+            ...((shown as unknown as JsonRecord)[noun] as JsonRecord),
+            ...(answer[noun] as JsonRecord | undefined),
+        },
+    } as Detail
+}
+
+/** The item shown, with the properties the answer to its save gives. What the
+ * item's links to others say is kept until the next read, which counts the
+ * projects the scope covers; the save's answer knows this project's alone. */
+function savedItem(shown: WorkDetail, answer: unknown): WorkDetail {
+    const saved = (answer as { item?: WorkItem } | null)?.item
+    const item = shown.item
+    if (!saved || isUnavailable(item) || saved["full-id"] !== item["full-id"])
+        return shown
+    return {
+        ...shown,
+        item: { ...saved, blocks: item.blocks, children: item.children },
+    }
+}
+
 /** The reads the whole page rests on. Each keeps its own failure, which
  * only its own success clears, so that the order the answers arrive in
  * decides nothing (TCW-246 D1). `Suggested` is what an axis's forms offer;
@@ -1354,6 +1383,24 @@ export function App() {
                 )
                 showSaveResult(label, result.data)
             } else {
+                // The saved record and its revision at once, not only when
+                // the page is read again: an editor opened before that would
+                // start from the old text and be refused as stale (TCW-249
+                // D4).
+                if (opened.mode === "core") {
+                    const page = pageKey(opened.axis, opened.ref)
+                    setRecordAnswer((current) =>
+                        current?.page === page && current.detail
+                            ? {
+                                  ...current,
+                                  detail: savedDetail(
+                                      current.detail,
+                                      result.data
+                                  ),
+                              }
+                            : current
+                    )
+                }
                 showSaveResult(label, result.data)
                 setEditor(null)
                 setDirty(false)
@@ -1423,6 +1470,12 @@ export function App() {
     }
     const workSaved = (message: string, response: unknown) => {
         showSaveResult(message, response)
+        // As a saved entry's record is (TCW-249 D4).
+        setWorkAnswer((current) =>
+            current?.page === objectNow && current.detail
+                ? { ...current, detail: savedItem(current.detail, response) }
+                : current
+        )
         // A form that replaced the page is done; a part of the page (the
         // declaration, blocks, a comment) clears its own unsaved state, and
         // the other parts keep theirs.

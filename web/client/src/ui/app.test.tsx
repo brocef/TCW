@@ -3911,6 +3911,64 @@ test("TCW-249 C7: a late work save reads the board again under the scope now sho
     await waitFor(() => expect(boards()).toHaveLength(before + 1))
 })
 
+test("TCW-249 C8: an entry edited again at once starts from what was saved", async () => {
+    const fetch = serveCaps([
+        200,
+        {
+            capability: { ...CAPS[0], status: "Missing", body: "Changed." },
+            coreRevision: "r2",
+            declaredDescription: "Changed.",
+        },
+    ])
+    const save = await saveAHeld()
+    const read = holdRequest("GET", /\/api\/capabilities\/a$/)
+    await save.release()
+    // The page shows the saved record while its next read is still under way.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    const body = screen.getByPlaceholderText("Write Markdown...")
+    expect(body).toHaveValue("Changed.")
+    fireEvent.change(body, { target: { value: "Changed again." } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const saves = () => fetch.calls.filter((call) => call.method === "PATCH")
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(saves()[1]!.body).toMatchObject({ revision: "r2" })
+    await read.release()
+})
+
+test("TCW-249 C8: an item edited again at once starts from what was saved", async () => {
+    const shown = workDetail("2026-10-01-a")
+    const item = shown.item as ReturnType<typeof workItem>
+    const fetch = serve({}, [
+        [
+            /^GET \/api\/work\/2026-10-01-a(\?|$)/,
+            200,
+            { ...shown, item: { ...item, children: ["kid.work/kid-b"] } },
+        ],
+        [
+            /^PATCH \/api\/work\/2026-10-01-a/,
+            200,
+            { item: { ...item, title: "First", children: [] } },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "First" } })
+    const read = holdRequest("GET", /\/api\/work\/2026-10-01-a(\?|$)/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    // The page shows the saved title while its next read is under way, and
+    // keeps what only that read can tell.
+    await screen.findByRole("heading", { name: "First" })
+    expect(screen.getAllByText(/kid-b/)).not.toHaveLength(0)
+    await openProperties()
+    expect(titleField()).toHaveValue("First")
+    fireEvent.change(titleField()!, { target: { value: "Second" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    const saves = () => fetch.calls.filter((call) => call.method === "PATCH")
+    await waitFor(() => expect(saves()).toHaveLength(2))
+    expect(saves()[1]!.body).toMatchObject({ expected: { title: "First" } })
+    await read.release()
+})
+
 test("TCW-249 C7: a late capability save reads its lists and its page again under the scope now shown", async () => {
     const fetch = serveCaps([200, {}], { scopes: FAMILY }, [
         [/^GET \/api\/capabilities\?scope=down/, 200, { capabilities: CAPS }],
