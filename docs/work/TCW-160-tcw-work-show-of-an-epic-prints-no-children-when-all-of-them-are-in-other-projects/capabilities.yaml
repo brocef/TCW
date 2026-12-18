@@ -1,0 +1,4 @@
+new: []
+changed:
+    - tcw.capabilities/work/read-a-work-item
+removed: []
