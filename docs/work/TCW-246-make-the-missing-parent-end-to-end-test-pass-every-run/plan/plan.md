@@ -17,6 +17,8 @@ Change TCW-186's tests where D5 says: "a listed term read again after it
 failed…" (Other's page no longer shows Thing's failure) and "a listed term's
 failed read leaves the board's error" (both are shown).
 
+Steps 1 and 2 land in one commit, so that the tests pass after it.
+
 ## Step 2 — The code
 
 In `app.tsx`:
@@ -62,3 +64,9 @@ File that item first.
 `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build` then
 `pnpm check:build` after committing, the end-to-end suite, and `pytest` as CI
 runs it.
+
+## Verification
+
+What the tests cannot check: how the notice looks above a form and above a page,
+in the light and dark themes. Looked at in a browser during qa, with the QA
+plan's scenarios.
