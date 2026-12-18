@@ -91,8 +91,8 @@ def fixed_files(namespace: str) -> frozenset[str]:
     """The files an object's folder holds besides its children and
     `resources/` (Design 2.1)."""
     if namespace == "work":
-        from tcw.work.layout import CAPABILITIES_FILE
-        return frozenset({STATE_FILES["work"], CAPABILITIES_FILE})
+        from tcw.work.layout import CAPABILITIES_FILE, STARTS_FILE
+        return frozenset({STATE_FILES["work"], CAPABILITIES_FILE, STARTS_FILE})
     return frozenset({STATE_FILES[namespace], DESCRIPTION})
 
 

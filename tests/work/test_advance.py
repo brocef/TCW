@@ -8,6 +8,7 @@ import shlex
 import sys
 
 import pytest
+import yaml
 
 from tcw import exit as codes
 from tcw.errors import NotFound, UsageError
@@ -455,3 +456,129 @@ def test_a_forced_move_adds_its_trace_to_the_comments(world):
     slug = world.item("spec")
     world.advance(slug, to="implement", force=True, reason="trivial plan")
     assert "trivial plan" in world.backend.read_comments(slug.folder)[0].text
+
+
+# -- TCW-5: a declared change that was not made ----------------------------------
+
+CAP, TERM = ("capabilities", "p.capabilities/x"), ("taxonomy", "p.taxonomy/t")
+
+
+@pytest.fixture
+def changing(world):
+    """An item at `plan` that declares one changed capability and one term."""
+    world.reader.capabilities[CAP[1]] = Present("Supported")
+    world.reader.terms[TERM[1]] = Present()
+    world.reader.revisions.update({CAP: "c1", TERM: "t1"})
+    slug = world.item("plan")
+    world.declare(slug, f"changed: [{CAP[1]}]\ntaxonomy:\n  changed: [{TERM[1]}]\n")
+    return world, slug
+
+
+def starts(w, slug):
+    path = w.layout.starts_file(slug)
+    return yaml.safe_load(path.read_text())["revisions"] if path.exists() else None
+
+
+def test_tcw5_the_first_move_into_implementation_records_the_starts(changing):
+    w, slug = changing
+    assert w.advance(slug, dry_run=True).code == codes.OK
+    assert starts(w, slug) is None
+    assert w.advance(slug).stage == "implement"
+    assert starts(w, slug) == {CAP[1]: "c1", TERM[1]: "t1"}
+
+
+def test_tcw5_a_declared_change_that_was_not_made_is_refused(changing):
+    w, slug = changing
+    w.advance(slug)
+    refused(w.advance(slug), CAP[1], TERM[1], "as it was when the implementation started",
+            "capabilities.yaml")
+    refused(w.advance(slug, dry_run=True), CAP[1])
+    w.reader.revisions[CAP] = "c2"
+    outcome = w.advance(slug)
+    refused(outcome, TERM[1])
+    assert CAP[1] not in " ".join(outcome.messages)
+    w.reader.revisions[TERM] = "t2"
+    outcome = w.advance(slug)
+    assert (outcome.stage, outcome.messages) == ("review", ())
+
+
+def test_tcw5_an_entry_taken_out_of_the_declaration_is_not_asked_for(changing):
+    w, slug = changing
+    w.advance(slug)
+    w.declare(slug, "changed: []\n")
+    assert w.advance(slug).stage == "review"
+
+
+def test_tcw5_a_forced_move_goes_past_it_and_says_so(changing):
+    w, slug = changing
+    w.advance(slug)
+    outcome = w.advance(slug, to="review", force=True, reason="why not")
+    assert outcome.stage == "review"
+    assert CAP[1] in " ".join(outcome.overridden)
+
+
+def test_tcw5_an_item_sent_back_keeps_its_first_starts(changing):
+    """What was added and edited in the first round has no start, and taking
+    one from the edited text would refuse an item that did its work."""
+    w, slug = changing
+    w.advance(slug)
+    added = "p.capabilities/later"
+    w.reader.capabilities[added] = Present("Supported")
+    w.reader.revisions.update({CAP: "c2", TERM: "t2", ("capabilities", added): "l2"})
+    w.declare(slug, f"changed: [{CAP[1]}, {added}]\ntaxonomy:\n  changed: [{TERM[1]}]\n")
+    first = w.advance(slug)
+    assert first.stage == "review"
+    [line] = first.messages
+    assert added in line and "not compared" in line and CAP[1] not in line
+    w.round(slug, "implement", 1)
+    w.round(slug, "review", 1, verdict("rejected", 1))
+    assert w.advance(slug).stage == "implement"
+    assert starts(w, slug) == {CAP[1]: "c1", TERM[1]: "t1"}
+    assert w.advance(slug).stage == "review"
+
+
+@pytest.mark.parametrize("came_from", ["review", "plan"])
+def test_tcw5_an_item_already_worked_on_gets_no_starts(changing, came_from):
+    """One moved by hand, or begun before TCW recorded starts."""
+    w, slug = changing
+    w.round(slug, "implement", 1)
+    w.round(slug, "review", 1, verdict("rejected", 1))
+    w.backend.set_reported_stage(slug.folder, came_from)
+    assert w.advance(slug, to="implement").stage == "implement"
+    assert starts(w, slug) is None
+    outcome = w.advance(slug)
+    assert outcome.stage == "review"
+    [line] = outcome.messages
+    assert CAP[1] in line and TERM[1] in line
+
+
+def test_tcw5_an_item_that_declares_no_change_gets_no_file(world):
+    slug = world.item("plan")
+    world.declare(slug, "new: [p.capabilities/y]\n")
+    world.advance(slug)
+    assert starts(world, slug) is None
+
+
+def test_tcw5_an_owner_that_cannot_be_read_at_the_start_is_not_recorded(changing):
+    w, slug = changing
+    del w.reader.revisions[CAP]
+    w.advance(slug)
+    assert starts(w, slug) == {TERM[1]: "t1"}
+
+
+def test_tcw5_the_starts_are_there_when_the_post_hooks_run(tmp_path):
+    w = World(tmp_path, stages(implement={"post": pre(
+        'test -f "$TCW_ITEM_PATH/capabilities-start.yaml"')}))
+    w.reader.revisions[CAP] = "c1"
+    slug = w.item("plan")
+    w.declare(slug, f"changed: [{CAP[1]}]\n")
+    assert w.advance(slug).code == codes.OK
+
+
+def test_tcw5_a_starts_file_that_cannot_be_read_is_refused(changing):
+    w, slug = changing
+    w.advance(slug)
+    for text in ("[", "schema: 1\n", "schema: 2\nrevisions: {}\n",
+                 "schema: 1\nrevisions: {p.capabilities/x: 7}\n"):
+        w.layout.starts_file(slug).write_text(text)
+        refused(w.advance(slug), "capabilities-start.yaml")

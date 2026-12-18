@@ -439,12 +439,15 @@ def is_skip(current: str, target: str, enabled: frozenset[str]) -> bool:
                for s in STAGES[low + 1:high])
 
 
-def records_gate_stage(enabled: frozenset[str]) -> str:
-    """Where the records gate runs: the stage that follows the last enabled
-    rounds stage whose rounds carry no verdict (the implementation)."""
-    last = [s.name for s in STAGES if s.kind == FLOW and s.name in enabled
+def implementation_stage(enabled: frozenset[str]) -> str:
+    """The last enabled rounds stage whose rounds carry no verdict."""
+    return [s.name for s in STAGES if s.kind == FLOW and s.name in enabled
             and s.artifact == ROUNDS and not s.verdict][-1]
-    return next_stage(last, enabled)
+
+
+def records_gate_stage(enabled: frozenset[str]) -> str:
+    """Where the records gate runs: the stage after the implementation."""
+    return next_stage(implementation_stage(enabled), enabled)
 
 
 def gates_for(target: str, enabled: frozenset[str]) -> tuple[str, ...]:

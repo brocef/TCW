@@ -567,3 +567,54 @@ def test_tcw208_an_owner_whose_parents_ledger_is_declared_wrongly_is_not(tmp_pat
     answer = production_reader(app).capability("far.capabilities/cli/x")
     assert isinstance(answer, Unchecked), answer
     assert not answer.absent
+
+
+# -- TCW-5: a token for a record's own content --------------------------------------------
+
+
+def test_tcw5_a_revision_follows_the_records_own_content(tmp_path):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing")
+    name = ("capabilities", "solo.capabilities/x/y")
+    first = production_reader(root).revision(*name)
+    assert first and first == production_reader(root).revision(*name)
+    write_cap(root, "x/y", Status="Supported")
+    second = production_reader(root).revision(*name)
+    [folder] = [p for p in (root / "docs/capabilities").rglob("y") if p.is_dir()]
+    (folder / "description.md").write_text("What it does now.\n")
+    assert len({first, second, production_reader(root).revision(*name)}) == 3
+    for absent in ("solo.capabilities/x/z", "nowhere.capabilities/x", "x/y"):
+        assert production_reader(root).revision("capabilities", absent) is None
+    assert production_reader(root).revision("taxonomy", "solo.taxonomy/t") is None
+
+
+@pytest.mark.parametrize("namespace", ["capabilities", "taxonomy"])
+def test_tcw5_a_parents_edit_does_not_change_an_overrides_revision(tmp_path, namespace):
+    from tests.test_tree_inheritance import capability, inherits, project, term
+    core, app = project(tmp_path, "core"), project(tmp_path, "app")
+    write, name = (capability, "cli/x") if namespace == "capabilities" else (term, "money")
+    fields = {"Status": "Supported"} if namespace == "capabilities" \
+        else {"kind": "Vocabulary"}
+    write(core, name, name="X", description="One.", **fields)
+    write(app, name, description="Ours.")
+    inherits(app, core)
+    ask = lambda project: production_reader(app).revision(namespace, f"{project}.{namespace}/{name}")
+    before, parents = ask("app"), ask("core")
+    assert before and parents
+    write(core, name, name="X", description="Two.", **fields)
+    assert (ask("app") == before, ask("core") == parents) == (True, False)
+
+
+def test_tcw5_validate_reads_the_starts_file(layout):
+    declare(layout, "changed: [solo.capabilities/x]\n")
+    reader = FakeReader(capabilities={"solo.capabilities/x": Present("Supported")},
+                        revisions={("capabilities", "solo.capabilities/x"): "r"})
+    layout.starts_file(SLUG).write_text(
+        "schema: 1\nrevisions:\n  solo.capabilities/x: r\n")
+    assert records_problems(layout, SLUG, reader, finished=False) == []
+    [problem] = records_problems(layout, SLUG, reader, finished=True)
+    assert "declared changed, but it is as it was" in problem
+    layout.starts_file(SLUG).write_text("schema: 9\n")
+    for finished in (False, True):
+        [problem] = records_problems(layout, SLUG, reader, finished=finished)
+        assert problem.startswith("capabilities-start.yaml: ")

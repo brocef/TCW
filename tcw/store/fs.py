@@ -1990,6 +1990,12 @@ class FsTreeStore:
         found = self._combined(id_path)
         return None if found is None else self._record(id_path, found, self._view().stores)
 
+    def own_revision(self, id_path: str) -> str | None:
+        """A hash of the entry's own state file and description. Reads no
+        other project."""
+        return _revision_multi(*self._entry_texts(self.root / id_path)) \
+            if self.has_own(id_path) else None
+
     def get_local(self, id_path: str):
         """This project's own object at `id_path` as this project sees it,
         combined over its sources (Design 3.1, second row), or None when it

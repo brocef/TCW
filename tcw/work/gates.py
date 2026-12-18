@@ -91,6 +91,11 @@ class RecordsReader(Protocol):
 
     def term(self, term: str) -> Present | _Answer | Unchecked | Invalid: ...
 
+    def revision(self, namespace: str, name: str) -> str | None:
+        """A token for the owner's own object, which changes when its content
+        does, or None when there is none or it cannot be read."""
+        ...
+
 
 # ---------------------------------------------------------------------------
 # The declaration file
@@ -168,6 +173,78 @@ def parse_declarations(path: Path) -> Declared | str:
                     return names
                 fields[f"term_{kind}"] = names
     return Declared(**fields)
+
+
+# ---------------------------------------------------------------------------
+# The starting revisions (TCW-5)
+
+_STARTS_SCHEMA = 1
+
+
+def _changed(declared: Declared) -> Iterable[tuple[str, str]]:
+    """Each record declared changed, as `(namespace, full identifier)`."""
+    yield from (("capabilities", name) for name in declared.changed)
+    yield from (("taxonomy", name) for name in declared.term_changed)
+
+
+def read_starts(path: Path) -> dict[str, str] | str:
+    """The revision each declared change started from, by full identifier, or
+    a string saying what is wrong with the file. A missing file records none."""
+    if not path.exists():
+        return {}
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        return f"cannot be read: {error}"
+    if not isinstance(raw, dict) or set(raw) != {"schema", "revisions"} \
+            or raw["schema"] != _STARTS_SCHEMA:
+        return (f"must hold `schema: {_STARTS_SCHEMA}` and `revisions`; only TCW "
+                f"writes this file")
+    found = raw["revisions"]
+    if not isinstance(found, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in found.items()):
+        return "'revisions' must map full identifiers to text"
+    return found
+
+
+def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
+    """Record what each record the item declares it changes is now. The caller
+    does this once, as the implementation starts; the records gate compares.
+    Records nothing when the declaration names no change that can be read."""
+    declared = parse_declarations(layout.capabilities_file(slug))
+    if isinstance(declared, str):
+        return          # the records gate says what is wrong with it
+    found = {name: revision for namespace, name in _changed(declared)
+             if (revision := reader.revision(namespace, name)) is not None}
+    if found:
+        layout.starts_file(slug).write_text(
+            yaml.safe_dump({"schema": _STARTS_SCHEMA, "revisions": found},
+                           sort_keys=False), encoding="utf-8")
+
+
+def not_compared(layout: Layout, slug: Slug) -> list[str]:
+    """The declared changes with no recorded start, which the records gate
+    let past without knowing whether they were made."""
+    declared = parse_declarations(layout.capabilities_file(slug))
+    starts = read_starts(layout.starts_file(slug))
+    if isinstance(declared, str) or isinstance(starts, str):
+        return []
+    return [name for _, name in _changed(declared) if name not in starts]
+
+
+def _start_problems(layout: Layout, slug: Slug, declared: Declared,
+                    reader: RecordsReader, finished: bool) -> list[str]:
+    path = layout.starts_file(slug)
+    starts = read_starts(path)
+    if isinstance(starts, str):
+        return [f"{path.name}: {starts}"]
+    if not finished:
+        return []
+    return [f"{name}: declared changed, but it is as it was when the "
+            f"implementation started; change the record, or take the entry out of "
+            f"{layout.capabilities_file(slug).name} if it was listed by mistake"
+            for namespace, name in _changed(declared)
+            if name in starts and reader.revision(namespace, name) == starts[name]]
 
 
 # ---------------------------------------------------------------------------
@@ -265,7 +342,7 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
                 if (p := _capability_problem(kind, name, reader, finished))]
     problems += [p for kind, name in declared.terms()
                  if (p := _term_problem(kind, name, reader, finished))]
-    return problems
+    return problems + _start_problems(layout, slug, declared, reader, finished)
 
 
 def records_gate(layout: Layout, slug: Slug, reader: RecordsReader) -> list[str]:
@@ -504,6 +581,21 @@ class _LedgerReader:
         # The locator answers UNRESOLVED only for a project not on this machine.
         return Unchecked(found.message, absent=True) if found.kind == UNRESOLVED \
             else Invalid(found.message)
+
+
+    def revision(self, namespace: str, name: str) -> str | None:
+        # What cannot be found or read has none: the gate's own questions say
+        # why, and a start that is not recorded is named as not compared.
+        try:
+            full_id = parse_stored(name, namespace)
+            if full_id.project == self.project_id:
+                store = self.own if namespace == "capabilities" else self.taxonomy
+            else:
+                store = self.locator.owner_store(full_id.project, namespace,
+                                                 self.project_root)
+            return None if store is None else store.own_revision(full_id.id_path)
+        except (IdError, Unreachable, ProjectGraphError, OSError, *_READ_ERRORS):
+            return None
 
 
 def ledger_reader(own: FsCapabilitiesStore | None, project_id: str, locator,

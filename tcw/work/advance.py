@@ -19,13 +19,14 @@ from tcw import exit as codes
 from tcw.errors import MovedWithoutNote, NotFound, Refused, UsageError
 from tcw.work.backend import WorkBackend
 from tcw.work.config import Binding, WorkConfig
-from tcw.work.gates import RecordsReader, completion_gate, records_gate
+from tcw.work.gates import (RecordsReader, completion_gate, not_compared,
+                            record_starts, records_gate)
 from tcw.work.hooks import HookFailure, run_bindings
 from tcw.work.layout import ACCEPTED, REJECTED, Layout
 from tcw.work.model import (
     COMPLETION_GATE, FLOW, RECORDS_GATE, SIDE, TERMINAL, Item, Slug,
-    discard_stage, gates_for, inbox_stage, is_skip, next_stage, position,
-    stage as table_stage,
+    discard_stage, gates_for, implementation_stage, inbox_stage, is_skip, next_stage,
+    position, records_gate_stage, stage as table_stage,
 )
 from tcw.output import path_text
 
@@ -226,6 +227,17 @@ def _run_gates(item: Item, target: str, force: bool, config: WorkConfig,
     return failures
 
 
+def _first_implementation(item: Item, target: str, config: WorkConfig,
+                          layout: Layout) -> bool:
+    """Whether this move starts the item's implementation (TCW-5). Not one
+    back from review, nor any after a round was written or a start recorded:
+    the declared records may have been edited by then."""
+    return (target == implementation_stage(config.enabled)
+            and item.stage is not None and position(item.stage) < position(target)
+            and not layout.starts_file(item.slug).exists()
+            and layout.next_round(item.slug, target).name == "round-1.md")
+
+
 # -- 6.7 the trace -------------------------------------------------------------
 
 def _note(item: Item, target: str, force: bool, reason: str,
@@ -294,6 +306,22 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
         return Outcome(codes.ERROR, reported,
                        (f"asked the backend to move {item.slug} to {target}, but "
                         f"it reports {reported}",), overridden)
+
+    if _first_implementation(item, target, config, layout):
+        # Before the `post` hooks, so one that commits the folder takes it too.
+        try:
+            record_starts(layout, item.slug, reader)
+        except OSError as error:
+            code = codes.MOVED_WITH_PROBLEM
+            messages.append(f"moved to {target}, but what the declared records are "
+                            f"now could not be recorded ({error}), so the records "
+                            f"gate will not know whether they were changed")
+    elif target == records_gate_stage(config.enabled) and not overridden:
+        unknown = not_compared(layout, item.slug)
+        if unknown:
+            messages.append(f"declared changed, and not compared, since what they "
+                            f"were when the implementation started is not recorded: "
+                            f"{', '.join(unknown)}")
 
     failure = run_post(config, layout, project_root, item, target, env=env)  # 6.8
     post_failures = ()

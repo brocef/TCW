@@ -1099,6 +1099,13 @@ class TaxonomyStore(ABC):
         """The id-paths of the project's own terms. Reads no other project."""
 
     @abstractmethod
+    def own_revision(self, slug: str) -> str | None:
+        """A token for this project's own object at `slug`, which changes
+        when its own content does and not when inherited content does, or None
+        when it has none of its own there (TCW-5). What it is made of is the
+        adapter's: a content hash, a version number, a time of change."""
+
+    @abstractmethod
     def has_own(self, slug: str) -> bool:
         """Whether the project has a term of its own at `slug`, every folder
         spelled exactly as given. Reads no other project."""
@@ -1384,6 +1391,13 @@ class CapabilitiesStore(ABC):
     @abstractmethod
     def own_paths(self) -> list[str]:
         """As `TaxonomyStore.own_paths`."""
+
+    @abstractmethod
+    def own_revision(self, path: str) -> str | None:
+        """A token for this project's own object at `path`, which changes
+        when its own content does and not when inherited content does, or None
+        when it has none of its own there (TCW-5). What it is made of is the
+        adapter's: a content hash, a version number, a time of change."""
 
     @abstractmethod
     def has_own(self, path: str) -> bool:
