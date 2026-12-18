@@ -3114,3 +3114,38 @@ async function cancelAfter(open: () => Promise<void>) {
         confirm.mockRestore()
     }
 }
+
+test("TCW-245 R8: a comment answering while a form is open over its page leaves that form's draft alone", async () => {
+    const fetch = serve({}, [
+        ["/api/work/2026-10-01-a$", 200, workDetail("2026-10-01-a")],
+        [/^POST \/api\/work\/2026-10-01-a\/comments$/, 201, { warnings: [] }],
+    ])
+    renderApp("/work/2026-10-01-a")
+    fireEvent.change(
+        await screen.findByRole("textbox", { name: "New comment" }),
+        { target: { value: "A thought" } }
+    )
+    const hold = holdRequest("POST", /\/comments$/)
+    fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
+    await hold.reached
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Edit" }))
+    } finally {
+        confirm.mockRestore()
+    }
+    await screen.findByRole("combobox", { name: "Parent" })
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === "/api/work/2026-10-01-a"
+        ).length
+    const before = reads()
+    await hold.release()
+    await screen.findByText("Comment added")
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(reads()).toBe(before)
+    expect(screen.getByRole("combobox", { name: "Parent" })).toBeInTheDocument()
+})
