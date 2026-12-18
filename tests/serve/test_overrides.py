@@ -268,8 +268,9 @@ def statuses_from(served, scope: str = "") -> dict:
               served.get(f"/api/capabilities{scope}").json["capabilities"]}
     for full_id, found in listed.items():
         key = full_id.replace("/", "%2F")
-        assert detail(served, "capabilities",
-                      f"{key}{scope}")["capability"]["statusFrom"] == found, full_id
+        record = detail(served, "capabilities", f"{key}{scope}")["capability"]
+        assert record["statusFrom"] == found, full_id
+        assert "status_from" not in record
     return listed
 
 
