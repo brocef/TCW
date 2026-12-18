@@ -427,9 +427,8 @@ export function App() {
     )
 
     // Each list is read by a reader, which sets no state, and stored by an
-    // applier. The effects below apply an answer only while it is still the
-    // one asked for, so a read the scope has moved past is dropped; the
-    // `load*` compositions serve the event handlers, which read once.
+    // applier. An answer is applied only while it is still the one asked for,
+    // so a read the scope has moved past is dropped.
     const readProject = useCallback(
         () => fetchJson<TProject>("/api/project"),
         []

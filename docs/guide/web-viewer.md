@@ -115,7 +115,8 @@ read before.
 The usual case is a project that inherits from a parent that is not on this
 machine. Its work items are listed under every scope. Its taxonomy and
 capabilities are listed with the scope on `own`; a wider scope cannot read them,
-and the notice says so. Under every scope, forms suggest its own entries alone,
+and the notice says so; the lists then keep showing what they showed before the
+scope was changed, or nothing when the page was opened at that scope. Under every scope, forms suggest its own entries alone,
 and the notice says why and how to add the parent. Opening one of its taxonomy
 entries or capabilities still fails, with the reason on its page;
 `tcw taxonomy show` and `tcw capabilities show` print it.
