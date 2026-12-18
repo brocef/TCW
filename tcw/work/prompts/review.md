@@ -2,10 +2,9 @@
 
 **Purpose.** Check the code against the spec and the plan, including that the
 taxonomy and capability records changed with it and say what the code does.
-A move past implement already checked that the declared records exist, and
-that those declared changed are not what they were when the implementation
-started, except the entries it named as not compared: look at those yourself.
-This stage checks that the records are right.
+A move past implement already checked that the declared records exist, and that
+those declared changed are not what they were, except the entries it named as
+not compared: look at those yourself. This stage checks that they are right.
 
 **Inputs.** The spec and plan (`tcw work path <slug> spec` and `plan`), the
 newest round in `tcw work path <slug> implement`, `capabilities.yaml` in the
