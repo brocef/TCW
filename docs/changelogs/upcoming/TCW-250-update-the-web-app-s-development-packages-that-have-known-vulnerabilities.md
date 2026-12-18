@@ -1,0 +1,4 @@
+## Internal
+
+- The web app's development packages are updated past every vulnerability that `pnpm audit` lists (TCW-250): `vite` 7.3.7 → 7.3.8 (Dependabot alerts 105 and 106); `vitest` 5.0.1 → 5.0.5, which brings `@vitest/mocker` 5.0.5 (alerts 99 and 100); the `minimatch` override `^11.0.1` → `^11.0.12` (alerts 91 and 97, and GHSA-hqmv-qgp3-jx75); and, in the lock file alone, `cross-spawn` 7.0.6 → 7.1.2 (alerts 96, 101 and 102), `ws` 8.21.3 → 8.23.2 (GHSA-37g9-w4hg-h9qr) and `semver` 6.3.1 → 6.3.2 and 7.8.5 → 7.8.6 (GHSA-rfgr-cjwv-66j6).
+- Also in the lock file, fixes that so far only the packages' own projects have announced (TCW-250): `@babel/generator` 7.29.19, `brace-expansion` 5.0.13, `flatted` 3.6.1, `js-yaml` 4.3.3 and `set-cookie-parser` 2.7.3. Six such advisories are left, whose fixes are less than a week old or need a new major version of `jsdom` (TCW-251). The built page is unchanged.
