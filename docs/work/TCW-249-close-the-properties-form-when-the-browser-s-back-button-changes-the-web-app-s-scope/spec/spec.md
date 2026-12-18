@@ -40,6 +40,10 @@ So a save that is running when Back is pressed finds its form open on a page rea
 
 The scope control and `navigateTo` close forms before they move, so for them D2 finds nothing open.
 
+**D3** (added while implementing: the test of criterion 4 showed it). A save that answers after the scope changed refreshes what is now shown: the item or entry on the page, when it is the one saved and no form is open over it, and the lists, under the scope now shown. The new scope's own reads may have been answered before the save was, so without this the page keeps the value from before the save. The scope control has the same defect today and is fixed by the same change.
+
+This replaces the rule of TCW-245 D2 that the lists are read again only under the scope the save started in. Its reason was that the old read would put the old scope's lists back. The lists are now read for the scope shown.
+
 ## Abstraction litmus test
 
 No new operation, and no change to one. The change is in one browser component; no store or backend is involved.
@@ -58,6 +62,7 @@ No new operation, and no change to one. The change is in one browser component; 
 4. A save that answers after such a Back leaves no form open, and the item's page shows the saved value.
 5. Back between two addresses that differ only in an unknown parameter asks nothing and keeps the form.
 6. Every existing web test passes unchanged.
+7. After a late save under another scope, reached by Back or by the scope control, the board or the two lists are read once more, under the scope now shown and never under the old one.
 
 ## Risks
 

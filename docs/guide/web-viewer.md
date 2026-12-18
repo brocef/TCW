@@ -98,7 +98,8 @@ resolve stays plain text with the reason.
 ### When another project cannot be read
 
 A project the scope covers that cannot be read is named above the list, with
-the reason: "Project `<id>` could not be read, so its objects are not listed".
+the reason: "Project `<id>` could not be read, so its work items are not listed", or its taxonomy entries, or its
+capabilities, as the command line says it.
 On the work board, while the project filter keeps a different project, the
 unreadable project is read only to count the kept items' children and blocks,
 so the notice says instead "so its items are not counted in children and
