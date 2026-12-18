@@ -1511,7 +1511,9 @@ test("a work item's failed reread is said above its page, which stays", async ()
     )
     fireEvent.click(screen.getByRole("button", { name: "Add comment" }))
     expect(
-        await screen.findByText("Failed to load: reread broke")
+        await screen.findByText(
+            "This page could not be read again, and shows what was read before: reread broke"
+        )
     ).toBeInTheDocument()
     expect(screen.getAllByText(/reread broke/)).toHaveLength(1)
     expect(
@@ -1686,34 +1688,23 @@ test("a listed term read again after it failed shows its page, not the error", a
             { term: other, coreRevision: "r1" },
         ],
     ])
-    let thingReads = 0
-    let otherReads = 0
-    holdEntryReadsUntilBoard(fake, (path) => {
-        if (path.startsWith("/api/taxonomy/other")) otherReads += 1
-        if (path.startsWith("/api/taxonomy/thing")) {
-            thingReads += 1
-            if (thingReads === 1) return BROKEN("broke")
-        }
-        return undefined
-    })
+    const answers = failingUntil(fake, /^\/api\/taxonomy\/thing/, true)
     renderApp("/taxonomy/thing")
-    expect(
-        await screen.findByText(/Failed to load: .*broke/)
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Failed to load: broke")).toBeInTheDocument()
     // Thing's failure is said on its own page, not on Other's (TCW-246 D5).
     fireEvent.click(screen.getByRole("treeitem", { name: /Other/ }))
     expect(
         await screen.findByRole("heading", { name: "Other" })
     ).toBeInTheDocument()
-    expect(otherReads).toBe(1)
     expect(screen.queryByText(/Failed to load/)).toBeNull()
     // Going back reads Thing again, and its page is shown.
+    answers.failing = false
     fireEvent.click(screen.getByRole("treeitem", { name: /Thing/ }))
-    await waitFor(() => expect(thingReads).toBe(2))
-    await waitFor(() => expect(screen.queryByText(/Failed to load/)).toBeNull())
     expect(
-        await screen.findByRole("button", { name: "Edit" })
+        await screen.findByRole("heading", { name: "Thing" })
     ).toBeInTheDocument()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument()
 })
 
 test("a listed term's successful read leaves the board's error", async () => {
@@ -3166,7 +3157,7 @@ test("TCW-245 R8: a comment answering while a form is open over its page leaves 
 const NO_CORE = (axis: string) =>
     `'app' inherits its ${axis} from project 'core', which is not on this machine`
 const SUGGESTIONS_UNREAD =
-    /Only this project's own entries are suggested: .*core/
+    /Only this project's own (taxonomy entries|capabilities) are suggested: .*core/
 
 /** A project whose parent is not on this machine: the two reads of what the
  * forms suggest answer 503, as the server does, and the rest answers. */
@@ -3452,13 +3443,21 @@ test("TCW-246 C12: a form over an item stays, with its draft, when the item's re
         target: { value: "Typed" },
     })
     await hold.release()
-    expect(await screen.findByText("Failed to load: broke")).toBeInTheDocument()
+    expect(
+        await screen.findByText(
+            "This page could not be read again, and shows what was read before: broke"
+        )
+    ).toBeInTheDocument()
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Typed")
     // The notice's Retry reads the item again.
     answers.failing = false
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
     await waitFor(() =>
-        expect(screen.queryByText("Failed to load: broke")).toBeNull()
+        expect(
+            screen.queryByText(
+                "This page could not be read again, and shows what was read before: broke"
+            )
+        ).toBeNull()
     )
     expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Typed")
 })
@@ -3481,7 +3480,11 @@ test("TCW-246 C12: a term's page stays when its reread fails", async () => {
     await screen.findByRole("heading", { name: "Thing" })
     answers.failing = true
     fireEvent.click(screen.getByRole("button", { name: "Retry" }))
-    expect(await screen.findByText("Failed to load: broke")).toBeInTheDocument()
+    expect(
+        await screen.findByText(
+            "This page could not be read again, and shows what was read before: broke"
+        )
+    ).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Thing" })).toBeInTheDocument()
 })
 
@@ -3532,4 +3535,85 @@ test("TCW-246 C14: an older Retry's answer does not bring a failure back", async
         await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(screen.queryByText("Failed to load: broke")).toBeNull()
+})
+
+test.each([
+    ["fails", 500],
+    ["answers", 200],
+])(
+    "TCW-246 C17: a save's list read that a scope change overtook is dropped when it %s",
+    async (_, status) => {
+        const fetch = serveCaps([200, {}], { scopes: FAMILY }, [
+            [
+                "/api/capabilities?scope=down$",
+                200,
+                { capabilities: [{ ...CAPS[1], name: "Downward" }] },
+            ],
+        ])
+        renderApp("/capabilities/a")
+        fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+        fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+            target: { value: "Changed." },
+        })
+        if (status === 500) failingUntil(fetch, /^\/api\/capabilities$/, true)
+        const hold = holdRequest("GET", /^\/api\/capabilities$/)
+        fireEvent.click(screen.getByRole("button", { name: "Save" }))
+        await hold.reached
+        fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+        fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+        await screen.findByRole("treeitem", { name: /Downward/ })
+        await hold.release()
+        expect(
+            screen.getByRole("treeitem", { name: /Downward/ })
+        ).toBeInTheDocument()
+        expect(screen.queryByRole("treeitem", { name: /Cap C/ })).toBeNull()
+        expect(screen.queryByText(/Failed to load/)).toBeNull()
+        expect(screen.queryByText(/lists could not be read again/)).toBeNull()
+    }
+)
+
+test("TCW-246 C17: a save's list read is overtaken as soon as the scope changes", async () => {
+    const fetch = serveCaps([200, {}], { scopes: FAMILY })
+    renderApp("/capabilities/a")
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }))
+    fireEvent.change(screen.getByPlaceholderText("Write Markdown..."), {
+        target: { value: "Changed." },
+    })
+    failingUntil(fetch, /^\/api\/capabilities$/, true)
+    const lists = holdRequest("GET", /^\/api\/capabilities$/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await lists.reached
+    // The new scope's lists wait for the project, which is read first.
+    const projectRead = holdRequest("GET", /^\/api\/project$/)
+    fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+    fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    await projectRead.reached
+    await lists.release()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+    expect(screen.queryByText(/lists could not be read again/)).toBeNull()
+    await projectRead.release()
+    expect(screen.queryByText(/Failed to load/)).toBeNull()
+})
+
+test("TCW-246 C18: the notice says what is limited, and is red only when something is unread", async () => {
+    const box = () => document.querySelector(".unread")
+    // The capabilities are suggested as ever: only the terms are limited.
+    serve({}, [["/api/taxonomy?scope=up$", 503, { error: "no core" }]])
+    const { unmount } = renderApp("/work")
+    await screen.findByText(
+        "Only this project's own taxonomy entries are suggested: no core"
+    )
+    expect(screen.queryByText(/own capabilities are suggested/)).toBeNull()
+    expect(box()).toHaveAttribute("data-accent-color", "amber")
+    unmount()
+    // Under another scope the project's own list is read in their place.
+    // When that fails too, nothing of its own is suggested.
+    serve({ scopes: FAMILY }, [
+        ["/api/taxonomy?scope=up$", 503, { error: "no core" }],
+        ["/api/taxonomy$", 500, { error: "own broke" }],
+    ])
+    renderApp("/work?scope=down")
+    await screen.findByText("Failed to load: own broke")
+    expect(screen.queryByText(/are suggested/)).toBeNull()
+    expect(box()).toHaveAttribute("data-accent-color", "red")
 })

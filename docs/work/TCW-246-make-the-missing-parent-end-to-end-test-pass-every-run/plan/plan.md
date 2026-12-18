@@ -1,6 +1,6 @@
 # Plan — Make the missing-parent end-to-end test pass every run
 
-Implements `../spec/spec.md`, D1 to D7. Browser code in
+Implements `../spec/spec.md`, D1 to D8. Browser code in
 `web/client/src/ui/app.tsx`, its tests, the end-to-end test, and the rebuilt
 `tcw/serve/dist`. No Python change. Worked in the worktree
 `.claude/worktrees/TCW-246`, branch `fix/TCW-246`.
@@ -9,7 +9,7 @@ Implements `../spec/spec.md`, D1 to D7. Browser code in
 
 `web/client/src/ui/app.test.tsx`: a helper that serves a missing parent (both
 `scope=up` reads answer 503) and can hold those reads or the board's. One test
-for each of criteria 1 to 9 and 12 to 15, named `TCW-246 C<n>`. Run them against today's
+for each of criteria 1 to 9 and 12 to 18, named `TCW-246 C<n>`. Run them against today's
 code and read each failure. C2's "suggestions last" half passes today and is
 checked by a mutation in step 3 instead.
 
@@ -40,7 +40,7 @@ In `app.tsx`:
 
 ## Step 3 — Mutation checks
 
-Break each behavior of D1 to D7 in a scratch copy and confirm that the test
+Break each behavior of D1 to D8 in a scratch copy and confirm that the test
 named for it fails. The implement round lists them.
 
 ## Step 4 — End to end

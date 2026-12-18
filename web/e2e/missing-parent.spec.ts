@@ -130,7 +130,7 @@ test("a form stays open, with its draft, when the suggestions fail after it open
     await title.fill("Typed before the answer")
     answer()
     await expect(
-        page.getByText(/Only this project's own entries are suggested/).first()
+        page.getByText(/Only this project's own capabilities are suggested/)
     ).toBeVisible()
     await expect(title).toHaveValue("Typed before the answer")
 })

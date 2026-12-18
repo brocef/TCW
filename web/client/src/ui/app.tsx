@@ -519,11 +519,17 @@ export function App() {
         },
         [settle]
     )
+    // The number of the newest read of the lists. One that a newer read has
+    // overtaken is dropped, so a save's read cannot put back an older scope's
+    // lists, or their failure (TCW-246 D1).
+    const newestRecords = useRef(0)
     /** Reads the lists again, and says why one of them could not be read,
      * or "". Suggestions that could not be read are no list (TCW-246 D6). */
     const loadRecords = useCallback(
         async (found: TProject) => {
+            const mine = (newestRecords.current += 1)
             const read = await readRecords(found)
+            if (mine !== newestRecords.current) return ""
             applyRecords(read)
             return (
                 failureOf(read.taxonomy.shown) ||
@@ -545,13 +551,13 @@ export function App() {
     // The project and its lists, again whenever the scope changes.
     useEffect(() => {
         let stale = false
+        // Overtakes a read of the lists now running, whoever started it.
+        newestRecords.current += 1
         readProject()
             .then((found) => {
                 if (stale) return
                 applyProject(found)
-                return readRecords(found).then((lists) => {
-                    if (!stale) applyRecords(lists)
-                })
+                return loadRecords(found)
             })
             .catch((error: unknown) => {
                 if (!stale) settle({ project: errorText(error) })
@@ -559,14 +565,7 @@ export function App() {
         return () => {
             stale = true
         }
-    }, [
-        readProject,
-        applyProject,
-        readRecords,
-        applyRecords,
-        settle,
-        projectReads,
-    ])
+    }, [readProject, applyProject, loadRecords, settle, projectReads])
     // The board, again when its query changes: a terminal stage ticked or
     // unticked, or the ticked tags, which the backend matches.
     useEffect(() => {
@@ -802,12 +801,8 @@ export function App() {
         failures.capabilities,
         failures.taxonomySuggested,
         failures.capabilitiesSuggested,
-        outdated,
     ])
-    const limited = reasons([
-        failures.taxonomyLimited,
-        failures.capabilitiesLimited,
-    ])
+    const failed = unread.length > 0 || outdated !== ""
     const listUnread = Boolean(
         failures.project || failures[axis === "work" ? "board" : axis]
     )
@@ -1881,11 +1876,13 @@ export function App() {
                                 </Callout.Text>
                             </Callout.Root>
                         )}
-                        {(unread.length > 0 || limited.length > 0) && (
+                        {(failed ||
+                            failures.taxonomyLimited ||
+                            failures.capabilitiesLimited) && (
                             <Callout.Root
                                 className="unread"
                                 mb="3"
-                                color={unread.length > 0 ? "red" : "amber"}
+                                color={failed ? "red" : "amber"}
                                 role="status"
                             >
                                 {unread.map((reason) => (
@@ -1893,12 +1890,26 @@ export function App() {
                                         Failed to load: {reason}
                                     </Callout.Text>
                                 ))}
-                                {limited.map((reason) => (
-                                    <Callout.Text key={reason}>
-                                        Only this project&apos;s own entries are
-                                        suggested: {reason}
+                                {outdated && (
+                                    <Callout.Text>
+                                        This page could not be read again, and
+                                        shows what was read before: {outdated}
                                     </Callout.Text>
-                                ))}
+                                )}
+                                {failures.taxonomyLimited && (
+                                    <Callout.Text>
+                                        Only this project&apos;s own taxonomy
+                                        entries are suggested:{" "}
+                                        {failures.taxonomyLimited}
+                                    </Callout.Text>
+                                )}
+                                {failures.capabilitiesLimited && (
+                                    <Callout.Text>
+                                        Only this project&apos;s own
+                                        capabilities are suggested:{" "}
+                                        {failures.capabilitiesLimited}
+                                    </Callout.Text>
+                                )}
                                 <Callout.Text>
                                     <Button
                                         size="1"

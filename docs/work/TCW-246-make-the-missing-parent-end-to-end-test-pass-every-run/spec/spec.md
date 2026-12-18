@@ -97,8 +97,9 @@ message for each of six reads: `project`, `board`, `taxonomy`,
 message and no other; its failure sets its own. A project that keeps no work
 has no board read, so its board message is cleared. Retry, and every re-read of
 the board, starts the same effect that made the first read, which drops an
-answer once a newer read has started; so an older answer cannot bring a failure
-back.
+answer once a newer read has started. The lists' reads are numbered, the one a
+save starts included, and one that a newer read has overtaken is dropped. So an
+older answer cannot bring back a failure, or an older scope's lists.
 
 **D2. The four record reads are settled one by one.** Each that succeeded is
 stored; each that failed leaves what was there before and sets its message.
@@ -114,11 +115,12 @@ of the project's own entries (a project filter) or may have failed.
 **D4. Failures are shown above the page, not in place of it.** A notice at the
 top of the right-hand pane lists each failure on its own line, with one Retry
 that reads everything again, as now. A list's, the board's or the project's
-line keeps its text, "Failed to load: <reason>". A suggestion read's line says
-"Only this project's own entries are suggested: <reason>". When those cannot be
-read either, the line is "Failed to load: <reason>". The same reason is shown
-once on each kind of line. The notice is red when a list, the board or the project failed,
-and amber when only suggestions did.
+line keeps its text, "Failed to load: <reason>", and a reason several of them
+share is shown once. An axis whose suggestion read failed says "Only this
+project's own taxonomy entries are suggested: <reason>", or "own capabilities".
+When the project's own list, read in its place, fails too, the line is "Failed
+to load: <reason>" instead. The notice is red when anything is unread, and
+amber when suggestions are only limited.
 
 "Select an entry." is not shown when the project or the list of the axis
 shown failed, since there is nothing to select from.
@@ -137,8 +139,10 @@ own failure has a Retry beside it that reads that page again.
 again" is shown only when a list failed, not when only suggestions did. The
 notice shows either.
 
-**D7. A page already shown stays when a later read of it fails.** The reason
-goes in the notice, whose Retry then reads the page again too. A form over an
+**D7. A page already shown stays when a later read of it fails.** The notice
+says "This page could not be read again, and shows what was read before:
+<reason>", since the page may be out of date, or its item gone. Its Retry then
+reads the page again too. A form over an
 item's page is drawn only while the item is known, so dropping the item closed
 the form. TCW-185 recorded the old behavior in a test while rewriting this
 code; it was not chosen there for a reason of its own.
@@ -166,7 +170,8 @@ the same addresses, which both backends serve.
 - **UC-3, UC-4**: a scope that covers a missing project is answered with
   `unavailable` in the list itself, which is unchanged, unless the missing
   project is the served project's own parent: the server then answers 503 for
-  every scope but `own`, and the page says so. That is a separate item (TCW-248),
+  the taxonomy and capability lists under every scope but `own`, and the page
+  says so. Work items are listed under every scope. That is a separate item (TCW-248),
   and a known gap of UC-6.
 - **UC-5, S-3**: in Jira mode the board read can fail while the records
   succeed (Jira unreachable and no fallback). The Taxonomy and Capabilities
@@ -208,8 +213,8 @@ answers.
 11. `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm check:build` and CI's
     `pytest` pass.
 12. An item's page, and a form over it with what was typed, stay when a later
-    read of the item fails, with "Failed to load: <reason>" above; Retry reads
-    the item again. A term's page stays likewise.
+    read of the item fails, with a line above saying that the page shows what
+    was read before, and why; Retry reads the item again. A term's page stays likewise.
 13. After the board failed and the project stops keeping work, Retry removes
     the board's failure.
 14. With two Retries, an older failure that answers last is not shown.
@@ -218,6 +223,11 @@ answers.
 16. A properties form whose item was read again since it opened sends only what
     its user changed, with the values it opened with as the expected ones
     (`work-forms.test.tsx`).
+17. A list read that a save started, and a scope change has overtaken, changes
+    nothing when it answers: no failure, no list, no message.
+18. The notice speaks only of the axis whose suggestions are limited, is amber
+    when nothing is unread and red otherwise, and says "Failed to load" when
+    the project's own list cannot be read either.
 
 ## Risks
 
@@ -233,7 +243,8 @@ answers.
 
 ## Notes
 
-A reviewer read the change on 2026-12-18, before the first implement round was
-written, and recommended a rejection. D7, the last three sentences of D1, the
-read of the own list in D3, the UC-3 and UC-4 line, and criteria 12 to 15 come
-from that review.
+Two reviewers read the change on 2026-12-18, before the first implement round
+was written, and each recommended a rejection. From the first come D7, the read
+of the own list in D3, the UC-3 and UC-4 line, and criteria 12 to 15; from the
+second D8, the numbering in D1, the wording of D4 and D7, and criteria 16 to
+18.
