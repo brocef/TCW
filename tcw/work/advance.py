@@ -233,9 +233,10 @@ def _keep_starts(item: Item, target: str, config: WorkConfig, layout: Layout,
     (TCW-5), once. A move to the implementation stage or before it, from a
     stage where the work may have begun, or from none, records that the start
     has passed instead: a later move must not take an edited record for it.
-    A round says the same."""
+    So does discarding it, since it may be taken up again at any stage. A
+    round says the same."""
     begins = implementation_stage(config.enabled)
-    if begins is None or position(target) > position(begins) \
+    if (position(target) > position(begins) and target != discard_stage()) \
             or layout.starts_file(item.slug).exists() \
             or layout.next_round(item.slug, begins).name != "round-1.md":
         return

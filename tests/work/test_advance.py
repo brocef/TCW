@@ -659,3 +659,35 @@ def test_tcw5_a_start_that_cannot_be_written_keeps_the_move_and_says_so(
     outcome = w.advance(slug)
     assert (outcome.code, outcome.stage) == (codes.MOVED_WITH_PROBLEM, "implement")
     assert "the disk is full" in outcome.messages[0]
+
+
+def test_tcw5_discarding_an_item_at_work_keeps_that_it_had_started(changing):
+    w, slug = changing
+    w.layout.capabilities_file(slug).unlink()
+    w.advance(slug)
+    w.advance(slug, to="discarded", reason="not now")
+    w.reader.revisions[CAP] = "c2"
+    w.declare(slug, f"changed: [{CAP[1]}]\n")
+    assert w.advance(slug, to="plan", reason="after all").stage == "plan"
+    assert w.advance(slug).stage == "implement"
+    assert w.advance(slug).stage == "review"
+
+
+@pytest.mark.parametrize("came_from, target", [
+    (None, "plan"), ("request", "spec"), ("discarded", "plan")])
+def test_tcw5_no_start_is_kept_before_the_work_can_have_begun(changing, came_from, target):
+    """So the next move into implementation still records the starts."""
+    w, slug = changing
+    w.backend.set_reported_stage(slug.folder, came_from)
+    assert w.advance(slug, to=target, force=True, reason="r").stage == target
+    assert starts(w, slug) is None
+
+
+def test_tcw5_a_record_that_can_no_longer_be_read_is_not_taken_for_a_change(changing):
+    w, slug = changing
+    w.advance(slug)
+    w.reader.revisions[TERM] = "t2"
+    del w.reader.revisions[CAP]
+    outcome = w.advance(slug)
+    assert outcome.code == codes.REFUSED and CAP[1] in outcome.messages[0], outcome
+    assert "could not be read" in outcome.messages[0] and TERM[1] not in outcome.messages[0]

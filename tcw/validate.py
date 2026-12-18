@@ -889,22 +889,22 @@ def _work_target_findings(project_root: Path, registry,
             problems += _declaration_findings(layout, backend.project,
                                               folders={target.ref})
         return problems
-    if item.stage is not None and table_stage(item.stage).kind != TERMINAL \
-            and layout.capabilities_file(item.slug).exists():
+    active = item.stage is not None and table_stage(item.stage).kind != TERMINAL
+    if active and layout.capabilities_file(item.slug).exists():
         reader = project_reader(project_root, registry)
         problems += [Finding(problem_level(message),
                              str(layout.capabilities_file(item.slug)), message)
                      for message in records_problems(layout, item.slug, reader,
                                                      finished=False)]
-        if (problem := starts_file_problem(layout, item.slug)):
-            problems.append(Finding("error", str(layout.starts_file(item.slug)),
-                                    problem))
     elif isinstance(backend, JiraBackend):
+        active = False               # what follows reads the starts file too
         # A finished item's records are not checked, but in Jira mode a full
         # `tcw validate` reports a malformed file whatever the stage, so this
         # does too.
         problems += _declaration_findings(layout, backend.project,
                                           folders={target.ref})
+    if active and (problem := starts_file_problem(layout, item.slug)):
+        problems.append(Finding("error", str(layout.starts_file(item.slug)), problem))
     refs = ([("parent", item.parent)] if item.parent else []) + \
         [("blocked-by", ref) for ref in item.blocked_by]
     for name, ref in refs:
@@ -983,13 +983,13 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     for item in items:
         if item.stage is None or table_stage(item.stage).kind == TERMINAL:
             continue
+        if (problem := starts_file_problem(layout, item.slug)):
+            findings.append(Finding("error", str(layout.starts_file(item.slug)), problem))
         path = layout.capabilities_file(item.slug)
         if not path.exists():
             continue
         if reader is None:
             reader = project_reader(project_root, registry)
-        if (problem := starts_file_problem(layout, item.slug)):
-            findings.append(Finding("error", str(layout.starts_file(item.slug)), problem))
         for message in records_problems(layout, item.slug, reader, finished=False):
             findings.append(Finding(problem_level(message), str(path), message))
     note = None

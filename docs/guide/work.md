@@ -274,7 +274,10 @@ When an item with a `capabilities.yaml` first moves into `implement`, TCW
 writes `capabilities-start.yaml` beside it: what each record listed as
 `changed` was at that moment, as a short code made from its content. The
 records gate compares the records with it. Only TCW writes this file. Commit
-it with the item's folder, and do not edit it.
+it with the item's folder, and do not edit it. An item that leaves `implement`
+for an earlier stage, or is discarded there, and has no such file yet gets an
+empty one, also when it has no `capabilities.yaml`: it says that the start has
+passed, so that a record edited in the meantime is never taken for the start.
 
 ## Moving an item
 

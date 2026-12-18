@@ -654,3 +654,36 @@ def test_tcw5_an_attachment_is_part_of_the_record(tmp_path):
         notes.write_text(text)
         seen.add(production_reader(root).revision(*name))
     assert len(seen) == 3
+
+
+def test_tcw5_the_revision_counts_what_is_said_and_not_how(tmp_path):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing", body="What it does.")
+    name = ("capabilities", "solo.capabilities/x/y")
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    ask = lambda: production_reader(root).revision(*name)
+    version, rest = state.read_text().split("\n", 1)
+    state.write_text(f"{version}\nPriority: P1\nSince: 2026-01-01\n{rest}")
+    first = ask()
+    assert first
+    state.write_text(f"{version}\n{rest}Since: 2026-01-01\nPriority: P1\n")
+    (state.parent / "description.md").write_text("\nWhat it does.\n\n")
+    assert ask() == first
+    (state.parent / "resources").mkdir()
+    (state.parent / "resources" / "a.md").write_text("A")
+    second = ask()
+    (state.parent / "resources" / "a.md").rename(state.parent / "resources" / "b.md")
+    assert len({first, second, ask()}) == 3
+
+
+@pytest.mark.parametrize("damage", [
+    lambda text: text.split("\n", 1)[1],                     # no version
+    lambda text: "tcw-version: 99.0.0\n" + text.split("\n", 1)[1],
+    lambda text: text + "on: 1\n",                           # a key that is no text
+])
+def test_tcw5_a_record_this_tcw_cannot_read_has_no_revision(tmp_path, damage):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing")
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    state.write_text(damage(state.read_text()))
+    assert production_reader(root).revision("capabilities", "solo.capabilities/x/y") is None

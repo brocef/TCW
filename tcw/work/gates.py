@@ -23,7 +23,8 @@ from typing import Callable, Iterable, NamedTuple, Protocol
 
 import yaml
 
-from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
+from tcw.errors import (InheritedUnavailable, ProjectGraphError, StateFileProblem,
+                        Unreachable)
 from tcw.ids import FullId, IdError, parse_stored
 from tcw.locate import FOUND, MISSING as MISSING_OBJECT, UNRESOLVED
 from tcw.output import wrote
@@ -259,12 +260,22 @@ def _start_problems(layout: Layout, slug: Slug, declared: Declared,
                     reader: RecordsReader) -> list[str]:
     if (problem := starts_file_problem(layout, slug)):
         return [problem]
-    starts = read_starts(layout.starts_file(slug))
-    return [f"{name}: declared changed, but in this checkout it is as it was when "
-            f"the implementation started; change the record, or take the entry out of "
-            f"{layout.capabilities_file(slug).name} if it was listed by mistake"
-            for namespace, name in _changed(declared)
-            if name in starts and reader.revision(namespace, name) == starts[name]]
+    starts, problems = read_starts(layout.starts_file(slug)), []
+    for namespace, name in _changed(declared):
+        if name not in starts:
+            continue
+        revision = reader.revision(namespace, name)
+        if revision is None:
+            problems.append(f"{name}: declared changed, but it could not be read to "
+                            f"compare it with what it was when the implementation "
+                            f"started")
+        elif revision == starts[name]:
+            problems.append(f"{name}: declared changed, but in this checkout it is as it "
+                            f"was when the implementation started; change the record, or "
+                            f"take the entry out of "
+                            f"{layout.capabilities_file(slug).name} if it was listed by "
+                            f"mistake")
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -364,7 +375,10 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
     problems += [p for kind, name in declared.terms()
                  if (p := _term_problem(kind, name, reader, finished))]
     if finished:
-        problems += _start_problems(layout, slug, declared, reader)
+        # An entry the questions above already refuse is not refused twice.
+        refused = {p.split(": ", 1)[0] for p in problems}
+        problems += [p for p in _start_problems(layout, slug, declared, reader)
+                     if p.split(": ", 1)[0] not in refused]
     return problems
 
 
@@ -521,7 +535,8 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
 
 # An entry whose owner's view cannot be built here is unchecked, like one
 # that cannot be read (TCW-112 Design 7.1).
-_READ_ERRORS = (RefError, ValueError, yaml.YAMLError, InheritedUnavailable)
+_READ_ERRORS = (RefError, ValueError, yaml.YAMLError, InheritedUnavailable,
+                StateFileProblem)
 
 
 def _unchecked_from(error: Exception) -> Unchecked:
@@ -617,7 +632,8 @@ class _LedgerReader:
                 store = self.locator.owner_store(full_id.project, namespace,
                                                  self.project_root)
             return None if store is None else store.own_revision(full_id.id_path)
-        except (IdError, Unreachable, ProjectGraphError, OSError, *_READ_ERRORS):
+        except (IdError, Unreachable, ProjectGraphError, OSError, TypeError,
+                *_READ_ERRORS):              # TypeError: a key that is no text
             return None
 
 
