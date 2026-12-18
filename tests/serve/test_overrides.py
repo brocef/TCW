@@ -443,12 +443,13 @@ def test_tcw247_a_kind_or_vocabulary_that_depends_on_the_parent_is_refused(alone
     assert save(served, "taxonomy", "thing", {"body": "Text."}).status == 200
 
 
-def test_tcw247_an_entry_only_the_parent_has_answers_503(alone):
-    _, served = alone
-    for path in ("/api/capabilities/cli%2Fy", "/api/taxonomy/money",
-                 "/api/capabilities/core.capabilities%2Fcli%2Fy"):
-        assert served.get(path).status in (503, 404), path
-    assert_error(served.get("/api/taxonomy/money"), 404, "not-found")
+@pytest.mark.parametrize("path,status,code", [
+    ("/api/capabilities/cli%2Fy", 404, "not-found"),
+    ("/api/taxonomy/money", 404, "not-found"),
+    ("/api/capabilities/cli%2Fy?scope=up", 503, "inherited-unavailable"),
+    ("/api/capabilities/core.capabilities%2Fcli%2Fy", 503, "unreachable")])
+def test_tcw247_an_entry_only_the_parent_has_cannot_be_read(alone, path, status, code):
+    assert_error(alone[1].get(path), status, code)
 
 
 def test_tcw247_with_the_parent_here_nothing_is_unavailable(served):

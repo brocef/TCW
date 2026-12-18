@@ -64,7 +64,7 @@ With `app` as above, holding a capability `own-cap`, a term `widget`, and `share
 3. Saving a field or the description of `own-cap`, and the description or a label of `widget`, writes it, answers 200 with the new revision, and a second save with that revision works. A save with an old revision is refused with 409.
 4. A revision read without `core` is refused as stale once `core` is back, and the other way round.
 5. A Feature whose own declaration has both kind and vocabulary can be saved, and emptying its vocabulary is refused as today. Changing the kind or vocabulary of an own term that does not set both is refused with 503 naming `core`, and nothing is written. Changing its description is saved.
-6. `GET` of an entry that only `core` has answers 503 as before.
+6. `GET` of an entry that only `core` has answers as before: 404 by its path alone, as the command line exits 4, and 503 by `core`'s full identifier or under `scope=up`.
 7. With `core` present, every answer is as before and has no `unavailable`.
 
 ## Risks
