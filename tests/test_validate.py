@@ -780,7 +780,7 @@ def test_tcw208_a_folder_in_the_clones_place_is_not_called_the_clone(tmp_path, c
     _unfetched(root, component, path="docs/store", checkout="../clone")
     [found] = [f for f in validate(root) if "clone" in f.message]
     assert found.severity == "error", found
-    assert "is not a git repository" in found.message and "up to date" not in found.message
+    assert "is not a clone" in found.message and "up to date" not in found.message
 
 
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
