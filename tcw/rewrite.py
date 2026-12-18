@@ -35,6 +35,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE
                                 read_record, walk)
 from tcw.reference_fields import Field, fields_of
 from tcw.output import path_text
+from tcw.store.yaml_source import safe_load
 from tcw.work.layout import STARTS_FILE
 
 #: `(old, new)` pairs of full identifiers a move changes.
@@ -241,7 +242,7 @@ def _scalar_text(value: str, style: str | None) -> str:
     # A plain value changes only in an identifier's characters, which need
     # no quotes where the old value needed none.
     try:
-        same = yaml.safe_load(value) == value and "\n" not in value
+        same = safe_load(value) == value and "\n" not in value
     except yaml.YAMLError:
         same = False
     return value if same else "'" + value.replace("'", "''") + "'"
@@ -249,7 +250,7 @@ def _scalar_text(value: str, style: str | None) -> str:
 
 def _reads_as_text(value: str) -> bool:
     try:
-        return isinstance(yaml.safe_load(value), str)
+        return isinstance(safe_load(value), str)
     except yaml.YAMLError:
         return True
 
@@ -497,7 +498,7 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
             span = yaml_span(text, front)
             if span is None:
                 continue
-            data = yaml.safe_load(text[span[0]:span[1]])
+            data = safe_load(text[span[0]:span[1]])
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             continue
         from tcw.reference_fields import tokens
@@ -539,7 +540,7 @@ def unreadable_records(active_root: Path) -> list[str]:
                 declared = root / id_path / _CAPABILITIES_FILE
                 if declared.is_file():
                     try:
-                        yaml.safe_load(declared.read_text(encoding="utf-8"))
+                        safe_load(declared.read_text(encoding="utf-8"))
                     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
                         out.append(f"{path_text(declared)}: cannot be read: {error}")
     return out

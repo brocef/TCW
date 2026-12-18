@@ -8,7 +8,7 @@ import yaml
 from tcw.output import path_text
 
 
-def load(text: str, path: Path | str, loader: type = yaml.SafeLoader):
+def load(text: str, path: Path | str | None, loader: type = yaml.SafeLoader):
     """`yaml.load(text, Loader=loader)`, with `path` as the name in its errors.
 
     Handed a plain string, PyYAML calls it `"<unicode string>"` in every error
@@ -18,13 +18,39 @@ def load(text: str, path: Path | str, loader: type = yaml.SafeLoader):
     keeps both. Two errors still name no file: a character YAML forbids is
     refused while the loader is built, before it has a name, and a duplicate
     key (`UniqueKeyLoader`) is raised with no position at all. A key that is a
-    list or mapping (`UniqueKeyLoader`) names the file and its line."""
+    list or mapping (`UniqueKeyLoader`) names the file and its line.
+
+    A value that cannot exist, such as the date `2026-13-45`, is a YAML error
+    too. PyYAML builds dates and numbers with Python's own types and lets their
+    plain `ValueError` out, which names no file and which no reader of a file
+    expects (TCW-254)."""
     parser = loader(text)
-    parser.name = path_text(path)
+    if path is not None:
+        parser.name = path_text(path)
+    place = None
+    build = parser.construct_object
+
+    def construct_object(node, deep=False):
+        nonlocal place
+        try:
+            return build(node, deep=deep)
+        except ValueError:
+            place = place or node.start_mark       # the innermost value's
+            raise
+
+    parser.construct_object = construct_object
     try:
         return parser.get_single_data()
+    except ValueError as error:
+        raise yaml.constructor.ConstructorError(None, None, str(error), place) from None
     finally:
         parser.dispose()
+
+
+def safe_load(text: str, path: Path | str | None = None):
+    """`yaml.safe_load(text)`, with `load`'s errors. The one way TCW reads YAML
+    with the plain loader: a guard refuses `yaml.safe_load` elsewhere."""
+    return load(text, path)
 
 
 class UniqueKeyLoader(yaml.SafeLoader):

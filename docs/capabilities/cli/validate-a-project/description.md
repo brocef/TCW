@@ -12,7 +12,8 @@ notes such as a `TCW_PROJECT_<ID>` override in effect.
 
 There are three severities, and only one fails the run:
 
-- `error` — malformed YAML, a broken `tcw://` link, a `tcw-work-item.yaml` that cannot be
+- `error` — malformed YAML, which includes a value that cannot exist, such as
+  the date `2026-13-45`, at its file and line, a broken `tcw://` link, a `tcw-work-item.yaml` that cannot be
   read, a taxonomy or capabilities problem (including a capability record that
   still carries the retired `Planning doc` or `Tracker` field), or a
   configuration problem in any layer — `.tcw/tcw-config.yaml`, the user-wide
@@ -85,7 +86,9 @@ and a malformed `repository` block (naming the configuration key). The second is
 other two are errors. The last is
 reported even when no local store can be opened to report it through. A store
 that cannot be opened is one finding beside the others rather than the end of
-the run, so one unprovisioned store does not hide the rest. A `<component>.path`
+the run, so one unprovisioned store does not hide the rest. When the taxonomy's
+`path` is wrong, the capabilities, which refer to it, are not checked, and a
+note on standard error says so. A `<component>.path`
 that names a file rather than a folder, in a project that also declares a home
 repository it has not obtained, is two findings, not one; a configured path that
 simply does not exist stays silent when a home repository is declared, because

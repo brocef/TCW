@@ -61,6 +61,7 @@ from tcw.work.model import (
     validate_changes,
 )
 from tcw.output import path_text
+from tcw.store.yaml_source import safe_load
 
 #: A whole Jira key.
 KEY = re.compile(r"^[A-Z][A-Z0-9_]*-[1-9][0-9]*$")
@@ -205,7 +206,7 @@ def _item_file_problems(path: Path, key: str, site: str) -> list[Finding]:
     TCW cannot read is reported for that alone (Design 1.5)."""
     where = str(path)
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = safe_load(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return [Finding("error", where, UNMADE_MESSAGE)]
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:

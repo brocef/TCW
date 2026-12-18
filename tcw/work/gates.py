@@ -31,6 +31,7 @@ from tcw.output import wrote
 from tcw.reference_fields import names as ref_names
 from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
+from tcw.store.yaml_source import safe_load
 from tcw.work.layout import ACCEPTED, Layout
 from tcw.work.model import STAGES, Item, Slug
 
@@ -142,7 +143,7 @@ def parse_declarations(path: Path) -> Declared | str:
     if not path.exists():
         return Declared()
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = safe_load(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if raw is None:
@@ -195,7 +196,7 @@ def read_starts(path: Path) -> dict[str, str] | str:
     if not path.exists():
         return {}
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = safe_load(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if not isinstance(raw, dict) or set(raw) != {"schema", "revisions"} \

@@ -210,7 +210,9 @@ stops after the configuration findings and that problem.
   `\x`, `C:/x`) or starts with `~`, and
   stores that lie inside one another, share a folder, or whose folder
   addresses loop.
-- **YAML files** in the stores load cleanly, duplicate keys included. In a
+- **YAML files** in the stores load cleanly, duplicate keys included. A value
+  that cannot exist, such as the date `2026-13-45`, is an error like any other
+  malformed YAML. In a
   project whose `record-layout` is `front-matter`, so does the front matter
   of each record's `description.md`: front matter that does not parse,
   repeats a key or is not a mapping is reported at `description.md`, with

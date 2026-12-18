@@ -54,7 +54,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 state_text, walk)
 from tcw.output import path_text, shown as _shown
 from tcw.ownership import require_clear
-from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
+from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml, safe_load
 from tcw.store.base import (
     CAP_FIELDS, CAP_LIFECYCLES, MIGRATION_GUIDE, CAP_PRIORITIES, CAP_STATUSES,
     RETIRED_CAP_FIELDS, RETIRED_PROJECTS_KEY, retired_key_problem,
@@ -643,6 +643,10 @@ def init(components: list[str], root: Path, project_id: str | None = None,
                     if others else "")
             try:
                 resolve_store(STORE_CLASSES[c], root)
+            except StoreDeclarationError as error:
+                # What is declared is wrong, or the repository is here without
+                # the folder: provisioning refuses that too (TCW-254).
+                raise ValueError(f"{error}.{rest}" if rest else str(error)) from None
             except ValueError:
                 raise ValueError(
                     f"{path_text(root / SENTINEL)}: {c} declares a repository; run `tcw project provision` "
@@ -1148,7 +1152,11 @@ def passed_over_stores(project_root: Path, mapping: object) -> list[str]:
         if not isinstance(configured, str) or not configured.strip() \
                 or has_scheme(configured) or url is None:
             continue
-        found = store_passed_over(project_root, Path(configured).expanduser(), url)
+        try:
+            value = Path(configured).expanduser()
+        except RuntimeError:         # a `~name` naming no user; reported as any `~` path
+            continue
+        found = store_passed_over(project_root, value, url)
         if found is not None:
             out.append(passed_over_message(f"{component}.path", *found, url))
     return out
@@ -4172,7 +4180,11 @@ def store_location(project_root: Path, component: str, configured: str | None, *
     if configured is None:
         return project_root / "docs" / component
     if not has_scheme(configured):
-        value = Path(configured).expanduser()
+        try:
+            value = Path(configured).expanduser()
+        except RuntimeError as error:          # as `checkout_root` says it
+            raise StoreDeclarationError(f"{component}.path: '{configured}' cannot be "
+                                        f"resolved: {error}") from None
         if value.is_absolute():            # names a place, not an offset
             return value
         return anchor_configured_path(project_root, value, url) / value
@@ -4747,7 +4759,7 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
             return f"{project_id}: {url}: {legacy_message(clone / at)}"
         return f"{project_id}: {url} has no TCW project at '{where}'"
     try:
-        mapping = yaml.safe_load(config.read_text(encoding="utf-8"))
+        mapping = safe_load(config.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         return f"{project_id}: {url}: {where}/{SENTINEL} cannot be read: {error}"
     problem = version_problem(mapping)
@@ -4758,7 +4770,7 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
         return f"{project_id}: {url} holds project '{declared}' at '{where}', not '{project_id}'"
     if subfolder and (clone / SENTINEL).is_file():
         try:
-            top = yaml.safe_load((clone / SENTINEL).read_text(encoding="utf-8"))
+            top = safe_load((clone / SENTINEL).read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             top = None
         other = top.get("id") if isinstance(top, dict) else None

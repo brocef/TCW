@@ -23,6 +23,7 @@ import yaml
 from tcw.errors import Refused, UsageError
 from tcw.work.model import DOCUMENT, NO_ARTIFACT, ROUNDS, Slug, Stage, stage as table_stage
 from tcw.output import path_text
+from tcw.store.yaml_source import safe_load
 
 ROUND_NAME = re.compile(r"^round-([1-9][0-9]*)\.md$")
 HANDOFF_NAME = re.compile(r"^handoff-\d{8}T\d{6}Z\.md$")
@@ -57,7 +58,7 @@ def front_matter(text: str) -> object:
     """A document's front matter, parsed; None when it has none. Raises
     `yaml.YAMLError` when it does not parse."""
     meta, _ = split_front_matter(text)
-    return None if meta is None else yaml.safe_load(meta)
+    return None if meta is None else safe_load(meta)
 
 
 def round_verdict(path: Path) -> Verdict:

@@ -42,7 +42,7 @@ from tcw.object_folders import STATE_FILES, walk
 from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
-from tcw.store.yaml_source import load as _load_named_yaml
+from tcw.store.yaml_source import load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
@@ -293,6 +293,30 @@ def _configured_path_problem(project_root: Path, comp: str) -> str | None:
         # second, differently worded copy of the same fault.
         return None
     return None
+
+
+def _path_findings(project_root: Path, comp: str,
+                   findings: list[Finding]) -> list[Finding]:
+    """`_configured_path_problem` as a finding, unless an error among
+    `findings`, the component's own, already says it."""
+    configured = _configured_path_problem(project_root, comp)
+    if configured is None:
+        return []
+    configured = _config_message(ValueError(configured), project_root)
+    if any(f.severity == "error" and configured in f.message for f in findings):
+        return []
+    return [Finding("error", _config_file(project_root), configured)]
+
+
+def _is_the_taxonomys(finding: Finding, reported: Finding | None) -> bool:
+    """Whether a finding of the capabilities check is only that the taxonomy,
+    which it opens, is not where its `path` says: `reported` is the finding
+    that said so, None when the configuration checks did (TCW-254 D4)."""
+    said = finding.message.removeprefix("capabilities: ")
+    if said == finding.message:
+        return False
+    return said.startswith("taxonomy.path") or (
+        reported is not None and said == reported.message.removeprefix("taxonomy.path: "))
 
 
 def _location_findings(project_root: Path) -> dict[str, "Finding | None"]:
@@ -682,7 +706,7 @@ def _layout_version_findings(project_root: Path) -> list[Finding]:
     try:
         layout = layout_of(load_config(path))
         # `load_config` leaves out the version, which is about the file.
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = safe_load(path.read_text(encoding="utf-8"))
         version = raw.get(VERSION_KEY) if isinstance(raw, dict) else None
         older = isinstance(version, str) and _pair(version) < _pair(LAYOUT_SINCE)
     except (ValueError, OSError, yaml.YAMLError):
@@ -752,12 +776,17 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
                 continue            # reported once, at its key
             # Before the component's own check, so a project reads "your path is
             # broken" ahead of whatever the store it fell back to has to say.
-            configured = _configured_path_problem(project_root, comp)
-            if configured is not None:
-                problems.append(Finding("error", _config_file(project_root),
-                                        f"{comp}.path: {configured}"))
-            problems += _run_check(project_root, comp, target.ref if target else None,
-                                   unavailable)
+            findings = _run_check(project_root, comp, target.ref if target else None,
+                                  unavailable)
+            if comp == "capabilities" and "taxonomy" in unusable:
+                kept = [f for f in findings
+                        if not _is_the_taxonomys(f, unusable["taxonomy"])]
+                if len(kept) < len(findings):
+                    notes.append("capabilities checks skipped: the taxonomy they "
+                                 "refer to cannot be opened, as said above")
+                findings = kept
+            problems += _path_findings(project_root, comp, findings)
+            problems += findings
 
     # (d) With the component checks skipped by a YAML problem, each tree store
     # still says whether it can open and whether a pre-2.5.0 store config is
@@ -786,12 +815,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
         findings, note = _work_findings(project_root, registry)
         # A path that cannot be used, when the store it falls back to opens or
         # is only not fetched; any other failure to open already names it.
-        configured = _configured_path_problem(project_root, "work")
-        if configured is not None:
-            configured = _config_message(ValueError(configured), project_root)
-            if not any(f.severity == "error" and configured in f.message
-                       for f in findings):
-                problems.append(Finding("error", _config_file(project_root), configured))
+        problems += _path_findings(project_root, "work", findings)
         problems += findings
         if note is not None:
             notes.append(note)

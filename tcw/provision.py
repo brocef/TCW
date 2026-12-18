@@ -393,8 +393,9 @@ def _found_at_entry(registry, planned: Planned) -> bool:
 
 def _declares(folder: Path, project_id: str) -> bool:
     import yaml
+    from tcw.store.yaml_source import safe_load
     try:
-        mapping = yaml.safe_load((Path(folder) / ".tcw" / "tcw-config.yaml")
+        mapping = safe_load((Path(folder) / ".tcw" / "tcw-config.yaml")
                                  .read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return False

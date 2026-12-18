@@ -213,3 +213,15 @@ def test_names_in_open_py_are_in_single_quotes():
     source = (PACKAGE / "work/open.py").read_text(encoding="utf-8")
     assert _backticked_values(source) == []
     assert _backticked_values('x = f"a `{name}` b"\n')
+
+
+def test_yaml_is_read_through_one_module():
+    """`yaml.safe_load` lets a plain `ValueError` out for a value that cannot
+    exist, such as an impossible date; `yaml_source.safe_load` does not
+    (TCW-254). `tcw/migrate` reads 3.x files with its own messages."""
+    calls = [f"{path.relative_to(PACKAGE).as_posix()}:{node.lineno}" for path in SOURCES
+             if path.relative_to(PACKAGE).parts[0] != "migrate"
+             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+             if isinstance(node, ast.Call)
+             and ast.unparse(node.func) in ("yaml.safe_load", "yaml.load")]
+    assert calls == []

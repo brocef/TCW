@@ -43,6 +43,7 @@ from tcw.object_folders import (DESCRIPTION, FRONT_MATTER, LAYOUT_KEY, LAYOUT_SI
 from tcw.project_files import VERSION_KEY, version_problem
 from tcw.removal import remove_file
 from tcw.output import path_text
+from tcw.store.yaml_source import safe_load
 
 #: The stores this command converts: a work item always has its state file.
 NAMESPACES = ("taxonomy", "capabilities")
@@ -103,7 +104,7 @@ def _mapping(text: str, path: Path) -> tuple[dict | None, str | None]:
         except yaml.YAMLError as error:
             raise (front_matter.on_file_lines(error) if path.name == DESCRIPTION
                    else error)
-    except (yaml.YAMLError, ValueError) as error:    # ValueError: an impossible date
+    except yaml.YAMLError as error:
         return None, f"{path_text(path)}: cannot be read: {' '.join(str(error).split())}"
     problem = version_problem(data, state=True)
     if problem is not None:
@@ -271,7 +272,7 @@ def plan(project_root: Path, to: str | None) -> Conversion:
                 continue
             conversion.records.append(Record(steps, read))
     text = conversion.config_read = config_edit.read_text(config_path)
-    raw = yaml.safe_load(text) if text else {}
+    raw = safe_load(text) if text else {}
     edits = _config_edits(config, raw, target, config.get(LAYOUT_KEY))
     if edits:
         if not os.access(config_path, os.W_OK):

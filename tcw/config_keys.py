@@ -213,8 +213,8 @@ def read_override(name: str, text: str) -> tuple[Override | None, list[str]]:
         value: Any = text
     else:
         try:
-            from tcw.store.yaml_source import UniqueKeyLoader
-            value = yaml.load(text, UniqueKeyLoader)
+            from tcw.store.yaml_source import UniqueKeyLoader, load
+            value = load(text, None, UniqueKeyLoader)
         except yaml.YAMLError as error:
             if str(error).startswith("duplicate key"):
                 return None, [f"{name}: is not valid YAML: a key appears twice"]

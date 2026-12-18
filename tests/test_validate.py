@@ -818,3 +818,26 @@ def test_tcw208_a_blocker_in_a_store_not_fetched_is_unresolved(tmp_path):
          "blocked-by": ["other.work/2026-01-01-y"]}))
     [found] = [f for f in validate(root) if "other.work/2026-01-01-y" in f.message]
     assert found.severity == "unresolved" and "not been fetched" in found.message, found
+
+
+# -- TCW-254: the advice of `tcw project new` ----------------------------------------
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
+def test_tcw254_project_new_does_not_advise_a_fetch_that_would_be_refused(
+        tmp_path, component):
+    """The clone is here without the folder: provisioning refuses it too."""
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "clone" / ".git").mkdir(parents=True)
+    _unfetched(root, component, path="docs/mistyped", checkout="../clone")
+    with pytest.raises(ValueError, match="mistyped") as caught:
+        init([component], root)
+    assert "project provision" not in str(caught.value)
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
+def test_tcw254_project_new_still_advises_fetching_what_is_not_here(tmp_path, component):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, component)
+    with pytest.raises(ValueError, match="run `tcw project provision` to fetch it"):
+        init([component], root)

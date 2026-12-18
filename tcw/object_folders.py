@@ -39,6 +39,7 @@ from tcw.output import shown
 from tcw.removal import remove_empty_folder
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
 from tcw.output import path_text
+from tcw.store.yaml_source import safe_load
 
 #: Each namespace's state file (Design 1.1).
 STATE_FILES = {"taxonomy": "tcw-taxonomy.yaml",
@@ -586,7 +587,7 @@ def parse_state_text(text: str, file: Path) -> tuple[dict | None, str | None]:
     """`read_state` of a state file whose text is `text`, read from no disk
     (TCW-116 B3; plan Decided 8). What `yaml.safe_load` raises is the
     caller's, as for `read_state`."""
-    return _versioned(yaml.safe_load(text))
+    return _versioned(safe_load(text))
 
 
 CONVERT_HINT = "run 'tcw project convert-records'"
