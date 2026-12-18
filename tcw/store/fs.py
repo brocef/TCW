@@ -1878,7 +1878,7 @@ class FsTreeStore:
                 # Not provisioned, declared wrongly, or any other reason its
                 # store cannot open (Design 1.3's third case).
                 raise registry.unavailable(self.project_id, entry.id, self.COMPONENT,
-                                           store_message=str(error)) from None
+                                           store_error=error) from None
             if store.root.is_dir():
                 found.append((entry.id, store))
         return found

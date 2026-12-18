@@ -427,12 +427,13 @@ _READ_ERRORS = (RefError, ValueError, yaml.YAMLError, InheritedUnavailable)
 def _unchecked_from(error: Exception) -> Unchecked:
     """The `Unchecked` answer for a caught exception, saying whether its cause
     is that something is not on this machine (TCW-147): a project
-    (`Unreachable`), a store's repository (`StoreNotProvisioned`), or a
-    project the owner inherits from (`InheritedUnavailable` whose `reason` is
-    `"missing"`). An `InheritedUnavailable` for an unreadable parent or store,
-    and every other error, is something on this machine that is wrong."""
+    (`Unreachable`), a store's repository (`StoreNotProvisioned`), or either
+    of the two for a project the owner inherits from (`InheritedUnavailable`
+    that is `absent`, TCW-208). An `InheritedUnavailable` for an unreadable
+    parent or store, and every other error, is something on this machine that
+    is wrong."""
     absent = isinstance(error, (Unreachable, StoreNotProvisioned)) or (
-        isinstance(error, InheritedUnavailable) and error.reason == "missing")
+        isinstance(error, InheritedUnavailable) and error.absent)
     return Unchecked(str(error), absent=absent, cause=error)
 
 

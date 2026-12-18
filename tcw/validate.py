@@ -41,7 +41,7 @@ from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml
-from tcw.store.base import StoreLocationUnusable
+from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
     WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
@@ -331,6 +331,13 @@ def _config_message(error: Exception, project_root: Path) -> str:
     return text
 
 
+def _store_severity(error: BaseException | None) -> str:
+    """The severity of one of the project's own stores that cannot be opened:
+    `unresolved` when it is declared and has not been fetched here, so that a
+    fresh clone passes (UC-6), and `error` for anything else (TCW-208)."""
+    return "unresolved" if isinstance(error, StoreNotProvisioned) else "error"
+
+
 def _run_check(project_root: Path, comp: str, identifier: str | None = None,
                unavailable: list | None = None) -> list[Finding]:
     """One component's `check()`, or the reason its store could not be opened.
@@ -376,7 +383,7 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
                 problems.append(Finding("unresolved", _config_file(project_root),
                                         f"{comp}: {missed}"))
     except ValueError as e:
-        return [Finding("error", _config_file(project_root),
+        return [Finding(_store_severity(e), _config_file(project_root),
                         f"{comp}: {_config_message(e, project_root)}")]
     except InheritedUnavailable as e:
         if unavailable is not None:
@@ -741,8 +748,8 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     if yaml_syntax_error and target is None:
         for comp, root in trees.items():
             if isinstance(root, ValueError):
-                problems.append(Finding("error", _config_file(project_root),
-                                        f"{comp}: {root}"))
+                problems.append(Finding(_store_severity(root),
+                                        _config_file(project_root), f"{comp}: {root}"))
                 continue
             try:
                 store = STORE_CLASSES[comp].open(project_root)
@@ -809,7 +816,8 @@ def _work_target_findings(project_root: Path, registry,
         # Never stopped by an undecided key (TCW-109 Design 3.6).
         return []
     except TcwError as error:
-        return [Finding("error", config_file, _config_message(error, project_root))]
+        return [Finding(_store_severity(error.__cause__), config_file,
+                        _config_message(error, project_root))]
     folder = Path(backend.work_path) / target.ref
     # An id-path at any depth (TCW-111 Design 5); a folder that is no item of
     # this backend's is no target, whatever is on the disk.
@@ -905,7 +913,8 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
         # parent passes with a problem, as a warning there (TCW-109 1.6).
         return [], None
     except BackendError as error:
-        return [Finding("error", config_file, _config_message(error, project_root))], None
+        return [Finding(_store_severity(error.__cause__), config_file,
+                        _config_message(error, project_root))], None
     if isinstance(backend, JiraBackend):
         # Offline: nothing Jira owns is checked here (TCW-71 Design 9.1).
         # Rounds and declarations are files in both modes, so they are

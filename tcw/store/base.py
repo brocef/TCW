@@ -852,22 +852,23 @@ class ProjectRegistry(ABC):
 
     def unavailable(self, project_id: str, gap_id: str, axis: str, *,
                     subject: str | None = None, missing: bool | None = None,
-                    store_message: str | None = None):
+                    store_error: Exception | None = None):
         """Design 6.2's error: `gap_id`, missing or unreadable, would pass
         `axis` to `project_id`. The one place its messages are built.
         `subject` stands for the axis in the message (TCW-109 passes
         `configuration (work.tags)`); `missing` says which of the two it is
-        when the caller knows, else `link_state` does. `store_message`, when
+        when the caller knows, else `link_state` does. `store_error`, when
         given, is the third case (TCW-112 Design 1.3): `gap_id` is here and
         readable, but its store for `axis` cannot be opened, and this is
-        that store's own message."""
+        that store's own error."""
         from tcw.errors import InheritedUnavailable
         words = subject or axis
-        if store_message is not None:
+        if store_error is not None:
             return InheritedUnavailable(
                 f"'{project_id}' inherits its {words} from project '{gap_id}', whose "
-                f"{words} store cannot be read here: {store_message}",
-                project=gap_id, axis=axis, reason="store", detail=store_message)
+                f"{words} store cannot be read here: {store_error}",
+                project=gap_id, axis=axis, reason="store", detail=str(store_error),
+                absent=isinstance(store_error, StoreNotProvisioned))
         if missing is None:
             missing = self.link_state(gap_id) == "missing"
         if missing:

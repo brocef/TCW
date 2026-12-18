@@ -532,3 +532,38 @@ def test_every_list_reports_a_3x_entry_even_mid_work(tmp_path, text):
     declare(layout, text)
     [problem] = records_problems(layout, SLUG, production_reader(root), finished=False)
     assert "TCW 3.x reference" in problem and "tcw migrate" in problem
+
+
+# -- TCW-208: an owner whose parent's ledger is not on this machine ----------------------
+
+
+def _owner_inheriting_from(tmp_path, config: str, stores=("taxonomy",)):
+    from tests.projectfiles import write_manifest
+    from tests.test_tree_inheritance import capability, inherits, project
+    core = project(tmp_path, "core", stores=stores, config=config)
+    far = project(tmp_path, "far")
+    capability(far, "cli/x", Status="Supported")       # its name is core's to give
+    inherits(far, core)
+    app = project(tmp_path, "app")
+    write_manifest(app, {"far": "../far", "core": "../core"})
+    return app, core
+
+
+def test_tcw208_an_owner_whose_parents_ledger_is_not_fetched_is_absent(tmp_path):
+    from tcw.work.gates import _unchecked, problem_level
+    app, _ = _owner_inheriting_from(tmp_path, (
+        "capabilities:\n  repository:\n"
+        "    url: https://example.invalid/core-capabilities.git\n"))
+    answer = production_reader(app).capability("far.capabilities/cli/x")
+    assert isinstance(answer, Unchecked), answer
+    assert "whose capabilities store cannot be read here" in answer.reason
+    assert "has not been provisioned here" in answer.reason
+    assert answer.absent
+    assert problem_level(_unchecked("far.capabilities/cli/x", answer)) == "unresolved"
+
+
+def test_tcw208_an_owner_whose_parents_ledger_is_declared_wrongly_is_not(tmp_path):
+    app, _ = _owner_inheriting_from(tmp_path, "capabilities:\n  repository:\n    url: 7\n")
+    answer = production_reader(app).capability("far.capabilities/cli/x")
+    assert isinstance(answer, Unchecked), answer
+    assert not answer.absent

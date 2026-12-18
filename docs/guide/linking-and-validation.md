@@ -237,6 +237,10 @@ stops after the configuration findings and that problem.
   folder address is checked for its form and that its project can be
   located, not that the folder exists. A link into a project that is not on
   this machine is **unresolved**.
+- **Each store**, that it can be opened. One declared in a repository that has
+  not been fetched here is **unresolved**, with the command that fetches it, so
+  a fresh clone passes; its records are not checked. Any other reason, such as a
+  `path` that names a folder holding no store, is an **error**.
 - **Taxonomy and capabilities**: each of the project's own objects as the
   project sees it, combined with what it inherits; the references between
   records, `parent` included; and overrides, as
@@ -273,8 +277,8 @@ stops after the configuration findings and that problem.
   naming another project that is here and keeps none, and an entry whose
   ledger is here but cannot be read. An entry that could not be checked
   because what it needs is not on this machine is **unresolved**: its
-  project, the repository its ledger is kept in, or a project that ledger
-  inherits from. `tcw validate --remote` reports these the same way in a
+  project, the repository its ledger is kept in, a project that ledger
+  inherits from, or the repository that project's ledger is kept in. `tcw validate --remote` reports these the same way in a
   Jira-mode project. A change not
   made yet is not reported; the records gate, the check TCW itself runs before
   an item moves into the stage after `implement`

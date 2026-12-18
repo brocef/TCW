@@ -40,7 +40,8 @@ There are three severities, and only one fails the run:
   latest verdict round is invalid, or a stage ahead of its artifacts. The run
   still exits 0.
 - `unresolved` — something declared that cannot be checked from here: a project
-  that is not on this machine, or a reference into one. The run still exits 0.
+  that is not on this machine, a reference into one, or a store kept in a
+  repository that has not been fetched. The run still exits 0.
 
 **Connections between projects.** Missing or invalid IDs, a malformed
 `parents:` or `children:` entry, a project named both as a parent and as a
@@ -77,7 +78,9 @@ refuses like every other command.
 `<component>.path` that is simply wrong, a store declared in another repository
 but not yet provisioned here (naming the declared remote and the command that
 fetches that store, `tcw project provision --component <axis>`),
-and a malformed `repository` block (naming the configuration key). The last is
+and a malformed `repository` block (naming the configuration key). The second is
+`unresolved`, since nothing is wrong and a fresh clone is in that state; the
+other two are errors. The last is
 reported even when no local store can be opened to report it through. A store
 that cannot be opened is one finding beside the others rather than the end of
 the run, so one unprovisioned store does not hide the rest. A `<component>.path`
@@ -95,7 +98,8 @@ in this project, is reported. While an item is still being worked, its
 `capabilities.yaml` is checked for paths that cannot be right. An entry there
 that could not be checked because what it needs is not on this machine (its
 project, the repository its ledger is kept in, or a project that ledger
-inherits from) is `unresolved`; an entry that could not be checked for a
+inherits from, or the repository that project's ledger is kept in) is
+`unresolved`; an entry that could not be checked for a
 reason on this machine (a project that keeps no ledger, or a ledger that
 cannot be read) is an error. A work store
 shared with another project in this repository, which would mix their items, is

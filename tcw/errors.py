@@ -128,18 +128,21 @@ class InheritedUnavailable(TcwError):
     `"store"` (the project is here but its store for the axis cannot be
     opened, TCW-112 Design 1.3), so `tcw validate` can report it as "could
     not check" without parsing the message. `detail` is the store's own
-    message for `"store"`, and None otherwise."""
+    message for `"store"`, and None otherwise. `absent` says that what is not
+    available is not on this machine, rather than here and wrong: a missing
+    project, or a store that has not been fetched (TCW-208)."""
 
     code = codes.INHERITED_UNAVAILABLE
 
     def __init__(self, message: str = "", *, project: str | None = None,
                  axis: str | None = None, reason: str | None = None,
-                 detail: str | None = None):
+                 detail: str | None = None, absent: bool = False):
         super().__init__(message)
         self.project = project
         self.axis = axis
         self.reason = reason
         self.detail = detail
+        self.absent = absent or reason == "missing"
 
 
 class MovedWithoutNote(TcwError):

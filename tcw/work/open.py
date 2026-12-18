@@ -107,7 +107,9 @@ def project_facts(project_root: Path, *, personal: bool = True,
         path = work_path(root, None if personal or registry is None
                          else registry.project_root)
     except ValueError as error:
-        raise BackendError(str(error)) from None
+        # The cause is kept for `tcw validate`, which reports a store that has
+        # not been fetched differently from one that is wrong (TCW-208).
+        raise BackendError(str(error)) from error
     return ProjectFacts(layered, project, path, registry if personal else None)
 
 

@@ -419,6 +419,8 @@ def test_a_broken_path_and_an_unprovisioned_declaration_are_two_problems(tmp_pat
     joined = "\n".join(problems)
     assert str(half) in joined, "the unusable configured path must be named"
     assert "has not been provisioned here" in joined
+    # The path is wrong here; the store is only not here yet (TCW-208).
+    assert [f.severity for f in validate(root)] == ["error", "unresolved"]
 
 
 def test_an_absent_path_with_a_declaration_is_one_problem(tmp_path):
@@ -433,6 +435,13 @@ def test_an_absent_path_with_a_declaration_is_one_problem(tmp_path):
 
     assert len(problems) == 1, problems
     assert "nowhere" not in problems[0]
+    assert [f.severity for f in validate(root)] == ["unresolved"]
+    assert "tcw project provision" in problems[0]
+
+
+def test_a_malformed_declaration_is_still_an_error(tmp_path):
+    root = _node_with(tmp_path, work={"path": "../nowhere", "repository": {"url": 7}})
+    assert "error" in [f.severity for f in validate(root)]
 
 
 def test_a_broken_path_is_reported_even_when_the_declaration_answers(tmp_path):
