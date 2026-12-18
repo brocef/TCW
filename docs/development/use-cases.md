@@ -438,8 +438,8 @@ names.
   project inherits from it, as unresolved ("could not check"), not as broken,
   so a fresh clone in CI can run it (S-4).
 - The web app, under its default scope, lists the project's own items,
-  taxonomy and capabilities, and says what it could not read in a notice that takes nothing else away
-  (`web/e2e/missing-parent.spec.ts`).
+  taxonomy and capabilities, and says what it could not read in a notice that
+  takes nothing else away (`web/e2e/missing-parent.spec.ts`).
 
 **Known gaps**
 
