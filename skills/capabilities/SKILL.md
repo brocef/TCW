@@ -80,8 +80,8 @@ the ledger; the commands are:
 
 **No flipping at completion.** Nothing changes the records later. The move out
 of implement checks the declaration against the ledger — every `new` and
-`changed` capability present and different from when the implementation started, no `new` one still `Missing`, every `removed` one
-gone — and refuses the move until it holds. Review then checks that the records
+`changed` capability present, no `new` one still `Missing`, no `changed` one the
+same as when the implementation started, every `removed` one gone — and refuses the move until it holds. Review then checks that the records
 say what the code does.
 
 **Changes in another project's ledger.** An entry is checked in the ledger of

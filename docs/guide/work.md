@@ -384,12 +384,21 @@ has two of its own:
     implementation started. When it does not, change the record, or take its
     entry out of `capabilities.yaml` if it was listed by mistake. The check
     reads the checkout the command runs in, so run it where the record was
-    changed. An entry whose start is not recorded passes, and the move names it
-    as not compared: one listed after the implementation started, one whose
-    project was not on this machine then, a record renamed since, and any entry
-    of an item that was moved into `implement` by hand or before TCW recorded
-    starts. If you edited a record before the item moved into `implement`, the
-    gate sees no change: move on with `--force` and a `--reason` that says so.
+    changed. It compares the record's own fields, description and attachments;
+    other spacing, or a conversion to the other record layout, is no change.
+
+    An entry whose start is not recorded passes, and the move names it as not
+    compared: one listed after the implementation started, a record that did not
+    exist then or was renamed since, one whose project was not on this machine
+    then, and any entry of an item that was moved into `implement` by hand or
+    before TCW recorded starts.
+
+    When a record was edited before the item moved into `implement`, the gate
+    sees no change, so move on with `--force` and a `--reason` that says so. Two
+    ways to get there: an epic moved into `implement` after one of its parts
+    changed the record, and an item whose record was edited, which was then taken
+    back to an earlier stage by hand (in Jira, by dragging its ticket) before TCW
+    had written anything about its start.
 
 - **The completion gate** runs on the move into `completed`. Every verdict
   stage TCW can read must have an accepted verdict about the latest

@@ -14,6 +14,7 @@ from __future__ import annotations
 import dataclasses
 import errno
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -50,7 +51,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 fields_text, object_paths, read_record, read_state,
                                 removal_blockers, remove_emptied,
                                 shape_problems, spelled_part,
-                                state_text, version_line_in, walk)
+                                state_text, walk)
 from tcw.output import path_text, shown as _shown
 from tcw.ownership import require_clear
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
@@ -1991,13 +1992,19 @@ class FsTreeStore:
         return None if found is None else self._record(id_path, found, self._view().stores)
 
     def own_revision(self, id_path: str) -> str | None:
-        """A hash of the entry's own state file and description, without the
-        `tcw-version` line, which TCW changes and no one's edit does. Reads
-        no other project."""
+        """A hash of the entry's own fields, description and attachments.
+        Of what they say, not of the files' text, since TCW rewrites that:
+        its version line, the spacing, the record layout. Reads no other
+        project."""
         if not self.has_own(id_path):
             return None
-        return _revision_multi(*(text.replace(version_line_in(text) or "", "", 1)
-                                 for text in self._entry_texts(self.root / id_path)))
+        d = self.root / id_path
+        own = self._own_declaration(id_path)
+        return _revision_multi(
+            json.dumps(own.fields, sort_keys=True, default=str),
+            (own.description or "").strip(),
+            *(f"{name}\0{hashlib.sha256((d / name).read_bytes()).hexdigest()}"
+              for name in self._resource_files(d)))
 
     def get_local(self, id_path: str):
         """This project's own object at `id_path` as this project sees it,

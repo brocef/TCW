@@ -999,7 +999,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = command(cmds, "advance", help="move an item to its next stage",
                 prints="the stage the item is at after the move; with --dry-run, "
                        "the target stage when the move would be allowed",
-                writes="the item's stage, and the trace comment",
+                writes="the item's stage, the trace comment, and, when the "
+                       "implementation starts, capabilities-start.yaml in the item's "
+                       "folder: what the records it declares changed were then",
                 examples=["advance 2026-10-01-refund-a-payment",
                           f"advance 2026-10-01-refund-a-payment --to {completion_stage()} "
                           f"--dry-run",

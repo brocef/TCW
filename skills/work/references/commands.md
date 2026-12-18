@@ -77,7 +77,8 @@ The item's folder, `tcw work path <slug>`, holds one folder per stage it has
 reached that writes something: a document (`request`, `spec`, `plan`,
 `postmortem`) or numbered rounds (`implement`, `review`, `qa`). Handoffs sit in
 the stage's folder beside them. `capabilities.yaml` sits in the item's folder
-itself. Always get a path from `tcw work path`; the layout is TCW's to change.
+itself, and beside it `capabilities-start.yaml`, which TCW writes when the
+implementation starts and nobody edits. Always get a path from `tcw work path`; the layout is TCW's to change.
 
 **Rounds.** Each pass through implement, review or qa writes the next
 `round-N.md`, from `tcw work path <slug> <stage> --next`. Review and qa rounds

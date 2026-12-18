@@ -612,7 +612,7 @@ def test_tcw5_a_parents_edit_does_not_change_an_overrides_revision(tmp_path, nam
     assert (ask("app") == before, ask("core") == parents) == (True, False)
 
 
-def test_tcw5_validate_reads_the_starts_file(layout):
+def test_tcw5_the_gate_reads_the_starts_file(layout):
     declare(layout, "changed: [solo.capabilities/x]\n")
     reader = FakeReader(capabilities={"solo.capabilities/x": Present("Supported")},
                         revisions={("capabilities", "solo.capabilities/x"): "r"})
@@ -622,6 +622,35 @@ def test_tcw5_validate_reads_the_starts_file(layout):
     [problem] = records_problems(layout, SLUG, reader, finished=True)
     assert "declared changed, but in this checkout it is as it was" in problem
     layout.starts_file(SLUG).write_text("schema: 9\n")
-    for finished in (False, True):
-        [problem] = records_problems(layout, SLUG, reader, finished=finished)
-        assert problem.startswith("capabilities-start.yaml: ")
+    assert records_problems(layout, SLUG, reader, finished=False) == []
+    [problem] = records_problems(layout, SLUG, reader, finished=True)
+    assert problem.startswith("capabilities-start.yaml: ")
+
+
+def test_tcw5_another_form_of_the_same_record_is_not_a_change(tmp_path):
+    """What TCW's own rewriting does: other spacing, or the other layout."""
+    from tcw.cli import main
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing", body="What it does.")
+    name = ("capabilities", "solo.capabilities/x/y")
+    first = production_reader(root).revision(*name)
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    state.write_text(state.read_text().replace("Status: Missing", "Status:   'Missing'"))
+    assert production_reader(root).revision(*name) == first
+    assert main(["-C", str(root), "project", "convert-records", "--to", "front-matter"]) == 0
+    assert not state.exists()
+    assert production_reader(root).revision(*name) == first
+
+
+def test_tcw5_an_attachment_is_part_of_the_record(tmp_path):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "x/y", Status="Missing")
+    name = ("capabilities", "solo.capabilities/x/y")
+    seen = {production_reader(root).revision(*name)}
+    [state] = (root / "docs/capabilities").rglob("tcw-capability.yaml")
+    notes = state.parent / "resources" / "notes.md"
+    notes.parent.mkdir()
+    for text in ("One.", "Two."):
+        notes.write_text(text)
+        seen.add(production_reader(root).revision(*name))
+    assert len(seen) == 3

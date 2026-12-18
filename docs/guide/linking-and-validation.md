@@ -220,7 +220,7 @@ stops after the configuration findings and that problem.
   (its **state file**, the YAML file that holds its fields and marks the
   folder as an object: `tcw-taxonomy.yaml`, `tcw-capability.yaml` or
   `tcw-work-item.yaml`, and a `description.md` or a work item's
-  `capabilities.yaml`), its child objects, a work item's stage and comment
+  `capabilities.yaml` and `capabilities-start.yaml`), its child objects, a work item's stage and comment
   folders, and its `resources/` folder for anything else; see the table
   below. In a project whose `record-layout` is `front-matter`, a term's or
   capability's folder is marked by its `description.md` instead, which holds
@@ -254,9 +254,9 @@ stops after the configuration findings and that problem.
   check below. In a Jira-mode project the stage, parent and blocking items are
   kept in Jira, so plain `tcw validate` checks only each item folder's name and
   its `tcw-work-item.yaml`, a ticket key used by two folders, a record folder
-  for a stage Jira keeps, the latest `review` round, and each folder's
-  `capabilities.yaml` file's form: one that cannot be read or is malformed is
-  an error, whatever the item's stage. The `parent` and `blocked-by` and
+  for a stage Jira keeps, the latest `review` round, and the form of each
+  folder's `capabilities.yaml` and `capabilities-start.yaml`: one that cannot be
+  read or is malformed is an error, whatever the item's stage. The `parent` and `blocked-by` and
   stage-ahead checks, and the check of the records a `capabilities.yaml`
   declares, run only under `tcw validate --remote`, which reads each item's
   properties from Jira.

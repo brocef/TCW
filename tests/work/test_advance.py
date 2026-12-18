@@ -598,3 +598,64 @@ def test_tcw5_a_starts_file_that_cannot_be_read_is_refused(changing):
                  "schema: 1\nrevisions: {p.capabilities/x: 7}\n"):
         w.layout.starts_file(slug).write_text(text)
         refused(w.advance(slug), "capabilities-start.yaml")
+
+
+def _redo_from_plan(w, slug):
+    """The plan proved wrong: the record was edited, the item goes back with
+    no round written, and the entry is declared only now."""
+    w.reader.revisions[CAP] = "c2"
+    w.declare(slug, f"changed: [{CAP[1]}]\n")
+    assert w.advance(slug, to="plan", reason="the plan is wrong").stage == "plan"
+    assert w.advance(slug).stage == "implement"
+    outcome = w.advance(slug)
+    assert outcome.stage == "review", outcome
+    assert CAP[1] in outcome.messages[0] and "not compared" in outcome.messages[0]
+
+
+def test_tcw5_a_declaration_first_written_during_the_work_is_not_refused(changing):
+    w, slug = changing
+    w.layout.capabilities_file(slug).unlink()
+    w.advance(slug)
+    assert starts(w, slug) is None
+    _redo_from_plan(w, slug)
+
+
+def test_tcw5_an_item_begun_before_starts_were_recorded_may_go_back(changing):
+    w, slug = changing
+    w.backend.set_reported_stage(slug.folder, "implement")
+    _redo_from_plan(w, slug)
+
+
+def test_tcw5_a_move_back_from_review_with_no_round_records_no_start(changing):
+    w, slug = changing
+    w.backend.set_reported_stage(slug.folder, "review")
+    w.round(slug, "review", 1, verdict("rejected", 0))
+    assert w.advance(slug).stage == "implement"
+    assert not starts(w, slug)
+
+
+def test_tcw5_an_item_with_no_stage_has_an_unknown_start(changing):
+    w, slug = changing
+    w.backend.set_reported_stage(slug.folder, None)
+    assert w.advance(slug, to="implement", force=True, reason="r").stage == "implement"
+    assert starts(w, slug) == {}
+
+
+def test_tcw5_a_forced_move_names_what_was_not_compared(tmp_path):
+    w = World(tmp_path, stages(review={"pre": pre("false")}))
+    w.reader.capabilities[CAP[1]] = Present("Supported")
+    slug = w.item("implement")
+    w.declare(slug, f"changed: [{CAP[1]}]\n")
+    outcome = w.advance(slug, to="review", force=True, reason="r")
+    assert any(CAP[1] in m and "not compared" in m for m in outcome.messages), outcome
+
+
+def test_tcw5_a_start_that_cannot_be_written_keeps_the_move_and_says_so(
+        changing, monkeypatch):
+    def full(*_):
+        raise OSError("the disk is full")
+    monkeypatch.setattr("tcw.work.advance.record_starts", full)
+    w, slug = changing
+    outcome = w.advance(slug)
+    assert (outcome.code, outcome.stage) == (codes.MOVED_WITH_PROBLEM, "implement")
+    assert "the disk is full" in outcome.messages[0]

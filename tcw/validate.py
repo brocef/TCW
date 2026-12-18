@@ -822,7 +822,8 @@ def _work_target_findings(project_root: Path, registry,
     left to a full `tcw validate`."""
     from tcw.errors import TcwError
     from tcw.work.fs_backend import FsWorkBackend, work_store_problems
-    from tcw.work.gates import problem_level, project_reader, records_problems
+    from tcw.work.gates import (problem_level, project_reader, records_problems,
+                                starts_file_problem)
     from tcw.work.jira.backend import JiraBackend, jira_store_problems
     from tcw.work.model import TERMINAL, Slug, stage as table_stage
     from tcw.work.open import open_backend
@@ -888,6 +889,9 @@ def _work_target_findings(project_root: Path, registry,
                              str(layout.capabilities_file(item.slug)), message)
                      for message in records_problems(layout, item.slug, reader,
                                                      finished=False)]
+        if (problem := starts_file_problem(layout, item.slug)):
+            problems.append(Finding("error", str(layout.starts_file(item.slug)),
+                                    problem))
     elif isinstance(backend, JiraBackend):
         # A finished item's records are not checked, but in Jira mode a full
         # `tcw validate` reports a malformed file whatever the stage, so this
@@ -915,7 +919,8 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     from tcw.findings import Finding
     from tcw.work.fs_backend import FsWorkBackend, read_all, work_store_problems
     from tcw.work.jira.backend import JiraBackend, jira_store_problems
-    from tcw.work.gates import problem_level, project_reader, records_problems
+    from tcw.work.gates import (problem_level, project_reader, records_problems,
+                                starts_file_problem)
     from tcw.work.model import TERMINAL, stage as table_stage
     from tcw.work.open import open_backend, reference_resolver
     from tcw.work.references import reference_problems, stage_problems
@@ -976,6 +981,8 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
             continue
         if reader is None:
             reader = project_reader(project_root, registry)
+        if (problem := starts_file_problem(layout, item.slug)):
+            findings.append(Finding("error", str(layout.starts_file(item.slug)), problem))
         for message in records_problems(layout, item.slug, reader, finished=False):
             findings.append(Finding(problem_level(message), str(path), message))
     note = None
@@ -987,15 +994,15 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
 
 def _declaration_findings(layout, project: str, folders=None) -> list[Finding]:
     """Jira mode, offline: an error for each item folder's `capabilities.yaml`
-    that cannot be read or is malformed, worded as `records_problems` words
-    it. Every key-named folder is read, finished or not, since the stage that
+    or `capabilities-start.yaml` that cannot be read or is malformed, worded
+    as the records gate words it. Every key-named folder is read, finished or not, since the stage that
     says an item is finished is kept in Jira and a malformed file is wrong
     whatever the stage; a folder not named for a key is
     `jira_store_problems`'s to report. The records the file declares are
     checked only under `--remote`, which then skips a file that does not
     parse, so it is reported once. `folders` narrows the check to those item
     folders' names."""
-    from tcw.work.gates import parse_declarations
+    from tcw.work.gates import parse_declarations, starts_file_problem
     from tcw.work.jira.backend import folder_key
     from tcw.work.model import Slug
 
@@ -1003,10 +1010,13 @@ def _declaration_findings(layout, project: str, folders=None) -> list[Finding]:
     for name in layout.item_folders():
         if folder_key(name) is None or (folders is not None and name not in folders):
             continue
-        path = layout.capabilities_file(Slug(project, name))
+        slug = Slug(project, name)
+        path = layout.capabilities_file(slug)
         declared = parse_declarations(path)
         if isinstance(declared, str):
             findings.append(Finding("error", str(path), f"{path.name}: {declared}"))
+        if (problem := starts_file_problem(layout, slug)):
+            findings.append(Finding("error", str(layout.starts_file(slug)), problem))
     return findings
 
 

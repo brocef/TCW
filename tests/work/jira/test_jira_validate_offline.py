@@ -266,3 +266,12 @@ def test_one_finished_item_given_its_item_still_reports_a_malformed_declaration(
     assert [(f.severity, f.where, f.message) for f in found] == [
         ("error", path.as_posix(), "capabilities.yaml: must be a mapping of new, changed, removed "
                              "and taxonomy")], found
+
+
+def test_tcw5_a_starts_file_that_cannot_be_read_is_an_error(offline, monkeypatch, capsys):
+    path = folder(offline, "TCW-1-x") / "capabilities-start.yaml"
+    path.write_text("schema: 1\nrevisions: {}\n")
+    assert validate(offline, monkeypatch, capsys)[0] == 0
+    path.write_text("schema: 9\n")
+    code, text = validate(offline, monkeypatch, capsys)
+    assert code == 1 and "capabilities-start.yaml: must hold" in text, text

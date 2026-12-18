@@ -26,6 +26,7 @@ import yaml
 from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
 from tcw.ids import FullId, IdError, parse_stored
 from tcw.locate import FOUND, MISSING as MISSING_OBJECT, UNRESOLVED
+from tcw.output import wrote
 from tcw.reference_fields import names as ref_names
 from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
@@ -207,12 +208,25 @@ def read_starts(path: Path) -> dict[str, str] | str:
     return found
 
 
+def _write_starts(layout: Layout, slug: Slug, found: dict[str, str]) -> None:
+    path = layout.starts_file(slug)
+    path.write_text(yaml.safe_dump({"schema": _STARTS_SCHEMA, "revisions": found},
+                                   sort_keys=False), encoding="utf-8")
+    wrote(path)
+
+
+def mark_started(layout: Layout, slug: Slug) -> None:
+    """Record that the implementation has started and that what the records
+    were then is not known, so that no later move takes a start from a record
+    that may have been edited."""
+    _write_starts(layout, slug, {})
+
+
 def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
     """Record what each record the item declares it changes is now. The caller
     does this once, as the implementation starts; the records gate compares.
     An item with a declaration gets the file even when there is nothing to
-    record, since the file is also what says that the start has passed: an
-    entry listed later may name a record that was edited by then."""
+    record, as `mark_started` says why."""
     path = layout.capabilities_file(slug)
     if not path.exists():
         return
@@ -221,9 +235,7 @@ def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
     changed = () if isinstance(declared, str) else _changed(declared)
     found = {name: revision for namespace, name in changed
              if (revision := reader.revision(namespace, name)) is not None}
-    layout.starts_file(slug).write_text(
-        yaml.safe_dump({"schema": _STARTS_SCHEMA, "revisions": found},
-                       sort_keys=False), encoding="utf-8")
+    _write_starts(layout, slug, found)
 
 
 def not_compared(layout: Layout, slug: Slug) -> list[str]:
@@ -236,14 +248,18 @@ def not_compared(layout: Layout, slug: Slug) -> list[str]:
     return [name for _, name in _changed(declared) if name not in starts]
 
 
-def _start_problems(layout: Layout, slug: Slug, declared: Declared,
-                    reader: RecordsReader, finished: bool) -> list[str]:
+def starts_file_problem(layout: Layout, slug: Slug) -> str | None:
+    """What is wrong with the item's starts file itself, or None."""
     path = layout.starts_file(slug)
     starts = read_starts(path)
-    if isinstance(starts, str):
-        return [f"{path.name}: {starts}"]
-    if not finished:
-        return []
+    return f"{path.name}: {starts}" if isinstance(starts, str) else None
+
+
+def _start_problems(layout: Layout, slug: Slug, declared: Declared,
+                    reader: RecordsReader) -> list[str]:
+    if (problem := starts_file_problem(layout, slug)):
+        return [problem]
+    starts = read_starts(layout.starts_file(slug))
     return [f"{name}: declared changed, but in this checkout it is as it was when "
             f"the implementation started; change the record, or take the entry out of "
             f"{layout.capabilities_file(slug).name} if it was listed by mistake"
@@ -336,7 +352,8 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
     With `finished=False` (mid-work, for `tcw validate`) only what is wrong at
     any point is reported: an unreadable or malformed file, an answer that
     could not be checked, and a removal no local change can satisfy. A change
-    simply not made yet is not reported until `finished`.
+    simply not made yet is not reported until `finished`, and neither is a bad
+    starts file, which `tcw validate` asks `starts_file_problem` about.
     """
     path = layout.capabilities_file(slug)
     declared = parse_declarations(path)
@@ -346,7 +363,9 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
                 if (p := _capability_problem(kind, name, reader, finished))]
     problems += [p for kind, name in declared.terms()
                  if (p := _term_problem(kind, name, reader, finished))]
-    return problems + _start_problems(layout, slug, declared, reader, finished)
+    if finished:
+        problems += _start_problems(layout, slug, declared, reader)
+    return problems
 
 
 def records_gate(layout: Layout, slug: Slug, reader: RecordsReader) -> list[str]:
