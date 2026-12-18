@@ -4307,7 +4307,7 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         if checkout.exists() and not (checkout / ".git").exists():
             raise StoreDeclarationError(
                 f"{path_text(config_path)}: {component}.repository: "
-                f"{path_text(checkout)} already exists and is not a git repository; "
+                f"{path_text(checkout)} already exists and is not a clone; "
                 f"move it aside or point `checkout` elsewhere") from None
         if checkout.exists():
             raise StoreDeclarationError(

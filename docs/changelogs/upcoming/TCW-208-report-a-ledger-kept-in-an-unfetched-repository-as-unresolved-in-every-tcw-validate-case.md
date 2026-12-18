@@ -2,7 +2,7 @@
 
 - `tcw validate` reports one of the project's own stores that is declared in a repository not fetched here (`StoreNotProvisioned`) as `unresolved` and not as an error, for all three axes (TCW-208). Every other failure to open a store is still an error.
 - A lookup of an object in a store that has not been fetched answers `unresolved` in place of raising (`Locator.read`, `Locator.exists`, `Outcome.project_here`), so a capability's `Subject` and `Feature`, a term's references and `tcw://` links into such a store are `unresolved` in `tcw validate` (TCW-208). So are a work item's `parent` and `blocked-by` (`NOT_FETCHED` in `tcw/work/references.py`), which were a warning that advised running `tcw validate` in that project.
-- `resolve_store` raises `StoreDeclarationError`, and no longer `StoreNotProvisioned`, when the declared repository has been fetched and has no folder at `repository.path` (TCW-208). The old message named `tcw project provision`, which refuses that clone. It says so separately when the folder there is not a git repository.
+- `resolve_store` raises `StoreDeclarationError`, and no longer `StoreNotProvisioned`, when the declared repository has been fetched and has no folder at `repository.path` (TCW-208). The old message named `tcw project provision`, which refuses that clone. It says so separately when the folder there is not a clone.
 
 ## Fixed
 
