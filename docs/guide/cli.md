@@ -250,6 +250,11 @@ items are not counted in children and blocks"; `tcw work list --project <id>`
 says the same of a covered project it does not keep, which it reads only for
 those counts.
 
+Under the default scope, `tcw work show` of an item of a project that has
+children prints a note on standard error, since an epic's parts are often in
+them: `note: blocks and children count only the items of 'core'; --scope down
+adds its child projects: app, site`. The children's items are not read to say it.
+
 The project the command runs in is different. When something it inherits
 cannot be read, such as a parent's capabilities, a listing under the default
 `--scope own` shows only its own declarations with a warning (and marks them

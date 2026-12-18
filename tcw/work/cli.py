@@ -408,6 +408,16 @@ def _show(args) -> int:
         if bad:
             _say("warning: these items could not be read, so blocks and children "
                  "may be incomplete: " + ", ".join(bad))
+    if covered is None:
+        registry = FsProjectRegistry.open(root)
+        children = (registry.declared_child_ids()
+                    if backend.project == registry.current.id else [])
+        if children:
+            # Their names alone, from this project's own configuration: to say
+            # how many items are there would mean reading each of them.
+            _say(f"note: blocks and children count only the items of "
+                 f"'{backend.project}'; --scope down adds its child projects: "
+                 f"{', '.join(children)}")
     record = item_record(item, every, _layout(backend))
     request = backend.read_request(slug.folder)
     comments = backend.read_comments(slug.folder)

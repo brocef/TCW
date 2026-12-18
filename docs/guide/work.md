@@ -57,7 +57,9 @@ Every item has the same **properties**, in either backend:
 | blocked-by         | items that must finish first                               |
 
 `blocks` and `children` are not stored; `tcw work show` works them out from
-the other items' `blocked-by` and `parent`.
+the other items' `blocked-by` and `parent`. It counts this project's own items
+unless `--scope` says otherwise; in a project with child projects it says so on
+standard error, naming them.
 
 Where the properties live depends on the backend:
 
@@ -477,7 +479,8 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   blocked item, by `tcw work new` or `tcw work edit` run on that item;
   `tcw work show` of the other item lists it under `blocks`.
 - **Parents.** `--parent <item>` puts an item under another. An item with
-  children is an **epic**; `tcw work show` lists its children, and
+  children is an **epic**; `tcw work show` lists its children (with
+  `--scope down`, also those in this project's child projects), and
   `tcw work list --parent <item>` prints them. The `parent` property is what
   makes an item a child, wherever its folder is. On `tcw work new`, `--parent`
   also makes the new folder inside the parent's folder, so the child's full

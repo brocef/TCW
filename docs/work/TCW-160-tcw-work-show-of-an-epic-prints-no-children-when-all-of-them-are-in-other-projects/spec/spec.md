@@ -25,7 +25,7 @@ The request suggests "2 more in other projects: --scope down". A number needs th
 
 `note: blocks and children count only the items of 'shop'; --scope down adds its child projects: shop-web, shop-mobile`
 
-The names come from the project's own configuration. Nothing is located, opened or fetched. The line is printed with `--json` too, where `children: []` misleads in the same way; standard output is unchanged in both forms.
+The names come from the project's own configuration. No child's items are read and nothing is asked of Jira. (The project's links are read when any command opens it, as before.) The line is printed with `--json` too, where `children: []` misleads in the same way; standard output is unchanged in both forms.
 
 **D2.** It is printed whether or not `children` is empty: a list that holds some of the parts misleads as much as an empty one.
 
@@ -46,7 +46,7 @@ No new operation. Any store knows its project's declared children.
 1. In a project with children, `show` of one of its items prints the note with every child's ID, on standard error; standard output is as before, with and without `--json`.
 2. With `--scope down`, `up` or `all`, or with `--project`, it is not printed.
 3. In a project with no children, and for an item of another project, it is not printed.
-4. The other projects are not opened: with a child whose configuration is broken, `show` still exits 0 and prints the note.
+4. The children's items are not read: with an item in a child that cannot be read, `show` prints the note and no warning about that item, where `--scope down` warns.
 
 ## Risks
 

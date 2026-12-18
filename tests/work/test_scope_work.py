@@ -421,3 +421,49 @@ def test_a_project_the_filter_leaves_out_is_named_for_children_and_blocks(family
     assert kept.code == 0 and kept.json["items"] == []
     assert warnings_about(kept, "mobile")[0].startswith(
         "warning: 'mobile' is unavailable, so its work items are not listed: ")
+
+
+# -- TCW-160 ---------------------------------------------------------------------------
+
+NOT_COUNTED = ("note: blocks and children count only the items of 'shared'; --scope down "
+               "adds its child projects: desktop, server, mobile")
+
+
+def test_tcw160_show_names_the_child_projects_it_did_not_count(family):
+    family.item("shared", "2026-10-05-epic")
+    family.item("desktop", "2026-10-06-part", parent="shared.work/2026-10-05-epic")
+    for named in ("2026-10-05-epic", wid("shared", "2026-10-05-epic")):
+        shown = family.run("shared", "work", "show", named)
+        assert shown.code == 0, shown.err
+        # `mobile` is not on this machine, and is named all the same.
+        assert shown.err_lines == [NOT_COUNTED]
+        assert "children: \n" in shown.out and "note:" not in shown.out
+        as_json = family.run("shared", "work", "show", named, "--json")
+        assert as_json.err_lines == [NOT_COUNTED]
+        assert as_json.json["item"]["children"] == []
+
+
+@pytest.mark.parametrize("project,argv", [
+    ("shared", [item_folder("shared"), "--scope", "down"]),
+    ("shared", [item_folder("shared"), "--scope", "up"]),
+    ("shared", [item_folder("shared"), "--scope", "all"]),
+    ("shared", [item_folder("shared"), "--project", "shared"]),
+    # Another project's item: its own project's children are not this one's.
+    ("shared", [wid("desktop")]),
+    # A project with no children.
+    ("desktop", [item_folder("desktop")]),
+])
+def test_tcw160_show_says_nothing_of_children_otherwise(family, project, argv):
+    shown = family.run(project, "work", "show", *argv)
+    assert shown.code == 0, shown.err
+    assert "note:" not in shown.err
+
+
+def test_tcw160_the_child_projects_items_are_not_read(family):
+    [state] = family["desktop"].rglob(f"{item_folder('desktop')}/tcw-work-item.yaml")
+    state.write_text("title: [", encoding="utf-8")
+    down = family.run("shared", "work", "show", item_folder("shared"), "--scope", "down")
+    assert "these items could not be read" in down.err
+    shown = family.run("shared", "work", "show", item_folder("shared"))
+    assert shown.code == 0, shown.err
+    assert shown.err_lines == [NOT_COUNTED]
