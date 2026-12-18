@@ -25,6 +25,7 @@ the `notes` list a caller passes, for stderr.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -268,10 +269,16 @@ def _configured_path_problem(project_root: Path, comp: str) -> str | None:
         raw_root = store_cls._local_root(project_root, configured,
                                          url=declared_url(section))
         try:
-            raw_root.stat()
-        except (FileNotFoundError, NotADirectoryError):
+            with os.scandir(raw_root):
+                pass
+        except FileNotFoundError:
             return None
+        except NotADirectoryError:
+            if not os.path.exists(raw_root):
+                return None              # under a file, so not there either
         except OSError as error:
+            if not os.path.isdir(raw_root) and not section.get("repository"):
+                return None              # the opening itself reports it
             return (f"{path_text(config_path)}: {comp}.path cannot be read: "
                     f"{path_text(raw_root)}: {error.strerror}")
         store_cls._open_at(raw_root, project_root, config_path,

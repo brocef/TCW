@@ -16,6 +16,9 @@ FOUND, MISSING = "found", "missing"
 # read: a fault in that project, reported here as a warning so this project's
 # run does not fail for it (TCW-73 plan choice 9).
 BROKEN = "broken"
+# The project is here, and the repository its work items are kept in has not
+# been fetched (TCW-208).
+NOT_FETCHED = "not fetched"
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,8 @@ def reference_problems(items: Iterable[Item], current_project: str,
     blocker looks missing. A reference into another project goes through
     `resolve`, which answers `found`, `missing`, `unresolved` (that project
     cannot be reached from here), `broken` (it is here, and its work store
-    cannot be read) or a `GraphError` (it cannot be looked up). `more` adds
+    cannot be read), `not fetched` (its work store is in a repository that is
+    not here) or a `GraphError` (it cannot be looked up). `more` adds
     `(item, field, reference)` triples kept somewhere other than the items'
     own properties.
     """
@@ -82,6 +86,12 @@ def reference_problems(items: Iterable[Item], current_project: str,
             problems.append(Problem(UNRESOLVED, item.slug,
                                     f"{field} {ref} is in a project that "
                                     f"cannot be reached from here"))
+        elif answer == NOT_FETCHED:
+            problems.append(Problem(UNRESOLVED, item.slug,
+                                    f"{field} {ref} could not be checked, because the "
+                                    f"repository that holds the work items of project "
+                                    f"'{ref.project}' has not been fetched here; run "
+                                    f"`tcw project provision` there"))
         elif answer == BROKEN:
             problems.append(Problem(WARNING, item.slug,
                                     f"{field} {ref} could not be checked, because "

@@ -519,3 +519,15 @@ def test_tcw248_a_childs_entries_are_listed_and_open(tmp_path, serve_project):
                            {"revision": answer.json["coreRevision"], "body": "x"})
     assert_error(refused, 403, "read-only")
     assert not (family["desktop"] / "docs/capabilities/abc/description.md").exists()
+
+
+def test_tcw208_a_link_into_a_store_not_fetched_says_so(family, serve_project):
+    """`core` is here, so the reason is not that it is another project."""
+    from nodeconfig import set_component_key
+    core, app = family
+    set_component_key(core, "taxonomy", "path", "../nowhere")
+    set_component_key(core, "taxonomy", "repository",
+                      {"url": "https://example.invalid/core-taxonomy.git"})
+    uri = "tcw://core.taxonomy/money"
+    answer = serve_project(app).post("/api/resolve", {"uris": [uri]}).json[uri]
+    assert answer["reason"] == "unresolved" and "project provision" in answer["detail"]

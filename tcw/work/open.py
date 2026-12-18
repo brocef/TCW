@@ -256,11 +256,14 @@ def reference_resolver(project_root: Path) -> Callable[[Slug], str]:
     """How `validate` answers a reference into another project: `found`,
     `missing` or `unresolved`, opening each project once. A Jira-mode project
     is answered by its folders, so no reference needs Jira (TCW-71 R20). A
-    project that is here but cannot be opened or read answers `broken`; one
+    project that is here but cannot be opened or read answers `broken`, or
+    `not fetched` when its items are in a repository that is not here; one
     that cannot be looked up, `GraphError` with the reason (TCW-110 Design
     6.3)."""
     from tcw.errors import InheritedUnavailable
-    from tcw.work.references import BROKEN, FOUND, MISSING, UNRESOLVED, GraphError
+    from tcw.store.base import StoreNotProvisioned
+    from tcw.work.references import (BROKEN, FOUND, MISSING, NOT_FETCHED, UNRESOLVED,
+                                     GraphError)
     opened: dict[str, object] = {}
 
     def resolve(ref: Slug) -> "str | GraphError":
@@ -275,8 +278,9 @@ def reference_resolver(project_root: Path) -> Callable[[Slug], str]:
                 opened[ref.project] = UNRESOLVED
             except ProjectGraphError as error:
                 opened[ref.project] = GraphError(str(error))
-            except BackendError:
-                opened[ref.project] = BROKEN
+            except BackendError as error:
+                opened[ref.project] = NOT_FETCHED if isinstance(
+                    error.__cause__, StoreNotProvisioned) else BROKEN
         other = opened[ref.project]
         if isinstance(other, (str, GraphError)):
             return other
