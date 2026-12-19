@@ -22,7 +22,7 @@ The message goes on: "; if both are copies of one project, an entry for 'x' in <
 
 `<project>` is the one whose link or lookup led to the second folder, and not always the project the command runs in: a project's own personal manifest is what its lookups read first. The neighbouring error can say just "add an entry", since it knows of one lookup only; here an entry in the wrong project would change nothing.
 
-Where no project asked, the message stays as it was. Where `TCW_PROJECT_<ID>` gave the second folder, an entry would change nothing, since the variable is read first: the message names the variable, to be unset or set to the other folder.
+Where no project asked, the message stays as it was. Where `TCW_PROJECT_<ID>` gave the second folder, an entry would change nothing, since the variable is read first: the message names the variable, to be unset or made to name the other folder.
 
 ## Abstraction litmus test
 

@@ -6,4 +6,5 @@ changed:
   - tcw.capabilities/capabilities/remove-a-capability
   - tcw.capabilities/capabilities/reset-an-override
   - tcw.capabilities/work/rename-a-work-item
+  - tcw.capabilities/work/adopt-a-jira-ticket
 removed: []
