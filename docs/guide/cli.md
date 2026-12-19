@@ -148,6 +148,8 @@ cover more than the project they run in: `tcw work list`, `tcw work show`,
 `tcw capabilities list`, `tcw capabilities search` and
 `tcw capabilities show`. Each takes two options.
 
+### `--scope`: how far to look
+
 **`--scope`** says which projects to cover, and is one of four values:
 
 - `own`, the default: this project's own objects only;
@@ -194,6 +196,8 @@ body:
   A customer pays for an order at the end of checkout, by card or with a gift card.
 ```
 
+### `--project`: one project of the scope
+
 **`--project <id>`** keeps only one covered project's own objects, such as
 `tcw capabilities list --scope down --project app`. Its results are never
 grouped: each record is that project's own object as that project sees it, and
@@ -211,6 +215,8 @@ does cover and then ends in one of three ways, quoted from `tcw/scope.py` and
 For example, `tcw work list --project core`, run in `app`, whose parent is
 `core`, exits 2 with this line after the command's name:
 `--project core: 'core' is not covered by --scope own in 'app', which covers app; --scope up covers it`.
+
+### A covered project that cannot be read
 
 A covered project that cannot be read, because it is not on this machine or
 its files cannot be read, has one of two outcomes, depending on whether the
@@ -277,6 +283,8 @@ and `comments`, `tcw capabilities list --json` holds `capabilities`, and
 `tcw taxonomy list --json` holds `terms`; each command's `--help` names its
 keys.
 
+### The keys of a record
+
 Every record of a work item, taxonomy entry or capability starts with two
 keys:
 
@@ -305,6 +313,8 @@ where they apply:
   project, or of the one `--project` keeps, read from its own declaration alone
   because what it inherits could not be read, so whether it overrides anything is
   not known.
+
+### A listing of several projects
 
 `tcw capabilities list --scope down --json`, run in `shop` of
 [the complex example](../../examples/complex/README.md), whose children are
@@ -369,6 +379,8 @@ $ tcw capabilities list --scope down --namespace checkout --json
 }
 ```
 
+### A listing of one covered project
+
 The same command with `--project shop-mobile`, in
 [the complex example](../../examples/complex/README.md), lists `shop-mobile`'s own
 record alone, with no `statuses` and no `overridden-by`:
@@ -407,6 +419,8 @@ $ tcw capabilities list --scope down --namespace checkout --project shop-mobile 
   ]
 }
 ```
+
+### A listing without its parent
 
 And `tcw capabilities list --json` in `recipes-mobile`, of
 [the simple-inheritance example](../../examples/simple-inheritance/README.md),
@@ -450,6 +464,8 @@ warning: 'recipes-mobile' inherits its capabilities from project 'recipes', whic
   ]
 }
 ```
+
+### What a work item's record adds
 
 A work item's record also carries `parent`, `blocked-by`, `blocks` and
 `children` as full identifiers, and `path`, the item's folder on this machine.

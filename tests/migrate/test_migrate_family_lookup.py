@@ -16,6 +16,7 @@ an expectation here is TCW 4's answer, not this module's guess.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -1232,3 +1233,273 @@ def test_a_project_found_nowhere_is_looked_for_again(tmp_path):
     assert (found.placed["late"].how, codes(found)) == ("absent", [])
     assert found.quiet("late") is not None
     assert codes(found) == ["B20"]
+
+
+# ── TCW-263: a project that only the references name ────────────────────────
+
+def term_of_a_grandparent(tmp_path: Path, where: str, parents: tuple[str, ...] = ("m", "n"),
+                          misplaced: bool = False, told: bool = False,
+                          refers: str = "term") -> Path:
+    """`ws/a` (3.x) extends the taxonomy of its parent `n` and names `till`, a
+    term of `n`'s parent `y`. `n` and `y` are beside each other in the folder
+    `where`. `m`, `a`'s other parent, misplaces `y` when `misplaced`; `n`'s
+    manifest places it when `told`. `refers`: what names the term."""
+    ws, beside = tmp_path / "ws", tmp_path / where
+    proj4(ws / "m", "m", parents=[], children=[])
+    proj4(beside / "n", "n", parents=["y"], children=[])
+    proj4(beside / "y", "y", parents=[], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    make(beside / "y/docs/taxonomy/till", {
+        "tcw-taxonomy.yaml": "tcw-version: 4.0.0\nname: Till\nkind: Vocabulary\n",
+        "description.md": ""})
+    if misplaced:
+        write_manifest(ws / "m", {"y": "../../far/other"})
+    if told:
+        write_manifest(beside / "n", {"y": "../y"})
+    link = "See [till](tcw://T/till).\n" if refers == "link" else "Shop.\n"
+    make(ws / "a/docs/taxonomy/shop", {
+        "meta.yaml": "name: Shop\nkind: Vocabulary\n"
+                     + ("relatesTo: [till]\n" if refers == "term" else ""),
+        "description.md": link})
+    if refers == "capabilities.yaml":
+        make(ws / "a/docs/work/2026-10-01-x", {
+            "item.yaml": "title: X\nstage: inbox\n",
+            "capabilities.yaml": "taxonomy:\n  changed:\n  - till\n"})
+    at = {"m": "../m", "n": os.path.relpath(beside / "n", ws / "a")}
+    listed = "".join(f"    {p}: {at[p]}\n" for p in parents)
+    return proj3(ws / "a", f"id: a\nprojects:\n  parent:\n{listed}"
+                           f"taxonomy:\n  extends:\n  - n\n", git=True)
+
+
+def migrated_entries(tcw, a: Path) -> dict:
+    """`a` migrated, then found sound by `tcw validate`: its manifest."""
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0 and "A12" not in done.err, done
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code == 0 and "0 errors, 0 warnings, 0 unresolved" in \
+        checked.out + checked.err, checked
+    path = a / ".tcw/tcw-manifest.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["projects"] if path.is_file() else {}
+
+
+@pytest.mark.parametrize("refers", ["term", "link", "capabilities.yaml"])
+def test_a_project_only_a_reference_names_gets_an_entry_when_it_is_not_near(
+        tcw, tmp_path, refers):
+    a = term_of_a_grandparent(tmp_path, "far", ("n",), refers=refers)
+    assert migrated_entries(tcw, a) == {"n": {"path": "../../far/n"},
+                                        "y": {"path": "../../far/y"}}
+    before = {p: p.read_bytes() for p in a.rglob("*") if p.is_file() and ".git" not in p.parts}
+    assert tcw(["migrate", "--no-jira"], a).err.startswith("nothing to migrate")
+    assert before == {p: p.read_bytes() for p in a.rglob("*")
+                      if p.is_file() and ".git" not in p.parts}
+
+
+@pytest.mark.parametrize("parents", [("m", "n"), ("n", "m")], ids="-".join)
+@pytest.mark.parametrize("where", ["ws", "far"])
+def test_a_project_a_reference_names_gets_an_entry_when_a_manifest_misplaces_it(
+        tcw, tmp_path, where, parents):
+    a = term_of_a_grandparent(tmp_path, where, parents, misplaced=True)
+    assert migrated_entries(tcw, a)["y"] == {"path": os.path.relpath(
+        tmp_path / where / "y", a)}
+
+
+def test_a_project_a_reference_names_gets_no_entry_where_tcw_4_finds_it(tcw, tmp_path):
+    assert migrated_entries(tcw, term_of_a_grandparent(tmp_path / "near", "ws")) == {}
+    told = term_of_a_grandparent(tmp_path / "told", "far", told=True)
+    assert migrated_entries(tcw, told) == {"n": {"path": "../../far/n"}}
+
+
+def test_a_project_no_reference_names_gets_no_entry(tcw, tmp_path):
+    a = term_of_a_grandparent(tmp_path, "far", refers="nothing")
+    assert migrated_entries(tcw, a) == {"n": {"path": "../../far/n"}}
+
+
+@pytest.mark.parametrize("misplaced", [False, True])
+def test_a_project_a_relative_places_by_its_repository(tcw, tmp_path, misplaced):
+    """`n` is 3.x here. Its own run writes where `y` is fetched from."""
+    a = term_of_a_grandparent(tmp_path, "far", misplaced=misplaced)
+    (tmp_path / "far/n/.tcw/tcw-config.yaml").unlink()
+    proj3(tmp_path / "far/n", "id: n\nprojects:\n  parent:\n    y:\n      path: ../y\n"
+                              "      repository:\n        url: https://example.invalid/y.git\n"
+                              "taxonomy:\n  extends:\n  - y\n", git=False)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    entries = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text(encoding="utf-8"))
+    assert ("y" in entries["projects"]) == misplaced
+
+
+def test_a_project_decided_already_is_reported_once(tcw, tmp_path, monkeypatch):
+    """`n`, named with an absolute path, has a term that `a` names."""
+    monkeypatch.setenv("TCW_PROJECT_N", str(tmp_path / "far/n"))
+    a = term_of_a_grandparent(tmp_path, "far", ("n",))
+    make(tmp_path / "far/n/docs/taxonomy/till", {
+        "tcw-taxonomy.yaml": "tcw-version: 4.0.0\nname: Till\nkind: Vocabulary\n",
+        "description.md": ""})
+    (tmp_path / "far/y/docs/taxonomy/till/tcw-taxonomy.yaml").unlink()
+    (tmp_path / "far/y/docs/taxonomy/till/description.md").unlink()
+    config = a / "tcw-config.yaml"
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        "../../far/n", (tmp_path / "far/n").resolve().as_posix()), encoding="utf-8")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    assert "n.taxonomy/till" in (a / "docs/taxonomy/shop/tcw-taxonomy.yaml").read_text(
+        encoding="utf-8")
+    for code in ("A11", "A14"):
+        assert sum(line.startswith(f"  {code} ") for line in done.err.splitlines()) == 1, done.err
+
+
+def test_a_project_that_is_not_here_gets_no_entry(tcw, tmp_path):
+    """An item waits for one of `gone`, which `n` names and nobody places."""
+    a = term_of_a_grandparent(tmp_path, "far", ("n",), refers="capabilities.yaml")
+    proj4(tmp_path / "far/n", "n", parents=["gone", "y"], children=[])
+    item = a / "docs/work/2026-10-01-x/item.yaml"
+    item.write_text("title: X\nstage: inbox\nblocked-by:\n- gone/2026-10-02-z\n",
+                    encoding="utf-8")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    assert "gone.work/2026-10-02-z" in (item.parent / "tcw-work-item.yaml").read_text(
+        encoding="utf-8")
+    entries = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text(encoding="utf-8"))
+    assert entries["projects"] == {"n": {"path": "../../far/n"}, "y": {"path": "../../far/y"}}
+
+
+def test_an_entry_is_written_where_a_manifest_is_right_and_the_search_is_not(tcw, tmp_path):
+    """`n`'s manifest places `y`, and another copy of `y` is beside `a`: TCW 4
+    refuses to choose between the two."""
+    a = term_of_a_grandparent(tmp_path, "far", told=True)
+    proj4(tmp_path / "ws/y", "y", parents=[], children=[])
+    assert migrated_entries(tcw, a)["y"] == {"path": "../../far/y"}
+
+
+def n_is_3x(tmp_path: Path, of_y: str) -> Path:
+    """`far/n` as a 3.x project whose entry for its parent `y` is `of_y`."""
+    (tmp_path / "far/n/.tcw/tcw-config.yaml").unlink()
+    return proj3(tmp_path / "far/n", f"id: n\nprojects:\n  parent:\n    y:\n{of_y}"
+                                     f"taxonomy:\n  extends:\n  - y\n", git=False)
+
+
+def entries_of(a: Path, name: str) -> dict:
+    path = a / ".tcw" / name
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["projects"] if path.is_file() else {}
+
+
+@pytest.mark.parametrize("url, beside", [
+    ("y.git#v1", False), ("y.git\n        path: apps/server", False), ("y.git", True)],
+    ids=["B3", "B3 of the parser", "B13"])
+def test_an_entry_for_a_reference_never_stops_the_run(tcw, tmp_path, monkeypatch, url, beside):
+    """`m` misplaces `y`. The entry that a relation would get stops the run:
+    its address holds `#`, the folder in its repository is not how its path
+    ends, or `../y` holds something else."""
+    a = term_of_a_grandparent(tmp_path, "far", misplaced=True)
+    n_is_3x(tmp_path, f"      repository:\n        url: https://example.invalid/{url}\n"
+                      + ("" if beside else "      path: ../y\n"))
+    if beside:
+        monkeypatch.setenv("TCW_PROJECT_Y", str(tmp_path / "far/y"))
+        make(tmp_path / "ws/y", {"readme.txt": "another thing\n"})
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    folder = os.path.realpath(tmp_path / "far/y")
+    assert "y" not in entries_of(a, "tcw-manifest.yaml")
+    assert entries_of(a, "tcw-manifest.local.yaml") == {"y": {"path": folder}}
+    assert f"projects.y.path: {folder}, where this run read 'y'" in done.err
+
+
+def test_an_entry_is_relative_to_the_project_that_holds_it(tcw, tmp_path):
+    """`n`, which is 3.x, places `y` relative to itself."""
+    a = term_of_a_grandparent(tmp_path, "far", ("n",))
+    n_is_3x(tmp_path, "      path: ../y\n")
+    assert tcw(["migrate", "--no-jira"], a).code == 0
+    assert entries_of(a, "tcw-manifest.yaml")["y"] == {"path": "../../far/y"}
+
+
+def test_the_repository_of_a_sibling_is_no_manifest_of_this_project(tcw, tmp_path):
+    """`a`'s item waits for one of `tee`, which `a`'s sibling `s` places by its
+    repository. TCW 4 does not ask a sibling's manifest."""
+    proj4(tmp_path / "far/m", "m", parents=[], children=["s", "a"])
+    write_manifest(tmp_path / "far/m", {"a": "../../ws/a"})
+    proj4(tmp_path / "far2/tee", "tee", parents=[], children=[])
+    make(tmp_path / "far2/tee/docs/work/2026-10-02-z", {
+        "tcw-work-item.yaml": "tcw-version: 4.0.0\ntitle: Z\nstage: inbox\n"})
+    proj3(tmp_path / "far/s", "id: s\nprojects:\n  parent:\n    m: ../m\n  children:\n"
+                              "    tee:\n      path: ../../far2/tee\n      repository:\n"
+                              "        url: https://example.invalid/tee.git\n", git=False)
+    make(tmp_path / "ws/a/docs/work/2026-10-01-x", {
+        "item.yaml": "title: X\nstage: inbox\nblocked-by:\n- tee/2026-10-02-z\n"})
+    a = proj3(tmp_path / "ws/a", "id: a\nprojects:\n  parent:\n    m: ../../far/m\n", git=True)
+    assert tcw(["migrate", "--no-jira"], a).code == 0
+    assert entries_of(a, "tcw-manifest.yaml")["tee"]["path"] == "../../far2/tee"
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code == 0 and " 0 unresolved" in checked.out + checked.err, checked
+
+
+@pytest.mark.parametrize("named", ["relative", "absolute", "extends"])
+def test_an_entry_written_in_a_linked_worktree_is_read_from_there_and_once_merged(
+        tcw, tmp_path, named):
+    """The worktree lies deeper than the main checkout, inside it. TCW 4 reads
+    a path that leaves it from the main checkout. `named`: how `a` names
+    `n`, or that `a` extends `y` itself."""
+    code = tmp_path / "code"
+    proj4(code / "far/y", "y", parents=[], children=[])
+    proj4(code / "other", "other", parents=[], children=[])
+    make(code / "far/y/docs/taxonomy/till", {
+        "tcw-taxonomy.yaml": "tcw-version: 4.0.0\nname: Till\nkind: Vocabulary\n",
+        "description.md": ""}, git=False)
+    proj4(code / "r/m", "m", parents=[], children=[])
+    write_manifest(code / "r/m", {"y": "../../other"})
+    proj4(code / "r/n", "n", parents=["y"], children=[])
+    write_manifest(code / "r/n", {"y": "../../far/y"})
+    make(code / "r/a/docs/taxonomy/shop", {
+        "meta.yaml": "name: Shop\nkind: Vocabulary\nrelatesTo: [till]\n", "description.md": ""},
+         git=False)
+    at = (code / "r/n").as_posix() if named == "absolute" else "../n"
+    proj3(code / "r/a", f"id: a\nprojects:\n  parent:\n    m: ../m\n    n: {at}\n"
+                        f"taxonomy:\n  extends:\n  - {'y' if named == 'extends' else 'n'}\n",
+          git=False)
+    make(code / "r", {".gitignore": "/trees/\n"}, git=False)
+
+    def git(folder: Path, *args: str) -> None:
+        subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True)
+
+    git(code / "r", "init", "-q")
+    git(code / "r", "add", "-A")
+    git(code / "r", "commit", "-qm", "3.x")
+    tree = code / "r/trees/deep/t"
+    git(code / "r", "worktree", "add", "-q", "-b", "moved", str(tree))
+    assert tcw(["migrate", "--no-jira"], tree / "a").code == 0
+    assert entries_of(tree / "a", "tcw-manifest.yaml")["y"] == {"path": "../../far/y"}
+    git(tree, "add", "-A")
+    git(tree, "commit", "-qm", "migrated")
+    git(code / "r", "merge", "-q", "moved")
+    for folder in (tree / "a", code / "r/a"):
+        forget_registries()
+        checked = tcw(["validate"], folder)
+        assert checked.code == 0 and "0 errors, 0 warnings, 0 unresolved" in \
+            checked.out + checked.err, checked
+
+
+def test_an_entry_path_is_read_alike_from_a_worktree_and_its_main_checkout(tmp_path):
+    """`a` and `y` are repositories of their own, each with a worktree."""
+    from tcw.migrate.config import _entry_path, _moved
+    a = proj3(tmp_path / "ws/a", "id: a\n", git=True)
+    y = proj4(tmp_path / "ws/y", "y", parents=[], children=[])
+    far = proj4(tmp_path / "far/y", "y", parents=[], children=[])
+    subprocess.run(["git", "init", "-q", str(y)], check=True)
+    subprocess.run(["git", "init", "-q", str(far)], check=True)
+    for folder, tree in ((a, "copies/deep/a"), (y, "copies/deep/y"), (a, "ws/a/trees/a")):
+        for args in (["add", "-A"], ["commit", "-qm", "x", "--allow-empty"],
+                     ["worktree", "add", "-q", "--detach", str(tmp_path / tree)]):
+            subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True)
+    beside, inside = ((tmp_path / t).resolve() for t in ("copies/deep/a", "ws/a/trees/a"))
+    # Worktrees kept beside each other: the path reads the copy there, and `y`
+    # itself from the main checkout.
+    assert _entry_path(beside, beside.parent / "y", "y") == "../y"
+    # The same where nothing is beside the main checkout: others have `y` there.
+    only = proj4(tmp_path / "copies/deep/only", "only", parents=[], children=[])
+    subprocess.run(["git", "init", "-q", str(only)], check=True)
+    assert _entry_path(beside, only, "only") == "../only"
+    # The path from the worktree would lead there, but not once merged.
+    assert _entry_path(inside, far, "y") == "../../far/y"
+    assert _moved(inside, far.parent / "n/../y", far, "y", None) == "../../far/y"
+    assert _entry_path(a, far, "y") == "../../far/y"

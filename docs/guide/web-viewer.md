@@ -329,8 +329,10 @@ pnpm build          # rebuild tcw/serve/dist/client from web/client
 pnpm check:build    # confirm the committed build matches the source
 pnpm test           # client unit tests
 pnpm lint
-pnpm prettify       # format source and documentation
 ```
+
+The other commands for contributors, such as the formatter, are in
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md#running-the-tests).
 
 Commit the rebuilt files with the source change that produced them;
 `check:build` fails otherwise.

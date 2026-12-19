@@ -27,15 +27,22 @@ to give the worktree its own environment is in
 ## Running the tests
 
 ```sh
-pytest                  # the Python suite; what CI runs (.github/workflows/test.yml)
-pnpm typecheck          # formatting check, then TypeScript
-pnpm lint               # ESLint over the web app
-pnpm test               # web app unit tests
-pnpm test:e2e           # Playwright end-to-end tests of the web app
-pnpm build              # rebuild the committed web assets
-pnpm prettify           # format source and documentation
-pnpm prettify:check     # check formatting without changing files
+python scripts/run_tests.py    # the whole Python suite; what CI runs (.github/workflows/test.yml)
+pytest tests/test_ids.py       # one file, or whatever you name
+pnpm typecheck                 # formatting check, then TypeScript
+pnpm lint                      # ESLint over the web app
+pnpm test                      # web app unit tests
+pnpm test:e2e                  # Playwright end-to-end tests of the web app
+pnpm build                     # rebuild the committed web assets
+pnpm prettify                  # format source and documentation
+pnpm prettify:check            # check formatting without changing files
 ```
+
+`scripts/run_tests.py` runs `pytest` on several test files at a time, at most
+eight unless you say otherwise (`-j 4`), and takes a few minutes. Bare `pytest`
+runs the same tests one after another, which takes much longer. The script
+fails when a test that was collected reports no result, prints the whole output
+of each process that fails, and keeps that run's temporary folder.
 
 The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Python
 tests build their own throwaway git repositories and never read this
@@ -59,10 +66,10 @@ your own machine is the check that a change works on Windows. It needs:
   the Microsoft Store's or an older install, and pip then refuses this project.
   Give a newer Python's full path in its place. The environment's programs are
   in `.venv\Scripts\`, not `.venv/bin/`.
-- **Parallel workers.** Install `pytest-xdist`, which the dev extras leave
-  out (`pip install pytest-xdist`), and run `pytest -n auto`, or a number of
-  workers. A full run takes several minutes that way, and much longer
-  without them.
+- **Several processes.** Run `python scripts\run_tests.py`. It has not been
+  tried on Windows yet. What has is `pytest-xdist`, which the dev extras leave
+  out: `pip install pytest-xdist`, then `pytest -n auto`. A full run takes
+  several minutes that way, and much longer without.
 
 About 200 tests are skipped on Windows, each with its reason, such as a POSIX
 permission bit, `SIGINT` sent to one child process, or `pgrep`. A skip is not a
