@@ -24,7 +24,7 @@ Three checks of this repository's own documents are looser than they read. Item 
 
 ## Design
 
-1. `map_patterns` takes every line under the heading, up to the next heading, whose first character after spaces is `|`. A second table there, or a row cut off from the table by another line, raises `MapError` with the row.
+1. `map_patterns` takes the first line under the heading that starts with `|` and every line after it up to the next empty one, as Markdown does, so a row need not start with `|`. A row after that, up to the next heading, raises `MapError` with the row.
 2. A test names the bound files and where each is bound as a fixed list, and compares it with the configuration.
 3. `MOVED` gains both prefixes. Where a live file names one on purpose, it goes in `NAMES_A_MOVED_PATH` with its reason.
 4. The padding of the two tables needs nothing: Prettier has formatted both since, and changes neither.

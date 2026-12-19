@@ -27,7 +27,7 @@ Migrate places a project from a relative's manifests only where TCW 4 does, and 
 2. In a lookup that TCW 4 would fail (the asking project's own manifests, or those of its family), migrate records blocker B5 with the file and the problem, once for each project that names others, and does not place the projects it names. The run does not guess, as with B20: what the mended manifest will say is not known.
 3. In a manifest reached only in passing, the problem is passed over, as TCW 4 passes it over.
 4. `_settle`, which weighs manifests against one another, gives one with a problem no say: the lookup that consults it has already stopped the run. `plan_manifests`, which asks whether a manifest overrules the search, takes one with a problem as if it did, and writes the active project's own entry. That entry is read first, so it is right whatever the mended manifest says. (Corrected at review: a relative that names no project has no lookup that could stop the run.)
-5. `clone_entries` reads the personal manifest with its own reading, whatever the variable says, and adds nothing to one that has a problem.
+5. `clone_entries` reads the personal manifest with its own reading, whatever the variable says, and stops with B3 when an entry belongs in one that has a problem.
 
 ## Abstraction litmus test
 
