@@ -4167,6 +4167,26 @@ def _registry_checkout_root(
     return (found / declaration.path) if declaration.path else found
 
 
+def _closed_checkout(project_root: Path,
+                     declaration: "RepositoryDeclaration") -> tuple[Path, str] | None:
+    """The first folder this user may not read on the way to a store kept in
+    the repository `declaration` names, and why: a checkout a manifest places,
+    or the fetched clone, or the store's folder in either. None when none is
+    closed. Asked when no store opens there, since a store below a closed
+    folder looks like one that was never fetched (TCW-258)."""
+    places: list[Path] = []
+    try:
+        places += FsProjectRegistry.open(project_root).placed_checkouts(declaration.url)
+    except Exception:                    # no answer, as in `_registry_checkout_root`
+        pass
+    places.append(checkout_root(project_root, declaration))
+    for checkout in places:
+        for folder in (checkout, checkout / (declaration.path or ".")):
+            if (why := closed_folder(folder)) is not None:
+                return folder, why
+    return None
+
+
 class LocationProjectAbsent(StoreLocationUnusable):
     """A store location is a folder address naming a project that is not on
     this machine (TCW-110 Design 7.2): the location is unusable, so a declared
@@ -4243,11 +4263,12 @@ def closed_store(store) -> str | None:
 
 
 def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
-    """`(folder, why, local)` for each of the project's three stores whose own
-    folder this user may not read. `local` is whether that is where
-    `<component>.path`, or the default, puts it, and not a checkout of the
+    """`(folder, why, said)` for each of the project's three stores this user
+    may not read: the store's own folder, or one above it in a checkout of the
     repository it declares. Such a store opens, and holds nothing, or is taken
-    for one that is not there (TCW-256)."""
+    for one that is not there (TCW-256, TCW-258). `said` is whether checking
+    where the store is, or opening it, already reports that: it is False only
+    for a store that opens in such a checkout."""
     try:
         config = load_config(Path(project_root) / SENTINEL)
     except ValueError:
@@ -4263,6 +4284,15 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
                             if local else cls.open(project_root).root)
                 why = closed_folder(root)
             except Exception:     # not here, or one `validate` reports
+                if local:
+                    continue
+                declared, _ = declared_repository(project_root, cls.COMPONENT)
+                try:
+                    closed = declared and _closed_checkout(project_root, declared)
+                except ValueError:
+                    closed = None
+                if closed:
+                    out.append((*closed, True))
                 continue
             if why is not None:
                 out.append((root, why, local))
@@ -4425,6 +4455,11 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
             external=True, must_exist=True, declaration=declaration,
             active_root=active_root)
     except StoreLocationUnusable:
+        closed = _closed_checkout(project_root, declaration)
+        if closed is not None:
+            raise StoreDeclarationError(
+                f"{path_text(config_path)}: {component}.repository: "
+                f"{path_text(closed[0])} cannot be read: {closed[1]}") from None
         # The declared repository is here, so fetching it is not what is
         # missing: `tcw project provision` refuses this clone too, and never
         # fetches into it. What is declared, or the clone, is wrong (TCW-208).

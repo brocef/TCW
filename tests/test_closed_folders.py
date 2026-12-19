@@ -250,3 +250,102 @@ def test_why_a_taxonomy_is_closed_is_said_once_for_a_path_with_dots(tmp_path, tc
     assert [line for line in ran.out.splitlines() if line.startswith("error:")
             and "cannot be read" not in line] == [], ran
     assert ran.out.count("cannot be read") == 1, ran
+
+
+# -- TCW-258: a store below a closed folder --------------------------------------
+
+def reasons(ran) -> list[str]:
+    return [line for line in ran.out.splitlines() if line.startswith("error:")]
+
+
+def test_a_move_refuses_while_the_clone_holding_a_store_is_closed(shop, tcw, shut, fetched):
+    refused(shop, tcw, fetched.parent, shut, "taxonomy", "rename", "till", "desk")
+
+
+def test_validate_says_that_the_clone_cannot_be_read(shop, tcw, shut, fetched):
+    shut(fetched.parent)
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1, ran
+    assert reasons(ran) == [f"error: .tcw/tcw-config.yaml: capabilities: capabilities.repository: "
+                            f"{fetched.parent} cannot be read: Permission denied"], ran
+    assert "not a clone" not in ran.out and "store at" not in ran.out, ran
+
+
+@pytest.fixture
+def placed(shop, tmp_path):
+    """The capabilities of `shop` in a project a manifest places, a checkout of
+    the repository they are declared in."""
+    recs = project(tmp_path, "recs", work={})
+    caps = store(shop, "capabilities").rename(recs / "caps")
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    config["capabilities"] = {"repository": {
+        "url": "https://example.invalid/recs.git", "path": "caps",
+        "checkout": str(tmp_path / "never-fetched")}}
+    config["parents"] = [{"id": "recs", "inherit": "none"}]
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    write_manifest(shop, {"recs": {"path": "../recs",
+                                   "repository": "https://example.invalid/recs.git"}})
+    assert FsCapabilitiesStore.open(shop).root == caps.resolve()
+    return recs
+
+
+def test_a_move_refuses_while_the_checkout_holding_a_store_is_closed(shop, tcw, shut, placed):
+    refused(shop, tcw, placed, shut, "taxonomy", "rename", "till", "desk")
+
+
+def test_a_closed_checkout_is_not_one_to_fetch(shop, tcw, shut, placed):
+    shut(placed)
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1 and "has not been provisioned" not in ran.out, ran
+    assert f"capabilities.repository: {placed} cannot be read: " in ran.out, ran
+
+
+def test_a_closed_checkout_of_a_project_nothing_connects_stops_no_move(shop, tcw, shut, placed):
+    """Its store would not be used if it were open either."""
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    del config["parents"]
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    shut(placed)
+    ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    assert ran.code == 0, ran
+
+
+def test_a_store_that_was_never_fetched_stops_no_move(shop, tcw, placed, tmp_path):
+    placed.rename(tmp_path / "elsewhere")
+    ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    assert ran.code == 0, ran
+
+
+def test_a_folder_that_is_no_clone_is_still_called_that(shop, tcw, fetched, tmp_path):
+    (fetched.parent / ".git").rename(tmp_path / "git-aside")
+    fetched.rename(tmp_path / "caps-aside")
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1 and "already exists and is not a clone" in ran.out, ran
+
+
+def test_why_a_taxonomy_is_closed_is_said_once_for_a_link(shop, tcw, shut, tmp_path):
+    obj(shop, "capabilities", "pay", name="Pay", Status="Supported",
+        Subject=["shop.taxonomy/till"])
+    real = store(shop, "taxonomy").rename(tmp_path / "terms")
+    store(shop, "taxonomy").symlink_to(real, target_is_directory=True)
+    shut(real)
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1 and ran.out.count("cannot be read") == 1, ran
+    assert len(reasons(ran)) == 1, ran
+
+
+def test_a_hidden_folder_that_only_lists_its_files_is_named_once(shop, tcw):
+    hidden = store(shop, "taxonomy") / ".notes"
+    hidden.mkdir()
+    for name in ("a.yaml", "b.yaml", "c.md"):
+        (hidden / name).write_text("x: 1\n")
+    hidden.chmod(0o444)
+    try:
+        ran = tcw(["validate"], shop)
+    finally:
+        hidden.chmod(0o700)
+    assert ran.code == 1, ran
+    assert reasons(ran) == ["error: docs/taxonomy/.notes: cannot be read: Permission denied"], ran
+    assert "skipped" not in ran.out, ran
