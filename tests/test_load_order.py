@@ -153,9 +153,23 @@ def test_the_warning_is_about_the_conflict_that_needs_mending():
     warning = load_order_of("app", links).warning
     assert "(at 'app': " in warning, warning
     assert ("listing the parents of 'b' as x, y instead gives an order that keeps every "
-            "other project's own order of the parents that pass something; ") in warning, warning
+            "other project's own order of the parents that pass something, in the projects "
+            "'app' inherits from; ") in warning, warning
     mended = load_order_of("app", {**links, "b": [ParentLink("x"), ParentLink("y")]})
     assert mended.warning is None
+
+
+def test_the_reorder_named_keeps_every_list_when_one_does():
+    """`x, y, w` for b would end the conflict with a too, but goes against the
+    list of z, which h reaches through a link that passes nothing."""
+    links = {"x": [], "y": [], "w": [], "a": [ParentLink("x"), ParentLink("y")],
+             "z": [ParentLink("w"), ParentLink("y")],
+             "b": [ParentLink("y"), ParentLink("x"), ParentLink("w")],
+             "h": [ParentLink("a"), ParentLink("z", NOTHING)],
+             "app": [ParentLink("h"), ParentLink("b")]}
+    warning = load_order_of("app", links).warning
+    assert ("listing the parents of 'b' as x, w, y instead gives an order that keeps every "
+            "other project's own order; ") in warning, warning
 
 
 def test_a_loop_through_a_link_that_passes_nothing_is_still_one():

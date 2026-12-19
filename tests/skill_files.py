@@ -25,3 +25,9 @@ def front_matter(path: Path) -> dict:
     front = yaml.safe_load("\n".join(front_matter_lines(path)))
     assert isinstance(front, dict), f"{path} frontmatter is not a YAML mapping"
     return front
+
+
+def body(path: Path) -> str:
+    """What follows the front matter."""
+    front_matter_lines(path)                  # says so when there is none
+    return path.read_text(encoding="utf-8").split("\n---\n", 1)[1]

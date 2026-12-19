@@ -30,13 +30,14 @@ MEANT = {
     # Comments that say why a test is as it is.
     "tests/test_check_versions.py": {"post-mortem", "commands-verify-work", "work-stage"},
     "tests/test_plugin_manifests.py": {"work-stage", "tcw-work"},
-    # Strings of their own that only look like one: a stage file, a glob's start.
+    # Strings of their own that only look like one: a sample `work.path`, and a
+    # state file's name in a regular expression, its dot escaped.
     "tests/test_configuration_text_home.py": {"tcw-work"},
     "tests/test_record_layout_parity.py": {"tcw-taxonomy"},
 }
 
 NAME = re.compile(
-    r"(?:(?<![\w/.-])/?|\b(?:skills|commands)/)(?:tcw:)?("
+    r"(?:(?<![\w/.-])/?|(?<=\\n)|(?:\.\./)+|\b(?:skills|commands)/)(?:tcw:)?("
     + "|".join(re.escape(name) for name in sorted(REMOVED_NAMES, key=len, reverse=True))
     + r")(?![\w-]|\.yaml)")
 ADDRESS = re.compile(r"tcw://\S+")
@@ -44,7 +45,8 @@ ADDRESS = re.compile(r"tcw://\S+")
 
 def named(text: str) -> list[tuple[int, str]]:
     """Each removed name in `text`, with its line: the whole name, with or
-    without a slash before it, or as a folder of `skills/` or `commands/`. A
+    without a slash before it, or as a folder of `skills/` or `commands/`, or of
+    the folder above, as one skill links to another. A
     state file such as `tcw-taxonomy.yaml` is none, and neither is what a
     `tcw://` address holds."""
     return [(number, match.group(1))
@@ -90,7 +92,8 @@ def test_no_skill_that_exists_is_called_removed():
 @pytest.mark.parametrize("text", [
     "Run /tcw-audit-work-backlog first.", "Run `tcw-audit-work-backlog` first.",
     "tcw-audit-work-backlog", "/tcw:tcw-audit-work-backlog",
-    "[it](../skills/tcw-audit-work-backlog/SKILL.md)", "commands/tcw-audit-work-backlog.md"])
+    "[it](../skills/tcw-audit-work-backlog/SKILL.md)", "commands/tcw-audit-work-backlog.md",
+    "[it](../tcw-audit-work-backlog/SKILL.md)", r'"First.\ntcw-audit-work-backlog"'])
 def test_a_removed_name_is_found(text):
     assert named("First line.\n" + text) == [(2, "tcw-audit-work-backlog")]
 

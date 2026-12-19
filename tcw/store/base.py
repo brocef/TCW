@@ -276,7 +276,8 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
         else:
             how = (f", and listing the parents of '{fix[0]}' as {', '.join(fix[1])} "
                    f"instead gives an order that keeps every other project's own order"
-                   + ("" if fix[2] else " of the parents that pass something"))
+                   + ("" if fix[2] else f" of the parents that pass something, in the "
+                                        f"projects '{project_id}' inherits from"))
         warning = (f"load order: no order keeps every project's own order of parents "
                    f"(at '{where}': {named} cannot be placed); using depth-first order "
                    f"{', '.join(ids)}; the order of each project's parents: list sets "
@@ -350,8 +351,9 @@ _MOST_REORDERED = 6
 def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]):
     """The first project of `candidates` (each tried once) whose parents, in
     some other order, let C3 order `project_id`, with that order and whether
-    the links that pass nothing keep theirs in it too; None when no one project's list can
-    be reordered so."""
+    the links that pass nothing keep theirs in it too; None when no one
+    project's list can be reordered so. Of one project's orders, one that
+    keeps those too comes before one that does not."""
     from itertools import permutations
     tried: set[str] = set()
     for pid in candidates:
@@ -361,17 +363,21 @@ def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]
         own = list(links.get(pid, ()))
         if not 1 < len(own) <= _MOST_REORDERED:
             continue
+        passing: list[str] | None = None
         for perm in permutations(own):
             if list(perm) == own:
                 continue
             trial = dict(links)
             trial[pid] = list(perm)
             try:
-                whole = _c3(project_id, trial, absent)[0] is not None
-                if whole or _c3_passing(project_id, trial, absent)[0] is not None:
-                    return pid, [link.id for link in perm], whole
+                if _c3(project_id, trial, absent)[0] is not None:
+                    return pid, [link.id for link in perm], True
+                if passing is None and _c3_passing(project_id, trial, absent)[0] is not None:
+                    passing = [link.id for link in perm]
             except ValueError:
                 continue
+        if passing is not None:
+            return pid, passing, False
     return None
 
 
