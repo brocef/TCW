@@ -66,14 +66,14 @@ jira: skip: needs --remote
 ```
 
 1. `fail` means at least one error. `pass` means that the check ran and found none; warnings and unresolved findings are counted in brackets. `skip` means that it did not run, and gives the reason.
-2. A check that stopped halfway, such as at a project that is not on this machine, is `skip` with that reason, and its findings so far are counted.
+2. A check that did not cover all it should, such as one that stopped at a project that is not on this machine, is `skip` with that reason, and its findings so far are counted. So are `files` and `links` when a store, a folder or a text was not read, `capabilities` when the taxonomy its records name was not read, `configuration` when the file cannot be read, and `jira` when some of its checks were left out.
 3. `links: fail` gains `, allowed` with the option of 2 when nothing else is wrong with them, so that exit code 0 beside an error explains itself.
 4. `taxonomy`, `capabilities` and `work` are left out where the project keeps no such store, and `jira` where its work is kept in files.
 5. Standard output does not change: one finding on each line, for scripts.
 
 ### 4. How it is built
 
-`Finding` gets two fields with defaults: its check, and whether it is a link to nothing. The check is set where `validate` and `collect_findings` gather a group of findings, not at each of the places that make one. `_file_findings` returns the findings of the files and those of the links apart. A check that returns early returns its reason.
+`Finding` gets two fields with defaults: its check, and whether it is a link to nothing. The check is set where `validate` and `collect_findings` gather a group of findings; only `_file_findings`, whose one list holds both files and links in the order of the files, sets it where a finding is made. A check that returns early tells a record of the run its reason. `tcw/locate.py` answers `ERROR`, and not `MISSING`, where a folder on the way to the object cannot be read.
 
 ## Autonomous decisions
 
@@ -108,7 +108,7 @@ No new operation on a backend. A description is a file of the repository in both
 6. A mark inside code changes nothing, in a fence and in a line.
 7. A marked link in a table cell, in a list, in a resource of an object, and in a record kept as front matter counts as in 1.
 8. A link whose target is renamed is rewritten and keeps the comment after it.
-9. For each early end named under Problem 3: the checks that did not run say `skip` with the reason, and none of them `pass`.
+9. For each early end named under Problem 3, and each case of Design 3.2: the checks that did not run whole say `skip` with the reason, and none of them `pass`.
 10. Only warnings, and only unresolved findings: `pass` with their count.
 11. Standard output for a project with no mark is byte for byte what it is today. So is the exit code without the option.
 12. With `--remote` and a Jira that cannot be reached: exit code 5, with the option too.
