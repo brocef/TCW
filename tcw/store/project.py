@@ -154,19 +154,20 @@ def _exists(path: Path) -> bool:
         return False
 
 
-def closed_folder(path: Path) -> str | None:
+def closed_folder(path: Path, *, enter: bool = False) -> str | None:
     """Why this user may not read the folder `path`, or may not find out
     whether it is there; None when it can be read or is not there. The three
     helpers above call such a folder absent, or say that it is there and leave
     the reader to find nothing in it: a caller for which "no store" is a sound
-    answer asks this first."""
+    answer asks this first. With `enter`, one whose names cannot be listed but
+    that can be entered is not closed: a path inside it can be looked up."""
     try:
         path.stat()
     except (FileNotFoundError, NotADirectoryError):
         return None
     except OSError as error:
         return error.strerror or type(error).__name__
-    if _is_dir(path) and not os.access(path, os.R_OK | os.X_OK):
+    if _is_dir(path) and not os.access(path, os.X_OK if enter else os.R_OK | os.X_OK):
         return os.strerror(errno.EACCES)
     return None
 
