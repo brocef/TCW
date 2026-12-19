@@ -1,10 +1,12 @@
 # Plan — Leave a parent that passes nothing out of a load-order conflict
 
-One agent, on one branch with the other three of TCW-258, 164, 136 and 121. The numbers after a step are the criteria it covers.
+One agent, on a branch of its own, after that of TCW-258, 136 and 121. The numbers after a step are the criteria it covers.
 
 ## Steps
 
 1. **The order (1 to 6).** `tcw/store/base.py`. Tests beside those of the load order, on links alone, and one with folders through `tcw validate`.
+
+2. **`tcw migrate` (7, 8).** No code. In `tests/migrate/test_migrate_extends.py` the upstreams of the families pass their capabilities, and the test of a middle project expects its list as converted. With the re-check of predictions switched off, the same tests must fail as before.
 
 New tests are also run against the code before the change, where they must fail.
 

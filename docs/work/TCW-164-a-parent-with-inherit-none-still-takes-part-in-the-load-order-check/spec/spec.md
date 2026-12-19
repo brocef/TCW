@@ -29,6 +29,12 @@ On 2026-12-18, with the code of `main`.
 
 Merging without them from the start would be simpler, and would change the order in projects that have no conflict today, and so perhaps a value they inherit. That is not wanted in a correction.
 
+### `tcw migrate`
+
+`tcw migrate` asks the same function whether a converted project's parents conflict, and reorders the list when that ends the conflict and changes no order. A 3.x `upstream` that passes nothing becomes a link with `inherit: none`. With this change such a link causes no conflict, so there is nothing to mend, and the list is written as it was converted. The migration's code does not change: it compares and predicts with the one function that TCW then loads with, so a prediction stays right.
+
+A first build was taken back because nine tests of `tests/migrate/test_migrate_extends.py` failed. They made their conflicts with upstreams that pass nothing. Their families now pass capabilities, so the conflicts are real, and every order the tests expect is the one they expected before. One test was about such an upstream itself, and now expects the list as converted, with no warning.
+
 ## Abstraction litmus test
 
 The function takes the links and is the same for every store. No new operation.
@@ -46,13 +52,9 @@ The function takes the links and is the same for every store. No new operation.
 4. A project with `inherit: none` and no conflict: the order is today's.
 5. The link with `inherit: none` is in an ancestor and not in the project itself: as in 1.
 6. A loop through such a link is still an error.
+7. `tcw migrate` of a project whose only conflict is with an upstream that passes nothing: no D8, the parents as converted, and `tcw validate` has no warning.
+8. `tcw migrate` with conflicts between links that pass something: the lists, reports and predictions are today's.
 
 ## Risks
 
 Inherited values change in a project that has the warning today, to those its parents' order asks for. The release note says so.
-
-## Added 2026-12-18
-
-The design above was built and taken back out. `tcw migrate` asks `load_order_of` whether there is a conflict, and uses the answer to decide in which order it writes a converted project's parents (`order_keeping_values`, `tcw/migrate/config.py`); a 3.x `upstream` becomes a link with `inherit: none`, so the case is common there. With the new order nine tests of `tests/migrate/test_migrate_extends.py` fail: lists are no longer reordered, and predictions for related projects change.
-
-The design has to say which order `tcw migrate` compares with, for the project itself and for those below it, and how a predicted order stays the one TCW then uses. The code is on the branch `fix/load-order-none`.
