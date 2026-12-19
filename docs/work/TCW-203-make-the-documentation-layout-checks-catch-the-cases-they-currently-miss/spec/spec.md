@@ -2,7 +2,7 @@
 
 ## Capability changes
 
-None. Only tests and the padding of two tables change.
+None. Only tests change.
 
 ## Problem
 
@@ -27,7 +27,7 @@ Three checks of this repository's own documents are looser than they read. Item 
 1. `map_patterns` takes every line under the heading, up to the next heading, whose first character after spaces is `|`. A second table there, or a row cut off from the table by another line, raises `MapError` with the row.
 2. A test names the bound files and where each is bound as a fixed list, and compares it with the configuration.
 3. `MOVED` gains both prefixes. Where a live file names one on purpose, it goes in `NAMES_A_MOVED_PATH` with its reason.
-4. The two tables are padded again. Prettier formats `docs/`; the result is whatever it writes.
+4. The padding of the two tables needs nothing: Prettier has formatted both since, and changes neither.
 
 ## Abstraction litmus test
 

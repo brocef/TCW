@@ -24,7 +24,7 @@ Migrate places a project from a relative's manifests only where TCW 4 does, and 
 ## Design
 
 1. `manifest_layers_4` takes each file as `_manifests_of` does: a missing file is no layer; a file that cannot be read, is not UTF-8, is not YAML, repeats a key, or that `parse_manifest` finds a problem in, makes the whole answer that problem, with the file's name. It leaves out the personal file when `personal_files_skipped()` says so.
-2. In a lookup that TCW 4 would fail (the asking project's own manifests, or those of its family), migrate records blocker B5 with the file and the problem, and does not place the project. The run does not guess, as with B20: what the mended manifest will say is not known.
+2. In a lookup that TCW 4 would fail (the asking project's own manifests, or those of its family), migrate records blocker B5 with the file and the problem, once for each project that names others, and does not place the projects it names. The run does not guess, as with B20: what the mended manifest will say is not known.
 3. In a manifest reached only in passing, the problem is passed over, as TCW 4 passes it over.
 4. Where a caller weighs manifests against one another (`_settle`, `plan_manifests`), one with a problem has no say. The lookup that consults it has already stopped the run.
 5. `clone_entries` reads the personal manifest with its own reading, whatever the variable says.
