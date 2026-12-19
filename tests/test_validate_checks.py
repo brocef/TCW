@@ -12,7 +12,7 @@ import yaml
 
 from tcw.findings import CHECKS, Finding, Run, counted
 from tests.objectcli import findings, item, obj, project, store, tcw  # noqa: F401  (a fixture)
-from tests.projectfiles import config_file
+from tests.projectfiles import config_file, write_config
 from tests.test_inherited_config import jira_mode
 
 FILES = [check for check in CHECKS if check != "jira"]
@@ -337,3 +337,39 @@ def test_the_run_record():
     assert run.lines([error]) == ["files: fail (1 error)", "links: pass", "taxonomy: skip: first"]
     assert counted([error]) == "1 error, 0 warnings, 0 unresolved"
     assert error == Finding("error", "x", "m"), "the check is no part of what a finding says"
+
+
+def test_a_resource_that_is_no_text_was_not_checked_for_links(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    folder = obj(root, "taxonomy", "till", name="Till") / "resources"
+    folder.mkdir()
+    (folder / "a.md").write_bytes(b"\xff")
+    ran = tcw(["validate"], root)
+    assert ran.code == 0, ran
+    assert closing(ran)["links"] == "skip (1 warning): a file could not be read"
+
+
+def test_an_allowed_link_says_so_on_a_skipped_line_too(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    folder = obj(root, "taxonomy", "till", name="Till")
+    (folder / "description.md").write_text("[a](tcw://demo.taxonomy/never-was)\n",
+                                           encoding="utf-8")
+    (folder / "resources").mkdir()
+    (folder / "resources/a.md").write_bytes(b"\xff")
+    ran = tcw(["validate", "--allow", "dangling-links"], root)
+    assert ran.code == 0, ran
+    assert closing(ran)["links"] == \
+        "skip (1 error, 1 warning), allowed: a file could not be read"
+
+
+def test_a_stop_at_the_projects_names_only_the_stores_kept(tcw, tmp_path):  # noqa: F811
+    """A project with a taxonomy alone, named as its own parent: no line for
+    the two stores it does not keep."""
+    root = project(tmp_path, work={})
+    obj(root, "taxonomy", "till", name="Till")
+    for other in ("capabilities", "work"):
+        shutil.rmtree(root / "docs" / other)
+    write_config(root, "id: demo\nparents: [demo]\n")
+    said = closing(tcw(["validate"], root))
+    assert said["taxonomy"].startswith("skip: "), said
+    assert "capabilities" not in said and "work" not in said, said

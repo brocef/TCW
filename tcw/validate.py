@@ -739,12 +739,12 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
             if unreadable is not None:
                 # A resource that cannot be read as text is still a resource:
                 # said, not counted against the project.
+                run.skip("a file could not be read", "links")
                 if in_resources(f):
                     problems.append(Finding("warning", _rel(f, project_root),
                                             f"not checked for tcw:// links: {unreadable}",
                                             "links"))
                 else:
-                    run.skip("a file could not be read", "links")
                     problems.append(Finding("error", _rel(f, project_root), unreadable))
                 continue
             def at_line(position: int) -> str:

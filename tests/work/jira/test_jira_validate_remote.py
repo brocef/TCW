@@ -465,3 +465,37 @@ def test_an_entry_into_a_missing_project_is_unresolved_with_remote(clean, monkey
                and "ghost.capabilities/a/b" in line for line in run.lines), run.out
     assert not any(line.startswith("error:") for line in run.lines), run.out
     assert run.code == 0, run.out
+
+
+def _refuse(monkeypatch, fake, ending):
+    """Jira refuses every read of a path that ends in `ending`."""
+    answer = fake.answer
+
+    def refused(client, method, path, body):
+        if path.split("?")[0].endswith(ending):
+            raise fake._error(403, path, "You do not have permission")
+        return answer(client, method, path, body)
+    monkeypatch.setattr(fake, "answer", refused)
+
+
+@pytest.mark.parametrize("ending, reason", [
+    ("/project/TCW", "the Jira project cannot be read"),
+    ("/statuses", "Jira refused a read")])
+def test_a_refused_read_is_no_pass(clean, monkeypatch, capsys, ending, reason):
+    _refuse(monkeypatch, clean.fake, ending)
+    run = remote(clean, monkeypatch, capsys)
+    assert run.code == 1
+    assert f"jira: skip (1 error): {reason}" in run.err.splitlines(), run.err
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda jira: jira.update(**{"issue-type": "Saga"}),
+     "the configured issue type does not exist"),
+    (lambda jira: jira["fields"].update(effort="No Such Field"),
+     "a configured field could not be read"),
+    (lambda jira: jira["fields"].update(item="No Such Field"),
+     "the TCW fields could not be found")], ids=["issue type", "field", "TCW field"])
+def test_a_wrong_setting_is_no_pass(tmp_path, fake, monkeypatch, capsys, change, reason):
+    run = remote(configured(tmp_path, fake, lambda c: change(c["jira"])), monkeypatch, capsys)
+    assert run.code == 1
+    assert re.search(rf"^jira: skip \(\d+ errors?\): {reason}$", run.err, re.M), run.err
