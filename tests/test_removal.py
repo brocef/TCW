@@ -218,6 +218,7 @@ def as_windows(monkeypatch):
         real_remove(path, **kw)
     monkeypatch.setattr(os, "replace", replace)
     monkeypatch.setattr(os, "remove", remove)
+    monkeypatch.setattr(os, "unlink", remove)
     return lambda: held.append(True)
 
 
@@ -271,6 +272,9 @@ def test_a_link_is_not_made_writable_to_be_replaced(tmp_path, monkeypatch):
     def refuse(*names):
         raise PermissionError(13, "Access is denied")
     monkeypatch.setattr(os, "replace", refuse)
+    # On Windows a link can have the attribute itself; here it cannot.
+    monkeypatch.setattr(os, "lstat", lambda name: os.stat_result(
+        (stat.S_IFLNK | stat.S_IREAD, *[0] * 9)))
     monkeypatch.setattr(os, "chmod", lambda *a, **k: pytest.fail("a mode was changed"))
     with pytest.raises(PermissionError):
         removal.replace_file(tmp_path / "s", link)

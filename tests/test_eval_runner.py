@@ -404,7 +404,7 @@ def test_no_tcw_on_path_is_an_isolation_problem(tmp_path):
                      "why": "no `tcw` is on the agent's PATH"}
     (problem,) = run_evals.check_isolation(
         {"axis": "A"}, "customized", _init([str(run_evals.REPO)]), found)
-    assert "no `tcw` is on the agent's PATH" in problem
+    assert "no `tcw` is on the agent's PATH" in problem and "None" not in problem
 
 
 def _script(folder: Path, text: str) -> dict:

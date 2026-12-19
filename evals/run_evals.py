@@ -272,11 +272,11 @@ def check_isolation(case: dict, arm: str, init: dict,
     """
     problems = []
     if tcw is not None and tcw.get("imports_from") != str(REPO):
-        problems.append(
-            f"the agent's `tcw` ({tcw.get('path')}) {tcw_source(tcw)}, "
-            f"not this checkout ({REPO})" if tcw.get("imports_from") else
-            f"the agent's `tcw` ({tcw.get('path')}) {tcw_source(tcw)}, so whether it "
-            f"is this checkout's ({REPO}) is not known")
+        whose = f"the agent's `tcw` ({tcw['path']})" if tcw.get("path") else \
+            "the agent's `tcw`"
+        problems.append(f"{whose} {tcw_source(tcw)}" + (
+            f", not this checkout ({REPO})" if tcw.get("imports_from") else
+            f", so whether it is this checkout's ({REPO}) is not known"))
     # Claude Code's own plugins are listed with the path `builtin` and load in
     # every session whatever the settings say, so both arms carry the same
     # ones and no arm can leave them out. They are not a leaked plugin.

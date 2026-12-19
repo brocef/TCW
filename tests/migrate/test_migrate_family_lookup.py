@@ -612,3 +612,58 @@ def test_a_3x_copy_where_the_entry_says_is_accepted(tmp_path, on):
     found = family_of(a)
     assert found.member("x", "t", "f").folder == (tmp_path / "far/old").resolve()
     assert found.blockers == []
+
+
+def test_another_project_s_entry_that_the_search_agrees_with_decides(tmp_path):
+    a, m = entry_layout(tmp_path, on="g", entry="../x", beside=True)
+    x = (tmp_path / "ws/x").resolve()
+    assert tcw4_answer(m, "x", m) == x
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == x and found.blockers == []
+
+
+def test_another_checkout_of_the_place_the_search_finds_agrees(tmp_path):
+    """`g` places `x` in a linked worktree, and the search finds the main
+    checkout's: the same place of one repository, which TCW 4 accepts."""
+    a, m = entry_layout(tmp_path, on="g", entry="../../far/tree", beside=True)
+    main = tmp_path / "ws/x"
+    git(main, "init", "-q")
+    git(main, "add", "-A")
+    git(main, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+        "commit", "-qm", "x")
+    git(main, "worktree", "add", "-q", "--detach", str(tmp_path / "far/tree"))
+    tree = (tmp_path / "far/tree").resolve()
+    assert tcw4_answer(m, "x", m) == tree
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == tree and found.blockers == []
+
+
+def test_an_entry_that_cannot_be_expanded_makes_the_active_project_write_its_own(
+        tcw, tmp_path, monkeypatch):
+    """`a`'s parent `m` places `x` below the home folder of nobody, and does
+    not name `x`, so nothing is asked from `m`. Without an entry of its own,
+    `a` would fail at `m`'s; the search alone would have been enough."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    proj4(tmp_path / "m", "m", parents=[], children=[])
+    proj4(tmp_path / "x", "x", parents=[], children=[])
+    (tmp_path / "m/.tcw/tcw-manifest.local.yaml").write_text(
+        "tcw-version: 4.0.0\nprojects:\n  x:\n    path: ~no-such-user/x\n", encoding="utf-8")
+    a = proj3(tmp_path / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n"
+                              "  upstream:\n    x: ../x\n", git=True)
+    ran = tcw(["migrate"], a)
+    assert ran.code == 0, ran
+    assert tcw4_answer(a, "x", a) == (tmp_path / "x").resolve()
+
+
+def test_a_member_s_entry_for_the_active_project_is_not_judged(tmp_path):
+    """The project of the command is the folder the command runs in: TCW 4
+    looks nowhere for it, so an entry that misplaces it stops nothing."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["x"], children=["a"])
+    proj4(ws / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    write_manifest(ws / "m", {"a": "../../far/other"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == (ws / "x").resolve()
+    assert found.blockers == []
