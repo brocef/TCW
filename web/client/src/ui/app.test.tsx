@@ -4275,10 +4275,10 @@ test("TCW-253 C4: a saved new entry opens, and Back goes to the entry before it"
 
 /** An item whose title a save changes, and whose read after that is held:
  * what the page shows then is not what it has read again. */
-async function lateTitleUnderAForm() {
+async function lateTitleUnderAForm(overrides: Partial<TProject> = {}) {
     const shown = workDetail("2026-10-01-a")
     const item = shown.item as ReturnType<typeof workItem>
-    const fetch = serve({}, [
+    const fetch = serve(overrides, [
         [/^GET \/api\/work\/2026-10-01-a(\?|$)/, 200, shown],
         [
             /^PATCH \/api\/work\/2026-10-01-a/,
@@ -4305,7 +4305,8 @@ async function lateTitleUnderAForm() {
     const reads = () =>
         fetch.calls.filter(
             (call) =>
-                call.method === "GET" && call.path === "/api/work/2026-10-01-a"
+                call.method === "GET" &&
+                /^\/api\/work\/2026-10-01-a(\?|$)/.test(call.path)
         ).length
     return { save, cancel, reads }
 }
@@ -4324,6 +4325,37 @@ test("TCW-253 C5: a save that answered under an open form shows when the form cl
     await read.reached
     expect(titleField()).toBeNull()
     await read.release()
+})
+
+test("TCW-253 C5: the item's own row in the list closes the form to such a save too", async () => {
+    const { save, reads } = await lateTitleUnderAForm()
+    await save.release()
+    const before = reads()
+    fireEvent.click(await screen.findByRole("treeitem", { name: /Alpha/ }))
+    expect(
+        await screen.findByRole("heading", { name: "Saved title" })
+    ).toBeInTheDocument()
+    await waitFor(() => expect(reads()).toBe(before + 1))
+})
+
+test("TCW-253 C5: such a save is forgotten when the scope changes", async () => {
+    const { save, cancel, reads } = await lateTitleUnderAForm({
+        scopes: FAMILY,
+    })
+    await save.release()
+    fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+    fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    await waitFor(() =>
+        expect(screen.getByTestId("search").textContent).toBe("?scope=down")
+    )
+    await openProperties()
+    const before = reads()
+    cancel()
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByRole("heading", { name: "Saved title" })).toBeNull()
+    expect(reads()).toBe(before)
 })
 
 test("TCW-253 C5: such a save is forgotten when its page is left", async () => {
@@ -4365,7 +4397,27 @@ test.each(["Cancel", "Save"])(
 )
 
 test("TCW-253 C6: an entry's save that answers under the form for a new one shows when that closes", async () => {
+    let status = "Supported"
     const fetch = serveCaps([200, ONE_WARNING])
+    const inner = globalThis.fetch
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const answer = await inner(input as RequestInfo, init)
+        if (init?.method === "PATCH") status = "Partial"
+        const path = String(input)
+        if (path !== "/api/capabilities/a" || (init?.method ?? "GET") !== "GET")
+            return answer
+        const found = (await answer.json()) as Record<string, unknown>
+        return new Response(
+            JSON.stringify({
+                ...found,
+                capability: {
+                    ...CAPS[0],
+                    name: `Cap A (${status})`,
+                },
+            }),
+            { status: 200 }
+        )
+    }) as unknown as typeof globalThis.fetch
     const hold = await saveAHeld()
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
     try {
@@ -4385,7 +4437,9 @@ test("TCW-253 C6: an entry's save that answers under the form for a new one show
     await hold.release()
     await waitFor(() => expect(reads()).toBeGreaterThan(before))
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
-    expect(await entryShown()).toBeInTheDocument()
+    expect(
+        await screen.findByRole("heading", { name: "Cap A (Partial)" })
+    ).toBeInTheDocument()
     expect(address()).toBe("/capabilities/a")
 })
 test("TCW-253 C6: an entry's save that answers after its page was left reads the lists again", async () => {
@@ -4398,4 +4452,12 @@ test("TCW-253 C6: an entry's save that answers after its page was left reads the
     await waitFor(() =>
         expect(listPaths(fetch).slice(before)).toContain("/api/capabilities")
     )
+    // Not the project, whose read brings the board's with it, which a Jira
+    // project takes from Jira.
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(
+        fetch.calls.filter((call) => call.path === "/api/project")
+    ).toHaveLength(1)
 })
