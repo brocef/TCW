@@ -421,19 +421,27 @@ class Relations:
     reports: list[Report] = field(default_factory=list)
     blockers: list[Blocker] = field(default_factory=list)
 
-    def edits(self) -> list:
+    def edits(self, text: str | None = None) -> list:
         """The edits of the shared file (Decided 9): `projects:` removed, and
-        `parents:` and `children:` set after `id`."""
-        from tcw.store.config_edit import RemoveTop, SetTop
+        `parents:` and `children:` set after `id`. From the file's `text`,
+        the comments of each entry go above the item it becomes, and those
+        directly above `projects:` go above the first of the two keys
+        (TCW-163)."""
+        from tcw.store.config_edit import RemoveTop, SetTop, block_comments
         if not self.present:
             return []
-        out: list = [RemoveTop("projects")]
+        comments = block_comments(text, "projects")
+
+        def above(ids) -> tuple[tuple[str, ...], ...]:
+            return tuple(comments.entries.get(pid, ()) for pid in ids)
+        out: list = [RemoveTop("projects", lead=bool(comments.lead))]
         if self.parents:
-            out.append(SetTop("parents", [link.value() for link in self.parents],
-                              after="id"))
+            out.append(SetTop("parents", [link.value() for link in self.parents], "id",
+                              comments.lead, above(link.id for link in self.parents)))
         if self.children:
             out.append(SetTop("children", list(self.children),
-                              after="parents" if self.parents else "id"))
+                              "parents" if self.parents else "id",
+                              () if self.parents else comments.lead, above(self.children)))
         return out
 
 
@@ -793,10 +801,10 @@ class Links:
     #: Design 3; M6 reads them).
     consulted: list[str] = field(default_factory=list)
 
-    def edits(self) -> list:
-        """`projects:` removed and the links set (only when the file has
-        `projects:`), then each `extends` removed."""
-        return self.relations.edits() + self.extends_edits
+    def edits(self, text: str | None = None) -> list:
+        """`projects:` removed and the links set (only when the file, whose
+        text is `text`, has `projects:`), then each `extends` removed."""
+        return self.relations.edits(text) + self.extends_edits
 
 
 def _parent_links(links: list[Link]):

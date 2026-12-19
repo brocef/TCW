@@ -204,7 +204,12 @@ Then comes the count of the changes (`would change: …` in a dry run,
 this order, each only when it applies:
 
 - `a comment is dropped from <file>: <comment>`, for a comment in the 3.x
-  configuration on a part the conversion removes;
+  configuration on a part the conversion removes. A comment on an entry of
+  `projects:` is kept, above the item under `parents:` or `children:` that
+  the entry becomes;
+- `a comment that stood above 'projects' stands above '<key>' now; check that
+  it still holds: <comment>`, for a comment directly above `projects:`, which
+  goes with it to `parents:` or `children:`;
 - `<axis>.extends: '<id>' is already inherited through parents`, for an
   `extends` naming a project the parent links already pass that axis down
   from (see item 6 of

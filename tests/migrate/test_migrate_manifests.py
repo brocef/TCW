@@ -341,6 +341,46 @@ def test_a_comment_dropped_with_the_block_is_named(tcw, tmp_path):
     assert "a comment is dropped from tcw-config.yaml: # the one child" in done.err
 
 
+def test_the_comments_of_the_entries_are_kept(tcw, tmp_path):
+    """TCW-163."""
+    ws = project(tmp_path / "ws", "ws",
+                 "# 3.0 inherits nothing between projects\nprojects:\n  children:\n"
+                 "    # the one child\n    app: app  # beside it\n"
+                 "  # the libraries\n  upstream:\n    up: ../up  # what we build on\n"
+                 "# the board\nwork:\n  tags: []\n", git=True)
+    project(tmp_path / "ws/app", "app")
+    project(tmp_path / "up", "up")
+    done = migrate(tcw, ws)
+    text = (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+    assert "\n".join(text.splitlines()[1:]) == """\
+id: ws
+# 3.0 inherits nothing between projects
+parents:
+# what we build on
+- id: up
+  inherit: none
+# the board
+work:
+  tags: []
+children:
+# the one child
+# beside it
+- app"""
+    said = done.err.splitlines()
+    assert ("a comment that stood above 'projects' stands above 'parents' now; check that it "
+            "still holds: # 3.0 inherits nothing between projects") in said
+    assert [line for line in said if line.startswith("a comment is dropped")] == [
+        "a comment is dropped from tcw-config.yaml: # the libraries"]
+
+
+def test_a_comment_above_a_block_that_leaves_nothing_is_dropped_by_name(tcw, tmp_path):
+    ws = project(tmp_path / "ws", "ws", "# who we know\nprojects: {}\nwork:\n  tags: []\n",
+                 git=True)
+    done = migrate(tcw, ws)
+    assert "a comment is dropped from tcw-config.yaml: # who we know" in done.err
+    assert "who we know" not in (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+
+
 def test_a_second_run_changes_nothing(tcw, tmp_path, far):
     app = app_with(tmp_path, "  upstream:\n    core: ../../far/core\n")
     migrate(tcw, app)

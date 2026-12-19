@@ -37,7 +37,8 @@ from __future__ import annotations
 import copy
 import json
 import re
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -102,23 +103,41 @@ class RenameKey:
 
 @dataclass(frozen=True)
 class RemoveTop:
-    """Remove the top-level `key` and the whole block under it. The comments
-    on the block's own lines go with it; `edit_text` lists them in its
-    `dropped` argument, for the caller to report."""
+    """Remove the top-level `key` and the whole block under it, and with
+    `lead` the comment lines directly above it (`BlockComments.lead`). The
+    comments on the removed lines go with them; `edit_text` lists them in its
+    `dropped` argument, for the caller to report, less those that a `SetTop`
+    of the same call writes again."""
     key: str
+    lead: bool = False
 
 
 @dataclass(frozen=True)
 class SetTop:
     """Set the top-level `key` to `value`, which may be a list or mapping of
     any depth. A new key goes after the top-level key `after` when the file
-    has it, else at the end of the file."""
+    has it, else at the end of the file. `lead` holds the comment lines to
+    write above the key, and `above`, for a list, those to write above each
+    item."""
     key: str
     value: object
     after: str | None = None
+    lead: tuple[str, ...] = ()
+    above: tuple[tuple[str, ...], ...] = ()
 
 
 Edit = SetList | SetScalar | Remove | SetId | RenameKey | RemoveTop | SetTop
+
+
+@dataclass(frozen=True)
+class BlockComments:
+    """The comments of a top-level block of groups of entries, such as a 3.x
+    `projects:`. `lead`: the comment lines directly above the block's key,
+    none when it is the file's first key, since they may be about the file.
+    `entries`: by the key of each entry, the comments on its lines and
+    between it and the entry before it in its group, in the order written."""
+    lead: tuple[str, ...] = ()
+    entries: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -274,10 +293,42 @@ def edit_text(path: Path, text: str | None, edits: list[Edit], *,
             headline="cannot " + (", ".join(_what(e, mapping) for e in edits)
                                   or "add tcw-version"))
     if dropped is not None:
-        for r in replacements:
-            dropped += [doc.text[c:doc.line_end(c)] for c in doc.comments_in(r.start, r.end)
-                        if c in allowed]
+        again = Counter(c for e in edits if isinstance(e, SetTop)
+                        for lines in (e.lead, *e.above) for c in lines)
+        for comment in (doc.comment_at(c) for r in replacements
+                        for c in doc.comments_in(r.start, r.end) if c in allowed):
+            if again[comment]:
+                again[comment] -= 1
+            else:
+                dropped += [comment]
     return new
+
+
+def block_comments(text: str | None, key: str) -> BlockComments:
+    """The comments of the top-level block `key` in `text`."""
+    if text is None:
+        return BlockComments()
+    doc = _Document(text)
+    try:
+        pairs = doc.pairs()
+    except _Refuse:
+        return BlockComments()
+    found = doc.find(pairs, key)
+    if found is None:
+        return BlockComments()
+    k, v = found
+    lead = () if pairs[0][0] is k else tuple(
+        doc.comment_at(c) for c in doc.lead_comments(k))
+    entries: dict[str, tuple[str, ...]] = {}
+    for group, held in doc.block_pairs(k, v):
+        at = doc.next_line(group.start_mark.index)
+        for entry, value in doc.block_pairs(group, held):
+            end = doc.next_line(max(doc.end_of(value), entry.end_mark.index) - 1)
+            own = tuple(doc.comment_at(c) for c in doc.comments_in(at, end))
+            if own:
+                entries[entry.value] = entries.get(entry.value, ()) + own
+            at = end
+    return BlockComments(lead, entries)
 
 
 # ── reading ─────────────────────────────────────────────────────────────────
@@ -337,6 +388,29 @@ class _Document:
 
     def column(self, i: int) -> int:
         return i - self.line_start(i)
+
+    def comment_at(self, c: int) -> str:
+        return self.text[c:self.line_end(c)].rstrip()
+
+    def lead_comments(self, k) -> list[int]:
+        """The comment lines directly above key `k`'s line, in order."""
+        found: list[int] = []
+        start = self.line_start(k.start_mark.index)
+        while start > self.bom:
+            above = self.line_start(start - 1)
+            at = above + len(self.text[above:start]) - len(self.text[above:start].lstrip())
+            if at >= start or at not in self.comments:
+                break
+            found.insert(0, at)
+            start = above
+        return found
+
+    def block_pairs(self, k, v) -> list:
+        """The pairs of `k`'s value `v` when it is a mapping written there,
+        with scalar keys; else none."""
+        if not isinstance(v, yaml.MappingNode) or self.is_alias(k, v):
+            return []
+        return [(a, b) for a, b in v.value if isinstance(a, yaml.ScalarNode)]
 
     def comments_in(self, start: int, end: int) -> list[int]:
         return [c for c in self.comments if start <= c < end]
@@ -602,6 +676,9 @@ class _Document:
         if self.is_alias(k, v):
             raise _Refuse(f"`{edit.key}` is an alias")
         start, end = self.block_span(k, v)
+        lead = self.lead_comments(k) if edit.lead else []
+        if lead:
+            start = self.line_start(lead[0])
         defined = {at: name for at, name in self.anchor_names.items() if start <= at < end}
         for at, name in self.aliases:
             if name in defined.values() and not start <= at < end:
@@ -609,14 +686,24 @@ class _Document:
                               f"outside it refers to")
         return [_Replacement(start, end, "")], set(self.comments_in(start, end)) | set(defined)
 
-    def render_top(self, key: str, value) -> str:
-        """`key: value` in TCW's usual block style, in the file's line breaks."""
-        text = yaml.safe_dump({key: value}, sort_keys=False, allow_unicode=True,
-                              default_flow_style=False, width=float("inf"))
-        return text.replace("\n", self.nl)
+    def render_top(self, edit: SetTop) -> str:
+        """`key: value` in TCW's usual block style, in the file's line
+        breaks, with the edit's comments."""
+        def dump(value) -> str:
+            return yaml.safe_dump(value, sort_keys=False, allow_unicode=True,
+                                  default_flow_style=False, width=float("inf"))
+        def lines(comments) -> str:
+            return "".join(f"{comment}\n" for comment in comments)
+        if any(edit.above):
+            text = f"{edit.key}:\n" + "".join(
+                lines(comments) + dump([item])
+                for item, comments in zip(edit.value, edit.above, strict=True))
+        else:
+            text = dump({edit.key: edit.value})
+        return (lines(edit.lead) + text).replace("\n", self.nl)
 
     def plan_set_top(self, edit: SetTop, pairs) -> list[_Replacement]:
-        block = self.render_top(edit.key, edit.value)
+        block = self.render_top(edit)
         found = self.find(pairs, edit.key)
         if found is not None:
             k, v = found

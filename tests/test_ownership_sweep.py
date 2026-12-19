@@ -133,8 +133,6 @@ WRITER_CALLERS = {
                                                         "as it was between rounds"),
     "migrate/family.py:Family._climb": (NOT_A_STORE, "`_climbed` is the family's set of "
                                                      "members already climbed from"),
-    "migrate/family.py:Family._settle": (NOT_A_STORE, "`_settled` is the family's set of "
-                                                      "answers already checked for B20"),
     "migrate/plan.py:other_checkout_blockers": (NOT_A_STORE, "`found` is a dict of sets "
                                                              "made in the function"),
     "migrate/report.py:once": (NOT_A_STORE, "`union` is a dict of sets made in the "
