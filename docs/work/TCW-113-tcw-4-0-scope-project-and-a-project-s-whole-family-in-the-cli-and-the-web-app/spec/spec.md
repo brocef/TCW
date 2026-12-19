@@ -415,7 +415,10 @@ command refuses with a usage error (exit 2), reading nothing:
 --project <id>: '<id>' is not covered by --scope <scope> in '<P>', which covers <ids in scope order>[; --scope <w> covers it | ; it is neither an ancestor nor a descendant of '<P>']
 ```
 
-where `<w>` is the first of `up`, `down`, `all` that covers it. A project
+where `<w>` is the first of `up`, `down`, `all` that covers it. (Added
+2026-12-18, TCW-143: the code has a third ending, for an ID no project has:
+`; no project with ID '<id>' is known or found near this one; check the
+spelling`. `docs/guide/cli.md` lists all three.) A project
 covered but unavailable gives no rows, the warning of 1.8, and exit 0.
 Reason: an empty result for a sibling would read as "it has nothing", which
 is the silent incompleteness the design forbids (design.md:376-378).
