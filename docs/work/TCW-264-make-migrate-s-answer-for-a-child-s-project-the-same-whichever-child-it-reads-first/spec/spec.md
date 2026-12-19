@@ -67,7 +67,7 @@ Nothing changes in a family with one copy of each project.
 3. Where the migrated project itself has an entry that agrees with the search and is read first, the run goes through in both orders.
 4. Of the 2,000 families, the order decides only where it did in TCW 3, or which of two copies a line names.
 5. Each family whose result changes from going through to stopping is one that TCW 4 refuses. Where one now goes through that stopped before, TCW 4 accepts the result, or refuses it for a conflict named under Non-goals.
-6. Every other test of `tcw migrate` passes, except the one that fixed the old behavior (`test_an_answer_is_kept_once_given`), whose result TCW 4 refuses.
+6. Every other test of `tcw migrate` passes, except two that fixed the old behavior: `test_an_answer_is_kept_once_given`, whose result TCW 4 refuses, and one case of `test_an_ancestor_s_child_that_the_run_does_not_need_stops_nothing`, which stopped a run whose result TCW 4 accepts.
 
 ## Risks
 
