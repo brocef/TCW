@@ -244,6 +244,20 @@ def test_a_file_that_cannot_be_replaced_is_left_as_it_was(tmp_path, as_windows, 
     assert os.listdir(tmp_path) == ["f.md"]
 
 
+def test_an_interrupt_while_replacing_leaves_the_file_read_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    f = tmp_path / "f.md"
+    f.write_text("old")
+    read_only(f)
+
+    def replace(*names):
+        raise PermissionError(13, "Access is denied") if is_read_only(f) else KeyboardInterrupt
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(KeyboardInterrupt):
+        removal.replace_file(tmp_path / "s", f)
+    assert f.read_text() == "old" and is_read_only(f)
+
+
 def test_a_writable_file_refused_for_another_reason_is_tried_once(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     f, source = tmp_path / "f.md", tmp_path / "s"

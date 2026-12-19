@@ -855,3 +855,66 @@ def test_a_conflict_that_does_not_depend_on_who_asks_always_stops_the_run(
             "tcw-version: 4.0.0\nid: m\nchildren: [a, sib]\n", encoding="utf-8")
     a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
     assert code in [b.code for b in walked(a).blockers]
+
+
+# Review round 2: the same through the whole command, whose later steps look
+# at every project the walk placed.
+
+def family_with_a_wrong_entry(tmp_path: Path, case: str) -> Path:
+    """`ws/a` (3.x) beside the 4.0 `ws/m`, whose manifest, or its parent
+    `g`'s, places one project wrongly. Returns `a`."""
+    ws = tmp_path / "ws"
+    related = "children" if case == "a child's other parent" else "parent"
+    proj4(ws / "m", "m", **({"parents": ["a", "p"], "children": []} if related == "children"
+                            else {"parents": ["g"], "children": ["a", "sib"]}))
+    proj4(ws / "g", "g", parents=[], children=[])
+    for folder, project_id in (("ws/sib", "sib"), ("far/sib", "sib"), ("far/other", "other")):
+        proj4(tmp_path / folder, project_id, parents=[], children=[])
+    if related == "children":
+        write_manifest(ws / "m", {"p": "../../far/other"})
+    elif case == "wrong project":
+        write_manifest(ws / "m", {"sib": "../../far/other"})
+    else:
+        write_manifest(ws / "g", {"sib": "../../far/sib"})
+    return proj3(ws / "a", f"id: a\nprojects:\n  {related}:\n    m: ../m\n", git=True)
+
+
+@pytest.mark.parametrize("case", ["wrong project", "search disagrees", "a child's other parent"])
+def test_the_command_runs_where_tcw_4_has_nothing_against_the_result(tcw, tmp_path, case):
+    a = family_with_a_wrong_entry(tmp_path, case)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code == 0 and "0 errors, 0 warnings" in checked.out + checked.err, checked
+
+
+@pytest.mark.parametrize("axis", ["taxonomy", "capabilities"])
+def test_the_command_stops_when_an_extends_needs_the_misplaced_project(tcw, tmp_path, axis):
+    a = family_with_a_wrong_entry(tmp_path, "wrong project")
+    (a / f"docs/{axis}").mkdir(parents=True)
+    (a / "tcw-config.yaml").write_text(
+        f"id: a\nprojects:\n  parent:\n    m: ../m\n{axis}:\n  path: docs/{axis}\n"
+        f"  extends:\n  - sib\n", encoding="utf-8")
+    git(a, "add", "-A")
+    git(a, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "x")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 3 and "declares 'other', not 'sib'" in done.err, done
+
+
+def test_one_blocker_for_a_conflict_two_steps_up(tmp_path):
+    """`x` is asked from `g` while `m`'s parents are read, and again when
+    the walk reaches `g`."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g", "y"], children=[])
+    proj4(ws / "g", "g", parents=["h", "k", "x"], children=[])
+    for project_id in ("y", "h", "k", "x"):
+        proj4(ws / project_id, project_id, parents=[], children=[])
+    proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    write_manifest(ws / "h", {"x": "../x"})
+    write_manifest(ws / "k", {"x": "../../far/x"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    found = family_of(a)
+    found.member("y", "t", "f")             # a walk that stops on its way
+    found._walk_to("\0")
+    assert [b.code for b in found.blockers] == ["B20"]

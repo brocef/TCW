@@ -56,7 +56,7 @@ def _again_writable(step: Callable[[], object], name, error: BaseException) -> N
     os.chmod(name, stat.S_IWRITE)
     try:
         step()
-    except OSError:
+    except BaseException:               # a Ctrl-C too leaves the file as it was
         try:
             os.chmod(name, stat.S_IMODE(mode))
         except OSError:

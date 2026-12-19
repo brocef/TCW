@@ -169,12 +169,14 @@ class Family:
 
     def quiet(self, project_id: str) -> Member | None:
         """`member` for a reading that can go without: the project read when
-        it is here, else None, with no B5."""
+        it is here, else None, with no B5. Why a project is not placed is
+        recorded only where TCW 4 will meet the same conflict (`_stops`)."""
         if project_id == self.active.id:
             return self.active
         placed = self.placed.get(project_id) or self._walk_to(project_id)
         if placed is not None and placed.how == "conflict":
-            self._recall_conflict(placed)
+            if self._stops((placed.id, placed.declared_by)):
+                self._recall_conflict(placed)
             return None
         if project_id in self.read:
             return self.read[project_id]
@@ -218,19 +220,23 @@ class Family:
             self.blockers.append(blocker)
 
     def _walk_to(self, project_id: str) -> Placed | None:
-        """`_walk`, then each conflict met so far recorded: one that stops
-        the run whoever asks (`_told`), or one on a link TCW 4 will follow
-        from the active project (`_followed`). Any other is recorded only
-        when the conversion needs the project (`_recall_conflict`): TCW 4
+        """`_walk`, then each conflict met so far that stops the run
+        whoever needs the project (`_stops`) recorded. Any other is recorded
+        only when the conversion must read the project (`member`): TCW 4
         never asks for it (TCW-261). A caller that sets `blockers` back to
         an earlier list (a conversion run again) gets them back here."""
         placed = self._walk(project_id)
         for key, blocker in self._conflicts.items():
-            named, asker = key
-            if blocker not in self.blockers and (
-                    key in self._told or self._followed(asker, named)):
+            if blocker not in self.blockers and self._stops(key):
                 self.blockers.append(blocker)
         return placed
+
+    def _stops(self, key: tuple[str, str]) -> bool:
+        """Whether the conflict kept under `key`, `(project, asker)`, stops
+        the run even when nothing needs the project: it does not depend on
+        who asks (`_told`), or TCW 4 will follow that link."""
+        named, asker = key
+        return key in self._told or self._followed(asker, named)
 
     def _followed(self, asker: str, named: str) -> bool:
         """Whether TCW 4, run in the active project once it is migrated,
@@ -245,7 +251,7 @@ class Family:
                 if step == asker and named in linked:
                     return True
                 queue += [p for p in linked if p not in seen]
-                seen.update(linked)
+                seen |= set(linked)
             return False
 
         def children(project_id: str) -> list[str]:
@@ -437,7 +443,7 @@ class Family:
             f"{layers.problem}; until this manifest can be used, it is not known where the "
             f"projects are that '{member.id}' names",
             "mend what the line names, then run 'tcw migrate' again")
-        self._told.add((project_id, member.id))     # TCW 4 reads it for any question
+        self._told |= {(project_id, member.id)}     # TCW 4 reads it for any question
         return self._conflict(project_id, member, blocker, 1)
 
     def _in_passing(self, project_id: str, roots: list[Path],
@@ -532,7 +538,7 @@ class Family:
                 continue
             self._settled.add(key)
             answer = self.answers[key]
-            if answer.step == 1:
+            if answer.step == 1 or key in self._conflicts:
                 continue
             holders: dict[Any, tuple[Path, Any]] = {}
             for other in self._could_consult(member, project_id):
@@ -552,7 +558,7 @@ class Family:
                 f"and at {path_text(two)} by {path_text(by_two)}; which TCW 4 uses depends on the order it reads them",
                 f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)} "
                 f"(or remove one of the two), then run 'tcw migrate' again")
-            self._told.add(key)
+            self._told |= {key}
             self._conflicts[key] = blocker
             self.answers[key] = _Answer4(answer.folder, "conflict", answer.step)
 
