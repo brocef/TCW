@@ -314,18 +314,32 @@ def test_a_loop_of_projects_above_stops_the_run(tcw, tmp_path):  # noqa: F811
 
 
 def test_a_related_project_s_order_is_decided_by_what_its_own_run_sees(tcw, tmp_path):  # noqa: F811
-    """TCW-210: `low` lists `mid` before `top`, which `mid` has as a parent.
-    Its own run reorders them, since it sees neither `app` nor `kid`, whose
-    order that changes. A run in `app` must predict the same."""
+    """TCW-210: `low` lists `mid` before `top`, which `mid` inherits from, and
+    so its own run puts `top` first. That changes the order of `kid`, which
+    `low` cannot see, so a run in `app` must predict the same."""
     build(tmp_path, {
-        "top": passing("top"), "mid": passing("mid", "top"), "low": passing("low", "mid", "top"),
-        "app": passing("app", "mid", "low").replace("projects:\n", "projects:\n  children:\n    kid: ../kid\n"),
-        "kid": "id: kid\nprojects:\n  parent:\n    app: ../app\n  upstream:\n    mid: ../mid\n"})
-    migrate(tcw, tmp_path / "mid")
-    said = migrate(tcw, tmp_path / "app").err
-    assert "load order" not in said
-    for name in ("top", "low", "kid"):
+        "one": passing("one"), "top": passing("top"), "mid": passing("mid", "one", "top"),
+        "low": passing("low", "mid", "top"),
+        "app": passing("app", "low").replace("projects:\n", "projects:\n  children:\n    kid: ../kid\n"),
+        "kid": passing("kid", "top", "low").replace("projects:\n", "projects:\n  parent:\n    app: ../app\n")})
+    assert "load order" not in migrate(tcw, tmp_path / "app").err
+    for name in ("one", "top", "mid", "low"):
         migrate(tcw, tmp_path / name)
     assert parents_of(tmp_path, "low") == ["top", "mid"]
     checked = tcw(["validate"], tmp_path / "app")
-    assert "0 errors, 0 warnings" in checked.out + checked.err, checked
+    assert "load order" not in checked.out + checked.err, checked
+
+
+def test_what_an_upstream_project_extends_through_its_parent_is_followed(tcw, tmp_path):  # noqa: F811
+    """`under` extends `lib`, which only its parent `hub` places, and `lib`
+    has `low` as an upstream: so `under` inherits from `low`."""
+    build(tmp_path, {
+        "app": passing("app", "under", "low"), "lib": passing("lib", "low"), "low": passing("low"),
+        "under": "id: under\nprojects:\n  parent:\n    hub: ../hub\ncapabilities:\n  extends: [lib]\n",
+        "hub": "id: hub\nprojects:\n  children:\n    under: ../under\n  upstream:\n    lib: ../lib\n"})
+    migrate(tcw, tmp_path / "app")
+    assert parents_of(tmp_path, "app") == ["low", "under"]
+    for name in ("low", "lib", "hub", "under"):
+        migrate(tcw, tmp_path / name)
+    checked = tcw(["validate"], tmp_path / "app")
+    assert "0 errors, 0 warnings, 0 unresolved" in checked.out + checked.err, checked

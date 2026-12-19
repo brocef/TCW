@@ -864,18 +864,21 @@ def test_a_reorder_is_written_only_when_it_keeps_the_load_order(nothing):
 
 
 def test_a_project_that_passes_nothing_does_not_hold_back_a_reorder():
-    """TCW-211: `n1` gives `x` nothing, so its place in the order of `x` does
+    """TCW-211: `n0` gives `x` nothing, so its place in the order of `x` does
     not matter; with one axis passed on, it does."""
     from tcw.migrate.config import order_keeping_values
-    from tcw.store.base import ParentLink as L
-    none, one = frozenset(), frozenset({"taxonomy"})
-    family = {"x": [L("r"), L("n2")], "r": [L("n0"), L("n2")], "n0": [L("n1", none)],
-              "n1": [], "n2": []}
-    assert order_keeping_values("x", family) == [1, 0]
-    below = {**family, "y": [L("n1", none), L("x")]}
-    assert order_keeping_values("x", family, below=[("y", below)]) == [1, 0]
-    given = {**family, "n0": [L("n1", one)]}
-    assert order_keeping_values("x", given) is None
+    from tcw.store.base import ParentLink as L, load_order_of
+
+    def family(passed):
+        return {"x": [L("r"), L("n1")], "r": [L("n0", passed), L("n1")],
+                "n0": [L("n1")], "n1": []}
+    nothing = family(frozenset())
+    assert order_keeping_values("x", nothing) == [1, 0]
+    assert load_order_of("x", nothing).ids == ("n1", "n0", "r", "x")
+    moved = {**nothing, "x": [L("n1"), L("r")]}
+    assert load_order_of("x", moved).ids == ("n0", "n1", "r", "x")
+    assert order_keeping_values("x", nothing, below=[("y", {**nothing, "y": [L("x")]})]) == [1, 0]
+    assert order_keeping_values("x", family(frozenset({"taxonomy"}))) is None
 
 
 def test_the_counterexample_and_the_middle_project_unit():
