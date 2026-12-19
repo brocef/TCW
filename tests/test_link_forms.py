@@ -85,6 +85,14 @@ def test_what_is_no_link_is_not_read(text):
     assert list(links_outside_code(text.replace("X", GONE))) == []
 
 
+def test_many_links_beside_much_code_are_read_in_one_pass():
+    """Each link was once compared with every code span."""
+    began = time.process_time()
+    text = "`code` [a](tcw://p.taxonomy/a) `[b](tcw://p.taxonomy/b)`\n" * 20_000
+    assert len(list(links_outside_code(text))) == 20_000
+    assert time.process_time() - began < 5
+
+
 def test_links_come_in_the_order_of_the_file():
     text = ('[r]: tcw://p.taxonomy/a\n\n[b](tcw://p.taxonomy/b "t") <TCW://p.taxonomy/c> '
             "[![d](tcw://p.taxonomy/d)](<tcw://p.taxonomy/e>)\n")

@@ -26,6 +26,7 @@ the `notes` list a caller passes, for stderr.
 from __future__ import annotations
 
 import errno
+from bisect import bisect_right
 import os
 import re
 from dataclasses import dataclass, field
@@ -106,12 +107,25 @@ def code_spans(md: str) -> list[tuple[int, int]]:
     return merged
 
 
+def _in_code(md: str):
+    """A function that says whether the character at a position of `md` is in a
+    code span. The spans are sorted and do not overlap, so one look is enough,
+    however many there are."""
+    spans = code_spans(md)
+    starts = [start for start, _ in spans]
+
+    def inside(at: int) -> bool:
+        found = bisect_right(starts, at) - 1
+        return found >= 0 and at < spans[found][1]
+    return inside
+
+
 def links_outside_code(md: str):
     """Each `Link` of `md` outside every code span, in any form Markdown has
     for one (`tcw.links`), its scheme in any case and the address as written."""
-    spans = code_spans(md)
+    in_code = _in_code(md)
     for link in find_links(md):
-        if not any(s <= link.begin < e or s < link.after <= e for s, e in spans):
+        if not in_code(link.begin) and not in_code(link.after - 1):
             yield link
 
 
@@ -129,13 +143,13 @@ def known_missing_marks(md: str) -> tuple[set[int], list[tuple[int, str]]]:
     that starts with `tcw:` and marks nothing. Spaces and tabs may stand
     between a link and its mark. One inside code is text. A `[ref]: …` line
     takes no mark: with one, Markdown would not read it as a definition."""
-    spans = code_spans(md)
+    in_code = _in_code(md)
     after = {link.after: link.end for link in links_outside_code(md)
              if not link.definition}
     marked: set[int] = set()
     wrong: list[tuple[int, str]] = []
     for m in _MARK_RE.finditer(md):
-        if any(s <= m.start() < e for s, e in spans):
+        if in_code(m.start()):
             continue
         if m.group(1) != "tcw" or m.group(2).strip() != "known-missing":
             wrong.append((m.start(), f"`{' '.join(m.group().split())}` is no mark TCW "
