@@ -306,8 +306,7 @@ def test_a_setting_a_missing_parent_decides(tcw, tmp_path):  # noqa: F811
 
 
 def test_a_work_setting_a_missing_parent_may_pass(tcw, tmp_path):  # noqa: F811
-    root = project(tmp_path, work={"backend": "jira"})
-    item(root, "2026-01-01-x")
+    root = project(tmp_path, work={"backend": "jira", "jira": {"project": "APP"}})
     add(root, "parents: [shop]\n")
     ran = tcw(["validate"], root)
     assert closing(ran)["work"] == "skip: a setting it needs is not available here", ran
