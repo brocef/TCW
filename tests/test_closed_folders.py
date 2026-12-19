@@ -13,7 +13,7 @@ import yaml
 
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
 from tests.objectcli import item, obj, project, store, tcw  # noqa: F401
-from tests.projectfiles import config_file, write_config_file, write_manifest
+from tests.projectfiles import config_file, connect_projects, write_config_file, write_manifest
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
@@ -342,6 +342,85 @@ def test_a_move_refuses_while_a_closed_checkout_is_answered_for_by_a_clone(shop,
     shutil.copytree(placed / "caps", clone / "caps")
     (clone / ".git").mkdir()
     refused(shop, tcw, placed, shut, "taxonomy", "rename", "till", "desk")
+
+
+def fetched_beside(placed, tmp_path):
+    """The same store in the fetched clone as well."""
+    import shutil
+    clone = tmp_path / "never-fetched"
+    shutil.copytree(placed, clone, ignore=shutil.ignore_patterns(".tcw"))
+    (clone / ".git").mkdir(exist_ok=True)
+    return clone
+
+
+def test_another_project_s_entry_for_a_closed_checkout_stops_no_move(shop, tcw, shut, placed,
+                                                                     tmp_path):
+    """`shop` finds `recs` in an open folder with no store; only its other
+    parent's manifest names the closed one, which `shop` would not use."""
+    project(tmp_path, "recs", work={}, name="other")
+    url = "https://example.invalid/recs.git"
+    write_manifest(shop, {"recs": {"path": "../other", "repository": url},
+                          "plan": {"path": "../plan"}})
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    config["parents"].append({"id": "plan", "inherit": "none"})
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    plan = project(tmp_path, "plan", work={})
+    connect_projects(plan, "parent", "recs", inherit="none")
+    write_manifest(plan, {"recs": {"path": "../recs", "repository": url}})
+    shut(placed)
+    ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    assert ran.code == 0, ran
+
+
+def test_a_personal_entry_need_not_name_the_repository(shop, tcw, shut, placed, monkeypatch):
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    write_manifest(shop, {"recs": {"path": "../not-here",
+                                   "repository": "https://example.invalid/recs.git"}})
+    write_manifest(shop, {"recs": {"path": "../recs"}}, local=True)
+    refused(shop, tcw, placed, shut, "taxonomy", "rename", "till", "desk")
+
+
+def test_a_store_at_its_own_path_does_not_wait_for_a_closed_checkout(shop, tcw, shut, placed,
+                                                                     tmp_path):
+    """Its path is inside the declared checkout, and is what is used."""
+    fetched_beside(placed, tmp_path)
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    config["capabilities"]["path"] = "../never-fetched/caps"
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    shut(placed)
+    ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    assert ran.code == 0, ran
+
+
+def test_validate_names_a_closed_folder_a_clone_answers_for(shop, tcw, shut, placed, tmp_path):
+    """The checkout is open, so no manifest entry's error says it."""
+    (placed / "deep").mkdir()
+    (placed / "caps").rename(placed / "deep" / "caps")
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    config["capabilities"]["repository"]["path"] = "deep/caps"
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    fetched_beside(placed, tmp_path)
+    shut(placed / "deep")
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1 and ran.out.count("cannot be read") == 1, ran
+    assert f"{placed / 'deep' / 'caps'}: cannot be read: Permission denied" in ran.out, ran
+    refused(shop, tcw, placed / "deep", shut, "taxonomy", "rename", "till", "desk")
+
+
+def test_a_clone_behind_a_link_is_known_to_be_there(shop, tcw, shut, placed, tmp_path):
+    clone = fetched_beside(placed, tmp_path)
+    (tmp_path / "cache").mkdir()
+    clone.rename(tmp_path / "cache" / "clone")
+    clone.symlink_to(tmp_path / "cache" / "clone", target_is_directory=True)
+    placed.rename(tmp_path / "elsewhere")
+    before = files(shop)
+    shut(tmp_path / "cache")
+    ran = tcw(["taxonomy", "rename", "till", "desk"], shop)
+    assert ran.code == 1 and f"{clone}: Permission denied" in ran.err, ran
+    assert files(shop) == before
 
 
 def test_a_store_that_was_never_fetched_stops_no_move(shop, tcw, placed, tmp_path):
