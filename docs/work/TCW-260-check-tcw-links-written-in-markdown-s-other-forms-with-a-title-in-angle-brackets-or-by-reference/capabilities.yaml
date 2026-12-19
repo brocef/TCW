@@ -1,3 +1,4 @@
 changed:
     - tcw.capabilities/cli/reference-a-tcw-object
     - tcw.capabilities/cli/validate-a-project
+    - tcw.capabilities/cli/mark-a-link-as-known-to-be-missing
