@@ -27,7 +27,7 @@ The request was written against `tests/test_skill_lifecycle_parity.py`, which th
 
 1. **The names** are a table in `tests/removed_names.py`. They are not read from git's history: CI has a shallow copy, without it.
 2. **The files** are what `git ls-files` lists, without the archives: `docs/work/`, `docs/changelogs/`, `docs/release-notes/`, `docs/development/history/` and `docs/upgrading/`, which describe what was.
-3. **A match** is the whole name, so `tcw-work-item` is not `tcw-work`, and not a state file's name, such as `tcw-taxonomy.yaml`. One inside a path or an address is none either, so a `tcw://` link in a ledger is not reported.
+3. **A match** is the whole name, so `tcw-work-item` is not `tcw-work`, and not a state file's name, such as `tcw-taxonomy.yaml`. What a `tcw://` address holds is none either, so a link in a ledger is not reported. A folder of `skills/` or `commands/` is one: a path to it is a dead link.
 4. **Where a name is meant,** the test lists the file and the name with the reason: the code that tells a user what became of `post-mortem`, and the tests about removed names. An entry of that list that matches nothing fails, so the list cannot outlive its reason.
 5. **The front matter** is read by one function in a module of `tests/`, the strict one of `test_plugin_manifests.py`.
 
