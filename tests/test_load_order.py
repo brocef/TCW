@@ -143,6 +143,20 @@ def test_a_conflict_that_remains_without_it_is_reported_as_before():
     assert found.ids == order("pp", plain).ids and found.warning is not None
 
 
+def test_the_warning_is_about_the_conflict_that_needs_mending():
+    """The lists of h disagree too, through a link that passes nothing: not a
+    conflict, so it is neither named nor in the way of the reorder named."""
+    links = {"x": [], "y": [], "a": [ParentLink("x"), ParentLink("y")],
+             "z": [ParentLink("y"), ParentLink("x")], "b": [ParentLink("y"), ParentLink("x")],
+             "h": [ParentLink("a"), ParentLink("z", NOTHING)],
+             "app": [ParentLink("h"), ParentLink("b")]}
+    warning = load_order_of("app", links).warning
+    assert "(at 'app': " in warning, warning
+    assert "listing the parents of 'b' as x, y instead" in warning, warning
+    mended = load_order_of("app", {**links, "b": [ParentLink("x"), ParentLink("y")]})
+    assert mended.warning is None
+
+
 def test_a_loop_through_a_link_that_passes_nothing_is_still_one():
     with pytest.raises(ValueError):
         order("pp", graph(pp=[ParentLink("zz", NOTHING)], zz=["pp"]))
