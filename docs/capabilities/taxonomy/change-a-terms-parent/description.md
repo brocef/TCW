@@ -1,0 +1,5 @@
+As a user, I say which term an existing term belongs under with `tcw taxonomy set <path> --parent <term>`, and clear it with `--parent ''`. The parent is any term TCW can find, by its path here or its full identifier, so it may belong to another project. It is written in the term's own record as a full identifier, and the term's folder stays where it is: to put it inside the parent's, I [move it](tcw://tcw.capabilities/taxonomy/rename-or-move-a-term).
+
+`--parent` may be given together with `--label`, and both are written at once. The command prints nothing and names the file it wrote on standard error, or says `nothing changed`. A term cannot be its own parent or close a loop of parents, which is a usage error (exit 2), and a parent that does not exist is not found (exit 4); neither writes anything.
+
+On a term my project only inherits, it writes my project's override, holding just the parent, and an empty value there removes the inherited one. When the term's folder sits inside another term's and the two disagree, I get a warning that names the command to run.

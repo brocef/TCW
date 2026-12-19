@@ -1327,6 +1327,42 @@ class FsTreeStore:
         from tcw.locate import find_tree
         return find_tree(self, str(text))
 
+    def _parent_to_write(self, target: FullId, parent: str) -> str | None:
+        """What a `--parent` given for the project's own object at `target`
+        is written as: the full identifier of the object it names, or None
+        for an empty one, which clears it as a cleared field does. A parent
+        is a field like any other (TCW-112 Design 2.2), so an override may
+        set it. Refused when it would form a loop."""
+        if not parent.strip():
+            return None
+        found = self.find_parent(parent).full_id
+        self._refuse_parent_loop(target, found)
+        return str(found)
+
+    def _refuse_parent_loop(self, target: FullId, parent: FullId) -> None:
+        """Refuse a parent that is `target` itself, or whose chain of parents
+        among this project's own objects comes back to it: the two
+        errors validate reports (`_parent_findings`), caught before the
+        write instead of after it. For an override, the object it
+        overrides, or any member of its path's chain, is `target` itself."""
+        if parent.id_path == target.id_path and (
+                parent.project == self.project_id or parent in self.chain(target.id_path)):
+            noun = "term" if self.COMPONENT == "taxonomy" else "capability"
+            raise UsageError(f"parent names the {noun} itself")
+        chain, at = [target.id_path], parent
+        while isinstance(at, FullId) and at.project == self.project_id \
+                and at.id_path not in chain:
+            chain.append(at.id_path)
+            try:
+                at = getattr(self.declaration(at.id_path), "parent", None)
+            except (TcwError, OSError, ValueError, yaml.YAMLError):
+                return                    # an unreadable link is validate's to report
+        if isinstance(at, FullId) and at.project == self.project_id \
+                and at.id_path == target.id_path:
+            loop = " -> ".join(str(FullId(self.project_id, self.COMPONENT, p))
+                               for p in [*chain, target.id_path])
+            raise UsageError(f"parent would form a loop: {loop}")
+
     def folder_disagreement(self, obj) -> str | None:
         """Design 3.2's warning for a local object of this store whose folder
         sits in another object's folder that its `parent` does not name, or
@@ -2766,21 +2802,22 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         self._write_entry(d, meta, description)
         return self.get_local(full)
 
-    def set_labels(self, target: "FullId | str",
-                   changes: dict[str, str | None]) -> tuple[FullId, bool]:
+    def set_labels(self, target: "FullId | str", changes: dict[str, str | None], *,
+                   parent: str | None = None) -> tuple[FullId, bool]:
         # TCW-179 spec D4.2: the write target as capabilities' `set` finds
         # it, the changes checked before anything is read from disk.
-        changes = _checked_label_changes(changes)
+        changes = _checked_label_changes(changes) if changes else {}
         own = self.override_target(target)
-        d, meta = self._write_target(own)
-        meta = dict(meta)
-        stored = meta.get(LABELS_KEY)
-        meta[LABELS_KEY] = _laid_labels(stored, changes, _shown(self._record_file(d)))
+        wanted = None if parent is None else {"parent": self._parent_to_write(own, parent)}
+        d, stored = self._write_target(own)
+        meta = {**stored, **(wanted or {})}
         state = self._record_file(d)
-        # Nothing changed is judged on what the stored labels say, so a
+        if changes:
+            meta[LABELS_KEY] = _laid_labels(stored.get(LABELS_KEY), changes, _shown(state))
+        # Nothing changed is judged on what the stored fields say, so a
         # second clear of one key writes nothing (D4.2), and neither does a
-        # hand-written file whose labels already say it, in whatever style.
-        if state.is_file() and stored is not None and stored == meta[LABELS_KEY]:
+        # hand-written file that already says it, in whatever style.
+        if state.is_file() and meta == stored:
             return own, False
         self._write_meta(d, meta)
         return own, True
@@ -3705,41 +3742,13 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         norm = self._validate_fields(fields)           # validate before touching disk
         target = self.override_target(identifier)
         if parent is not None:
-            # A parent is a field like any other (TCW-112 Design 2.2), so an
-            # override may set it; `''` clears it, as a cleared field does.
-            found = self.find_parent(parent).full_id if parent.strip() else None
-            if found is not None:
-                self._refuse_parent_loop(target, found)
-            norm["parent"] = None if found is None else str(found)
+            norm["parent"] = self._parent_to_write(target, parent)
         d, meta = self._write_target(target)
         # `_write_meta` owns the mkdir and the rollback: a fresh override's
         # folder is made here, and a refused write must not leave an empty
         # one behind.
         self._write_meta(d, self._merge_meta(meta, norm))
         return self._reread(target.id_path)
-
-    def _refuse_parent_loop(self, target: FullId, parent: FullId) -> None:
-        """Refuse a parent that is `target` itself, or whose chain of parents
-        among this project's own capabilities comes back to it: the two
-        errors validate reports (`_parent_findings`), caught before the
-        write instead of after it. For an override, the capability it
-        overrides, or any member of its path's chain, is `target` itself."""
-        if parent.id_path == target.id_path and (
-                parent.project == self.project_id or parent in self.chain(target.id_path)):
-            raise UsageError("parent names the capability itself")
-        chain, at = [target.id_path], parent
-        while isinstance(at, FullId) and at.project == self.project_id \
-                and at.id_path not in chain:
-            chain.append(at.id_path)
-            try:
-                at = getattr(self.declaration(at.id_path), "parent", None)
-            except (TcwError, OSError, ValueError, yaml.YAMLError):
-                return                    # an unreadable link is validate's to report
-        if isinstance(at, FullId) and at.project == self.project_id \
-                and at.id_path == target.id_path:
-            loop = " -> ".join(str(FullId(self.project_id, self.COMPONENT, p))
-                               for p in [*chain, target.id_path])
-            raise UsageError(f"parent would form a loop: {loop}")
 
     # -- validation --
 

@@ -4,7 +4,9 @@ put its folder somewhere else in the taxonomy store. Every term nested in its
 folder moves with it, and every reference to a moved term in this project is
 rewritten: other terms' `parent`, `relatesTo` and `vocabulary`, capabilities'
 `Subject` and `Feature`, work items' `capabilities.yaml`, and `tcw://` links in
-documents. It prints one `<old> -> <new>` line per identifier it changed. A
+documents. A move changes no `parent`: when the folder it leads to is another
+term's and the two disagree, I get a warning that names the command to
+[set the parent](tcw://tcw.capabilities/taxonomy/change-a-terms-parent). It prints one `<old> -> <new>` line per identifier it changed. A
 move to the place the term is already in is refused, saying it is already
 there and that nothing was changed.
 

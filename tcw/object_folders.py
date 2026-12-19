@@ -799,8 +799,12 @@ def disagreement(child: FullId, folder_parent: FullId | None,
     if parent is not None and str(parent) == str(folder_parent):
         return None
     named = str(parent) if parent is not None else "not set"
+    # A work item's parent is set by its backend's own command.
+    how = (f"set it to {folder_parent}" if child.namespace == "work" else
+           f"set it with `tcw {child.namespace} set {child.id_path} --parent "
+           f"{folder_parent.id_path}`")
     return (f"{child} sits in the folder of {folder_parent}, but its parent is "
-            f"{named}; parent: decides (set it to {folder_parent}, or move the folder)")
+            f"{named}; parent: decides ({how}, or move the folder)")
 
 
 # ---------------------------------------------------------------------------

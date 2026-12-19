@@ -1,0 +1,6 @@
+tcw-version: 4.4.2
+name: Change a term's parent
+Status: Supported
+Subject:
+- tcw.taxonomy/term
+Feature: tcw.taxonomy/taxonomy-feature-registry

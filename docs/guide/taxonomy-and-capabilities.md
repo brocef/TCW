@@ -473,9 +473,9 @@ changed. References in other projects are not rewritten; `tcw validate` in
 those projects reports them, so pass the printed identifiers on. A move
 changes no `parent`: an object moved into another's folder without that parent
 gets a warning, from the move and from `tcw validate`, saying `parent: decides`.
-Set the parent with `tcw capabilities set <path> --parent <parent>`, or, for a
-term, by writing `parent: <full identifier>` among its fields (in its
-`tcw-taxonomy.yaml`, or its front matter). An
+The warning names the command that sets it: `tcw taxonomy set <path> --parent
+<parent>`, or the same with `capabilities`. The parent may be in another
+project, and an empty value, `--parent ''`, clears it. An
 override (see below) is never renamed or moved, since its path is the
 inherited object's: `rename` and `move` refuse it with exit code 3.
 

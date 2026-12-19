@@ -1197,8 +1197,8 @@ class TaxonomyStore(ABC):
 
     @writes
     @abstractmethod
-    def set_labels(self, target: "FullId | str",
-                   changes: dict[str, str | None]) -> "tuple[FullId, bool]":
+    def set_labels(self, target: "FullId | str", changes: dict[str, str | None], *,
+                   parent: str | None = None) -> "tuple[FullId, bool]":
         """Lay `changes` over the labels the project's own declaration at
         `override_target(target)` holds, writing a None as an explicit null
         (TCW-179 spec D4.2), and every other entry it holds kept as it is.
@@ -1206,7 +1206,10 @@ class TaxonomyStore(ABC):
         has none there. Returns its full identifier and whether anything was
         written: nothing is when the result is what is already stored. A
         stored `labels` that is not a mapping is a `UsageError`, written
-        over by nothing."""
+        over by nothing. `parent`, when given, is the term it belongs under,
+        written in the same change (TCW-121): any term `find_parent` finds,
+        or empty to write an explicit null. The term itself, and a loop, are
+        a `UsageError`."""
 
     @writes
     @abstractmethod
