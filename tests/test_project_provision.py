@@ -504,16 +504,23 @@ def _ac27(tmp_path, base_path, *, personal_manifest=None):
     return app, base
 
 
-@pytest.mark.parametrize("base_path", ["../../base-far", "../x/base", "vendor/base",
-                                       "../.base"])
-def test_ac27_a_bounded_entry_outside_the_bound(tmp_path, stand_in_git, base_path):
+@pytest.mark.parametrize("base_path, why", [
+    ("../../base-far", ", outside {}"), ("../x/base", ", inside {} but not directly"),
+    ("vendor/base", ", inside {} but not directly"), ("../.base", ", a hidden folder"),
+    ("..", ", which is the folder holding its owner's repository")])
+def test_ac27_a_bounded_entry_outside_the_bound(tmp_path, stand_in_git, base_path, why):
+    """TCW-140: each says which part of the rule it breaks."""
     app, _ = _ac27(tmp_path, base_path)
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
     assert _cloned(stand_in_git) == ["core"]
     repos = (tmp_path / "repos").resolve()
-    assert f"outside {path_text(repos)}; a manifest that is not this project's own" in done.err, done.err
+    assert (f"{why.format(path_text(repos))}; a manifest that is not this project's own may place "
+            f"a clone only by a relative path, in a folder directly inside {path_text(repos)} "
+            f"that is not hidden; ") in done.err, done.err
+    # TCW-141: an entry with a path alone would not be fetched.
+    assert "add an entry for 'base', with its path and its repository, to " in done.err, done.err
     assert (tmp_path / "repos" / "core" / ".tcw").is_dir()
     assert not (tmp_path / "base-far").exists() and not (tmp_path / "repos" / "x").exists()
     assert not (tmp_path / "repos" / ".base").exists()
@@ -527,7 +534,8 @@ def test_ac27_an_absolute_path_in_a_committed_personal_manifest(tmp_path, stand_
     stand_in_git.allow_clone()
     done = provision(app, env=PERSONAL)
     assert done.code == 1, done
-    assert "outside" in done.err and "a manifest that is not this project's own" in done.err
+    assert "which is not a relative one; a manifest that is not this project's own" in done.err
+    assert "outside" not in done.err, done.err
     assert not (tmp_path / "repos" / "base").exists()
 
 
@@ -599,7 +607,8 @@ def test_ac27_a_manifest_already_here_is_bounded(tmp_path, stand_in_git):
     stand_in_git.allow_clone()
     done = provision(app)
     assert done.code == 1, done
-    assert f"outside {Path(tmp_path.resolve()).as_posix()};" in done.err, done.err
+    assert f"inside {Path(tmp_path.resolve()).as_posix()} but not directly;" in done.err, done.err
+    assert "add an entry for 'wp', with its path and its repository, to " in done.err, done.err
     assert "in this project; they are read first" in done.err, done.err
     # Entries never merge (TCW-107 Design 2.2), so app's own entry gives the
     # repository too.
@@ -679,7 +688,7 @@ def test_ac30_the_dry_run_fails_as_the_run_would(tmp_path, ac19, stand_in_git):
 def test_ac30_the_dry_run_applies_the_bound(tmp_path, stand_in_git):
     app = _ws_case(tmp_path)
     done = provision(app, "--dry-run")
-    assert done.code == 1 and "outside" in done.err, done
+    assert done.code == 1 and "but not directly" in done.err, done
     assert stand_in_git.calls("clone") == []
 
 
@@ -1076,7 +1085,7 @@ def test_ac36_h_git_location_variables_are_ignored(tmp_path, stand_in_git, hooke
     done = provision(app, env=env)
     assert done.code == 1, done
     assert (tmp_path / "wp" / ".tcw").is_dir()
-    assert f"wq: " in done.err and f"outside {Path(tmp_path.resolve()).as_posix()};" in done.err, done.err
+    assert f"wq: " in done.err and f"inside {Path(tmp_path.resolve()).as_posix()} but not directly;" in done.err, done.err
     assert (_hash(mono / ".git" / "index"), _hash(mono / ".git" / "HEAD")) == before
 
 

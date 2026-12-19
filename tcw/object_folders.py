@@ -28,7 +28,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Iterator
 
 import yaml
 
@@ -199,6 +199,7 @@ def spelled_part(folder: Path, part: str, given: str) -> bool:
 # The walk (Design 2.5)
 
 #: How the walk classes a folder that is not an object.
+CLOSED = "closed"              # `removal_blockers`: a folder that cannot be read
 ORGANISING = "organising"      # directly in the root or another organising folder
 MISPLACED = "misplaced"        # no state file, inside an object's folder (row b)
 RESERVED = "reserved"          # a reserved name outside its own place (row c)
@@ -221,13 +222,21 @@ class Walk:
       3.x file's name for `LEGACY`, the object's id-path for `MISPLACED`;
     - `files`: `(path, class, owner)` for the files that are no object's own,
       `owner` the object's id-path for `EXTRA`;
-    - `resources`: each object's `resources/` folder, which is not entered.
+    - `resources`: each object's `resources/` folder, which is not entered;
+    - `closed`: the folders this user may not list or enter, where an object
+      may be. Each is placed among the others as one with nothing in it, so a
+      caller that must not miss an object asks here too (TCW-256);
+    - `fixed`: each object's fixed folders and its `resources/`, which are
+      not entered: they hold no object, and can hold a link to one
+      (`unread_folders`).
     """
 
     objects: tuple[str, ...]
     folders: tuple[tuple[str, str, str], ...]
     files: tuple[tuple[str, str, str], ...]
     resources: tuple[str, ...]
+    closed: tuple[str, ...] = ()
+    fixed: tuple[str, ...] = ()
 
 
 def _entries(folder: Path) -> list[os.DirEntry]:
@@ -237,6 +246,11 @@ def _entries(folder: Path) -> list[os.DirEntry]:
                           key=lambda e: e.name)
     except OSError:
         return []
+
+
+def _closed(folder: Path) -> bool:
+    """Whether this user may not list the folder, or not enter it."""
+    return not os.access(folder, os.R_OK | os.X_OK)
 
 
 def _holds_file(folder: Path, name: str) -> bool:
@@ -307,9 +321,13 @@ def walk(root: Path, namespace: str, *,
     folders: list[tuple[str, str, str]] = []
     files: list[tuple[str, str, str]] = []
     resources: list[str] = []
+    closed: list[str] = []
+    fixed: list[str] = []
     root = Path(root)
 
     def visit(folder: Path, rel: str, context: str, owner: str) -> None:
+        if _closed(folder):
+            return      # a folder may list its names and let none be read
         # `context` is how the folder itself was classed: the root, an
         # organising folder, an object, an unmade or 3.x folder, or a folder
         # already reported (or inside one).
@@ -340,7 +358,10 @@ def walk(root: Path, namespace: str, *,
             if context == "object" and _skipped_in_object(entry.name, namespace):
                 if entry.name == RESOURCES:
                     resources.append(path)
+                fixed.append(path)
                 continue
+            if _closed(child):
+                closed.append(path)
             if _marked(child, namespace, layout):
                 objects.append(path)
                 if is_reserved(entry.name, namespace):
@@ -374,7 +395,28 @@ def walk(root: Path, namespace: str, *,
 
     if _is_dir(root):
         visit(root, "", "root", "")
-    return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources))
+    return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources), tuple(closed),
+                tuple(fixed))
+
+
+def unread_folders(root: Path, found: Walk) -> list[str]:
+    """Every folder in the store at `root` that this user may not read, the
+    topmost of each: `found.closed`, and those in an object's fixed folders
+    and `resources/`, at any depth. Hidden folders are left out, as they are
+    from the walk."""
+    out = list(found.closed)
+
+    def visit(folder: Path, path: str) -> None:
+        if _closed(folder):
+            out.append(path)
+            return
+        for entry in _entries(folder):
+            if entry.is_dir(follow_symlinks=False):
+                visit(folder / entry.name, f"{path}/{entry.name}")
+
+    for path in found.fixed:
+        visit(Path(root) / path, path)
+    return sorted(out)
 
 
 def object_paths(root: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT
@@ -439,7 +481,9 @@ def removal_blockers(folder: Path, store_root: Path, *, layout: str = DEFAULT_LA
     below it, not in `folder` itself, named as any namespace's state file or
     a 3.x one, wherever it is, hidden folders, fixed folders and
     `resources/` included. Each as `(its folder relative to the store root,
-    "state" or the 3.x file's name)`, sorted. This lists nothing: it searches
+    "state" or the 3.x file's name)`, sorted. A folder this user may not read
+    is one too, as `CLOSED`: what it holds is not known, and the removal would
+    stop there half done (TCW-256). This lists nothing: it searches
     everything the removal would delete.
 
     A `description.md` that is a front-matter record counts as a state file,
@@ -452,9 +496,13 @@ def removal_blockers(folder: Path, store_root: Path, *, layout: str = DEFAULT_LA
     legacy = {*LEGACY_STATE_FILES.values()}
     found: set[tuple[str, str]] = set()
     for path in folder.rglob("*"):
+        if _is_dir(path) and not path.is_symlink() and _closed(path) \
+                and not _closed(path.parent):
+            found.add((path.relative_to(store_root).as_posix(), CLOSED))
+            continue
         if path.parent == folder or path.name not in names | legacy | {DESCRIPTION}:
             continue
-        if not path.is_file():
+        if not _is_file(path):
             continue
         if path.name == DESCRIPTION:
             inside = path.parent.relative_to(folder).parts
@@ -477,7 +525,8 @@ def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
                    skip: Iterable[Path] = (),
                    unmade_message: str | None = None,
                    layout: str = DEFAULT_LAYOUT) -> list[Finding]:
-    """Rows a to h of Design 2.6 for one walk, each folder reported once: a
+    """Rows a to h of Design 2.6 for one walk, and each folder that cannot be
+    read (TCW-256), each folder reported once: a
     3.x folder (f) before an unmade one (h), before a misplaced (b) or
     reserved (c) one. `skip` holds files another check already reports, which
     row d leaves out. `unmade_message` is row h's message, at the folder's
@@ -504,9 +553,14 @@ def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
                                     "file into an object's folder"))
         elif at not in skipped and path.rpartition("/")[2] != FOLDER_README:
             problems.append(Finding("warning", where(at), "is not part of any object"))
-    below = [*found.objects,
+    below = [*found.objects, *found.closed,
              *(path for path, kind, _ in found.folders if kind in (LEGACY, UNMADE))]
+    for path in unread_folders(root, found):
+        problems.append(Finding("error", where(root / path),
+                                "cannot be read, so what it holds is not checked"))
     for path, kind, detail in found.folders:
+        if path in found.closed:
+            continue                         # what it is cannot be known
         at = root / path
         name = path.rpartition("/")[2]
         if kind == LEGACY:
@@ -786,12 +840,13 @@ def move_object_folder(store_root: Path, old_path: str, new_path: str) -> list[s
     return created
 
 
-def remove_emptied(store_root: Path, old_path: str) -> list[str]:
+def remove_emptied(store_root: Path, old_path: str) -> Iterator[str]:
     """Remove each folder above `old_path` that a move left completely
     empty, from the deepest up to the store root or the first that still
-    holds anything, hidden files included (Design 5.3). Returns them."""
+    holds anything, hidden files included (Design 5.3). Gives each one as
+    soon as it is gone, so that a caller names it even when the next cannot
+    be removed and raises; a caller has to go through them all."""
     root = Path(store_root)
-    removed: list[str] = []
     parts = old_path.split("/")[:-1]
     for depth in range(len(parts), 0, -1):
         rel = "/".join(parts[:depth])
@@ -803,5 +858,4 @@ def remove_emptied(store_root: Path, old_path: str) -> list[str]:
             if error.errno in (errno.ENOTEMPTY, errno.EEXIST):
                 break
             raise
-        removed.append(rel)
-    return removed
+        yield rel

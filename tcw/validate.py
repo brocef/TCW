@@ -38,7 +38,7 @@ from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
 from tcw.findings import Finding
 from tcw.errors import TcwError
 from tcw.front_matter import parse as parse_front_matter
-from tcw.object_folders import STATE_FILES, walk
+from tcw.object_folders import STATE_FILES, unread_folders, walk
 from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
@@ -47,7 +47,7 @@ from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.project import _exists, _is_dir, closed_folder
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
-    WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
+    WorkLocation, _UniqueKeyLoader, closed_stores, declared_url, load_yaml,
 )
 from tcw.output import path_text
 
@@ -323,7 +323,8 @@ def _taxonomy_failure(project_root: Path, said: list[Finding],
         if closed is not None and any(
                 f.severity == "error" and "cannot be read: " in f.message
                 and (f.where == _rel(store.root, project_root)
-                     or path_text(store.root) in f.message) for f in said):
+                     # The path as configured, which may hold `..` or a link.
+                     or f.message.startswith("taxonomy.path cannot be read: ")) for f in said):
             return closed
     except (StoreNotProvisioned, LocationProjectAbsent, Unreachable, InheritedUnavailable):
         return None
@@ -494,24 +495,32 @@ def _target_roots(project_root: Path, target: ValidationTarget) -> list[Path]:
     return store._validation_resources(target.ref)
 
 
-def _resource_folders(project_root: Path) -> list[Path]:
-    """Every object's `resources/` folder in this project's stores, resolved:
-    what the YAML scan leaves alone and the link scan reads leniently (TCW-111
-    Design 2.2). Found by each store's walk, so a folder named `resources`
-    that is no object's is not among them. A store that will not open has
-    none here; its own check reports why."""
+def _walked_folders(project_root: Path) -> tuple[list[Path], list[Path]]:
+    """Two kinds of folder in this project's stores, resolved. Every object's
+    `resources/`: what the YAML scan leaves alone and the link scan reads
+    leniently (TCW-111 Design 2.2). And every folder this user may not read:
+    the store's check says so once, and a file in it whose name can still be
+    listed is not reported too (TCW-256). Found by each store's walk, so a
+    folder named `resources` that is no object's is not among them. A store
+    that will not open has none here; its own check reports why."""
     found: list[Path] = []
+    closed: list[Path] = []
+
+    def add(root: Path, walked) -> None:
+        found.extend((root / p).resolve() for p in walked.resources)
+        closed.extend((root / p).resolve() for p in unread_folders(root, walked))
+        if closed_folder(root) is not None:
+            closed.append(root.resolve())
     for comp in ("taxonomy", "capabilities"):
         try:
             store = STORE_CLASSES[comp].open(project_root)
         except (ValueError, TcwError):
             continue
-        found += [(store.root / p).resolve()
-                  for p in walk(store.root, comp, layout=store.layout).resources]
+        add(store.root, walk(store.root, comp, layout=store.layout))
     work_root = _work_root(project_root)
     if work_root is not None:
-        found += [(work_root / p).resolve() for p in walk(work_root, "work").resources]
-    return found
+        add(work_root, walk(work_root, "work"))
+    return found, closed
 
 
 def _front_matter_records(project_root: Path) -> set[Path]:
@@ -586,15 +595,18 @@ def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding]
     # file in it is never parsed: a file that is not valid YAML is a resource
     # like any other, and must not switch the component checks off (TCW-111
     # Design 2.2). Its Markdown is still read for `tcw://` links, below.
-    resources = _resource_folders(project_root)
+    resources, closed = _walked_folders(project_root)
 
     def in_resources(f: Path) -> bool:
         resolved = f.resolve()
         return any(_under(resolved, folder) for folder in resources)
 
+    def in_closed(f: Path) -> bool:
+        return bool(closed) and any(_under(f.parent.resolve(), folder) for folder in closed)
+
     for root in roots:
         for f in _iter(root, "*.yaml"):
-            if in_resources(f):
+            if in_resources(f) or in_closed(f):
                 continue
             if f.name == WORK_STATE_FILE and work_root is not None \
                     and _under(f.resolve(), work_root):
@@ -628,6 +640,8 @@ def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding]
     fronts = _front_matter_records(project_root)
     for root in roots:
         for f in _iter(root, "*.md"):
+            if in_closed(f):
+                continue
             raw, unreadable = _read_text(f)
             if unreadable is None and f.resolve() in fronts:
                 found, stops = _front_matter_findings(f, raw, project_root)
@@ -791,7 +805,10 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     unusable = _location_findings(project_root)
     if target is None:
         configured = [*configured, *(f for f in unusable.values() if f is not None),
-                      *_unreadable_defaults(project_root)]
+                      *_unreadable_defaults(project_root),
+                      # One at its local path is reported above, or at its key.
+                      *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
+                        for root, why, local in closed_stores(project_root) if not local)]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
     if target is not None:
         roots = _target_roots(project_root, target)

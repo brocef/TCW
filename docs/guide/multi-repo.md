@@ -608,13 +608,12 @@ anything:
   `/home/me/src/<name>`, such as `../core`, and nowhere else: not deeper
   (`../vendor/core`), not higher (`../../core`), not at an absolute path, and
   not in a folder whose name starts with `.`. A project that is not inside a
-  git repository counts as its own repository folder. Each of these is
-  refused with the same words, `outside`, followed by the folder holding the
-  owner's repository, even when the clone's folder is inside that folder but
-  deeper or hidden:
+  git repository counts as its own repository folder. Each refusal says which
+  part of this the entry breaks, such as `outside /home/me/src`, or
+  `a hidden folder` here:
 
     ```text
-    tcw project provision: core: /home/me/src/workspace/.tcw/tcw-manifest.yaml places it at /home/me/src/.core, outside /home/me/src; a manifest that is not this project's own may place a clone only in a folder directly inside /home/me/src; …
+    tcw project provision: core: /home/me/src/workspace/.tcw/tcw-manifest.yaml places it at /home/me/src/.core, a hidden folder; a manifest that is not this project's own may place a clone only by a relative path, in a folder directly inside /home/me/src that is not hidden; …
     ```
 
 - **Never when that folder is the home folder or a folder above it, or a

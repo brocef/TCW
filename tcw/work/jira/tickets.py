@@ -138,6 +138,9 @@ def adopt(backend: JiraBackend, key: str, *, config: WorkConfig, layout: Layout,
     # folder an interrupted run left without its state file is adopt's to
     # finish, or to refuse beside.
     named_for_key = backend.key_folders(key)
+    if not named_for_key and (closed := backend.closed_folders()):
+        raise BackendError(f"whether a folder for {key} exists here is not known: "
+                           f"{', '.join(closed)} cannot be read; make it readable first")
     if len(named_for_key) > 1:
         raise BackendError(f"two folders in {path_text(backend.work_path)} carry the key {key}: "
                            f"{', '.join(named_for_key)}; rename or remove one")

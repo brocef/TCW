@@ -16,6 +16,7 @@ nothing and naming each file, when:
 
 - a record cannot be read: its YAML does not parse, or its `tcw-version` is
   one this TCW cannot read;
+- a store, or a folder inside one where a record may be, may not be read by me;
 - towards front matter, a state file holds a line that is only `---` or
   `...`, which would end the front matter early;
 - towards front matter, the store's root or a folder that is not a record

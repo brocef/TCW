@@ -111,13 +111,15 @@ def _way_out(placement, active_root: Path) -> str:
     """Design 7.8's way out: a manifest the lookup reads before `<file>`."""
     pid, asker = placement.id, placement.asked_by
     if same_folder(asker, active_root):
-        return f"add an entry for '{pid}' to {OWN_MANIFESTS} in this project; they are read first"
+        return (f"add an entry for '{pid}', with its path and its repository, to "
+                f"{OWN_MANIFESTS} in this project; they are read first")
     command = f"'tcw -C {path_text(asker)} project provision {pid}'"
     first = ""
     if placement.owner is not None and same_folder(placement.owner, asker):
         first = (f"read {_file(placement)}; to fetch it as written, run {command}, where "
                  f"that manifest is the active project's own; ")
-    return (f"{first}to place it elsewhere, add an entry for '{pid}' to "
+    return (f"{first}to place it elsewhere, add an entry for '{pid}', with its path and "
+            f"its repository, to "
             f"{path_text(asker)}/.tcw/tcw-manifest.local.yaml, which is read before "
             f"{_file(placement)}, and run {command}")
 
@@ -140,15 +142,34 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     shown = Path(os.path.realpath(written))
     way_out = _way_out(placement, active_root)
 
-    def outside(bound) -> str:
-        return (f"{pid}: {path_text(file)} places it at {path_text(shown)}, outside {path_text(bound)}; a manifest that "
-                f"is not this project's own may place a clone only in a folder directly "
-                f"inside {path_text(bound)}; {way_out}")
-
     raw = placement.entry.path
+    absolute = Path(raw).is_absolute() or raw.startswith("~")
+
+    def refused(bound, place: Path = shown,
+                path_is: str = "which leads through a folder that is not there") -> str:
+        """Why `place` breaks the rule, which the message then gives whole.
+        `path_is` says what is wrong with the written path when the place
+        itself would do."""
+        below = _below_folder(place.parent, bound)
+        if same_folder(place, bound):
+            why = ", which is the folder holding its owner's repository"
+        elif below is None:
+            why = f", outside {path_text(bound)}"
+        elif below.parts:
+            why = f", inside {path_text(bound)} but not directly"
+        elif place.name.startswith("."):
+            why = ", a hidden folder"
+        elif absolute:
+            why = f", by the path '{raw}', which is not a relative one"
+        else:
+            why = f", by the path '{raw}', {path_is}"
+        return (f"{pid}: {path_text(file)} places it at {path_text(place)}{why}; a manifest that "
+                f"is not this project's own may place a clone only by a relative path, in a "
+                f"folder directly inside {path_text(bound)} that is not hidden; {way_out}")
+
     owner = Path(placement.owner)
-    if Path(raw).is_absolute() or raw.startswith("~"):
-        return outside(_bound_of(owner, active_root, cloned, pid)[0] or owner.parent), \
+    if absolute:
+        return refused(_bound_of(owner, active_root, cloned, pid)[0] or owner.parent), \
             None, False, None
     bound, unknown = _bound_of(owner, active_root, cloned, pid)
     if unknown is not None:
@@ -156,14 +177,17 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
                 f"repository holds '{path_text(owner)}' ({unknown}), so the folder a manifest that is "
                 f"not this project's own may use is not known; {way_out}"), None, False, None
     if written.name in ("", ".", ".."):
-        return outside(bound), None, False, bound
+        return refused(bound, path_is="which does not end in a folder's name"), None, False, bound
     try:
         held = Path(os.path.realpath(written.parent, strict=True))
-    except OSError:
-        return outside(bound), None, False, bound
+    except FileNotFoundError:
+        return refused(bound), None, False, bound
+    except OSError as error:
+        return refused(bound, path_is=f"which cannot be followed: {error.strerror or error}"), \
+            None, False, bound
     target = held / written.name
     if not same_folder(held, bound) or target.name.startswith("."):
-        return outside(bound), None, False, bound
+        return refused(bound, target), None, False, bound
     h = Path(os.path.realpath(home))
     if (any(same_folder(bound, a) for a in (h, *h.parents)) or bound == bound.parent
             or _hidden_below(bound, h)):

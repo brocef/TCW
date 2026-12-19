@@ -444,6 +444,17 @@ def test_ac12_one_folder_per_id(tmp_path):
     errors = " ".join(lines)
     assert ran.code == 1 and "duplicate project id 'core'" in errors
     assert Path(one).as_posix() in errors and Path(two).as_posix() in errors
+    # TCW-174: following the message settles it.
+    app_first = f"{Path(app).as_posix()}/.tcw/tcw-manifest.local.yaml"
+    lib_first = f"{Path(lib).as_posix()}/.tcw/tcw-manifest.local.yaml"
+    assert "an entry for 'core' in " in errors, errors
+    [(asker, place)] = {(a, p) for a, text in ((app, app_first), (lib, lib_first))
+                        for p in (one, two)
+                        if f"in {text} (this machine) that places it at "
+                           f"{Path(p).as_posix()} " in errors}
+    write_manifest(asker, {"core": str(place)}, local=True)
+    ran, lines = validated(lib, env={"TCW_NO_PERSONAL_CONFIG": None})
+    assert "duplicate project id" not in " ".join(lines), lines
 
 
 def test_ac13_unreadable_candidates(tmp_path):

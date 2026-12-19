@@ -32,9 +32,9 @@ import yaml
 from tcw.ids import FullId, IdError, parse_address, parse_full_id
 from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE_FILES,
-                                read_record, walk)
+                                read_record, unread_folders, walk)
 from tcw.reference_fields import Field, fields_of
-from tcw.output import path_text
+from tcw.output import path_text, shown
 from tcw.store.yaml_source import safe_load
 from tcw.work.layout import STARTS_FILE
 
@@ -86,6 +86,7 @@ def _stores(active_root: Path) -> dict[str, tuple[Path, str]]:
     (TCW-183 Design 4.6): the project's `record-layout`, and always the
     state file for work items."""
     from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
+    from tcw.store.project import _is_dir
     from tcw.work.open import work_path
     roots: dict[str, tuple[Path, str]] = {}
     for namespace, cls in (("taxonomy", FsTaxonomyStore),
@@ -95,13 +96,13 @@ def _stores(active_root: Path) -> dict[str, tuple[Path, str]]:
         except Exception:     # no such store here, or one validate reports
             continue
         root = Path(store.root)
-        if root.is_dir():
+        if _is_dir(root):
             roots[namespace] = (root, store.layout)
     try:
         root = work_path(Path(active_root))
     except Exception:
         root = None
-    if root is not None and root.is_dir():
+    if root is not None and _is_dir(root):
         roots["work"] = (root, DEFAULT_LAYOUT)
     return roots
 
@@ -151,11 +152,12 @@ def _text_files(roots: Mapping[str, Path]) -> Iterator[Path]:
     """Every file under the three stores, `resources/` included, in name
     order: for links and mentions, not objects. Not what an item's records
     were when its implementation started: that names them as they were then."""
+    from tcw.store.project import _is_file
     for root in roots.values():
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.name != STARTS_FILE \
-                    and not any(p.startswith(".")
-                                          for p in path.relative_to(root).parts):
+            if any(p.startswith(".") for p in path.relative_to(root).parts):
+                continue
+            if _is_file(path) and path.name != STARTS_FILE:
                 yield path
 
 
@@ -522,10 +524,17 @@ def unreadable_records(active_root: Path) -> list[str]:
     5.4 e): any object's state file in the three stores, or its front matter
     under `front-matter`, and any item's `capabilities.yaml`, each with why.
     A record kept in the other layout, or half converted, is one that
-    cannot be read (TCW-183 Design 3.2, 4.6)."""
-    out = []
+    cannot be read (TCW-183 Design 3.2, 4.6). So is one in a folder, or a
+    store, that this user may not read."""
+    from tcw.store.fs import closed_stores
+    out = [f"{path_text(root)}: {why}" for root, why, _ in closed_stores(Path(active_root))]
     for namespace, (root, layout) in _stores(active_root).items():
-        for id_path in walk(root, namespace, layout=layout).objects:
+        found = walk(root, namespace, layout=layout)
+        # An object's own folders too: a document there may hold a link, which
+        # is rewritten.
+        out += [f"{path_text(root / path)}: what it holds is not known"
+                for path in unread_folders(root, found)]
+        for id_path in found.objects:
             folder = root / id_path
             path = folder / (DESCRIPTION if layout == FRONT_MATTER and namespace != "work"
                              else STATE_FILES[namespace])
@@ -553,7 +562,8 @@ _PART = r"A-Za-z0-9_\-"
 def mentions(active_root: Path, changes: Changes) -> list[str]:
     """Every line of a text file in the three stores that still names an
     old identifier, by full identifier or by its id-path as a whole sequence
-    of parts (Design 6.4): `<file>:<line>: names <old>, not rewritten`. A
+    of parts (Design 6.4): `<file>:<line>: names <old>, not rewritten`, the
+    file as the other lines of a rename spell it (`shown`). A
     file that is not UTF-8 is skipped."""
     olds = [old for old, _ in changes]
     right = rf"(?![{_PART}]|/[{_PART}])"
@@ -569,5 +579,5 @@ def mentions(active_root: Path, changes: Changes) -> list[str]:
         for number, line in enumerate(lines, start=1):
             for old, pattern in patterns:
                 if pattern.search(line):
-                    out.append(f"{path_text(file)}:{number}: names {old}, not rewritten")
+                    out.append(f"{shown(file)}:{number}: names {old}, not rewritten")
     return out

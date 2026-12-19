@@ -422,7 +422,8 @@ never touches a parent, a child or a work item. The fields move as written,
 comments, quoting and key order included, so converting there and back gives
 the same files (a record with no `description.md` gains an empty one). It
 reads everything before writing anything, and refuses, changing nothing and
-naming each file, when a record cannot be read, when a state file holds a line
+naming each file, when a record, or a folder that may hold one, cannot be read,
+when a state file holds a line
 that is only `---` or `...`, when a folder that is not a record (or the
 store's own folder) holds a `description.md` that would turn it into one,
 when a folder holds both a state file and front matter that disagree, or when

@@ -568,6 +568,14 @@ class JiraBackend:
                   if kind == UNMADE and folder_key(p) == key]
         return sorted(found)
 
+    def closed_folders(self) -> list[str]:
+        """Each folder that may hold an item and cannot be read, the work path
+        itself included: `key_folders` finds nothing in one (TCW-256)."""
+        from tcw.store.project import closed_folder
+        if closed_folder(self.work_path) is not None:
+            return [path_text(self.work_path)]
+        return [path_text(self.work_path / p) for p in self._walked().closed]
+
     def lookup(self, name: str) -> str | None:
         if not isinstance(name, str):
             return None

@@ -16,7 +16,9 @@ such as prose, and leaves it for me to edit. An item in another project that
 names it is not changed: `tcw validate` there reports it.
 
 If any item in my project cannot be read, the rename is refused and nothing
-moves, because a reference that item holds could not be rewritten. The checks
+moves, because a reference that item holds could not be rewritten. The same holds for
+a term or capability, and for a folder in the three stores that I may not read.
+The checks
 come first and a refusal writes nothing; a rename that stops partway says what
 it wrote, and running the same command again finishes it. TCW never commits
 the rename; the change is mine to commit. To put the folder somewhere else

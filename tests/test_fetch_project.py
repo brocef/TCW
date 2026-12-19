@@ -309,7 +309,30 @@ def test_bound_the_strict_resolution(tmp_path, home):
     active = _owner(tmp_path, "app")
     problem, target, _, _ = _bound_problem(_placement(core, "../nowhere/../base"), active,
                                            {}, home)
-    assert target is None and "outside" in problem, problem
+    assert target is None and "through a folder that is not there" in problem, problem
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs symbolic links, and paths read as written")
+@pytest.mark.parametrize("path, links, at, why", [
+    ("../.link", {"repos/.link": "far/foo"}, "repos/.link", ", a hidden folder"),
+    ("../other/in", {"repos/other/in": "repos/base2"}, "repos/other/in",
+     "repos but not directly"),
+    ("../../far/in", {"far/in": "repos/base"}, "far/in", ", outside "),
+    ("../other/..", {}, "repos", ", which is the folder holding its owner's repository"),
+    ("../other/sub/..", {}, "repos/other", "which does not end in a folder's name"),
+    ("../loop/../base", {"repos/loop": "repos/loop"}, "repos/base", "which cannot be followed")])
+def test_the_reason_is_true_of_the_place_named(tmp_path, home, path, links, at, why):
+    """TCW-140: where a link leads is not what breaks the rule."""
+    core = _owner(tmp_path, "repos", "core")
+    active = _owner(tmp_path, "app")
+    for folder in ("far/foo", "repos/base2", "repos/base", "repos/other/sub"):
+        (tmp_path / folder).mkdir(parents=True)
+    for link, to in links.items():
+        (tmp_path / link).symlink_to(tmp_path / to)
+    problem, target, _, _ = _bound_problem(_placement(core, path), active, {}, home)
+    root = Path(os.path.realpath(tmp_path)).as_posix()
+    assert target is None and why in problem, problem
+    assert f" places it at {root}/{at}, " in problem, problem
 
 
 def test_bound_hidden_below_home(tmp_path, monkeypatch):

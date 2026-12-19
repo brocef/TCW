@@ -291,7 +291,8 @@ tcw work tickets adopt SHOP-42      # prints shop.work/SHOP-42-refund-a-payment
 It fills in the ticket's `TCW Project` and `TCW Item`, writes the item's
 folder, and moves the ticket to the request status. A ticket further along
 than the request status is refused: adopting it would skip stages with no
-trace. Adopting runs the `request` stage's `post`
+trace. So is any ticket, with nothing written, while a folder in the work store
+that you may not read could hold the one for it. Adopting runs the `request` stage's `post`
 hooks, as a move into `request` would, and no `pre` hooks or gates; a
 project's `post` hook, such as the
 [git example](configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds),

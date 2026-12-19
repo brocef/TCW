@@ -514,6 +514,26 @@ def test_one_folder_per_id_in_the_walk(tmp_path):
     assert Path(one).as_posix() in problems and Path(two).as_posix() in problems
 
 
+def test_a_variable_that_gave_the_second_folder_is_named(tmp_path, monkeypatch):
+    """TCW-174: the variable is read before any manifest, so the advice is
+    about it, and following it settles the lookup."""
+    work = proj(tmp_path / "ws", "ws", children=["core"])
+    one = proj(tmp_path / "ws" / "core", "core", parent=["ws"])
+    two = proj(tmp_path / "far" / "core", "core")
+    registry = FsProjectRegistry.open(one)
+    assert registry.check() == []
+    monkeypatch.setenv("TCW_PROJECT_CORE", str(two))
+    with pytest.raises(ProjectGraphError) as error:
+        registry.project_folder("core", work)
+    said = str(error.value)
+    assert "TCW_PROJECT_CORE is set, and is read before any manifest, so if both are copies " \
+           "of one project, unset it or make it name the one to use" in said, said
+    assert "an entry for" not in said, said
+    assert one.as_posix() in said and two.as_posix() in said, said
+    monkeypatch.setenv("TCW_PROJECT_CORE", str(one))
+    assert FsProjectRegistry.open(one).project_folder("core", work) == one
+
+
 def test_unreadable_candidates_are_not_matches(tmp_path):
     """AC 13."""
     from tcw.project_files import LEGACY_PROJECT

@@ -417,7 +417,8 @@ def _typed_full_id(text: str, namespace: str) -> FullId:
     """Command input with a `.` before its first `/` (Design 1.2). When it is
     no full identifier it is no id-path either, since an id-part holds no
     `.`, so it may be the name of a folder that breaks the rule, which only a
-    rename by hand makes reachable (Design 1.6)."""
+    rename by hand makes reachable (Design 1.6). Not when its project or its
+    namespace is a right one: then the other is mistyped (TCW-156)."""
     pieces = text.partition("/")[0].split(".")
     if "/" not in text or len(pieces) != 2:
         raise MalformedId(
@@ -432,6 +433,10 @@ def _typed_full_id(text: str, namespace: str) -> FullId:
             id_path = text.partition("/")[2]
             rename = f"; {_RENAME}" if _breaks_part_rule(id_path) else ""
             raise MalformedId(f"{error}{rename}") from None
+        if is_project_id(project) or found in NAMESPACES:
+            # One of the two is right, so this is a full identifier with the
+            # other mistyped, and `error` says which and by what rule.
+            raise
         raise MalformedId(
             f"{error}; and an id-path holds no '.' (each id-part is "
             f"{_ID_PART_RULE}); {_RENAME}") from None
