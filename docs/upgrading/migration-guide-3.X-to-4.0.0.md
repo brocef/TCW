@@ -639,9 +639,11 @@ manifests before it searches, so the entry is written to keep the folder
     chooses an order that gives no load-order warning where it can, and reads
     the related projects for that as they are at that moment. This concerns
     only projects whose upstreams pass something on (3.x's `extends`). Parents
-    first gives the order that the D8 reports describe. Child first can also list a
-parent that another parent already passes on, and then `tcw validate` may
-warn of the load order once all are migrated. The check `tcw migrate` makes
+    first gives the order that the D8 reports describe. In either order, a run
+    can also list a parent that another parent already passes on, when it did
+    not read a project far above; `tcw validate` may then warn of the load order
+    once all are migrated, and the parent that is not needed can be taken out.
+    The check `tcw migrate` makes
     after a real run stops there too, so the run lists none of the child's
     own A12 findings, and its summary ends:
 

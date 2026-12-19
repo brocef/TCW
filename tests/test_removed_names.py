@@ -37,7 +37,7 @@ MEANT = {
 }
 
 NAME = re.compile(
-    r"(?:(?<![\w/.-])/?|(?<=\\n)|(?:\.\./)+|\b(?:skills|commands)/)(?:tcw:)?("
+    r"(?:(?<![\w/.-])/?|(?<=\\n)/?|(?:\.\./)+|\b(?:skills|commands)/)(?:tcw:)?("
     + "|".join(re.escape(name) for name in sorted(REMOVED_NAMES, key=len, reverse=True))
     + r")(?![\w-]|\.yaml)")
 ADDRESS = re.compile(r"tcw://\S+")
@@ -93,7 +93,8 @@ def test_no_skill_that_exists_is_called_removed():
     "Run /tcw-audit-work-backlog first.", "Run `tcw-audit-work-backlog` first.",
     "tcw-audit-work-backlog", "/tcw:tcw-audit-work-backlog",
     "[it](../skills/tcw-audit-work-backlog/SKILL.md)", "commands/tcw-audit-work-backlog.md",
-    "[it](../tcw-audit-work-backlog/SKILL.md)", r'"First.\ntcw-audit-work-backlog"'])
+    "[it](../tcw-audit-work-backlog/SKILL.md)", r'"First.\ntcw-audit-work-backlog"',
+    r'"First.\n/tcw-audit-work-backlog"'])
 def test_a_removed_name_is_found(text):
     assert named("First line.\n" + text) == [(2, "tcw-audit-work-backlog")]
 
