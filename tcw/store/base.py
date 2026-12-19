@@ -251,9 +251,9 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
     the parent lists reversed, so that the last listed parent wins (4.1);
     when any merge made on the way fails, the same without the links that pass
     nothing (`_c3_passing`), and then the depth-first order instead (4.4),
-    with the warning of 4.5 naming the first merge to fail, and the one
-    project's parents in a new order that would let C3 succeed, when there is
-    one. A project in `missing` or `unreadable` is placed as one with no
+    with the warning of 4.5 naming the first merge to fail, without those
+    links when there are any, and the one project's parents in a new order
+    that would give an order without a warning, when there is one. A project in `missing` or `unreadable` is placed as one with no
     parents (6.4), and one `links` does not hold has none either.
 
     Store-neutral: given each project's links and which projects are not
@@ -263,7 +263,9 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
     found, failure = _c3(project_id, links, absent)
     warning = None
     if found is None:
-        found = _c3_passing(project_id, links, absent)
+        found, without = _c3_passing(project_id, links, absent)
+        # What is left without them is the conflict there is to mend.
+        failure = without or failure
     if found is None:
         where, heads = failure
         ids = _depth_first(project_id, links, absent)
@@ -318,23 +320,25 @@ def _c3(project_id: str, links, absent: "set[str]"):
     return found, (failure[0] if found is None else None)
 
 
-def _c3_passing(project_id: str, links, absent: "set[str]") -> list[str] | None:
+def _c3_passing(project_id: str, links, absent: "set[str]"):
     """The order, the winner first, without the links that pass nothing
     (`inherit: none`), for when they are all that keeps C3 from finding one:
     such a link orders nothing the project takes (TCW-164). The projects
-    reached only through them come last, so that they overrule none. None
-    when there is no such link, or no order without them either.
+    reached only through them come last, so that they overrule none. As
+    `_c3` returns it: `(order, None)`, `(None, (where, heads))` when there is
+    no order without them either, and `(None, None)` when there is no such
+    link.
 
     Tried only after `_c3` fails with every link: leaving them out from the
     start could change the order of a project that has no conflict."""
     kept = {pid: [link for link in own if link.inherit] for pid, own in links.items()}
     if all(len(kept[pid]) == len(links[pid]) for pid in links):
-        return None
-    found, _ = _c3(project_id, kept, absent)
+        return None, None
+    found, failure = _c3(project_id, kept, absent)
     if found is None:
-        return None
+        return None, failure
     others = [pid for pid in _depth_first(project_id, links, absent) if pid not in found]
-    return [*found, *reversed(others)]
+    return [*found, *reversed(others)], None
 
 
 #: The most parents one project may have for `_reordered` to try every
@@ -344,8 +348,9 @@ _MOST_REORDERED = 6
 
 def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]):
     """The first project of `candidates` (each tried once) whose parents, in
-    some other order, let C3 order `project_id`, with that order; None when
-    no one project's list can be reordered so."""
+    some other order, let C3 order `project_id`, with or without the links
+    that pass nothing, with that order; None when no one project's list can
+    be reordered so."""
     from itertools import permutations
     tried: set[str] = set()
     for pid in candidates:
@@ -361,7 +366,8 @@ def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]
             trial = dict(links)
             trial[pid] = list(perm)
             try:
-                if _c3(project_id, trial, absent)[0] is not None:
+                if _c3(project_id, trial, absent)[0] is not None \
+                        or _c3_passing(project_id, trial, absent)[0] is not None:
                     return pid, [link.id for link in perm]
             except ValueError:
                 continue
