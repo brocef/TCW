@@ -701,6 +701,7 @@ def test_an_ancestor_s_child_that_the_run_does_not_need_stops_nothing(tmp_path, 
     write_manifest(ws / on, {"sib": entry})
     a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
     found = walked(a)
+    found._walk_to("\0")                 # a second walk gives no reason either
     assert found.blockers == []
     assert found.member("sib", "t", "f") is None
     assert [b.code for b in found.blockers] == ["B5" if on == "m" else "B20"]
@@ -791,3 +792,45 @@ def test_another_tool_s_file_beside_the_project_is_passed_over(tmp_path):
     found = family_of(a)
     found.member("x", "t", "f")
     assert found.blockers == []
+
+
+def test_two_manifests_that_place_the_active_project_apart_stop_nothing(tmp_path):
+    """TCW 4 looks nowhere for the project it runs in."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g", "h"], children=["a"])
+    for holder, copy in (("g", "far/a"), ("h", "far/b")):
+        proj4(ws / holder, holder, parents=[], children=[])
+        proj4(tmp_path / copy, "a", parents=[], children=[])
+        write_manifest(ws / holder, {"a": f"../../{copy}"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert walked(a).blockers == []
+
+
+def test_a_copy_whose_configuration_has_no_version_is_read_as_3x(tmp_path):
+    a, _ = entry_layout(tmp_path, on="m", entry="../../far/plain")
+    plain = tmp_path / "far/plain"
+    (plain / ".tcw").mkdir(parents=True)
+    (plain / ".tcw/tcw-config.yaml").write_text("id: x\n", encoding="utf-8")
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == plain.resolve()
+    assert found.blockers == []
+
+
+def test_a_folder_that_holds_only_git_is_not_on_this_machine(tmp_path):
+    a, _ = entry_layout(tmp_path, on="m", entry="../../far/started")
+    (tmp_path / "far/started/.git").mkdir(parents=True)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert "not on this machine" in blocker.why, blocker
+
+
+def test_a_configuration_that_cannot_be_opened_says_so(tmp_path):
+    a, m = entry_layout(tmp_path, on="m", entry="../../far/closed")
+    (tmp_path / "far/closed/.tcw/tcw-config.yaml").mkdir(parents=True)
+    with pytest.raises(ProjectGraphError, match="cannot be read"):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert "cannot be read" in blocker.why, blocker

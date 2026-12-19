@@ -134,6 +134,7 @@ class Family:
     _climbed: set = field(default_factory=set, repr=False)
     _settled: set = field(default_factory=set, repr=False)
     _conflicts: dict = field(default_factory=dict, repr=False)
+    _told: set = field(default_factory=set, repr=False)
     _manifests: dict = field(default_factory=dict, repr=False)
     _peeked: dict = field(default_factory=dict, repr=False)
 
@@ -217,13 +218,17 @@ class Family:
             self.blockers.append(blocker)
 
     def _walk_to(self, project_id: str) -> Placed | None:
-        """`_walk`, then each conflict it met on a link TCW 4 will follow
-        from the active project recorded (`_followed`). Any other conflict is
-        recorded only when the conversion needs the project
-        (`_recall_conflict`): TCW 4 never asks for it (TCW-261)."""
+        """`_walk`, then each conflict met so far recorded: one that stops
+        the run whoever asks (`_told`), or one on a link TCW 4 will follow
+        from the active project (`_followed`). Any other is recorded only
+        when the conversion needs the project (`_recall_conflict`): TCW 4
+        never asks for it (TCW-261). A caller that sets `blockers` back to
+        an earlier list (a conversion run again) gets them back here."""
         placed = self._walk(project_id)
-        for (named, asker), blocker in self._conflicts.items():
-            if blocker not in self.blockers and self._followed(asker, named):
+        for key, blocker in self._conflicts.items():
+            named, asker = key
+            if blocker not in self.blockers and (
+                    key in self._told or self._followed(asker, named)):
                 self.blockers.append(blocker)
         return placed
 
@@ -432,8 +437,7 @@ class Family:
             f"{layers.problem}; until this manifest can be used, it is not known where the "
             f"projects are that '{member.id}' names",
             "mend what the line names, then run 'tcw migrate' again")
-        if blocker not in self.blockers:        # TCW 4 reads it for any question
-            self.blockers.append(blocker)
+        self._told.add((project_id, member.id))     # TCW 4 reads it for any question
         return self._conflict(project_id, member, blocker, 1)
 
     def _in_passing(self, project_id: str, roots: list[Path],
@@ -525,14 +529,10 @@ class Family:
         for project_id in named:
             key = (project_id, member.id)
             if key in self._settled:
-                # A caller that sets `blockers` back to an earlier list (a
-                # conversion run again) gets this one back on the next walk.
-                if key in self._conflicts and self._conflicts[key] not in self.blockers:
-                    self.blockers.append(self._conflicts[key])
                 continue
             self._settled.add(key)
             answer = self.answers[key]
-            if answer.step == 1 or answer.how == "conflict":
+            if answer.step == 1:
                 continue
             holders: dict[Any, tuple[Path, Any]] = {}
             for other in self._could_consult(member, project_id):
@@ -552,8 +552,7 @@ class Family:
                 f"and at {path_text(two)} by {path_text(by_two)}; which TCW 4 uses depends on the order it reads them",
                 f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)} "
                 f"(or remove one of the two), then run 'tcw migrate' again")
-            if blocker not in self.blockers:
-                self.blockers.append(blocker)
+            self._told.add(key)
             self._conflicts[key] = blocker
             self.answers[key] = _Answer4(answer.folder, "conflict", answer.step)
 
@@ -635,8 +634,6 @@ def _wrong_holder(folder: Path, project_id: str) -> str | None:
         return f"whose {SENTINEL} {probe.detail}"
     if probe.kind in ("unreadable", "unversioned"):
         return f"whose {SENTINEL} cannot be read: {probe.detail}"
-    if probe.kind == "legacy":
-        return f"whose {legacy.ROOT_CONFIG} cannot be read: missing or invalid project id"
     try:
         held = [p.name for p in Path(folder).iterdir()]
     except FileNotFoundError:
