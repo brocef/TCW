@@ -526,4 +526,4 @@ def test_the_entries_a_personal_manifest_has_are_seen_without_personal_files(
     """`clone_entries` is about to write there, so it asks the file itself."""
     _, m, *_ = manifests_layout(tmp_path, on="m", shared=None, personal=None)
     monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
-    assert personal_entries(m, None) == {"x"}
+    assert personal_entries(m, None) == ({"x"}, None)

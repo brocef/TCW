@@ -660,16 +660,17 @@ def _text_of(path: Path) -> "str | Exception":
         return error
 
 
-def personal_entries(folder: Path, anchors: "tuple[Path, Path] | None") -> set[str] | None:
+def personal_entries(folder: Path, anchors: "tuple[Path, Path] | None"
+                     ) -> tuple[set[str], tuple[Path, str] | None]:
     """The IDs the personal manifest of the project at `folder` already has
     an entry for, whether or not this run uses personal files: for a run
-    about to write one there. None when the file has a problem, so that
-    nothing can be added to it."""
+    about to write one there. With it, the file and its first problem, when
+    it has one, so that nothing can be added to it."""
     from tcw.project_files import LOCAL_MANIFEST_NAME
     from tcw.store.project import manifest_entries, personal_file
     path = personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors)
     entries, problems = manifest_entries(_text_of(path), path, personal=True)
-    return None if problems else set(entries or {})
+    return set(entries or {}), (path, problems[0]) if problems else None
 
 
 def _merged(layers: list[dict[str, tuple[Path, Any]]]) -> dict[str, tuple[Path, Any]]:

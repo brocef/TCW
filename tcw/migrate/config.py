@@ -578,10 +578,10 @@ def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
     """Whether a manifest of `earlier` (each `(owner, Layers4)`), which
     4.0 reads before its search, has an entry for `project_id` placing it at
     a folder other than `declared`, or has a problem: TCW 4 stops at such a
-    manifest, and what it will say once mended is not known (TCW-218). Then that entry, not the search, would
-    decide, so the active project's own entry is written (TCW-166 Design 3).
-    An entry naming `declared` decides the same folder, so it changes
-    nothing."""
+    manifest, and what it will say once mended is not known (TCW-218). Then
+    that manifest, not the search, would decide, so the active project's own
+    entry is written (TCW-166 Design 3). An entry naming `declared` decides
+    the same folder, so it changes nothing."""
     import os
     for owner, layers in earlier:
         if owner == project_id:
@@ -1616,9 +1616,7 @@ def clone_entries(root: Path) -> ManifestPlan:
     if problems:
         return out
     from tcw.store.project import worktree_anchors
-    personal = personal_entries(root, worktree_anchors(Path(root)))
-    if personal is None:            # `tcw validate` names the problem
-        return out
+    personal, problem = personal_entries(root, worktree_anchors(Path(root)))
     for pid, entry in entries.items():
         if entry.url is None or pid in personal:
             continue
@@ -1629,6 +1627,13 @@ def clone_entries(root: Path) -> ManifestPlan:
         clone = legacy.cache_folder_3x(Path(root), repository)
         if not declares_project(clone, any_root_file=True):
             continue
+        if problem is not None:
+            file, why = problem
+            out.blockers.append(Blocker(
+                "B3", str(file), f"{why}; until it is mended, no entry for '{pid}' can be "
+                                 f"written there, which would name TCW 3's clone of it",
+                "mend what the line names, then run 'tcw migrate' again"))
+            return out
         out.personal[pid] = {"path": str(clone)}
         out.reports.append(Report(
             "A6", ".tcw/tcw-manifest.local.yaml",
