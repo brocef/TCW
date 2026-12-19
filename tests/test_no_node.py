@@ -29,6 +29,7 @@ NODE = re.compile(r"node", re.IGNORECASE)
 # is not a project's. Each must exist and must show which sense it holds.
 YAML_FUNCTIONS = {
     ("store/yaml_source.py", "_no_dup_keys"),
+    ("store/yaml_source.py", "load.construct_object"),
     ("store/config_edit.py", "_Document.end_of"),
     ("store/config_edit.py", "_Document.is_null"),
 }
