@@ -968,8 +968,10 @@ class _Converter:
                 return
             # This run does not read a project reached only across another's
             # upstream entry, so whether one of them passes `target` is not
-            # known. The link is written: one that is not needed adds nothing,
-            # and one left out loses what the project inherits (TCW-259).
+            # known. The link is written: one left out loses what the project
+            # inherits. One that is not needed brings no project more, and can
+            # change the load order, of which `tcw validate` warns when no
+            # order keeps every list (TCW-259).
         member = self.family.member(target, f"{key}: E4", rel)
         if member is None:
             if not self.family.blockers or self.family.place(target) is None:
