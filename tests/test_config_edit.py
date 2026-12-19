@@ -655,7 +655,7 @@ id: x1
 
 # who we read from,
 # and who reads us
-projects:
+links:
   # dropped: on the group
   parent:  # dropped: on its line
     # the base
@@ -678,7 +678,7 @@ work:
 
 
 def test_the_comments_of_a_block_belong_to_its_entries():
-    found = block_comments(COMMENTED, "projects")
+    found = block_comments(COMMENTED, "links")
     assert found.lead == ("# who we read from,", "# and who reads us")
     assert found.entries == {
         "base": ("# the base", "# of it all", "# fetched daily", "# named twice"),
@@ -687,34 +687,34 @@ def test_the_comments_of_a_block_belong_to_its_entries():
 
 
 @pytest.mark.parametrize("text", [
-    "# about the file\nprojects:\n  parent:\n    a: ../a\n",
-    "id: x1\n# not directly above\n\nprojects:\n  parent:\n    a: ../a\n",
-    "id: x1  # on another key's line\nprojects:\n  parent:\n    a: ../a\n",
-    "id: x1\nprojects: {parent: {a: ../a}}  # one line\n",
-    "id: x1\nprojects:\n  parent: {a: ../a}  # one line\n",
-    "id: x1\nprojects:\n", "id: x1\n", "{id: x1}\n", None])
+    "# about the file\nlinks:\n  parent:\n    a: ../a\n",
+    "id: x1\n# not directly above\n\nlinks:\n  parent:\n    a: ../a\n",
+    "id: x1  # on another key's line\nlinks:\n  parent:\n    a: ../a\n",
+    "id: x1\nlinks: {parent: {a: ../a}}  # one line\n",
+    "id: x1\nlinks:\n  parent: {a: ../a}  # one line\n",
+    "id: x1\nlinks:\n", "id: x1\n", "{id: x1}\n", None])
 def test_a_comment_that_belongs_to_no_entry_is_not_claimed(text):
-    assert block_comments(text, "projects") == BlockComments()
+    assert block_comments(text, "links") == BlockComments()
 
 
 def test_an_entry_whose_value_is_an_alias_ends_at_its_own_line():
-    text = ("id: x1\nwhere: &w ../a\nprojects:\n  parent:\n    a: *w  # one\n"
+    text = ("id: x1\nwhere: &w ../a\nlinks:\n  parent:\n    a: *w  # one\n"
             "    b: ../b  # two\n")
-    assert block_comments(text, "projects").entries == {"a": ("# one",), "b": ("# two",)}
+    assert block_comments(text, "links").entries == {"a": ("# one",), "b": ("# two",)}
 
 
 def test_the_entries_of_a_group_in_braces_have_their_comments_too():
-    text = ("id: x1\nprojects:\n  parent: {  # on the group\n    a: ../a,  # one\n"
+    text = ("id: x1\nlinks:\n  parent: {  # on the group\n    a: ../a,  # one\n"
             "    b: ../b  # two\n  }\n")
-    assert block_comments(text, "projects").entries == {"a": ("# one",), "b": ("# two",)}
+    assert block_comments(text, "links").entries == {"a": ("# one",), "b": ("# two",)}
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
 def test_the_comments_are_written_again_above_what_they_are_about(newline):
     text = COMMENTED.replace("\n", newline)
-    found, dropped = block_comments(text, "projects"), []
+    found, dropped = block_comments(text, "links"), []
     after = edit_text(PATH, text, [
-        RemoveTop("projects", lead=True),
+        RemoveTop("links", lead=True),
         SetTop("parents", [{"id": "base", "inherit": ["taxonomy"]}, "far"], "id", found.lead,
                (found.entries["base"], found.entries["far"])),
         SetTop("children", ["kid"], "parents")], dropped=dropped)
