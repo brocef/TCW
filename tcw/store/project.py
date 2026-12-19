@@ -1122,32 +1122,49 @@ class FsProjectRegistry(ProjectRegistry):
         return [cfg.project for cfg in self._by_id.values()]
 
     def placed_checkouts(self, url: str) -> list[Path]:
-        """Every folder that should hold a checkout of `url`, whether or not
-        its project was found there: for each project this command has looked
-        up, as a parent is, the folder its deciding manifest entry gives. An
-        entry another one or `TCW_PROJECT_<ID>` overrules is not among them,
-        and neither is a project nothing looked up: `checkout_of` uses no
-        such folder, open or closed. For telling a checkout this user may not
-        read from one that is not here (TCW-258); `checkout_of` is the one to
-        take a location from."""
+        """The folders `checkout_of(url)` would have looked at, were every one
+        of them open: it reads the same entries in the same order, and stops
+        where that one does. A project that was looked up and not found is
+        taken to be where its deciding entry says. For telling a checkout this
+        user may not read from one that is not here (TCW-258); `checkout_of`
+        is the one to take a location from."""
         self._load_graph()
         wanted = normalized_url(url)
         found: list[Path] = []
-        for answer in self._answers.values():
-            entry = answer.entry
-            if not wanted or entry is None or entry.url is None or answer.owner is None \
-                    or normalized_url(entry.url) != wanted:
-                continue
-            try:
-                written = str(Path(entry.path).expanduser())
-            except RuntimeError:                 # reported where the entry is used
-                continue
-            folder = root_of(self._locator_path(answer.owner / SENTINEL, written, entry.url))
-            tail = Path(entry.subfolder).parts if entry.subfolder else ()
-            top = len(folder.parts) - len(tail)
-            if folder.parts[top:] == tail and (checkout := Path(*folder.parts[:top])) not in found:
-                found.append(checkout)
+        for root in self._manifest_order() if wanted else ():
+            for _file, _base, entries in self._manifests_of(root) or []:
+                for entry in entries.values():
+                    if entry.url is None or normalized_url(entry.url) != wanted:
+                        continue
+                    known = self._known_folder(entry.id)
+                    folder = known if known is not None else self._meant_folder(entry.id)
+                    if folder is None:
+                        continue
+                    folder = Path(folder).resolve() if known is not None else folder
+                    tail = Path(entry.subfolder).parts if entry.subfolder else ()
+                    top = len(folder.parts) - len(tail)
+                    if folder.parts[top:] != tail:
+                        continue
+                    if (checkout := Path(*folder.parts[:top])) not in found:
+                        found.append(checkout)
+                    if known is not None:
+                        return found
         return found
+
+    def _meant_folder(self, project_id: str) -> Path | None:
+        """Where the manifest entry that decided the lookup of `project_id`
+        says it is, for one not found there: as the active project's lookup
+        has it, else as the first that asked. None when no lookup was made, or
+        no entry decided it."""
+        answer = self._answers.get((project_id, self._root_key(self.project_root))) or next(
+            (a for (answered, _), a in self._answers.items() if answered == project_id), None)
+        if answer is None or answer.entry is None or answer.owner is None:
+            return None
+        try:
+            written = str(Path(answer.entry.path).expanduser())
+        except RuntimeError:                     # reported where the entry is used
+            return None
+        return root_of(self._locator_path(answer.owner / SENTINEL, written, answer.entry.url))
 
     def checkout_of(self, url: str) -> Path | None:
         """Where a project this graph holds is a checkout of `url`, or None.

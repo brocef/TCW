@@ -4177,12 +4177,13 @@ def _registry_checkout_root(
 
 
 def _closed_checkout(project_root: Path, declaration: "RepositoryDeclaration", *,
-                     clone: bool = True) -> tuple[Path, str] | None:
+                     clone: bool = True) -> tuple[Path, str, bool] | None:
     """The first folder this user may not read on the way to a store kept in
-    the repository `declaration` names, and why: a checkout a manifest places,
-    or, with `clone`, the fetched one, or the store's folder in either. None when none is
-    closed. Asked when no store opens there, since a store below a closed
-    folder looks like one that was never fetched (TCW-258).
+    the repository `declaration` names, why, and whether it is the checkout
+    itself: one a manifest places, or, with `clone`, the fetched one; else the
+    store's folder in either. None when none is closed. Asked when no store
+    opens there, since a store below a closed folder looks like one that was
+    never fetched (TCW-258).
 
     A clone that cannot even be looked at, below a closed folder of its own,
     is not among them: whether it was fetched is not known, and that is not
@@ -4192,12 +4193,13 @@ def _closed_checkout(project_root: Path, declaration: "RepositoryDeclaration", *
         places += FsProjectRegistry.open(project_root).placed_checkouts(declaration.url)
     except Exception:                    # no answer, as in `_registry_checkout_root`
         pass
-    if clone and _exists(checkout_root(project_root, declaration)):
+    # `lexists`: a link this user can see is there, whatever it leads to.
+    if clone and os.path.lexists(checkout_root(project_root, declaration)):
         places.append(checkout_root(project_root, declaration))
     for checkout in places:
         for folder in (checkout, checkout / (declaration.path or ".")):
             if (why := closed_folder(folder)) is not None:
-                return folder, why
+                return folder, why, folder == checkout
     return None
 
 
@@ -4282,7 +4284,8 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
     repository it declares. Such a store opens, and holds nothing, or is taken
     for one that is not there (TCW-256, TCW-258). `said` is whether checking
     where the store is, or opening it, already reports that: it is False only
-    for a store that opens in such a checkout."""
+    for a store that opens in such a checkout, or that a fetched clone answers
+    for while its folder in an open checkout is closed."""
     try:
         config = load_config(Path(project_root) / SENTINEL)
     except ValueError:
@@ -4291,6 +4294,7 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
     for cls in (FsTaxonomyStore, FsCapabilitiesStore, WorkLocation):
         section = config.get(cls.COMPONENT) if isinstance(config, dict) else None
         section = section if isinstance(section, dict) else {}
+        at_path = None
         for local in (True, False):
             try:
                 root = Path(cls._local_root(project_root, section.get("path"),
@@ -4306,18 +4310,21 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
                 except ValueError:
                     closed = None
                 if closed:
-                    out.append((*closed, True))
+                    out.append((closed[0], closed[1], True))
                 continue
             if why is not None:
                 out.append((root, why, local))
                 break
-            if not local:
+            if local:
+                at_path = root
+            elif at_path is None or not _same_root(root, at_path):
                 # The fetched clone answers for a checkout placed here that is
                 # closed, and the store in that one would be passed over.
                 declared, _ = declared_repository(project_root, cls.COMPONENT)
                 if declared and _same_root(root, provisioned_store_root(project_root, declared)) \
                         and (closed := _closed_checkout(project_root, declared, clone=False)):
-                    out.append((*closed, True))
+                    # A closed checkout is an error of its manifest entry.
+                    out.append(closed)
     return out
 
 
