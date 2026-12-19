@@ -25,7 +25,7 @@ On 2026-12-18, with the code of `main`.
 
 ## Design
 
-`load_order_of` merges all links first, as today. Only when that fails does it merge again without the links that pass nothing. When that succeeds it is the order, with no warning; the projects reached only through the links left out come before all others, in depth-first order, where they can overrule nothing. When it fails too, the order is today's, and the warning names the conflict of that second merge: the first merge may have failed at links that pass nothing, where there is nothing to mend. The one list to reorder that the warning suggests is one that ends the warning, by either merge.
+`load_order_of` merges all links first, as today. Only when that fails does it merge again without the links that pass nothing. When that succeeds it is the order, with no warning; the projects reached only through the links left out come before all others, in depth-first order, where they can overrule nothing. When it fails too, the order is today's, and the warning names the conflict of that second merge: the first merge may have failed at links that pass nothing, where there is nothing to mend. The one list to reorder that the warning suggests is one that ends the warning, by either merge. When only the second merge then succeeds, the warning says that the order keeps every other project's order of the parents that pass something.
 
 Merging without them from the start would be simpler, and would change the order in projects that have no conflict today, and so perhaps a value they inherit. That is not wanted in a correction.
 
