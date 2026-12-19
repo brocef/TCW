@@ -309,7 +309,7 @@ def test_bound_the_strict_resolution(tmp_path, home):
     active = _owner(tmp_path, "app")
     problem, target, _, _ = _bound_problem(_placement(core, "../nowhere/../base"), active,
                                            {}, home)
-    assert target is None and "outside" in problem, problem
+    assert target is None and "through a folder that is not there" in problem, problem
 
 
 def test_bound_hidden_below_home(tmp_path, monkeypatch):

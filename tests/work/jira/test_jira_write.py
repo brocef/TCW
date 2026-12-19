@@ -318,7 +318,7 @@ def test_rename_reports_other_mentions(jira_project, tcw):
     r = tcw(["rename", folder, "new"], jira_project.root)
     assert r.code == 0, r.err
     moved = jira_project.work / f"{key}-new" / "notes.md"
-    mention = f"{moved.as_posix()}:1: names tcw.work/{folder}, not rewritten"
+    mention = f"{moved.relative_to(jira_project.root).as_posix()}:1: names tcw.work/{folder}, not rewritten"
     assert r.err.splitlines().count(mention) == 1, r.err
     assert moved.read_text() == f"{folder} is mine\n"
 

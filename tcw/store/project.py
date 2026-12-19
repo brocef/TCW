@@ -813,6 +813,19 @@ def _without_subfolder(path: Path, subfolder: str | None) -> Path:
     return path.parents[len(Path(subfolder).parts) - 1]
 
 
+def _duplicate(project_id: str, used: Path, asked_by: Path | None) -> str:
+    """One ID found in two folders, the other being that of the configuration
+    `used`. `asked_by` is the configuration of the project whose link or
+    lookup led to this one: its own personal manifest is what it reads first,
+    so an entry there settles it (TCW-174)."""
+    message = f"duplicate project id '{project_id}' also used by {path_text(used)}"
+    if asked_by is None:
+        return message
+    return (f"{message}; if both are copies of one project, an entry for '{project_id}' in "
+            f"{path_text(root_of(asked_by) / LOCAL_MANIFEST)} (this machine) that places it at "
+            f"{path_text(root_of(used))} makes both lookups use that one")
+
+
 def _not_here_message(project_id: str, remedy: str) -> str:
     """TCW-107 Design 6.2's sentence: its lead, then `remedy`."""
     return f"project '{project_id}' is not on this machine: {remedy}"
@@ -1348,8 +1361,7 @@ class FsProjectRegistry(ProjectRegistry):
             cfg.project.id)
         if previous and previous.path != config_path:
             self._problem(
-                config_path,
-                f"duplicate project id '{cfg.project.id}' also used by {path_text(previous.path)}")
+                config_path, _duplicate(cfg.project.id, previous.path, declared_in))
         else:
             by_id[cfg.project.id] = cfg
             self._read_order.append(cfg.project.id)
@@ -1827,7 +1839,7 @@ class FsProjectRegistry(ProjectRegistry):
             raise Unreachable(answer.message, project=project_id,
                               repository=answer.entry.repository if answer.entry
                               else None)
-        problem = self._checked(project_id, answer)
+        problem = self._checked(project_id, answer, root)
         if problem is not None:
             raise ProjectGraphError(problem)
         self._found.setdefault(project_id, answer.folder)
@@ -1936,7 +1948,7 @@ class FsProjectRegistry(ProjectRegistry):
         return {self.project_root, *(root_of(path) for path in self._cache),
                 *(root_of(path) for path in self._outside), *self._found.values()}
 
-    def _checked(self, project_id: str, answer: _Answer) -> str | None:
+    def _checked(self, project_id: str, answer: _Answer, asked_by: Path) -> str | None:
         """The problem, recorded, with a found folder: one that does not hold
         `project_id` (only a variable can place one there), or another folder
         than the one this command already holds for the ID (Design 2.9)."""
@@ -1950,7 +1962,7 @@ class FsProjectRegistry(ProjectRegistry):
         if known is not None and self._identity(known) != self._identity(answer.folder):
             return self._recorded(
                 answer.folder / SENTINEL,
-                f"duplicate project id '{project_id}' also used by {path_text(known / SENTINEL)}")
+                _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL))
         return None
 
     def _recorded(self, path: Path, message: str) -> str:

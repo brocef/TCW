@@ -12,8 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from tcw import removal
+from tcw import object_folders, removal
 from tcw.object_folders import remove_emptied
+from tests.objectcli import obj, project, tcw  # noqa: F401
 
 windows = pytest.mark.skipif(sys.platform != "win32",
                              reason="the read-only attribute stops a delete only on Windows")
@@ -127,6 +128,45 @@ def test_an_emptied_read_only_folder_is_removed(tmp_path):
     read_only(organising)
     assert list(remove_emptied(store, "ns/gone")) == ["ns"]
     assert not organising.exists()
+
+
+@pytest.fixture
+def stuck(tmp_path, monkeypatch):
+    """A project whose `a/b/till` is the only term, where `a/b` can be removed
+    and `a` cannot."""
+    root = project(tmp_path, "shop", work={})
+    obj(root, "taxonomy", "a/b/till", name="Till", kind="Vocabulary")
+    real = object_folders.remove_empty_folder
+
+    def remove(folder):
+        if Path(folder).name == "a":
+            raise PermissionError(13, "Permission denied", str(folder))
+        real(folder)
+    monkeypatch.setattr(object_folders, "remove_empty_folder", remove)
+    return root
+
+
+def test_each_folder_is_named_before_the_next_is_tried(stuck):
+    """TCW-157: the names of those already gone were lost with the error."""
+    named = []
+    (stuck / "docs/taxonomy/a/b/till").rename(stuck / "elsewhere")
+    with pytest.raises(PermissionError):
+        for rel in remove_emptied(stuck / "docs/taxonomy", "a/b/till"):
+            named.append(rel)
+    assert named == ["a/b"]
+
+
+def test_a_move_names_the_folder_it_removed_before_the_one_it_could_not(stuck, tcw):
+    ran = tcw(["taxonomy", "move", "a/b/till", "--top"], stuck)
+    assert ran.code == 0, ran
+    lines = ran.err.splitlines()
+    gone = lines.index("removed the empty folder docs/taxonomy/a/b/")
+    assert "an empty folder it left could not be removed" in lines[gone + 1], ran
+
+
+def test_a_removal_names_the_folder_it_removed_before_the_one_it_could_not(stuck, tcw):
+    ran = tcw(["taxonomy", "rm", "a/b/till"], stuck)
+    assert ran.code == 0 and "removed docs/taxonomy/a/b" in ran.err.splitlines(), ran
 
 
 @windows

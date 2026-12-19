@@ -184,7 +184,17 @@ def test_every_field_is_rewritten_and_nothing_else(demo):
     assert all("tcw-work-item.yaml" not in str(r.path) for r in results)
 
 
-def test_by_field_not_by_value_the_rest_are_mentions(demo):
+def test_a_mention_gives_an_absolute_path_from_another_folder(demo, tmp_path, monkeypatch):
+    """TCW-138: as the other lines of a rename do, with `tcw -C`."""
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    said = mentions(demo, WORK)
+    assert said and all(line.startswith(demo.resolve().as_posix()) for line in said), said
+
+
+def test_by_field_not_by_value_the_rest_are_mentions(demo, monkeypatch):
+    monkeypatch.chdir(demo)
     rewrite_references(demo, [*INVOICE, *ADMIN, *WORK])
     said = mentions(demo, [*INVOICE, *ADMIN, *WORK])
     text = "\n".join(said)
@@ -195,11 +205,11 @@ def test_by_field_not_by_value_the_rest_are_mentions(demo):
             "not rewritten") in text
     spec = [line for line in said if "spec.md" in line]
     assert spec == [
-        f"{(demo / 'docs/work/2026-10-22-r/spec/spec.md').as_posix()}:3: names demo.work/{OLD}, "
+        f"docs/work/2026-10-22-r/spec/spec.md:3: names demo.work/{OLD}, "
         "not rewritten",
-        f"{(demo / 'docs/work/2026-10-22-r/spec/spec.md').as_posix()}:5: names demo.work/{OLD}, "
+        f"docs/work/2026-10-22-r/spec/spec.md:5: names demo.work/{OLD}, "
         "not rewritten",
-        f"{(demo / 'docs/work/2026-10-22-r/spec/spec.md').as_posix()}:7: names demo.work/{OLD}, "
+        f"docs/work/2026-10-22-r/spec/spec.md:7: names demo.work/{OLD}, "
         "not rewritten"]
 
 

@@ -525,7 +525,10 @@ def unreadable_records(active_root: Path) -> list[str]:
     cannot be read (TCW-183 Design 3.2, 4.6)."""
     out = []
     for namespace, (root, layout) in _stores(active_root).items():
-        for id_path in walk(root, namespace, layout=layout).objects:
+        found = walk(root, namespace, layout=layout)
+        out += [f"{path_text(root / path)}: cannot be read, so what it holds is not known"
+                for path in found.closed]
+        for id_path in found.objects:
             folder = root / id_path
             path = folder / (DESCRIPTION if layout == FRONT_MATTER and namespace != "work"
                              else STATE_FILES[namespace])

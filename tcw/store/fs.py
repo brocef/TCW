@@ -44,7 +44,7 @@ from tcw.reference_fields import field as ref_field, fields_of as ref_rows, name
 from tcw.front_matter import compose as compose_front_matter
 from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.removal import remove_empty_folder, remove_tree
-from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
+from tcw.object_folders import (CLOSED, DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
                                 layout_of, length_problems, marker,
@@ -962,6 +962,10 @@ def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
     folder itself, not the walk, because `git rm -rf` deletes hidden folders,
     fixed folders and `resources/` all the same."""
     blockers = removal_blockers(d, root, layout=layout)
+    closed = [where for where, name in blockers if name == CLOSED]
+    if closed:
+        raise Refused(f"cannot remove '{id_path}': {', '.join(closed)} cannot be read, so "
+                      f"what it holds is not known; make it readable first")
     legacy = [(where, name) for where, name in blockers if name != "state"]
     if legacy:
         where, name = legacy[0]

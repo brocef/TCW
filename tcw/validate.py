@@ -323,7 +323,8 @@ def _taxonomy_failure(project_root: Path, said: list[Finding],
         if closed is not None and any(
                 f.severity == "error" and "cannot be read: " in f.message
                 and (f.where == _rel(store.root, project_root)
-                     or path_text(store.root) in f.message) for f in said):
+                     # The path as configured, which may hold `..` or a link.
+                     or f.message.startswith("taxonomy.path cannot be read: ")) for f in said):
             return closed
     except (StoreNotProvisioned, LocationProjectAbsent, Unreachable, InheritedUnavailable):
         return None

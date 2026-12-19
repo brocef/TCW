@@ -259,7 +259,10 @@ def plan(project_root: Path, to: str | None) -> Conversion:
             # Under front-matter every `description.md` already makes its
             # folder a record; this check is for a project about to convert.
             _not_records(root, namespace, refusals)
-        for id_path in walk(root, namespace, layout=other(target)).objects:
+        found = walk(root, namespace, layout=other(target))
+        refusals += [f"{path_text(root / path)}: cannot be read, so the records in it would be "
+                     f"left as they are; make it readable first" for path in found.closed]
+        for id_path in found.objects:
             folder = root / id_path
             files = (folder / STATE_FILES[namespace], folder / DESCRIPTION)
             # Read before the changes are worked out, so that an edit made in
