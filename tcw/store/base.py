@@ -275,7 +275,8 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
             how = ": reorder the lists that disagree"
         else:
             how = (f", and listing the parents of '{fix[0]}' as {', '.join(fix[1])} "
-                   f"instead gives an order that keeps every other project's own order")
+                   f"instead gives an order that keeps every other project's own order"
+                   + ("" if fix[2] else " of the parents that pass something"))
         warning = (f"load order: no order keeps every project's own order of parents "
                    f"(at '{where}': {named} cannot be placed); using depth-first order "
                    f"{', '.join(ids)}; the order of each project's parents: list sets "
@@ -348,8 +349,8 @@ _MOST_REORDERED = 6
 
 def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]):
     """The first project of `candidates` (each tried once) whose parents, in
-    some other order, let C3 order `project_id`, with or without the links
-    that pass nothing, with that order; None when no one project's list can
+    some other order, let C3 order `project_id`, with that order and whether
+    the links that pass nothing keep theirs in it too; None when no one project's list can
     be reordered so."""
     from itertools import permutations
     tried: set[str] = set()
@@ -366,9 +367,9 @@ def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]
             trial = dict(links)
             trial[pid] = list(perm)
             try:
-                if _c3(project_id, trial, absent)[0] is not None \
-                        or _c3_passing(project_id, trial, absent)[0] is not None:
-                    return pid, [link.id for link in perm]
+                whole = _c3(project_id, trial, absent)[0] is not None
+                if whole or _c3_passing(project_id, trial, absent)[0] is not None:
+                    return pid, [link.id for link in perm], whole
             except ValueError:
                 continue
     return None

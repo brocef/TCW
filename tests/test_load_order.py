@@ -152,7 +152,8 @@ def test_the_warning_is_about_the_conflict_that_needs_mending():
              "app": [ParentLink("h"), ParentLink("b")]}
     warning = load_order_of("app", links).warning
     assert "(at 'app': " in warning, warning
-    assert "listing the parents of 'b' as x, y instead" in warning, warning
+    assert ("listing the parents of 'b' as x, y instead gives an order that keeps every "
+            "other project's own order of the parents that pass something; ") in warning, warning
     mended = load_order_of("app", {**links, "b": [ParentLink("x"), ParentLink("y")]})
     assert mended.warning is None
 
