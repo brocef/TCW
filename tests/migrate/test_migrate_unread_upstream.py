@@ -38,12 +38,12 @@ def test_what_a_project_extends_is_a_parent_in_either_order(tcw, tmp_path, axis,
     assert checked.code == 0, checked
 
 
-@pytest.mark.parametrize("order", [("c0", "c1", "p", "u", "w"), ("w", "u", "p", "c1", "c0")],
+@pytest.mark.parametrize("order", [("c0", "c1", "p", "u", "top"), ("top", "u", "p", "c1", "c0")],
                          ids=["child first", "parents first"])
 def test_a_parent_of_its_own_upstream_is_not_read_either(tcw, tmp_path, order):  # noqa: F811
     """A run never goes past an upstream entry of the project it migrates, so
-    `w` is not read in either order."""
-    family = {"w": "id: w\n", "u": "id: u\nprojects:\n  parent:\n    w: ../w\n",
+    `top` is not read in either order."""
+    family = {"top": "id: top\n", "u": "id: u\nprojects:\n  parent:\n    top: ../top\n",
               "p": "id: p\nprojects:\n  children:\n    c0: ../c0\n    c1: ../c1\n",
               "c1": FAMILY["c1"],
               "c0": "id: c0\nprojects:\n  parent:\n    p: ../p\n  upstream:\n    u: ../u\n"
