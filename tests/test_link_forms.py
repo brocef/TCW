@@ -148,7 +148,7 @@ def test_a_rename_keeps_windows_line_ends(tcw, tmp_path):  # noqa: F811
     (root / TERM).write_bytes(text.encode())
     record = root / "docs/taxonomy/till/tcw-taxonomy.yaml"
     before = record.read_bytes().replace(b"\n", b"\r\n") + \
-        b"relates-to:\r\n- demo.taxonomy/desk\r\n"
+        b"relatesTo:\r\n- demo.taxonomy/desk\r\n"
     record.write_bytes(before)
     ran = tcw(["taxonomy", "rename", "desk", "table"], root)
     assert ran.code == 0, ran
