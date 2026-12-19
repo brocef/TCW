@@ -10,7 +10,11 @@ When `tcw migrate` converts a project, it predicts the parents of each related p
 
 The related project's own `tcw migrate` sees fewer projects: its parents, its children and theirs, and never a project that has it as an upstream. So it reorders where the prediction says that it keeps its list. The run then reports a load-order conflict (D8) that will not be there.
 
-TCW-165 found this in one random family. With links that pass something, it shows in 1 of 1,155 and 1 of 2,363 runs, once TCW-211 is in. On 2026-12-19: `low` has the upstreams `mid` and `top`, and `mid` has the parent `top`. `app` has the upstreams `mid` and `low` and the child `kid`, and `kid` has the upstream `mid`. The run in `app` reports D8. `low`'s own run reorders its list, and `tcw validate` in `app` then gives no warning.
+TCW-165 found this in one random family. On 2026-12-19, with links that pass something, 2 of 3,518 random runs show it on main. TCW-211 corrects both of those in another way: there the reorder changes no value, and its rule no longer holds such a reorder back.
+
+Where the reorder does change a value for a project that the related one cannot see, the fault is still there with TCW-211. All projects here pass on their capabilities. `mid` has the upstreams `one` and `top`, and `low` has `mid` and `top`. `app` has the upstream `low` and the child `kid`, and `kid` has the upstreams `top` and `low`. The run in `app` reports D8. `low`'s own run reorders its list, and `tcw validate` in `app` then gives no warning. Main gives no D8 here, but only because it does not read `mid`.
+
+The reviewer of this change made 12,000 more random families. The filter changed 9 predictions there, and all 9 then matched what was written.
 
 ## Goals
 
@@ -18,7 +22,7 @@ TCW-165 found this in one random family. With links that pass something, it show
 
 ## Non-goals
 
-- TCW-212 and TCW-213: what the related project's run sees only because the current project was migrated first, and its own second rounds. No family of the two sets shows them.
+- TCW-212 and TCW-213: what the related project's run sees only because the current project was migrated first, and its own second rounds. No run of the 3,518 shows them.
 
 ## Design
 
@@ -36,7 +40,7 @@ No operation is added or changed. `tcw migrate` converts files of a repository.
 
 ## Acceptance criteria
 
-1. The family above: no D8 in `app`'s run, `low` ends with `top`, `mid`, and `tcw validate` in `app` gives no warning.
+1. The second family above: no D8 in `app`'s run, `low` ends with `top`, `mid`, and `tcw validate` in `app` gives no warning.
 2. In random families, each order that a run names is the one that `tcw validate` names after all are migrated, at least as often as before, and no single run is worse.
 3. Every other test of `tcw migrate` passes unchanged.
 
