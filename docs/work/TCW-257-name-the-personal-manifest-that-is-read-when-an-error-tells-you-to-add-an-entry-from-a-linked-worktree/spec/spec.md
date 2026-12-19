@@ -16,6 +16,7 @@ In a linked worktree with no personal manifest, TCW reads the main checkout's (`
 
 - Reading both files.
 - The shared manifest, which each worktree has.
+- The two texts that give the general rule for an absolute path (`store_location_problem` in `tcw/config.py`, `_entry` in `tcw/store/manifest.py`). They are made before it is known which project asks, and name the kind of file.
 
 ## Design
 
