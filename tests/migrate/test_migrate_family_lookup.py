@@ -16,6 +16,7 @@ an expectation here is TCW 4's answer, not this module's guess.
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -1232,3 +1233,130 @@ def test_a_project_found_nowhere_is_looked_for_again(tmp_path):
     assert (found.placed["late"].how, codes(found)) == ("absent", [])
     assert found.quiet("late") is not None
     assert codes(found) == ["B20"]
+
+
+# ── TCW-263: a project that only the references name ────────────────────────
+
+def term_of_a_grandparent(tmp_path: Path, where: str, parents: tuple[str, ...] = ("m", "n"),
+                          misplaced: bool = False, told: bool = False,
+                          refers: str = "term") -> Path:
+    """`ws/a` (3.x) extends the taxonomy of its parent `n` and names `till`, a
+    term of `n`'s parent `y`. `n` and `y` are beside each other in the folder
+    `where`. `m`, `a`'s other parent, misplaces `y` when `misplaced`; `n`'s
+    manifest places it when `told`. `refers`: what names the term."""
+    ws, beside = tmp_path / "ws", tmp_path / where
+    proj4(ws / "m", "m", parents=[], children=[])
+    proj4(beside / "n", "n", parents=["y"], children=[])
+    proj4(beside / "y", "y", parents=[], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    make(beside / "y/docs/taxonomy/till", {
+        "tcw-taxonomy.yaml": "tcw-version: 4.0.0\nname: Till\nkind: Vocabulary\n",
+        "description.md": ""})
+    if misplaced:
+        write_manifest(ws / "m", {"y": "../../far/other"})
+    if told:
+        write_manifest(beside / "n", {"y": "../y"})
+    link = "See [till](tcw://T/till).\n" if refers == "link" else "Shop.\n"
+    make(ws / "a/docs/taxonomy/shop", {
+        "meta.yaml": "name: Shop\nkind: Vocabulary\n"
+                     + ("relatesTo: [till]\n" if refers == "term" else ""),
+        "description.md": link})
+    if refers == "capabilities.yaml":
+        make(ws / "a/docs/work/2026-10-01-x", {
+            "item.yaml": "title: X\nstage: inbox\n",
+            "capabilities.yaml": "taxonomy:\n  changed:\n  - till\n"})
+    at = {"m": "../m", "n": os.path.relpath(beside / "n", ws / "a")}
+    listed = "".join(f"    {p}: {at[p]}\n" for p in parents)
+    return proj3(ws / "a", f"id: a\nprojects:\n  parent:\n{listed}"
+                           f"taxonomy:\n  extends:\n  - n\n", git=True)
+
+
+def migrated_entries(tcw, a: Path) -> dict:
+    """`a` migrated, then found sound by `tcw validate`: its manifest."""
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0 and "A12" not in done.err, done
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code == 0 and "0 errors, 0 warnings, 0 unresolved" in \
+        checked.out + checked.err, checked
+    path = a / ".tcw/tcw-manifest.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["projects"] if path.is_file() else {}
+
+
+@pytest.mark.parametrize("refers", ["term", "link", "capabilities.yaml"])
+def test_a_project_only_a_reference_names_gets_an_entry_when_it_is_not_near(
+        tcw, tmp_path, refers):
+    a = term_of_a_grandparent(tmp_path, "far", ("n",), refers=refers)
+    assert migrated_entries(tcw, a) == {"n": {"path": "../../far/n"},
+                                        "y": {"path": "../../far/y"}}
+    before = {p: p.read_bytes() for p in a.rglob("*") if p.is_file() and ".git" not in p.parts}
+    assert tcw(["migrate", "--no-jira"], a).err.startswith("nothing to migrate")
+    assert before == {p: p.read_bytes() for p in a.rglob("*")
+                      if p.is_file() and ".git" not in p.parts}
+
+
+@pytest.mark.parametrize("parents", [("m", "n"), ("n", "m")], ids="-".join)
+@pytest.mark.parametrize("where", ["ws", "far"])
+def test_a_project_a_reference_names_gets_an_entry_when_a_manifest_misplaces_it(
+        tcw, tmp_path, where, parents):
+    a = term_of_a_grandparent(tmp_path, where, parents, misplaced=True)
+    assert migrated_entries(tcw, a)["y"] == {"path": os.path.relpath(
+        tmp_path / where / "y", a)}
+
+
+def test_a_project_a_reference_names_gets_no_entry_where_tcw_4_finds_it(tcw, tmp_path):
+    assert migrated_entries(tcw, term_of_a_grandparent(tmp_path / "near", "ws")) == {}
+    told = term_of_a_grandparent(tmp_path / "told", "far", told=True)
+    assert migrated_entries(tcw, told) == {"n": {"path": "../../far/n"}}
+
+
+def test_a_project_no_reference_names_gets_no_entry(tcw, tmp_path):
+    a = term_of_a_grandparent(tmp_path, "far", refers="nothing")
+    assert migrated_entries(tcw, a) == {"n": {"path": "../../far/n"}}
+
+
+@pytest.mark.parametrize("misplaced", [False, True])
+def test_a_project_a_relative_places_by_its_repository(tcw, tmp_path, misplaced):
+    """`n` is 3.x here. Its own run writes where `y` is fetched from."""
+    a = term_of_a_grandparent(tmp_path, "far", misplaced=misplaced)
+    (tmp_path / "far/n/.tcw/tcw-config.yaml").unlink()
+    proj3(tmp_path / "far/n", "id: n\nprojects:\n  parent:\n    y:\n      path: ../y\n"
+                              "      repository:\n        url: https://example.invalid/y.git\n"
+                              "taxonomy:\n  extends:\n  - y\n", git=False)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    entries = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text(encoding="utf-8"))
+    assert ("y" in entries["projects"]) == misplaced
+
+
+def test_a_project_decided_already_is_reported_once(tcw, tmp_path):
+    """`n`, named with an absolute path, has a term that `a` names."""
+    a = term_of_a_grandparent(tmp_path, "far", ("n",))
+    make(tmp_path / "far/n/docs/taxonomy/till", {
+        "tcw-taxonomy.yaml": "tcw-version: 4.0.0\nname: Till\nkind: Vocabulary\n",
+        "description.md": ""})
+    (tmp_path / "far/y/docs/taxonomy/till/tcw-taxonomy.yaml").unlink()
+    (tmp_path / "far/y/docs/taxonomy/till/description.md").unlink()
+    config = a / "tcw-config.yaml"
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        "../../far/n", (tmp_path / "far/n").resolve().as_posix()), encoding="utf-8")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    assert "n.taxonomy/till" in (a / "docs/taxonomy/shop/tcw-taxonomy.yaml").read_text(
+        encoding="utf-8")
+    assert sum(line.startswith("  A14 ") for line in done.err.splitlines()) == 1, done.err
+
+
+def test_a_project_that_is_not_here_gets_no_entry(tcw, tmp_path):
+    """An item waits for one of `gone`, which `n` names and nobody places."""
+    a = term_of_a_grandparent(tmp_path, "far", ("n",), refers="capabilities.yaml")
+    proj4(tmp_path / "far/n", "n", parents=["gone", "y"], children=[])
+    item = a / "docs/work/2026-10-01-x/item.yaml"
+    item.write_text("title: X\nstage: inbox\nblocked-by:\n- gone/2026-10-02-z\n",
+                    encoding="utf-8")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    assert "gone.work/2026-10-02-z" in (item.parent / "tcw-work-item.yaml").read_text(
+        encoding="utf-8")
+    entries = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text(encoding="utf-8"))
+    assert entries["projects"] == {"n": {"path": "../../far/n"}, "y": {"path": "../../far/y"}}

@@ -625,7 +625,9 @@ TCW 4's search from the project finds in the folder 3.x used anyway, unless
 an already-migrated parent's manifest, or that of an already-migrated
 project below it, places that project somewhere else: TCW 4 reads those
 manifests before it searches, so the entry is written to keep the folder
-3.x used.
+3.x used. It does write one for a project that only your references name,
+such as a parent's parent whose term one of your terms relates to, when
+TCW 4 would not find that project from yours.
 
 1. **Each project is migrated by running `tcw migrate` in it**, from its own
    folder, or from anywhere with `-C`, which runs a command as if it were

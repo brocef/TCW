@@ -522,7 +522,6 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
         manifests = config.ManifestPlan()
     locations = config.plan_locations(read.root, mapping, project_id, manifests) \
         if project_id and read.three_x else config.LocationPlan()
-    config.finish_manifests(read.root, manifests)
     conversions = (("C3",) if relations.present else ()) + (
         ("C8",) if links.extends_edits else ()) + (("C5",) if locations.edits else ())
     from tcw.store.config_edit import SetTop
@@ -532,6 +531,16 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
                               conversions=conversions)
     personal = config.plan_file(read.root, read.layers.personal, read.personal4,
                                 shared=False)
+    found = stores.plan_stores(read.root, read.shared[1], shared.project,
+                               three_x=read.three_x, work_backend=read.work_backend,
+                               family=family, ancestors=links.ancestors,
+                               middle=bool(links.below),
+                               jira_site=_jira_site(read.root, read.work_backend)) \
+        if shared.project else None
+    if found is not None:
+        config.add_named(read.root, found.owners.values(), links, family, shared.project,
+                         manifests)
+    config.finish_manifests(read.root, manifests)
     plan = Plan(shared.project, read.work_backend)
     plan.blockers = (relations.blockers + shared.blockers
                      + personal.blockers)
@@ -546,12 +555,7 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
     plan.blockers += manifests.blockers + locations.blockers
     reports += manifests.reports + locations.reports
     steps += manifests.steps
-    if shared.project:
-        found = stores.plan_stores(read.root, read.shared[1], shared.project,
-                                   three_x=read.three_x, work_backend=read.work_backend,
-                                   family=family, ancestors=links.ancestors,
-                                   middle=bool(links.below),
-                                   jira_site=_jira_site(read.root, read.work_backend))
+    if found is not None:
         plan.owners = found.owners
         plan.blockers += found.blockers
         reports += found.reports

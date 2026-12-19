@@ -573,19 +573,51 @@ def plan_manifests(root: Path, located: list[Located], project_id: str, family,
     finds the declared folder, unless a manifest 4.0 reads before its
     search, one of the projects `consulted` names (`Links.consulted`, read
     from `family`), places the project at another folder (TCW-166 Design 3)."""
-    from tcw.migrate import family as family_module, legacy
-    from tcw.store.project import worktree_anchors
     root = Path(root).resolve()
     out = ManifestPlan()
-    anchors = worktree_anchors(root)
-    earlier = []
-    for pid in consulted:
-        member = family.quiet(pid) if family is not None else None
-        if member is not None and not member.three_x:
-            earlier.append((pid, family_module.manifest_layers_4(member.folder, anchors)))
+    earlier = _consulted_layers(root, consulted, family)
     for item in located:
-        _plan_entry(root, item, out, legacy, family_module, earlier)
+        _plan_entry(root, item, out, earlier)
     return out
+
+
+def add_named(root: Path, references, links: "Links", family, project_id: str,
+              out: ManifestPlan) -> None:
+    """An entry in `out` for each project that only the full identifiers the
+    run writes (`references`) name, where TCW 4, asked from this project,
+    would not find the folder the run read (TCW-263). A relation, and a
+    project an `extends` names, had its decision in `plan_manifests`. One
+    that a relative places by its `repository` is told by that relative's
+    own manifest, once it is migrated, unless another manifest misplaces it."""
+    import os
+    if family is None:
+        return
+    root = Path(root).resolve()
+    decided = {project_id, *(item.relation.id for item in links.located)}
+    named = {text.removeprefix("tcw://").partition(".")[0] for text in references}
+    earlier = _consulted_layers(root, links.consulted, family)
+    for pid in sorted(named - decided):
+        placed = family.place(pid)
+        if placed is None or not placed.here:
+            continue
+        declared = Path(os.path.realpath(placed.folder))
+        if not _overruled(pid, declared, earlier) and (
+                placed.relation.repository is not None
+                or any(pid in entries for _, layers in earlier for entries in layers.entries)):
+            continue
+        _plan_entry(root, Located(placed.relation, family.base_of(placed), placed.folder),
+                    out, earlier)
+
+
+def _consulted_layers(root: Path, consulted: list[str], family) -> list:
+    """`(owner, Layers4)` for each 4.0 project of `consulted`: the manifests
+    TCW 4 reads before its search from `root`."""
+    from tcw.migrate.family import manifest_layers_4
+    from tcw.store.project import worktree_anchors
+    anchors = worktree_anchors(root)
+    members = [(pid, family.quiet(pid)) for pid in consulted] if family is not None else []
+    return [(pid, manifest_layers_4(member.folder, anchors)) for pid, member in members
+            if member is not None and not member.three_x]
 
 
 def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
@@ -609,9 +641,9 @@ def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
     return False
 
 
-def _plan_entry(root: Path, item: Located, out: ManifestPlan, legacy, family_module,
-                earlier: list) -> None:
+def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> None:
     import os
+    from tcw.migrate import family as family_module, legacy
     relation = item.relation
     pid = relation.id
     base = Path(item.base).resolve()
