@@ -93,10 +93,12 @@ is a 3.x file, and TCW 4.0 reads only 4.0 files.
     `tcw --version` prints `tcw 4.0.0`, or a later version, once it is in
     place. When it still prints a 3.x version, the computer has a second
     install that comes first on `PATH`, the list of folders a command is looked
-    for in. `which -a tcw` (`where tcw` on Windows) lists every one, the one
+    for in. `which -a tcw` (`where.exe tcw` on Windows) lists every one, the one
     that runs first. Remove the old one with the tool that installed it, such
     as `python3 -m pip uninstall tcw-cli` for that Python, or put pipx's folder
-    before it on `PATH`.
+    before it on `PATH`. When only one is listed, both installs use the same
+    folder, as pip and pipx can on Linux, and the old one kept its place there:
+    remove it, then run `pipx reinstall tcw-cli`, which puts the new one there.
 
 5. **Have the Jira credentials at hand, or plan to convert the tickets later.**
    A project whose work is kept in Jira has its tickets converted too, which
