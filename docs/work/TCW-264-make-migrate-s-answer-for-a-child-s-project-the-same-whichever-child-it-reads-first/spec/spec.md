@@ -32,18 +32,20 @@ Of 2,000 random families, each migrated with up to five orders of its children a
 - The rule of TCW-166 that two manifests which disagree stop the run, whether or not TCW 4 reads both.
 - The second case of the ticket's first comment, where the answer depends on which project is asked for first. It shows only in the lookups. A whole run of that layout stops in both orders, as TCW 4 does.
 
-- Rarer cases that a review found, which are the same before and after this change. Of 1,000 further random families, 38 go through to a result that TCW 4 refuses, against 43 before:
-    - The search finds two copies, and only the entry this run writes names one of them. The run goes through, and TCW 4 refuses.
-    - The parents of an upstream project are not asked when nothing needs them, so a conflict there is not seen.
-    - Two manifests place a project in two folders, and the project that asks is reached by two kinds of entry. The order can still decide between a stop and a result.
-    - The migrated project has an entry that would settle the conflict, and the run leaves it out because its own search finds the folder (one family of the 1,000).
+- Results that TCW 4 refuses and the run does not stop for, which are the same before and after this change. The reviews sorted the 38 of 1,000 random families that go through so:
+    - 24 hold two copies of a project, of which TCW 4 reads both (`duplicate project id`).
+    - In 6, TCW 4 finds two folders that declare a project beside the one that asks.
+    - In 6, the search finds two copies and only the entry this run writes names one of them.
+    - In 2, the conflict lies above an upstream project, whose parents are not asked when nothing needs them.
 
 ## Design
 
 - **The lookup** (`_decide`) takes the manifests of every project placed so far, in the order in which TCW 4 consults them once it has read them all (`_could_consult`), without those that TCW 4 does not read in this run (`_read_too`): it reads what is above the migrated project, and its children and theirs.
 - **The later comparison** (`_settle`) also covers what the search answered, or where it found two. It takes the first entry TCW 4 would consult, also one whose folder is not there, and stops with the same B20 as the first lookup. One function decides for both (`_clash`).
 - **The entry this run writes** (`_refuses`): where TCW 4 reads the migrated project's manifest before the one that disagrees, and the run writes an entry there that agrees with the search, there is nothing to choose. The run writes that entry also where the search from the migrated project finds the folder, because a manifest says otherwise.
-- **A question that TCW 4 does not ask** (`_stops`): the project stays where the search found it, also when a manifest read later disagrees. Withdrawing the answer would let the next project that names it decide.
+- **A question that TCW 4 does not ask** (`_stops`): the project stays where the search found it, whether the manifest that disagrees was read before or after. This changes a rule of TCW-261, which stopped the run when it needed such a project: TCW 4 accepts the result, since the run writes an entry. Withdrawing the answer would let the next project that names it decide.
+- **The project's own parents are asked first** (`_walk`), as TCW 4 walks up before it reads a child. So an ancestor's question is answered by the manifests that TCW 4 had read when it asked (`_read_then`), and an answer from a manifest stands, since TCW 4 compares only what its search found.
+- **A project that an `extends` names** gets an entry of its own when no parent passes it on already, and that entry counts like one that `projects:` names (`_extended_anew`).
 - **An ancestor's question that a child's manifest answers** is compared again as a search's answer is, since TCW 4 has not read the child when it asks.
 - A question is kept by the project's ID, the asking project's ID and its folder (`_question`). A conflict that only another copy of the asking project meets does not stop the run unless the project is needed. A project is read in the folder where it was placed (`_read_at`).
 - Of several manifests that name one folder, B20 names the first by path.
