@@ -988,6 +988,22 @@ def test_d1_tells_the_known_from_the_unknown(tcw, tmp_path):
         f"  D1 tcw-config.yaml: parents: now inherits taxonomy from 'top'; {NOT_KNOWN}"]
 
 
+def test_d1_does_not_know_about_any_project_above_a_migrated_one(tcw, tmp_path):
+    """`mid` extended `grand`, above its 3.x parent `upper`. Migrated first,
+    it inherits `grand`'s terms through `upper`, and its file names neither."""
+    stocked(tmp_path / "grand", "id: grand\nprojects:\n  children:\n    upper: ../upper\n")
+    stocked(tmp_path / "upper", "id: upper\nprojects:\n  parent:\n    grand: ../grand\n"
+                                "  children:\n    mid: ../mid\n")
+    mid = stocked(tmp_path / "mid", "id: mid\nprojects:\n  parent:\n    upper: ../upper\n"
+                                    "  children:\n    app: ../app\n"
+                                    "taxonomy:\n  extends:\n  - grand\n", git=True)
+    app = project(tmp_path / "app", "id: app\nprojects:\n  parent:\n    mid: ../mid\n"
+                                    "taxonomy:\n  extends:\n  - mid\n", git=True)
+    migrate(tcw, mid)
+    assert d1_lines(migrate(tcw, app), "taxonomy") == [
+        f"  D1 tcw-config.yaml: parents: now inherits taxonomy from 'grand', 'upper'; {NOT_KNOWN}"]
+
+
 def test_d1_follows_a_chain_of_taxonomy_extends_as_3_x_did(tcw, tmp_path):
     """3.x's taxonomy `extends` is followed through each extended project's
     own; capabilities `extends` is one level only."""

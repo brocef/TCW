@@ -432,16 +432,20 @@ class Relations:
             return []
         comments = block_comments(text, "projects")
 
-        def above(ids) -> tuple[tuple[str, ...], ...]:
-            return tuple(comments.entries.get(pid, ()) for pid in ids)
-        out: list = [RemoveTop("projects", lead=bool(comments.lead))]
+        def above(ids, *groups) -> tuple[tuple[str, ...], ...]:
+            """Each item's comments: those of the entries it comes from."""
+            return tuple(tuple(c for group in groups
+                               for c in comments.entries.get((group, pid), ())) for pid in ids)
+        out: list = [RemoveTop("projects", comments=text is not None)]
         if self.parents:
             out.append(SetTop("parents", [link.value() for link in self.parents], "id",
-                              comments.lead, above(link.id for link in self.parents)))
+                              comments.lead,
+                              above([link.id for link in self.parents], "parent", "upstream")))
         if self.children:
             out.append(SetTop("children", list(self.children),
                               "parents" if self.parents else "id",
-                              () if self.parents else comments.lead, above(self.children)))
+                              () if self.parents else comments.lead,
+                              above(self.children, "children")))
         return out
 
 
@@ -1362,7 +1366,7 @@ def _d1(rel: str, project_id: str, mapping: dict, graph: dict, family,
     from tcw.store.base import passing
     out = []
     for axis in EXTENDED_AXES:
-        passed, perhaps = _passed_by_3x(axis, mapping, family)
+        passed, perhaps = _passed_by_3x(axis, mapping, family, graph)
         new = sorted(pid for pid in passing(axis, project_id, graph) - {project_id} - passed
                      if ancestor_paths(axis, pid, family))
         for known, said in (
@@ -1400,20 +1404,29 @@ def _d1(rel: str, project_id: str, mapping: dict, graph: dict, family,
     return out
 
 
-def _passed_by_3x(axis: str, mapping: dict, family) -> tuple[set[str], set[str]]:
+def _passed_by_3x(axis: str, mapping: dict, family, graph: dict
+                  ) -> tuple[set[str], set[str]]:
     """The projects 3.x passed `axis` to the project read as `mapping`, and
     those it may have passed
     (`tcw/store/fs.py` at v3.0.2): for capabilities, the ones its own
     `extends` names (`list_all`, `:2389-2395`); for taxonomy, those and the
     ones they reach in turn (`taxonomy_reach_3x`). `projects:` passed
-    neither. A migrated project's link naming taxonomy was an `extends`; one
-    passing everything may have been (E1), and its file does not say, so
-    what is reached only across such a link is in the second set (TCW-161)."""
+    neither. A migrated project's link naming taxonomy was an `extends`. One
+    passing everything may have been (E1), and an `extends` naming a project
+    further up was removed as already inherited (E5), so its file does not
+    say which of the projects above it in `graph` it extended: each of them
+    is in the second set (TCW-161), which holds the first one's too."""
+    from tcw.store.base import passing
     named = extended_by(mapping)[axis]
     if axis != "taxonomy":
         return set(named), set()
     passed = set(taxonomy_reach_3x(named, family, plain=False))
-    return passed, set(taxonomy_reach_3x(named, family, plain=True)) - passed
+    perhaps = set(taxonomy_reach_3x(named, family, plain=True))
+    for pid in list(perhaps):
+        member = family.quiet(pid)
+        if member is not None and not member.three_x:
+            perhaps |= passing(axis, pid, graph)
+    return passed, perhaps
 
 
 def taxonomy_reach_3x(named: list[str], family, *, plain: bool) -> list[str]:

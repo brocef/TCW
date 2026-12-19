@@ -135,6 +135,8 @@ class Family:
     #: Each migrated member whose links were placed, with the IDs it names:
     #: what `_settle` was asked, asked again when more projects are placed.
     _asked: dict = field(default_factory=dict, repr=False)
+    #: Whether a walk has gone to its end, past every relative it can reach.
+    _heard_all: bool = field(default=False, repr=False)
     _conflicts: dict = field(default_factory=dict, repr=False)
     _told: set = field(default_factory=set, repr=False)
     _manifests: dict = field(default_factory=dict, repr=False)
@@ -222,11 +224,22 @@ class Family:
             self.blockers.append(blocker)
 
     def _place(self, project_id: str) -> Placed | None:
-        """Where `project_id` is. A conflict is kept only until another
-        relative places the project, so it is asked again (TCW-261)."""
+        """Where `project_id` is, asked again while that is not settled. One
+        found nowhere stays so once a walk has heard every relative; a
+        conflict is asked again for its blocker (`_walk_to`)."""
         placed = self.placed.get(project_id)
-        return placed if placed is not None and placed.how != "conflict" \
-            else self._walk_to(project_id)
+        if placed is not None and (self._settled(placed) or (
+                placed.how == "absent" and self._heard_all)):
+            return placed
+        return self._walk_to(project_id)
+
+    def _settled(self, placed: Placed) -> bool:
+        """Whether no other relative's answer takes the place of `placed`: it
+        is here, or the active project's own entry names it, which decides
+        even when its folder holds nothing. A relative that cannot place a
+        project (`conflict`, TCW-261), or finds it nowhere (`absent`,
+        TCW-221), is heard only until another one places it."""
+        return placed.here or placed.declared_by == self.active.id
 
     def _walk_to(self, project_id: str) -> Placed | None:
         """`_walk`, then each conflict met so far that stops the run
@@ -234,9 +247,9 @@ class Family:
         only when the conversion must read the project (`member`): TCW 4
         never asks for it (TCW-261). A caller that sets `blockers` back to
         an earlier list (a conversion run again) gets them back here."""
-        before = len(self.placed)
+        before = {pid for pid, p in self.placed.items() if p.here}
         placed = self._walk(project_id)
-        if len(self.placed) != before:
+        if any(p.here and pid not in before for pid, p in self.placed.items()):
             # A project placed only now may hold an entry for one that was
             # looked for earlier: the order of the walk must not decide
             # (TCW-221).
@@ -289,12 +302,11 @@ class Family:
         `parent` or `children` entry, every entry it holds; from one reached
         across an `upstream` entry, nothing. Each project the walk passes
         through is read. The first entry that places a project is kept; one
-        whose answer is a conflict places nothing, and is kept only while no
-        other does."""
+        that does not is kept only while no other does (`_settled`)."""
         from tcw.store.project import worktree_anchors
         anchors = worktree_anchors(self.active.folder)
         frontier = [p for p in self.placed.values() if p.relation.kind != "upstream"]
-        seen = {self.active.id, *(i for i, p in self.placed.items() if p.how != "conflict")}
+        seen = {self.active.id, *(i for i, p in self.placed.items() if self._settled(p))}
         while frontier:
             step = frontier.pop(0)
             if not step.here:
@@ -308,7 +320,7 @@ class Family:
                 if relation.id in seen:
                     continue
                 placed = Placed(relation.id, folder, how, relation, member.id)
-                if how == "conflict":
+                if not placed.here:
                     self.placed.setdefault(relation.id, placed)
                     continue
                 seen.add(relation.id)
@@ -317,6 +329,7 @@ class Family:
                     return placed
                 if relation.kind != "upstream":
                     frontier.append(placed)
+        self._heard_all = True
         return self.placed.get(project_id)
 
     # ── A migrated member's relatives, placed as TCW 4 places them ──────────

@@ -671,7 +671,7 @@ links:
     kid: kid
   upstream:
     base: ../again  # named twice
-    # stays: after the last entry's end
+    # after the last entry
 work:
   backend: filesystem  # not ours
 """
@@ -681,9 +681,54 @@ def test_the_comments_of_a_block_belong_to_its_entries():
     found = block_comments(COMMENTED, "links")
     assert found.lead == ("# who we read from,", "# and who reads us")
     assert found.entries == {
-        "base": ("# the base", "# of it all", "# fetched daily", "# named twice"),
-        "far": ("# inside", "# its place"),
-        "near": ("# after an empty line",)}
+        ("parent", "base"): ("# the base", "# of it all", "# fetched daily"),
+        ("parent", "far"): ("# inside", "# its place"),
+        ("parent", "near"): ("# after an empty line",),
+        ("upstream", "base"): ("# named twice", "# after the last entry")}
+
+
+@pytest.mark.parametrize("text, expected", [
+    # Any `#` in a comment is part of it.
+    ("  up:\n    # a: ../a  # moved # away\n    b: ../b\n", {("up", "b"): ("# a: ../a  # moved # away",)}),
+    # Indented deeper than the entry before it, so about that one.
+    ("  up:\n    a:\n      at: ../a\n      # inside a\n    # above b\n    b: ../b\n",
+     {("up", "a"): ("# inside a",), ("up", "b"): ("# above b",)}),
+    # At the end of a group: the last entry's, unless it is about the next group.
+    ("  up:\n    a: ../a\n    # after a\n  # on down\n  down:\n    b: b\n",
+     {("up", "a"): ("# after a",)}),
+    # One entry in two groups.
+    ("  up:\n    a: ../a  # one\n  down:\n    a: ../a  # two\n",
+     {("up", "a"): ("# one",), ("down", "a"): ("# two",)}),
+])
+def test_whose_comment_it_is(text, expected):
+    assert block_comments("id: x1\nlinks:\n" + text, "links").entries == expected
+
+
+def test_an_indented_comment_above_a_block_is_the_block_aboves():
+    text = "id: x1\nwork:\n  tags:\n  - bug\n  # - chore  (not yet)\n%slinks: {}\n"
+    assert block_comments(text % "", "links").lead == ()
+    assert block_comments(text % "# ours\n", "links").lead == ("# ours",)
+    assert edit_text(PATH, text % "", [RemoveTop("links", comments=True)]) == \
+        (text % "").replace("links: {}\n", "")
+
+
+def test_an_indented_comment_after_a_block_goes_with_it():
+    """Left behind, it would become a part of the text above."""
+    text = "id: x1\nnotes: |\n  text\n# lead\nlinks:\n  # after\n\n  # and after\n%s"
+    for rest in ("", "# not ours\n", "work: {}\n"):
+        dropped: list[str] = []
+        assert edit_text(PATH, text % rest, [RemoveTop("links", comments=True)],
+                         dropped=dropped) == "id: x1\nnotes: |\n  text\n" + rest
+        assert dropped == ["# lead", "# after", "# and after"]
+
+
+def test_the_comments_of_a_list_that_changes_nothing_are_dropped():
+    text = "id: x1\nparents:\n- a\n# lead\nlinks:\n  up:\n    a: ../a  # mine\n"
+    dropped: list[str] = []
+    after = edit_text(PATH, text, [RemoveTop("links", comments=True),
+                                   SetTop("parents", ["a"], "id", ("# lead",), (("# mine",),))],
+                      dropped=dropped)
+    assert (after, dropped) == ("id: x1\nparents:\n- a\n", ["# lead", "# mine"])
 
 
 @pytest.mark.parametrize("text", [
@@ -700,13 +745,15 @@ def test_a_comment_that_belongs_to_no_entry_is_not_claimed(text):
 def test_an_entry_whose_value_is_an_alias_ends_at_its_own_line():
     text = ("id: x1\nwhere: &w ../a\nlinks:\n  parent:\n    a: *w  # one\n"
             "    b: ../b  # two\n")
-    assert block_comments(text, "links").entries == {"a": ("# one",), "b": ("# two",)}
+    assert block_comments(text, "links").entries == {
+        ("parent", "a"): ("# one",), ("parent", "b"): ("# two",)}
 
 
 def test_the_entries_of_a_group_in_braces_have_their_comments_too():
     text = ("id: x1\nlinks:\n  parent: {  # on the group\n    a: ../a,  # one\n"
             "    b: ../b  # two\n  }\n")
-    assert block_comments(text, "links").entries == {"a": ("# one",), "b": ("# two",)}
+    assert block_comments(text, "links").entries == {
+        ("parent", "a"): ("# one",), ("parent", "b"): ("# two",)}
 
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
@@ -714,9 +761,10 @@ def test_the_comments_are_written_again_above_what_they_are_about(newline):
     text = COMMENTED.replace("\n", newline)
     found, dropped = block_comments(text, "links"), []
     after = edit_text(PATH, text, [
-        RemoveTop("links", lead=True),
+        RemoveTop("links", comments=True),
         SetTop("parents", [{"id": "base", "inherit": ["taxonomy"]}, "far"], "id", found.lead,
-               (found.entries["base"], found.entries["far"])),
+               (found.entries["parent", "base"] + found.entries["upstream", "base"],
+                found.entries["parent", "far"])),
         SetTop("children", ["kid"], "parents")], dropped=dropped)
     assert after == """\
 id: x1
@@ -727,6 +775,7 @@ parents:
 # of it all
 # fetched daily
 # named twice
+# after the last entry
 - id: base
   inherit:
   - taxonomy
@@ -734,7 +783,6 @@ parents:
 # its place
 - far
 
-    # stays: after the last entry's end
 work:
   backend: filesystem  # not ours
 children:
@@ -759,6 +807,6 @@ def test_a_list_without_comments_is_written_as_before():
         edit(BLOCK, SetTop("parents", value, "id"))
 
 
-def test_the_lines_above_a_block_stay_without_lead():
+def test_the_lines_above_a_block_stay_when_not_asked_for():
     assert "# who we read from\n" in edit(BLOCK, RemoveTop("links"))
-    assert "# who we read from\n" not in edit(BLOCK, RemoveTop("links", lead=True))
+    assert "# who we read from\n" not in edit(BLOCK, RemoveTop("links", comments=True))

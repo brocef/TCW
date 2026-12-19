@@ -167,6 +167,7 @@ def test_every_mapping_row_says_what_its_name_becomes():
 OLD_NAMES = json.loads((REPO / "tests/data/old-names.json").read_text(encoding="utf-8"))
 OLD, NEW = OLD_NAMES["2.8.1"], OLD_NAMES["3.0.0"]
 FLAG = re.compile(r"--[a-z][a-z-]*")
+STAGES = ("inbox", "request", "spec", "plan", "implement", "verify", "postmortem")
 
 
 def command_rows(text: str = GUIDE) -> list[list[str]]:
@@ -176,8 +177,8 @@ def command_rows(text: str = GUIDE) -> list[list[str]]:
 
 def named_commands(span: str, known: dict) -> list[str]:
     """The commands of `known` that `span` names: `a|b` is either word, and
-    `<stage>` any. Its words end at the first argument or flag, and a command
-    with commands under it (`tcw work stage`) is none by itself."""
+    `<stage>` any stage. Its words end at the first argument or flag, and a
+    command with commands under it (`tcw work stage`) is none by itself."""
     if not span.startswith("tcw "):
         return []
     words = span.split()[1:]
@@ -185,7 +186,7 @@ def named_commands(span: str, known: dict) -> list[str]:
     for command in known:
         parts = command.split()
         if len(words) >= len(parts) and all(
-                part in word.split("|") or word == "<stage>"
+                part in word.split("|") or (word == "<stage>" and part in STAGES)
                 for part, word in zip(parts, words)):
             found.append(command)
     longest = max((len(c.split()) for c in found), default=0)
@@ -234,11 +235,20 @@ def test_a_command_without_a_row_and_a_lost_flag_without_a_mention_are_noticed()
 
 
 def unknown_in_3_0(text: str = GUIDE) -> list[str]:
-    """The commands and flags of the table's second column that 3.0.0 lacks."""
+    """The commands and flags of the table's second column that 3.0.0 lacks.
+    A flag written alone is one of the commands the cell names, or, where it
+    names none, of those the first column does ("unchanged")."""
     out = []
     for row in command_rows(text):
-        for span in SPAN.findall(row[1]):
+        second = SPAN.findall(row[1])
+        named = [c for spans in (second, SPAN.findall(row[0])) for span in spans
+                 for c in named_commands(span, NEW["commands"])
+                 if spans is second or not any(named_commands(s, NEW["commands"])
+                                               for s in second)]
+        for span in second:
             if not span.startswith("tcw "):
+                out += [f"{row[0]}: {flag}" for flag in FLAG.findall(span)
+                        if not any(flag in NEW["commands"][c] for c in named)]
                 continue
             commands = named_commands(span, NEW["commands"])
             if not commands:
@@ -255,7 +265,8 @@ def test_the_command_tables_second_column_is_what_3_0_had():
 
 
 @pytest.mark.parametrize("true, wrong", [
-    ("`tcw work advance <slug>", "`tcw work proceed <slug>"), ("[--assign-me]", "[--assign-you]")])
+    ("`tcw work advance <slug>", "`tcw work proceed <slug>"), ("[--assign-me]", "[--assign-you]"),
+    ("`--untag` once", "`--untagg` once"), ("each takes `--json`", "each takes `--jsonl`")])
 def test_a_wrong_3_0_command_or_flag_is_noticed(true, wrong):
     assert true in "".join(r[1] for r in command_rows())
     assert unknown_in_3_0(GUIDE.replace(true, wrong)) != []
@@ -272,13 +283,26 @@ def test_each_resolution_is_in_a_first_column():
     assert set(OLD["resolutions"]) - set(first_column_spans()) == set()
 
 
-# A name 2.x used in two places needs a row in each: the place is told by
-# another name in the same table, or by the row's own dotted key.
-@pytest.mark.parametrize("name, beside", [
-    ("created", "complexity"), ("created", "bound"), ("project", "bound")])
-def test_a_field_of_two_files_has_a_row_for_each(name, beside):
-    tables_ = [{s for r in t[1:] for s in SPAN.findall(r[0])} for t in mapping_tables()]
-    assert [t for t in tables_ if beside in t and name in t]
+# A name 2.x used in two places needs a row in each: the place is told by the
+# file the row's first cell names, or by the row's own dotted key.
+def tracker_rows_of(name: str, text: str = GUIDE) -> list[bool]:
+    """For each row with the field `name`, whether it is `tracker.yaml`'s."""
+    rows = [SPAN.findall(r[0]) for t in mapping_tables(text) for r in t[1:]]
+    return sorted("tracker.yaml" in spans for spans in rows if name in spans)
+
+
+def test_a_field_of_two_files_has_a_row_for_each():
+    assert tracker_rows_of("created") == [False, True]
+    assert True in tracker_rows_of("project")
+
+
+def test_a_missing_row_for_created_is_noticed():
+    lines = GUIDE.splitlines()
+    [own] = [l for l in lines if l.startswith("| `created` ")]
+    [tracker] = [l for l in lines if l.startswith("| `tracker.yaml`:") and "`created`" in l]
+    assert tracker_rows_of("created", GUIDE.replace(own + "\n", "")) == [True]
+    assert tracker_rows_of("created", GUIDE.replace(
+        tracker, tracker.replace("`created`", ""))) == [False]
 
 
 @pytest.mark.parametrize("spans", [

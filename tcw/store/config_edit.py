@@ -104,12 +104,13 @@ class RenameKey:
 @dataclass(frozen=True)
 class RemoveTop:
     """Remove the top-level `key` and the whole block under it, and with
-    `lead` the comment lines directly above it (`BlockComments.lead`). The
+    `comments` the comment lines that `block_comments` counts to it: those
+    directly above the key, and the indented ones after the last entry. The
     comments on the removed lines go with them; `edit_text` lists them in its
     `dropped` argument, for the caller to report, less those that a `SetTop`
     of the same call writes again."""
     key: str
-    lead: bool = False
+    comments: bool = False
 
 
 @dataclass(frozen=True)
@@ -132,12 +133,14 @@ Edit = SetList | SetScalar | Remove | SetId | RenameKey | RemoveTop | SetTop
 @dataclass(frozen=True)
 class BlockComments:
     """The comments of a top-level block of groups of entries, such as a 3.x
-    `projects:`. `lead`: the comment lines directly above the block's key,
-    none when it is the file's first key, since they may be about the file.
-    `entries`: by the key of each entry, the comments on its lines and
-    between it and the entry before it in its group, in the order written."""
+    `projects:`. `lead`: the comment lines directly above the block's key and
+    not indented deeper, none when it is the file's first key, since they may
+    be about the file. `entries`: by group and key, the comments of each
+    entry, in the order written: those on its lines, those above it, and
+    those after it that are indented deeper, or that end its group at its
+    own depth."""
     lead: tuple[str, ...] = ()
-    entries: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    entries: dict[tuple[str, str], tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -265,6 +268,7 @@ def edit_text(path: Path, text: str | None, edits: list[Edit], *,
         return None
     doc = _Document(text)
     replacements: list[_Replacement] = []
+    written: list[Edit] = []
     allowed: set[int] = set()
     if version is not None:
         replacements.append(_Replacement(doc.bom, doc.bom, version.replace("\n", doc.nl)))
@@ -280,6 +284,7 @@ def edit_text(path: Path, text: str | None, edits: list[Edit], *,
         except _Refuse as why:
             raise ConfigEditRefused(_message(path, edit, doc, mapping, str(why))) from None
         replacements += [r for r in made if r not in replacements]   # an alias's twin
+        written += [edit]
         allowed |= ok
     replacements.sort(key=lambda r: (r.start, r.end))
     for before, after in zip(replacements, replacements[1:]):
@@ -293,7 +298,7 @@ def edit_text(path: Path, text: str | None, edits: list[Edit], *,
             headline="cannot " + (", ".join(_what(e, mapping) for e in edits)
                                   or "add tcw-version"))
     if dropped is not None:
-        again = Counter(c for e in edits if isinstance(e, SetTop)
+        again = Counter(c for e in written if isinstance(e, SetTop)
                         for lines in (e.lead, *e.above) for c in lines)
         for comment in (doc.comment_at(c) for r in replacements
                         for c in doc.comments_in(r.start, r.end) if c in allowed):
@@ -319,15 +324,25 @@ def block_comments(text: str | None, key: str) -> BlockComments:
     k, v = found
     lead = () if pairs[0][0] is k else tuple(
         doc.comment_at(c) for c in doc.lead_comments(k))
-    entries: dict[str, tuple[str, ...]] = {}
-    for group, held in doc.block_pairs(k, v):
+    entries: dict[tuple[str, str], tuple[str, ...]] = {}
+    groups = doc.block_pairs(k, v)
+    ends = [doc.line_start(group.start_mark.index) for group, _ in groups[1:]]
+    for (group, held), group_end in zip(groups, [*ends, doc.block_tail(k, v)]):
         at = doc.next_line(group.start_mark.index)
+        before = None
         for entry, value in doc.block_pairs(group, held):
+            start = max(at, doc.line_start(entry.start_mark.index))
             end = doc.next_line(max(doc.end_of(value), entry.end_mark.index) - 1)
-            own = tuple(doc.comment_at(c) for c in doc.comments_in(at, end))
-            if own:
-                entries[entry.value] = entries.get(entry.value, ()) + own
-            at = end
+            for c in doc.comments_in(at, end):
+                owner = before if before is not None and c < start and \
+                    doc.column(c) > doc.column(before.start_mark.index) else entry
+                key_of = (group.value, owner.value)
+                entries[key_of] = (*entries.get(key_of, ()), doc.comment_at(c))
+            at, before = max(at, end), entry
+        for c in doc.comments_in(at, group_end):
+            if before is not None and doc.column(c) >= doc.column(before.start_mark.index):
+                key_of = (group.value, before.value)
+                entries[key_of] = (*entries.get(key_of, ()), doc.comment_at(c))
     return BlockComments(lead, entries)
 
 
@@ -365,9 +380,12 @@ class _Document:
                         if isinstance(t, yaml.AliasToken)]
         scalars = [(t.start_mark.index, t.end_mark.index) for t in tokens
                    if isinstance(t, yaml.ScalarToken)]
-        self.comments = [m.start() for m in re.finditer("#", text)
-                         if (m.start() == self.bom or text[m.start() - 1] in " \t\r\n")
-                         and not any(s <= m.start() < e for s, e in scalars)]
+        marks = [m.start() for m in re.finditer("#", text)
+                 if (m.start() == self.bom or text[m.start() - 1] in " \t\r\n")
+                 and not any(s <= m.start() < e for s, e in scalars)]
+        # A comment runs to the end of its line, with any `#` in it.
+        self.comments = [c for before, c in zip([None, *marks], marks)
+                         if before is None or "\n" in text[before:c]]
 
     # -- lines --
 
@@ -398,12 +416,32 @@ class _Document:
         start = self.line_start(k.start_mark.index)
         while start > self.bom:
             above = self.line_start(start - 1)
-            at = above + len(self.text[above:start]) - len(self.text[above:start].lstrip())
-            if at >= start or at not in self.comments:
+            at = self.comment_line(above, start)
+            if at is None or self.column(at) > self.column(k.start_mark.index):
                 break
             found.insert(0, at)
             start = above
         return found
+
+    def comment_line(self, start: int, end: int) -> int | None:
+        """Where the comment starts that is all the line `start` to `end` holds."""
+        line = self.text[start:end]
+        at = start + len(line) - len(line.lstrip())
+        return at if at < end and at in self.comments else None
+
+    def block_tail(self, k, v) -> int:
+        """The end of `k`'s block with the comment lines after its last line
+        that are indented deeper than `k`, and empty lines before those."""
+        end = at = self.block_span(k, v)[1]
+        while at < len(self.text):
+            after = self.next_line(at)
+            if self.text[at:after].strip():
+                comment = self.comment_line(at, after)
+                if comment is None or self.column(comment) <= self.column(k.start_mark.index):
+                    break
+                end = after
+            at = after
+        return end
 
     def block_pairs(self, k, v) -> list:
         """The pairs of `k`'s value `v` when it is a mapping written there,
@@ -676,9 +714,10 @@ class _Document:
         if self.is_alias(k, v):
             raise _Refuse(f"`{edit.key}` is an alias")
         start, end = self.block_span(k, v)
-        lead = self.lead_comments(k) if edit.lead else []
-        if lead:
-            start = self.line_start(lead[0])
+        if edit.comments:
+            lead = self.lead_comments(k)
+            start = self.line_start(lead[0]) if lead else start
+            end = self.block_tail(k, v)
         defined = {at: name for at, name in self.anchor_names.items() if start <= at < end}
         for at, name in self.aliases:
             if name in defined.values() and not start <= at < end:

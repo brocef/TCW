@@ -206,7 +206,7 @@ this order, each only when it applies:
 - `a comment is dropped from <file>: <comment>`, for a comment in the 3.x
   configuration on a part the conversion removes. A comment on an entry of
   `projects:` is kept, above the item under `parents:` or `children:` that
-  the entry becomes;
+  the entry becomes, unless that list is there already and does not change;
 - `a comment that stood above 'projects' stands above '<key>' now; check that
 it still holds: <comment>`, for a comment directly above `projects:`, which
   goes with it to `parents:` or `children:`;
@@ -716,7 +716,8 @@ manifests before it searches, so the entry is written to keep the folder
       of each project those extended in turn, but the capabilities only of
       the projects its own `capabilities.extends` named; D1 counts the same.
       A project migrated before this one no longer says which of its parents
-      its `taxonomy.extends` named, so for the projects above it D1 says that
+      its `taxonomy.extends` named, or which projects above those, so for the
+      projects above it D1 says that
       whether 3.x passed their terms is not known.
       A project with no terms, or no capabilities, is not named for them,
       since inheriting nothing changes nothing;
