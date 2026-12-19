@@ -744,6 +744,8 @@ def test_tcw255_a_forced_move_past_the_next_stage_names_the_records_gate(changin
 @pytest.mark.parametrize("to", ["qa", "completed"])
 def test_tcw255_a_discarded_item_does_not_pass_the_records_gate_unseen(changing, to):
     w, slug = changing
+    for judged in ("review", "qa"):     # so the completion gate passes
+        w.round(slug, judged, 1, verdict("accepted", 0))
     del w.reader.capabilities[CAP[1]]
     w.backend.set_reported_stage(slug.folder, "discarded")
     for dry in (True, False):

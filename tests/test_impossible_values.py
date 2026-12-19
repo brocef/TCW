@@ -28,8 +28,7 @@ def item(root: Path, name: str, *, stage: str = "spec", more: str = "") -> Path:
 
 @pytest.fixture
 def shop(tmp_path) -> Path:
-    """A project with two faults of its own in two places: an item whose stage
-    is no stage, and a capability with no description."""
+    """A project with one fault of its own: an item whose stage is no stage."""
     root = project(tmp_path, "shop", stores=("taxonomy", "capabilities", "work"))
     item(root, "other", stage="nonsense")
     item(root, "dated")
@@ -86,10 +85,13 @@ def test_the_board_treats_a_date_as_it_treats_a_syntax_error(shop, tcw):
 
 
 def test_a_path_with_an_unknown_user_is_one_error(shop, tcw):
+    """The other finding is a capability's: any error in the configuration
+    leaves out the work checks, which read it."""
+    capability(shop, "odd", name="Odd", Status="Nonsense", description="Text.")
     write_config(shop, "id: shop\ntaxonomy:\n  path: ~nosuchuser/x\n")
     ran = tcw(shop, "validate")
     assert len([f for f in findings(ran) if "taxonomy" in f]) == 1, ran
-    assert [f for f in findings(ran) if "2026-12-18-other" in f], ran
+    assert [f for f in findings(ran) if "Nonsense" in f], ran
 
 
 @pytest.mark.parametrize("axis", ["taxonomy", "capabilities"])

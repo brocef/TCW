@@ -50,11 +50,11 @@ def test_show_of_an_inherited_capability_whose_project_has_a_broken_one(
         shop, tmp_path, tcw):
     app = project(tmp_path, "app")
     inherits(app, shop)
-    argv = ("capabilities", "show", "one", "--json")
-    before = record(tcw(app, *argv, "--scope", "up"), "capability")
+    argv = ("capabilities", "show", "shop.capabilities/one", "--json")
+    before = record(tcw(app, *argv), "capability")
     break_state(shop, "capabilities", "two")
     assert before["owner"] == "shop"
-    assert record(tcw(app, *argv, "--scope", "up"), "capability") == before
+    assert record(tcw(app, *argv), "capability") == before
 
 
 def test_set_of_a_capability_beside_a_broken_one_says_it_worked(shop, tcw):
