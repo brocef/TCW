@@ -21,7 +21,7 @@ A request to Jira with a credential missing stops with "Export them, or correct 
 
 `JiraConfig` gets `credentials_from`, a mapping from `email-env` and `token-env` to a text that says where the name was set. It does not take part in comparison. `load_config` fills it from the origins the configuration already records, with `shown_in` for a file, so one inside the project is relative to it and one outside is whole. `tcw migrate` fills it from `JiraLayers.file_of`.
 
-The client writes, for the names that are missing: one place for both, "correct work.jira.credentials in <file>"; otherwise one part for each key, "work.jira.credentials.token-env in <file>". A name set by an override variable is "correct <VARIABLE>, which sets work.jira.credentials.email-env". With nothing filled in, the text is today's.
+The client writes, for the names that are missing: one place for both, "correct work.jira.credentials in <file>"; otherwise one part for each key, "work.jira.credentials.token-env in <file>". A name set by an override variable is "correct <VARIABLE> (which sets work.jira.credentials.email-env)". With nothing filled in, the text is today's.
 
 ## Abstraction litmus test
 
