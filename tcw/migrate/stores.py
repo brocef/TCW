@@ -489,7 +489,9 @@ def view_of(mapping: dict, family, own: dict[str, set[str]]) -> View:
         except ValueError:
             continue
         if axis == "taxonomy":
+            sure = taxonomy_reach_3x(named, family, plain=False)
             named = taxonomy_reach_3x(named, family, plain=True)
+            view.perhaps = set(named) - set(sure)
         for pid in named:
             view.sources.setdefault(pid, {})[axis] = ancestor_paths(axis, pid, family)
             member = family.quiet(pid) if family is not None else None

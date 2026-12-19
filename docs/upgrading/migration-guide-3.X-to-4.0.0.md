@@ -270,6 +270,11 @@ Some of the reports need a word more:
   is not a term there: it could mean either. The line names the projects
   that have the folder and offers a full identifier for each meaning, such
   as `'b.taxonomy/turn' or 'a.taxonomy/b/turn'`. Fix the entry by hand.
+  Last, it is a reference such as `wide/till` when a project you extend has a
+  term folder `wide`, and a project `wide` with the term `till` is further up,
+  above one that is already on TCW 4. That one's file no longer says whether
+  it extended `wide`, so the run cannot know which term 3.x read. Write the
+  project in front: `hub/wide/till`, or `wide.taxonomy/till`.
 - **B18** names the files the run would write that git would ignore, on one
   line for each rule that ignores any, and that rule, as
   `<file>:<line>:<pattern>`. A file is named only when what it comes from is
@@ -347,11 +352,12 @@ Some of the reports need a word more:
   each parent before the first earlier parent that inherits it (such as an
   upstream listed after a parent that itself names that upstream, when both
   pass it on; one that passes nothing causes no conflict), and
-  writes that order only when its load order is exactly the depth-first
-  order TCW 4.0 would use for the list as written, and every project below
-  it that is on this machine keeps the load order it would have had too.
-  It never changes a value there: when the moved order would load the
-  projects of any of them in another order, the list is written as
+  writes that order only when, for each of taxonomy, capabilities and
+  configuration, the projects that pass it on are loaded in exactly the
+  depth-first order TCW 4.0 would use for the list as written, for this
+  project and for every project below it that is on this machine.
+  It never changes a value there: when the moved order would load those
+  projects in another order for any of them, the list is written as
   converted and D8 is reported. A project below it that is not on this
   machine is not checked, so run `tcw validate` in it once it is migrated.
   D8 is also left for

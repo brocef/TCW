@@ -120,6 +120,13 @@ class Family:
 
     active: Member
     placed: dict[str, Placed] = field(default_factory=dict)
+    #: The projects above an `upstream` one that 3.x's walk did not find on
+    #: this machine and 4.0's does (`_walk_above`): for predictions (`quiet`)
+    #: and for where one is (`found`), never for a conversion that must read
+    #: the project (`member`).
+    above: dict[str, Placed] = field(default_factory=dict)
+    #: The projects `_walk_above` did not reach either.
+    _nowhere: set = field(default_factory=set, repr=False)
     read: dict[str, Member] = field(default_factory=dict)
     blockers: list[Blocker] = field(default_factory=list)
     #: The 4.0 parent links each 3.x project of the family will have once it
@@ -147,6 +154,16 @@ class Family:
         reading it; None for an ID no entry names."""
         return self.placed.get(project_id)
 
+    def found(self, project_id: str) -> Placed | None:
+        """Where the run found a project it read, or else `place`."""
+        return self.above.get(project_id) or self.placed.get(project_id)
+
+    def far(self, project_id: str) -> bool:
+        """Whether 3.x's walk does not reach `project_id`, and this run knows
+        of it, or of its absence, only to predict what TCW 4 will read."""
+        return project_id != self.active.id and (
+            project_id in self.above or project_id not in self.placed)
+
     def member(self, project_id: str, why: str, where: str) -> Member | None:
         """The related project `project_id`, read, for a conversion that must
         read it (`why`, the conversion's code; `where`, the file it is in).
@@ -160,10 +177,10 @@ class Family:
         if placed is not None and placed.how == "conflict":
             self._recall_conflict(placed)
             return None
-        if project_id in self.read:
-            return self.read[project_id]
-        if placed is None:
+        if placed is None:                  # at most read for a prediction (`quiet`)
             return None
+        if placed.here and project_id in self.read:
+            return self.read[project_id]
         found = read_member(project_id, placed.folder, placed.how) if placed.here else None
         if found is None:
             self._absent(placed, why, where)
@@ -174,18 +191,21 @@ class Family:
     def quiet(self, project_id: str) -> Member | None:
         """`member` for a reading that can go without: the project read when
         it is here, else None, with no B5. Why a project is not placed is
-        recorded only where TCW 4 will meet the same conflict (`_stops`)."""
+        recorded only where TCW 4 will meet the same conflict (`_stops`).
+        This one also finds a project 3.x did not reach and 4.0 will."""
         if project_id == self.active.id:
             return self.active
         placed = self._place(project_id)
+        if placed is None or not self._settled(placed) and placed.how != "conflict":
+            placed = self._walk_above(project_id) or placed
         if placed is not None and placed.how == "conflict":
             if self._stops((placed.id, placed.declared_by)):
                 self._recall_conflict(placed)
             return None
-        if project_id in self.read:
-            return self.read[project_id]
         if placed is None or not placed.here:
             return None
+        if project_id in self.read:
+            return self.read[project_id]
         found = read_member(project_id, placed.folder, placed.how)
         if found is not None:
             self._keep(found)
@@ -331,6 +351,62 @@ class Family:
                     frontier.append(placed)
         self._heard_all = True
         return self.placed.get(project_id)
+
+    def _walk_above(self, project_id: str) -> Placed | None:
+        """`project_id`, placed past the end of 3.x's walk: from each project
+        that walk reached across an `upstream` entry, the projects it will
+        have as parents on 4.0, and theirs, only as far as it takes. An
+        `upstream` entry becomes a parent link, so 4.0 reads them, and a load
+        order is wrong without them (TCW-211). Children are not looked at:
+        4.0 follows a project above the active one only further up. An entry
+        whose folder holds nothing leaves the project to the next one that
+        names it, as in `_walk`. A parent already placed across an `upstream`
+        entry, by a child's say, is followed too when it is met.
+
+        The projects above the active one are gone through first, as 4.0
+        does. What is above the others, such as a child's upstreams, counts
+        for the load order of the child. 4.0 does not look there when it
+        reads the active project. So a project that is above the active one,
+        and that those first projects do not find, is not here, whoever else
+        places it."""
+        from tcw.store.project import worktree_anchors
+        if project_id in self.above:
+            return self.above[project_id]
+        if project_id in self._nowhere:
+            return None
+        anchors = worktree_anchors(self.active.folder)
+        for first in (True, False):
+            ancestors = self._reached(self._parents_of)
+            frontier = [p for p in (*self.placed.values(), *self.above.values())
+                        if p.here and (p.relation.kind == "upstream" or p.id in self.above)
+                        and (p.id in ancestors) == first]
+            met = {p.id for p in frontier}
+            while frontier:
+                step = frontier.pop(0)
+                member = self.read.get(step.id) or read_member(step.id, step.folder, step.how)
+                if member is None:
+                    continue
+                if step.id not in self.read:
+                    self._keep(member)
+                links = {link.id for link in self._links_of(step.id)} - {self.active.id}
+                for relation, folder, how in self._edges(member, anchors):
+                    if relation.id not in links or relation.id in met \
+                            or not first and relation.id in ancestors:
+                        continue
+                    placed = self.above.get(relation.id) or self.placed.get(relation.id)
+                    if placed is None or not self._settled(placed):
+                        placed = Placed(relation.id, folder, how, relation, member.id)
+                        if not placed.here:
+                            continue
+                        self.above[relation.id] = placed
+                        if relation.id == project_id:
+                            return placed
+                    elif relation.id not in self.above and placed.relation.kind != "upstream":
+                        continue            # the first walk went on from it
+                    met.add(relation.id)
+                    frontier.append(placed)
+        self._nowhere.add(project_id)
+        return None
 
     # ── A migrated member's relatives, placed as TCW 4 places them ──────────
 
