@@ -40,7 +40,7 @@ Each was run on 2026-12-18 with the `tcw` of `main` at `cd9f2478d`, in a project
 - **D1. One way to read YAML.** `yaml_source.load` turns a plain `ValueError` raised while a value is built into a `yaml.constructor.ConstructorError` holding the reason and the value's place, which prints the file and line as a syntax error does. A new `yaml_source.safe_load(text, path=None)` does the same for every other place outside `tcw/migrate` that calls `yaml.safe_load`, on a file's text or on one value typed on the command line (`_scalar` in `tcw/config_cli.py`, `_reads_as_text` in `tcw/rewrite.py`). A `ConstructorError` is a `MarkedYAMLError`, so `tcw validate` treats it as a syntax error.
 - **D2. A path with an unknown user.** `store_location` raises `StoreDeclarationError`, as `checkout_root` does. `passed_over_stores` passes over such a path. `config_findings` already reports any `~` path.
 - **D3. Said once.** In the component checks, the finding from opening a store is dropped when an error already says the same thing about that store's path, as the work checks do, and the configuration file is named once.
-- **D4. The capabilities check without its taxonomy.** When the taxonomy's location is already reported, the capabilities' failure with the same reason becomes a note: the capabilities were not checked, because the taxonomy they refer to cannot be opened. Dropping it without a word would make the capabilities look checked.
+- **D4. The capabilities check without its taxonomy.** When the taxonomy cannot be opened, for any reason that is an error, the capabilities are checked except for their `Subject` and `Feature`, and what that check says of the taxonomy becomes a note: Subject and Feature not checked, because the taxonomy cannot be opened. Dropping it without a word would make them look checked. Only a run over the whole project does this: a check of one object, such as after a save in the web app, reports no location, so there the capability's own finding stays. (Corrected in review: the first version dropped it there too, and missed the reason when a capability names a Subject.)
 - **D5. `tcw project new`.** A `StoreDeclarationError` from `resolve_store` is passed on in its own words. Only `StoreNotProvisioned` gets the advice to provision.
 
 ## Abstraction litmus test
@@ -60,9 +60,9 @@ No new operation. All of it is how the file store reads its files and how `tcw v
 2. With an impossible date in an item's `capabilities.yaml`, `tcw validate` also prints a finding about another item's file.
 3. With an impossible date in one item's `tcw-work-item.yaml`, `tcw work list` does exactly what it does when that file holds `a: [`.
 4. The error of a date names the line it is on.
-5. With `taxonomy.path: ~nosuchuser/x`, `tcw validate` prints one error about `taxonomy.path`, no traceback, and its other findings.
-6. With `taxonomy.path` or `capabilities.path` naming a file, `tcw validate` prints one error about it, which names the configuration file once.
-7. With `taxonomy.path` naming an unknown project, `tcw validate` prints one error, and a note that the capabilities were not checked and why.
+5. With `taxonomy.path: ~nosuchuser/x`, `tcw validate` prints one error about `taxonomy.path`, also when a capability names a Subject, no traceback, and its other findings about the taxonomy and the capabilities. (Any error in the configuration leaves out the work checks, as before.)
+6. With `taxonomy.path` or `capabilities.path` naming a file, `tcw validate` prints one error about it, also when a capability names a Subject, which names the configuration file once.
+7. With `taxonomy.path` naming an unknown project, `tcw validate` prints one error; when a capability names a Subject or Feature, also a note that those were not checked and why. A check of that one capability still reports it.
 8. With a declared repository that is here without the folder, `tcw project new taxonomy` says what `tcw project provision` would say, and does not advise it.
 9. No code outside `tcw/migrate` and `tcw/store/yaml_source.py` calls `yaml.safe_load`. A test holds this.
 

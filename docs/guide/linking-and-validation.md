@@ -245,7 +245,10 @@ stops after the configuration findings and that problem.
   a fresh clone passes; its records are not checked, and what names one of them,
   such as a capability's `Subject`, is **unresolved** too. Any other reason is
   an **error**, such as a `path` that names a file, or a `repository` that has
-  been fetched and has no folder at its `path`.
+  been fetched and has no folder at its `path`, or a `docs/<store>` folder that
+  you may not read. When the taxonomy cannot be opened, the capabilities are
+  still checked, except for the `Subject` and `Feature` that name its entries,
+  and a note says so.
 - **Taxonomy and capabilities**: each of the project's own objects as the
   project sees it, combined with what it inherits; the references between
   records, `parent` included; and overrides, as
@@ -286,7 +289,7 @@ stops after the configuration findings and that problem.
   inherits from, or the repository that project's ledger is kept in. `tcw validate --remote` reports these the same way in a
   Jira-mode project. A change not
   made yet is not reported; the records gate, the check TCW itself runs before
-  an item moves into the stage after `implement`
+  an item moves past `implement`
   ([the work guide](work.md#built-in-gates)), checks those then, and it
   refuses an entry it could not check whether or not `tcw validate` called
   it unresolved.

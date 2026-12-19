@@ -8,6 +8,9 @@ import yaml
 from tcw.output import path_text
 
 
+_MISTAGGED = (AttributeError, IndexError, KeyError)
+
+
 def load(text: str, path: Path | str | None, loader: type = yaml.SafeLoader):
     """`yaml.load(text, Loader=loader)`, with `path` as the name in its errors.
 
@@ -22,8 +25,9 @@ def load(text: str, path: Path | str | None, loader: type = yaml.SafeLoader):
 
     A value that cannot exist, such as the date `2026-13-45`, is a YAML error
     too. PyYAML builds dates and numbers with Python's own types and lets their
-    plain `ValueError` out, which names no file and which no reader of a file
-    expects (TCW-254)."""
+    plain errors out, which name no file and which no reader of a file expects
+    (TCW-254): `ValueError`, and for text tagged as another type, such as
+    `!!bool x`, whatever its own code ran into (`_MISTAGGED`)."""
     parser = loader(text)
     if path is not None:
         parser.name = path_text(path)
@@ -37,6 +41,9 @@ def load(text: str, path: Path | str | None, loader: type = yaml.SafeLoader):
         except ValueError:
             place = place or node.start_mark       # the innermost value's
             raise
+        except _MISTAGGED:
+            place = place or node.start_mark
+            raise ValueError(f"not a value of the type {node.tag}") from None
 
     parser.construct_object = construct_object
     try:

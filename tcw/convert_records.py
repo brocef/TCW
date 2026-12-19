@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import stat
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -247,7 +248,15 @@ def plan(project_root: Path, to: str | None) -> Conversion:
     refusals = conversion.refusals
     for namespace, cls in zip(NAMESPACES, (FsTaxonomyStore, FsCapabilitiesStore)):
         root = Path(cls.open(Path(project_root)).root)
-        if not root.is_dir():
+        try:
+            if not stat.S_ISDIR(root.stat().st_mode):
+                continue
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as error:
+            # Not "no records": recording the conversion would leave records
+            # nobody saw in the layout the project no longer reads.
+            refusals.append(f"{path_text(root)}: cannot be read: {error.strerror}")
             continue
         if target == FRONT_MATTER and current != FRONT_MATTER:
             # Under front-matter every `description.md` already makes its

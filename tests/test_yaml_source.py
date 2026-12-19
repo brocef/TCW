@@ -13,6 +13,9 @@ from tcw.store.yaml_source import UniqueKeyLoader, load, safe_load
     ("a: 1\ndue: 2026-13-45\n", 2, "month must be in 1..12"),
     ("a: 1\nb:\n  - x: [1, 2026-02-30]\n", 3, "day"),
     ("n: !!int x\n", 1, "invalid literal"),
+    ("a: 1\nn: !!int ''\n", 2, "not a value of the type tag:yaml.org,2002:int"),
+    ("a: 1\nn: !!bool x\n", 2, "not a value of the type tag:yaml.org,2002:bool"),
+    ("a: 1\nn: !!timestamp abc\n", 2, "not a value of the type"),
 ])
 def test_a_value_that_cannot_exist_is_a_yaml_error_at_its_line(loader, text, line, reason):
     with pytest.raises(yaml.constructor.ConstructorError) as caught:

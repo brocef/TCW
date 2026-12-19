@@ -15,7 +15,7 @@ from tests.test_tree_inheritance import (capability, findings, home, project,  #
 
 BAD = "2026-13-45"
 REASON = "month must be in 1..12"
-ITEM = "tcw-version: 4.0.0\ntitle: {title}\nstage: {stage}\ncreated: 2026-12-18\n"
+ITEM = "tcw-version: 4.0.0\ntitle: {title}\nstage: {stage}\n"
 
 
 def item(root: Path, name: str, *, stage: str = "spec", more: str = "") -> Path:
@@ -32,6 +32,7 @@ def shop(tmp_path) -> Path:
     root = project(tmp_path, "shop", stores=("taxonomy", "capabilities", "work"))
     item(root, "other", stage="nonsense")
     item(root, "dated")
+    item(root, "sound")
     capability(root, "whole", name="Whole", Status="Supported", description="Text.")
     return root
 
@@ -79,7 +80,7 @@ def test_the_board_treats_a_date_as_it_treats_a_syntax_error(shop, tcw):
     for line in ("due: [", f"due: {BAD}"):
         file.write_text(f"{sound}{line}\n")
         ran = tcw(shop, "work", "list")
-        assert "dated" in ran.out + ran.err, ran
+        assert "dated" in ran.out + ran.err and "sound" not in ran.out, ran
         runs.append((ran.code, ran.out))
     assert runs[0] == runs[1]
 
@@ -107,8 +108,46 @@ def test_an_unknown_project_is_one_error_and_a_note(shop, tcw):
     write_config(shop, "id: shop\ntaxonomy:\n  path: tcw://nowhere.path/x\n")
     ran = tcw(shop, "validate")
     assert len([f for f in findings(ran) if "'nowhere'" in f]) == 1, ran
-    assert "capabilities checks skipped" in ran.err and ran.code == 1, ran
+    assert NOTE not in ran.err and ran.code == 1, ran
+
+
+NOTE = "Subject and Feature of the capabilities not checked"
+WRONG = ["~nosuchuser/x", "plain.txt", "tcw://nowhere.path/x", "tcw://shop.taxonomy/money",
+         "tcw://shop.path/docs/taxonomy/../../.."]
+
+
+def with_a_subject(shop: Path) -> None:
+    (shop / "plain.txt").write_text("x")
+    capability(shop, "pay", name="Pay", Status="Supported", description="Text.",
+               Subject=["shop.taxonomy/money"])
+    capability(shop, "odd", name="Odd", Status="Nonsense", description="Text.")
+
+
+@pytest.mark.parametrize("path", WRONG)
+def test_a_wrong_taxonomy_is_said_once_beside_a_capability_that_names_it(shop, tcw, path):
+    """The capabilities are checked all the same, but for what they name in
+    the taxonomy, and a note says so."""
+    with_a_subject(shop)
+    write_config(shop, f"id: shop\ntaxonomy:\n  path: {path}\n")
+    ran = tcw(shop, "validate")
+    assert ran.code == 1 and "Traceback" not in ran.err, ran
+    assert len([f for f in findings(ran) if "taxonomy" in f]) == 1, ran
+    assert [f for f in findings(ran) if "Nonsense" in f], ran
+    assert ran.err.count(NOTE) == 1, ran
 
 
 def test_the_note_is_not_printed_for_a_sound_taxonomy(shop, tcw):
-    assert "capabilities checks skipped" not in tcw(shop, "validate").err
+    with_a_subject(shop)
+    assert NOTE not in tcw(shop, "validate").err
+
+
+@pytest.mark.parametrize("path", WRONG)
+def test_a_check_of_one_capability_still_says_the_taxonomy_is_wrong(shop, path):
+    """What a save in the web app shows: nothing else says it there."""
+    from tcw.validate import ValidationTarget, validate
+    with_a_subject(shop)
+    write_config(shop, f"id: shop\ntaxonomy:\n  path: {path}\n")
+    notes: list[str] = []
+    found = validate(shop, target=ValidationTarget("capabilities", "pay"), notes=notes)
+    assert ["Subject and Feature not checked" in f.message for f in found] == [True], found
+    assert notes == []

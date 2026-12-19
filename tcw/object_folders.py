@@ -39,6 +39,7 @@ from tcw.output import shown
 from tcw.removal import remove_empty_folder
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
 from tcw.output import path_text
+from tcw.store.project import _is_dir
 from tcw.store.yaml_source import safe_load
 
 #: Each namespace's state file (Design 1.1).
@@ -371,7 +372,7 @@ def walk(root: Path, namespace: str, *,
             folders.append((path, ORGANISING, ""))
             visit(child, path, ORGANISING, "")
 
-    if root.is_dir():
+    if _is_dir(root):
         visit(root, "", "root", "")
     return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources))
 

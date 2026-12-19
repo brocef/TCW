@@ -32,6 +32,7 @@ from tcw.output import wrote
 from tcw.reference_fields import names as ref_names
 from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
+from tcw.store.project import _is_dir
 from tcw.store.yaml_source import safe_load
 from tcw.work.layout import ACCEPTED, Layout
 from tcw.work.model import STAGES, Item, Slug
@@ -532,7 +533,7 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
         return Invalid(str(error))
     except _READ_ERRORS as error:
         return _unchecked_from(error)
-    if not store.root.is_dir():
+    if not _is_dir(store.root):
         return Unchecked(f"project '{full_id.project}' keeps no capabilities ledger")
     return Route(full_id, store)
 
@@ -662,7 +663,7 @@ def _open_or_reason(store_cls, root: Path):
         store = store_cls.open(root)
     except (ValueError, yaml.YAMLError) as error:
         return None, error
-    return (store, None) if store.root.is_dir() else (None, None)
+    return (store, None) if _is_dir(store.root) else (None, None)
 
 
 def project_reader(project_root: Path, registry) -> RecordsReader:

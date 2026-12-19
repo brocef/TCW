@@ -5,3 +5,4 @@
 ## Fixes
 
 - On Python 3.11 and 3.12, `tcw validate` no longer stops with "Permission denied" when a configured store path lies in a folder you may not read. It reports the path as an error and goes on with its other checks.
+- `tcw validate` now reports your `docs/taxonomy`, `docs/capabilities` or `docs/work` folder as an error when you may not read it, and `tcw project convert-records` refuses to run. On newer Pythons both acted as if the folder were not there.

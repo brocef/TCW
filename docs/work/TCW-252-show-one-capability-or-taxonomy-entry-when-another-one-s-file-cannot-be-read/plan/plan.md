@@ -12,6 +12,7 @@ One agent, on the branch `fix/broken-neighbour`.
 
 - `docs/changelogs/upcoming/TCW-252-show-one-capability-or-taxonomy-entry-when-another-one-s-file-cannot-be-read.md`: the cause and the fix (any code change).
 - `docs/release-notes/upcoming/TCW-252-show-one-capability-or-taxonomy-entry-when-another-one-s-file-cannot-be-read.md`: what a user sees (the command line changes).
+- `docs/guide/web-viewer.md`: an entry opens from its address beside a list that cannot be read (added when the page was tried by hand).
 - No other entry fires. The guides do not say what `show` does beside a broken file, and no example, skill, configuration key or project setup changes.
 
 ## Verification

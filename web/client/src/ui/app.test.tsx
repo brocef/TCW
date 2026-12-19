@@ -3276,6 +3276,24 @@ test("TCW-252: an entry opens though the list beside it cannot be read", async (
     ).toHaveLength(1)
 })
 
+test("TCW-252: a term opens though the list beside it cannot be read", async () => {
+    const thing = term("thing", { name: "Thing", kind: "Vocabulary" })
+    serve({}, [
+        ["/api/taxonomy$", 500, { error: "other broke" }],
+        ["/api/taxonomy?scope=up$", 500, { error: "other broke" }],
+        [
+            /^GET \/api\/taxonomy\/thing(\?|$)/,
+            200,
+            { term: thing, coreRevision: "r1" },
+        ],
+    ])
+    renderApp("/taxonomy/thing")
+    expect(
+        await screen.findByRole("heading", { name: "Thing" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("Failed to load: other broke")).toBeInTheDocument()
+})
+
 test("TCW-252: an entry that cannot be read beside a list that cannot says so", async () => {
     serve({}, [
         ["/api/capabilities$", 500, { error: "two broke" }],

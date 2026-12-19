@@ -112,14 +112,17 @@ def test_a_capability_subject_is_checked_against_a_moved_taxonomy(tmp_path, monk
 # ── criterion 5: a broken taxonomy.path is a problem, not a traceback ────────
 
 def test_a_missing_taxonomy_path_is_listed_not_raised(tmp_path):
+    """Once, at the taxonomy, with a note of what it left unchecked (TCW-254)."""
     root = repo(tmp_path / "node")
     for tree in ("taxonomy", "capabilities"):
         (root / "docs" / tree).mkdir(parents=True)
     set_component_key(root, "taxonomy", "path", "nowhere")
     cap(root / "docs" / "capabilities", "x", Status="Supported", Subject=["user"])
-    problems = validate(root)                      # raised StoreLocationUnusable
+    notes = []
+    problems = validate(root, notes=notes)         # raised StoreLocationUnusable
     assert any("nowhere" in p for p in check_lines(problems, "taxonomy", root)), problems
-    assert any("nowhere" in p for p in check_lines(problems, "capabilities", root)), problems
+    assert len([f for f in problems if "nowhere" in f.message]) == 1, problems
+    assert [n for n in notes if "Subject and Feature of the capabilities not checked" in n]
 
 
 # ── criterion 6: nodes without a tree store are untouched ────────────────────

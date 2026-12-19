@@ -309,15 +309,44 @@ def _path_findings(project_root: Path, comp: str,
     return [Finding("error", _config_file(project_root), configured)]
 
 
-def _is_the_taxonomys(finding: Finding, reported: Finding | None) -> bool:
-    """Whether a finding of the capabilities check is only that the taxonomy,
-    which it opens, is not where its `path` says: `reported` is the finding
-    that said so, None when the configuration checks did (TCW-254 D4)."""
-    said = finding.message.removeprefix("capabilities: ")
-    if said == finding.message:
-        return False
-    return said.startswith("taxonomy.path") or (
-        reported is not None and said == reported.message.removeprefix("taxonomy.path: "))
+def _taxonomy_failure(project_root: Path) -> str | None:
+    """Why the project's taxonomy cannot be opened, when that is an error,
+    which its own check or the configuration's has then reported. None when it
+    opens, or what it needs is only not on this machine."""
+    from tcw.store.fs import LocationProjectAbsent
+    try:
+        FsTaxonomyStore.open(project_root)
+    except (StoreNotProvisioned, LocationProjectAbsent, Unreachable, InheritedUnavailable):
+        return None
+    except (ValueError, ProjectGraphError) as error:
+        return str(error)
+    return None
+
+
+def _unreadable_defaults(project_root: Path) -> list[Finding]:
+    """An error for each store kept at its default `docs/<store>` that this
+    user may not look at. Such a folder reads as absent, and a project may
+    keep no such store, so nothing else would say that it was not checked."""
+    from tcw.config import STORE_COMPONENTS
+    from tcw.store.fs import load_config
+    try:
+        config = load_config(project_root / SENTINEL)
+    except ValueError:
+        return []                        # reported where it is read
+    found = []
+    for comp in STORE_COMPONENTS:
+        section = config.get(comp) if isinstance(config, dict) else None
+        if isinstance(section, dict) and section.get("path") is not None:
+            continue                     # `_configured_path_problem`'s
+        root = project_root / "docs" / comp
+        try:
+            root.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as error:
+            found.append(Finding("error", _rel(root, project_root),
+                                 f"cannot be read: {error.strerror}"))
+    return found
 
 
 def _location_findings(project_root: Path) -> dict[str, "Finding | None"]:
@@ -753,7 +782,8 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
         return _work_target_findings(project_root, registry, target)
     unusable = _location_findings(project_root)
     if target is None:
-        configured = [*configured, *(f for f in unusable.values() if f is not None)]
+        configured = [*configured, *(f for f in unusable.values() if f is not None),
+                      *_unreadable_defaults(project_root)]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
     if target is not None:
         roots = _target_roots(project_root, target)
@@ -779,12 +809,15 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
             # broken" ahead of whatever the store it fell back to has to say.
             findings = _run_check(project_root, comp, target.ref if target else None,
                                   unavailable)
-            if comp == "capabilities" and "taxonomy" in unusable:
+            if comp == "capabilities" and target is None \
+                    and (failure := _taxonomy_failure(project_root)) is not None:
+                # Said at the taxonomy; here it is only what went unchecked
+                # (TCW-254 D4). A check of one object said nothing above.
                 kept = [f for f in findings
-                        if not _is_the_taxonomys(f, unusable["taxonomy"])]
+                        if f.message != f"Subject and Feature not checked: {failure}"]
                 if len(kept) < len(findings):
-                    notes.append("capabilities checks skipped: the taxonomy they "
-                                 "refer to cannot be opened, as said above")
+                    notes.append("Subject and Feature of the capabilities not checked: "
+                                 "the taxonomy cannot be opened, as said above")
                 findings = kept
             problems += _path_findings(project_root, comp, findings)
             problems += findings

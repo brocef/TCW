@@ -34,7 +34,7 @@ from pathlib import Path
 import yaml
 
 from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused,
-                        StateFileProblem, TcwError,
+                        ProjectGraphError, StateFileProblem, TcwError,
                         Unreachable, UsageError)
 from tcw.findings import Finding
 from tcw.labels import LABELS_KEY, labels_problems, usable
@@ -1889,7 +1889,7 @@ class FsTreeStore:
                 # store cannot open (Design 1.3's third case).
                 raise registry.unavailable(self.project_id, entry.id, self.COMPONENT,
                                            store_error=error) from None
-            if store.root.is_dir():
+            if _is_dir(store.root):
                 found.append((entry.id, store))
         return found
 
@@ -3758,16 +3758,17 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if taxonomy is None:
             try:
                 taxonomy = self._taxonomy()
-            except ValueError as e:
+            except (ValueError, ProjectGraphError) as e:
                 # A taxonomy that is configured and will not open — declared and
-                # not yet provisioned, say — costs the Subject/Feature checks, not
+                # not yet provisioned, or at an address that names no project —
+                # costs the Subject/Feature checks, not
                 # every other problem this ledger has. Said once, and only if a
                 # capability checked here names a Subject or Feature: otherwise
                 # nothing went unchecked, and every save would carry the line.
                 unchecked = f"Subject and Feature not checked: {e}"
                 # Not fetched is not wrong, and a fresh clone passes (TCW-208).
-                unchecked_level = "unresolved" if isinstance(e, StoreNotProvisioned) \
-                    else "error"
+                unchecked_level = "unresolved" if isinstance(
+                    e, (StoreNotProvisioned, LocationProjectAbsent)) else "error"
         if identifier is None:
             problems += self._legacy_config_problems()     # see FsTaxonomyStore.check
         view, self.view_error = _view_or_error(self)
@@ -4369,12 +4370,12 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         # missing: `tcw project provision` refuses this clone too, and never
         # fetches into it. What is declared, or the clone, is wrong (TCW-208).
         checkout = checkout_root(project_root, declaration)
-        if checkout.exists() and not (checkout / ".git").exists():
+        if _exists(checkout) and not _exists(checkout / ".git"):
             raise StoreDeclarationError(
                 f"{path_text(config_path)}: {component}.repository: "
                 f"{path_text(checkout)} already exists and is not a clone; "
                 f"move it aside or point `checkout` elsewhere") from None
-        if checkout.exists():
+        if _exists(checkout):
             raise StoreDeclarationError(
                 f"{path_text(config_path)}: {component}.repository: {declaration.url} is "
                 f"here, at {path_text(checkout)}, and has no {component} store at "

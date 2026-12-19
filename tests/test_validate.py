@@ -795,6 +795,52 @@ def test_tcw208_an_unreadable_path_is_said_once(tmp_path, any_python, component,
     assert [f.severity for f in found if f.severity == "error"] == ["error"], found
 
 
+CLOSED = pytest.mark.skipif(
+    os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
+    reason="needs a folder its own user cannot read")
+
+
+@CLOSED
+def test_tcw208_a_default_store_that_cannot_be_looked_at_is_an_error(tmp_path, any_python):
+    """With `docs/` closed every store reads as absent, which is a sound state:
+    without this the run would pass, having checked nothing."""
+    root = _node_with(tmp_path, work={})
+    (root / "docs").chmod(0)
+    try:
+        found = validate(root)
+    finally:
+        (root / "docs").chmod(0o700)
+    assert [(f.severity, f.where) for f in found if "cannot be read" in f.message] == [
+        ("error", f"docs/{c}") for c in ("taxonomy", "capabilities", "work")], found
+
+
+@CLOSED
+def test_tcw208_no_conversion_is_recorded_for_records_nobody_could_see(tmp_path, any_python):
+    from tcw.convert_records import plan
+    root = _node_with(tmp_path, work={})
+    (root / "docs").chmod(0)
+    try:
+        conversion = plan(root, "front-matter")
+    finally:
+        (root / "docs").chmod(0o700)
+    assert len([r for r in conversion.refusals if "cannot be read" in r]) == 2
+
+
+@CLOSED
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
+def test_tcw208_a_checkout_that_cannot_be_looked_at_is_not_fetched(tmp_path, any_python,
+                                                                    component):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, component, checkout=str(tmp_path / "closed" / "clone"))
+    (tmp_path / "closed").mkdir()
+    (tmp_path / "closed").chmod(0)
+    try:
+        found = validate(root)
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert {f.severity for f in found} == {"unresolved"}, found
+
+
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
 def test_tcw208_a_folder_in_the_clones_place_is_not_called_the_clone(tmp_path, component):
     root = _node_with(tmp_path, work={})

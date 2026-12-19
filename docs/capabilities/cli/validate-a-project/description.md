@@ -86,9 +86,11 @@ and a malformed `repository` block (naming the configuration key). The second is
 other two are errors. The last is
 reported even when no local store can be opened to report it through. A store
 that cannot be opened is one finding beside the others rather than the end of
-the run, so one unprovisioned store does not hide the rest. When the taxonomy's
-`path` is wrong, the capabilities, which refer to it, are not checked, and a
-note on standard error says so. A `<component>.path`
+the run, so one unprovisioned store does not hide the rest. When the taxonomy
+cannot be opened, that is said once: the capabilities are checked all the same,
+except the `Subject` and `Feature` that name its entries, and a note on standard
+error says so. A store kept at its default `docs/<component>` that you may not
+read is an error, not an absent store. A `<component>.path`
 that names a file rather than a folder, in a project that also declares a home
 repository it has not obtained, is two findings, not one; a configured path that
 simply does not exist stays silent when a home repository is declared, because
