@@ -445,3 +445,21 @@ def test_a_3x_projects_missing_credentials_name_its_own_files(tmp_path, monkeypa
     assert missing_credentials(settings(root), both).endswith(
         "or correct work.jira.credentials.email-env in tcw-config.local.yaml and "
         "work.jira.credentials.token-env in tcw-config.yaml.")
+
+
+@pytest.mark.parametrize("text", [
+    "`c` [r]: tcw://C/cli/old",                     # no line of its own
+    "[r]`c`: tcw://C/cli/old",                      # code within it
+    "[a]`c`(tcw://C/cli/`d`old)",
+    "[a](tcw://C/cli/`d`old)",                      # the address is split
+])
+def test_a_link_made_only_by_leaving_code_out_is_none(text):
+    """TCW-260: `tcw validate` reads no link there, so a conversion that did
+    would change text."""
+    assert legacy.links_3x(text) == []
+
+
+def test_a_definition_below_a_fence_is_a_link():
+    text = "```\n[x](tcw://C/a)\n```\n[r]: tcw://C/cli/old\n"
+    (link,) = legacy.links_3x(text)
+    assert text[link.start:link.end] == link.uri == "tcw://C/cli/old"

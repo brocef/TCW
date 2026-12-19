@@ -144,8 +144,7 @@ def known_missing_marks(md: str) -> tuple[set[int], list[tuple[int, str]]]:
     between a link and its mark. One inside code is text. A `[ref]: …` line
     takes no mark: with one, Markdown would not read it as a definition."""
     in_code = _in_code(md)
-    after = {link.after: link.end for link in links_outside_code(md)
-             if not link.definition}
+    after = {link.after: link.end for link in links_outside_code(md)}
     marked: set[int] = set()
     wrong: list[tuple[int, str]] = []
     for m in _MARK_RE.finditer(md):
@@ -740,12 +739,12 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
             if unreadable is not None:
                 # A resource that cannot be read as text is still a resource:
                 # said, not counted against the project.
+                run.skip("a file could not be read", "links")
                 if in_resources(f):
                     problems.append(Finding("warning", _rel(f, project_root),
                                             f"not checked for tcw:// links: {unreadable}",
                                             "links"))
                 else:
-                    run.skip("a file could not be read", "links")
                     problems.append(Finding("error", _rel(f, project_root), unreadable))
                 continue
             def at_line(position: int) -> str:

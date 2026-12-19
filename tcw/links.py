@@ -25,7 +25,7 @@ class Link(NamedTuple):
 
 # Every part below can match a text in one way only, so a text that almost
 # fits is not tried in many ways.
-_BREAK = r"\r?\n[ \t]*"
+_BREAK = r"\r?\n[ \t]*(?:>[ \t]*)*"                    # in a quote, the `>` of the next line too
 _GAP = rf"[ \t]*(?:{_BREAK})?"                        # between two parts, or none
 _SPACE = rf"(?:[ \t]+(?:{_BREAK})?|{_BREAK})"         # the same, and at least one
 
@@ -41,10 +41,13 @@ def _quoted(opening: str, closing: str) -> str:
 _TITLE = f"(?:{_quoted(chr(34), chr(34))}|{_quoted(chr(39), chr(39))}|{_quoted('(', ')')})"
 # The scheme in any case, as `parse_address` reads it (TCW-155).
 _ANGLED = r"<(tcw://[^<>\n]*)>"
+# It stops at the `](` of a next link: many links that are never closed would
+# otherwise each be read to the end of the text.
+_PLAIN = r"(tcw://(?:[^)\s\]]|\](?!\())+)"
 
 _LINK_RE = re.compile(
     # `](tcw://…)`, with a title or without.
-    rf"\]\({_GAP}(?:{_ANGLED}|(tcw://[^)\s]+))(?:{_SPACE}{_TITLE})?{_GAP}\)"
+    rf"\]\({_GAP}(?:{_ANGLED}|{_PLAIN})(?:{_SPACE}{_TITLE})?{_GAP}\)"
     # `[ref]: tcw://…`, also in a quote or a list. `[^1]:` is a footnote.
     r"|^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])(?=[ \t])))*[ \t]*"
     rf"\[(?!\^)(?:[^\[\]\\\n]|\\[^\n])+\]:{_GAP}(?:{_ANGLED}|(tcw://\S+))"

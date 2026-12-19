@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from tcw.links import find_links
 from tcw.validate import links_outside_code
 from tests.objectcli import findings, obj, project, tcw  # noqa: F401  (a fixture)
 
@@ -37,6 +38,10 @@ FORMS = {
     "definition in a quote": "[d][ref]\n\n> [ref]: X",
     "definition in a list": "[d][ref]\n\n- [ref]: X",
     "definition in a numbered list": "[d][ref]\n\n1. [ref]: X",
+    "title on the next line of a quote": '> [a](X\n> "t")',
+    "definition over two lines of a quote": "> [d][ref]\n>\n> [ref]:\n> X",
+    "title over two lines": '[a](X "t\nu")',
+    "title with an escaped line end": '[a](X "t\\\nu")',
 }
 forms = pytest.mark.parametrize("form", FORMS.values(), ids=FORMS)
 
@@ -80,9 +85,29 @@ def test_a_rename_changes_the_address_alone(tcw, tmp_path, form):  # noqa: F811
     "[a](X b)", "[a](X", '[a](X "t)', "[a](<X)",         # none either: displayed as text
     "[^1]: X", "[ref]: X and more", "[ref]: X<!-- tcw: known-missing -->x",
     r"\<X>", "a [ref]: X",
+    '[a](X "t\n\nu")', '[a](X "t\n \t\nu")',             # an empty line ends a title
+    "`a](X`)", '[a](X "`t")`',                          # one end in code
 ])
 def test_what_is_no_link_is_not_read(text):
     assert list(links_outside_code(text.replace("X", GONE))) == []
+
+
+@pytest.mark.parametrize("form", [
+    '[a](X\r\n"t")', "[d][ref]\r\n\r\n[ref]: X\r\n", "[ref]:\r\nX\r\n[b]: Y\r\n",
+    '> [a](X\r\n> "t")'])
+def test_a_file_with_windows_line_ends_is_read_the_same(form):
+    """`find_links` itself: Python's own reading of a file turns them into
+    `\\n`, and a rename reads the bytes."""
+    text = form.replace("X", GONE)
+    (link,) = find_links(text)
+    assert link.address == GONE and text[link.start:link.end] == GONE
+
+
+@pytest.mark.parametrize("piece", ["](tcw://x", "](tcw://x) `"])
+def test_many_unfinished_links_outside_code_are_read_fast(piece):
+    began = time.process_time()
+    list(links_outside_code(piece * 100_000))
+    assert time.process_time() - began < 5
 
 
 def test_many_links_beside_much_code_are_read_in_one_pass():
@@ -105,11 +130,10 @@ def test_links_come_in_the_order_of_the_file():
 @pytest.mark.parametrize("piece", [
     "](", "](<", '"', "<", "[", "](tcw://x ", '](tcw://x "', "](tcw://x '", "](tcw://x (",
     "](<tcw://x", "<tcw://x", "[a]: ", "[a", "> ", "- ", "1. ", "\\", "](\n", " ", "\t",
-    "](tcw://x \"\\", "\n[a]:", "\n[a]: tcw://x \"", "\n- - [", "[\\", "\n>"])
+    "](tcw://x", "](tcw://x]", "](tcw://x \"\\", "\n[a]:", "\n[a]: tcw://x \"", "\n- - [", "[\\", "\n>"])
 def test_text_that_almost_fits_is_read_in_a_time_that_grows_with_its_length(piece):
     """A megabyte of it: a pattern that tried again from each place would
     take hours."""
-    from tcw.links import find_links
     began = time.process_time()
     list(find_links(piece * (1_000_000 // len(piece))))
     assert time.process_time() - began < 5

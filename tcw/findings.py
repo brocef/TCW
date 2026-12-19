@@ -78,14 +78,14 @@ class Run:
             errors = [f for f in own if f.severity == "error"]
             found = counted(own, zeros=False)
             found = f" ({found})" if found else ""
+            if allowed and errors and all(f.missing_link for f in errors):
+                found += ", allowed"
             if check in self.skipped:
                 line = f"{check}: skip{found}: {self.skipped[check]}"
             elif check not in self.made and not own:
                 continue
             else:
                 line = f"{check}: {'fail' if errors else 'pass'}{found}"
-                if allowed and errors and all(f.missing_link for f in errors):
-                    line += ", allowed"
             if check == "links" and self.known_missing:
                 line += f"; {self.known_missing} known to be missing"
             out.append(line)
