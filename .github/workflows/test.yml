@@ -104,3 +104,6 @@ jobs:
                   cache: pnpm
             - run: pnpm install --frozen-lockfile
             - run: pnpm check:build
+            # Formatting. It was documented for months and failed on hundreds
+            # of files, because nothing ran it.
+            - run: pnpm prettify:check
