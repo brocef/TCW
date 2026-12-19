@@ -488,9 +488,9 @@ def _said(app: Path, *argv: str):
 def test_an_entry_passed_over_is_named_with_its_reason(tmp_path):
     app = _passing(tmp_path, srv="../full")
     srv, full = tmp_path / "srv" / ".tcw" / "tcw-manifest.yaml", tmp_path / "full"
-    why = (f"the entry for 'lib' in {srv.as_posix()} places it at {full.as_posix()}, which is "
-           f"not a TCW project: it holds files and no .tcw/tcw-config.yaml, so it was passed "
-           f"over; no folder next to {app.as_posix()} or enclosing it declares it; correct that "
+    why = (f"one entry was passed over: the entry for 'lib' in {srv.as_posix()} places it at {full.as_posix()}, which is "
+           f"not a TCW project: it holds files and no .tcw/tcw-config.yaml; "
+           f"no folder next to {app.as_posix()} or enclosing it declares it; correct that "
            f"entry, or add one to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml")
     path = _said(app, "project", "path", "lib")
     assert (path.code, why in path.err) == (5, True), path
@@ -502,8 +502,10 @@ def test_an_entry_passed_over_is_named_with_its_reason(tmp_path):
 def test_every_entry_passed_over_is_named(tmp_path):
     said = _said(_passing(tmp_path, srv="../full", tools="../ws"), "project", "path", "lib")
     assert said.code == 5, said
-    assert said.err.count("so it was passed over; ") == 2, said
-    assert "which declares 'ws', not 'lib', so it was passed over" in said.err, said
+    assert "2 entries were passed over: the entry for 'lib' in " in said.err, said
+    assert "; the entry for 'lib' in " in said.err, said
+    assert "which declares 'ws', not 'lib'; no folder next to" in said.err, said
+    assert "correct one of those entries, or add one to" in said.err, said
 
 
 def test_an_entry_that_finds_the_project_leaves_nothing_to_say(tmp_path):

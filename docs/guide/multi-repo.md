@@ -269,8 +269,9 @@ first answer of these:
    used only if no later entry finds the project. These manifests
    come last, and their wrong entries are passed over, so that a project the
    naming project is not related to never overrules what the steps above
-   find, or stops the lookup. When nothing finds the project, the error names
-   each entry passed over, the folder it gives, and what is wrong there.
+   find, or stops the lookup. When every entry for the project is passed over
+   and no copy of it needs migrating or a newer TCW, the error names each
+   entry, the folder it gives, and what is wrong there.
 
 When the search finds two folders declaring the same ID, the lookup is an
 error naming both, and an entry decides between them. Here a copy of

@@ -252,3 +252,16 @@ def test_a_projects_own_folder_is_not_a_project(tmp_path, any_root):
     own = _v4(tmp_path / "p") / ".tcw"
     assert pf.project_kind(own, any_root_file=any_root) is None
     assert pf.find_marker(own, any_root_file=any_root) == ((tmp_path / "p").resolve(), pf.V4)
+
+
+def test_a_root_file_answers_before_a_closed_tcw_folder_is_read(tmp_path):
+    """`tcw migrate` of a 3.x project whose 3.x parent has a `.tcw/` this user
+    may not open: Python 3.12 raises on a file in such a folder."""
+    folder = tmp_path / "p"
+    (folder / ".tcw").mkdir(parents=True)
+    (folder / "tcw-config.yaml").write_text("id: x\n")
+    (folder / ".tcw").chmod(0)
+    try:
+        assert pf.declares_project(folder, any_root_file=True) is True
+    finally:
+        (folder / ".tcw").chmod(0o755)

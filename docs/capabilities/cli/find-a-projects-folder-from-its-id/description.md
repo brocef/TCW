@@ -27,9 +27,9 @@ finds the project. If none of their entries for it leads to its folder, but
 one leads to a folder holding a TCW 3.x copy, or a newer TCW's copy, of that
 very project, I am told so, and to run `tcw migrate` in it or to upgrade TCW,
 rather than that the project is unknown. That holds even when another of
-those entries places it at a folder that is not on this machine. When nothing
-finds the project, the error names every one of those entries that gives a
-wrong folder, the folder, and what is wrong with it. One command
+those entries places it at a folder that is not on this machine. When every
+one of those entries gives a wrong folder, the error names each entry, the
+folder, and what is wrong with it. One command
 finds each ID in one folder only: two lookups finding the ID in two folders are reported
 as a duplicate naming both. Each folder is read once per command, however many
 projects ask. `tcw project list --json` says, for each project, how it was

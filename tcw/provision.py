@@ -440,7 +440,7 @@ def _keep(registry, run: _Run) -> None:
 
 def _changed_answer(registry, run: _Run) -> str | None:
     """Design 7.4: a kept answer the new reading changed, as its refusal."""
-    from tcw.store.project import personal_manifest
+    from tcw.store.project import personal_manifest, worktree_anchors
     for pid, (folder, asked_by) in run.kept.items():
         try:
             now = registry.placement(pid, asked_by)
@@ -457,9 +457,12 @@ def _changed_answer(registry, run: _Run) -> str | None:
         other = (now.folder or now.entry_folder) if now is not None else None
         decided = (f"{path_text(now.entry.file)}, fetched in this run,"
                    if now is not None and now.entry is not None else "this run's fetches")
+        # The lookup reads personal files as the active project's worktree has
+        # them, and not as the asking project's own worktree would.
+        read_first = personal_manifest(asked_by, worktree_anchors(run.root), within=True)
         return (f"{pid}: was at {path_text(folder)} when this run started, but {decided} now places "
-                f"it at {path_text(other)}; add an entry for '{pid}' to "
-                f"{personal_manifest(asked_by, within=True)}, which that lookup reads first, to keep it where it is")
+                f"it at {path_text(other)}; add an entry for '{pid}' to {read_first}, which that "
+                f"lookup reads first, to keep it where it is")
     return None
 
 

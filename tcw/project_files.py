@@ -166,7 +166,12 @@ def project_kind(folder: Path, *, any_root_file: bool = False) -> str | None:
 
 def declares_project(folder: Path, *, any_root_file: bool = False) -> bool:
     """Whether `folder` declares a project of any version (`project_kind`); a
-    root file that cannot be read does not say so."""
+    root file that cannot be read does not say so. With `any_root_file` a root
+    file answers before anything in `.tcw/` is read, which may be closed to
+    this user."""
+    folder = Path(folder)
+    if any_root_file and folder.name != TCW_FOLDER and (folder / LEGACY_SENTINEL).is_file():
+        return True
     return project_kind(folder, any_root_file=any_root_file) in (V4, V3)
 
 

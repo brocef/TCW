@@ -2305,9 +2305,12 @@ class FsProjectRegistry(ProjectRegistry):
             return _Answer(folder=next(iter(distinct.values())), by="search")
         # An entry passed over is named with its reason: "no manifest lists it"
         # would send the person to write a second one (TCW-170).
-        entries = "".join(f"the {problem}, so it was passed over; " for problem in passed)
-        lead, add = ((entries, "correct that entry, or add one") if entries else
-                     ("no manifest lists it, and ", "add it"))
+        lead, add = "no manifest lists it, and ", "add it"
+        if passed:
+            one = len(passed) == 1
+            lead = (f"{'one entry was' if one else f'{len(passed)} entries were'} passed over: "
+                    f"{'; '.join(f'the {problem}' for problem in passed)}; ")
+            add = f"correct {'that entry' if one else 'one of those entries'}, or add one"
         remedy = (f"{lead}no folder next to {path_text(named_by)} or enclosing it declares "
                   f"it; {add} to {MANIFEST} or {personal_manifest(named_by, self._anchors)}")
         return _Answer(named=project_id in named, remedy=remedy,
