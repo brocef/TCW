@@ -90,7 +90,8 @@ the run, so one unprovisioned store does not hide the rest. When the taxonomy
 cannot be opened, that is said once: the capabilities are checked all the same,
 except the `Subject` and `Feature` that name its entries, and a note on standard
 error says so. A store kept at its default `docs/<component>` that you may not
-read is an error, not an absent store. A `<component>.path`
+read is an error, not an absent store. So is a folder inside a store that you
+may not read, whose contents are then not checked. A `<component>.path`
 that names a file rather than a folder, in a project that also declares a home
 repository it has not obtained, is two findings, not one; a configured path that
 simply does not exist stays silent when a home repository is declared, because
