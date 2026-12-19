@@ -20,10 +20,11 @@ person builds.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
+from tcw.config import shown_in
 from tcw.errors import BackendError
 from tcw.ids import ID_LIMIT, looks_full
 from tcw.migrate.legacy import own_jira_layers
@@ -31,7 +32,7 @@ from tcw.migrate.model import Blocker, Report, TicketEdit
 from tcw.work.config import parse_work_config
 from tcw.work.jira.backend import JiraBackend, _jira, three_x_item
 from tcw.work.jira.client import JiraClient
-from tcw.work.jira.config import JiraConfig, parse_jira_config
+from tcw.work.jira.config import JiraConfig, SetBy, parse_jira_config
 
 #: The client calls planning makes: `metadata()`, `item_values()` and B16.
 ALLOWED = frozenset({"search", "issue", "edit_metadata", "project", "create_metadata",
@@ -71,7 +72,9 @@ def settings(root: Path) -> JiraConfig:
         shown = where.relative_to(root).as_posix() if where is not None \
             and where.is_relative_to(root) else str(where or "tcw-config.yaml")
         raise BackendError(f"{shown}: {problem}; {NO_JIRA_HINT}")
-    return jira
+    return replace(jira, credentials_from={
+        key: SetBy(file=shown_in(file, root)) for key in ("email-env", "token-env")
+        if (file := layers.file_of(("credentials", key))) is not None})
 
 
 def backend_for(root: Path, project_id: str, jira: JiraConfig, client) -> JiraBackend:

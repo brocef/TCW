@@ -29,6 +29,7 @@ from urllib.parse import unquote
 import yaml
 
 from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, SENTINEL, LOCAL_SENTINEL,
+                               declares_project,
                                without_version)
 from tcw.store.config_edit import read_text
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
@@ -837,11 +838,6 @@ def cache_folder_3x(project_root: Path, declaration: RepoDecl3) -> Path:
     return (root / declaration.path) if declaration.path else root
 
 
-def holds_project(folder: Path) -> bool:
-    """Whether `folder` holds a TCW project's configuration in either form."""
-    return (folder / ROOT_CONFIG).is_file() or (folder / SENTINEL).is_file()
-
-
 def override_folder_3x(project_id: str) -> Path | None:
     """Rule 0 of 3.x's `_target_path` (`_resolve_override`,
     `tcw/store/project.py:745-777` at v3.0.2): the folder
@@ -883,7 +879,7 @@ def locate_3x(config_folder: Path, relation: Relation3) -> tuple[Path, str]:
         except ValueError:
             pass
     for folder, how in candidates:
-        if holds_project(folder):
+        if declares_project(folder, any_root_file=True):
             return folder, how
     return (candidates[0][0] if candidates else source), "absent"
 

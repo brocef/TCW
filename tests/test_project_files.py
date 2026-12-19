@@ -222,3 +222,33 @@ def test_find_marker_walks_past_another_tools_file_and_stops_at_a_damaged_one(tm
     assert pf.find_marker(tools) == (tools.resolve(), pf.UNREADABLE)
     (tools / "tcw-config.yaml").write_text("id: tools\n")
     assert pf.find_marker(tools) == (tools.resolve(), pf.V3)
+
+
+@pytest.mark.parametrize("files, kind, any_root", [
+    ({}, None, None),
+    ({".tcw/tcw-config.yaml": "id: x\n"}, pf.V4, pf.V4),
+    ({"tcw-config.yaml": "id: x\n"}, pf.V3, pf.V3),
+    ({".tcw/tcw-config.yaml": "id: x\n", "tcw-config.yaml": "id: x\n"}, pf.V4, pf.V4),
+    ({"tcw-config.yaml": "theme: dark\n"}, None, pf.V3),
+    ({"tcw-config.yaml": "id: [x\n"}, pf.UNREADABLE, pf.V3),
+], ids=["none", "4.0", "3.x", "both", "another-tools", "damaged"])
+def test_one_test_says_what_a_folder_declares(tmp_path, files, kind, any_root):
+    """TCW-172: the one test behind the lookup, linked worktrees, the search
+    for the enclosing project and `tcw migrate`, which takes any root file."""
+    folder = tmp_path / "p"
+    folder.mkdir()
+    for name, text in files.items():
+        (folder / name).parent.mkdir(exist_ok=True)
+        (folder / name).write_text(text)
+    assert pf.project_kind(folder) == kind
+    assert pf.project_kind(folder, any_root_file=True) == any_root
+    assert pf.declares_project(folder) is (kind in (pf.V4, pf.V3))
+    assert pf.declares_project(folder, any_root_file=True) is (any_root is not None)
+
+
+@pytest.mark.parametrize("any_root", [False, True])
+def test_a_projects_own_folder_is_not_a_project(tmp_path, any_root):
+    """`.tcw/` holds a file of the name a 3.x project had at its root."""
+    own = _v4(tmp_path / "p") / ".tcw"
+    assert pf.project_kind(own, any_root_file=any_root) is None
+    assert pf.find_marker(own, any_root_file=any_root) == ((tmp_path / "p").resolve(), pf.V4)

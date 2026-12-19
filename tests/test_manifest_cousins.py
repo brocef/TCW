@@ -459,3 +459,61 @@ def test_a_child_link_reports_a_copy_reached_in_passing(tmp_path):
     result = family.run("app", "validate")
     assert result.code == 1
     assert message in result.out
+
+
+# -- What the error says of an entry passed over (TCW-170) --------------------
+
+def _passing(tmp_path: Path, **entries) -> Path:
+    """`app`, whose parent `lib` is listed only in the manifests of `srv` and
+    `tools`, which `ws` places: `entries` says where each places it."""
+    ws = proj(tmp_path / "ws", "ws")
+    app = proj(tmp_path / "app" / "app", "app", parent=["ws", "lib"])
+    write_manifest(ws, {"app": "../app/app", "srv": "../srv", "tools": "../tools"})
+    write_manifest(app, {"ws": "../../ws"})
+    for name in ("srv", "tools"):
+        root = proj(tmp_path / name, name, parent=["ws"])
+        write_manifest(root, {"lib": entries[name]} if name in entries else
+                       "tcw-version: 4.0.0\nprojects: {}\n")
+    full = tmp_path / "full"
+    full.mkdir()
+    (full / "notes.md").write_text("x\n")
+    return app
+
+
+def _said(app: Path, *argv: str):
+    from tests.test_project_files_cli import tcw
+    return tcw(app, *argv)
+
+
+def test_an_entry_passed_over_is_named_with_its_reason(tmp_path):
+    app = _passing(tmp_path, srv="../full")
+    srv, full = tmp_path / "srv" / ".tcw" / "tcw-manifest.yaml", tmp_path / "full"
+    why = (f"the entry for 'lib' in {srv.as_posix()} places it at {full.as_posix()}, which is "
+           f"not a TCW project: it holds files and no .tcw/tcw-config.yaml, so it was passed "
+           f"over; no folder next to {app.as_posix()} or enclosing it declares it; correct that "
+           f"entry, or add one to .tcw/tcw-manifest.yaml or .tcw/tcw-manifest.local.yaml")
+    path = _said(app, "project", "path", "lib")
+    assert (path.code, why in path.err) == (5, True), path
+    checked = _said(app, "validate")
+    assert (checked.code, why in checked.out) == (0, True), checked
+    assert "no manifest lists it" not in path.err + checked.out + checked.err
+
+
+def test_every_entry_passed_over_is_named(tmp_path):
+    said = _said(_passing(tmp_path, srv="../full", tools="../ws"), "project", "path", "lib")
+    assert said.code == 5, said
+    assert said.err.count("so it was passed over; ") == 2, said
+    assert "which declares 'ws', not 'lib', so it was passed over" in said.err, said
+
+
+def test_an_entry_that_finds_the_project_leaves_nothing_to_say(tmp_path):
+    app = _passing(tmp_path, srv="../full", tools="../real/lib")
+    real = proj(tmp_path / "real" / "lib", "lib")
+    said = _said(app, "project", "path", "lib")
+    assert (said.code, said.out.strip(), "passed over" in said.err) == (0, str(real), False), said
+
+
+def test_with_no_entry_anywhere_the_words_are_as_before(tmp_path):
+    said = _said(_passing(tmp_path), "project", "path", "lib")
+    assert said.code == 5 and "no manifest lists it, and no folder next to" in said.err, said
+    assert "declares it; add it to .tcw/tcw-manifest.yaml or " in said.err, said

@@ -144,3 +144,55 @@ def test_the_allowlist_is_importable_and_exact():
         "work.jira.credentials.token-env",
     )
     assert isinstance(PERSONAL_KEYS, tuple)
+
+
+# -- What a missing credential is told to correct (TCW-149) -------------------
+
+def _missing(root: Path) -> str:
+    from tcw.work.jira.client import JiraClient, TrackerAuthError
+    config = load_config(root)
+    assert problem_lines(config) == []
+    with pytest.raises(TrackerAuthError) as error:
+        JiraClient(config.jira).myself()
+    return str(error.value).split("Export them, or correct ", 1)[1]
+
+
+def test_the_place_that_set_a_credentials_name_is_named(personal, monkeypatch):
+    for name in ("TCW_TEST_JIRA_EMAIL", "TCW_TEST_JIRA_TOKEN", "MY_EMAIL", "MY_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    personal.project({"work": jira_config("p")})
+    shared, local = ".tcw/tcw-config.yaml", ".tcw/tcw-config.local.yaml"
+    key = "work.jira.credentials"
+    assert _missing(personal.root) == f"{key} in {shared}."
+    personal.local(nested(f"{key}.token-env", "MY_TOKEN"))
+    assert _missing(personal.root) == \
+        f"{key}.email-env in {shared} and {key}.token-env in {local}."
+    # Only the one without a value.
+    monkeypatch.setenv("TCW_TEST_JIRA_EMAIL", "a@example.invalid")
+    assert _missing(personal.root) == f"{key} in {local}."
+    monkeypatch.delenv("TCW_TEST_JIRA_EMAIL")
+    personal.local_file.unlink()
+    personal.user(nested(key, {"email-env": "MY_EMAIL", "token-env": "MY_TOKEN"}))
+    user = personal.user_file.as_posix()
+    assert _missing(personal.root) == f"{key} in {user}."
+    monkeypatch.setenv("TCW_WORK_JIRA_CREDENTIALS_EMAIL_ENV__P", "OTHER_EMAIL")
+    assert _missing(personal.root) == (
+        f"TCW_WORK_JIRA_CREDENTIALS_EMAIL_ENV__P, which sets {key}.email-env and "
+        f"{key}.token-env in {user}.")
+
+
+def test_a_parents_file_that_set_a_credentials_name_is_named(tmp_path, monkeypatch):
+    from tests.projectfiles import write_config, write_manifest
+    for name in ("TCW_TEST_JIRA_EMAIL", "TCW_TEST_JIRA_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    import yaml
+    config = jira_config("base")
+    own = {"backend": "jira", "stages": config["stages"]}
+    base, app = tmp_path / "base", tmp_path / "app"
+    for root in (base, app):
+        root.mkdir()
+    write_config(base, yaml.safe_dump({"id": "base", "work": config}))
+    write_config(app, yaml.safe_dump({"id": "app", "parents": ["base"], "work": own}))
+    write_manifest(app, {"base": "../base"})
+    assert _missing(app) == \
+        f"work.jira.credentials in {(base / '.tcw' / 'tcw-config.yaml').resolve().as_posix()}."

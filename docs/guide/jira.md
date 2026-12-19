@@ -157,6 +157,10 @@ work:
     tcw work list: Jira credentials are not set: TCW_JIRA_EMAIL, TCW_JIRA_TOKEN. Export them, or correct work.jira.credentials in .tcw/tcw-config.yaml.
     ```
 
+    The end names the file, or the override variable, that set the names of
+    these two variables, such as your personal file or a parent project's
+    configuration.
+
 - **Two custom fields** tie a ticket to an item: a text field holding the TCW
   project's ID (`TCW Project`) and one holding the item's full identifier
   (`TCW Item`), nested id-path included, such as

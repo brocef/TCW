@@ -25,7 +25,7 @@ from typing import Any
 from tcw.migrate import legacy
 from tcw.migrate.legacy import Relation3, RepoDecl3
 from tcw.migrate.model import Blocker
-from tcw.project_files import SENTINEL, VERSION_KEY, without_version
+from tcw.project_files import SENTINEL, VERSION_KEY, declares_project, without_version
 from tcw.output import path_text
 
 
@@ -521,7 +521,7 @@ def _named_4(member: Member) -> tuple[list[str], list[str]]:
 
 def _entry_answer(folder: Path, step: int) -> _Answer4:
     """A deciding manifest entry's answer: its folder, whatever is there."""
-    return _Answer4(folder, "manifest" if legacy.holds_project(folder) else "absent", step)
+    return _Answer4(folder, "manifest" if declares_project(folder, any_root_file=True) else "absent", step)
 
 
 def _identity(folder: Path) -> Any:

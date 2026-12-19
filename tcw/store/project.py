@@ -22,7 +22,8 @@ from tcw.errors import ProjectGraphError, Unreachable, UnknownProject
 from tcw.project_files import (LEGACY_PROJECT, LEGACY_SENTINEL, LOCAL_CONFIG_NAME,
                                LOCAL_MANIFEST,
                                LOCAL_MANIFEST_NAME, MANIFEST, PROJECT_ID_PATTERN,
-                               SENTINEL, TCW_FOLDER, is_legacy_mapping, legacy_config,
+                               SENTINEL, TCW_FOLDER, declares_project,
+                               is_legacy_mapping, legacy_config,
                                personal_files_skipped, root_of,
                                validate_project_id, version_problem)
 from tcw.store.manifest import ManifestEntry, parse_manifest
@@ -301,19 +302,6 @@ def _probe_worktree(directory: Path) -> tuple[Path, Path] | None:
     return worktree_anchors(Path(outer[0])) if outer else None
 
 
-def _declares_a_project(config: Path) -> bool:
-    """Whether the folder of the config path `config` declares a project of
-    any version: its `.tcw/tcw-config.yaml`, or a root TCW 3.x configuration
-    (`legacy_config`; another tool's root `tcw-config.yaml` is not one,
-    TCW-171). A path leaving a linked worktree that lands on a 3.x
-    copy in a checkout of another repository is read as written, and a path
-    into the main checkout whose counterpart in the worktree is a 3.x copy
-    is read in the worktree (`_worktree_copy`), as for a 4.0 copy: the copy
-    on the worktree's side is the one reported as 3.x, never the main
-    checkout's on another branch (TCW-118, evaluation of candidate 6)."""
-    return config.is_file() or legacy_config(root_of(config))
-
-
 def read_as_written(target: Path, anchors: tuple[Path, Path],
                     url: str | None = None) -> bool:
     """Whether a relative path that leads out of the linked worktree whose
@@ -355,13 +343,16 @@ def entry_config_path(source_config: Path, written: str, url: str | None,
     # the primary checkout's position on disk, so resolve it against the
     # source directory's counterpart under the main worktree root instead
     # — unless, read as written, it lands on a project in a checkout of the
-    # repository its entry names (`read_as_written`).
+    # repository its entry names (`read_as_written`). A 3.x project counts
+    # there, and in `worktree_copy`, as a 4.0 one does: the copy on the
+    # worktree's side is the one reported as 3.x, never the main checkout's
+    # on another branch (TCW-118, evaluation of candidate 6).
     inside = _below(source_dir, top)
     if (
         not target.is_absolute()
         and inside is not None
         and _below(root_of(resolved), top) is None
-        and not (_declares_a_project(resolved)
+        and not (declares_project(root_of(resolved))
                  and read_as_written(root_of(resolved), anchors, url))
     ):
         counterpart = main / inside
@@ -393,7 +384,7 @@ def worktree_copy(resolved: Path, anchors: tuple[Path, Path] | None) -> Path:
     if under_main is None or _below(resolved, top) is not None:
         return resolved
     copy = top / under_main
-    if not _declares_a_project(copy):        # a 3.x copy here is the branch's
+    if not declares_project(root_of(copy)):        # a 3.x copy here is the branch's
         return resolved
     between = root_of(copy)
     while between != top and between.is_relative_to(top):
@@ -416,12 +407,14 @@ def passed_over(target: Path, anchors: tuple[Path, Path], url: str | None) -> bo
     return found is not None and not _names_repository(url, found)
 
 
-def passed_over_message(key: str, landing: Path, instead: Path, url: str) -> str:
+def passed_over_message(key: str, landing: Path, instead: Path, url: str,
+                        what: str = "store", declares: str = "store") -> str:
     """What `tcw migrate` and `tcw validate` say of a store path `key` that
-    `passed_over` the folder `landing` and is read at `instead`."""
+    `passed_over` the folder `landing` and is read at `instead`; and, with
+    `what` and `declares`, what the lookup says of a manifest entry's."""
     return (f"{key} leads to {landing}, but no remote of the checkout there names "
-            f"the repository the store declares, {url}, so the store is read beside "
-            f"the main checkout, at {instead}; if the store at {landing} is the one "
+            f"the repository the {declares} declares, {url}, so the {what} is read beside "
+            f"the main checkout, at {instead}; if the {what} at {landing} is the one "
             f"meant, add that repository's remote to its checkout, or correct the "
             f"remote's URL")
 
@@ -813,11 +806,26 @@ def _without_subfolder(path: Path, subfolder: str | None) -> Path:
     return path.parents[len(Path(subfolder).parts) - 1]
 
 
-def _duplicate(project_id: str, used: Path, asked_by: Path | None) -> str:
+def personal_manifest(root: Path, anchors: "tuple[Path, Path] | None | bool" = True,
+                      *, within: bool = False) -> str:
+    """The personal manifest of the project at `root`, for a message that says
+    to add an entry to it: the file `personal_file` reads, so that nobody is
+    told to create one in a linked worktree that would hide the main
+    checkout's, with every entry in it (TCW-257). `LOCAL_MANIFEST` for the
+    project's own, followed by ` in <root>` when `within`; the main
+    checkout's with its whole path."""
+    read = personal_file(root, LOCAL_MANIFEST_NAME, anchors)
+    if read != Path(root) / LOCAL_MANIFEST:
+        return path_text(read)
+    return f"{LOCAL_MANIFEST} in {path_text(root)}" if within else LOCAL_MANIFEST
+
+
+def _duplicate(project_id: str, used: Path, asked_by: Path | None, anchors) -> str:
     """One ID found in two folders, the other being that of the configuration
     `used`. `asked_by` is the configuration of the project whose link or
     lookup led to this one: its own personal manifest is what it reads first,
-    so an entry there settles it (TCW-174)."""
+    so an entry there settles it (TCW-174). `anchors` as for
+    `personal_file`."""
     message = f"duplicate project id '{project_id}' also used by {path_text(used)}"
     variable = FsProjectRegistry._variable_places(project_id)
     if variable is not None:
@@ -827,7 +835,8 @@ def _duplicate(project_id: str, used: Path, asked_by: Path | None) -> str:
     if asked_by is None:
         return message
     return (f"{message}; if both are copies of one project, an entry for '{project_id}' in "
-            f"{path_text(root_of(asked_by) / LOCAL_MANIFEST)} (this machine) that places it at "
+            f"{path_text(personal_file(root_of(asked_by), LOCAL_MANIFEST_NAME, anchors))} "
+            f"(this machine) that places it at "
             f"{path_text(root_of(used))} makes both lookups use that one")
 
 
@@ -1081,7 +1090,8 @@ class FsProjectRegistry(ProjectRegistry):
         record = next((u for u in self._unreachable if u.id == project_id), None)
         if record is not None and record.remedy:
             return record.remedy
-        return f"no manifest lists it; add it to {MANIFEST} or {LOCAL_MANIFEST}"
+        return (f"no manifest lists it; add it to {MANIFEST} or "
+                f"{personal_manifest(self.project_root, self._anchors)}")
 
     def link_problem(self, project_id: str) -> str | None:
         cfg = self._any_config(project_id)
@@ -1366,7 +1376,8 @@ class FsProjectRegistry(ProjectRegistry):
             cfg.project.id)
         if previous and previous.path != config_path:
             self._problem(
-                config_path, _duplicate(cfg.project.id, previous.path, declared_in))
+                config_path, _duplicate(cfg.project.id, previous.path, declared_in,
+                                        self._anchors))
         else:
             by_id[cfg.project.id] = cfg
             self._read_order.append(cfg.project.id)
@@ -1694,8 +1705,8 @@ class FsProjectRegistry(ProjectRegistry):
                     decided.entry.file,
                     f"'{project_id}' is found at {path_text(match)} by the search from "
                     f"{path_text(asker)}, but {path_text(decided.entry.file)} places it at "
-                    f"{path_text(placed)}; add an entry for '{project_id}' to {LOCAL_MANIFEST} "
-                    f"in {path_text(asker)}, which that lookup "
+                    f"{path_text(placed)}; add an entry for '{project_id}' to "
+                    f"{personal_manifest(asker, self._anchors, within=True)}, which that lookup "
                     f"reads first, to say which folder it is")
         return None
 
@@ -1944,7 +1955,7 @@ class FsProjectRegistry(ProjectRegistry):
             return source
         leads_to = _config_file(source.resolve() / written / SENTINEL)
         if _below(root_of(leads_to), top) is not None or (
-                _declares_a_project(leads_to)
+                declares_project(root_of(leads_to))
                 and read_as_written(root_of(leads_to), self._anchors, url)):
             return source
         return main / inside
@@ -1967,7 +1978,8 @@ class FsProjectRegistry(ProjectRegistry):
         if known is not None and self._identity(known) != self._identity(answer.folder):
             return self._recorded(
                 answer.folder / SENTINEL,
-                _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL))
+                _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL,
+                           self._anchors))
         return None
 
     def _recorded(self, path: Path, message: str) -> str:
@@ -2228,6 +2240,7 @@ class FsProjectRegistry(ProjectRegistry):
                     return answer if conflict is None else _Answer(
                         problem=conflict, named=True)
         matches, problems = _search(self, project_id, named_by)
+        passed: list[str] = []      # each entry passed over, and why
         if not matches and not problems:
             # The manifests reached only in passing are read after the
             # search, and only when it finds no folder declaring the ID, not
@@ -2256,7 +2269,9 @@ class FsProjectRegistry(ProjectRegistry):
                         return answer
                     if answer.copy is not None and copy is None:
                         copy = answer
-                    if answer.problem is None and not_here is None:
+                    if answer.problem is not None:
+                        passed.append(answer.problem)
+                    elif not_here is None:
                         not_here = answer
             if copy is not None:
                 file = copy.entry.file
@@ -2284,11 +2299,17 @@ class FsProjectRegistry(ProjectRegistry):
                 named_by / SENTINEL,
                 f"project '{project_id}' is declared by more than one folder near "
                 f"this one: {path_text(folders)}; add an entry for '{project_id}' to "
-                f"{LOCAL_MANIFEST} (this machine) or {MANIFEST} (everyone)"))
+                f"{personal_manifest(named_by, self._anchors)} (this machine) or {MANIFEST} "
+                f"(everyone)"))
         if distinct:
             return _Answer(folder=next(iter(distinct.values())), by="search")
-        remedy = (f"no manifest lists it, and no folder next to {path_text(named_by)} or "
-                  f"enclosing it declares it; add it to {MANIFEST} or {LOCAL_MANIFEST}")
+        # An entry passed over is named with its reason: "no manifest lists it"
+        # would send the person to write a second one (TCW-170).
+        entries = "".join(f"the {problem}, so it was passed over; " for problem in passed)
+        lead, add = ((entries, "correct that entry, or add one") if entries else
+                     ("no manifest lists it, and ", "add it"))
+        remedy = (f"{lead}no folder next to {path_text(named_by)} or enclosing it declares "
+                  f"it; {add} to {MANIFEST} or {personal_manifest(named_by, self._anchors)}")
         return _Answer(named=project_id in named, remedy=remedy,
                        message=_not_here_message(project_id, remedy))
 
@@ -2317,6 +2338,7 @@ class FsProjectRegistry(ProjectRegistry):
         probe = self._probe(folder)
         if probe.kind == "project" and probe.id == entry.id:
             return _Answer(folder=folder, by="manifest", entry=entry)
+        beside = self._landing_note(entry, base, written, folder)
         # A copy of the entry's own project this TCW cannot read (TCW-169).
         copy = probe.kind if probe.kind in ("legacy", "version") \
             and probe.id == entry.id else None
@@ -2335,7 +2357,7 @@ class FsProjectRegistry(ProjectRegistry):
             if isinstance(listing, FileNotFoundError) or (
                     isinstance(listing, list) and [n for n, _ in listing] in ([], [".git"])):
                 only_git = isinstance(listing, list) and bool(listing)
-                remedy = self._not_here(entry, folder, only_git)
+                remedy = self._not_here(entry, folder, only_git) + beside
                 return _Answer(entry=entry, entry_folder=folder, named=True,
                                remedy=remedy,
                                message=_not_here_message(entry.id, remedy))
@@ -2344,13 +2366,14 @@ class FsProjectRegistry(ProjectRegistry):
                          f"it is empty is not known: {listing.strerror or listing}")
             else:
                 wrong = (f"places it at {path_text(folder)}, which is not a TCW project: it "
-                         f"holds files and no {SENTINEL}")
+                         f"holds files and no {SENTINEL}{beside}")
                 if not record:
                     return _Answer(entry=entry, problem=f"{named} {wrong}",
                                    occupied=folder)
                 problem = self._recorded(entry.file, f"{named} {wrong}")
                 self._occupied_problems.add(problem)
                 return _Answer(entry=entry, problem=problem, occupied=folder)
+        wrong += beside
         if probe.kind in ("version", "unreadable"):
             # A gap in an ancestor (TCW-109 Design 1.6), so recorded when
             # settled, where it is a graph problem.
@@ -2362,6 +2385,25 @@ class FsProjectRegistry(ProjectRegistry):
                            copy=copy)
         return _Answer(entry=entry, problem=self._recorded(entry.file, f"{named} {wrong}")
                        if record else f"{named} {wrong}", copy=copy)
+
+    def _landing_note(self, entry: ManifestEntry, base: Path, written: str,
+                      folder: Path) -> str:
+        """`passed_over_message`, after a "; ", for an entry of the manifest
+        in `base` whose relative path leaves the linked worktree and lands on
+        a project that is `passed_over`, so that `folder`, beside the main
+        checkout, was read instead. Else nothing (TCW-170)."""
+        if self._anchors is None or entry.url is None or Path(written).is_absolute():
+            return ""
+        top = self._anchors[0]
+        source = Path(base).resolve()
+        landing = (source / written).resolve()
+        if _below(source, top) is None or _below(landing, top) is not None \
+                or not declares_project(landing) \
+                or not passed_over(landing, self._anchors, entry.url):
+            return ""
+        return "; " + passed_over_message(
+            "the entry's path", path_text(landing), path_text(folder), entry.url,
+            what="project", declares="entry")
 
     def manifest_files(self) -> set:
         """The active project's two manifests, as TCW names them: the personal

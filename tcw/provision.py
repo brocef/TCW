@@ -22,11 +22,8 @@ from pathlib import Path
 from tcw import exit as codes
 from tcw.errors import ProjectGraphError, UnknownProject, Unreachable
 from tcw.output import path_text
+from tcw.project_files import LOCAL_MANIFEST_NAME, MANIFEST
 
-#: The two manifests of a project, the personal one first, as the lookup
-#: reads them (TCW-107 Design 2.2 (a)).
-OWN_MANIFESTS = (".tcw/tcw-manifest.local.yaml (this machine) or "
-                 ".tcw/tcw-manifest.yaml (everyone)")
 
 
 class RepositoryUnknown(Exception):
@@ -109,10 +106,12 @@ def _file(placement):
 
 def _way_out(placement, active_root: Path) -> str:
     """Design 7.8's way out: a manifest the lookup reads before `<file>`."""
+    from tcw.store.project import personal_file, personal_manifest
     pid, asker = placement.id, placement.asked_by
     if same_folder(asker, active_root):
         return (f"add an entry for '{pid}', with its path and its repository, to "
-                f"{OWN_MANIFESTS} in this project; they are read first")
+                f"{personal_manifest(active_root)} (this machine) or {MANIFEST} (everyone) "
+                f"in this project; they are read first")
     command = f"'tcw -C {path_text(asker)} project provision {pid}'"
     first = ""
     if placement.owner is not None and same_folder(placement.owner, asker):
@@ -120,7 +119,7 @@ def _way_out(placement, active_root: Path) -> str:
                  f"that manifest is the active project's own; ")
     return (f"{first}to place it elsewhere, add an entry for '{pid}', with its path and "
             f"its repository, to "
-            f"{path_text(asker)}/.tcw/tcw-manifest.local.yaml, which is read before "
+            f"{path_text(personal_file(asker, LOCAL_MANIFEST_NAME))}, which is read before "
             f"{_file(placement)}, and run {command}")
 
 
@@ -441,6 +440,7 @@ def _keep(registry, run: _Run) -> None:
 
 def _changed_answer(registry, run: _Run) -> str | None:
     """Design 7.4: a kept answer the new reading changed, as its refusal."""
+    from tcw.store.project import personal_manifest
     for pid, (folder, asked_by) in run.kept.items():
         try:
             now = registry.placement(pid, asked_by)
@@ -458,8 +458,8 @@ def _changed_answer(registry, run: _Run) -> str | None:
         decided = (f"{path_text(now.entry.file)}, fetched in this run,"
                    if now is not None and now.entry is not None else "this run's fetches")
         return (f"{pid}: was at {path_text(folder)} when this run started, but {decided} now places "
-                f"it at {path_text(other)}; add an entry for '{pid}' to .tcw/tcw-manifest.local.yaml in "
-                f"{path_text(asked_by)}, which that lookup reads first, to keep it where it is")
+                f"it at {path_text(other)}; add an entry for '{pid}' to "
+                f"{personal_manifest(asked_by, within=True)}, which that lookup reads first, to keep it where it is")
     return None
 
 
@@ -502,7 +502,7 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
     """The projects pass; returns the command's exit code (Design 7.13).
     `stores` is the stores pass's `(fetched, failed)`, counted in the last
     line. The registry must have been checked valid (Design 7.14)."""
-    from tcw.store.project import FsProjectRegistry, forget_registries
+    from tcw.store.project import FsProjectRegistry, forget_registries, personal_manifest
     run = _Run(Path(root), prefix, Path(home) if home is not None else Path.home(),
                out=out or sys.stderr, fetched=stores[0], failed=stores[1])
     registry = FsProjectRegistry.open(run.root)
@@ -595,7 +595,7 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
             run.refuse(f"{where}{'but ' if holders else ''}{error}. Until it is corrected, "
                        f"commands in '{active}' that read the project graph refuse; "
                        + ("; ".join(f"remove {path_text(h.target)} to undo the fetch, or add an entry "
-                                    f"for '{h.id}' to .tcw/tcw-manifest.local.yaml pointing "
+                                    f"for '{h.id}' to {personal_manifest(run.root)} pointing "
                                     f"elsewhere" for h in holders)
                           if holders else "correct it"))
             break

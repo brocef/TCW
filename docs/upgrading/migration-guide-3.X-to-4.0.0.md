@@ -255,9 +255,10 @@ Some of the reports need a word more:
   is not a term there: it could mean either. The line names the projects
   that have the folder and offers a full identifier for each meaning, such
   as `'b.taxonomy/turn' or 'a.taxonomy/b/turn'`. Fix the entry by hand.
-- **B18** names a file the run would write that git would ignore, and the
-  rule that ignores it, as `<file>:<line>:<pattern>`. It is named only when
-  what the file comes from is tracked by git: for a file moved, the file
+- **B18** names the files the run would write that git would ignore, on one
+  line for each rule that ignores any, and that rule, as
+  `<file>:<line>:<pattern>`. A file is named only when what it comes from is
+  tracked by git: for a file moved, the file
   itself; for a file converted or replaced, the file it is converted from or
   replaces; for a new file in the project's folder or its `.tcw/`, such as
   `.tcw/.gitignore`, the project's 3.x configuration file (the root
@@ -275,7 +276,7 @@ Some of the reports need a word more:
 
     ```text
     refused:
-      B18 .tcw/tcw-config.yaml: git would ignore it, by .gitignore:1:/*, so committing what git shows would leave it out; add the line '!/.tcw/' after that line of .gitignore, then run 'tcw migrate' again
+      B18 .tcw/.gitignore and .tcw/tcw-config.yaml: git would ignore them, by .gitignore:1:/*, so committing what git shows would leave them out; add the line '!/.tcw/' after that line of .gitignore, then run 'tcw migrate' again
     ```
 
     A file can be re-included only once every folder above it is, so the lines

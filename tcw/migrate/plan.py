@@ -297,18 +297,22 @@ def _shown(root: Path, path: Path) -> str:
         return path_text(path)
 
 
+def _listed(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def _quoted(lines: list[str]) -> str:
     quoted = [f"'{line}'" for line in lines]
-    if len(quoted) == 1:
-        return f"the line {quoted[0]}"
-    return f"the lines {', '.join(quoted[:-1])} and {quoted[-1]}, in that order,"
+    return f"the line {quoted[0]}" if len(quoted) == 1 else \
+        f"the lines {_listed(quoted)}, in that order,"
 
 
 def ignored_blockers(root: Path, steps, config_rel: str = ROOT_CONFIG
                      ) -> tuple[list[Blocker], list[str]]:
-    """B18 for each planned file meant to be committed that git would ignore
-    where it is written, when a file it comes from (`_planned_sources`) is
-    one git tracks; such as the whole of `.tcw/` under a root `.gitignore`
+    """B18 for the planned files meant to be committed that git would ignore
+    where they are written, once for each rule that ignores any. A file is
+    meant to be when a file it comes from (`_planned_sources`) is one git
+    tracks; such as the whole of `.tcw/` under a root `.gitignore`
     that starts with `/*` and re-includes only what is tracked (an
     allowlist), while the tracked `tcw-config.yaml` is deleted. A file that
     comes only from files git does not track was never committed, so it is
@@ -371,17 +375,26 @@ def ignored_blockers(root: Path, steps, config_rel: str = ROOT_CONFIG
         except _GitFailed as error:
             failure(error)
             continue
+        # One blocker for each rule, with every file it ignores and every line
+        # to add, those of files it has no line for apart (TCW-162).
+        grouped: dict[tuple, tuple[list[str], list[str]]] = {}
         for rel, inner in found:
             if inner not in rules:
                 continue
             source, line, pattern = rules[inner]
+            fix = _reinclude(top, top / inner, source, pattern) or []
+            files, fixes = grouped.setdefault((source, line, pattern, bool(fix)), ([], []))
+            files.append(rel)
+            fixes += [add for add in fix if add not in fixes]
+        for (source, line, pattern, _), (files, fixes) in grouped.items():
             shown = _shown(root, top / source)
-            fix = _reinclude(top, top / inner, source, pattern)
-            how = (f"add {_quoted(fix)} after that line of {shown}" if fix else
-                   "change that rule so git does not ignore it")
+            them = "it" if len(files) == 1 else "them"
+            how = (f"add {_quoted(fixes)} after that line of {shown}" if fixes else
+                   f"change that rule so git does not ignore {them}")
             out.append(Blocker(
-                "B18", rel, f"git would ignore it, by {shown}:{line}:{pattern}, so "
-                            f"committing what git shows would leave it out",
+                "B18", _listed(files),
+                f"git would ignore {them}, by {shown}:{line}:{pattern}, so "
+                f"committing what git shows would leave {them} out",
                 f"{how}, then run 'tcw migrate' again"))
     return out, notes
 

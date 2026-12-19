@@ -48,6 +48,14 @@ class JiraFields:
 
 
 @dataclass(frozen=True)
+class SetBy:
+    """What set the name of a credential's variable: a file, as a message
+    names it, or an override variable."""
+    file: str | None = None
+    variable: str | None = None
+
+
+@dataclass(frozen=True)
 class JiraConfig:
     """`work.jira`, parsed. `site`, `timeout`, `email_env` and `token_env` are
     the attributes the client reads."""
@@ -61,6 +69,8 @@ class JiraConfig:
     issue_type: str = DEFAULT_ISSUE_TYPE
     inbox_query: str | None = None
     timeout: float = DEFAULT_TIMEOUT
+    #: `email-env` and `token-env`, each with what set it (TCW-149).
+    credentials_from: Mapping[str, SetBy] = field(default_factory=dict, compare=False)
 
 
 class _Problems(list):

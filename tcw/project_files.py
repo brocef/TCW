@@ -144,41 +144,54 @@ def legacy_config(folder: Path) -> bool:
     return read_legacy_config(folder)[0] == "legacy"
 
 
+def project_kind(folder: Path, *, any_root_file: bool = False) -> str | None:
+    """Which project `folder` itself declares: `V4` for `.tcw/tcw-config.yaml`,
+    `V3` for only a root TCW 3.x configuration (`legacy_config`),
+    `UNREADABLE` for only a root `tcw-config.yaml` that cannot be read or
+    parsed, else None.
+
+    `any_root_file` keeps the test 3.x itself used, any root
+    `tcw-config.yaml` whatever it holds, as `V3`: `tcw migrate` passes it.
+
+    A folder named `.tcw` is never a 3.x project: it is a 4.0 project's own
+    folder, holding its `tcw-config.yaml`."""
+    folder = Path(folder)
+    if (folder / SENTINEL).is_file():
+        return V4
+    if any_root_file:
+        return V3 if folder.name != TCW_FOLDER \
+            and (folder / LEGACY_SENTINEL).is_file() else None
+    return {"legacy": V3, "unreadable": UNREADABLE}.get(read_legacy_config(folder)[0])
+
+
+def declares_project(folder: Path, *, any_root_file: bool = False) -> bool:
+    """Whether `folder` declares a project of any version (`project_kind`); a
+    root file that cannot be read does not say so."""
+    return project_kind(folder, any_root_file=any_root_file) in (V4, V3)
+
+
 def find_marker(start: Path | None = None, *,
                 any_root_file: bool = False) -> tuple[Path, str] | None:
     """The nearest folder, `start` included, that marks a project, and which
-    kind: `V4` for one holding `.tcw/tcw-config.yaml`, `V3` for one holding
-    only a root TCW 3.x configuration (`legacy_config`), `UNREADABLE` for one
-    holding only a root `tcw-config.yaml` that cannot be read or parsed. None
-    when no folder up to the filesystem root does.
+    kind (`project_kind`). None when no folder up to the filesystem root
+    does.
 
     A root file that parses but is not a 3.x configuration is another tool's,
     and the walk goes on past it. One that cannot be read stops the walk: it
     may be a damaged 3.x project, and passing it to reach an enclosing 4.0
     project would act on the wrong one (TCW-171 Design 4).
 
-    `any_root_file` keeps the test 3.x itself used, any root
-    `tcw-config.yaml` whatever it holds, as `V3`: `tcw migrate` passes it, so
-    run in a folder whose file has no `id` it reports that, rather than
-    migrating an enclosing project.
+    With `any_root_file`, `tcw migrate` run in a folder whose file has no
+    `id` reports that, rather than migrating an enclosing project.
 
-    A folder named `.tcw` is never a 3.x project: it is a 4.0 project's own
-    folder, holding its `tcw-config.yaml`, and the walk goes on to its parent.
+    From a project's own `.tcw/` folder the walk goes on to its parent.
     `start` is resolved first, so a symlinked folder walks the real path.
     """
     d = (start or Path.cwd()).resolve()
     while True:
-        if (d / SENTINEL).is_file():
-            return d, V4
-        if any_root_file:
-            if d.name != TCW_FOLDER and (d / LEGACY_SENTINEL).is_file():
-                return d, V3
-        else:
-            kind, _ = read_legacy_config(d)
-            if kind == "legacy":
-                return d, V3
-            if kind == "unreadable":
-                return d, UNREADABLE
+        kind = project_kind(d, any_root_file=any_root_file)
+        if kind is not None:
+            return d, kind
         if d == d.parent:
             return None
         d = d.parent
