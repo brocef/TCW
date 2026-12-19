@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests._gitbash import BASH, BASH_ON_PATH, script_file
+from tests.removed_names import REMOVED_IN_3_0
 
 from tests.test_docs_describe_3_0 import link_problems
 
@@ -134,7 +135,7 @@ TWO_X_NAMES = (
     "TCW_HOOK_ROLE", "TCW_HOOK_KIND", "TCW_HOOK_ID", "TCW_HOOK_PHASE",
     # the skills and agents the plugin had at v2.8.1 and the 3.0 branch does not
     # (`git ls-tree --name-only v2.8.1 skills/ agents/`; TCW-76 Design 3.10)
-    "commands-verify-work", "post-mortem", "work-stage", "verifier",
+    *REMOVED_IN_3_0, "verifier",
 )
 
 

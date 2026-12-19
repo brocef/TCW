@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.skill_files import front_matter, front_matter_lines
+
 REPO = Path(__file__).resolve().parents[1]
 RULES = REPO / "skills" / "README.md"
 
@@ -83,11 +85,6 @@ def test_every_verdict_row_names_a_shipped_document():
     assert not stale, f"skills/README.md has verdict rows naming no shipped document: {stale}"
 
 
-def _frontmatter_lines(skill: Path) -> list[str]:
-    lines = skill.read_text(encoding="utf-8").splitlines()
-    return lines[1:lines.index("---", 1)]
-
-
 def _verdict_for(skill: Path) -> str:
     hits = [v for o, p, v in verdict_rows() if skill in matches(o, p)]
     assert len(hits) == 1, f"skills/README.md has {len(hits)} verdict rows for {skill.parent.name}"
@@ -96,8 +93,7 @@ def _verdict_for(skill: Path) -> str:
 
 @per_skill
 def test_every_skill_carries_dynamic_skill_matching_its_verdict(skill):
-    import yaml
-    front = yaml.safe_load("\n".join(_frontmatter_lines(skill)))
+    front = front_matter(skill)
     name = skill.parent.name
     assert "dynamic_skill" in front, (
         f"{name} has no dynamic_skill key; see skills/README.md for its value")
@@ -111,7 +107,7 @@ def test_every_skill_carries_dynamic_skill_matching_its_verdict(skill):
 
 @per_skill
 def test_the_key_points_at_the_rules(skill):
-    line = next((l for l in _frontmatter_lines(skill)
+    line = next((l for l in front_matter_lines(skill)
                  if l.startswith("dynamic_skill:")), "")
     assert "#" in line and "../README.md" in line, (
         f"{skill.parent.name}: the dynamic_skill line must end in a comment "

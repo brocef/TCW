@@ -20,6 +20,7 @@ from tcw.store.base import PROCEDURE_IDS
 from tcw.work.layout import front_matter
 from tcw.work.model import STAGES
 from tests.doc_vocabulary import PATTERNS, scan, chdir_problem, without_chdir
+from tests.removed_names import REMOVED_IN_3_0
 from tests.test_documented_cli_surface import INVOCATION, _invocations
 
 REPO = Path(__file__).resolve().parent.parent
@@ -126,8 +127,6 @@ SHIPPED = {
     "skills/work/references/commands.md",
     "skills/work/references/tags.md",
 }
-
-DELETED_SKILLS = ("commands-verify-work", "work-stage", "post-mortem")
 
 
 def _rel(path: Path) -> str:
@@ -434,7 +433,7 @@ def test_the_codex_manifest_names_no_deleted_skill():
     manifest = json.loads((REPO / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
     text = json.dumps(manifest)
     named = set(re.findall(r"`([a-z][a-z-]*)`", text))
-    for skill in DELETED_SKILLS:
+    for skill in REMOVED_IN_3_0:
         assert skill not in named, f".codex-plugin/plugin.json names {skill}"
         assert not (REPO / "skills" / skill).exists()
 
