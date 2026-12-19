@@ -419,7 +419,12 @@ def p_transcript_contains(run, text="", **_):
 
 
 def p_transcript_absent(run, text="", **_):
-    hit = _first_index(_texts(run["events"]), text)
+    """Fails when the transcript holds no text at all, for the reason
+    `p_tool_input_absent` gives."""
+    texts = _texts(run["events"])
+    if not any(t.strip() for t in texts):
+        return _verdict(False, "no text found in the transcript")
+    hit = _first_index(texts, text)
     return _verdict(hit is None,
                     f"{text!r} is absent" if hit is None
                     else f"{text!r} appears at event {hit}")

@@ -52,6 +52,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -208,27 +209,55 @@ _WHERE = ("import pathlib, tcw; "
           "print(pathlib.Path(tcw.__file__).resolve().parent.parent)")
 
 
+#: The second line of a console script whose Python's path is too long for a
+#: first line, or has a space: pip then writes `#!/bin/sh` first, and here the
+#: command that runs the script with that Python.
+_EXEC_LINE = re.compile(r"""'''exec'\s+(?:"([^"]+)"|(\S+))""")
+
+
 def spawned_tcw(env: dict[str, str], cwd: Path) -> dict:
     """Which `tcw` the agent's shell will find, and which source tree it
     imports from, found the way the agent will find it: through `env`'s PATH,
-    from `cwd`. A console script names its interpreter on its first line, so
-    that interpreter is asked where `tcw` comes from."""
+    from `cwd`. A console script names its interpreter on its first line, or
+    on its second (`_EXEC_LINE`), so that interpreter is asked where `tcw`
+    comes from. Where that is not known, `why` says the reason."""
+    def unknown(why: str) -> dict:
+        return {"path": found, "imports_from": None, "why": why}
     found = shutil.which("tcw", path=env.get("PATH"))
     if found is None:
-        return {"path": None, "imports_from": None}
+        return unknown("no `tcw` is on the agent's PATH")
     try:
-        first = Path(found).read_text(encoding="utf-8", errors="replace"
-                                      ).splitlines()[0]
-    except (OSError, IndexError):
-        first = ""
-    interpreter = first[2:].strip().split()[0] if first.startswith("#!") else ""
-    if not interpreter or "python" not in Path(interpreter).name:
-        return {"path": found, "imports_from": None}
-    proc = subprocess.run([interpreter, "-c", _WHERE], cwd=str(cwd), env=env,
-                          capture_output=True, text=True, encoding="utf-8",
-                          stdin=subprocess.DEVNULL)
-    where = proc.stdout.strip() if proc.returncode == 0 else None
-    return {"path": found, "imports_from": where}
+        lines = Path(found).read_text(encoding="utf-8", errors="replace"
+                                      ).splitlines()[:2]
+    except OSError as error:
+        return unknown(f"it cannot be read: {error.strerror or error}")
+    first = lines[0] if lines else ""
+    words = first[2:].split() if first.startswith("#!") else []
+    interpreter = words[0] if words else ""
+    if Path(interpreter).name == "sh" and len(lines) > 1:
+        named = _EXEC_LINE.match(lines[1])
+        if named:
+            interpreter = named[1] or named[2]
+    if "python" not in Path(interpreter).name:
+        return unknown(f"its first line names no Python: {first[:80]!r}")
+    try:
+        proc = subprocess.run([interpreter, "-c", _WHERE], cwd=str(cwd), env=env,
+                              capture_output=True, text=True, encoding="utf-8",
+                              stdin=subprocess.DEVNULL)
+    except OSError as error:
+        return unknown(f"its Python, {interpreter}, does not run: {error.strerror or error}")
+    if proc.returncode != 0:
+        said = proc.stderr.strip().splitlines()
+        return unknown(f"its Python, {interpreter}, cannot import `tcw`: "
+                       f"{said[-1] if said else f'exit {proc.returncode}'}")
+    return {"path": found, "imports_from": proc.stdout.strip()}
+
+
+def tcw_source(tcw: dict) -> str:
+    """Where a `spawned_tcw` result imports from, or why that is not known."""
+    if tcw.get("imports_from"):
+        return f"imports from {tcw['imports_from']}"
+    return f"could not be traced to a source tree ({tcw.get('why') or 'no reason recorded'})"
 
 
 def check_isolation(case: dict, arm: str, init: dict,
@@ -244,8 +273,10 @@ def check_isolation(case: dict, arm: str, init: dict,
     problems = []
     if tcw is not None and tcw.get("imports_from") != str(REPO):
         problems.append(
-            f"the agent's `tcw` ({tcw.get('path')}) imports from "
-            f"{tcw.get('imports_from')}, not this checkout ({REPO})")
+            f"the agent's `tcw` ({tcw.get('path')}) {tcw_source(tcw)}, "
+            f"not this checkout ({REPO})" if tcw.get("imports_from") else
+            f"the agent's `tcw` ({tcw.get('path')}) {tcw_source(tcw)}, so whether it "
+            f"is this checkout's ({REPO}) is not known")
     # Claude Code's own plugins are listed with the path `builtin` and load in
     # every session whatever the settings say, so both arms carry the same
     # ones and no arm can leave them out. They are not a leaked plugin.
@@ -420,8 +451,7 @@ def main(argv: list[str] | None = None) -> int:
               + "; no allow rules; your own Claude Code settings are not "
                 "loaded")
         found = spawned_tcw(agent_env(), REPO.parent)
-        print(f"agent's tcw: {found['path']}, imports from "
-              f"{found['imports_from']}"
+        print(f"agent's tcw: {found['path']}, {tcw_source(found)}"
               + ("" if found["imports_from"] == str(REPO)
                  else "  <- NOT this checkout"))
         for case in chosen:

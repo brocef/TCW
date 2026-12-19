@@ -414,3 +414,23 @@ def test_the_manifest_records_what_grading_cannot_guess(customized):
         "completed"}
     assert set(manifest["stage_items"]) == {
         "spec", "plan", "implement", "review", "qa", "postmortem"}
+
+
+def test_case_b9_names_a_defect_the_seeded_code_has(control):
+    """B9's prompt says what a person ran into: a row with no amount stops
+    `src/reports.py` with a KeyError. An empty report does not (TCW-93)."""
+    root, _ = control
+    cases = json.loads((Path(grade.__file__).parent / "evals.json").read_text(encoding="utf-8"))
+    (b9,) = [c for group in cases.values() if isinstance(group, list)
+             for c in group if c["id"] == "B9"]
+    assert "a row with no amount" in b9["prompt"] and "KeyError" in b9["prompt"]
+
+    def report(rows):
+        return subprocess.run(
+            [sys.executable, "-c", f"from src.reports import render_report; "
+                                   f"print(render_report('a', {rows!r}))"],
+            cwd=root, capture_output=True, text=True, encoding="utf-8",
+            stdin=subprocess.DEVNULL)
+    failed = report([{"label": "Hosting"}])
+    assert failed.returncode != 0 and "KeyError: 'amount'" in failed.stderr
+    assert report([]).returncode == 0
