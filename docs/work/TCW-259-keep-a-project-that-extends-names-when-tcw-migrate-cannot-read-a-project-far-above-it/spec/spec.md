@@ -10,7 +10,9 @@ On 2026-12-18, with the code of `main`. `n0` has the upstream `n1`; `p` has the 
 
 ## Problem
 
-`_classify` in `tcw/migrate/config.py` first asks whether a parent already passes on what the entry names. When a project in that graph was not read (`self.absent`), it looks the project up so that a blocker says why, and returns. `n1` is there and has no problem, so there is no blocker: this run does not read it because it is reached only across `n0`'s own upstream entry (TCW-211). The function returned all the same, without the link and without a word.
+`_classify` in `tcw/migrate/config.py` first asks whether a parent already passes on what the entry names. When a project in that graph was not read (`self.absent`), it looks the project up so that a blocker says why, and returns. `n1` is there and has no problem, so there is no blocker: this run does not read it because it is reached only across an upstream entry (TCW-211). The function returned all the same, without the link and without a word.
+
+Migrating the parents first does not always help. A run never goes past an upstream entry of the project it migrates (`_walk_to` in `tcw/migrate/family.py`). So with an upstream `u` of `c0` itself, and any parent of `u`, the link is lost in both orders.
 
 ## Goals
 
@@ -22,9 +24,11 @@ On 2026-12-18, with the code of `main`. `n0` has the upstream `n1`; `p` has the 
 
 ## Design
 
-When a project of the graph was not read and nothing stops the run, the entry is converted as if no parent passed it on. Should one of the unread projects pass it on after all, the link is one more than needed. It adds nothing to what is inherited. The link left out takes something away.
+When a project of the graph was not read and nothing stops the run, the entry is converted as if no parent passed it on. Should one of the unread projects pass it on after all, the link is one more than needed. It brings in no project more. It can change which project wins where two give the same thing: the load order may have no solution with it, and `tcw validate` then warns. The link left out takes something away, with no warning at all.
 
 A blocker in its place would stop a run that can be done right.
+
+A related 3.x project is converted the same way to predict its links. When it extends a project that is not on this machine, the run now stops and says so (B5), as it already does where no project is unread.
 
 ## Abstraction litmus test
 
@@ -33,15 +37,15 @@ No new operation. `tcw migrate` converts files of the repository.
 ## Use cases
 
 - **UC-3, UC-4:** families with several levels, migrated one project at a time in any order.
-- **S-9 (upgrades):** a project already migrated child first may lack a parent. The release note says what to compare.
+- **S-9 (upgrades):** a project already migrated may lack a parent. The release note says what to compare.
 
 ## Acceptance criteria
 
 1. The reproduction: `c0` has the same parents in both orders, for `taxonomy` and for `capabilities`.
-2. The same when `n1` is not on this machine.
+2. The same when `n1` is not on this machine, and when the unread project is the parent of an upstream of `c0` itself.
 3. Where a blocker says why a project could not be read, the run stops as today.
 4. Every other test of `tcw migrate` passes unchanged.
 
 ## Risks
 
-A link that is not needed can take part in the load order. `tcw validate` warns when that leaves no order.
+A link that is not needed takes part in the load order, so a project migrated child first can let another project win than it does with the parents first. `tcw validate` warns of it once all are migrated; the run itself cannot know.
