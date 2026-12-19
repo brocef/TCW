@@ -37,7 +37,8 @@ from tcw.findings import Finding
 from tcw.ids import FullId
 from tcw.output import shown
 from tcw.removal import remove_empty_folder
-from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
+from tcw.project_files import (VERSION_KEY, is_newer, version_line, version_problem,
+                               without_version)
 from tcw.output import path_text
 from tcw.store.project import _is_dir, _is_file
 from tcw.store.yaml_source import safe_load
@@ -737,10 +738,17 @@ def _versioned(data) -> tuple[dict | None, str | None]:
 
 def version_line_in(text: str) -> str | None:
     """The `tcw-version` line of the YAML `text`, exactly as written and
-    wherever it stands, or None."""
+    wherever it stands, or None. A line that does not give the version by
+    itself, its value on the next line or a comma after it, as in JSON, is
+    none: kept alone, it would leave a file that cannot be read (TCW-153)."""
     for line in text.splitlines():
         if _VERSION_LINE.match(line):
-            return line + "\n"
+            try:
+                alone = safe_load(line)
+            except yaml.YAMLError:
+                return None
+            whole = version_problem(alone, state=True) is None or is_newer(alone)
+            return line + "\n" if whole else None
     return None
 
 

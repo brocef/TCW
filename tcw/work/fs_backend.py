@@ -30,7 +30,7 @@ import yaml
 from tcw.errors import BackendError, MovedWithoutNote, NotFound, Refused, UsageError
 from tcw.findings import Finding
 from tcw.ids import length_problem
-from tcw.object_folders import (STATE_FILES, existing_version_line, id_problem, is_object,
+from tcw.object_folders import (STATE_FILES, id_problem, is_object,
                                 length_problems, move_object_folder, objects_below,
                                 shape_problems, state_text, walk)
 from tcw.reference_fields import fields_of
@@ -223,13 +223,12 @@ def _state_text(path: Path, item: Item, raw_stage: str) -> str:
     this TCW's, for a new file), the `id` a person wrote, kept, and the
     item's properties (Design 1.3, 1.4)."""
     data = _dump(item, raw_stage)
-    if existing_version_line(path) is not None:
-        try:
-            old = safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, yaml.YAMLError):
-            old = None
-        if isinstance(old, dict) and "id" in old:
-            data = {"id": old["id"], **data}
+    try:
+        old = safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):    # a new file, or unreadable
+        old = None
+    if isinstance(old, dict) and "id" in old:
+        data = {"id": old["id"], **data}
     return state_text(path, data)
 
 

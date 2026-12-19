@@ -494,9 +494,11 @@ def view_of(mapping: dict, family, own: dict[str, set[str]]) -> View:
             view.sources.setdefault(pid, {})[axis] = ancestor_paths(axis, pid, family)
             member = family.quiet(pid) if family is not None else None
             if member is not None and not member.three_x:
-                moved = member_record(member, family).get("moved")
-                if isinstance(moved, dict):
-                    view.moved[pid] = {str(k): str(v) for k, v in moved.items()}
+                recorded, unusable = member_record(member)
+                if unusable is not None:
+                    view.unusable[pid] = unusable
+                view.moved[pid] = {str(k): str(v)
+                                   for k, v in recorded.get("moved", {}).items()}
     return view
 
 
@@ -604,6 +606,7 @@ def plan_stores(root: Path, mapping: dict, project: str, *,
             covered.add(f"{store.rel}/{id_path}/{STATE_3X[store.namespace]}")
         out.reports += _resources_reports(store, kept)
     _text_writes(root, planned, moved, mentions, covered, owners, out)
-    out.blockers += list({(b.code, b.where, b.why): b for b in owners.blockers}.values())
+    out.blockers += list({(b.code, b.where, b.why): b for b in owners.blockers
+                          if b not in out.blockers}.values())
     out.owners = owners.given
     return out

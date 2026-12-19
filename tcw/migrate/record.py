@@ -18,8 +18,13 @@ from tcw.migrate.model import Blocker, Write, file_digest
 from tcw.project_files import (TCW_FOLDER, is_newer, version_line, version_problem,
                                without_version)
 from tcw.store.config_edit import read_text
+from tcw.store.yaml_source import UniqueKeyLoader, load
 
 RECORD = f"{TCW_FOLDER}/tcw-migration.yaml"
+
+#: Each section a run adds to, and what it is.
+SECTIONS = {"capability-ids": (dict, "a mapping"), "moved": (dict, "a mapping"),
+            "removed": (list, "a list")}
 
 
 class RecordUnusable(ValueError):
@@ -40,32 +45,37 @@ class RecordUnusable(ValueError):
 
 def read_record(root: Path) -> dict:
     """The record of the project at `root`, without its version; `{}` when
-    there is none, or an empty file. Raises `RecordUnusable`."""
+    there is none, or an empty file. A section with no value is left out.
+    Raises `RecordUnusable`, for a key given twice too, of which a plain
+    reader keeps only the last."""
     try:
         text = read_text(Path(root) / RECORD)
-        data = yaml.safe_load(text) if text else None
+        if not (text or "").strip():
+            return {}
+        data = load(text, RECORD, UniqueKeyLoader)
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         raise RecordUnusable(f"cannot be read: {error}") from None
-    if data is None:
-        return {}
+    if data is None:                     # only comments
+        data = {}
     if not isinstance(data, dict):
         raise RecordUnusable("is not a migration record: it must be a mapping")
     problem = version_problem(data, state=True)
     if problem is not None:
         raise RecordUnusable(problem, is_newer(data))
-    return without_version(data)
+    for key, (kind, name) in SECTIONS.items():
+        if data.get(key) is not None and not isinstance(data[key], kind):
+            raise RecordUnusable(f"is not a migration record: {key} must be {name}")
+    return {key: value for key, value in without_version(data).items()
+            if value is not None or key not in SECTIONS}
 
 
-def member_record(member, family) -> dict:
-    """The record of `member`, a related project; `{}`, and B21 among the
-    family's blockers, when this TCW cannot read it."""
+def member_record(member) -> tuple[dict, Blocker | None]:
+    """The record of `member`, a related project, and None; or `{}` and B21,
+    for the caller to report when the run needs the record."""
     try:
-        return read_record(member.folder)
+        return read_record(member.folder), None
     except RecordUnusable as error:
-        blocker = error.blocker(member.folder / RECORD)
-        if blocker not in family.blockers:
-            family.blockers.append(blocker)
-        return {}
+        return {}, error.blocker(member.folder / RECORD)
 
 
 def plan_record(root: Path, ids: dict[str, str], moved: dict[str, str] | None = None,
@@ -77,8 +87,8 @@ def plan_record(root: Path, ids: dict[str, str], moved: dict[str, str] | None = 
         return None
     path = Path(root) / RECORD
     old = read_record(root)
-    merged = {key: (dict(value) if isinstance(value, dict) else list(value))
-              for key, value in old.items() if isinstance(value, (dict, list))}
+    merged = {key: value.copy() if isinstance(value, (dict, list)) else value
+              for key, value in old.items()}
     conversions = []
     for key, new in (("capability-ids", ids), ("moved", moved or {})):
         if not new:

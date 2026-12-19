@@ -794,12 +794,16 @@ def test_a_parent_is_read_as_its_own_run_writes_it(tcw, tmp_path):
     assert said == found == "n2, n1, n0, p, c0"
 
 
-def _random_family(rng):
+def _random_family(rng, nothing=0.0):
     """Up to six projects above "p", each with parents only among those
     after it, so no loop can form; p's own parents in a random order; and
     one or two projects below p, each with p or the one before it as a
-    parent, and another project or two as well."""
-    from tcw.store.base import ParentLink
+    parent, and another project or two as well. Each link passes nothing
+    with the probability `nothing`."""
+    from tcw.store.base import AXES, ParentLink as Link
+
+    def ParentLink(pid):
+        return Link(pid, frozenset() if nothing and rng.random() < nothing else frozenset(AXES))
     names = [f"n{i}" for i in range(rng.randint(2, 6))]
     links = {}
     for index, name in enumerate(names):
@@ -822,7 +826,8 @@ def _below_graphs(links, below):
     return [(pid, links) for pid in below]
 
 
-def test_a_reorder_is_written_only_when_it_keeps_the_load_order():
+@pytest.mark.parametrize("nothing", [0.0, 0.3])
+def test_a_reorder_is_written_only_when_it_keeps_the_load_order(nothing):
     """Over random families: whenever the parents of p are reordered, the
     reordered list's load order is the one 4.0 would use for the list as
     written (its depth-first fallback), with no warning, so no value
@@ -833,7 +838,7 @@ def test_a_reorder_is_written_only_when_it_keeps_the_load_order():
     rng = random.Random(118)
     reordered = 0
     for _ in range(300):
-        links, below = _random_family(rng)
+        links, below = _random_family(rng, nothing)
         written = load_order_of("p", links)
         kept = order_keeping_values("p", links, below=_below_graphs(links, below))
         if kept is None:

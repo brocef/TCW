@@ -67,6 +67,8 @@ class _Source:
     gone: set[str]
     folder: Path | None
     record: bool
+    #: B21, when the source's record cannot be read.
+    unusable: Blocker | None = None
 
 
 def pointers(store, convert: list[str]) -> dict[str, str]:
@@ -104,14 +106,14 @@ def _sources(mapping: dict, family) -> dict[str, _Source]:
                    if cap_id} if ledger else {}
             out[pid] = _Source(ids, set(), folder, False)
             continue
-        recorded = member_record(member, family)
+        recorded, unusable = member_record(member)
         ids = recorded.get("capability-ids")
         ids = {str(k): str(v) for k, v in ids.items()} if isinstance(ids, dict) else {}
         layout = member_layout(member)
         gone = {path for path in ids.values()
                 if folder is None
                 or not is_object(folder, "capabilities", path, layout=layout)}
-        out[pid] = _Source(ids, gone, folder, bool(recorded))
+        out[pid] = _Source(ids, gone, folder, bool(recorded), unusable)
     return out
 
 
@@ -136,6 +138,8 @@ def plan_overrides(store, convert: list[str], kept: set[str], mapping: dict, fam
     if not found:
         return out
     sources = _sources(mapping, family)
+    unusable = [s.unusable for s in sources.values() if s.unusable is not None]
+    out.blockers += unusable
     by_target: dict[str, str] = {}
     for path, pointer in found.items():
         where = f"{store.rel}/{path}/{STATE_3X['capabilities']}"
@@ -147,6 +151,8 @@ def plan_overrides(store, convert: list[str], kept: set[str], mapping: dict, fam
             refuse(f"names this project's own capability {store.rel}/{own_ids[pointer]}")
             continue
         matches = override_target_3x(pointer, {pid: s.ids for pid, s in sources.items()})
+        if not matches and unusable:
+            continue             # the record that cannot be read may name it
         if not matches:
             unrecorded = [pid for pid, s in sources.items()
                           if not s.record and s.folder is not None and not s.ids
