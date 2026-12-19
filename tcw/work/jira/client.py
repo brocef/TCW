@@ -152,17 +152,16 @@ def missing_credentials(config, missing: list[str]) -> str:
     (TCW-149); the project's shared file for a config that does not."""
     names = {"email-env": config.email_env, "token-env": config.token_env}
     sources = getattr(config, "credentials_from", {})
-    parts, files = [], set()
-    for key in missing:
-        source = sources.get(key)
-        variable = source.variable if source is not None else None
-        file = None if variable else (source.file if source is not None
-                                      else ".tcw/tcw-config.yaml")
-        files.add(file)
-        parts.append(f"{variable}, which sets work.jira.credentials.{key}" if variable else
-                     f"work.jira.credentials.{key} in {file}")
-    fix = (f"work.jira.credentials in {files.pop()}" if len(files) == 1 and None not in files
-           else " and ".join(parts))
+    variables = {key: sources[key].variable for key in missing
+                 if key in sources and sources[key].variable}
+    files = {key: sources[key].file if key in sources else ".tcw/tcw-config.yaml"
+             for key in missing if key not in variables}
+    if not variables and len(set(files.values())) == 1:
+        fix = f"work.jira.credentials in {files[missing[0]]}"
+    else:
+        fix = " and ".join(
+            f"{variables[key]}, which sets work.jira.credentials.{key}" if key in variables
+            else f"work.jira.credentials.{key} in {files[key]}" for key in missing)
     return (f"Jira credentials are not set: {', '.join(names[key] for key in missing)}. "
             f"Export them, or correct {fix}.")
 
