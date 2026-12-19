@@ -1,0 +1,5 @@
+new:
+    - tcw.capabilities/taxonomy/change-a-terms-parent
+changed:
+    - tcw.capabilities/taxonomy/rename-or-move-a-term
+removed: []
