@@ -259,6 +259,8 @@ Some of the reports need a word more:
   `.tcw/tcw-manifest.local.yaml`, which is not shared. Everyone else who works
   in the project must add their own `.tcw/tcw-manifest.local.yaml` entry for
   the project it names; their own `tcw migrate` cannot do it for them.
+  It also names the folder of a project that only a reference names, when the
+  shared entry for it could not be written.
 - **B10** is a reference 3.x gave no single owner, including a
   `capabilities.yaml` entry 3.x could not route: one in a project that keeps no
   capabilities ledger, naming no child project. It is also an entry under

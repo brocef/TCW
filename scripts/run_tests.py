@@ -38,13 +38,14 @@ NO_TESTS = 5        # pytest's exit code when it collected none
 def files_under(paths: list[str]) -> list[Path]:
     """The test files under `paths`, each once, as pytest finds them by name."""
     found: dict[Path, None] = {}
+    root = ROOT.resolve()
     for text in paths:
-        path = Path(text) if Path(text).is_absolute() else ROOT / text
-        if not path.exists():
-            raise SystemExit(f"run_tests: there is no {text}")
+        path = (root / text).resolve()
+        if not path.exists() or not path.is_relative_to(root):
+            raise SystemExit(f"run_tests: there is no {text} in this repository")
         for file in [path] if path.is_file() else sorted(
                 {*path.rglob("test_*.py"), *path.rglob("*_test.py")}):
-            found[file.relative_to(ROOT)] = None
+            found[file.relative_to(root)] = None
     return list(found)
 
 
@@ -68,6 +69,10 @@ def counts(output: str) -> dict[str, int]:
     """What the last line of a pytest run says, by outcome."""
     lines = [line for line in output.splitlines() if COUNT.search(line)]
     return {word: int(n) for n, word in COUNT.findall(lines[-1])} if lines else {}
+
+
+def named(files: list[Path]) -> str:
+    return " ".join(file.as_posix() for file in files)
 
 
 def pytest_command() -> str:
@@ -122,12 +127,11 @@ def main(argv: list[str] | None = None) -> int:
             if code not in (0, NO_TESTS):
                 bad.append(n)
                 print(output, flush=True)
-                print(f"run_tests: exit code {code} from: pytest "
-                      f"{' '.join(map(str, parts[n]))}", flush=True)
+                print(f"run_tests: exit code {code} from: pytest {named(parts[n])}", flush=True)
             else:
                 shutil.rmtree(temp / str(n), ignore_errors=True)
             if args.times:
-                print(f"{seconds:7.1f} s  {' '.join(map(str, parts[n]))}", flush=True)
+                print(f"{seconds:7.1f} s  {named(parts[n])}", flush=True)
     code, listing, _ = collected.result()
     expected = sum("::" in line for line in listing.splitlines())
     ran = sum(total.get(word, 0) for word in OUTCOMES)
@@ -136,13 +140,14 @@ def main(argv: list[str] | None = None) -> int:
           f"{args.jobs} at a time")
     if code:
         print(listing)
-    if code or ran != expected:
+    wrong = bool(code) or ran != expected or not expected
+    if wrong:
         print(f"run_tests: {expected} tests were collected and {ran} reported a result")
     if bad:
         print(f"run_tests: {len(bad)} parts failed; their temporary folders are in {temp}")
     else:
         shutil.rmtree(temp, ignore_errors=True)
-    return 1 if bad or code or ran != expected else 0
+    return 1 if bad or wrong else 0
 
 
 if __name__ == "__main__":

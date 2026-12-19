@@ -561,6 +561,38 @@ def _relative(root: Path, folder: Path) -> str:
     return _posix(os.path.relpath(folder, root))
 
 
+def _entry_path(root: Path, folder: Path, pid: str, url: str | None = None,
+                written: str | None = None) -> str:
+    """`folder`, the project `pid`, as the relative `path` of an entry in the
+    shared manifest of the project at `root`: `written`, or the path from
+    `root`. In a linked git worktree TCW 4 reads a path that leads out of
+    the worktree from the same place in the main checkout
+    (`entry_config_path`), which may lie deeper or less deep, and the main
+    checkout itself reads it once the branch is merged. So there it must
+    lead to the project from both places, or else it is the path from the
+    main checkout's place. `url`: the repository the entry names."""
+    import os
+    from tcw.migrate.family import declared_id
+    from tcw.store.project import entry_config_path, root_of, worktree_anchors
+    written = written or _relative(root, folder)
+    anchors = worktree_anchors(root)
+    if anchors is None or not root.is_relative_to(anchors[0]):
+        return written
+    top, main = anchors
+    if Path(os.path.normpath(root / written)).is_relative_to(top):
+        return written
+    there = main / root.relative_to(top)
+
+    def leads(path: str) -> bool:
+        read = root_of(entry_config_path(root / SENTINEL, path, url, anchors))
+        return os.path.realpath(read) == os.path.realpath(folder)
+
+    if leads(written) and declared_id(Path(os.path.normpath(there / written))) == pid:
+        return written
+    from_main = _relative(there, folder)
+    return from_main if leads(from_main) or not leads(written) else written
+
+
 def plan_manifests(root: Path, located: list[Located], project_id: str, family,
                    consulted: list[str]) -> ManifestPlan:
     """C4: for each project `located` names, the 3.x entry's location as an
@@ -585,10 +617,10 @@ def add_named(root: Path, references, links: "Links", family, project_id: str,
               out: ManifestPlan) -> None:
     """An entry in `out` for each project that only the full identifiers the
     run writes (`references`) name, where TCW 4, asked from this project,
-    would not find the folder the run read (TCW-263). A relation, and a
-    project an `extends` names, had its decision in `plan_manifests`. One
-    that a relative places by its `repository` is told by that relative's
-    own manifest, once it is migrated, unless another manifest misplaces it."""
+    would not find the folder the run read (TCW-263). A project of
+    `links.located` had its decision in `plan_manifests`. Such an entry
+    never stops the run: where a relation's entry would, the folder the run
+    read goes in the personal manifest."""
     import os
     if family is None:
         return
@@ -598,15 +630,42 @@ def add_named(root: Path, references, links: "Links", family, project_id: str,
     earlier = _consulted_layers(root, links.consulted, family)
     for pid in sorted(named - decided):
         placed = family.place(pid)
-        if placed is None or not placed.here:
+        if placed is None or not placed.here or _found_without(root, placed, links, earlier):
             continue
-        declared = Path(os.path.realpath(placed.folder))
-        if not _overruled(pid, declared, earlier) and (
-                placed.relation.repository is not None
-                or any(pid in entries for _, layers in earlier for entries in layers.entries)):
-            continue
+        entry = ManifestPlan()
         _plan_entry(root, Located(placed.relation, family.base_of(placed), placed.folder),
-                    out, earlier)
+                    entry, earlier)
+        if entry.blockers:
+            folder = os.path.realpath(placed.folder)
+            entry = ManifestPlan(personal={pid: {"path": folder}}, reports=[Report(
+                "A14", ".tcw/tcw-manifest.local.yaml",
+                f"projects.{pid}.path: {path_text(Path(folder))}, where this run read "
+                f"'{pid}', which a reference names, is only in this file, which is not "
+                f"shared; every other person must add their own "
+                f".tcw/tcw-manifest.local.yaml entry for '{pid}'")])
+        for mine, planned in ((out.shared, entry.shared), (out.personal, entry.personal)):
+            for key, value in planned.items():
+                mine.setdefault(key, value)
+        out.reports += entry.reports
+
+
+def _found_without(root: Path, placed, links: "Links", earlier: list) -> bool:
+    """Whether TCW 4, asked from the project at `root`, finds `placed` where
+    the run read it, with no entry of that project's own. A manifest it
+    reads first must not place it elsewhere, nor may its search find another
+    folder: it refuses to choose between a manifest and its search. One of
+    the two must name the folder. The `repository` of a 3.x project in
+    `links.consulted` counts as a manifest: its own run writes that entry."""
+    import os
+    from tcw.migrate import family as family_module
+    folder = Path(os.path.realpath(placed.folder))
+    if _overruled(placed.id, folder, earlier):
+        return False
+    found = {Path(os.path.realpath(match)) for match in family_module.search_4(root, placed.id)}
+    if found:
+        return found == {folder}
+    return (placed.relation.repository is not None and placed.declared_by in links.consulted
+            or any(placed.id in entries for _, layers in earlier for entries in layers.entries))
 
 
 def _consulted_layers(root: Path, consulted: list[str], family) -> list:
@@ -662,7 +721,7 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> 
         found = family_module.search_4(root, pid)
         if not (len(found) == 1 and Path(os.path.realpath(found[0])) == declared) \
                 or _overruled(pid, declared, earlier):
-            out.shared.setdefault(pid, {"path": _relative(root, declared)})
+            out.shared.setdefault(pid, {"path": _entry_path(root, declared, pid)})
         return
     if repo is None:
         found = family_module.search_4(root, pid)
@@ -696,7 +755,7 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> 
                 shared["path"] = m5
         else:
             shared["path"] = locator if base == root else \
-                _relative(root, base / locator)
+                _moved(root, base / locator, declared, pid, repo)
     elif repo is not None and repo.checkout:
         written = _posix(Path(repo.checkout) / subfolder) if subfolder else repo.checkout
         if _absolute_text(repo.checkout):                                   # M4
@@ -704,7 +763,8 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> 
             shared["path"] = m5
             only_here = _only_here(root, base, relation, written)
         else:
-            shared["path"] = written if base == root else _relative(root, base / written)
+            shared["path"] = written if base == root else \
+                _moved(root, base / written, declared, pid, repo)
     elif repo is not None:                                                  # M5
         shared["path"] = m5
         target = Path(os.path.normpath(root / m5))
@@ -737,6 +797,16 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> 
         if only_here is not None and pid not in out.personal:
             out.reports.append(only_here)
         out.personal.setdefault(pid, personal)
+
+
+def _moved(root: Path, target: Path, declared: Path | None, pid: str, repo) -> str:
+    """The path of another project's entry, which names `target`, as an entry
+    of the project at `root`. `declared` is the folder TCW 3 read it as,
+    None when that is not on this machine."""
+    written = _relative(root, target)
+    if declared is None:
+        return written
+    return _entry_path(root, declared, pid, repo.url if repo is not None else None, written)
 
 
 def _only_here(root: Path, base: Path, relation, path: str) -> Report:
@@ -833,10 +903,10 @@ class Links:
     #: The projects of the family, found on this machine, that inherit
     #: capabilities from this one once converted (D4).
     below: list[str] = field(default_factory=list)
-    #: The 4.0 projects of the family whose manifests 4.0 reads, from this
+    #: The projects of the family whose manifests 4.0 reads, from this
     #: project once converted, before its search: its ancestors in load
     #: order, then the projects below it by any parent link (TCW-166
-    #: Design 3; M6 reads them).
+    #: Design 3; M6 reads them). One that is still 3.x has no manifest yet.
     consulted: list[str] = field(default_factory=list)
 
     def edits(self, text: str | None = None) -> list:
@@ -1370,7 +1440,7 @@ def _below(project_id: str, family, converter, children: list[str]) -> list[str]
 
 
 def _consulted(project_id: str, order: tuple[str, ...], family, converter) -> list[str]:
-    """`Links.consulted`: the 4.0 projects among `project_id`'s converted
+    """`Links.consulted`: the projects among `project_id`'s converted
     ancestors (`order`, its load order) and the projects of the family on
     this machine whose converted links lead up to it, by any parent link,
     as 4.0's lookup consults them (`FsProjectRegistry._family`). Called
@@ -1384,7 +1454,7 @@ def _consulted(project_id: str, order: tuple[str, ...], family, converter) -> li
     out: list[str] = []
     for pid in [*order, *below]:
         member = family.quiet(pid) if pid != project_id else None
-        if member is not None and not member.three_x and pid not in out:
+        if member is not None and pid not in out:
             out.append(pid)
     return out
 

@@ -76,8 +76,24 @@ def test_a_file_without_tests_is_no_failure(suite):
 def test_only_the_paths_given_are_run(suite, capsys):
     assert run_tests.main(["tests/deep", "tests/deep/test_two.py"]) == 0
     assert "2 passed, 1 xfailed" in capsys.readouterr().out
-    with pytest.raises(SystemExit, match="there is no tests/test_gone.py"):
-        run_tests.main(["tests/test_gone.py"])
+    for path in ("tests/test_gone.py", ".."):
+        with pytest.raises(SystemExit, match=f"there is no {path} in this repository"):
+            run_tests.main([path])
+
+
+def test_a_run_that_counts_no_test_fails(suite, capsys, monkeypatch):
+    """With another `-q`, pytest prints neither its counts nor its list."""
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-q")
+    assert run_tests.main([]) == 1
+    assert "0 tests were collected" in capsys.readouterr().out
+
+
+def test_the_repository_is_not_on_the_module_search_path(suite):
+    """It is under `python -m pytest`, which hides a missing `pythonpath`."""
+    (suite / "beside.py").write_text("", encoding="utf-8")
+    (suite / "tests/test_three.py").write_text("def test_e():\n    import beside\n",
+                                               encoding="utf-8")
+    assert run_tests.main([]) == 1
 
 
 @pytest.mark.parametrize("most", [1, 2, 7, 1000])
