@@ -868,6 +868,30 @@ def test_ac35_a_kept_answer_that_changes_stops_the_run(tmp_path, stand_in_git):
     assert again.code == 0 and "nothing to fetch" in again.err, again
 
 
+def test_a_linked_worktree_is_told_to_use_the_manifest_it_borrows(tmp_path, stand_in_git):
+    """TCW-257: one made in the worktree would hide the main checkout's."""
+    lib = make_remote(tmp_path, "lib", project_files("lib"))
+    core = make_remote(tmp_path, "core", project_files("core", manifest={
+        "lib": {"path": "../lib-else", "repository": str(lib)}}))
+    (tmp_path / "main").mkdir()
+    make_project(tmp_path / "main", "lib")
+    app = make_project(tmp_path / "main", "app")
+    connect_projects(app, "parent", "core", "lib")
+    write_manifest(app, {"core": {"path": "../repos/core", "repository": str(core)}})
+    real_git(app, "init", "-q")
+    real_git(app, "add", "-A")
+    real_git(app, "commit", "-qm", "app")
+    real_git(app, "worktree", "add", "-q", str(tmp_path / "wt" / "app"))
+    write_manifest(app, {"tools": "../tools"}, local=True)
+    stand_in_git.allow_clone()
+    done = provision(tmp_path / "wt" / "app", env=PERSONAL)
+    personal = path_text(app.resolve() / ".tcw" / "tcw-manifest.local.yaml")
+    assert done.code == 1 and f"add an entry for 'lib' to {personal}, which" in done.err, done.err
+    write_manifest(app, {"tools": "../tools", "lib": "../lib"}, local=True)
+    again = provision(tmp_path / "wt" / "app", env=PERSONAL)
+    assert again.code == 0, again
+
+
 def test_the_manifest_named_is_the_one_the_active_project_makes_the_lookup_read(tmp_path, stand_in_git):
     """TCW-257: `mid` is in a linked worktree and its main checkout has a
     personal manifest, but `app`, in no worktree, reads `mid`'s own."""
