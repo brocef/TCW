@@ -2830,7 +2830,11 @@ test("TCW-245 C15: a failed list read after a create does not look like a failed
             /^Saved, but the lists could not be read again: /
         )
     ).toBeInTheDocument()
-    expect(screen.getByTestId("where")).toHaveTextContent("/taxonomy/ledger")
+    await waitFor(() =>
+        expect(screen.getByTestId("where")).toHaveTextContent(
+            "/taxonomy/ledger"
+        )
+    )
     expect(warningBox()).not.toBeNull()
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull()
     expect(
