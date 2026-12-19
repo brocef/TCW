@@ -421,19 +421,33 @@ class Relations:
     reports: list[Report] = field(default_factory=list)
     blockers: list[Blocker] = field(default_factory=list)
 
-    def edits(self) -> list:
+    def edits(self, text: str | None = None) -> list:
         """The edits of the shared file (Decided 9): `projects:` removed, and
-        `parents:` and `children:` set after `id`."""
-        from tcw.store.config_edit import RemoveTop, SetTop
+        `parents:` and `children:` set after `id`. From the file's `text`,
+        the comments of each entry go above the item it becomes, and those
+        directly above `projects:` go above the first of the two keys
+        (TCW-163)."""
+        from tcw.store.config_edit import RemoveTop, SetTop, block_comments
         if not self.present:
             return []
-        out: list = [RemoveTop("projects")]
+        comments = block_comments(text, "projects")
+
+        def above(ids, *groups) -> tuple[tuple[str, ...], ...]:
+            """Each item's comments: those of the entries it comes from. A
+            child that an `extends` names becomes a parent (D6)."""
+            return tuple(tuple(
+                c for group in (groups if pid in self.children else (*groups, "children"))
+                for c in comments.entries.get((group, pid), ())) for pid in ids)
+        out: list = [RemoveTop("projects", comments=text is not None)]
         if self.parents:
-            out.append(SetTop("parents", [link.value() for link in self.parents],
-                              after="id"))
+            out.append(SetTop("parents", [link.value() for link in self.parents], "id",
+                              comments.lead,
+                              above([link.id for link in self.parents], "parent", "upstream")))
         if self.children:
             out.append(SetTop("children", list(self.children),
-                              after="parents" if self.parents else "id"))
+                              "parents" if self.parents else "id",
+                              () if self.parents else comments.lead,
+                              above(self.children, "children")))
         return out
 
 
@@ -793,10 +807,10 @@ class Links:
     #: Design 3; M6 reads them).
     consulted: list[str] = field(default_factory=list)
 
-    def edits(self) -> list:
-        """`projects:` removed and the links set (only when the file has
-        `projects:`), then each `extends` removed."""
-        return self.relations.edits() + self.extends_edits
+    def edits(self, text: str | None = None) -> list:
+        """`projects:` removed and the links set (only when the file, whose
+        text is `text`, has `projects:`), then each `extends` removed."""
+        return self.relations.edits(text) + self.extends_edits
 
 
 def _parent_links(links: list[Link]):
@@ -1354,13 +1368,18 @@ def _d1(rel: str, project_id: str, mapping: dict, graph: dict, family,
     from tcw.store.base import passing
     out = []
     for axis in EXTENDED_AXES:
-        new = sorted(pid for pid in passing(axis, project_id, graph)
-                     - {project_id} - _passed_by_3x(axis, mapping, family)
+        passed, perhaps = _passed_by_3x(axis, mapping, family, graph)
+        new = sorted(pid for pid in passing(axis, project_id, graph) - {project_id} - passed
                      if ancestor_paths(axis, pid, family))
-        if new:
-            out.append(Report("D1", rel, f"parents: now inherits {axis} from "
-                                         f"{', '.join(repr(n) for n in new)}, which "
-                                         f"TCW 3 did not pass to this project"))
+        for known, said in (
+                (True, ", which TCW 3 did not pass to this project"),
+                (False, "; whether TCW 3 passed it to this project is not known, since a "
+                        "project migrated before this one no longer says which parents it "
+                        "extended")):
+            named = [repr(pid) for pid in new if (pid not in perhaps) == known]
+            if named:
+                out.append(Report("D1", rel, f"parents: now inherits {axis} from "
+                                             f"{', '.join(named)}{said}"))
     work = mapping.get("work") if isinstance(mapping.get("work"), dict) else {}
     for pid in sorted(passing("config", project_id, graph) - {project_id}):
         member = family.quiet(pid)
@@ -1387,18 +1406,29 @@ def _d1(rel: str, project_id: str, mapping: dict, graph: dict, family,
     return out
 
 
-def _passed_by_3x(axis: str, mapping: dict, family) -> set[str]:
-    """The projects 3.x passed `axis` to the project read as `mapping`
+def _passed_by_3x(axis: str, mapping: dict, family, graph: dict
+                  ) -> tuple[set[str], set[str]]:
+    """The projects 3.x passed `axis` to the project read as `mapping`, and
+    those it may have passed
     (`tcw/store/fs.py` at v3.0.2): for capabilities, the ones its own
     `extends` names (`list_all`, `:2389-2395`); for taxonomy, those and the
     ones they reach in turn (`taxonomy_reach_3x`). `projects:` passed
-    neither. Only a migrated project's links naming taxonomy are followed,
-    so that a project 3.x may not have passed is reported rather than
-    left out."""
+    neither. A migrated project's link naming taxonomy was an `extends`. One
+    passing everything may have been (E1), and an `extends` naming a project
+    further up was removed as already inherited, so its file does not
+    say which of the projects above it in `graph` it extended: each of them
+    is in the second set (TCW-161), which holds the first one's too."""
+    from tcw.store.base import passing
     named = extended_by(mapping)[axis]
     if axis != "taxonomy":
-        return set(named)
-    return set(taxonomy_reach_3x(named, family, plain=False))
+        return set(named), set()
+    passed = set(taxonomy_reach_3x(named, family, plain=False))
+    perhaps = set(taxonomy_reach_3x(named, family, plain=True))
+    for pid in list(perhaps):
+        member = family.quiet(pid)
+        if member is not None and not member.three_x:
+            perhaps |= passing(axis, pid, graph)
+    return passed, perhaps
 
 
 def taxonomy_reach_3x(named: list[str], family, *, plain: bool) -> list[str]:

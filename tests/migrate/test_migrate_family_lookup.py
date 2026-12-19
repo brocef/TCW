@@ -1111,3 +1111,124 @@ def test_an_ancestor_that_an_extends_adds_is_above_before_the_links_are_converte
     forget_registries()
     checked = tcw(["validate"], a)
     assert checked.code == 0 and "0 errors, 0 warnings" in checked.out + checked.err, checked
+
+
+# ── TCW-221: the order of the active project's children ─────────────────────
+
+def two_places_for_z(tmp_path: Path, order: tuple[str, str], second: str = "z2") -> Path:
+    """`ws` (3.x, ID `a`) has the children `s` (3.x) and `m` (4.0) in `order`,
+    the upstream `x`, and extends `e`'s capabilities. `x`'s manifest places
+    `z`, `m`'s other parent, at `z1`, and `e`'s at `second`. Returns `ws`."""
+    proj4(tmp_path / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "e", "e", parents=[], children=[])
+    for folder in ("z1", "z2"):
+        proj4(tmp_path / folder, "z", parents=[], children=[])
+    write_manifest(tmp_path / "x", {"z": "../z1"})
+    write_manifest(tmp_path / "e", {"z": f"../{second}"})
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["a", "z"], children=[])
+    proj3(ws / "s", "id: s\nprojects:\n  parent:\n    a: ..\n  upstream:\n    e: ../../e\n",
+          git=False)
+    listed = "".join(f"    {child}: {child}\n" for child in order)
+    return proj3(ws, f"id: a\nprojects:\n  children:\n{listed}  upstream:\n    x: ../x\n"
+                     f"capabilities:\n  extends:\n  - e\n", git=True)
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+def test_the_order_of_the_children_does_not_decide(tcw, tmp_path, order):
+    done = tcw(["migrate", "--no-jira"], two_places_for_z(tmp_path, order))
+    assert done.code == 3 and "B20" in done.err and "'z'" in done.err, done
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+def test_two_manifests_that_agree_stop_nothing_in_either_order(tcw, tmp_path, order):
+    done = tcw(["migrate", "--no-jira"], two_places_for_z(tmp_path, order, "z1"))
+    assert done.code == 0, done
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+@pytest.mark.parametrize("holder", ["x", "e"])
+def test_a_child_s_other_parent_that_one_manifest_places_stops_nothing(
+        tcw, tmp_path, order, holder):
+    """One manifest places `z` elsewhere than the search from `m` finds it.
+    TCW 4, run in `a`, follows no descendant's other parents, and accepts it."""
+    ws = two_places_for_z(tmp_path, order)
+    proj4(ws / "z", "z", parents=[], children=[])
+    (tmp_path / {"x": "e", "e": "x"}[holder] / ".tcw/tcw-manifest.yaml").unlink()
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 0, done
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+def test_one_walk_finds_the_two_places_in_either_order(tmp_path, order):
+    """`e` is placed after `m`'s links were looked at when `m` is first."""
+    found = walked(two_places_for_z(tmp_path, order))
+    assert codes(found) == ["B20"]
+    assert found.placed["z"].how == "conflict"
+
+
+def test_two_places_for_a_child_s_parent_leave_the_project_s_own_entry_alone(tmp_path):
+    ws = two_places_for_z(tmp_path, ("m", "s"))
+    config = ws / "tcw-config.yaml"
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        "    x: ../x\n", "    x: ../x\n    z: ../z1\n"), encoding="utf-8")
+    found = walked(ws)
+    assert codes(found) == ["B20"]
+    assert found.placed["z"].folder == (tmp_path / "z1").resolve()
+    assert found.placed["z"].here
+
+
+@pytest.mark.parametrize("order", [("user", "member"), ("member", "user")], ids="-".join)
+def test_a_child_that_finds_a_project_nowhere_does_not_hide_another_child_s_entry(
+        tcw, tmp_path, order):
+    """`base`, the parent, extends `core`, so the run must read `core`. Its
+    place is known to `user` only; `member` (4.0) names it and finds nothing."""
+    proj3(tmp_path / "libs/core", "id: core\n", git=False)
+    proj3(tmp_path / "apps/base", "id: base\ntaxonomy:\n  extends:\n  - core\n", git=False)
+    proj3(tmp_path / "apps/user", "id: user\nprojects:\n  parent:\n    ws: ../../ws\n"
+                                  "    core: ../../libs/core\n", git=False)
+    proj4(tmp_path / "apps/member", "member", parents=["ws", "core"], children=[])
+    listed = "".join(f"    {child}: ../apps/{child}\n" for child in order)
+    ws = proj3(tmp_path / "ws", "id: ws\nprojects:\n  parent:\n    base: ../apps/base\n"
+                                f"  children:\n{listed}", git=True)
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 0, done
+
+
+def test_the_project_s_own_entry_decides_also_when_its_folder_holds_nothing(tmp_path):
+    """As in TCW 4. The entry's `repository` is what the project is fetched by."""
+    proj3(tmp_path / "libs/core", "id: core\n", git=False)
+    proj3(tmp_path / "ws/kid", "id: kid\nprojects:\n  parent:\n    ws: ..\n"
+                               "    core: ../../libs/core\n", git=False)
+    ws = proj3(tmp_path / "ws", "id: ws\nprojects:\n  children:\n    kid: kid\n"
+                                "  upstream:\n    core:\n      path: ../nowhere/core\n"
+                                "      repository:\n        url: https://example.invalid/core.git\n",
+               git=True)
+    found = walked(ws)
+    assert found.quiet("core") is None
+    assert found.placed["core"].declared_by == "ws"
+    assert found.placed["core"].relation.repository.url == "https://example.invalid/core.git"
+
+
+def test_a_project_found_nowhere_is_looked_for_again(tmp_path):
+    """The walk to `near` ends at `m`, which finds `late` nowhere; `s`, not
+    read yet, places it. `late`'s manifest is then the second that places
+    `z`, so `m`'s links are compared again."""
+    proj4(tmp_path / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "far/late", "late", parents=[], children=[])
+    for folder in ("z1", "z2"):
+        proj4(tmp_path / folder, "z", parents=[], children=[])
+    write_manifest(tmp_path / "x", {"z": "../z1"})
+    write_manifest(tmp_path / "far/late", {"z": "../../z2"})
+    ws = tmp_path / "ws"
+    proj4(ws / "near", "near", parents=[], children=[])
+    proj4(ws / "m", "m", parents=["a", "z", "late", "near"], children=[])
+    proj3(ws / "s", "id: s\nprojects:\n  parent:\n    a: ..\n  upstream:\n"
+                    "    late: ../../far/late\n", git=False)
+    proj3(ws, "id: a\nprojects:\n  children:\n    m: m\n    s: s\n  upstream:\n    x: ../x\n"
+              "capabilities:\n  extends:\n  - late\n", git=True)
+    found = family_of(ws)
+    assert found.quiet("near") is not None
+    assert (found.placed["late"].how, codes(found)) == ("absent", [])
+    assert found.quiet("late") is not None
+    assert codes(found) == ["B20"]

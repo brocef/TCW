@@ -9,6 +9,7 @@ A **mapping table** is a table whose header's first cell begins with `2.x`
 or `2.8`: its first column holds 2.x names, its second what each becomes.
 """
 
+import json
 import os
 import re
 import shutil
@@ -159,6 +160,166 @@ def test_every_2x_name_is_in_a_mapping_rows_first_column(name):
 def test_every_mapping_row_says_what_its_name_becomes():
     for row in mapping_rows():
         assert len(row) >= 2 and all(row[1:]), row
+
+
+# -- TCW-91: the names, compared with what the two versions really had ------------------
+
+OLD_NAMES = json.loads((REPO / "tests/data/old-names.json").read_text(encoding="utf-8"))
+OLD, NEW = OLD_NAMES["2.8.1"], OLD_NAMES["3.0.0"]
+FLAG = re.compile(r"--[a-z][a-z-]*")
+STAGES = ("inbox", "request", "spec", "plan", "implement", "verify", "postmortem")
+
+
+def command_rows(text: str = GUIDE) -> list[list[str]]:
+    [table] = [t for t in mapping_tables(text) if t[0][0] == "2.8 command"]
+    return table[1:]
+
+
+def named_commands(span: str, known: dict) -> list[str]:
+    """The commands of `known` that `span` names: `a|b` is either word, and
+    `<stage>` any stage. Its words end at the first argument or flag, and a
+    command with commands under it (`tcw work stage`) is none by itself."""
+    if not span.startswith("tcw "):
+        return []
+    words = span.split()[1:]
+    found = []
+    for command in known:
+        parts = command.split()
+        if len(words) >= len(parts) and all(
+                part in word.split("|") or (word == "<stage>" and part in STAGES)
+                for part, word in zip(parts, words)):
+            found.append(command)
+    longest = max((len(c.split()) for c in found), default=0)
+    return [c for c in found if len(c.split()) == longest]
+
+
+def told(text: str = GUIDE) -> dict[str, set[str]]:
+    """Each 2.8.1 command the command table's first column names, with the
+    flags named in its rows there."""
+    found: dict[str, set[str]] = {}
+    for row in command_rows(text):
+        spans = SPAN.findall(row[0])
+        flags = {flag for span in spans for flag in FLAG.findall(span)}
+        for span in spans:
+            for command in named_commands(span, OLD["commands"]):
+                found[command] = found.get(command, set()) | flags
+    return found
+
+
+def untold(text: str = GUIDE) -> list[str]:
+    """What the command table leaves out: a 2.8.1 command with no row, and a
+    flag that 3.0.0's command of the same name does not have."""
+    found, out = told(text), []
+    for command, flags in OLD["commands"].items():
+        if command not in found:
+            out.append(f"tcw {command}")
+            continue
+        lost = set(flags) - set(NEW["commands"].get(command, flags))
+        out += [f"tcw {command} {flag}" for flag in sorted(lost - found[command])]
+    return out
+
+
+def test_the_command_table_names_every_2x_command_and_every_flag_it_lost():
+    assert untold() == []
+
+
+def test_a_command_without_a_row_and_a_lost_flag_without_a_mention_are_noticed():
+    lines = GUIDE.splitlines()
+    for command in OLD["commands"]:
+        kept = [line for line in lines if not (line.startswith("| ") and any(
+            command in named_commands(span, OLD["commands"])
+            for span in SPAN.findall(cells(line)[0])))]
+        assert len(kept) < len(lines), command
+        assert f"tcw {command}" in untold("\n".join(kept)), command
+    assert untold(GUIDE.replace("`--untags`", "")) == ["tcw work edit --untags"]
+
+
+def unknown_in_3_0(text: str = GUIDE) -> list[str]:
+    """The commands and flags of the table's second column that 3.0.0 lacks.
+    A flag written alone is one of the commands the cell names, or, where it
+    names none, of those the first column does ("unchanged")."""
+    out = []
+    for row in command_rows(text):
+        second = SPAN.findall(row[1])
+        named = [c for spans in (second, SPAN.findall(row[0])) for span in spans
+                 for c in named_commands(span, NEW["commands"])
+                 if spans is second or not any(named_commands(s, NEW["commands"])
+                                               for s in second)]
+        for span in second:
+            if not span.startswith("tcw "):
+                out += [f"{row[0]}: {flag}" for flag in FLAG.findall(span)
+                        if not any(flag in NEW["commands"][c] for c in named)]
+                continue
+            commands = named_commands(span, NEW["commands"])
+            if not commands:
+                under = " ".join(span.split()[1:])
+                if not any(c.startswith(under + " ") for c in NEW["commands"]):
+                    out.append(span)
+            out += [f"{span}: {flag}" for command in commands for flag in FLAG.findall(span)
+                    if flag not in NEW["commands"][command]]
+    return out
+
+
+def test_the_command_tables_second_column_is_what_3_0_had():
+    assert unknown_in_3_0() == []
+
+
+@pytest.mark.parametrize("true, wrong", [
+    ("`tcw work advance <slug>", "`tcw work proceed <slug>"), ("[--assign-me]", "[--assign-you]"),
+    ("`--untag` once", "`--untagg` once"), ("each takes `--json`", "each takes `--jsonl`")])
+def test_a_wrong_3_0_command_or_flag_is_noticed(true, wrong):
+    assert true in "".join(r[1] for r in command_rows())
+    assert unknown_in_3_0(GUIDE.replace(true, wrong)) != []
+
+
+def test_the_hook_variables_are_the_two_versions_own():
+    first = {v for r in hook_rows() for v in re.findall(r"TCW_[A-Z_]+", r[0])}
+    second = {v for r in hook_rows() for v in re.findall(r"`\$?(TCW_[A-Z_]+)", r[1])}
+    assert set(OLD["hook-variables"]) - first == set()
+    assert second - set(NEW["hook-variables"]) == set()
+
+
+def test_each_resolution_is_in_a_first_column():
+    assert set(OLD["resolutions"]) - set(first_column_spans()) == set()
+
+
+# A name 2.x used in two places needs a row in each: the place is told by the
+# file the row's first cell names, or by the row's own dotted key.
+def tracker_rows_of(name: str, text: str = GUIDE) -> list[bool]:
+    """For each row with the field `name`, whether it is `tracker.yaml`'s."""
+    rows = [SPAN.findall(r[0]) for t in mapping_tables(text) for r in t[1:]]
+    return sorted("tracker.yaml" in spans for spans in rows if name in spans)
+
+
+def test_a_field_of_two_files_has_a_row_for_each():
+    assert tracker_rows_of("created") == [False, True]
+    assert True in tracker_rows_of("project")
+
+
+def test_a_missing_row_for_created_is_noticed():
+    lines = GUIDE.splitlines()
+    [own] = [l for l in lines if l.startswith("| `created` ")]
+    [tracker] = [l for l in lines if l.startswith("| `tracker.yaml`:") and "`created`" in l]
+    assert tracker_rows_of("created", GUIDE.replace(own + "\n", "")) == [True]
+    assert tracker_rows_of("created", GUIDE.replace(
+        tracker, tracker.replace("`created`", ""))) == [False]
+
+
+@pytest.mark.parametrize("spans", [
+    {"work.tracker.create.project"}, {"work.tracker.transitions", "start"},
+    {"work.lifecycle.transitions.start"}], ids=lambda s: " ".join(sorted(s)))
+def test_a_key_of_two_sections_has_a_row_for_each(spans):
+    assert [r for r in mapping_rows() if spans <= set(SPAN.findall(r[0]))]
+
+
+def test_the_kept_names_are_what_the_tags_give():
+    """Only where both tags are here: CI checks out without them."""
+    from scripts.list_old_names import VERSIONS, rendered
+    for version in VERSIONS:
+        if subprocess.run(["git", "-C", str(REPO), "rev-parse", "-q", "--verify",
+                           f"v{version}^{{commit}}"], capture_output=True).returncode:
+            pytest.skip(f"the tag v{version} is not in this checkout")
+    assert (REPO / "tests/data/old-names.json").read_text(encoding="utf-8") == rendered()
 
 
 # -- Criterion 5: hook variables by meaning ---------------------------------------------
@@ -756,7 +917,7 @@ STEP_12_EXCEPTIONS = {
         "tcw work stage prompt <stage> [<slug>] [--no-exec]", "tcw work tags list|add|rm",
     ), _KEPT),
     **dict.fromkeys((
-        "slug", "created", "owner", "type", "started", "completed", "phase", "branch",
+        "slug", "created", "done", "owner", "type", "started", "completed", "phase", "branch",
         "schema", "provider", "project", "part", "bound", "comment", "owed", ".md",
         ".gitkeep",
     ), _GENERIC),
@@ -766,6 +927,8 @@ STEP_12_EXCEPTIONS = {
         "tcw capabilities add <path> <name> -s <status>", "tcw capabilities extends <id>",
         "tcw capabilities extends <id> --rm", "tcw work stage <stage> <slug>",
         "tcw work list -i", "tcw work edit <slug> --type", "--priority",
+        "tcw work new --tags <tag>,<tag>", "--incl-desc", "--include-descendants",
+        "--tags", "--untags",
         "tcw work rename <slug> <new-slug>",
         "tcw work lifecycle <slug> --directive --phase --transition",
     ), _ARGUMENTS),

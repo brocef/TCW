@@ -204,7 +204,12 @@ Then comes the count of the changes (`would change: …` in a dry run,
 this order, each only when it applies:
 
 - `a comment is dropped from <file>: <comment>`, for a comment in the 3.x
-  configuration on a part the conversion removes;
+  configuration on a part the conversion removes. A comment on an entry of
+  `projects:` is kept, above the item under `parents:` or `children:` that
+  the entry becomes, unless that list is there already and does not change;
+- `a comment that stood above 'projects' stands above '<key>' now; check that
+it still holds: <comment>`, for a comment directly above `projects:`, which
+  goes with it to `parents:` or `children:`;
 - `<axis>.extends: '<id>' is already inherited through parents`, for an
   `extends` naming a project the parent links already pass that axis down
   from (see item 6 of
@@ -710,6 +715,10 @@ manifests before it searches, so the entry is written to keep the folder
       a project the terms of each project its `taxonomy.extends` named, and
       of each project those extended in turn, but the capabilities only of
       the projects its own `capabilities.extends` named; D1 counts the same.
+      A project migrated before this one no longer says which of its parents
+      its `taxonomy.extends` named, or which projects above those, so for the
+      projects above it D1 says that
+      whether 3.x passed their terms is not known.
       A project with no terms, or no capabilities, is not named for them,
       since inheriting nothing changes nothing;
     - an `extends` that named a sibling or another project becomes one more

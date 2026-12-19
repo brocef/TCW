@@ -525,8 +525,10 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
     config.finish_manifests(read.root, manifests)
     conversions = (("C3",) if relations.present else ()) + (
         ("C8",) if links.extends_edits else ()) + (("C5",) if locations.edits else ())
+    from tcw.store.config_edit import SetTop
+    edits = links.edits(read.layers.shared.text)
     shared = config.plan_file(read.root, read.layers.shared, read.shared4, shared=True,
-                              edits=tuple(links.edits() + locations.edits),
+                              edits=tuple(edits + locations.edits),
                               conversions=conversions)
     personal = config.plan_file(read.root, read.layers.personal, read.personal4,
                                 shared=False)
@@ -536,6 +538,10 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
     steps = shared.steps + personal.steps
     reports = relations.reports + shared.reports + personal.reports
     plan.summary += [f"a comment is dropped from {line}" for line in shared.dropped]
+    plan.summary += [f"a comment that stood above 'projects' stands above '{e.key}' now; "
+                     f"check that it still holds: {comment}"
+                     for e in edits if isinstance(e, SetTop)
+                     and read.shared[1].get(e.key) != e.value for comment in e.lead]
     plan.summary += links.already
     plan.blockers += manifests.blockers + locations.blockers
     reports += manifests.reports + locations.reports

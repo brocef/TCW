@@ -341,6 +341,85 @@ def test_a_comment_dropped_with_the_block_is_named(tcw, tmp_path):
     assert "a comment is dropped from tcw-config.yaml: # the one child" in done.err
 
 
+def test_the_comments_of_the_entries_are_kept(tcw, tmp_path):
+    """TCW-163."""
+    ws = project(tmp_path / "ws", "ws",
+                 "# 3.0 inherits nothing between projects\nprojects:\n  children:\n"
+                 "    # the one child\n    app: app  # beside it\n"
+                 "  # the libraries\n  upstream:\n    up: ../up  # what we build on\n"
+                 "# the board\nwork:\n  tags: []\n", git=True)
+    project(tmp_path / "ws/app", "app")
+    project(tmp_path / "up", "up")
+    done = migrate(tcw, ws)
+    text = (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+    assert "\n".join(text.splitlines()[1:]) == """\
+id: ws
+# 3.0 inherits nothing between projects
+parents:
+# what we build on
+- id: up
+  inherit: none
+# the board
+work:
+  tags: []
+children:
+# the one child
+# beside it
+- app"""
+    said = done.err.splitlines()
+    assert ("a comment that stood above 'projects' stands above 'parents' now; check that it "
+            "still holds: # 3.0 inherits nothing between projects") in said
+    assert [line for line in said if line.startswith("a comment is dropped")] == [
+        "a comment is dropped from tcw-config.yaml: # the libraries"]
+
+
+def test_each_comment_of_a_project_named_twice_is_written_once(tcw, tmp_path):
+    """Above the item of the entry it stood beside."""
+    ws = project(tmp_path / "ws", "ws",
+                 "projects:\n  # same\n  parent:\n    core: ../core  # same\n"
+                 "  children:\n    core: ../core  # the child\n", git=True)
+    project(tmp_path / "core", "core")
+    done = migrate(tcw, ws)
+    text = (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+    assert "parents:\n# same\n- core\n" in text and "children:\n# the child\n- core\n" in text
+    assert text.count("# same") == 1 and text.count("# the child") == 1
+    assert [l for l in done.err.splitlines() if l.startswith("a comment is dropped")] == [
+        "a comment is dropped from tcw-config.yaml: # same"]
+
+
+def test_the_comment_of_a_child_that_becomes_a_parent_goes_with_it(tcw, tmp_path):
+    """D6: a child that an `extends` names."""
+    ws = project(tmp_path / "ws", "ws",
+                 "projects:\n  children:\n    app: app  # the app\n"
+                 "    core: ../core  # shared terms\ntaxonomy:\n  extends:\n  - core\n", git=True)
+    project(tmp_path / "ws/app", "app")
+    project(tmp_path / "core", "core")
+    done = migrate(tcw, ws)
+    text = (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+    assert "parents:\n# shared terms\n- id: core\n" in text, text
+    assert "children:\n# the app\n- app\n" in text, text
+    assert "a comment is dropped" not in done.err
+
+
+def test_a_comment_that_is_written_nowhere_is_not_said_to_have_moved(tcw, tmp_path):
+    """`parents:` is there already, so nothing is written to it."""
+    ws = project(tmp_path / "ws", "ws",
+                 "parents:\n- core\n# who we know\nprojects:\n  parent:\n"
+                 "    core: ../core  # fetched daily\n", git=True)
+    project(tmp_path / "core", "core")
+    said = [l for l in migrate(tcw, ws).err.splitlines() if l.startswith("a comment ")]
+    assert said == ["a comment is dropped from tcw-config.yaml: # who we know",
+                    "a comment is dropped from tcw-config.yaml: # fetched daily"]
+
+
+def test_a_comment_above_a_block_that_leaves_nothing_is_dropped_by_name(tcw, tmp_path):
+    ws = project(tmp_path / "ws", "ws", "# who we know\nprojects: {}\nwork:\n  tags: []\n",
+                 git=True)
+    done = migrate(tcw, ws)
+    assert "a comment is dropped from tcw-config.yaml: # who we know" in done.err
+    assert "who we know" not in (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+
+
 def test_a_second_run_changes_nothing(tcw, tmp_path, far):
     app = app_with(tmp_path, "  upstream:\n    core: ../../far/core\n")
     migrate(tcw, app)

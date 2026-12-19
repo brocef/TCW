@@ -315,7 +315,7 @@ def relations_of(text: str):
     from tcw.store.config_edit import intended
     mapping = yaml.safe_load(text)
     planned = config.plan_relations("tcw-config.yaml", mapping)
-    edits = planned.edits()
+    edits = planned.edits(text)
     new = convert_text(".tcw/tcw-config.yaml", text, edits,
                        expect={"tcw-version": __import__("tcw").__version__,
                                **intended(mapping, edits)}) if edits else None
