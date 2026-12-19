@@ -807,6 +807,25 @@ def _without_subfolder(path: Path, subfolder: str | None) -> Path:
     return path.parents[len(Path(subfolder).parts) - 1]
 
 
+def manifest_entries(text: "str | Exception", path: Path, *, personal: bool
+                     ) -> tuple[dict[str, ManifestEntry] | None, list[str]]:
+    """The entries of the manifest at `path`, whose content is `text` or the
+    error that reading it gave, and its problems; None for the entries when
+    there is no such file. A manifest with a problem decides nothing (Design
+    1.8), so a caller uses the entries only when there is none."""
+    if isinstance(text, (FileNotFoundError, NotADirectoryError)):
+        return None, []
+    if isinstance(text, UnicodeDecodeError):
+        return {}, [_not_utf8(text)]
+    if isinstance(text, Exception):
+        return {}, [f"cannot be read: {text}"]
+    try:
+        mapping = _load_named_yaml(text, path, _UniqueKeyLoader)
+    except yaml.YAMLError as error:
+        return {}, [f"invalid YAML: {error}"]
+    return parse_manifest(mapping, path, personal=personal)
+
+
 def personal_manifest(root: Path, anchors: "tuple[Path, Path] | None | bool" = True,
                       *, within: bool = False) -> str:
     """The personal manifest of the project at `root`, for a message that says
@@ -957,6 +976,7 @@ class FsProjectRegistry(ProjectRegistry):
         self._unreachable: list[UnreachableProject] = []
         self._warnings: list[str] = []
         self._warning_findings: list[Finding] = []
+        self._two_places: list[str] = []
         # Rule 0's answer per project id, memoised, so the disk is probed once
         # and `_overrides` holds one record per variable.
         self._override_cache: dict[str, Path | None] = {}
@@ -2160,23 +2180,11 @@ class FsProjectRegistry(ProjectRegistry):
         files.append((root / MANIFEST, False))
         result: list[tuple[Any, Path, dict]] | None = []
         for path, personal in files:
-            text = self._text(path)
-            if isinstance(text, (FileNotFoundError, NotADirectoryError)):
+            entries, problems = manifest_entries(self._text(path), path, personal=personal)
+            if entries is None:
                 continue
-            problems: list[str] = []
-            if isinstance(text, UnicodeDecodeError):
-                problems.append(_not_utf8(text))
-            elif isinstance(text, Exception):
-                problems.append(f"cannot be read: {text}")
-            else:
-                try:
-                    mapping = _load_named_yaml(text, path, _UniqueKeyLoader)
-                except yaml.YAMLError as error:
-                    problems.append(f"invalid YAML: {error}")
-                else:
-                    entries, problems = parse_manifest(mapping, path, personal=personal)
-                    if not problems and result is not None:
-                        result.append((path, root, entries))
+            if not problems and result is not None:
+                result.append((path, root, entries))
             found += [(path, problem) for problem in problems]
             if problems:
                 result = None
@@ -2218,12 +2226,13 @@ class FsProjectRegistry(ProjectRegistry):
             named.update(_named_ids(cfg))
         return order, named
 
-    def _located_by(self, roots: list[Path]) -> Iterator[Path]:
+    def _located_by(self, roots: list[Path]) -> Iterator[list[Path]]:
         """Design "Locating a project", step 1, "then, going down, in the
         manifests of the children already found": after the manifests of
         `roots` (the asking project's family), the roots of the projects
-        their entries place, then of those the next manifests place, breadth
-        first and in the order the entries are written, each project once.
+        their entries place, then of those the next manifests place, one
+        list for each step down, in the order the entries are written, each
+        project once.
         So a child of a sibling, listed only in that sibling's manifest, is
         found. These manifests are read only when the family's manifests
         have no entry and the search finds no folder declaring the ID
@@ -2246,7 +2255,8 @@ class FsProjectRegistry(ProjectRegistry):
                             continue
                         seen.add(self._identity(folder))
                         layer.append(folder)
-                        yield folder
+            if layer:
+                yield layer
             frontier = layer
 
     def _known_config(self, root: Path) -> _Config | None:
@@ -2296,7 +2306,9 @@ class FsProjectRegistry(ProjectRegistry):
             # over, unrecorded, as a problem in the whole manifest is, so a
             # stale entry in an unrelated project's manifest cannot stop this
             # one (TCW-118, combined review). The first entry that finds the
-            # folder decides; failing that, the first that places a copy of
+            # folder decides, the nearest manifests first; that another
+            # manifest as near finds it elsewhere is a warning (TCW-167).
+            # Failing an entry that finds it, the first that places a copy of
             # the very project it names that this TCW cannot read (3.x, or
             # another version), whose message says to migrate or upgrade it
             # (TCW-169); failing that, the first that names a folder not on
@@ -2305,20 +2317,28 @@ class FsProjectRegistry(ProjectRegistry):
             # `tcw validate`, and `_follow` records it for a link.
             not_here = None
             copy = None
-            for root in self._located_by(roots):
-                for _, base, entries in self._manifests_of(root, record=False) or []:
-                    if project_id not in entries:
-                        continue
-                    answer = replace(self._entry_answer(entries[project_id], base,
-                                                        record=False), owner=base)
-                    if answer.folder is not None:
-                        return answer
-                    if answer.copy is not None and copy is None:
-                        copy = answer
-                    if answer.problem is not None:
-                        passed.append(answer.problem)
-                    elif not_here is None:
-                        not_here = answer
+            for layer in self._located_by(roots):
+                decided = None
+                for root in layer:
+                    for _, base, entries in self._manifests_of(root, record=False) or []:
+                        if project_id not in entries:
+                            continue
+                        answer = replace(self._entry_answer(entries[project_id], base,
+                                                            record=False), owner=base)
+                        if answer.folder is not None:
+                            if decided is None:
+                                decided = answer
+                            else:
+                                self._warn_two_places(project_id, named_by, decided, answer)
+                            break       # its personal manifest before its shared one
+                        if answer.copy is not None and copy is None:
+                            copy = answer
+                        if answer.problem is not None:
+                            passed.append(answer.problem)
+                        elif not_here is None:
+                            not_here = answer
+                if decided is not None:
+                    return decided
             if copy is not None:
                 file = copy.entry.file
                 return replace(copy, problem=f"{path_text(file)}: {copy.problem}", deferred=None,
@@ -2361,6 +2381,26 @@ class FsProjectRegistry(ProjectRegistry):
                   f"it; {add} to {MANIFEST} or {personal_manifest(named_by, self._anchors)}")
         return _Answer(named=project_id in named, remedy=remedy,
                        message=_not_here_message(project_id, remedy))
+
+    def _warn_two_places(self, project_id: str, asker: Path, used: _Answer,
+                         other: _Answer) -> None:
+        """A warning when `other`, from a manifest as near as that of `used`,
+        places `project_id` at another folder that holds it: which of the two
+        is read depends on the order their projects are listed in (TCW-167).
+        The same place in two checkouts of one repository is no disagreement.
+        Said once for a project, whoever asks and however many disagree."""
+        if (project_id in self._two_places
+                or self._identity(used.folder) == self._identity(other.folder)
+                or _same_place_in_two_checkouts(used.folder, other.folder)):
+            return
+        self._two_places.append(project_id)
+        message = (f"'{project_id}' is placed at {path_text(used.folder)} by "
+                   f"{path_text(used.entry.file)}, which is used, and at "
+                   f"{path_text(other.folder)} by {path_text(other.entry.file)}; add an entry "
+                   f"for '{project_id}' to "
+                   f"{personal_manifest(asker, self._anchors, within=True)} to say which it is")
+        self._warnings.append(message)
+        self._warning_findings.append(Finding("warning", str(used.entry.file), message))
 
     def _searched(self, project_id: str, named_by: Path) -> list[Path]:
         """The distinct folders the search from `named_by` finds declaring

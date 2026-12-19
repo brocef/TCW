@@ -1599,8 +1599,8 @@ def clone_entries(root: Path) -> ManifestPlan:
     first person's run said in its A14 lines."""
     import os
     from tcw.migrate import legacy
-    from tcw.migrate.family import manifest_entries_4
-    from tcw.project_files import LOCAL_MANIFEST, MANIFEST
+    from tcw.migrate.family import personal_entries
+    from tcw.project_files import MANIFEST
     from tcw.store.manifest import parse_manifest
     out = ManifestPlan()
     path = Path(root) / MANIFEST
@@ -1612,10 +1612,7 @@ def clone_entries(root: Path) -> ManifestPlan:
     if problems:
         return out
     from tcw.store.project import worktree_anchors
-    personal = {pid for pid, (_, entry) in
-                manifest_entries_4(root, worktree_anchors(Path(root))).items()
-                if entry.file is not None and Path(str(entry.file)).name ==
-                Path(LOCAL_MANIFEST).name}
+    personal = personal_entries(root, worktree_anchors(Path(root)))
     for pid, entry in entries.items():
         if entry.url is None or pid in personal:
             continue

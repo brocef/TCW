@@ -235,6 +235,26 @@ def _composed(config, stage=None, procedure=None, tags=()) -> str:
                               project_root=REPO).text)
 
 
+# Where each file is bound, written out rather than read from the configuration,
+# so that a binding cannot be dropped together with its sentence (TCW-203).
+_PROMPTS = ".tcw/prompts/lifecycle/"
+BOUND = {
+    ("spec", "prompt", _PROMPTS + "abstraction.md"),
+    ("spec", "prompt", _PROMPTS + "harness.md"),
+    ("spec", "prompt", _PROMPTS + "templates/spec-bug.md"),
+    ("spec", "prompt", _PROMPTS + "templates/spec.md"),
+    ("plan", "prompt", _PROMPTS + "abstraction.md"),
+    ("implement", "prompt", _PROMPTS + "implementation.md"),
+    ("implement", "prompt", _PROMPTS + "harness.md"),
+    ("review", "prompt", _PROMPTS + "review.md"),
+    ("create-work", "procedure", ".tcw/prompts/procedures/create-work.md"),
+}
+
+
+def test_every_file_is_bound_where_it_is_meant_to_be(config):
+    assert set(_bindings(config, "file")) == BOUND
+
+
 def test_the_sentence_table_names_every_bound_file(config):
     assert set(SENTENCES) == {value for _, _, value in _bindings(config, "file")}
 

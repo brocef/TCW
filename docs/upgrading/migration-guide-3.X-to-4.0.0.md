@@ -690,6 +690,10 @@ manifests before it searches, so the entry is written to keep the folder
    again. Once the project is migrated, `tcw project provision` fetches every
    related project its manifests name (see
    [Where provisioning may place a clone](#where-provisioning-may-place-a-clone)).
+   B5 also names a manifest, when a related project is already migrated and
+   one of its two manifests, or of its family's, has a problem. TCW 4 uses
+   neither of the two then, so the run cannot know where the projects are that
+   the migrated one names. Correct the file and run `tcw migrate` again.
 
 6. **What 3.x inheritance becomes.** The links are converted as below. A
    conversion is printed under `reads differently in TCW 4:` where the

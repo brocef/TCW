@@ -319,14 +319,14 @@ class Family:
 
     def _decide(self, project_id: str, member: Member,
                 anchors: tuple[Path, Path] | None) -> _Answer4:
-        own = self._entries(member.folder, anchors)
-        if project_id in own:
-            return _entry_answer(own[project_id][0], 1)
         roots = self._consulted(member, project_id)
-        for root in roots:
-            entries = self._entries(root.folder, anchors)
+        for step, root in enumerate([member, *roots]):
+            layers = self._layers(root.folder, anchors)
+            if layers.problem is not None:
+                return self._manifest_unread(project_id, member, layers)
+            entries = _merged(layers.entries)
             if project_id in entries:
-                return _entry_answer(entries[project_id][0], 2)
+                return _entry_answer(entries[project_id][0], 1 if step == 0 else 2)
         found = search_4(member.folder, project_id, anchors)
         if len(found) == 1:
             return _Answer4(found[0], "search", 0)
@@ -336,6 +336,21 @@ class Family:
             if passing is not None:
                 return passing
         return _Answer4(member.folder.parent / project_id, "absent", 0)
+
+    def _manifest_unread(self, project_id: str, member: Member,
+                         layers: Layers4) -> _Answer4:
+        """B5 for a project whose place a manifest with a problem decides:
+        TCW 4 fails such a lookup, and what the mended file will say is not
+        known. Not placed, as a project B20 names is not (TCW-218)."""
+        blocker = Blocker(
+            "B5", str(layers.file),
+            f"{layers.problem}; until this manifest can be used, it is not known where the "
+            f"projects are that '{member.id}' names",
+            "correct the manifest, then run 'tcw migrate' again")
+        if blocker not in self.blockers:
+            self.blockers.append(blocker)
+        self._conflicts[(project_id, member.id)] = blocker
+        return _Answer4(member.folder.parent / project_id, "conflict", 1)
 
     def _in_passing(self, project_id: str, roots: list[Path],
                     anchors: tuple[Path, Path] | None) -> _Answer4 | None:
@@ -355,14 +370,14 @@ class Family:
         while frontier:
             layer: list[Path] = []
             for root in frontier:
-                for entries in self._layers(root, anchors):
+                for entries in self._layers(root, anchors).entries:
                     for entry_id, (folder, _) in entries.items():
                         if (_identity(folder) in seen
                                 or not _holds_4(folder, entry_id)):
                             continue
                         seen.add(_identity(folder))
                         layer.append(folder)
-                        for theirs in self._layers(folder, anchors):
+                        for theirs in self._layers(folder, anchors).entries:
                             if project_id not in theirs:
                                 continue
                             target = theirs[project_id][0]
@@ -500,10 +515,9 @@ class Family:
                  ) -> dict[str, tuple[Path, Any]]:
         """`manifest_entries_4`: the two manifests' entries as one, the
         personal one's first, each project's manifests read once a run."""
-        return _merged(self._layers(folder, anchors))
+        return _merged(self._layers(folder, anchors).entries)
 
-    def _layers(self, folder: Path, anchors: tuple[Path, Path] | None
-                ) -> list[dict[str, tuple[Path, Any]]]:
+    def _layers(self, folder: Path, anchors: tuple[Path, Path] | None) -> Layers4:
         """`manifest_layers_4`, each project's manifests read once a run."""
         key = Path(folder)
         if key not in self._manifests:
@@ -594,34 +608,46 @@ def search_4(folder: Path, project_id: str,
     return []
 
 
+@dataclass(frozen=True)
+class Layers4:
+    """The entries of a 4.0 project's two manifests, one mapping per
+    manifest, the personal one first: each ID to the folder it names and the
+    entry. Or no entries, and the `problem` with `file`, which makes TCW 4
+    use neither manifest and fail a lookup that consults them (TCW-218)."""
+
+    entries: list[dict[str, tuple[Path, Any]]]
+    file: Path | None = None
+    problem: str | None = None
+
+
 def manifest_entries_4(folder: Path, anchors: "tuple[Path, Path] | None"
                        ) -> dict[str, tuple[Path, Any]]:
     """The entries of the 4.0 project at `folder`'s two manifests as one,
     the personal one's first: each ID to the folder it names and the entry
     (`manifest_layers_4`, merged)."""
-    return _merged(manifest_layers_4(folder, anchors))
+    return _merged(manifest_layers_4(folder, anchors).entries)
 
 
-def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None"
-                      ) -> list[dict[str, tuple[Path, Any]]]:
-    """The entries of the 4.0 project at `folder`'s two manifests, one
-    mapping per manifest, the personal one first: each ID to the folder it
-    names and the entry. The personal manifest is read where TCW 4 reads it
-    (`personal_file`), and each entry's folder by TCW 4's rule
-    (`entry_config_path`), both for a command run in the linked worktree
-    `anchors`, the active project's (None for none) (TCW-166 Design 1)."""
-    import yaml
-    from tcw.project_files import LOCAL_MANIFEST_NAME, MANIFEST, root_of
-    from tcw.store.manifest import parse_manifest
-    from tcw.store.project import entry_config_path, personal_file
+def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Layers4:
+    """The manifests of the 4.0 project at `folder` as TCW 4 reads them
+    (`FsProjectRegistry._manifests_of`): no personal one when this run skips
+    personal files, and neither when one has a problem. The personal
+    manifest is read where TCW 4 reads it (`personal_file`), and each
+    entry's folder by TCW 4's rule (`entry_config_path`), both for a command
+    run in the linked worktree `anchors`, the active project's (None for
+    none) (TCW-166 Design 1)."""
+    from tcw.project_files import (LOCAL_MANIFEST_NAME, MANIFEST, personal_files_skipped,
+                                   root_of)
+    from tcw.store.project import entry_config_path, manifest_entries, personal_file
     out: list[dict[str, tuple[Path, Any]]] = []
-    for path, personal in ((personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors), True),
-                           (Path(folder) / MANIFEST, False)):
-        try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+    files = [] if personal_files_skipped() else [
+        (personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors), True)]
+    for path, personal in [*files, (Path(folder) / MANIFEST, False)]:
+        entries, problems = manifest_entries(_text_of(path), path, personal=personal)
+        if problems:
+            return Layers4([], path, problems[0])
+        if entries is None:
             continue
-        entries, problems = parse_manifest(data, path, personal=personal)
         layer: dict[str, tuple[Path, Any]] = {}
         for project_id, entry in entries.items():
             try:
@@ -632,7 +658,25 @@ def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None"
                                                entry.url, anchors))
             layer[project_id] = (target, entry)
         out.append(layer)
-    return out
+    return Layers4(out)
+
+
+def _text_of(path: Path) -> "str | Exception":
+    """The text of the file at `path`, or the error that reading it gave."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return error
+
+
+def personal_entries(folder: Path, anchors: "tuple[Path, Path] | None") -> set[str]:
+    """The IDs the personal manifest of the project at `folder` already has
+    an entry for, whether or not this run uses personal files: for a run
+    about to write one there."""
+    from tcw.project_files import LOCAL_MANIFEST_NAME
+    from tcw.store.project import manifest_entries, personal_file
+    path = personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors)
+    return set(manifest_entries(_text_of(path), path, personal=True)[0] or {})
 
 
 def _merged(layers: list[dict[str, tuple[Path, Any]]]) -> dict[str, tuple[Path, Any]]:
