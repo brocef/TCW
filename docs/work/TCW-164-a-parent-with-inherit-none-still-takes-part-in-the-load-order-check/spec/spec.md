@@ -25,7 +25,7 @@ On 2026-12-18, with the code of `main`.
 
 ## Design
 
-`load_order_of` merges all links first, as today. Only when that fails does it merge again without the links that pass nothing. When that succeeds it is the order, with no warning; the projects reached only through the links left out come before all others, in depth-first order, where they can overrule nothing. When it fails too, the result and the warning are today's.
+`load_order_of` merges all links first, as today. Only when that fails does it merge again without the links that pass nothing. When that succeeds it is the order, with no warning; the projects reached only through the links left out come before all others, in depth-first order, where they can overrule nothing. When it fails too, the order is today's, and the warning names the conflict of that second merge: the first merge may have failed at links that pass nothing, where there is nothing to mend. The one list to reorder that the warning suggests is one that ends the warning, by either merge.
 
 Merging without them from the start would be simpler, and would change the order in projects that have no conflict today, and so perhaps a value they inherit. That is not wanted in a correction.
 
@@ -48,7 +48,7 @@ The function takes the links and is the same for every store. No new operation.
 
 1. The project above: no warning, and x comes before y for `app`.
 2. All IDs are still in the order, each once, `app` last.
-3. The conflict is between two links that pass something: the warning and the order are today's.
+3. The conflict is between two links that pass something: the order is today's, and so is the warning when no link passes nothing. With such a link elsewhere, the warning names the conflict between the links that pass something, and following its suggestion ends it.
 4. A project with `inherit: none` and no conflict: the order is today's.
 5. The link with `inherit: none` is in an ancestor and not in the project itself: as in 1.
 6. A loop through such a link is still an error.

@@ -25,7 +25,7 @@ The request asks to decide whether an edit should keep the key as written. The c
 
 ## Design
 
-`_VERSION_LINE` takes an optional quote, single or double, and the same one after the key. Everything that asks for the line uses this one pattern: the state files of terms and capabilities, front matter, and `tcw-work-item.yaml`.
+`_VERSION_LINE` takes an optional quote, single or double, and the same one after the key. Everything that asks for the line uses this one pattern: the state files of terms and capabilities, front matter, and `tcw-work-item.yaml`. A line is kept only when it gives a version by itself. One whose value is on the next line, or one of a JSON file, with its comma, is replaced by this TCW's version line, as before this change for a quoted key: kept alone, it would leave a file that cannot be read.
 
 ## Abstraction litmus test
 
@@ -41,6 +41,7 @@ None in particular: a file edited by hand can be in any of them.
 2. The same with single quotes, in a front-matter record, and in a work item's state file.
 3. A line with two different quotes, or one only, is not taken for the version line.
 4. A file with the key unquoted is written as today.
+5. The value on the next line, with the key quoted or not, and a JSON file with its keys at the start of the line: the file can be read after an edit.
 
 ## Risks
 
