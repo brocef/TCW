@@ -834,3 +834,24 @@ def test_a_configuration_that_cannot_be_opened_says_so(tmp_path):
     assert found.member("x", "t", "f") is None
     (blocker,) = found.blockers
     assert "cannot be read" in blocker.why, blocker
+
+
+@pytest.mark.parametrize("case, code", [("damaged", "B5"), ("two folders", "B20")])
+def test_a_conflict_that_does_not_depend_on_who_asks_always_stops_the_run(
+        tmp_path, case, code):
+    """`sib` is neither followed nor needed. But a damaged manifest fails
+    every lookup that reads it, and which of two folders TCW 4 takes depends
+    on its reading order (TCW-166, TCW-218)."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["g", "h"], children=["a", "sib"])
+    for holder in ("g", "h"):
+        proj4(ws / holder, holder, parents=[], children=[])
+        proj4(tmp_path / f"far/{holder}", "sib", parents=[], children=[])
+        if case == "two folders":
+            write_manifest(ws / holder, {"sib": f"../../far/{holder}"})
+    if case == "damaged":
+        (m / ".tcw/tcw-manifest.yaml").write_text(BROKEN["an unknown key"], encoding="utf-8")
+        (m / ".tcw/tcw-config.yaml").write_text(
+            "tcw-version: 4.0.0\nid: m\nchildren: [a, sib]\n", encoding="utf-8")
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert code in [b.code for b in walked(a).blockers]
