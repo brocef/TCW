@@ -3256,6 +3256,37 @@ test("TCW-246 C4: a failed taxonomy list leaves the capability list", async () =
     expect(screen.getByText("Failed to load: terms broke")).toBeInTheDocument()
 })
 
+test("TCW-252: an entry opens though the list beside it cannot be read", async () => {
+    const fake = serve({}, [
+        ["/api/capabilities$", 500, { error: "two broke" }],
+        ["/api/capabilities?scope=up$", 500, { error: "two broke" }],
+        [
+            /^GET \/api\/capabilities\/a(\?|$)/,
+            200,
+            { capability: CAPS[0], coreRevision: "r1" },
+        ],
+    ])
+    renderApp("/capabilities/a")
+    expect(
+        await screen.findByRole("heading", { name: "Cap A" })
+    ).toBeInTheDocument()
+    expect(screen.getByText("Failed to load: two broke")).toBeInTheDocument()
+    expect(
+        fake.calls.filter((c) => c.path.startsWith("/api/capabilities/a"))
+    ).toHaveLength(1)
+})
+
+test("TCW-252: an entry that cannot be read beside a list that cannot says so", async () => {
+    serve({}, [
+        ["/api/capabilities$", 500, { error: "two broke" }],
+        ["/api/capabilities?scope=up$", 500, { error: "two broke" }],
+        [/^GET \/api\/capabilities\/a(\?|$)/, 404, { error: "no such a" }],
+    ])
+    renderApp("/capabilities/a")
+    expect(await screen.findByText(/no such a/)).toBeInTheDocument()
+    expect(screen.getByText("Failed to load: two broke")).toBeInTheDocument()
+})
+
 test("TCW-246 C5: without the suggestions a form offers the project's own entries alone", async () => {
     const kind = { kind: "Vocabulary" as const }
     serveMissingParent(

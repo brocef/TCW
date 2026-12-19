@@ -31,6 +31,8 @@ The taxonomy's `_record` (`:2619`) does not ask for the declarations, so a term 
 
 `_record` asks `_declaration_at(path)` for the one declaration. That function uses what is already read when every declaration has been, so a listing reads nothing twice.
 
+The web app reads the chosen taxonomy entry or capability when its list holds it. When the list could not be read it cannot say, so the entry is read then too. The notice about the list stays (TCW-246 D4). Found when the page was tried by hand: the server's answer alone did not bring the page back.
+
 ## Abstraction litmus test
 
 No new operation. Reading one object without reading the others is what any store does.
@@ -45,7 +47,7 @@ No new operation. Reading one object without reading the others is what any stor
 1. With `two` broken, `tcw capabilities show one` prints `one` and exits 0: with no scope, with `--scope own`, and by its full identifier. Its "modified" date is the same as before `two` was broken.
 2. The same for a capability inherited from a parent project in which another capability is broken.
 3. With `two` broken, `tcw capabilities set one --status Partial` writes the change and exits 0.
-4. With `two` broken, `GET /api/capabilities/one` answers 200.
+4. With `two` broken, `GET /api/capabilities/one` answers 200, and the web app opened at `/capabilities/one` shows `one` under the notice that the list could not be read.
 5. `tcw taxonomy show` of one term works while another term's file is broken.
 6. `tcw capabilities list` still exits 1 and names the broken file.
 
