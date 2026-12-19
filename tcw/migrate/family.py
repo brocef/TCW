@@ -250,24 +250,28 @@ class Family:
         follows the link from `asker` to `named`: up, the parents of the
         active project and of its ancestors (`_walk_up`); down, its children
         and theirs (`_walk_down`)."""
-        def reached(links) -> bool:
-            seen, queue = {self.active.id}, [self.active.id]
-            while queue:
-                step = queue.pop()
-                linked = links(step)
-                if step == asker and named in linked:
-                    return True
-                queue += [p for p in linked if p not in seen]
-                seen |= set(linked)
-            return False
+        return any(asker in self._reached(links) and named in links(asker)
+                   for links in (self._parents_of, self._children_of))
 
-        def children(project_id: str) -> list[str]:
-            member = self.active if project_id == self.active.id else self.read.get(project_id)
-            if member is None:
-                return []
-            return [r.id for r in member.relations() if r.kind == "children"] \
-                if member.three_x else _named_4(member)[1]
-        return reached(lambda p: [link.id for link in self._links_of(p)]) or reached(children)
+    def _parents_of(self, project_id: str) -> list[str]:
+        return [link.id for link in self._links_of(project_id)]
+
+    def _children_of(self, project_id: str) -> list[str]:
+        member = self.active if project_id == self.active.id else self.read.get(project_id)
+        if member is None:
+            return []
+        return [r.id for r in member.relations() if r.kind == "children"] \
+            if member.three_x else _named_4(member)[1]
+
+    def _reached(self, links) -> set[str]:
+        """The active project and every one reached from it by `links`
+        (`_parents_of` or `_children_of`)."""
+        seen, queue = {self.active.id}, [self.active.id]
+        while queue:
+            new = set(links(queue.pop())) - seen
+            seen |= new
+            queue += new
+        return seen
 
     def _walk(self, project_id: str) -> Placed | None:
         """3.x's registry walk (`_visit` and `_follow_edges`,
@@ -380,17 +384,28 @@ class Family:
         if project_id == self.active.id:        # TCW 4 looks nowhere for it
             return _Answer4(self.active.folder, "search", 1)
         roots = self._consulted(member, project_id)
+        above = self._reached(self._parents_of)
         for step, root in enumerate([member, *roots]):
             layers = self._layers(root.folder, anchors)
             if layers.problem is not None:
                 return self._manifest_unread(project_id, member, layers)
+            # TCW 4 walks up before it reads any child, so when it asks for an
+            # ancestor of the active project, no project below is read yet.
+            # It checks the search's answer later against an entry there that
+            # finds the project, and passes over one that is wrong
+            # (`_recheck_search_answers`).
+            later = member.id in above and root.id not in above
             if project_id in layers.refused:
+                if later:
+                    continue
                 return self._entry_refused(project_id, member, *layers.refused[project_id])
             entries = _merged(layers.entries)
             if project_id in entries:
                 folder, entry = entries[project_id]
                 answer = _entry_answer(folder, 1 if step == 0 else 2)
                 wrong = _wrong_holder(folder, project_id)
+                if wrong is not None and later:
+                    continue
                 if wrong is not None:
                     return self._entry_refused(
                         project_id, member, entry.file,

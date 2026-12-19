@@ -697,7 +697,8 @@ manifests before it searches, so the entry is written to keep the folder
    has a problem. TCW 4 uses neither of the two then, so the run cannot know where
    those others are. Mend the file and run `tcw migrate` again. The same
    holds for a single entry there that places one of those others at a folder
-   holding another project, or files that are no project.
+   holding another project, or files that are no project, when that other is
+   an ancestor or a descendant of this project, or the conversion needs it.
 
 6. **What 3.x inheritance becomes.** The links are converted as below. A
    conversion is printed under `reads differently in TCW 4:` where the

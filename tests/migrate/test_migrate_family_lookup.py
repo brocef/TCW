@@ -1016,3 +1016,79 @@ def test_a_walk_that_stopped_at_the_wrong_placement_goes_on(tmp_path):
     held = found.quiet("y")
     assert held is not None and held.folder == (ws / "y").resolve()
     assert found.blockers == []
+
+
+# Review round 4: TCW 4 walks up before it reads any child.
+
+def entry_below(tmp_path: Path, entry: str, *, between: bool = False) -> Path:
+    """`ws/a` (3.x) has the parent `m` and the child `kid`, whose manifest
+    places `m`'s parent `x` at `entry`; the search finds `ws/x`. With
+    `between`, `m` is the parent of `a`'s 3.x parent `b` instead, and `kid` is
+    a child of `a`'s other parent `p` and of `m`. Returns `a`."""
+    ws = tmp_path / "ws"
+    above = "p" if between else "a"
+    proj4(ws / "m", "m", parents=["x"], children=["b" if between else "a", "kid"])
+    proj4(ws / "x", "x", parents=[], children=["m"])
+    proj4(tmp_path / "far/x", "x", parents=[], children=["m"])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    proj4(ws / "kid", "kid", parents=[above, "m"], children=[])
+    write_manifest(ws / "kid", {"x": entry})
+    if between:
+        proj4(ws / "p", "p", parents=[], children=["a", "kid"])
+        proj3(ws / "b", "id: b\nprojects:\n  parent:\n    m: ../m\n  children:\n    a: ../a\n",
+              git=False)
+        related = "  parent:\n    p: ../p\n    b: ../b\n"
+    else:
+        related = "  children:\n    kid: ../kid\n  parent:\n    m: ../m\n"
+    return proj3(ws / "a", f"id: a\nprojects:\n{related}", git=True)
+
+
+@pytest.mark.parametrize("entry", ["../../far/other", "~no-such-user/x"])
+def test_a_child_s_wrong_entry_does_not_answer_for_an_ancestor(
+        tcw, tmp_path, monkeypatch, entry):
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    a = entry_below(tmp_path, "../x")
+    if entry.startswith("~"):
+        (tmp_path / "ws/kid/.tcw/tcw-manifest.yaml").rename(
+            tmp_path / "ws/kid/.tcw/tcw-manifest.local.yaml")
+        (tmp_path / "ws/kid/.tcw/tcw-manifest.local.yaml").write_text(
+            f"tcw-version: 4.0.0\nprojects:\n  x:\n    path: {entry}\n", encoding="utf-8")
+    else:
+        write_manifest(tmp_path / "ws/kid", {"x": entry})
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code == 0 and "0 errors, 0 warnings" in checked.out + checked.err, checked
+
+
+def test_a_relative_s_child_does_not_answer_for_an_ancestor_behind_a_3x_parent(tcw, tmp_path):
+    a = entry_below(tmp_path, "../../far/other", between=True)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+
+
+def test_a_child_that_places_an_ancestor_at_another_copy_still_stops_the_run(tcw, tmp_path):
+    """TCW 4 checks the search's answer against that entry later."""
+    a = entry_below(tmp_path, "../../far/x")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 3 and "B20" in done.err, done
+
+
+def test_a_child_s_wrong_entry_still_answers_for_a_project_below_it(tcw, tmp_path):
+    """Walking down, TCW 4 has read `kid` when it asks `grandkid` for `x`."""
+    ws = tmp_path / "ws"
+    proj4(ws / "kid", "kid", parents=["a"], children=["grandkid"])
+    proj4(ws / "grandkid", "grandkid", parents=["kid"], children=["x"])
+    proj4(ws / "x", "x", parents=["grandkid"], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    write_manifest(ws / "kid", {"x": "../../far/other"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  children:\n    kid: ../kid\n", git=True)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 3 and "B5" in done.err and "'x'" in done.err, done
+    # What TCW 4 itself says of the same family, with `a` migrated by hand.
+    (a / "tcw-config.yaml").unlink()
+    proj4(a, "a", parents=[], children=["kid"])
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code != 0 and "other" in checked.out + checked.err, checked
