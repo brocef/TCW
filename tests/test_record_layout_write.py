@@ -135,6 +135,21 @@ def test_a_work_item_s_edit_keeps_a_version_line_whose_key_is_quoted(tmp_path, t
     assert file.read_text().startswith(line + "\n") and "priority: high" in file.read_text()
 
 
+@pytest.mark.parametrize("fields", [
+    '"tcw-version":\n  4.0.0\nname: Invoice\nkind: Vocabulary\n',
+    'tcw-version:\n  4.0.0\nname: Invoice\nkind: Vocabulary\n',
+    '{\n"tcw-version": "4.0.0",\n"name": "Invoice",\n"kind": "Vocabulary"\n}\n'])
+def test_an_edit_keeps_a_file_readable_whose_version_is_not_on_a_line_of_its_own(tmp_path, tcw,
+                                                                                 fields):
+    app = layout_project(tmp_path, "app", layout="state-file")
+    file = app / "docs" / "taxonomy" / "invoice" / "tcw-taxonomy.yaml"
+    file.parent.mkdir(parents=True)
+    file.write_text(fields)
+    assert tcw(app, "taxonomy", "set", "invoice", "--label", "team=billing").code == 0
+    shown = tcw(app, "taxonomy", "show", "invoice")
+    assert shown.code == 0 and "billing" in shown.out, (shown, file.read_text())
+
+
 @pytest.mark.parametrize("line", ['"tcw-version\': 4.0.0', '"tcw-version: 4.0.0"',
                                   "tcw-version': 4.0.0"])
 def test_a_key_not_quoted_on_both_sides_is_no_version_line(line):

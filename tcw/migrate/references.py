@@ -67,6 +67,9 @@ class View:
     sources: dict[str, dict[str, set[str]]] = field(default_factory=dict)
     children: list[str] = field(default_factory=list)
     moved: dict[str, dict[str, str]] = field(default_factory=dict)
+    #: B21 for each source whose record cannot be read, so that what it moved
+    #: is not known: reported by the first reference to a capability of it.
+    unusable: dict[str, Blocker] = field(default_factory=dict)
 
     def sources_of(self, axis: str) -> dict[str, set[str]]:
         return {pid: paths[axis] for pid, paths in self.sources.items() if axis in paths}
@@ -102,6 +105,8 @@ class Owners:
                 path = self.moved.get(path, path)
             return str(FullId(self.project, namespace, path))
         if namespace == "capabilities":
+            if owner in self.view.unusable:
+                self.blockers.append(self.view.unusable[owner])
             path = self.view.moved.get(owner, {}).get(path, path)
         return str(FullId(owner, namespace, path))
 

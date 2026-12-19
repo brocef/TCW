@@ -28,6 +28,15 @@ UNUSABLE = {
     "not a mapping": ("- cap-000000\n", "it must be a mapping"),
     "no version": (OLD_IDS, "has no tcw-version"),
     "a malformed version": (f"tcw-version: 4\n{OLD_IDS}", "must be a TCW version"),
+    "a section twice": (f"tcw-version: 4.0.0\n{OLD_IDS}capability-ids:\n  cap-1: a\n",
+                        "duplicate key: 'capability-ids'"),
+    "a section of text": ("tcw-version: 4.0.0\ncapability-ids: some text\n",
+                          "capability-ids must be a mapping"),
+    "a section of the wrong kind": (f"tcw-version: 4.0.0\n{OLD_IDS}removed: {{a: b}}\n",
+                                    "removed must be a list"),
+    "only comments": ("# cap-000000: old/place\n", "has no tcw-version"),
+    "a date that cannot be": (f"tcw-version: 4.0.0\n{OLD_IDS}when: 2026-13-45\n",
+                              "cannot be read: "),
 }
 
 
@@ -37,7 +46,10 @@ def unusable(request):
 
 
 def b21(ran) -> str:
-    [line] = [l.strip() for l in ran.err.splitlines() if l.startswith("  B21 ")]
+    """The run's one blocker."""
+    import re
+    [line] = [l.strip() for l in ran.err.splitlines() if re.match(r"  B\d+ ", l)]
+    assert line.startswith("B21 "), line
     return line
 
 
@@ -57,6 +69,14 @@ def test_a_record_of_an_older_tcw_or_another_patch_is_added_to(tcw, tmp_path, ve
     assert record(root)["capability-ids"] == {"cap-000000": "old/place", "cap-ccc333": "pay"}
 
 
+def test_what_else_the_record_holds_is_kept(tcw, tmp_path):
+    root = app(tmp_path, {**PAY, RECORD: f"tcw-version: 4.0.0\n{OLD_IDS}moved:\nnote: by hand\n"},
+               "id: app\n")
+    migrate(tcw, root)
+    assert record(root)["note"] == "by hand"
+    assert record(root)["capability-ids"] == {"cap-000000": "old/place", "cap-ccc333": "pay"}
+
+
 def test_a_run_with_nothing_to_add_is_not_stopped(tcw, tmp_path, unusable):
     root = app(tmp_path, {RECORD: unusable[0]}, "id: app\n")
     migrate(tcw, root)
@@ -73,6 +93,26 @@ def test_a_source_s_record_that_cannot_be_read_is_named(tcw, tmp_path, unusable)
     line = b21(migrate(tcw, root, 3))
     assert line.startswith(f"B21 {(base / RECORD).as_posix()}: ") and why in line, line
     assert tree(root) == before
+
+
+def test_a_source_s_record_is_needed_only_for_a_reference_to_it(tcw, tmp_path, unusable):
+    """No override: the record is read only to follow what it moved."""
+    text, why = unusable
+    base = core(tmp_path)
+    root = app(tmp_path, {"docs/taxonomy/till/meta.yaml": "name: Till\nkind: Vocabulary\n",
+                          "docs/taxonomy/till/description.md": "Words.\n"})
+    other = tmp_path / "other"
+    import shutil
+    shutil.copytree(root, other)
+    migrate(tcw, base)
+    (base / RECORD).write_text(text)
+    migrate(tcw, root)                                   # nothing names core's capabilities
+    (other / "docs/taxonomy/till/description.md").write_text(
+        "See [it](tcw://core/C/auth/login).\n")
+    before = tree(other)
+    line = b21(migrate(tcw, other, 3))
+    assert line.startswith(f"B21 {(base / RECORD).as_posix()}: ") and why in line, line
+    assert tree(other) == before
 
 
 def kept(root, **changes) -> dict:
@@ -118,14 +158,18 @@ def test_a_progress_record_of_an_older_tcw_is_followed(tmp_path, run):  # noqa: 
 
 
 def test_a_capability_is_not_renamed_past_a_record_that_cannot_be_read(tcw, tmp_path, unusable):
-    root = app(tmp_path, {**PAY, "docs/taxonomy/till/meta.yaml": "name: Till\n"
+    root = app(tmp_path, {**PAY, f"{C}/shop/meta.yaml": "name: Shop\nStatus: Supported\n",
+                          f"{C}/shop/sell/meta.yaml": "name: Sell\nStatus: Supported\n",
+                          "docs/taxonomy/till/meta.yaml": "name: Till\n"
                                                                  "kind: Vocabulary\n"},
                "id: app\ntaxonomy:\n  path: docs/taxonomy\n")
     migrate(tcw, root)
     (root / RECORD).write_text(unusable[0])
     before = tree(root)
-    refused = tcw(["capabilities", "rename", "pay", "charge"], root)
-    assert refused.code == 1 and "tcw-migration.yaml: " in refused.err, refused
-    assert tree(root) == before
+    for change in (["rename", "pay", "charge"], ["move", "pay", "--into", "shop"],
+                   ["move", "shop/sell", "--top"]):
+        refused = tcw(["capabilities", *change], root)
+        assert refused.code == 1 and "tcw-migration.yaml: " in refused.err, refused
+        assert tree(root) == before
     done = tcw(["taxonomy", "rename", "till", "desk"], root)
     assert done.code == 0, done

@@ -313,9 +313,11 @@ Some of the reports need a word more:
   of the folder the line names (or remove one of the two entries), and run
   `tcw migrate` again.
 - **B21** names a migration record, `.tcw/tcw-migration.yaml`, that this TCW
-  cannot read: a newer TCW wrote it, or the file is damaged. The record is
+  cannot read: a newer TCW wrote it, or the file is damaged, such as one
+  that holds a section twice after a merge. The record is
   this project's, when the run has something to add to it, or that of a
-  project this one extends. Nothing is written over it, since nothing else
+  project this one extends, when this project overrides or names one of that
+  project's capabilities. Nothing is written over it, since nothing else
   keeps the old capability ids it holds. Upgrade TCW, or repair the file or
   restore it from version control, as the line says.
 - **D8** says that, once converted, no order of the family's projects keeps
