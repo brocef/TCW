@@ -254,7 +254,13 @@ class Family:
                    for links in (self._parents_of, self._children_of))
 
     def _parents_of(self, project_id: str) -> list[str]:
-        return [link.id for link in self._links_of(project_id)]
+        """Its parents. Each project that an `extends` of the active project
+        names counts, also before the conversion makes it one."""
+        found = [link.id for link in self._links_of(project_id)]
+        if project_id == self.active.id:
+            from tcw.migrate.config import extended_by
+            found += [pid for ids in extended_by(self.active.raw).values() for pid in ids]
+        return found
 
     def _children_of(self, project_id: str) -> list[str]:
         member = self.active if project_id == self.active.id else self.read.get(project_id)
@@ -393,7 +399,8 @@ class Family:
             # ancestor of the active project, no project below is read yet.
             # It checks the search's answer later against an entry there that
             # finds the project, and passes over one that is wrong
-            # (`_recheck_search_answers`).
+            # (`_recheck_search_answers`). The active project is 3.x, and its
+            # own links are never placed here.
             later = member.id in above and root.id not in above
             if project_id in layers.refused:
                 if later:

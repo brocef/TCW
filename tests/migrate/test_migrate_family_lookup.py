@@ -1092,3 +1092,22 @@ def test_a_child_s_wrong_entry_still_answers_for_a_project_below_it(tcw, tmp_pat
     forget_registries()
     checked = tcw(["validate"], a)
     assert checked.code != 0 and "other" in checked.out + checked.err, checked
+
+
+def test_an_ancestor_that_an_extends_adds_is_above_before_the_links_are_converted(tcw, tmp_path):
+    """Review round 5: `sib` becomes `a`'s parent by E2, and `kid`, read
+    first, misplaces `sib`'s own parent `y`."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=[], children=["a", "sib"])
+    proj4(ws / "sib", "sib", parents=["y"], children=["kid"])
+    proj4(ws / "y", "y", parents=[], children=["sib"])
+    proj4(ws / "kid", "kid", parents=["a", "sib"], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    write_manifest(ws / "kid", {"y": "../../far/other"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  children:\n    kid: ../kid\n  parent:\n    m: ../m\n"
+                        "taxonomy:\n  extends:\n  - sib\n", git=True)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    forget_registries()
+    checked = tcw(["validate"], a)
+    assert checked.code == 0 and "0 errors, 0 warnings" in checked.out + checked.err, checked
