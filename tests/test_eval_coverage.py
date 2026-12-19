@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.removed_names import REMOVED_IN_3_0
+
 REPO = Path(__file__).resolve().parent.parent
 
 _spec = importlib.util.spec_from_file_location(
@@ -62,8 +64,6 @@ def test_every_exclusion_and_partial_entry_names_a_shipped_skill():
 
 # --- what TCW 3.0 removed stays out of the test set -----------------------
 
-DELETED_SKILLS = ("post-mortem", "work-stage", "commands-verify-work")
-
 
 def _cases():
     return coverage.load()["cases"]
@@ -74,7 +74,7 @@ def test_no_case_names_a_deleted_skill():
         for key in ("skill", "invokes"):
             value = case.get(key)
             named = value if isinstance(value, list) else [value]
-            for skill in DELETED_SKILLS:
+            for skill in REMOVED_IN_3_0:
                 assert skill not in named, f"{case['id']} {key} names {skill}"
 
 

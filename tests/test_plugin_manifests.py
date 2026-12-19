@@ -9,12 +9,12 @@ import subprocess
 import sys
 import tomllib
 
-import yaml
 from pathlib import Path
 
 import pytest
 
 import tcw
+from tests.skill_files import front_matter
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -129,29 +129,12 @@ SHIPPED_SKILLS = sorted((REPO / "skills").glob("*/SKILL.md"))
 SHIPPED_AGENTS = sorted((REPO / "agents").glob("*.md"))
 
 
-def _frontmatter(path: Path) -> dict:
-    """The `---`-delimited YAML frontmatter of a SKILL.md or an agent file.
-
-    Parsed as YAML, not scanned line by line. A plain scalar containing ": "
-    is a YAML error, and every one of the five per-stage skills shipped with
-    one on first write — a `when_to_use` reading "runs no gate: `tcw work
-    stage gate` is what refuses". A line-based scan sees the keys and passes;
-    Codex, which actually parses this, refuses to load the skill.
-    """
-    lines = path.read_text(encoding="utf-8").splitlines()
-    assert lines and lines[0] == "---", f"{path} is missing YAML frontmatter"
-    end = lines.index("---", 1)
-    front = yaml.safe_load("\n".join(lines[1:end]))
-    assert isinstance(front, dict), f"{path} frontmatter is not a YAML mapping"
-    return front
-
-
 @pytest.mark.parametrize("skill", SHIPPED_SKILLS, ids=lambda p: p.parent.name)
 def test_every_skill_has_name_and_description_frontmatter(skill):
     """Codex refuses to load a skill whose SKILL.md lacks `---` frontmatter with
     a name and description; Claude silently tolerates it, so only a test catches
     the drop."""
-    assert {"name", "description"} <= set(_frontmatter(skill)), (
+    assert {"name", "description"} <= set(front_matter(skill)), (
         f"{skill} frontmatter lacks name/description")
 
 
@@ -165,7 +148,7 @@ def test_skill_frontmatter_name_matches_its_directory(skill):
     whole suite stays green, while the two harnesses disagree about what the
     skill is called.
     """
-    front = _frontmatter(skill)
+    front = front_matter(skill)
     assert front["name"] == skill.parent.name, (
         f"{skill} declares name={front['name']!r} but sits in "
         f"{skill.parent.name!r} — a rename left the frontmatter behind")
@@ -197,7 +180,7 @@ def test_agent_frontmatter_name_matches_its_file(agent):
     Claude auto-loads the directory — so the filename and the declared name are
     the only two statements of an agent's identity, and nothing else compares
     them."""
-    front = _frontmatter(agent)
+    front = front_matter(agent)
     assert front["name"] == agent.stem, (
         f"{agent} declares name={front['name']!r} but is filed as "
         f"{agent.stem!r} — a rename left the frontmatter behind")
