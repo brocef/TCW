@@ -463,3 +463,9 @@ def test_a_definition_below_a_fence_is_a_link():
     text = "```\n[x](tcw://C/a)\n```\n[r]: tcw://C/cli/old\n"
     (link,) = legacy.links_3x(text)
     assert text[link.start:link.end] == link.uri == "tcw://C/cli/old"
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_a_fence_in_a_file_with_windows_line_ends_is_code(fence):
+    text = f"{fence}\r\n[x](tcw://C/a)\r\n{fence}\r\n[y](tcw://C/b)\r\n"
+    assert [link.uri for link in legacy.links_3x(text)] == ["tcw://C/b"]

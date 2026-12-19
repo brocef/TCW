@@ -59,7 +59,8 @@ if TYPE_CHECKING:
 
 _COMPONENTS = ("taxonomy", "capabilities", "work")
 # Fenced block: an opening ``` / ~~~ run (line-start) to a matching closing run.
-_FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$",
+# A rename reads a file with its line endings as they are, so `\r` may end one.
+_FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t\r]*$",
                        re.MULTILINE | re.DOTALL)
 # Inline code span: a backtick run not adjacent to more backticks, closed by an
 # equal-length run (CommonMark-ish — handles adjacent runs in scheme-teaching docs).

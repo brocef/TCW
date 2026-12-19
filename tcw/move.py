@@ -486,7 +486,8 @@ def _own_id(target: Target, namespace: str, old_path: str, new_path: str,
     """A renamed term's or capability's own `id`, when it holds the old
     last part (Design 5.2): written with the repository's references."""
     from tcw.object_folders import FRONT_MATTER, marker
-    from tcw.rewrite import read_record_text, rewrite_own_id, yaml_span
+    from tcw.front_matter import read_exact
+    from tcw.rewrite import rewrite_own_id, yaml_span
     from tcw.store.fs import _atomic_write_all
     old_last, new_last = old_path.rpartition("/")[2], new_path.rpartition("/")[2]
     if old_last == new_last:
@@ -494,7 +495,7 @@ def _own_id(target: Target, namespace: str, old_path: str, new_path: str,
     layout = _layout(target)
     front = layout == FRONT_MATTER
     path = target.store_root / old_path / marker(namespace, layout)
-    text = read_record_text(path, front)
+    text = read_exact(path)
     # Under `front-matter` the `id` is looked for in the front matter alone
     # (TCW-183 Design 2.5); a record with none was refused before.
     span = yaml_span(text, front)
