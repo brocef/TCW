@@ -120,8 +120,10 @@ class Family:
 
     active: Member
     placed: dict[str, Placed] = field(default_factory=dict)
-    #: The projects above an `upstream` one, which 3.x's walk never reached
-    #: and 4.0's does (`_walk_above`). Only `quiet` looks here.
+    #: The projects above an `upstream` one that 3.x's walk did not find on
+    #: this machine and 4.0's does (`_walk_above`): for predictions (`quiet`)
+    #: and for where one is (`found`), never for a conversion that must read
+    #: the project (`member`).
     above: dict[str, Placed] = field(default_factory=dict)
     #: The projects `_walk_above` did not reach either.
     _nowhere: set = field(default_factory=set, repr=False)
@@ -152,6 +154,10 @@ class Family:
         reading it; None for an ID no entry names."""
         return self.placed.get(project_id)
 
+    def found(self, project_id: str) -> Placed | None:
+        """Where the run found a project it read, or else `place`."""
+        return self.above.get(project_id) or self.placed.get(project_id)
+
     def member(self, project_id: str, why: str, where: str) -> Member | None:
         """The related project `project_id`, read, for a conversion that must
         read it (`why`, the conversion's code; `where`, the file it is in).
@@ -165,7 +171,9 @@ class Family:
         if placed is not None and placed.how == "conflict":
             self._recall_conflict(placed)
             return None
-        if project_id in self.above:        # read for a prediction (`quiet`)
+        if project_id in self.above:        # found for a prediction (`quiet`)
+            if placed is not None:
+                self._absent(placed, why, where)
             return None
         if project_id in self.read:
             return self.read[project_id]
@@ -186,8 +194,8 @@ class Family:
         if project_id == self.active.id:
             return self.active
         placed = self._place(project_id)
-        if placed is None and project_id not in {*self.read, *self._nowhere}:
-            placed = self._walk_above(project_id)
+        if placed is None or not self._settled(placed) and placed.how != "conflict":
+            placed = self._walk_above(project_id) or placed
         if placed is not None and placed.how == "conflict":
             if self._stops((placed.id, placed.declared_by)):
                 self._recall_conflict(placed)
@@ -348,10 +356,14 @@ class Family:
         have as parents on 4.0, and theirs, only as far as it takes. An
         `upstream` entry becomes a parent link, so 4.0 reads them, and a load
         order is wrong without them (TCW-211). Children are not looked at:
-        4.0 follows a project above the active one only further up."""
+        4.0 follows a project above the active one only further up. An entry
+        whose folder holds nothing leaves the project to the next one that
+        names it, as in `_walk`."""
         from tcw.store.project import worktree_anchors
         if project_id in self.above:
             return self.above[project_id]
+        if project_id in self.read or project_id in self._nowhere:
+            return None
         anchors = worktree_anchors(self.active.folder)
         frontier = [*(p for p in self.placed.values() if p.relation.kind == "upstream"),
                     *self.above.values()]
@@ -366,10 +378,13 @@ class Family:
                 self._keep(member)
             links = {link.id for link in self._links_of(step.id)} - {self.active.id}
             for relation, folder, how in self._edges(member, anchors):
-                if relation.id not in links or relation.id in self.placed \
-                        or relation.id in self.above:
+                known = self.placed.get(relation.id)
+                if relation.id not in links or relation.id in self.above \
+                        or known is not None and self._settled(known):
                     continue
                 placed = Placed(relation.id, folder, how, relation, member.id)
+                if not placed.here:
+                    continue
                 self.above[relation.id] = placed
                 if relation.id == project_id:
                     return placed

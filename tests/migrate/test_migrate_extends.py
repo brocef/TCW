@@ -829,14 +829,20 @@ def _below_graphs(links, below):
 @pytest.mark.parametrize("nothing", [0.0, 0.3])
 def test_a_reorder_is_written_only_when_it_keeps_the_load_order(nothing):
     """Over random families: whenever the parents of p are reordered, the
-    reordered list's load order is the one 4.0 would use for the list as
-    written (its depth-first fallback), with no warning, so no value
-    changes. Some families are reordered, so the check is not empty."""
+    reordered list gives no warning and loads the projects that pass
+    something in the order 4.0 would use for the list as written (its
+    depth-first fallback), so no value changes. Some families are reordered,
+    so the check is not empty."""
     import random
     from tcw.migrate.config import order_keeping_values
-    from tcw.store.base import load_order_of
+    from tcw.store.base import AXES, load_order_of, passing
+
+    def giving(pid, graph):
+        """The projects each axis comes from, in the order they are read."""
+        return {axis: [one for one in load_order_of(pid, graph).ids
+                       if one in passing(axis, pid, graph)] for axis in AXES}
     rng = random.Random(118)
-    reordered = 0
+    reordered = elsewhere = 0
     for _ in range(300):
         links, below = _random_family(rng, nothing)
         written = load_order_of("p", links)
@@ -848,10 +854,28 @@ def test_a_reorder_is_written_only_when_it_keeps_the_load_order(nothing):
         assert sorted(kept) == list(range(len(links["p"])))
         trial = {**links, "p": [links["p"][i] for i in kept]}
         found = load_order_of("p", trial)
-        assert (found.ids, found.warning) == (written.ids, None), links
+        assert found.warning is None and giving("p", trial) == giving("p", links), links
         for pid in below:
-            assert load_order_of(pid, trial).ids == load_order_of(pid, links).ids, links
+            assert giving(pid, trial) == giving(pid, links), links
+        elsewhere += found.ids != written.ids
     assert reordered > 0
+    # Only a project that passes nothing can stand elsewhere than before.
+    assert (elsewhere > 0) == (nothing > 0)
+
+
+def test_a_project_that_passes_nothing_does_not_hold_back_a_reorder():
+    """TCW-211: `n1` gives `x` nothing, so its place in the order of `x` does
+    not matter; with one axis passed on, it does."""
+    from tcw.migrate.config import order_keeping_values
+    from tcw.store.base import ParentLink as L
+    none, one = frozenset(), frozenset({"taxonomy"})
+    family = {"x": [L("r"), L("n2")], "r": [L("n0"), L("n2")], "n0": [L("n1", none)],
+              "n1": [], "n2": []}
+    assert order_keeping_values("x", family) == [1, 0]
+    below = {**family, "y": [L("n1", none), L("x")]}
+    assert order_keeping_values("x", family, below=[("y", below)]) == [1, 0]
+    given = {**family, "n0": [L("n1", one)]}
+    assert order_keeping_values("x", given) is None
 
 
 def test_the_counterexample_and_the_middle_project_unit():

@@ -186,3 +186,146 @@ def test_a_term_of_a_project_above_an_upstream_one_is_named_by_its_project(tcw, 
         assert done.code == 0, done
         written = yaml.safe_load((base / "app/docs/taxonomy/shop/tcw-taxonomy.yaml").read_text())
         assert written["relatesTo"] == ["wide.taxonomy/till"]
+
+
+def build(base, projects: dict[str, str], terms: dict[str, str] | None = None) -> None:
+    """Each 3.x project of `projects` (folder to configuration), and each
+    term of `terms` (`folder/term` to more lines of its record)."""
+    for folder, text in projects.items():
+        for store in ("taxonomy", "capabilities"):
+            (base / folder / "docs" / store).mkdir(parents=True)
+        (base / folder / "tcw-config.yaml").write_text(text)
+    for at, more in (terms or {}).items():
+        folder, _, term = at.rpartition("/")
+        made = base / folder / "docs/taxonomy" / term
+        made.mkdir()
+        (made / "meta.yaml").write_text(f"name: {term}\nkind: Vocabulary\n{more}")
+        (made / "description.md").write_text("x\n")
+
+
+def relates_to(base) -> list[str]:
+    return yaml.safe_load((base / "app/docs/taxonomy/shop/tcw-taxonomy.yaml").read_text())["relatesTo"]
+
+
+SHOP = {"app/shop": "relatesTo: [till]\n"}
+
+
+def test_a_plain_parent_of_an_upstream_project_makes_no_reference_ambiguous(tcw, tmp_path):  # noqa: F811
+    """TCW 3 read nothing from `wide`, which `under` did not extend. Once
+    `under` is on TCW 4, its file does not say so."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  upstream:\n    under: ../under\ntaxonomy:\n  extends: [under]\n",
+        "under": "id: under\nprojects:\n  parent:\n    wide: ../wide\n",
+        "wide": "id: wide\nprojects:\n  children:\n    under: ../under\n",
+    }, {**SHOP, "under/till": "", "wide/till": ""})
+    for name in ("wide", "under", "app"):
+        migrate(tcw, tmp_path / name)
+    assert relates_to(tmp_path) == ["under.taxonomy/till"]
+
+
+def test_a_term_two_plain_parents_have_still_stops_the_run(tcw, tmp_path):  # noqa: F811
+    """No project that TCW 3 surely read has the term, so nothing decides."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  upstream:\n    under: ../under\ntaxonomy:\n  extends: [under]\n",
+        "under": "id: under\nprojects:\n  parent:\n    wide: ../wide\n    hub: ../hub\n",
+        "wide": "id: wide\nprojects:\n  children:\n    under: ../under\n",
+        "hub": "id: hub\nprojects:\n  children:\n    under: ../under\n",
+    }, {**SHOP, "hub/till": "", "wide/till": ""})
+    for name in ("wide", "hub", "under"):
+        migrate(tcw, tmp_path / name)
+    assert "(hub, wide)" in migrate(tcw, tmp_path / "app", 3).err
+
+
+def test_a_project_only_such_a_reference_names_gets_a_manifest_entry(tcw, tmp_path):  # noqa: F811
+    """`wide` is beside `under` and not beside `app`, so TCW 4's search from
+    `app` does not find it."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  upstream:\n    under: ../libs/under\ntaxonomy:\n  extends: [under]\n",
+        "libs/under": "id: under\nprojects:\n  upstream:\n    wide: ../wide\ntaxonomy:\n  extends: [wide]\n",
+        "libs/wide": "id: wide\n",
+    }, {**SHOP, "libs/wide/till": ""})
+    for name in ("app", "libs/wide", "libs/under"):
+        migrate(tcw, tmp_path / name)
+    assert relates_to(tmp_path) == ["wide.taxonomy/till"]
+    manifest = yaml.safe_load((tmp_path / "app/.tcw/tcw-manifest.yaml").read_text())
+    assert manifest["projects"]["wide"] == {"path": "../libs/wide"}
+    checked = tcw(["validate"], tmp_path / "app")
+    assert "0 errors, 0 warnings, 0 unresolved" in checked.out + checked.err, checked
+
+
+@pytest.mark.parametrize("far", [True, False], ids=["above an upstream", "in the hub"])
+def test_an_entry_for_a_missing_folder_leaves_the_project_to_the_next(tcw, tmp_path, far):  # noqa: F811
+    """The first entry that names `low`'s way up leads nowhere; another one
+    places it."""
+    if far:
+        family = {"app": passing("app", "under", "other", "low"),
+                  "under": passing("under", "mid").replace("../mid", "../gone/mid"),
+                  "other": passing("other", "mid"), "mid": passing("mid", "low"), "low": passing("low")}
+    else:
+        family = {"hub": "id: hub\nprojects:\n  children:\n    app: ../app\n  upstream:\n    mid: ../gone/mid\n",
+                  "app": passing("app", "under", "low").replace(
+                      "projects:\n", "projects:\n  parent:\n    hub: ../hub\n"),
+                  "under": passing("under", "mid"), "mid": passing("mid", "low"), "low": passing("low")}
+    build(tmp_path, family)
+    migrate(tcw, tmp_path / "app")
+    parents = parents_of(tmp_path, "app")
+    assert parents.index("low") < parents.index("under")
+
+
+def test_a_reference_still_needs_the_folder_its_own_family_names(tmp_path):
+    """A project found only above is still B5 where the run must read it."""
+    build(tmp_path, {
+        "hub": "id: hub\nprojects:\n  children:\n    app: ../app\n  upstream:\n    mid: ../gone/mid\n",
+        "app": passing("app", "under").replace("projects:\n", "projects:\n  parent:\n    hub: ../hub\n"),
+        "under": passing("under", "mid"), "mid": passing("mid")})
+    family = family_of(tmp_path / "app")
+    assert family.quiet("mid").folder.name == "mid" and family.blockers == []
+    assert family.member("mid", "C14", "tcw-config.yaml") is None
+    assert [b.code for b in family.blockers] == ["B5"]
+
+
+def test_what_a_project_far_above_extends_need_not_be_here(tcw, tmp_path):  # noqa: F811
+    build(tmp_path, {
+        "app": passing("app", "under").replace("capabilities", "    gone: ../gone\ncapabilities"),
+        "under": passing("under", "wide"),
+        "wide": "id: wide\nprojects:\n  parent:\n    hub: ../hub\ncapabilities:\n  extends: [gone]\n",
+        "hub": "id: hub\nprojects:\n  children:\n    wide: ../wide\n  upstream:\n    gone: ../gone\n"})
+    migrate(tcw, tmp_path / "app")
+    assert parents_of(tmp_path, "app") == ["under", "gone"]
+
+
+def test_a_project_tcw_4_will_not_ask_for_is_not_named_as_still_3x(tcw, tmp_path):  # noqa: F811
+    """`deep` is above an upstream project of a child: no command in `app`
+    reads it."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  children:\n    kid: ../kid\n",
+        "kid": passing("kid", "lib").replace("projects:\n", "projects:\n  parent:\n    app: ../app\n"),
+        "lib": passing("lib", "deep"), "deep": passing("deep", "deeper"), "deeper": passing("deeper")})
+    said = migrate(tcw, tmp_path / "app").err
+    assert "'lib' is still" in said and "'deep' is still" not in said and "'deeper' is still" not in said
+
+
+def test_a_loop_of_projects_above_stops_the_run(tcw, tmp_path):  # noqa: F811
+    """TCW 4 refuses the loop in every project below it."""
+    build(tmp_path, {"app": passing("app", "under"), "under": passing("under", "wide"),
+                     "wide": passing("wide", "deep"), "deep": passing("deep", "wide")})
+    said = migrate(tcw, tmp_path / "app", 3).err
+    assert "B4" in said and "parent, upstream or extends entries that make the loop" in said
+
+
+def test_a_related_project_s_order_is_decided_by_what_its_own_run_sees(tcw, tmp_path):  # noqa: F811
+    """TCW-210: `low` lists `mid` before `top`, which `mid` has as a parent.
+    Its own run reorders them, since it sees neither `app` nor `kid`, whose
+    order that changes. A run in `app` must predict the same."""
+    build(tmp_path, {
+        "top": passing("top"), "mid": passing("mid", "top"), "low": passing("low", "mid", "top"),
+        "app": passing("app", "mid", "low").replace("projects:\n", "projects:\n  children:\n    kid: ../kid\n"),
+        "kid": "id: kid\nprojects:\n  parent:\n    app: ../app\n  upstream:\n    mid: ../mid\n"})
+    migrate(tcw, tmp_path / "mid")
+    said = migrate(tcw, tmp_path / "app").err
+    assert "load order" not in said
+    for name in ("top", "low", "kid"):
+        migrate(tcw, tmp_path / name)
+    assert parents_of(tmp_path, "low") == ["top", "mid"]
+    checked = tcw(["validate"], tmp_path / "app")
+    assert "0 errors, 0 warnings" in checked.out + checked.err, checked

@@ -633,7 +633,7 @@ def add_named(root: Path, references, links: "Links", family, project_id: str,
     named = {text.removeprefix("tcw://").partition(".")[0] for text in references}
     earlier = _consulted_layers(root, links.consulted, family)
     for pid in sorted(named - decided):
-        placed = family.place(pid)
+        placed = family.found(pid)
         if placed is None or not placed.here or _found_without(root, placed, links, earlier):
             continue
         entry = ManifestPlan()
@@ -1052,7 +1052,8 @@ class _Converter:
             if loop is not None:
                 relations.blockers.append(Blocker(
                     "B4", rel, f"extends: the parent links it converts to make a loop: "
-                               f"{' -> '.join(loop)}", "remove one of the extends entries "
+                               f"{' -> '.join(loop)}", "remove one of the parent, "
+                                                       "upstream or extends entries "
                                                        "that make the loop, then run "
                                                        "'tcw migrate' again"))
             else:
@@ -1083,8 +1084,11 @@ class _Converter:
             out.already.append(f"{key}: '{target}' is already inherited through "
                                f"parents")
             return
+        # A project far above (`Family.above`) is read only to predict a load
+        # order, so nothing it lacks may stop the run.
+        far = subject.id in self.family.above
         absent = sorted(self.absent & set(graph))
-        if absent:
+        if absent and not far:
             for pid in absent:
                 self.family.member(pid, f"{key}: E1", rel)
             if self.family.blockers:
@@ -1097,8 +1101,10 @@ class _Converter:
             # inherits. One that is not needed brings no project more, and can
             # change the load order, of which `tcw validate` warns when no
             # order keeps every list (TCW-259).
-        member = self.family.member(target, f"{key}: E4", rel)
-        if member is None:
+        member = self.family.quiet(target) if subject.id != self.family.active.id else None
+        if member is None and not far:
+            member = self.family.member(target, f"{key}: E4", rel)
+        if member is None and not far:
             if not self.family.blockers or self.family.place(target) is None:
                 relations.blockers.append(Blocker(
                     "B14", rel, f"{key}: names project '{target}', which no projects: "
@@ -1125,7 +1131,9 @@ class _Converter:
         """The parents reordered by `order_keeping_values`, when it finds an
         order that is certain to change no value here or in any project
         below this one on this machine; otherwise left as converted, for D8
-        to report. A related project in `withheld` is left as converted."""
+        to report. A related project in `withheld` is left as converted.
+        Of the projects below a related one, only those count that its own
+        `tcw migrate` will see: that run decides its order (TCW-210)."""
         if project_id in self.withheld:
             return
         absent = frozenset(self.absent)
@@ -1133,12 +1141,24 @@ class _Converter:
         if order_keeping_values(project_id, graph, absent) is None:
             return
         below = self._below_graphs(project_id, relations.parents)
+        if below and project_id != self.family.active.id:
+            seen = self._placed_by_own_run(project_id)
+            below = [(pid, graph) for pid, graph in below if pid in seen]
         kept = order_keeping_values(project_id, graph, frozenset(self.absent), below)
         if kept is not None:
             reordered = [relations.parents[i] for i in kept]
             if project_id != self.family.active.id:
                 self.reordered[project_id] = (list(relations.parents), reordered)
             relations.parents[:] = reordered
+
+    def _placed_by_own_run(self, project_id: str) -> set[str]:
+        """The projects that the walk of `project_id`'s own `tcw migrate`
+        places."""
+        from tcw.migrate.family import read_family
+        member = self.family.quiet(project_id)
+        own = read_family(member.folder, project_id, member.raw)
+        own._walk_to("\0")
+        return set(own.placed)
 
     def recheck(self, active_links: list[Link]) -> set[str]:
         """The related projects whose recorded reorder their own `tcw
@@ -1168,11 +1188,10 @@ class _Converter:
         file will hold them, and each of `project_id`'s parents as converted
         (`original`) as its own run will write it, since it is migrated
         first (`_written`, cached in `written`; spec Design 3.6). Each
-        project below is compared directly, the list as converted against
-        the list as reordered, since `order_keeping_values` returns None as
+        project below is compared directly (`_value_orders`), the list as
+        converted against the list as reordered, since `order_keeping_values` returns None as
         soon as C3 succeeds on the list it is given."""
         from tcw.migrate.family import read_family
-        from tcw.store.base import load_order_of
         active = self.family.active.id
         member = self.family.quiet(project_id)
         other = read_family(member.folder, project_id, member.raw)
@@ -1188,10 +1207,8 @@ class _Converter:
                 other.predicted[link.id] = self._written(parent, active_links, written)
         for qid, graph in own._below_graphs(project_id, original):
             absent = frozenset(own.absent)
-            before = load_order_of(qid, graph, missing=absent).ids
-            after = load_order_of(qid, {**graph, project_id: _parent_links(reordered)},
-                                  missing=absent).ids
-            if before != after:
+            if _value_orders(qid, graph, absent) != _value_orders(
+                    qid, {**graph, project_id: _parent_links(reordered)}, absent):
                 return True
         return False
 
@@ -1280,20 +1297,31 @@ class _Converter:
         relations.parents.insert(at, link)
 
 
+def _value_orders(project_id: str, links, absent=frozenset()) -> list[list[str]]:
+    """For each axis, the projects that pass it to `project_id`, in its load
+    order. These orders decide which project wins a value: one that passes
+    nothing on an axis gives it none, wherever it stands (TCW-211)."""
+    from tcw.store.base import AXES, load_order_of, passing
+    ids = load_order_of(project_id, links, missing=absent).ids
+    given = [passing(axis, project_id, links, absent=absent) for axis in AXES]
+    return [[pid for pid in ids if pid in them] for them in given]
+
+
 def order_keeping_values(project_id: str, links, absent=frozenset(),
                          below=()) -> list[int] | None:
     """When the parents of `project_id` as written leave C3 no order (D8),
     the positions of those parents in a new order: each placed before the
     first earlier parent that inherits it, as `_add` places one. None when
-    C3 already finds an order, or when the new order's load order is not
-    the depth-first order TCW 4.0 uses for the list as written (Design
-    4.4). Only then is it certain that no value changes, since 4.0 would
-    load the projects in that order anyway; a reorder that let C3 succeed
-    with some other order would change which project wins a value, so it
-    is left for the person (D8 names one). The same holds for each project
-    of `below`, given as its ID and the parent links of it and every project
-    above it: its load order, the one 4.0 would use, C3's or the depth-first
-    one, must be the same with the new order as with the list as written.
+    C3 already finds an order, or when the new order does not load the
+    projects that pass something as the depth-first order TCW 4.0 uses for
+    the list as written does (Design 4.4, `_value_orders`). Only then is it
+    certain that no value changes, since 4.0 would load them in that order
+    anyway; a reorder that let C3 succeed with some other order would change
+    which project wins a value, so it is left for the person (D8 names one).
+    The same holds for each project of `below`, given as its ID and the
+    parent links of it and every project above it: the order 4.0 would use,
+    C3's or the depth-first one, must be the same with the new order as with
+    the list as written.
     `links` is every project's parent links, as `load_order_of` takes
     them."""
     from tcw.store.base import load_order_of
@@ -1322,12 +1350,13 @@ def order_keeping_values(project_id: str, links, absent=frozenset(),
         ordered.insert(at, position)
     trial = {**links, project_id: [own[i] for i in ordered]}
     found = load_order_of(project_id, trial, missing=absent)
-    if found.warning is not None or found.ids != written.ids:
+    if found.warning is not None or (_value_orders(project_id, trial, absent)
+                                     != _value_orders(project_id, links, absent)):
         return None
     reordered = [own[i] for i in ordered]
     for pid, graph in below:
-        before = load_order_of(pid, graph, missing=absent).ids
-        if load_order_of(pid, {**graph, project_id: reordered}, missing=absent).ids != before:
+        if (_value_orders(pid, {**graph, project_id: reordered}, absent)
+                != _value_orders(pid, graph, absent)):
             return None
     return ordered
 
@@ -1599,8 +1628,9 @@ def still_3x_reports(family, order: tuple[str, ...] = (), links_of=None) -> list
     finding that the folder is a 3.x project."""
     from tcw.migrate.legacy import ROOT_CONFIG as THREE_X
     seen: dict[str, Path] = {}
+    far = set(family.above) - set(order)      # TCW 4 does not ask for these
     for pid in (*order, *family.placed, *family.read):
-        if pid == family.active.id or pid in seen:
+        if pid == family.active.id or pid in seen or pid in far:
             continue
         placed = family.placed.get(pid)
         member = family.read.get(pid)
