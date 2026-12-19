@@ -189,6 +189,7 @@ def shared_stores(locator, *, ordered: bool = True) -> list[SharedStore]:
     from tcw.ids import FolderAddress, IdError, has_scheme, parse_address
     from tcw.project_files import SENTINEL
     from tcw.store.fs import _in_folder, declared_url, load_config, store_location
+    from tcw.store.project import _is_dir
 
     registry = locator.registry
     roots: dict[str, Path] = {locator.project_id: locator.root}
@@ -229,7 +230,7 @@ def shared_stores(locator, *, ordered: bool = True) -> list[SharedStore]:
                                         url=declared_url(section))
             except (ValueError, Unreachable, ProjectGraphError):
                 continue         # reported at its key
-            if folder.is_dir():
+            if _is_dir(folder):
                 stores.append((project_id, comp, folder.resolve(), Path(root),
                                value if isinstance(value, str) else None))
 

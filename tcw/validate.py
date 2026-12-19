@@ -44,6 +44,7 @@ from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
+from tcw.store.project import _exists, _is_dir
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
     WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
@@ -169,7 +170,7 @@ def _tree_roots(project_root: Path, skip: "set[str] | frozenset[str]" = frozense
             # reported by its check rather than stopping the run.
             roots[comp] = e
             continue
-        if root.is_dir():
+        if _is_dir(root):
             roots[comp] = root
     return roots
 
@@ -225,7 +226,7 @@ def _checks_work(project_root: Path) -> bool:
     `path` or `repository`, or a tree on disk.
     """
     root = _work_root(project_root)
-    return (root is not None or (project_root / "docs" / "work").exists()
+    return (root is not None or _exists(project_root / "docs" / "work")
             or _claims_work(project_root))
 
 
@@ -759,7 +760,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
         if not roots:
             return [Finding("error", target.ref, f"no such {target.axis} object")]
     else:
-        roots = [r for r in _scan_roots(project_root, trees) if r.exists()]
+        roots = [r for r in _scan_roots(project_root, trees) if _exists(r)]
     problems, yaml_syntax_error = _file_findings(project_root, roots)
     problems = [*configured, *problems]
 

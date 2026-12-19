@@ -1,6 +1,7 @@
 """`tcw validate` — aggregate YAML + tcw:// link + component-check pass."""
 
 import os
+import stat
 import subprocess
 from pathlib import Path
 
@@ -709,9 +710,29 @@ def test_tcw208_a_fetched_repository_without_the_folder_is_an_error(tmp_path, co
     assert "project provision" not in found.message, found
 
 
+@pytest.fixture(params=["this Python", "Python 3.11"])
+def any_python(request, monkeypatch):
+    """The test on the Python that runs it, and with `Path`'s tests of a file
+    answering as 3.11's and 3.12's do: they raise `PermissionError` for a path
+    inside a folder that cannot be searched, where 3.14's answer False."""
+    if request.param == "this Python":
+        return
+
+    def asking(kind):
+        def ask(self, **_):
+            try:
+                return kind(os.stat(self).st_mode)
+            except (FileNotFoundError, NotADirectoryError):
+                return False
+        return ask
+    monkeypatch.setattr(Path, "is_dir", asking(stat.S_ISDIR))
+    monkeypatch.setattr(Path, "is_file", asking(stat.S_ISREG))
+    monkeypatch.setattr(Path, "exists", asking(lambda mode: True))
+
+
 @pytest.mark.skipif(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
                     reason="needs a folder its own user cannot read")
-def test_tcw208_a_path_that_cannot_be_read_is_an_error(tmp_path):
+def test_tcw208_a_path_that_cannot_be_read_is_an_error(tmp_path, any_python):
     root = _node_with(tmp_path, work={})
     _unfetched(root, "taxonomy")
     (tmp_path / "closed").mkdir()
@@ -757,7 +778,8 @@ def test_tcw208_a_yaml_problem_does_not_make_an_unfetched_store_an_error(tmp_pat
 @pytest.mark.parametrize("fetchable", [False, True])
 @pytest.mark.parametrize("where", ["../closed", "../closed/store"])
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
-def test_tcw208_an_unreadable_path_is_said_once(tmp_path, component, where, fetchable):
+def test_tcw208_an_unreadable_path_is_said_once(tmp_path, any_python, component, where,
+                                                fetchable):
     """The store's folder itself, or one above it, with a repository declared
     beside it or without."""
     root = _node_with(tmp_path, work={})

@@ -76,7 +76,8 @@ from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, LOCAL_MANIFEST,
                                find_marker, legacy_config, legacy_message,
                                unreadable_message, version_problem,
                                without_version)
-from tcw.store.project import (FsProjectRegistry, _below, forget_registries, git_environment,
+from tcw.store.project import (FsProjectRegistry, _below, _exists, _is_dir, _is_file,
+                               forget_registries, git_environment,
                                passed_over, read_as_written, validate_project_id,
                                worktree_anchors)
 
@@ -124,7 +125,7 @@ class WorkLocation:
     def _open_at(cls, raw_root: Path, project_root: Path, config_path: Path, *,
                  external: bool, must_exist: bool = True, declaration=None,
                  active_root=None) -> "WorkLocation":
-        if not raw_root.is_dir():
+        if not _is_dir(raw_root):
             raise StoreLocationUnusable(
                 f"{path_text(config_path)}: work.path is not a directory: {path_text(raw_root)}")
         return cls(raw_root.resolve())
@@ -441,7 +442,7 @@ def find_component_project(component: str, start: Path | None = None,
     # nothing when nothing is configured (rule 4), so the "is this component
     # here at all?" question is still this function's to ask. Asked of the
     # resolved root rather than the default one, which is the whole point.
-    return nr if component == "work" or store.root.is_dir() else None
+    return nr if component == "work" or _is_dir(store.root) else None
 
 
 def tree_store_present(project_root: Path, component: str) -> bool:
@@ -458,7 +459,7 @@ def tree_store_present(project_root: Path, component: str) -> bool:
     should not have its capability checks fail on that inheritance. It resolves no location: presence is read from
     the configuration's keys (TCW-110 Design 7.5).
     """
-    if store_location(project_root, component, None).is_dir():
+    if _is_dir(store_location(project_root, component, None)):
         return True
     try:
         config = load_config(project_root / SENTINEL)
@@ -1459,13 +1460,13 @@ class FsTreeStore:
             # `StoreLocationUnusable`, not a bare `ValueError`: the ladder falls
             # through on "there is no store here" and must *not* fall through on
             # anything the store itself reports while opening.
-            if raw_root.is_symlink() and not raw_root.exists():
+            if os.path.islink(raw_root) and not _exists(raw_root):
                 raise StoreLocationUnusable(
                     f"{path_text(config_path)}: {cls.COMPONENT}.path is a broken symlink: {path_text(raw_root)}")
-            if not raw_root.is_dir():
+            if not _is_dir(raw_root):
                 raise StoreLocationUnusable(
                     f"{path_text(config_path)}: {cls.COMPONENT}.path is not a directory: {path_text(raw_root)}")
-        root = raw_root.resolve() if raw_root.exists() else raw_root
+        root = raw_root.resolve() if _exists(raw_root) else raw_root
         owner = (git_root(root) if external else project_root) or project_root
         # The project stays the project — its parent links decide what it
         # inherits — while writes follow the store into whatever repository holds it.
@@ -1818,7 +1819,7 @@ class FsTreeStore:
         if not self.LEGACY_CONFIG_NAME:
             return []
         path = self.root / self.LEGACY_CONFIG_NAME
-        if not path.is_file():
+        if not _is_file(path):
             return []
         return [Finding("error", self._where(path),
                         "no longer read since TCW 2.5.0; a project inherits taxonomy "
@@ -2843,7 +2844,7 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         try:
             caps = FsCapabilitiesStore.open(
                 self.project_root, locator=self.locator if self._as_other else None)
-            if not caps.root.is_dir():
+            if not _is_dir(caps.root):
                 return []
             declared = [(path, decl.fields) for path, decl in caps._declarations().items()
                         if decl is not None]
@@ -4118,7 +4119,7 @@ def _is_store_layout(root: Path, component: str) -> bool:
     `repository.path` naming nothing at all — is what keeps "a failure leaves
     nothing behind" true for every component.
     """
-    return root.is_dir()
+    return _is_dir(root)
 
 
 def _registry_checkout_root(
@@ -4335,7 +4336,7 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         # Presence is tested here rather than read out of the message: `_open_at`
         # raises the same "is not a directory" for an absent path and for one
         # that is a file, so the message cannot tell them apart.
-        local_failure = str(unusable) if raw_root is not None and raw_root.exists() \
+        local_failure = str(unusable) if raw_root is not None and _exists(raw_root) \
             else None
         for prefix in (f"{path_text(config_path)}: ", f"{config_path}: "):
             if local_failure and local_failure.startswith(prefix):
