@@ -410,6 +410,22 @@ def test_validate_names_a_closed_folder_a_clone_answers_for(shop, tcw, shut, pla
     refused(shop, tcw, placed / "deep", shut, "taxonomy", "rename", "till", "desk")
 
 
+@pytest.mark.parametrize("cloned", [True, False])
+def test_a_checkout_that_can_be_looked_into_and_has_no_store_is_passed_over(shop, tcw, placed,
+                                                                            tmp_path, cloned):
+    """Its names cannot be listed, but that it has no `caps` can be seen."""
+    if cloned:
+        fetched_beside(placed, tmp_path)
+    (placed / "caps").rename(tmp_path / "caps-aside")
+    placed.chmod(0o111)
+    try:
+        checked = tcw(["validate"], shop)
+        moved = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    finally:
+        placed.chmod(0o700)
+    assert (checked.code, moved.code) == (0, 0), (checked, moved)
+
+
 def test_a_clone_behind_a_link_is_known_to_be_there(shop, tcw, shut, placed, tmp_path):
     clone = fetched_beside(placed, tmp_path)
     (tmp_path / "cache").mkdir()
