@@ -26,7 +26,7 @@ missing](tcw://tcw.capabilities/cli/mark-a-link-as-known-to-be-missing)).
 There are three severities, and only one fails the run:
 
 - `error` — malformed YAML, which includes a value that cannot exist, such as
-  the date `2026-13-45`, at its file and line, a broken `tcw://` link, a `tcw-work-item.yaml` that cannot be
+  the date `2026-13-45`, at its file and line, a broken `tcw://` link in any form Markdown has for one, a `tcw-work-item.yaml` that cannot be
   read, a taxonomy or capabilities problem (including a capability record that
   still carries the retired `Planning doc` or `Tracker` field), or a
   configuration problem in any layer — `.tcw/tcw-config.yaml`, the user-wide

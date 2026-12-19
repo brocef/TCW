@@ -1,7 +1,8 @@
 As a user, I put `<!-- tcw: known-missing -->` directly after a `tcw://` link
 that can never resolve, so that `tcw validate` passes and a new dangling link
 is seen. The comment marks that one link, in any Markdown file of the stores,
-and is not shown where the text is displayed.
+and is not shown where the text is displayed. A link by name, `[text][name]`,
+cannot be marked.
 
 The mark covers an object that does not exist in a store that was read. A
 malformed address, a project nothing declares and a store that cannot be read

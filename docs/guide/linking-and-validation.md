@@ -233,8 +233,9 @@ machine stays **unresolved**.
 
 A comment that is not right is a **warning** with its line: the object
 exists after all, the comment follows no link that is checked, or it starts
-with `tcw:` and says something else. A link with a title, as in
-`[text](tcw://… "title")`, is not checked, so the comment has no effect there.
+with `tcw:` and says something else. It cannot follow `[text][name]` or the
+definition `[name]: tcw://…`: write such a link with its address in
+parentheses to mark it.
 
 ### When a problem stops the run
 
@@ -287,7 +288,10 @@ stops after the configuration findings and that problem.
 - **`tcw://` links** in every Markdown file of the stores resolve, including
   the Markdown in an object's `resources/` folder. Links inside code spans and
   fenced code are ignored, so documents that teach the scheme do not fail
-  themselves. An object's address is checked in its owner's own store; a
+  themselves. Every form Markdown has for a link is read: `[text](tcw://…)`,
+  also with a title or with the address in angle brackets, `<tcw://…>` by
+  itself, and the definition `[name]: tcw://…` that `[text][name]` uses. An
+  HTML `<a href>` is not. An object's address is checked in its owner's own store; a
   folder address is checked for its form and that its project can be
   located, not that the folder exists. A link into a project that is not on
   this machine, or into a store whose repository has not been fetched here, is
