@@ -49,14 +49,13 @@ from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
     WorkLocation, _UniqueKeyLoader, closed_stores, declared_url, load_yaml,
 )
+from tcw.links import find_links
 from tcw.output import path_text
 
 if TYPE_CHECKING:
     from tcw.work.model import Item
 
 _COMPONENTS = ("taxonomy", "capabilities", "work")
-# The scheme is matched in any case, as `parse_address` reads it (TCW-155).
-_LINK_RE = re.compile(r"\]\((tcw://[^)\s]+)\)", re.IGNORECASE)
 # Fenced block: an opening ``` / ~~~ run (line-start) to a matching closing run.
 _FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$",
                        re.MULTILINE | re.DOTALL)
@@ -107,14 +106,12 @@ def code_spans(md: str) -> list[tuple[int, int]]:
 
 
 def links_outside_code(md: str):
-    """`(start, end, address)` for each `](tcw://...)` link in `md` outside
-    every code span, its scheme in any case and the address as written,
-    `start` and `end` the address's own position in `md`."""
+    """Each `Link` of `md` outside every code span, in any form Markdown has
+    for one (`tcw.links`), its scheme in any case and the address as written."""
     spans = code_spans(md)
-    for m in _LINK_RE.finditer(md):
-        start, end = m.span(1)
-        if not any(s <= m.start() < e or s < m.end() <= e for s, e in spans):
-            yield start, end, m.group(1)
+    for link in find_links(md):
+        if not any(s <= link.begin < e or s < link.after <= e for s, e in spans):
+            yield link
 
 
 #: What marks the link before it as known to lead to nothing (TCW-14).
@@ -127,9 +124,11 @@ def known_missing_marks(md: str) -> tuple[set[int], list[tuple[int, str]]]:
     """The links of `md` that a mark directly follows, each by the `end` that
     `links_outside_code` gives, and `(position, message)` for each comment
     that starts with `tcw:` and marks nothing. Spaces and tabs may stand
-    between a link and its mark. One inside code is text."""
+    between a link and its mark. One inside code is text. A `[ref]: …` line
+    takes no mark: with one, Markdown would not read it as a definition."""
     spans = code_spans(md)
-    after = {end + 1: end for _, end, _ in links_outside_code(md)}   # past the `)`
+    after = {link.after: link.end for link in links_outside_code(md)
+             if not link.definition}
     marked: set[int] = set()
     wrong: list[tuple[int, str]] = []
     for m in _MARK_RE.finditer(md):
@@ -729,7 +728,8 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                 return f"{_rel(f, project_root)}:{above + raw[:position].count(chr(10)) + 1}"
 
             marked, wrong = known_missing_marks(raw)
-            for start, end, uri in links_outside_code(raw):
+            for link in links_outside_code(raw):
+                start, end, uri = link.start, link.end, link.address
                 r = resolve_address(project_root, uri)
                 if r.ok:
                     if end in marked:

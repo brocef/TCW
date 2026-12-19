@@ -101,7 +101,9 @@ def test_a_mark_does_not_hide_a_folder_that_cannot_be_read(tcw, tmp_path, namesp
 @pytest.mark.parametrize("text, said", [
     (f"[here](tcw://demo.taxonomy/till){KNOWN_MISSING}", "it exists"),
     (f"No link. {KNOWN_MISSING}", "follows no link"),
-    (f'[x](tcw://demo.taxonomy/never-was "a title"){KNOWN_MISSING}', "follows no link"),
+    ("[x](tcw://demo.taxonomy/till \"a title\")" + KNOWN_MISSING, "it exists"),
+    (f"[x][till]{KNOWN_MISSING}\n\n[till]: tcw://demo.taxonomy/till", "follows no link"),
+    (f"[till]: tcw://demo.taxonomy/till\n{KNOWN_MISSING}", "follows no link"),
     (f"{MARKED}{KNOWN_MISSING}", "follows no link"),
     (f"{GONE} text {KNOWN_MISSING}", "follows no link"),
     (f"{GONE}\n{KNOWN_MISSING}", "follows no link"),
@@ -111,7 +113,7 @@ def test_a_mark_does_not_hide_a_folder_that_cannot_be_read(tcw, tmp_path, namesp
 def test_a_mark_that_is_wrong_is_a_warning_with_its_line(tcw, tmp_path, text, said):  # noqa: F811
     ran = tcw(["validate"], described(tmp_path, f"First line.\n\n{text}\n"))
     warned = [line for line in findings(ran) if line.startswith("warning: ")]
-    line = 3 + text.count("\n")
+    line = 3 + text[:text.lower().index("<!-- ")].count("\n")
     assert len(warned) == 1 and warned[0].startswith(f"warning: {TERM}:{line}: "), ran
     assert said in warned[0], ran
 
@@ -127,7 +129,11 @@ def test_code_and_other_comments_are_left_alone(tcw, tmp_path, text):  # noqa: F
 @pytest.mark.parametrize("text", [
     f"| a | b |\n| --- | --- |\n| {MARKED} | x |", f"- {MARKED}\n- two",
     f"{GONE} \t{KNOWN_MISSING}", f"{GONE}<!--tcw:known-missing-->",
-    "[gone](TCW://demo.taxonomy/never-was)" + KNOWN_MISSING])
+    "[gone](TCW://demo.taxonomy/never-was)" + KNOWN_MISSING,
+    f'[gone](tcw://demo.taxonomy/never-was "a (good) title"){KNOWN_MISSING}',
+    f"[gone](<tcw://demo.taxonomy/never-was>){KNOWN_MISSING}",
+    f"[gone]( tcw://demo.taxonomy/never-was ) {KNOWN_MISSING}",
+    f"<tcw://demo.taxonomy/never-was>{KNOWN_MISSING}"])
 def test_a_mark_counts_wherever_a_link_stands(tcw, tmp_path, text):  # noqa: F811
     ran = tcw(["validate"], described(tmp_path, text + "\n"))
     assert (ran.code, ran.out) == (0, ""), ran
@@ -170,5 +176,5 @@ def test_the_option_takes_one_value(tcw, tmp_path):  # noqa: F811
 
 def test_the_marks_are_found_by_place():
     text = f"{GONE} then {MARKED}"
-    ends = [end for _, end, _ in links_outside_code(text)]
+    ends = [link.end for link in links_outside_code(text)]
     assert known_missing_marks(text) == ({ends[1]}, [])

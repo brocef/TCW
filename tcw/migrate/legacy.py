@@ -33,6 +33,7 @@ from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, SENTINEL, LOCAL_S
                                without_version)
 from tcw.store.config_edit import read_text
 from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
+from tcw.links import find_links
 from tcw.output import path_text
 
 TAG = "v3.0.2"
@@ -517,13 +518,11 @@ def store_folder_3x(root: Path, component: str, section: Any) -> StoreFolder3:
 # Links, as 3.x's link check read them
 
 
-#: `tcw/validate.py:48-56` at v3.0.2, with one departure: the scheme is
-#: matched in any case. 3.x read only `tcw://`, but 4.0 reads the scheme in
-#: any case (TCW-155) and `tcw validate` calls `[x](TCW://C/…)` a 3.x
-#: reference that `tcw migrate` converts, so migrate must find it (TCW-220).
-#: The rest of the pattern holds no letters, so the flag reaches only the
-#: scheme.
-_LINK_RE_3X = re.compile(r"\]\((tcw://[^)\s]+)\)", re.IGNORECASE)
+#: `tcw/validate.py:50-56` at v3.0.2. Its pattern for a link is not kept: 3.x
+#: read only `](tcw://…)`, but `tcw validate` reads the scheme in any case
+#: (TCW-155) and every form Markdown has for a link (TCW-260), and tells the
+#: user that `tcw migrate` converts a 3.x address it finds there. So migrate
+#: finds links as validate does, with `find_links` (TCW-220).
 _FENCE_RE_3X = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$",
                           re.MULTILINE | re.DOTALL)
 _INLINE_CODE_RE_3X = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.DOTALL)
@@ -581,8 +580,8 @@ def _removed(text: str, pattern: re.Pattern, index: list[int]) -> tuple[str, lis
 
 @dataclass(frozen=True)
 class Link3:
-    """One `](tcw://…)` link outside code: the link's text, its span in the
-    file's text, and how 3.x parsed it (None when it did not)."""
+    """One link outside code: its address as written, the address's span in
+    the file's text, and how 3.x parsed it (None when it did not)."""
 
     uri: str
     start: int
@@ -591,25 +590,24 @@ class Link3:
 
 
 def links_3x(text: str) -> list[Link3]:
-    """Every `tcw://` link 3.x's link check reads in a Markdown text
-    (`_strip_code`, `tcw/validate.py:69-71`, and `_LINK_RE`, `:48`, at
-    v3.0.2): outside fenced and inline code, each with its position in the
-    original text. A link whose characters a removed code span had split is
-    left out, since it is not one stretch of the file.
+    """Every `tcw://` link in a Markdown text outside fenced and inline code,
+    which is left out as 3.x did (`_strip_code`, `tcw/validate.py:69-71` at
+    v3.0.2), each with its position in the original text. A link whose
+    address a removed code span had split is left out, since it is not one
+    stretch of the file.
 
-    A link whose scheme is in another case is found too, and parsed with the
-    scheme in lower case (see `_LINK_RE_3X`); its `uri` keeps the text as
-    written, so that the edit replaces exactly what the file holds."""
+    A link whose scheme is in another case is parsed with the scheme in lower
+    case; its `uri` keeps the text as written, so that the edit replaces
+    exactly what the file holds."""
     index = list(range(len(text)))
     stripped, index = _removed(text, _FENCE_RE_3X, index)
     stripped, index = _removed(stripped, _INLINE_CODE_RE_3X, index)
     found = []
-    for match in _LINK_RE_3X.finditer(stripped):
-        start, end = match.start(1), match.end(1)
+    for link in find_links(stripped):
+        start, end, uri = link.start, link.end, link.address
         first, last = index[start], index[end - 1]
         if last - first != end - start - 1:
             continue
-        uri = match.group(1)
         found.append(Link3(uri, first, last + 1,
                            parse_tcw_uri_3x(_SCHEME_3X + uri[len(_SCHEME_3X):])))
     return found

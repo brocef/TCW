@@ -1,0 +1,107 @@
+"""The forms in which Markdown makes a link of a `tcw://` address (TCW-260):
+each is checked by `tcw validate`, and rewritten by a rename."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+
+from tcw.validate import links_outside_code
+from tests.objectcli import findings, obj, project, tcw  # noqa: F401  (a fixture)
+
+GONE = "tcw://demo.taxonomy/never-was"
+TERM = "docs/taxonomy/till/description.md"
+
+#: One link each, `X` its address. The web app's library, `marked`, displays
+#: every one of them as a link.
+FORMS = {
+    "plain": "[a](X)",
+    "image": "![a](X)",
+    "double-quoted title": '[a](X "t")',
+    "single-quoted title": "[a](X 't')",
+    "title in parentheses": "[a](X (t))",
+    "parenthesis in the title": '[a](X "a) b")',
+    "escaped quote in the title": r'[a](X "a \" b")',
+    "code in the title": '[a](X "a `b` c")',
+    "title on the next line": '[a](X\n"t")',
+    "address on the next line": "[a](\nX)",
+    "angle brackets": "[a](<X>)",
+    "angle brackets and title": '[a](<X> "t")',
+    "spaces": "[a]( X )",
+    "automatic": "<X>",
+    "definition": "[d][ref]\n\n[ref]: X",
+    "definition, angle brackets and title": '[d][ref]\n\n[ref]: <X> "t"',
+    "definition, address on the next line": "[d][ref]\n\n[ref]:\n  X",
+    "definition, title on the next line": '[d][ref]\n\n[ref]: X\n  "t"',
+    "definition in a quote": "[d][ref]\n\n> [ref]: X",
+    "definition in a list": "[d][ref]\n\n- [ref]: X",
+    "definition in a numbered list": "[d][ref]\n\n1. [ref]: X",
+}
+forms = pytest.mark.parametrize("form", FORMS.values(), ids=FORMS)
+
+
+def described(tmp_path, text: str):
+    """A project whose term `till` is described by `text`, beside `desk`."""
+    root = project(tmp_path, work={})
+    obj(root, "taxonomy", "desk", name="Desk")
+    (obj(root, "taxonomy", "till", name="Till") / "description.md").write_text(
+        text, encoding="utf-8")
+    return root
+
+
+@forms
+def test_a_missing_target_is_one_error(tcw, tmp_path, form):  # noqa: F811
+    ran = tcw(["validate"], described(tmp_path, f"One.\n\n{form.replace('X', GONE)}\n"))
+    assert ran.code == 1 and findings(ran) == [
+        f"error: {TERM}: {GONE} → no taxonomy entry demo.taxonomy/never-was"], ran
+
+
+@forms
+def test_an_existing_target_is_none(tcw, tmp_path, form):  # noqa: F811
+    ran = tcw(["validate"], described(tmp_path, form.replace("X", "tcw://demo.taxonomy/desk")))
+    assert (ran.code, ran.out) == (0, ""), ran
+
+
+@forms
+def test_a_rename_changes_the_address_alone(tcw, tmp_path, form):  # noqa: F811
+    root = described(tmp_path, f"One.\n\n{form.replace('X', 'tcw://demo.taxonomy/desk')}\n")
+    ran = tcw(["taxonomy", "rename", "desk", "table"], root)
+    assert ran.code == 0 and "not rewritten" not in ran.out.replace(
+        "references in other projects are not rewritten", ""), ran
+    assert (root / TERM).read_text(encoding="utf-8") == \
+        f"One.\n\n{form.replace('X', 'tcw://demo.taxonomy/table')}\n"
+
+
+@pytest.mark.parametrize("text", [
+    *(f"`{form}`" for name, form in FORMS.items() if "code" not in name and "\n" not in form),
+    *(f"```\n{form}\n```" for form in FORMS.values()),
+    "X", "See X.", '<a href="X">a</a>',                  # no Markdown link
+    "[a](X b)", "[a](X", '[a](X "t)', "[a](<X)",         # none either: displayed as text
+    "[^1]: X", "[ref]: X and more", "[ref]: X<!-- tcw: known-missing -->x",
+    r"\<X>", "a [ref]: X",
+])
+def test_what_is_no_link_is_not_read(text):
+    assert list(links_outside_code(text.replace("X", GONE))) == []
+
+
+def test_links_come_in_the_order_of_the_file():
+    text = ('[r]: tcw://p.taxonomy/a\n\n[b](tcw://p.taxonomy/b "t") <TCW://p.taxonomy/c> '
+            "[![d](tcw://p.taxonomy/d)](<tcw://p.taxonomy/e>)\n")
+    found = list(links_outside_code(text))
+    assert [link.address[-1] for link in found] == list("abcde")
+    assert all(text[link.start:link.end] == link.address for link in found)
+    assert [text[link.end:link.after] for link in found] == ["", ' "t")', ">", ")", ">)"]
+
+
+@pytest.mark.parametrize("piece", [
+    "](", "](<", '"', "<", "[", "](tcw://x ", '](tcw://x "', "](tcw://x '", "](tcw://x (",
+    "](<tcw://x", "<tcw://x", "[a]: ", "[a", "> ", "- ", "1. ", "\\", "](\n", " ", "\t",
+    "](tcw://x \"\\", "\n[a]:", "\n[a]: tcw://x \"", "\n- - [", "[\\", "\n>"])
+def test_text_that_almost_fits_is_read_in_a_time_that_grows_with_its_length(piece):
+    """A megabyte of it: a pattern that tried again from each place would
+    take hours."""
+    from tcw.links import find_links
+    began = time.process_time()
+    list(find_links(piece * (1_000_000 // len(piece))))
+    assert time.process_time() - began < 5

@@ -353,7 +353,8 @@ def rewrite_links(text: str, changes: Changes) -> tuple[str, list[str], list[str
     news = set(changes.values())
     row = row_of("markdown", "link")
     edits, changed, done = [], [], []
-    for start, end, address in links_outside_code(text):
+    for link in links_outside_code(text):
+        start, end, address = link.start, link.end, link.address
         try:
             found = parse_address(address)
         except IdError:
