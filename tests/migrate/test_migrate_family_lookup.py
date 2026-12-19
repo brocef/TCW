@@ -281,34 +281,436 @@ def test_copies_the_two_manifests_agree_on_do_not_block(tmp_path):
     assert member is not None and member.folder == p["far"]
 
 
-# ── Criterion 5b: an answer, once given, is kept ────────────────────────────
+# ── TCW-264: the search's answer and a manifest read later ──────────────────
 
-def test_an_answer_is_kept_once_given(tmp_path):
-    """`m` names `x` before `g`: `x` is answered from `m` by the search
-    (`ws/x`) before `g`, whose manifest would place it at `far/x`, is read.
-    The answer from `m` stays `ws/x`, as TCW 4's does."""
+def parents_in_order(tmp_path: Path, parents: list[str], **entries: str) -> Path:
+    """`a`, 3.x, whose parent `m` names `parents`: `x`, which the search from
+    `m` finds at `ws/x`, and projects whose manifests have an entry for `x`
+    (`entries`)."""
     ws = tmp_path / "ws"
-    m = proj4(ws / "m", "m", parents=["x", "g"], children=[])
-    g = proj4(ws / "g", "g", parents=[], children=[])
-    write_manifest(g, {"x": "../../far/x"})
-    near = proj4(ws / "x", "x", parents=[], children=[])
-    proj4(tmp_path / "far/x", "x", parents=[], children=[])
-    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    proj4(ws / "m", "m", parents=parents, children=[])
+    for holder, entry in entries.items():
+        proj4(ws / holder, holder, parents=[], children=[])
+        write_manifest(ws / holder, {"x": entry})
+    for folder in (ws / "x", tmp_path / "far/x"):
+        proj4(folder, "x", parents=[], children=[])
+    return proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+
+
+@pytest.mark.parametrize("entry", ["../../far/x", "../../gone/x"])
+@pytest.mark.parametrize("order", (["x", "g"], ["g", "x"]))
+def test_a_search_s_answer_is_checked_against_a_manifest_read_later(tmp_path, order, entry):
+    """TCW 4 refuses to choose whichever it reads first, also when the folder
+    of the entry is not there, so the run stops in both orders (TCW-264)."""
+    a = parents_in_order(tmp_path, order, g=entry)
+    (blocker,) = walked(a).blockers
+    assert blocker.code == "B20"
+    assert "is found at" in blocker.why and entry.removeprefix("../../") in blocker.why
+    write_manifest(tmp_path / "ws/m", {"x": "../x"})        # what the line asks for
+    assert walked(a).blockers == []
+
+
+@pytest.mark.parametrize("order", (["x", "g"], ["g", "x"]))
+def test_two_that_the_search_finds_are_checked_against_a_manifest_read_later(tmp_path, order):
+    """The manifest agrees with one of them; TCW 4 refuses all the same."""
+    a = parents_in_order(tmp_path, order, g="../x")
+    proj4(tmp_path / "ws/x-again", "x", parents=[], children=[])
+    assert codes(walked(a)) == ["B20"]
+
+
+def test_of_two_manifests_read_later_the_first_tcw_4_consults_decides(tcw, tmp_path):
+    """The last parent is consulted first, and agrees with the search."""
+    a = parents_in_order(tmp_path, ["x", "g", "k"], g="../../gone/x", k="../x")
+    for words in (["migrate", "--no-jira"], ["validate"]):
+        done = tcw(words, a)
+        assert done.code == 0, done
+
+
+def child_that_searches(tmp_path: Path, order: tuple[str, ...], *, entry: str = "") -> Path:
+    """`ws`, 3.x, has the children `three` and `four`. `four` names `one`,
+    which the search finds beside it (`deep/one`). `three`, below `four`,
+    has a manifest that places `one` at `copy/one`. `entry`: `ws`'s own line
+    for `one`."""
+    proj4(tmp_path / "ws/three", "three", parents=["ws", "four"], children=[])
+    write_manifest(tmp_path / "ws/three", {"one": "../../copy/one", "four": "../../deep/four"})
+    proj4(tmp_path / "deep/four", "four", parents=["ws"], children=["one"])
+    for folder in ("deep/one", "copy/one"):
+        proj4(tmp_path / folder, "one", parents=["four"], children=[])
+    places = {"three": "three", "four": "../deep/four"}
+    lines = "".join(f"    {name}: {places[name]}\n" for name in order)
+    return proj3(tmp_path / "ws", f"id: ws\nprojects:\n  children:\n{lines}{entry}", git=False)
+
+
+ORDERS = pytest.mark.parametrize("order", [("three", "four"), ("four", "three")])
+
+
+@ORDERS
+def test_the_order_of_the_children_does_not_decide_about_the_search(tcw, tmp_path, order):
+    """The layout of the report. TCW 4 refuses to choose in both orders."""
+    ws = child_that_searches(tmp_path, order)
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 3 and done.err.count("B20") == 1 and "is found at" in done.err, done
+    write_manifest(tmp_path / "deep/four", {"one": "../one"})       # as the line asks
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 0, done
+
+
+@pytest.mark.parametrize("order", (["x", "g"], ["g", "x"]))
+def test_a_caller_that_sets_the_blockers_back_is_told_again(tmp_path, order):
+    """A conversion run again does so, and then reads the project. In the
+    first order the conflict is known only after the search answered."""
+    found = walked(parents_in_order(tmp_path, order, g="../../far/x"))
+    found.blockers = []
+    assert found.member("x", "t", "f") is None and codes(found) == ["B20"]
+
+
+@ORDERS
+def test_an_entry_for_a_folder_that_is_not_there_disagrees_with_the_search_too(tmp_path, order):
+    ws = child_that_searches(tmp_path, order)
+    write_manifest(ws / "three", {"one": "../../gone/one", "four": "../../deep/four"})
+    assert codes(walked(ws)) == ["B20"]
+
+
+@pytest.mark.parametrize("order", [("three", "four", "mid"), ("four", "three", "mid"),
+                                   ("mid", "three", "four")])
+def test_the_first_entry_tcw_4_consults_is_the_one_compared(tcw, tmp_path, order):
+    """`mid`, a parent of `four`, agrees with the search and is consulted
+    before `three`, below it, whose entry names a folder that is not there.
+    TCW 4 reads all three before it asks for `one`."""
+    ws = tmp_path / "ws"
+    child_that_searches(tmp_path, ("four", "three"))
+    write_manifest(ws / "three", {"one": "../../gone/one", "four": "../../deep/four"})
+    proj4(ws / "mid", "mid", parents=["ws"], children=[])
+    write_manifest(ws / "mid", {"one": "../../deep/one"})
+    proj4(tmp_path / "deep/four", "four", parents=["ws", "mid"], children=["one"])
+    places = {"three": "three", "four": "../deep/four", "mid": "mid"}
+    proj3(ws, "id: ws\nprojects:\n  children:\n"
+          + "".join(f"    {name}: {places[name]}\n" for name in order), git=False)
+    for words in (["migrate", "--no-jira"], ["validate"]):
+        done = tcw(words, ws)
+        assert done.code == 0, done
+
+
+@ORDERS
+def test_the_entry_this_run_writes_can_settle_it(tcw, tmp_path, order):
+    """TCW 4 reads the manifest of `ws`, a parent of `four`, before that of
+    `three`, and finds there what the search finds."""
+    ws = child_that_searches(tmp_path, order, entry="    one: ../deep/one\n")
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 0, done
     forget_registries()
-    try:
-        registry = FsProjectRegistry.open(m)
-        assert registry.project_folder("x", m) == near
-        assert registry.project_folder("g", m) == g
-        assert registry.project_folder("x", m) == near
-    finally:
-        forget_registries()
-    found = family_of(a)
-    assert found.member("g", "t", "f").folder == g
-    member = found.member("x", "t", "f")
-    assert member is not None and member.folder == near
-    found._walk_to("\0")
-    assert found.place("x").folder == near
+    registry = FsProjectRegistry.open(tmp_path / "deep/four")
+    assert registry.project_folder("one", tmp_path / "deep/four") == (tmp_path / "deep/one").resolve()
+    done = tcw(["validate"], ws)
+    assert "is found at" not in done.out + done.err, done
+
+
+@ORDERS
+@pytest.mark.parametrize("other", ["copy", "gone"])
+def test_an_entry_is_written_where_a_manifest_disagrees_with_the_search(
+        tcw, tmp_path, order, other):
+    """The search from `ws` finds `one` too. This run still writes an entry
+    for it, since `three` says otherwise, and TCW 4 reads that entry first."""
+    ws = tmp_path / "ws"
+    proj4(ws / "three", "three", parents=["ws", "four"], children=[])
+    write_manifest(ws / "three", {"one": f"../../{other}/one", "four": "../../four"})
+    proj4(tmp_path / "four", "four", parents=["ws"], children=["one"])
+    for folder in ("one", "copy/one"):
+        proj4(tmp_path / folder, "one", parents=["four", "ws"], children=[])
+    places = {"three": "three", "four": "../four"}
+    lines = "".join(f"    {name}: {places[name]}\n" for name in order)
+    proj3(ws, f"id: ws\nprojects:\n  children:\n{lines}    one: ../one\n", git=False)
+    assert migrated_entries(tcw, ws)["one"] == {"path": "../one"}
+
+
+@pytest.mark.parametrize("order", [("far", "near"), ("near", "far")])
+def test_a_conflict_tcw_4_does_not_meet_leaves_the_project_where_it_was_found(
+        tcw, tmp_path, order):
+    """`near` and `far` name the parent `x`, which only `near` finds. The
+    parent of `x` places it elsewhere. TCW 4 does not ask `ws`'s children for
+    their parents, so the search's answer stands in both orders."""
+    ws = tmp_path / "ws"
+    places = {"far": "elsewhere/far", "near": "deep/near"}
+    for name, folder in places.items():
+        proj4(tmp_path / folder, name, parents=["ws", "x"], children=[])
+    proj4(tmp_path / "deep/x", "x", parents=["p"], children=[])
+    proj4(tmp_path / "alt/x", "x", parents=[], children=[])
+    proj4(tmp_path / "deep/p", "p", parents=[], children=[])
+    write_manifest(tmp_path / "deep/p", {"x": "../../alt/x"})
+    lines = "".join(f"    {name}: ../{places[name]}\n" for name in order)
+    proj3(ws, f"id: ws\nprojects:\n  children:\n{lines}taxonomy:\n  extends:\n  - x\n", git=False)
+    assert migrated_entries(tcw, ws)["x"] == {"path": "../deep/x"}
+
+
+@pytest.mark.parametrize("order", [("near", "third"), ("third", "near")])
+def test_the_manifest_that_disagrees_may_be_read_before_or_after(tcw, tmp_path, order):
+    """As above, where `third` leads to the manifest of `q`, before `near`
+    asks for `x` or after."""
+    ws = tmp_path / "ws"
+    places = {"near": "deep/near", "third": "elsewhere/third"}
+    proj4(tmp_path / "deep/near", "near", parents=["ws", "x"], children=[])
+    proj4(tmp_path / "elsewhere/third", "third", parents=["ws", "q"], children=[])
+    write_manifest(tmp_path / "elsewhere/third", {"q": "../../up/q"})
+    proj4(tmp_path / "up/u", "u", parents=["q"], children=[])
+    proj4(tmp_path / "up/q", "q", parents=[], children=[])
+    write_manifest(tmp_path / "up/q", {"x": "../../alt/x"})
+    for folder in ("deep/x", "alt/x"):
+        proj4(tmp_path / folder, "x", parents=[], children=[])
+    lines = "".join(f"    {name}: ../{places[name]}\n" for name in order)
+    proj3(ws, f"id: ws\nprojects:\n  parent:\n    u: ../up/u\n  children:\n{lines}"
+              "taxonomy:\n  extends:\n  - x\n", git=False)
+    assert migrated_entries(tcw, ws)["x"] == {"path": "../deep/x"}
+
+
+@pytest.mark.parametrize("kid", [True, False])
+@pytest.mark.parametrize("kid_s", [{}, {"g": "../../deep/g"}], ids=["no entry", "entry"])
+def test_the_parents_are_asked_before_the_children(tcw, tmp_path, kid, kid_s):
+    """TCW 4 reaches `m` through `cc` and `bb`, and the manifest of `bb`
+    answers for `g`, so it never searches. The child `kid` names `m` too."""
+    ws = tmp_path / "ws"
+    proj4(tmp_path / "up/cc", "cc", parents=["bb"], children=[])
+    proj4(tmp_path / "up/bb", "bb", parents=["m"], children=[])
+    write_manifest(tmp_path / "up/bb", {"m": "../../deep/m", "g": "../../deep/g"})
+    proj4(tmp_path / "deep/m", "m", parents=["g", "r"], children=[])
+    proj4(tmp_path / "deep/g", "g", parents=[], children=[])
+    proj4(tmp_path / "deep/r", "r", parents=[], children=[])
+    write_manifest(tmp_path / "deep/r", {"g": "../../gone/g"})
+    child = ""
+    if kid:
+        proj4(ws / "kid", "kid", parents=["ws", "m"], children=[])
+        write_manifest(ws / "kid", {"m": "../../deep/m", **kid_s})
+        child = "  children:\n    kid: kid\n"
+    proj3(ws, "id: ws\nprojects:\n  parent:\n    cc: ../up/cc\n" + child, git=False)
+    assert "g" not in migrated_entries(tcw, ws)
+
+
+@pytest.mark.parametrize("parents, code", [(["g", "r"], 0), (["r", "g"], 3)])
+def test_an_ancestor_is_answered_by_what_was_read_when_it_asked(tcw, tmp_path, parents, code):
+    """`ws` has its own entry for `g`. TCW 4 takes it when `a` asks for `g`
+    before it has read `r`, which places `g` elsewhere and is nearer to `a`."""
+    ws = tmp_path / "ws"
+    proj4(tmp_path / "deep/a", "a", parents=parents, children=[])
+    proj4(tmp_path / "deep/r", "r", parents=[], children=[])
+    write_manifest(tmp_path / "deep/r", {"g": "../../copy/g"})
+    for folder in ("deep/g", "copy/g"):
+        proj4(tmp_path / folder, "g", parents=[], children=[])
+    proj3(ws, "id: ws\nprojects:\n  parent:\n    a: ../deep/a\n    g: ../deep/g\n", git=False)
+    if code:
+        done = tcw(["migrate", "--no-jira"], ws)
+        assert done.code == code and "B20" in done.err, done
+    else:
+        assert migrated_entries(tcw, ws)["g"] == {"path": "../deep/g"}
+
+
+@pytest.mark.parametrize("parents", [["g", "r"], ["r", "g"]])
+def test_an_own_entry_that_the_search_disagrees_with_settles_nothing(tcw, tmp_path, parents):
+    """`ws` places `g` where `r` does, and the search from `a` finds another
+    copy. TCW 4 reads the entry of `ws` and refuses to choose."""
+    ws = tmp_path / "ws"
+    proj4(tmp_path / "deep/a", "a", parents=parents, children=[])
+    proj4(tmp_path / "deep/r", "r", parents=[], children=[])
+    write_manifest(tmp_path / "deep/r", {"g": "../../copy/g"})
+    for folder in ("deep/g", "copy/g"):
+        proj4(tmp_path / folder, "g", parents=[], children=[])
+    proj3(ws, "id: ws\nprojects:\n  parent:\n    a: ../deep/a\n    g: ../copy/g\n", git=False)
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 3 and "B20" in done.err, done
+
+
+@pytest.mark.parametrize("via, code", [("upstream", 0), ("parent", 3)])
+@pytest.mark.parametrize("other", ["gone", "copy"])
+def test_the_entry_for_a_project_an_extends_names_settles_it_too(
+        tcw, tmp_path, via, code, other):
+    """`extends` makes `g` a parent with an entry of its own, unless a
+    `parent` passes it on already. `u` leads to `a`, which names `g`."""
+    ws = tmp_path / "ws"
+    proj4(ws / "kid", "kid", parents=["ws", "a"], children=[])
+    write_manifest(ws / "kid", {"a": "../../deep/a"})
+    proj4(tmp_path / "up/u", "u", parents=["a"], children=[])
+    write_manifest(tmp_path / "up/u", {"a": "../../deep/a"})
+    proj4(tmp_path / "deep/a", "a", parents=["g", "r"], children=[])
+    proj4(tmp_path / "deep/r", "r", parents=[], children=[])
+    write_manifest(tmp_path / "deep/r", {"g": f"../../{other}/g"})
+    for folder in ("deep/g", "copy/g"):
+        proj4(tmp_path / folder, "g", parents=[], children=[])
+    proj3(ws, f"id: ws\nprojects:\n  children:\n    kid: kid\n  {via}:\n    u: ../up/u\n"
+              "taxonomy:\n  extends:\n  - g\n", git=False)
+    if code:
+        done = tcw(["migrate", "--no-jira"], ws)
+        assert done.code == code and "B20" in done.err, done
+    else:
+        assert migrated_entries(tcw, ws)["g"] == {"path": "../deep/g"}
+
+
+@pytest.mark.parametrize("kid", [True, False])
+def test_a_child_s_entry_that_agrees_does_not_settle_an_ancestor_s_search(tmp_path, kid):
+    """`m`, a parent of `ws`, names `g`, which the search finds and `q`, the
+    other parent, places elsewhere. TCW 4 has not read the child `kid` when
+    it asks, so the entry there changes nothing."""
+    ws = tmp_path / "ws"
+    proj4(tmp_path / "deep/m", "m", parents=["g"], children=[])
+    proj4(tmp_path / "deep/g", "g", parents=["q"], children=[])
+    proj4(tmp_path / "deep/q", "q", parents=[], children=[])
+    write_manifest(tmp_path / "deep/q", {"g": "../../gone/g"})
+    child = ""
+    if kid:
+        proj4(ws / "kid", "kid", parents=["ws"], children=[])
+        write_manifest(ws / "kid", {"g": "../../deep/g"})
+        child = "  children:\n    kid: kid\n"
+    proj3(ws, "id: ws\nprojects:\n  parent:\n    m: ../deep/m\n    q: ../deep/q\n" + child, git=False)
+    assert codes(walked(ws)) == ["B20"]
+
+
+@ORDERS
+def test_an_entry_this_run_writes_settles_nothing_when_it_is_read_later(tmp_path, order):
+    """TCW 4 reads the manifest of `mid`, the nearer parent, before that of
+    `ws`."""
+    ws = child_that_searches(tmp_path, order, entry="    one: ../deep/one\n    mid: mid\n")
+    proj4(ws / "mid", "mid", parents=["ws"], children=[])
+    write_manifest(ws / "mid", {"one": "../../copy/one"})
+    proj4(tmp_path / "deep/four", "four", parents=["ws", "mid"], children=["one"])
+    assert codes(walked(ws)) == ["B20"]
+
+
+@ORDERS
+def test_the_entry_this_run_writes_does_not_settle_between_two_that_the_search_finds(
+        tmp_path, order):
+    """The search from `four` also finds the copy that `three` names. TCW 4
+    takes what `ws` says, and refuses since the search finds another too."""
+    ws = child_that_searches(tmp_path, order, entry="    one: ../deep/one\n")
+    proj4(tmp_path / "deep/again", "one", parents=["four"], children=[])
+    write_manifest(ws / "three", {"one": "../../deep/again", "four": "../../deep/four"})
+    assert codes(walked(ws)) == ["B20"]
+
+
+def parent_that_searches(tmp_path: Path, *, names_holder: str) -> Path:
+    """`a`, 3.x, has the parent `m`, whose parent `top` the search finds beside
+    it. `h`, also below `m`, has a manifest that places `top` elsewhere, and is
+    named by `a`'s 3.x child `kid` (`names_holder` "kid"), or is `a`'s child."""
+    ws = tmp_path / "ws"
+    proj4(tmp_path / "deep/m", "m", parents=["top"], children=[])
+    for folder in ("deep/top", "copy/top"):
+        proj4(tmp_path / folder, "top", parents=[], children=[])
+    proj4(tmp_path / "far/h", "h", parents=["m"], children=[])
+    write_manifest(tmp_path / "far/h", {"m": "../../deep/m", "top": "../../copy/top"})
+    proj3(ws / "kid", "id: kid\nprojects:\n  parent:\n    a: ../a\n    h: ../../far/h\n", git=False)
+    child = "kid: ../kid" if names_holder == "kid" else "h: ../../far/h"
+    return proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../../deep/m\n"
+                           f"  children:\n    {child}\n", git=False)
+
+
+def test_a_manifest_that_tcw_4_does_not_read_is_no_disagreement(tcw, tmp_path):
+    """TCW 4 follows the children of `a`, not the other parents of a child."""
+    a = parent_that_searches(tmp_path, names_holder="kid")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    done = tcw(["validate"], a)             # it names `kid`, which is still 3.x
+    assert "is found at" not in done.out + done.err, done
+
+
+def test_a_manifest_that_tcw_4_does_not_read_is_none_when_it_is_read_first(tmp_path):
+    """The same with `m` one step further up, so that `h` is read before
+    anything is asked from `m`."""
+    parent_that_searches(tmp_path, names_holder="kid")
+    ws = tmp_path / "ws"
+    proj3(ws / "p", "id: p\nprojects:\n  parent:\n    m: ../../deep/m\n", git=False)
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    p: ../p\n"
+                        "  children:\n    kid: ../kid\n", git=False)
+    found = walked(a)
     assert found.blockers == []
+    assert found.place("top").folder == (tmp_path / "deep/top").resolve()
+
+
+def test_a_manifest_that_tcw_4_does_not_read_does_not_hide_one_that_it_does(tmp_path):
+    """`h`, not read, agrees with the search. `sub`, further below `m`, is
+    read and names a folder that is not there."""
+    a = parent_that_searches(tmp_path, names_holder="kid")
+    write_manifest(tmp_path / "far/h", {"m": "../../deep/m", "top": "../../deep/top"})
+    proj4(tmp_path / "ws/sub", "sub", parents=["a"], children=[])
+    write_manifest(tmp_path / "ws/sub", {"top": "../../gone/top"})
+    proj3(a, "id: a\nprojects:\n  parent:\n    m: ../../deep/m\n"
+             "  children:\n    kid: ../kid\n    sub: ../sub\n", git=False)
+    assert codes(walked(a)) == ["B20"]
+
+
+def test_a_manifest_that_tcw_4_does_read_is_a_disagreement(tmp_path):
+    assert codes(walked(parent_that_searches(tmp_path, names_holder="a"))) == ["B20"]
+
+
+@ORDERS
+def test_a_3x_copy_the_search_finds_is_no_disagreement_in_either_order(tmp_path, order):
+    ws = child_that_searches(tmp_path, order)
+    (tmp_path / "deep/one/.tcw/tcw-config.yaml").unlink()
+    (tmp_path / "deep/one/.tcw").rmdir()
+    proj3(tmp_path / "deep/one", "id: one\n", git=False)
+    assert walked(ws).blockers == []
+
+
+def test_two_copies_of_a_project_are_asked_apart(tmp_path):
+    """`p` and `q` each have their own copy of `d`, and each copy its own `x`
+    beside it. What one copy is told does not stand for the other."""
+    ws = tmp_path / "ws"
+    for name, place in (("p", "one"), ("q", "two")):
+        proj4(ws / name, name, parents=["d"], children=[])
+        write_manifest(ws / name, {"d": f"../../{place}/d"})
+        proj4(tmp_path / place / "d", "d", parents=["x"], children=[])
+        proj4(tmp_path / place / "x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    p: ../p\n    q: ../q\n", git=False)
+    found = walked(a)
+    told = {answer.folder for (named, asker, _), answer in found.answers.items()
+            if (named, asker) == ("x", "d")}
+    assert told == {(tmp_path / place / "x").resolve() for place in ("one", "two")}
+
+
+def test_what_only_another_copy_is_asked_stops_nothing(tcw, tmp_path):
+    """`a`'s parent `d` is at `one/d`; its child `kid` has the parent `d` at
+    `two/d`. There the search for `x` and `kid`'s manifest disagree, but TCW 4
+    does not go up from a child, so it never asks."""
+    ws = tmp_path / "ws"
+    for place in ("one", "two"):
+        proj4(tmp_path / place / "d", "d", parents=["x"], children=[])
+        proj4(tmp_path / place / "x", "x", parents=[], children=[])
+    proj4(ws / "kid", "kid", parents=["a", "d"], children=[])
+    write_manifest(ws / "kid", {"d": "../../two/d", "x": "../../one/x"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    d: ../../one/d\n"
+                        "  children:\n    kid: ../kid\n", git=False)
+    assert walked(a).blockers == []
+    for words in (["migrate", "--no-jira"], ["validate"]):
+        done = tcw(words, a)
+        assert done.code == 0, done
+
+
+def test_a_project_is_read_in_the_folder_where_it_is_placed(tmp_path):
+    """`m`'s walk up reads the copy of `x` that `m` names; `a`'s own entry
+    names another, and its links are the ones that count."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["x"], children=[])
+    proj4(ws / "x", "x", parents=["y"], children=[])
+    proj4(ws / "y", "y", parents=[], children=[])
+    proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n    x: ../../far/x\n",
+              git=False)
+    found = walked(a)
+    assert found.member("x", "t", "f").folder == (tmp_path / "far/x").resolve()
+
+
+@pytest.mark.parametrize("order", [("one", "two"), ("two", "one")])
+def test_the_same_manifests_are_named_whichever_is_read_first(tmp_path, order):
+    """`one` and `two` place `z` in one folder, `three` in another. The line names
+    the manifests of `one` and `three`."""
+    ws = tmp_path / "ws"
+    proj4(tmp_path / "deep/m", "m", parents=["a", "z"], children=[])
+    for folder in ("here/z", "there/z"):
+        proj4(tmp_path / folder, "z", parents=[], children=[])
+    for name, place in (("one", "here"), ("two", "here"), ("three", "there")):
+        proj4(ws / name, name, parents=["m"], children=[])
+        write_manifest(ws / name, {"z": f"../../{place}/z", "m": "../../deep/m"})
+    lines = "".join(f"    {name}: ../{name}\n" for name in ("m", *order, "three"))
+    a = proj3(ws / "a", "id: a\nprojects:\n  children:\n"
+              + lines.replace("../m", "../../deep/m"), git=False)
+    (blocker,) = walked(a).blockers
+    assert "ws/one/.tcw" in blocker.why and "ws/three/.tcw" in blocker.why
+    assert "ws/two/.tcw" not in blocker.why
 
 
 def test_b20_comes_back_after_the_blockers_are_set_back(tmp_path):
@@ -693,7 +1095,7 @@ def test_a_3x_copy_that_the_search_finds_is_no_disagreement(tmp_path):
                          ids=["wrong project", "search disagrees"])
 def test_an_ancestor_s_child_that_the_run_does_not_need_stops_nothing(tmp_path, on, entry):
     """TCW 4 never follows an ancestor's children. When the run does need
-    that project, the reason is given."""
+    that project, and an entry is wrong, the reason is given."""
     ws = tmp_path / "ws"
     proj4(ws / "m", "m", parents=["g"], children=["a", "sib"])
     proj4(ws / "g", "g", parents=[], children=[])
@@ -704,8 +1106,11 @@ def test_an_ancestor_s_child_that_the_run_does_not_need_stops_nothing(tmp_path, 
     found = walked(a)
     found._walk_to("\0")                 # a second walk gives no reason either
     assert found.blockers == []
-    assert found.member("sib", "t", "f") is None
-    assert [b.code for b in found.blockers] == ["B5" if on == "m" else "B20"]
+    sib = found.member("sib", "t", "f")
+    if on == "m":
+        assert sib is None and codes(found) == ["B5"]
+    else:       # it stays where the search finds it, in every order (TCW-264)
+        assert sib.folder == (ws / "sib").resolve() and found.blockers == []
 
 
 def test_a_child_s_other_parent_stops_nothing_and_its_child_does(tmp_path):

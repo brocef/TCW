@@ -133,6 +133,8 @@ WRITER_CALLERS = {
                                                         "as it was between rounds"),
     "migrate/family.py:Family._climb": (NOT_A_STORE, "`_climbed` is the family's set of "
                                                      "members already climbed from"),
+    "migrate/family.py:Family._settle": (NOT_A_STORE, "`blockers` is the list of the "
+                                        "run's blocker lines"),
     "migrate/family.py:Family._walk_above": (NOT_A_STORE, "`_nowhere` is the family's set of "
                                                           "projects already looked for"),
     "migrate/plan.py:other_checkout_blockers": (NOT_A_STORE, "`found` is a dict of sets "
