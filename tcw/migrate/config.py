@@ -1354,13 +1354,18 @@ def _d1(rel: str, project_id: str, mapping: dict, graph: dict, family,
     from tcw.store.base import passing
     out = []
     for axis in EXTENDED_AXES:
-        new = sorted(pid for pid in passing(axis, project_id, graph)
-                     - {project_id} - _passed_by_3x(axis, mapping, family)
+        passed, perhaps = _passed_by_3x(axis, mapping, family)
+        new = sorted(pid for pid in passing(axis, project_id, graph) - {project_id} - passed
                      if ancestor_paths(axis, pid, family))
-        if new:
-            out.append(Report("D1", rel, f"parents: now inherits {axis} from "
-                                         f"{', '.join(repr(n) for n in new)}, which "
-                                         f"TCW 3 did not pass to this project"))
+        for known, said in (
+                (True, ", which TCW 3 did not pass to this project"),
+                (False, "; whether TCW 3 passed it to this project is not known, since a "
+                        "project migrated before this one no longer says which parents it "
+                        "extended")):
+            named = [repr(pid) for pid in new if (pid not in perhaps) == known]
+            if named:
+                out.append(Report("D1", rel, f"parents: now inherits {axis} from "
+                                             f"{', '.join(named)}{said}"))
     work = mapping.get("work") if isinstance(mapping.get("work"), dict) else {}
     for pid in sorted(passing("config", project_id, graph) - {project_id}):
         member = family.quiet(pid)
@@ -1387,18 +1392,20 @@ def _d1(rel: str, project_id: str, mapping: dict, graph: dict, family,
     return out
 
 
-def _passed_by_3x(axis: str, mapping: dict, family) -> set[str]:
-    """The projects 3.x passed `axis` to the project read as `mapping`
+def _passed_by_3x(axis: str, mapping: dict, family) -> tuple[set[str], set[str]]:
+    """The projects 3.x passed `axis` to the project read as `mapping`, and
+    those it may have passed
     (`tcw/store/fs.py` at v3.0.2): for capabilities, the ones its own
     `extends` names (`list_all`, `:2389-2395`); for taxonomy, those and the
     ones they reach in turn (`taxonomy_reach_3x`). `projects:` passed
-    neither. Only a migrated project's links naming taxonomy are followed,
-    so that a project 3.x may not have passed is reported rather than
-    left out."""
+    neither. A migrated project's link naming taxonomy was an `extends`; one
+    passing everything may have been (E1), and its file does not say, so
+    what is reached only across such a link is in the second set (TCW-161)."""
     named = extended_by(mapping)[axis]
     if axis != "taxonomy":
-        return set(named)
-    return set(taxonomy_reach_3x(named, family, plain=False))
+        return set(named), set()
+    passed = set(taxonomy_reach_3x(named, family, plain=False))
+    return passed, set(taxonomy_reach_3x(named, family, plain=True)) - passed
 
 
 def taxonomy_reach_3x(named: list[str], family, *, plain: bool) -> list[str]:

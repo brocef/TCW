@@ -942,6 +942,52 @@ def test_d1_counts_one_level_of_extends_as_passed(tcw, tmp_path):
             f"TCW 3 did not pass to this project"], axis
 
 
+NOT_PASSED = "which TCW 3 did not pass to this project"
+NOT_KNOWN = ("whether TCW 3 passed it to this project is not known, since a project "
+             "migrated before this one no longer says which parents it extended")
+
+
+def family_of_three(base: Path, mid_extends: str = "taxonomy:\n  extends:\n  - top\n",
+                    top_parent: str = "") -> tuple[Path, Path, Path]:
+    """`top`, its child `mid` and `mid`'s child `a`, which extends `mid`."""
+    top = stocked(base, "id: top\nprojects:\n  children:\n    mid: mid\n" + top_parent,
+                  git=True)
+    mid = stocked(base / "mid", "id: mid\nprojects:\n  parent:\n    top: ..\n  children:\n"
+                                "    a: a\n" + mid_extends, git=True)
+    a = project(base / "mid/a", "id: a\nprojects:\n  parent:\n    mid: ..\n"
+                                "taxonomy:\n  extends:\n  - mid\n", git=True)
+    return top, mid, a
+
+
+def test_d1_is_silent_on_a_chain_still_in_3_x_form(tcw, tmp_path):
+    _, _, a = family_of_three(tmp_path / "top")
+    assert d1_lines(migrate(tcw, a), "taxonomy") == []
+
+
+@pytest.mark.parametrize("extends", ["taxonomy:\n  extends:\n  - top\n", ""],
+                         ids=["passed", "not passed"])
+def test_d1_says_when_a_migrated_parent_no_longer_tells(tcw, tmp_path, extends):
+    """TCW-161: `mid`'s file is the same whether it extended its parent or
+    not (E1), so D1 states neither."""
+    _, mid, a = family_of_three(tmp_path / "top", extends)
+    migrate(tcw, mid)
+    assert d1_lines(migrate(tcw, a), "taxonomy") == [
+        f"  D1 tcw-config.yaml: parents: now inherits taxonomy from 'top'; {NOT_KNOWN}"]
+
+
+def test_d1_tells_the_known_from_the_unknown(tcw, tmp_path):
+    """`other` is a parent of `a` itself, and no `extends` ever named it."""
+    _, mid, a = family_of_three(tmp_path / "top")
+    stocked(tmp_path / "other", "id: other\n")
+    (a / "tcw-config.yaml").write_text(
+        "id: a\nprojects:\n  parent:\n    mid: ..\n    other: ../../../other\n"
+        "taxonomy:\n  extends:\n  - mid\n", encoding="utf-8")
+    migrate(tcw, mid)
+    assert d1_lines(migrate(tcw, a), "taxonomy") == [
+        f"  D1 tcw-config.yaml: parents: now inherits taxonomy from 'other', {NOT_PASSED}",
+        f"  D1 tcw-config.yaml: parents: now inherits taxonomy from 'top'; {NOT_KNOWN}"]
+
+
 def test_d1_follows_a_chain_of_taxonomy_extends_as_3_x_did(tcw, tmp_path):
     """3.x's taxonomy `extends` is followed through each extended project's
     own; capabilities `extends` is one level only."""

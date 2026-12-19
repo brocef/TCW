@@ -132,7 +132,9 @@ class Family:
     #: `(project, member)`, kept for the run as TCW 4 keeps its own.
     answers: dict[tuple[str, str], _Answer4] = field(default_factory=dict)
     _climbed: set = field(default_factory=set, repr=False)
-    _settled: set = field(default_factory=set, repr=False)
+    #: Each migrated member whose links were placed, with the IDs it names:
+    #: what `_settle` was asked, asked again when more projects are placed.
+    _asked: dict = field(default_factory=dict, repr=False)
     _conflicts: dict = field(default_factory=dict, repr=False)
     _told: set = field(default_factory=set, repr=False)
     _manifests: dict = field(default_factory=dict, repr=False)
@@ -232,7 +234,14 @@ class Family:
         only when the conversion must read the project (`member`): TCW 4
         never asks for it (TCW-261). A caller that sets `blockers` back to
         an earlier list (a conversion run again) gets them back here."""
+        before = len(self.placed)
         placed = self._walk(project_id)
+        if len(self.placed) != before:
+            # A project placed only now may hold an entry for one that was
+            # looked for earlier: the order of the walk must not decide
+            # (TCW-221).
+            for member, named, anchors in list(self._asked.values()):
+                self._settle(member, named, anchors)
         for key, blocker in self._conflicts.items():
             if blocker not in self.blockers and self._stops(key):
                 self.blockers.append(blocker)
@@ -254,13 +263,7 @@ class Family:
                    for links in (self._parents_of, self._children_of))
 
     def _parents_of(self, project_id: str) -> list[str]:
-        """Its parents. Each project that an `extends` of the active project
-        names counts, also before the conversion makes it one."""
-        found = [link.id for link in self._links_of(project_id)]
-        if project_id == self.active.id:
-            from tcw.migrate.config import extended_by
-            found += [pid for ids in extended_by(self.active.raw).values() for pid in ids]
-        return found
+        return [link.id for link in self._links_of(project_id)]
 
     def _children_of(self, project_id: str) -> list[str]:
         member = self.active if project_id == self.active.id else self.read.get(project_id)
@@ -543,7 +546,9 @@ class Family:
         """`project_id`'s parent links as TCW 4 will read them, as
         `load_order_of` takes them: a 4.0 project's own; a 3.x one's as
         `config.predict_links` predicts them, else each `parent` and
-        `upstream` entry, which C3 makes a parent link."""
+        `upstream` entry, which C3 makes a parent link, and each project its
+        `extends` entries name, which C8 makes one: what is asked before the
+        prediction is answered as after it (TCW-221)."""
         from tcw.store.base import ParentLink
         member = self.active if project_id == self.active.id else (
             self.read.get(project_id) or self._peeked.get(project_id))
@@ -553,8 +558,10 @@ class Family:
             return [ParentLink(pid) for pid in _named_4(member)[0]]
         if project_id in self.predicted:
             return [ParentLink(link.id) for link in self.predicted[project_id]]
-        return [ParentLink(r.id) for r in member.relations()
-                if r.kind in ("parent", "upstream")]
+        from tcw.migrate.config import extended_by
+        named = [r.id for r in member.relations() if r.kind in ("parent", "upstream")]
+        named += [pid for ids in extended_by(member.raw).values() for pid in ids]
+        return [ParentLink(pid) for pid in dict.fromkeys(named)]
 
     def _settle(self, member: Member, named: list[str],
                 anchors: tuple[Path, Path] | None) -> None:
@@ -564,13 +571,13 @@ class Family:
         projects below it among the projects placed so far, place it at two
         folders that each hold it. Which of them TCW 4 uses then depends on
         the order it happens to read them in, which this run cannot know, so
-        the project is not placed and the run stops."""
+        the project is not placed and the run stops. Asked again by
+        `_walk_to` when more projects are placed."""
+        from dataclasses import replace
         from tcw.project_files import MANIFEST
+        self._asked[(member.id, _identity(member.folder))] = (member, named, anchors)
         for project_id in named:
             key = (project_id, member.id)
-            if key in self._settled:
-                continue
-            self._settled.add(key)
             answer = self.answers[key]
             if answer.step == 1:
                 continue
@@ -597,6 +604,9 @@ class Family:
                 f"(or remove one of the two), then run 'tcw migrate' again")
             self._conflicts[key] = blocker
             self.answers[key] = _Answer4(answer.folder, "conflict", answer.step)
+            placed = self.placed.get(project_id)
+            if placed is not None and placed.declared_by == member.id:
+                self.placed[project_id] = replace(placed, how="conflict")
 
     def _could_consult(self, member: Member, project_id: str) -> list[Member]:
         """Every 4.0 project placed so far whose manifests a lookup asked

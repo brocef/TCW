@@ -710,6 +710,9 @@ manifests before it searches, so the entry is written to keep the folder
       a project the terms of each project its `taxonomy.extends` named, and
       of each project those extended in turn, but the capabilities only of
       the projects its own `capabilities.extends` named; D1 counts the same.
+      A project migrated before this one no longer says which of its parents
+      its `taxonomy.extends` named, so for the projects above it D1 says that
+      whether 3.x passed their terms is not known.
       A project with no terms, or no capabilities, is not named for them,
       since inheriting nothing changes nothing;
     - an `extends` that named a sibling or another project becomes one more

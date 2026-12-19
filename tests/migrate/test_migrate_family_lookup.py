@@ -1111,3 +1111,68 @@ def test_an_ancestor_that_an_extends_adds_is_above_before_the_links_are_converte
     forget_registries()
     checked = tcw(["validate"], a)
     assert checked.code == 0 and "0 errors, 0 warnings" in checked.out + checked.err, checked
+
+
+# ── TCW-221: the order of the active project's children ─────────────────────
+
+def two_places_for_z(tmp_path: Path, order: tuple[str, str], second: str = "z2") -> Path:
+    """`ws` (3.x, ID `a`) has the children `s` (3.x) and `m` (4.0) in `order`,
+    the upstream `x`, and extends `e`'s capabilities. `x`'s manifest places
+    `z`, `m`'s other parent, at `z1`, and `e`'s at `second`. Returns `ws`."""
+    proj4(tmp_path / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "e", "e", parents=[], children=[])
+    for folder in ("z1", "z2"):
+        proj4(tmp_path / folder, "z", parents=[], children=[])
+    write_manifest(tmp_path / "x", {"z": "../z1"})
+    write_manifest(tmp_path / "e", {"z": f"../{second}"})
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["a", "z"], children=[])
+    proj3(ws / "s", "id: s\nprojects:\n  parent:\n    a: ..\n  upstream:\n    e: ../../e\n",
+          git=False)
+    listed = "".join(f"    {child}: {child}\n" for child in order)
+    return proj3(ws, f"id: a\nprojects:\n  children:\n{listed}  upstream:\n    x: ../x\n"
+                     f"capabilities:\n  extends:\n  - e\n", git=True)
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+def test_the_order_of_the_children_does_not_decide(tcw, tmp_path, order):
+    done = tcw(["migrate", "--no-jira"], two_places_for_z(tmp_path, order))
+    assert done.code == 3 and "B20" in done.err and "'z'" in done.err, done
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+def test_two_manifests_that_agree_stop_nothing_in_either_order(tcw, tmp_path, order):
+    done = tcw(["migrate", "--no-jira"], two_places_for_z(tmp_path, order, "z1"))
+    assert done.code == 0, done
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+@pytest.mark.parametrize("holder", ["x", "e"])
+def test_a_child_s_other_parent_that_one_manifest_places_stops_nothing(
+        tcw, tmp_path, order, holder):
+    """One manifest places `z` elsewhere than the search from `m` finds it.
+    TCW 4, run in `a`, follows no descendant's other parents, and accepts it."""
+    ws = two_places_for_z(tmp_path, order)
+    proj4(ws / "z", "z", parents=[], children=[])
+    (tmp_path / {"x": "e", "e": "x"}[holder] / ".tcw/tcw-manifest.yaml").unlink()
+    done = tcw(["migrate", "--no-jira"], ws)
+    assert done.code == 0, done
+
+
+@pytest.mark.parametrize("order", [("s", "m"), ("m", "s")], ids=["s first", "m first"])
+def test_one_walk_finds_the_two_places_in_either_order(tmp_path, order):
+    """`e` is placed after `m`'s links were looked at when `m` is first."""
+    found = walked(two_places_for_z(tmp_path, order))
+    assert codes(found) == ["B20"]
+    assert found.placed["z"].how == "conflict"
+
+
+def test_two_places_for_a_child_s_parent_leave_the_project_s_own_entry_alone(tmp_path):
+    ws = two_places_for_z(tmp_path, ("m", "s"))
+    config = ws / "tcw-config.yaml"
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        "    x: ../x\n", "    x: ../x\n    z: ../z1\n"), encoding="utf-8")
+    found = walked(ws)
+    assert codes(found) == ["B20"]
+    assert found.placed["z"].folder == (tmp_path / "z1").resolve()
+    assert found.placed["z"].here
