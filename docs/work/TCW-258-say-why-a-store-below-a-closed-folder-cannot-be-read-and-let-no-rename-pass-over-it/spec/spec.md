@@ -27,13 +27,13 @@ Each with a folder this user may not open (mode 000, or 444 in the third).
 
 ## Non-goals
 
-- A store that was never fetched. It is not on this machine, and a rename goes on as today.
+- A store that was never fetched. It is not on this machine, and a rename goes on as today. The same holds for a clone below a closed folder of its own: whether it was fetched cannot be known, and TCW-208 decided that this is `unresolved` and no error.
 - Folders closed inside a store: TCW-256 covers them.
 
 ## Design
 
 1. `resolve_store`, where it finds the declared repository's clone without a store, asks `closed_folder` first, of the clone and of the store's folder in it. A closed one is a `StoreDeclarationError` that says "<folder> cannot be read: <why>".
-2. `closed_stores` also asks about the places a declared repository's store could be when the store does not open: the folder of a project this machine has for that repository, the store's folder in it, the clone's folder, and the store's folder in that. The first closed one is the answer.
+2. `closed_stores` also asks about the places a declared repository's store could be when the store does not open: the folder that the deciding manifest entry of a connected project gives for that repository, the store's folder in it, the clone's folder, and the store's folder in that. The first closed one is the answer.
 3. `_taxonomy_failure` also compares the finding's place with the folder as configured, or the default.
 4. `_file_findings` reports a folder whose files cannot be opened once, "cannot be read", and none of its files.
 

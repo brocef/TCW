@@ -50,3 +50,9 @@ The function takes the links and is the same for every store. No new operation.
 ## Risks
 
 Inherited values change in a project that has the warning today, to those its parents' order asks for. The release note says so.
+
+## Added 2026-12-18
+
+The design above was built and taken back out. `tcw migrate` asks `load_order_of` whether there is a conflict, and uses the answer to decide in which order it writes a converted project's parents (`order_keeping_values`, `tcw/migrate/config.py`); a 3.x `upstream` becomes a link with `inherit: none`, so the case is common there. With the new order nine tests of `tests/migrate/test_migrate_extends.py` fail: lists are no longer reordered, and predictions for related projects change.
+
+The design has to say which order `tcw migrate` compares with, for the project itself and for those below it, and how a predicted order stays the one TCW then uses. The code is on the branch `fix/load-order-none`.
