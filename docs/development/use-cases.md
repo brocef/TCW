@@ -551,7 +551,9 @@ also run `tcw` by hand ([`.tcw/prompts/lifecycle/harness.md`](../../.tcw/prompts
   review found one).
 - The prompt's first line says how long it is and to read all of it, and
   `tcw work advance` names the next stage's command on standard error, so
-  every harness and a person get those from the CLI. Under Claude Code the
+  every harness and a person get those from the CLI. A text that Claude Code
+  may show only in part, the shortest limit of the three, is announced on
+  standard error before it (TCW-227). Under Claude Code the
   `stage-prompt` and `stage-subagent` skills deliver the text whole, and the
   plugin's hook refuses piping it into a command that shortens it; these are
   conveniences, and each skill says what to do where they do not run

@@ -667,3 +667,127 @@ def test_a_member_s_entry_for_the_active_project_is_not_judged(tmp_path):
     found = family_of(a)
     assert found.member("x", "t", "f").folder == (ws / "x").resolve()
     assert found.blockers == []
+
+
+# Review round 1: what TCW 4 accepts, or never asks, must not stop the run.
+
+def walked(a: Path):
+    """`a`'s family after a walk over everything it reaches."""
+    found = family_of(a)
+    found._walk_to("\0")
+    return found
+
+
+def test_a_3x_copy_that_the_search_finds_is_no_disagreement(tmp_path):
+    """TCW 4's search counts only copies it can read."""
+    a, m = entry_layout(tmp_path, on="g", entry="../../far/x")
+    proj3(tmp_path / "ws/x", "id: x\n", git=False)
+    far = (tmp_path / "far/x").resolve()
+    assert tcw4_answer(m, "x", m) == far
+    found = walked(a)
+    assert found.member("x", "t", "f").folder == far and found.blockers == []
+
+
+@pytest.mark.parametrize("on, entry", [("m", "../../far/other"), ("g", "../../far/sib")],
+                         ids=["wrong project", "search disagrees"])
+def test_an_ancestor_s_child_that_the_run_does_not_need_stops_nothing(tmp_path, on, entry):
+    """TCW 4 never follows an ancestor's children. When the run does need
+    that project, the reason is given."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g"], children=["a", "sib"])
+    proj4(ws / "g", "g", parents=[], children=[])
+    for folder, project_id in (("ws/sib", "sib"), ("far/sib", "sib"), ("far/other", "other")):
+        proj4(tmp_path / folder, project_id, parents=[], children=[])
+    write_manifest(ws / on, {"sib": entry})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    found = walked(a)
+    assert found.blockers == []
+    assert found.member("sib", "t", "f") is None
+    assert [b.code for b in found.blockers] == ["B5" if on == "m" else "B20"]
+
+
+def test_a_child_s_other_parent_stops_nothing_and_its_child_does(tmp_path):
+    """The other way down: TCW 4 follows a child's children, not its other
+    parents."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["a", "p"], children=["kid"])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    a = proj3(ws / "a", "id: a\nprojects:\n  children:\n    m: ../m\n", git=False)
+    write_manifest(ws / "m", {"p": "../../far/other"})
+    assert [b.code for b in walked(a).blockers if "other" in b.why] == []
+    write_manifest(ws / "m", {"kid": "../../far/other"})
+    assert [b.code for b in walked(a).blockers if "other" in b.why] == ["B5"]
+
+
+def test_an_entry_for_the_active_project_that_cannot_be_expanded_stops_nothing(
+        tmp_path, monkeypatch):
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=[], children=["a"])
+    (m / ".tcw/tcw-manifest.local.yaml").write_text(
+        "tcw-version: 4.0.0\nprojects:\n  a:\n    path: ~no-such-user/a\n", encoding="utf-8")
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert walked(a).blockers == []
+
+
+def test_one_blocker_where_two_manifests_and_the_search_disagree(tmp_path):
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g", "h", "x"], children=[])
+    proj4(ws / "g", "g", parents=[], children=[])
+    proj4(ws / "h", "h", parents=[], children=[])
+    proj4(ws / "x", "x", parents=[], children=[])
+    proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    write_manifest(ws / "g", {"x": "../x"})
+    write_manifest(ws / "h", {"x": "../../far/x"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    found = walked(a)
+    assert found.member("x", "t", "f") is None
+    assert [b.code for b in found.blockers] == ["B20"]
+
+
+def test_a_reason_set_aside_is_given_again_by_the_next_walk(tmp_path):
+    """A conversion run again sets `blockers` back to an earlier list."""
+    a, _ = entry_layout(tmp_path, on="m", entry="../../far/other")
+    found = walked(a)
+    (blocker,) = found.blockers
+    found.blockers = []
+    found._walk_to("\0")
+    assert found.blockers == [blocker]
+
+
+@pytest.mark.parametrize("text, why", [
+    ("tcw-version: 4.0.0\nid: [\n", "cannot be read: invalid YAML"),
+    ("tcw-version: 4.0.0\n", "cannot be read: missing or invalid project id"),
+    ("tcw-version: 5.0.0\nid: x\n", "5.0.0")])
+def test_a_configuration_tcw_4_cannot_read_stops_the_run(tmp_path, text, why):
+    a, m = entry_layout(tmp_path, on="m", entry="../../far/bad")
+    (tmp_path / "far/bad/.tcw").mkdir(parents=True)
+    (tmp_path / "far/bad/.tcw/tcw-config.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(ProjectGraphError):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert blocker.code == "B5" and why in blocker.why, blocker
+
+
+def test_a_plain_file_where_the_entry_says_stops_the_run(tmp_path):
+    a, m = entry_layout(tmp_path, on="m", entry="../../far/files/a.txt")
+    with pytest.raises(ProjectGraphError):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert "which cannot be listed" in blocker.why, blocker
+
+
+def test_another_tool_s_file_beside_the_project_is_passed_over(tmp_path):
+    """A root `tcw-config.yaml` that is not TCW's does not say which project
+    is there (TCW-171)."""
+    a, m = entry_layout(tmp_path, on="m", entry="../../far/x")
+    far = (tmp_path / "far/x").resolve()
+    (far / "tcw-config.yaml").write_text("theme: dark\n", encoding="utf-8")
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    found.member("x", "t", "f")
+    assert found.blockers == []
