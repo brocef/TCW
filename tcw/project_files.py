@@ -264,6 +264,14 @@ def version_problem(mapping: Any, *, state: bool = False) -> str | None:
     return None
 
 
+def is_newer(mapping: Any) -> bool:
+    """Whether `mapping`'s `tcw-version` is of a TCW newer than this one,
+    the one of `version_problem`'s reasons that only an upgrade mends."""
+    value = mapping.get(VERSION_KEY) if isinstance(mapping, dict) else None
+    return isinstance(value, str) and _VERSION.fullmatch(value) is not None \
+        and _pair(value) > _pair(__version__)
+
+
 def without_version(mapping: dict) -> dict:
     """`mapping` without its `tcw-version`: file information, not
     configuration, so it is never merged or shown."""

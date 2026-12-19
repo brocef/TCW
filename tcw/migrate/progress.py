@@ -22,7 +22,7 @@ import yaml
 
 from tcw import __version__
 from tcw.migrate.model import Delete, Move, Plan, Step, Write
-from tcw.project_files import TCW_FOLDER, VERSION_KEY
+from tcw.project_files import TCW_FOLDER, VERSION_KEY, is_newer, version_problem
 
 NAME = "tcw-migration-progress.yaml"
 PROGRESS = f"{TCW_FOLDER}/{NAME}"
@@ -32,6 +32,11 @@ IGNORE_RULE = "/" + NAME
 
 class ProgressUnreadable(ValueError):
     """The progress record is not one `tcw migrate` wrote: blocker B17."""
+
+
+class ProgressNewer(ProgressUnreadable):
+    """A newer TCW wrote the progress record, so its steps may mean what this
+    one does not know. Also B17; that TCW can still finish the run."""
 
 
 @dataclass
@@ -91,13 +96,19 @@ def _read_step(raw: dict) -> Step:
 
 def load(root: Path) -> Progress | None:
     """The progress record of the project at `root`, or None when there is
-    none. One this command did not write is `ProgressUnreadable`."""
+    none. One this command did not write is `ProgressUnreadable`; one a
+    newer TCW wrote is `ProgressNewer`, before anything else in it is read
+    (TCW-152)."""
     path = Path(root) / PROGRESS
     if not path.is_file():
         return None
     try:
         with open(path, encoding="utf-8", newline="") as handle:
             data = yaml.safe_load(handle.read())
+        if is_newer(data):
+            raise ProgressNewer(f"{PROGRESS} {version_problem(data)}")
+        if isinstance(data, dict) and version_problem(data) is not None:
+            raise KeyError(VERSION_KEY)
         if not isinstance(data, dict) or not isinstance(data.get("steps"), list):
             raise KeyError("steps")
         for key in ("project", "work-backend"):

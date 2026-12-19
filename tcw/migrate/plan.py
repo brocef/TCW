@@ -549,9 +549,14 @@ def make_plan(root: Path, *, no_jira: bool = False) -> Plan:
         plan.owners = found.owners
         plan.blockers += found.blockers
         reports += found.reports
-        written = record.plan_record(read.root, found.ids, found.moved,
-                                     removed=relations.removed)
-        # B5 for a source an override's pointer must be read in (C14).
+        try:
+            written = record.plan_record(read.root, found.ids, found.moved,
+                                         removed=relations.removed)
+        except record.RecordUnusable as error:
+            written = None
+            plan.blockers.append(error.blocker())
+        # B5 for a source an override's pointer must be read in (C14), and
+        # B21 for one whose migration record cannot be read.
         plan.blockers += [b for b in (family.blockers if family is not None else [])
                           if b not in plan.blockers]
         steps = ([written] if written else []) + steps + found.steps

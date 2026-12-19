@@ -621,7 +621,7 @@ def under_resources(found: Walk, root: Path, path: Path) -> bool:
 # ---------------------------------------------------------------------------
 # Reading and writing a state file (Design 1.2-1.5)
 
-_VERSION_LINE = re.compile(rf"^{re.escape(VERSION_KEY)}\s*:")
+_VERSION_LINE = re.compile(rf"^(['\"]?){re.escape(VERSION_KEY)}\1\s*:")
 
 
 def read_state(path: Path, load: Callable[[Path], object] | None = None

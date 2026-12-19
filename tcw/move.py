@@ -286,7 +286,8 @@ def _check_lengths(pairs) -> None:
 
 def _check_records(target: Target, pairs) -> None:
     """Checks e and f."""
-    unreadable = unreadable_records(target.root)
+    unreadable = unreadable_records(
+        target.root, capability=any(old.namespace == "capabilities" for old, _ in pairs))
     if unreadable:
         raise BackendError("not moving, because a record that could name it cannot "
                            "be read: " + "; ".join(unreadable))

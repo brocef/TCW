@@ -312,6 +312,12 @@ Some of the reports need a word more:
   both manifests; add an entry for the project to the `.tcw/tcw-manifest.yaml`
   of the folder the line names (or remove one of the two entries), and run
   `tcw migrate` again.
+- **B21** names a migration record, `.tcw/tcw-migration.yaml`, that this TCW
+  cannot read: a newer TCW wrote it, or the file is damaged. The record is
+  this project's, when the run has something to add to it, or that of a
+  project this one extends. Nothing is written over it, since nothing else
+  keeps the old capability ids it holds. Upgrade TCW, or repair the file or
+  restore it from version control, as the line says.
 - **D8** says that, once converted, no order of the family's projects keeps
   every project's own order of parents. The **load order** is the order a
   project's parents are read in, a later one winning over an earlier one (the
@@ -520,6 +526,9 @@ says so instead, `an unfinished 'tcw migrate' whose progress record does not
 match the project:`, followed by the file and the same advice `tcw migrate`
 gives, word for word.
 
+- **Finish with the same TCW, or a later one.** A progress record a newer TCW
+  wrote stops an older one with blocker **B17**, and nothing is written:
+  upgrade TCW, and run `tcw migrate` again.
 - **Do not delete the progress record** while a run is unfinished. If it is
   deleted, first copy the whole project folder, including files version
   control does not track, outside it, so that nothing changed since the run

@@ -86,7 +86,7 @@ def pointers(store, convert: list[str]) -> dict[str, str]:
 
 
 def _sources(mapping: dict, family) -> dict[str, _Source]:
-    from tcw.migrate.record import read_record
+    from tcw.migrate.record import member_record
     from tcw.migrate.stores import related_stores
     try:
         named = extends_3x(mapping.get("capabilities"), "capabilities")
@@ -104,7 +104,7 @@ def _sources(mapping: dict, family) -> dict[str, _Source]:
                    if cap_id} if ledger else {}
             out[pid] = _Source(ids, set(), folder, False)
             continue
-        recorded = read_record(member.folder)
+        recorded = member_record(member, family)
         ids = recorded.get("capability-ids")
         ids = {str(k): str(v) for k, v in ids.items()} if isinstance(ids, dict) else {}
         layout = member_layout(member)

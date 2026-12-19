@@ -179,9 +179,13 @@ def _unreadable(error) -> "Blocker":
     from tcw.migrate import progress
     from tcw.migrate.execute import REAPPLY, WHOLE_FOLDER
     from tcw.migrate.model import Blocker
+    why = str(error).split(" ", 1)[1]
+    if isinstance(error, progress.ProgressNewer):
+        return Blocker("B17", progress.PROGRESS, why,
+                       "then run 'tcw migrate' again to finish the run")
     # Restoring and deleting the record would lose every change made since
     # the run stopped, so the whole folder is copied first (TCW-159).
-    return Blocker("B17", progress.PROGRESS, str(error).split(" ", 1)[1],
+    return Blocker("B17", progress.PROGRESS, why,
                    f"{WHOLE_FOLDER}; then restore the project from version control "
                    f"(if version control holds nothing from before migrating, stop here: "
                    f"nothing can rebuild the record), delete {progress.PROGRESS}; "

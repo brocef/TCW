@@ -479,7 +479,7 @@ def view_of(mapping: dict, family, own: dict[str, set[str]]) -> View:
     from tcw.migrate.config import taxonomy_reach_3x
     from tcw.migrate.legacy import extends_3x, relations_3x
     from tcw.migrate.overrides import ancestor_paths
-    from tcw.migrate.record import read_record
+    from tcw.migrate.record import member_record
     view = View(own)
     relations, _ = relations_3x(mapping, ".")
     view.children = [r.id for r in relations if r.kind == "children"]
@@ -494,7 +494,7 @@ def view_of(mapping: dict, family, own: dict[str, set[str]]) -> View:
             view.sources.setdefault(pid, {})[axis] = ancestor_paths(axis, pid, family)
             member = family.quiet(pid) if family is not None else None
             if member is not None and not member.three_x:
-                moved = read_record(member.folder).get("moved")
+                moved = member_record(member, family).get("moved")
                 if isinstance(moved, dict):
                     view.moved[pid] = {str(k): str(v) for k, v in moved.items()}
     return view
