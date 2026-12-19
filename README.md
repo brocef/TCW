@@ -402,6 +402,7 @@ bookshelf.work/2026-12-11-accept-donated-books
 $ tcw work advance 2026-12-10-email-a-reminder-before-a-loan-is-due
 wrote docs/work/2026-12-10-email-a-reminder-before-a-loan-is-due/tcw-work-item.yaml
 spec
+next: before working the `spec` stage, load its instructions in full with `tcw work stage prompt spec bookshelf.work/2026-12-10-email-a-reminder-before-a-loan-is-due` (where the TCW plugin is installed, the `stage-prompt` skill).
 $ tcw work list
 bookshelf.work/2026-12-10-email-a-reminder-before-a-loan-is-due
 bookshelf.work/2026-12-10-fix-renewals-counting-the-wrong-day

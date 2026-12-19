@@ -95,5 +95,10 @@ cloned TCW into. A date or time that a command wrote when it ran, such as a
 new work item's folder name or a comment's time, shows the day the sample
 was captured, and will differ when you run it.
 
+`tests/test_doc_samples.py` runs every marked sample again and fails when `tcw`
+prints something else. It does not compare such dates and times, nor spaces at
+the end of a line. To correct a sample, run `pytest tests/test_doc_samples.py`
+and replace the lines that the failure marks with `-` by those marked with `+`.
+
 Many samples change files. Run them in a copy of the setup, as
 [Before you run anything](#before-you-run-anything) says, not in your clone.
