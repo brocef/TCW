@@ -59,7 +59,7 @@ class Run:
     known_missing: int = 0
 
     def did(self, *checks: str) -> None:
-        self.made.update(checks)
+        self.made |= set(checks)
 
     def skip(self, reason: str, *checks: str) -> None:
         """`checks` did not run, or stopped halfway, for `reason`. The first
