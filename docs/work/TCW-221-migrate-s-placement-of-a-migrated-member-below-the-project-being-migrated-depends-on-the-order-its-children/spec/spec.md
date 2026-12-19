@@ -23,6 +23,8 @@ One answer, whenever it is asked.
 
 ## Non-goals
 
+- Every case in which the order of the children decides. Where the search from one child and the manifest of another disagree, it still does; that is an item of its own.
+
 - TCW-210 to TCW-213: what the prediction itself leaves out.
 
 ## Design
@@ -30,6 +32,7 @@ One answer, whenever it is asked.
 1. Until it is predicted, a 3.x project's links are its `parent` and `upstream` entries and the projects its `extends` entries name, each of which becomes a parent link. This holds for the active project and for related ones, so the second families that TCW-165 builds follow the same rule.
 2. `_parents_of` needs no case of its own any more.
 3. When a walk places more projects, the links looked at so far are compared again.
+4. A project that one relative finds nowhere (`absent`) is looked for through the others too, until a walk has heard every relative. An absent entry of the active project itself stays final: it decides in TCW 4 also when its folder holds nothing, and it holds the repository to fetch from.
 
 ## Abstraction litmus test
 
@@ -45,6 +48,7 @@ No operation is added or changed. The migration is of a filesystem project's own
 1. Both orders of the reproduction give B20 for `z`, through `tcw migrate`.
 2. With one of the two manifests corrected, both orders go through.
 3. Every test of `tcw migrate` that passes today passes.
+4. A child that finds a project nowhere does not hide another child's entry for it, in either order.
 
 ## Risks
 

@@ -26,7 +26,7 @@ D1 says only what the files show.
 
 ## Design
 
-1. A project that TCW 3 passed only if a migrated project's plain parent link came from an `extends` gets its own D1 sentence: whether TCW 3 passed it is not known, and why. These are the projects in `taxonomy_reach_3x(plain=True)` and not in `taxonomy_reach_3x(plain=False)`.
+1. A project that TCW 3 passed only if a migrated project's plain parent link came from an `extends` gets its own D1 sentence: whether TCW 3 passed it is not known, and why. These are the projects in `taxonomy_reach_3x(plain=True)` and not in `taxonomy_reach_3x(plain=False)`. The same goes for every project above such a migrated project: an `extends` naming one of them was removed when it was migrated, as already inherited.
 2. The others are reported as today.
 3. The upgrade guide's lines on D1 say both.
 
