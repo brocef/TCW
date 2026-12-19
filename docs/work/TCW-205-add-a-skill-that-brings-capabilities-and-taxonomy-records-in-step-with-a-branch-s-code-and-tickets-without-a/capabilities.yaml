@@ -1,0 +1,9 @@
+new:
+    - tcw.capabilities/skills/extras-sync-records
+changed: []
+removed: []
+taxonomy:
+    new:
+        - tcw.taxonomy/extras-sync-records-skill
+    changed: []
+    removed: []
