@@ -427,3 +427,21 @@ def test_a_link_is_read_by_the_store_s_get(f_full):
         ("core", "billing")
     assert legacy.link_owner_3x(parse("tcw://core/T/money"), own, sources) == \
         ("core", "money")
+
+
+def test_a_3x_projects_missing_credentials_name_its_own_files(tmp_path, monkeypatch):
+    """TCW-149: `tcw migrate` signs in with a 3.x project's settings, which
+    are not in `.tcw/`."""
+    from tcw.migrate.jira import settings
+    from tcw.work.jira.client import missing_credentials
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    root = build_f_single(tmp_path / "app", git=False)
+    both = ["email-env", "token-env"]
+    assert missing_credentials(settings(root), both).endswith(
+        "or correct work.jira.credentials in tcw-config.yaml.")
+    (root / "tcw-config.local.yaml").write_text(
+        "work:\n  jira:\n    credentials:\n      email-env: MY_EMAIL\n")
+    assert missing_credentials(settings(root), both).endswith(
+        "or correct work.jira.credentials.email-env in tcw-config.local.yaml and "
+        "work.jira.credentials.token-env in tcw-config.yaml.")

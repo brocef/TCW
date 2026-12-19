@@ -50,10 +50,11 @@ def test_an_allowlist_gitignore_refuses_the_run_and_writes_nothing(tcw, tmp_path
         done = tcw(argv, app)
         assert done.code == 3, done.err
         assert "refused:" in done.err
-        assert ("  B18 .tcw/tcw-config.yaml: git would ignore it, by .gitignore:1:/*, so "
-                "committing what git shows would leave it out; add the line '!/.tcw/' "
-                "after that line of .gitignore, then run 'tcw migrate' again") in done.err
-        assert any(line.startswith("  B18 .tcw/.gitignore: ") for line in b18(done.err))
+        # One line for both files, with the one line to add (TCW-162).
+        assert b18(done.err) == [
+            "  B18 .tcw/.gitignore and .tcw/tcw-config.yaml: git would ignore them, by "
+            ".gitignore:1:/*, so committing what git shows would leave them out; add the line "
+            "'!/.tcw/' after that line of .gitignore, then run 'tcw migrate' again"], done.err
         # The personal file is ignored on purpose, so it is never named.
         assert not any("tcw-config.local.yaml" in line for line in b18(done.err))
     assert snapshot(app, times=False) == before
@@ -104,8 +105,10 @@ def test_a_rule_in_a_nested_gitignore_is_named_with_its_folder(tcw, tmp_path):
     assert done.code == 3, done.err
     found = b18(done.err)
     assert found and all("docs/taxonomy/invoice/" in line for line in found), found
-    assert found[0].startswith("  B18 docs/taxonomy/invoice/tcw-taxonomy.yaml: git would "
-                               "ignore it, by docs/.gitignore:1:/taxonomy/*,")
+    assert len(found) == 1 and found[0].startswith(
+        "  B18 docs/taxonomy/invoice/tcw-taxonomy.yaml and "
+        "docs/taxonomy/invoice/description.md: git would ignore them, by "
+        "docs/.gitignore:1:/taxonomy/*,"), found
     assert ("add the line '!/taxonomy/invoice/' after that line of docs/.gitignore"
             in found[0])
 
@@ -178,7 +181,7 @@ def test_a_git_location_in_the_environment_is_not_read(tcw, tmp_path, monkeypatc
     monkeypatch.setenv("GIT_DIR", str(other))
     done = tcw(["migrate", "--dry-run"], app)
     assert done.code == 3, done.err
-    assert any(line.startswith("  B18 .tcw/tcw-config.yaml: ") for line in b18(done.err))
+    assert any(".tcw/tcw-config.yaml: " in line for line in b18(done.err)), done.err
 
 
 def test_git_failing_is_said_and_refuses_nothing(tcw, tmp_path):
@@ -253,10 +256,11 @@ def test_a_star_allowlist_gets_advice_that_lets_the_run_pass(tcw, tmp_path):
     app = _committed(tmp_path / "app", {".gitignore": STAR, "tcw-config.yaml": CONFIG})
     done = tcw(["migrate", "--dry-run"], app)
     assert done.code == 3, done.err
-    assert ("  B18 .tcw/tcw-config.yaml: git would ignore it, by .gitignore:1:*, so "
-            "committing what git shows would leave it out; add the lines '!/.tcw/' and "
-            "'!/.tcw/tcw-config.yaml', in that order, after that line of .gitignore, then "
-            "run 'tcw migrate' again") in done.err, done.err
+    assert b18(done.err) == [
+        "  B18 .tcw/.gitignore and .tcw/tcw-config.yaml: git would ignore them, by "
+        ".gitignore:1:*, so committing what git shows would leave them out; add the lines "
+        "'!/.tcw/', '!/.tcw/.gitignore' and '!/.tcw/tcw-config.yaml', in that order, after "
+        "that line of .gitignore, then run 'tcw migrate' again"], done.err
     advice: list[str] = []
     for line in b18(done.err):
         assert "change that rule" not in line, line
@@ -311,9 +315,10 @@ def test_new_files_in_a_folder_of_only_subfolders_come_from_the_files_below(tcw,
                                         "docs/taxonomy/t/u/notes.md": "U.\n"})
     done = tcw(["migrate", "--dry-run"], app)
     assert done.code == 3, done.err
-    named = {line.split(":")[0] for line in b18(done.err)}
-    assert {"  B18 docs/taxonomy/t/tcw-taxonomy.yaml",
-            "  B18 docs/taxonomy/t/description.md"} <= named, done.err
+    # One line for each of the two rules, each with every file it ignores.
+    assert [line.split(":")[0] for line in b18(done.err)] == [
+        "  B18 docs/taxonomy/t/tcw-taxonomy.yaml and docs/taxonomy/t/u/tcw-taxonomy.yaml",
+        "  B18 docs/taxonomy/t/description.md and docs/taxonomy/t/u/description.md"], done.err
 
 
 def test_new_files_in_an_ignored_folder_of_only_subfolders_are_not_refused(tcw, tmp_path):
@@ -405,3 +410,21 @@ def test_a_jira_failure_while_planning_still_says_the_note(tcw, tmp_path, monkey
         assert "error: Jira is down" in done.err
         assert len([line for line in done.err.splitlines() if GIT_NOTE in line]) == 1, \
             done.err
+
+
+def test_files_with_and_without_a_line_to_add_are_told_apart(tcw, tmp_path, monkeypatch):
+    """Two files under one rule, one of which no line re-includes: each kind
+    has its own line, and one file reads as one (TCW-162)."""
+    from tcw.migrate import plan
+    real = plan._reinclude
+    monkeypatch.setattr(plan, "_reinclude", lambda top, path, *rest: None
+                        if path.name == ".gitignore" else real(top, path, *rest))
+    app = _committed(tmp_path / "app", {".gitignore": ALLOWLIST, "tcw-config.yaml": CONFIG})
+    done = tcw(["migrate", "--dry-run"], app)
+    assert b18(done.err) == [
+        "  B18 .tcw/.gitignore: git would ignore it, by .gitignore:1:/*, so committing what "
+        "git shows would leave it out; change that rule so git does not ignore it, then run "
+        "'tcw migrate' again",
+        "  B18 .tcw/tcw-config.yaml: git would ignore it, by .gitignore:1:/*, so committing "
+        "what git shows would leave it out; add the line '!/.tcw/' after that line of "
+        ".gitignore, then run 'tcw migrate' again"], done.err

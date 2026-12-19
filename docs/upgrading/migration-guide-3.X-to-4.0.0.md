@@ -90,7 +90,15 @@ is a 3.x file, and TCW 4.0 reads only 4.0 files.
     updated the way it was installed (the [README's Installation](../../README.md#installation)
     section has the commands for Claude Code, Codex and Pi); in Claude Code the
     plugin then installs the matching `tcw` at the start of the next session.
-    `tcw --version` prints `tcw 4.0.0` once it is in place.
+    `tcw --version` prints `tcw 4.0.0`, or a later version, once it is in
+    place. When it still prints a 3.x version, the computer has a second
+    install that comes first on `PATH`, the list of folders a command is looked
+    for in. `which -a tcw` (`where.exe tcw` on Windows) lists every one, the one
+    that runs first. Remove the old one with the tool that installed it, such
+    as `python3 -m pip uninstall tcw-cli` for that Python, or put pipx's folder
+    before it on `PATH`. When only one is listed, both installs use the same
+    folder, as pip and pipx can on Linux, and the old one kept its place there:
+    remove it, then run `pipx reinstall tcw-cli`, which puts the new one there.
 
 5. **Have the Jira credentials at hand, or plan to convert the tickets later.**
    A project whose work is kept in Jira has its tickets converted too, which
@@ -255,9 +263,10 @@ Some of the reports need a word more:
   is not a term there: it could mean either. The line names the projects
   that have the folder and offers a full identifier for each meaning, such
   as `'b.taxonomy/turn' or 'a.taxonomy/b/turn'`. Fix the entry by hand.
-- **B18** names a file the run would write that git would ignore, and the
-  rule that ignores it, as `<file>:<line>:<pattern>`. It is named only when
-  what the file comes from is tracked by git: for a file moved, the file
+- **B18** names the files the run would write that git would ignore, on one
+  line for each rule that ignores any, and that rule, as
+  `<file>:<line>:<pattern>`. A file is named only when what it comes from is
+  tracked by git: for a file moved, the file
   itself; for a file converted or replaced, the file it is converted from or
   replaces; for a new file in the project's folder or its `.tcw/`, such as
   `.tcw/.gitignore`, the project's 3.x configuration file (the root
@@ -275,7 +284,7 @@ Some of the reports need a word more:
 
     ```text
     refused:
-      B18 .tcw/tcw-config.yaml: git would ignore it, by .gitignore:1:/*, so committing what git shows would leave it out; add the line '!/.tcw/' after that line of .gitignore, then run 'tcw migrate' again
+      B18 .tcw/.gitignore and .tcw/tcw-config.yaml: git would ignore them, by .gitignore:1:/*, so committing what git shows would leave them out; add the line '!/.tcw/' after that line of .gitignore, then run 'tcw migrate' again
     ```
 
     A file can be re-included only once every folder above it is, so the lines
@@ -311,6 +320,14 @@ Some of the reports need a word more:
   both manifests; add an entry for the project to the `.tcw/tcw-manifest.yaml`
   of the folder the line names (or remove one of the two entries), and run
   `tcw migrate` again.
+- **B21** names a migration record, `.tcw/tcw-migration.yaml`, that this TCW
+  cannot read: a newer TCW wrote it, or the file is damaged, such as one
+  that holds a section twice after a merge. The record is
+  this project's, when the run has something to add to it, or that of a
+  project this one extends, when this project overrides or names one of that
+  project's capabilities. Nothing is written over it, since nothing else
+  keeps the old capability ids it holds. Upgrade TCW, or repair the file or
+  restore it from version control, as the line says.
 - **D8** says that, once converted, no order of the family's projects keeps
   every project's own order of parents. The **load order** is the order a
   project's parents are read in, a later one winning over an earlier one (the
@@ -319,7 +336,8 @@ Some of the reports need a word more:
   and `tcw validate` warns, in this project and every project below it.
   When a converted `parents:` list would warn, `tcw migrate` tries moving
   each parent before the first earlier parent that inherits it (such as an
-  upstream listed after a parent that itself names that upstream), and
+  upstream listed after a parent that itself names that upstream, when both
+  pass it on; one that passes nothing causes no conflict), and
   writes that order only when its load order is exactly the depth-first
   order TCW 4.0 would use for the list as written, and every project below
   it that is on this machine keeps the load order it would have had too.
@@ -518,6 +536,9 @@ says so instead, `an unfinished 'tcw migrate' whose progress record does not
 match the project:`, followed by the file and the same advice `tcw migrate`
 gives, word for word.
 
+- **Finish with the same TCW, or a later one.** A progress record a newer TCW
+  wrote stops an older one with blocker **B17**, and nothing is written:
+  upgrade TCW, and run `tcw migrate` again.
 - **Do not delete the progress record** while a run is unfinished. If it is
   deleted, first copy the whole project folder, including files version
   control does not track, outside it, so that nothing changed since the run
@@ -613,8 +634,16 @@ manifests before it searches, so the entry is written to keep the folder
     tcw work list: /home/me/src/mono: is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); run 'tcw migrate' in it to move it to TCW 4
     ```
 
-    Migrating a child first is allowed and gives the same files, but its
-    commands stop until its parent is migrated. The check `tcw migrate` makes
+    Migrating a child first is allowed, but its commands stop until its parent
+    is migrated, and a `parents:` list can be written in another order. The run
+    chooses an order that gives no load-order warning where it can, and reads
+    the related projects for that as they are at that moment. This concerns
+    only projects whose upstreams pass something on (3.x's `extends`). Parents
+    first gives the order that the D8 reports describe. In either order, a run
+    can also list a parent that another parent already passes on, when it did
+    not read a project far above; `tcw validate` may then warn of the load order
+    once all are migrated, and the parent that is not needed can be taken out.
+    The check `tcw migrate` makes
     after a real run stops there too, so the run lists none of the child's
     own A12 findings, and its summary ends:
 

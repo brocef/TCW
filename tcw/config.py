@@ -29,7 +29,7 @@ import os
 import re
 import threading
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -871,6 +871,19 @@ def _confinement(values: dict, origins: dict, root: Path) -> list[Problem]:
     return problems
 
 
+def _credentials_from(origins: dict, project: Origin, root: Path) -> dict:
+    """What set each credential's variable name (`JiraConfig`)."""
+    from tcw.work.jira.config import SetBy
+    out = {}
+    for key in ("email-env", "token-env"):
+        origin = _origin_for((*_CREDENTIALS, key), origins, project)
+        if origin.variable is not None:
+            out[key] = SetBy(variable=origin.variable)
+        elif origin.file is not None:
+            out[key] = SetBy(file=shown_in(origin.file, root))
+    return out
+
+
 def _origin_for(key_path: KeyPath, origins: dict, project: Origin) -> Origin:
     """Which layer a parser problem is blamed on (Design 5.2): the key path's
     own origin; else its longest prefix that has one; else, for a mapping,
@@ -1028,6 +1041,9 @@ def load_config(project_root: Path, *, personal: bool = True,
         config.jira, jira_problems = parse_jira_config(work.jira)
         parsed = [*parsed, *jira_problems]
     project = Origin("project", shared, project=own_id, position=here)
+    if config.jira is not None:
+        config.jira = replace(config.jira, credentials_from=_credentials_from(
+            origins, project, root))
     undecided = fold.undecided(here, config.order_error is not None)
     for problem in parsed:
         key_path = tuple(problem.key_path)

@@ -519,15 +519,23 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
     return problems
 
 
-def unreadable_records(active_root: Path) -> list[str]:
+def unreadable_records(active_root: Path, *, capability: bool = False) -> list[str]:
     """Every record that could hold a reference and cannot be read (Design
     5.4 e): any object's state file in the three stores, or its front matter
     under `front-matter`, and any item's `capabilities.yaml`, each with why.
     A record kept in the other layout, or half converted, is one that
     cannot be read (TCW-183 Design 3.2, 4.6). So is one in a folder, or a
-    store, that this user may not read."""
+    store, that this user may not read. With `capability`, for a change of
+    one, the migration record too, whose values `rewrite_references` edits
+    (TCW-152)."""
+    from tcw.migrate.record import RecordUnusable, read_record as read_migration_record
     from tcw.store.fs import closed_stores
     out = [f"{path_text(root)}: {why}" for root, why, _ in closed_stores(Path(active_root))]
+    if capability:
+        try:
+            read_migration_record(active_root)
+        except RecordUnusable as error:
+            out.append(f"{path_text(Path(active_root) / MIGRATION_RECORD)}: {error}")
     for namespace, (root, layout) in _stores(active_root).items():
         found = walk(root, namespace, layout=layout)
         # An object's own folders too: a document there may hold a link, which

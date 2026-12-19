@@ -322,7 +322,9 @@ def _taxonomy_failure(project_root: Path, said: list[Finding],
         closed = closed_store(store)
         if closed is not None and any(
                 f.severity == "error" and "cannot be read: " in f.message
-                and (f.where == _rel(store.root, project_root)
+                and (f.where in (_rel(store.root, project_root),
+                                 # The default, which may be a link elsewhere.
+                                 _rel(project_root / "docs" / "taxonomy", project_root))
                      # The path as configured, which may hold `..` or a link.
                      or f.message.startswith("taxonomy.path cannot be read: ")) for f in said):
             return closed
@@ -596,13 +598,23 @@ def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding]
     # like any other, and must not switch the component checks off (TCW-111
     # Design 2.2). Its Markdown is still read for `tcw://` links, below.
     resources, closed = _walked_folders(project_root)
+    shut: dict[Path, str | None] = {}
 
     def in_resources(f: Path) -> bool:
         resolved = f.resolve()
         return any(_under(resolved, folder) for folder in resources)
 
     def in_closed(f: Path) -> bool:
-        return bool(closed) and any(_under(f.parent.resolve(), folder) for folder in closed)
+        if closed and any(_under(f.parent.resolve(), folder) for folder in closed):
+            return True
+        # Any other folder that lists its files and lets none be opened, such
+        # as a hidden one, which no store's walk enters: said once, here.
+        if f.parent not in shut:
+            shut[f.parent] = why = closed_folder(f.parent)
+            if why is not None:
+                problems.append(Finding("error", _rel(f.parent, project_root),
+                                        f"cannot be read: {why}"))
+        return shut[f.parent] is not None
 
     for root in roots:
         for f in _iter(root, "*.yaml"):
@@ -808,7 +820,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
                       *_unreadable_defaults(project_root),
                       # One at its local path is reported above, or at its key.
                       *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
-                        for root, why, local in closed_stores(project_root) if not local)]
+                        for root, why, said in closed_stores(project_root) if not said)]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
     if target is not None:
         roots = _target_roots(project_root, target)

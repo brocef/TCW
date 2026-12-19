@@ -37,7 +37,8 @@ from tcw.findings import Finding
 from tcw.ids import FullId
 from tcw.output import shown
 from tcw.removal import remove_empty_folder
-from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
+from tcw.project_files import (VERSION_KEY, is_newer, version_line, version_problem,
+                               without_version)
 from tcw.output import path_text
 from tcw.store.project import _is_dir, _is_file
 from tcw.store.yaml_source import safe_load
@@ -621,7 +622,7 @@ def under_resources(found: Walk, root: Path, path: Path) -> bool:
 # ---------------------------------------------------------------------------
 # Reading and writing a state file (Design 1.2-1.5)
 
-_VERSION_LINE = re.compile(rf"^{re.escape(VERSION_KEY)}\s*:")
+_VERSION_LINE = re.compile(rf"^(['\"]?){re.escape(VERSION_KEY)}\1\s*:")
 
 
 def read_state(path: Path, load: Callable[[Path], object] | None = None
@@ -737,10 +738,17 @@ def _versioned(data) -> tuple[dict | None, str | None]:
 
 def version_line_in(text: str) -> str | None:
     """The `tcw-version` line of the YAML `text`, exactly as written and
-    wherever it stands, or None."""
+    wherever it stands, or None. A line that does not give the version by
+    itself, its value on the next line or a comma after it, as in JSON, is
+    none: kept alone, it would leave a file that cannot be read (TCW-153)."""
     for line in text.splitlines():
         if _VERSION_LINE.match(line):
-            return line + "\n"
+            try:
+                alone = safe_load(line)
+            except yaml.YAMLError:
+                return None
+            whole = version_problem(alone, state=True) is None or is_newer(alone)
+            return line + "\n" if whole else None
     return None
 
 
@@ -799,8 +807,12 @@ def disagreement(child: FullId, folder_parent: FullId | None,
     if parent is not None and str(parent) == str(folder_parent):
         return None
     named = str(parent) if parent is not None else "not set"
+    # A work item's parent is set by its backend's own command.
+    how = (f"set it to {folder_parent}" if child.namespace == "work" else
+           f"set it with `tcw {child.namespace} set {child.id_path} --parent "
+           f"{folder_parent.id_path}`")
     return (f"{child} sits in the folder of {folder_parent}, but its parent is "
-            f"{named}; parent: decides (set it to {folder_parent}, or move the folder)")
+            f"{named}; parent: decides ({how}, or move the folder)")
 
 
 # ---------------------------------------------------------------------------

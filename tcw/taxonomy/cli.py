@@ -123,17 +123,27 @@ def _add(args: argparse.Namespace) -> int:
 
 
 def _set(args: argparse.Namespace) -> int:
-    """Change a term's labels (TCW-179 spec D4.2): the project's own
-    declaration at the path, written as an override when the term is
-    inherited; prints nothing."""
-    if not args.label:
-        raise UsageError("give at least one --label K=V, or K= to clear K")
-    changes = parse_changes(args.label, allow_clear=True)
+    """Change a term's labels (TCW-179 spec D4.2) and its parent (TCW-121):
+    the project's own declaration at the path, written as an override when
+    the term is inherited; prints nothing."""
+    if not args.label and args.parent is None:
+        raise UsageError("give --parent, or at least one --label K=V, or K= to clear K")
+    changes = parse_changes(args.label, allow_clear=True) if args.label else {}
     st = _store()
-    target, wrote = st.set_labels(args.path, changes)
+    target, wrote = st.set_labels(args.path, changes, parent=args.parent)
     changed(st.changed)
     if not wrote:
-        say(f"{target}: no label changed")
+        say(f"{target}: {'no label' if args.parent is None else 'nothing'} changed")
+    if args.parent is not None:
+        try:
+            term = st.get_local(target.id_path)
+        except InheritedUnavailable:        # the write is done, and stands
+            term = st.declaration(target.id_path)
+        # As `capabilities set` warns: not for an override, whose folder is
+        # where the inherited term's path puts it.
+        if term is not None and term.overrides is None \
+                and (warning := st.folder_disagreement(term)):
+            say(f"warning: {warning}")
     return codes.OK
 
 
@@ -203,15 +213,19 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                     help="a label to write on the entry; repeat for more")
     pa.set_defaults(stores_written=("taxonomy",), func=_add)
 
-    pset = command(g, "set", help="change an entry's labels; at an inherited "
+    pset = command(g, "set", help="change an entry's labels or parent; at an inherited "
                                   "entry, writes this project's override",
                    prints="nothing",
                    writes="the entry's state file (its description.md under record-layout: front-matter), named on stderr",
                    examples=["taxonomy set invoice --label audience=public",
-                             "taxonomy set invoice --label tier="])
+                             "taxonomy set invoice --label tier=",
+                             "taxonomy set refund --parent invoice"])
     pset.add_argument("path", help="the entry: its full identifier or its path here")
     pset.add_argument("--label", action="append", metavar="K=V",
                       help="set K to V, or with K= clear K; repeat for more")
+    pset.add_argument("--parent", help="the term this one belongs under; its full "
+                                       "identifier or its path here; an empty value "
+                                       "clears it")
     pset.set_defaults(stores_written=("taxonomy",), func=_set)
 
     ps = command(g, "show", help="read an entry", prints="the record, or --json",

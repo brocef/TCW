@@ -104,6 +104,59 @@ def test_ac3_a_label_edit_keeps_the_body_and_the_quoted_version_line(tmp_path, t
     assert text.endswith("---\n\n" + TRICKY), text
 
 
+@pytest.mark.parametrize("line", ['"tcw-version": 4.0.0  # by hand', "'tcw-version' : '4.0.0'"])
+@pytest.mark.parametrize("layout", ["front-matter", "state-file"])
+def test_an_edit_keeps_a_version_line_whose_key_is_quoted(tmp_path, tcw, line, layout):
+    """TCW-153."""
+    app = layout_project(tmp_path, "app", layout=layout)
+    fields = f"{line}\nname: Invoice\nkind: Vocabulary\n"
+    if layout == "front-matter":
+        file = _hand_written(app, "taxonomy", "invoice", fields, "Words.\n")
+    else:
+        file = app / "docs" / "taxonomy" / "invoice" / "tcw-taxonomy.yaml"
+        file.parent.mkdir(parents=True)
+        file.write_text(fields)
+    ran = tcw(app, "taxonomy", "set", "invoice", "--label", "team=billing")
+    assert ran.code == 0, ran
+    text = file.read_text()
+    assert text.removeprefix("---\n").startswith(f"{line}\nname: Invoice\n"), text
+    assert "team: billing" in text and text.count("tcw-version") == 1, text
+
+
+def test_a_work_item_s_edit_keeps_a_version_line_whose_key_is_quoted(tmp_path, tcw):
+    app = layout_project(tmp_path, "app", layout="state-file")
+    (app / "docs" / "work").mkdir(parents=True)
+    assert tcw(app, "work", "new", "Fix it", stdin="Why.\n").code == 0
+    [file] = (app / "docs" / "work").rglob("tcw-work-item.yaml")
+    line = '"tcw-version": 4.0.0  # by hand'
+    file.write_text("".join([line + "\n", *file.read_text().splitlines(True)[1:]]))
+    ran = tcw(app, "work", "edit", file.parent.name, "--priority", "high")
+    assert ran.code == 0, ran
+    assert file.read_text().startswith(line + "\n") and "priority: high" in file.read_text()
+
+
+@pytest.mark.parametrize("fields", [
+    '"tcw-version":\n  4.0.0\nname: Invoice\nkind: Vocabulary\n',
+    'tcw-version:\n  4.0.0\nname: Invoice\nkind: Vocabulary\n',
+    '{\n"tcw-version": "4.0.0",\n"name": "Invoice",\n"kind": "Vocabulary"\n}\n'])
+def test_an_edit_keeps_a_file_readable_whose_version_is_not_on_a_line_of_its_own(tmp_path, tcw,
+                                                                                 fields):
+    app = layout_project(tmp_path, "app", layout="state-file")
+    file = app / "docs" / "taxonomy" / "invoice" / "tcw-taxonomy.yaml"
+    file.parent.mkdir(parents=True)
+    file.write_text(fields)
+    assert tcw(app, "taxonomy", "set", "invoice", "--label", "team=billing").code == 0
+    shown = tcw(app, "taxonomy", "show", "invoice")
+    assert shown.code == 0 and "billing" in shown.out, (shown, file.read_text())
+
+
+@pytest.mark.parametrize("line", ['"tcw-version\': 4.0.0', '"tcw-version: 4.0.0"',
+                                  "tcw-version': 4.0.0"])
+def test_a_key_not_quoted_on_both_sides_is_no_version_line(line):
+    from tcw.object_folders import version_line_in
+    assert version_line_in(line + "\n") is None
+
+
 def test_ac3_a_version_line_in_the_body_is_never_taken_for_the_records(tmp_path, tcw):
     app = layout_project(tmp_path, "app", layout="front-matter")
     body = "An example:\n\ntcw-version: 1.0.0\n"

@@ -824,3 +824,147 @@ def test_nested_worktrees_whose_store_names_the_copys_repository_read_it_in_the_
     copy = _linked(ws, tmp_path / "copy" / "ws")
     _linked(ws / "app", copy / "app")
     assert _where(copy / "app")[1] == (copy / "docs" / "app" / "work").as_posix()
+
+
+# -- The folder a worktree's path landed on and was not read (TCW-170) --------
+
+E_URL = "https://example.invalid/e.git"
+
+
+def _set(base: Path, *, remote: str | None, beside_main: str | None,
+         landed: str | None = "4.0") -> tuple[Path, Path, Path]:
+    """`p`, placing `e` with `../e` and a repository, in a main checkout, and
+    a linked worktree of it elsewhere, with its own `e` beside it, whose
+    remote is `remote`. `beside_main` and `landed` say what each `e` holds.
+    Returns the worktree, and the two folders of `e`."""
+    p = proj(base / "m" / "p", "p", parent=["e"])
+    write_manifest(p, {"e": {"path": "../e", "repository": E_URL}})
+    git(p, "init", "-q", "-b", "main")
+    _commit_all(p)
+    for at, holds in ((base / "m" / "e", beside_main), (base / "k" / "e", landed)):
+        if holds == "4.0":
+            proj(at, "e")
+        elif holds == "3.x":
+            at.mkdir(parents=True)
+            (at / "tcw-config.yaml").write_text("id: e\n")
+        elif holds == "other":
+            at.mkdir(parents=True)
+            (at / "notes.md").write_text("x\n")
+    landing = base / "k" / "e"
+    if landed is not None:
+        git(landing, "init", "-q", "-b", "main")
+        if remote is not None:
+            git(landing, "remote", "add", "origin", remote)
+        _commit_all(landing)
+    return _linked(p, base / "k" / "p"), landing.resolve(), (base / "m" / "e").resolve()
+
+
+def _note(landing: Path, instead: Path) -> str:
+    return (f"the entry's path leads to {landing.as_posix()}, but no remote of the checkout "
+            f"there names the repository the entry declares, {E_URL}, so the project is read "
+            f"beside the main checkout, at {instead.as_posix()}; if the project at "
+            f"{landing.as_posix()} is the one meant, add that repository's remote to its "
+            f"checkout, or correct the remote's URL")
+
+
+@pytest.mark.parametrize("beside, code, said", [
+    ("3.x", 1, "which is a TCW 3.x project"), ("other", 1, "which is not a TCW project"),
+    (None, 5, "fetch it with 'tcw project provision e'")])
+def test_an_error_names_the_checkout_a_worktrees_path_passed_over(tmp_path, beside, code, said):
+    p, landing, instead = _set(tmp_path, remote=None, beside_main=beside)
+    path = tcw(p, "project", "path", "e")
+    assert path.code == code and said in path.err, path
+    assert path.err.count(_note(landing, instead)) == 1, path
+    checked = tcw(p, "validate")
+    assert (checked.out + checked.err).count(_note(landing, instead)) == 1, checked
+    # The advice is right: with the remote, that checkout is the one read.
+    git(landing, "remote", "add", "origin", E_URL)
+    found = tcw(p, "project", "path", "e")
+    assert (found.code, found.out.strip()) == (0, str(landing)), found
+
+
+@pytest.mark.parametrize("landed", [None, "other"])
+def test_a_path_that_lands_on_no_project_is_not_mentioned(tmp_path, landed):
+    p, _, instead = _set(tmp_path, remote=None, beside_main="3.x", landed=landed)
+    path = tcw(p, "project", "path", "e")
+    assert path.code == 1 and "which is a TCW 3.x project" in path.err, path
+    assert "leads to" not in path.err, path
+
+
+def test_a_clone_goes_where_the_lookup_reads_a_3x_copy(tmp_path):
+    """TCW-173: an entry's path that lands on a 3.x copy in a checkout of the
+    entry's repository is read there, so that is where provisioning must
+    look and clone too, and not beside the main checkout."""
+    from tcw.errors import ProjectGraphError
+    from tcw.store.project import FsProjectRegistry
+    p, landing, _ = _set(tmp_path, remote=E_URL, beside_main=None, landed="3.x")
+    registry = FsProjectRegistry.open(p)
+    with pytest.raises(ProjectGraphError, match="which is a TCW 3.x project") as error:
+        registry.project_folder("e", p)
+    assert f"places it at {landing.as_posix()}, which" in str(error.value)
+    # What provisioning reads when the lookup refuses (`_answer_of`).
+    placed = registry.placement("e")
+    assert placed.entry_folder == landing
+    assert Path(placed.repository_path).resolve() == landing
+
+
+# -- The personal manifest to add an entry to (TCW-257) -----------------------
+
+def _asking(tmp_path: Path, where: str) -> tuple[Path, Path, dict]:
+    """A linked worktree of `app`, which needs `lib` and `tools`; `where` says
+    whose personal manifest lists `tools`: the main checkout's, the
+    worktree's, or nobody's. Returns the worktree, the main checkout and the
+    environment."""
+    app = proj(tmp_path / "m" / "app", "app", parent=["lib", "tools"])
+    (app / ".gitignore").write_text("/.tcw/tcw-manifest.local.yaml\n")
+    worktree = repository_with_worktree(app, tmp_path / "elsewhere" / "wt").resolve()
+    tools = proj(tmp_path / "far" / "tools", "tools")
+    if where != "nobody":
+        write_manifest({"main": app, "worktree": worktree}[where],
+                       {"tools": str(tools)}, local=True)
+    return worktree, app.resolve(), personal_env(tmp_path)
+
+
+def _file_to_add_to(where: str, app: Path) -> str:
+    return ((app / ".tcw" / "tcw-manifest.local.yaml").as_posix() if where == "main"
+            else ".tcw/tcw-manifest.local.yaml")
+
+
+@pytest.mark.parametrize("where", ["main", "worktree", "nobody"])
+def test_a_project_not_found_is_to_be_added_to_the_manifest_that_is_read(tmp_path, where):
+    worktree, app, env = _asking(tmp_path, where)
+    said = tcw(worktree, "project", "path", "lib", env=env)
+    assert said.code == 5, said
+    assert said.err.rstrip().endswith(
+        f"; add it to .tcw/tcw-manifest.yaml or {_file_to_add_to(where, app)}"), said
+
+
+@pytest.mark.parametrize("where", ["main", "worktree", "nobody"])
+def test_an_id_two_folders_declare_is_settled_in_the_manifest_that_is_read(tmp_path, where):
+    worktree, app, env = _asking(tmp_path, where)
+    one = proj(tmp_path / "m" / "one", "lib")
+    proj(tmp_path / "m" / "two", "lib")
+    said = tcw(worktree, "project", "path", "lib", env=env)
+    assert said.code == 1, said
+    assert (f"; add an entry for 'lib' to {_file_to_add_to(where, app)} (this machine) or "
+            f".tcw/tcw-manifest.yaml (everyone)") in said.err, said
+    if where != "main":
+        return
+    # Doing what it says settles it, and `tools` is still found.
+    write_manifest(app, {"tools": str(tmp_path / "far" / "tools"), "lib": str(one)}, local=True)
+    for project_id, folder in (("lib", one), ("tools", tmp_path / "far" / "tools")):
+        found = tcw(worktree, "project", "path", project_id, env=env)
+        assert (found.code, Path(found.out.strip())) == (0, folder), found
+
+
+def test_every_form_of_the_advice_names_the_manifest_that_is_read(tmp_path):
+    from tcw.store.project import _duplicate, personal_manifest, worktree_anchors
+    worktree, app, _ = _asking(tmp_path, "main")
+    theirs = (app / ".tcw" / "tcw-manifest.local.yaml").as_posix()
+    assert personal_manifest(worktree) == personal_manifest(worktree, within=True) == theirs
+    assert personal_manifest(app) == ".tcw/tcw-manifest.local.yaml"
+    assert personal_manifest(app, within=True) == \
+        f".tcw/tcw-manifest.local.yaml in {app.as_posix()}"
+    config = worktree / ".tcw" / "tcw-config.yaml"
+    assert f" in {theirs} (this machine)" in _duplicate(
+        "lib", tmp_path / "one" / ".tcw" / "tcw-config.yaml", config, worktree_anchors(worktree))

@@ -4,13 +4,16 @@
 Bound in `tcw-config.yaml` to the `plan` stage (`spec`) and the `implement`
 stage (`spec` and `plan`), so `tcw work advance` refuses to move an item into
 plan while its spec is unwritten, and into implement while its spec or plan
-is.
+is. Bound to the `review` stage (`implement`), it refuses a move into review
+while implement has no round, or while the newest one is unwritten.
 
 It asks `tcw work path "$TCW_SLUG" <stage>` where the document lives rather
 than composing a store path. That is the litmus test applied to the check
 itself: the path the CLI names is the abstract answer to "where is this
 item's spec", and a check that wrote out
-`docs/work/<folder>/spec/spec.md` would hardcode one store's layout.
+`docs/work/<folder>/spec/spec.md` would hardcode one store's layout. For a
+stage that keeps rounds it names their folder, whose `round-<number>.md` files
+are in the repository whatever the backend is.
 
 Fails closed. An unset `TCW_SLUG`, a `tcw` that cannot be run, or a `tcw`
 that exits non-zero all exit 1, because a check that cannot tell you the
@@ -19,9 +22,20 @@ white space counts as unwritten.
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+
+ROUND = re.compile(r"round-([1-9][0-9]*)\.md")
+
+
+def newest_round(folder: Path) -> Path | None:
+    """The round in `folder` with the highest number, or None."""
+    rounds = [(int(match[1]), path) for path in folder.iterdir()
+              if (match := ROUND.fullmatch(path.name))]
+    return max(rounds)[1] if rounds else None
 
 
 def main(argv: list[str]) -> int:
@@ -54,8 +68,13 @@ def main(argv: list[str]) -> int:
               f"one path: {out.stdout!r}", file=sys.stderr)
         return 1
     document = Path(lines[0].strip())
+    what = "document"
 
     try:
+        if document.suffix != ".md":        # a stage that keeps rounds
+            what = "round"
+            newest = newest_round(document) if document.is_dir() else None
+            document = newest or document / "round-1.md"
         text = document.read_text(encoding="utf-8")
     except FileNotFoundError:
         text = ""
@@ -63,7 +82,7 @@ def main(argv: list[str]) -> int:
         print(f"require_artifact: cannot read {document}: {e}", file=sys.stderr)
         return 1
     if not text.strip():
-        print(f"require_artifact: {slug} has no {stage} document "
+        print(f"require_artifact: {slug} has no {stage} {what} "
               f"({document}); write it before this stage", file=sys.stderr)
         return 1
     return 0

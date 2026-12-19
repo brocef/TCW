@@ -102,6 +102,81 @@ def test_ac14_the_first_merge_to_fail_is_named(pp, at):
     assert at in order("pp", links).warning
 
 
+# TCW-164: a link that passes nothing.
+
+NOTHING = frozenset()
+
+
+def test_a_parent_that_passes_nothing_causes_no_conflict():
+    links = graph(aa=["xx", "yy"], zz=["yy", "xx", "ww"],
+                  pp=["aa", ParentLink("zz", NOTHING)])
+    found = order("pp", links)
+    assert found.warning is None
+    # What only `zz` reaches comes first, where it overrules nothing.
+    assert found.ids == ids("ww, zz, xx, yy, aa, pp")
+    # With the link passing something, the conflict is real.
+    links["pp"][1] = ParentLink("zz", frozenset({"config"}))
+    assert "at 'pp'" in order("pp", links).warning
+
+
+def test_the_link_that_passes_nothing_may_be_an_ancestors():
+    links = graph(aa=["xx", "yy"], zz=["yy", "xx"],
+                  mm=["aa", ParentLink("zz", NOTHING)], pp=["mm"])
+    found = order("pp", links)
+    assert (found.warning, found.ids) == (None, ids("zz, xx, yy, aa, mm, pp"))
+
+
+def test_without_a_conflict_a_link_that_passes_nothing_keeps_its_place():
+    # `zz` alone decides between `xx` and `yy` here, though it passes nothing.
+    links = graph(zz=["yy", "xx"], aa=["xx"], bb=["yy"],
+                  pp=[ParentLink("zz", NOTHING), "aa", "bb"])
+    plain = graph(zz=["yy", "xx"], aa=["xx"], bb=["yy"], pp=["zz", "aa", "bb"])
+    assert order("pp", links) == order("pp", plain)
+    assert order("pp", links).warning is None
+
+
+def test_a_conflict_that_remains_without_it_is_reported_as_before():
+    links = graph(aa=["xx", "yy"], bb=["yy", "xx"], zz=["xx"],
+                  pp=["aa", "bb", ParentLink("zz", NOTHING)])
+    plain = graph(aa=["xx", "yy"], bb=["yy", "xx"], zz=["xx"], pp=["aa", "bb", "zz"])
+    found = order("pp", links)
+    assert found.ids == order("pp", plain).ids and found.warning is not None
+
+
+def test_the_warning_is_about_the_conflict_that_needs_mending():
+    """The lists of h disagree too, through a link that passes nothing: not a
+    conflict, so it is neither named nor in the way of the reorder named."""
+    links = {"x": [], "y": [], "a": [ParentLink("x"), ParentLink("y")],
+             "z": [ParentLink("y"), ParentLink("x")], "b": [ParentLink("y"), ParentLink("x")],
+             "h": [ParentLink("a"), ParentLink("z", NOTHING)],
+             "app": [ParentLink("h"), ParentLink("b")]}
+    warning = load_order_of("app", links).warning
+    assert "(at 'app': " in warning, warning
+    assert ("listing the parents of 'b' as x, y instead gives an order that keeps every "
+            "other project's own order of the parents that pass something, in the projects "
+            "'app' inherits from; ") in warning, warning
+    mended = load_order_of("app", {**links, "b": [ParentLink("x"), ParentLink("y")]})
+    assert mended.warning is None
+
+
+def test_the_reorder_named_keeps_every_list_when_one_does():
+    """`x, y, w` for b would end the conflict with a too, but goes against the
+    list of z, which h reaches through a link that passes nothing."""
+    links = {"x": [], "y": [], "w": [], "a": [ParentLink("x"), ParentLink("y")],
+             "z": [ParentLink("w"), ParentLink("y")],
+             "b": [ParentLink("y"), ParentLink("x"), ParentLink("w")],
+             "h": [ParentLink("a"), ParentLink("z", NOTHING)],
+             "app": [ParentLink("h"), ParentLink("b")]}
+    warning = load_order_of("app", links).warning
+    assert ("listing the parents of 'b' as x, w, y instead gives an order that keeps every "
+            "other project's own order; ") in warning, warning
+
+
+def test_a_loop_through_a_link_that_passes_nothing_is_still_one():
+    with pytest.raises(ValueError):
+        order("pp", graph(pp=[ParentLink("zz", NOTHING)], zz=["pp"]))
+
+
 def test_a_project_with_no_parents_is_alone():
     found = order("app", {})
     assert found.ids == ("app",) and found.complete and found.warning is None

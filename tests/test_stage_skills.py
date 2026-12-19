@@ -6,7 +6,8 @@ stage prompt` and hold no stage text of their own."""
 from pathlib import Path
 
 import pytest
-import yaml
+
+from tests.skill_files import body, front_matter
 
 REPO = Path(__file__).resolve().parents[1]
 STAGE_PROMPT = REPO / "skills" / "stage-prompt" / "SKILL.md"
@@ -15,9 +16,7 @@ INJECTION = "!`tcw work stage prompt '$stage' '$item' 2>&1 || true`"
 
 
 def _split(path: Path) -> tuple[dict, str]:
-    text = path.read_text(encoding="utf-8")
-    _, front, body = text.split("---\n", 2)
-    return yaml.safe_load(front), body
+    return front_matter(path), body(path)
 
 
 def _flat(text: str) -> str:

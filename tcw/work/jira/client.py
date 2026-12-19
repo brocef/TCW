@@ -145,6 +145,27 @@ def forget_kept_searches() -> None:
 # ── the client ───────────────────────────────────────────────────────────────
 
 
+def missing_credentials(config, missing: list[str]) -> str:
+    """What to say when no value is found for the credentials `missing`, each
+    `email-env` or `token-env`: the variables to export, or what to correct
+    when the names themselves are wrong, as `config.credentials_from` gives it
+    (TCW-149); the project's shared file for a config that does not."""
+    names = {"email-env": config.email_env, "token-env": config.token_env}
+    sources = getattr(config, "credentials_from", {})
+    variables = {key: sources[key].variable for key in missing
+                 if key in sources and sources[key].variable}
+    files = {key: sources[key].file if key in sources else ".tcw/tcw-config.yaml"
+             for key in missing if key not in variables}
+    if not variables and len(set(files.values())) == 1:
+        fix = f"work.jira.credentials in {files[missing[0]]}"
+    else:
+        fix = " and ".join(
+            f"{variables[key]} (which sets work.jira.credentials.{key})" if key in variables
+            else f"work.jira.credentials.{key} in {files[key]}" for key in missing)
+    return (f"Jira credentials are not set: {', '.join(names[key] for key in missing)}. "
+            f"Export them, or correct {fix}.")
+
+
 class JiraClient:
     """The Jira Cloud operations the Jira work backend needs.
 
@@ -180,13 +201,10 @@ class JiraClient:
         """
         email = os.environ.get(self.config.email_env, "").strip()
         token = os.environ.get(self.config.token_env, "").strip()
-        missing = [name for name, value in
-                   ((self.config.email_env, email), (self.config.token_env, token))
+        missing = [key for key, value in (("email-env", email), ("token-env", token))
                    if not value]
         if missing:
-            raise TrackerAuthError(
-                f"Jira credentials are not set: {', '.join(missing)}. "
-                f"Export them, or correct work.jira.credentials in .tcw/tcw-config.yaml.")
+            raise TrackerAuthError(missing_credentials(self.config, missing))
 
         payload = None if body is None else json.dumps(body).encode("utf-8")
         request = urllib.request.Request(

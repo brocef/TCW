@@ -1362,12 +1362,15 @@ class JiraBackend:
     def _set_items(self, keys: list[str], pairs, to_set: list[int],
                    item_field: str) -> None:
         """Set each moved ticket's `TCW Item`, the item's first (Design 7.3
-        step 2). A stop names, as `pending`, the tickets still to be set."""
+        step 2). A stop names, as `pending`, the tickets still to be set, and
+        as `unsure` the one whose edit was sent and whose answer was lost: Jira
+        may have made it (TCW-136)."""
         for done, index in enumerate(to_set):
             try:
                 self._set_item(keys[index], *pairs[index], item_field)
             except TcwError as error:
-                error.pending = [keys[i] for i in to_set[done:]]
+                sent = getattr(error, "unsure", None) is not None
+                error.pending = [keys[i] for i in to_set[done + sent:]]
                 raise
 
     def _set_item(self, key_: str, old: Slug, new: Slug, item_field: str) -> None:
@@ -1386,8 +1389,18 @@ class JiraBackend:
         if value != str(old):
             raise _clash(Refused(f"{key_}'s TCW Item is now {value}: another "
                                  f"command may be moving this item"))
-        with _jira():
-            self.client.edit_issue(key_, {item_field: str(new)})
+        unanswered = False
+        try:
+            with _jira():
+                try:
+                    self.client.edit_issue(key_, {item_field: str(new)})
+                except TrackerUnavailable:
+                    unanswered = True
+                    raise
+        except Unreachable as error:
+            if unanswered:                  # and not one turned away for its rate
+                error.unsure = key_
+            raise
         self.report(f"set {key_}'s TCW Item to {new}")
 
     # -- tcw migrate's two calls (TCW-116 Design 5.4) ---------------------------------

@@ -286,7 +286,8 @@ def _check_lengths(pairs) -> None:
 
 def _check_records(target: Target, pairs) -> None:
     """Checks e and f."""
-    unreadable = unreadable_records(target.root)
+    unreadable = unreadable_records(
+        target.root, capability=any(old.namespace == "capabilities" for old, _ in pairs))
     if unreadable:
         raise BackendError("not moving, because a record that could name it cannot "
                            "be read: " + "; ".join(unreadable))
@@ -347,6 +348,9 @@ def _stopped(error: BaseException, lines: list[str], target: Target,
     parts = [message]
     if lines:
         parts.append("written so far, by this run or an earlier one: " + "; ".join(lines))
+    unsure = getattr(error, "unsure", None)
+    if unsure:
+        parts.append(f"may or may not have been set: {unsure}")
     pending = getattr(error, "pending", None)
     if pending:
         parts.append(f"still to be set: {', '.join(pending)}")

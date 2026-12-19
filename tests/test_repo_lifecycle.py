@@ -117,6 +117,14 @@ def test_every_hook_script_exists(config):
     assert ".tcw/hooks/commit-item-after-move.sh" in scripts
 
 
+@pytest.mark.parametrize("stage, needs", [
+    ("plan", ["spec"]), ("implement", ["spec", "plan"]), ("review", ["implement"])])
+def test_a_move_is_refused_until_the_stage_before_is_written(config, stage, needs):
+    """The check each move runs (TCW-187 for `review`)."""
+    assert [b.value for b in config.work.stages[stage].pre] == [
+        f"python .tcw/hooks/require_artifact.py {name}" for name in needs]
+
+
 def _bound_where(config, value):
     """Every place `value` is bound, as `(stage or procedure, role, when)`."""
     found = []

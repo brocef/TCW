@@ -69,7 +69,8 @@ and capability entries a project inherits and overrides, and
 `work.tags` and `work.jira` but never `work.backend`. A parent with
 `inherit: none` passes nothing, and is still part of the project's family,
 for example a planning workspace whose items the project's items name as
-their parents.
+their parents. When the orders of parents disagree, TCW leaves such links out
+before it reports a conflict.
 
 A parent never has to name its children. A shared library that other
 projects read is named as a parent by each of them, and its own files say
@@ -269,7 +270,9 @@ first answer of these:
    used only if no later entry finds the project. These manifests
    come last, and their wrong entries are passed over, so that a project the
    naming project is not related to never overrules what the steps above
-   find, or stops the lookup.
+   find, or stops the lookup. When every entry for the project is passed over
+   and no copy of it needs migrating or a newer TCW, the error names each
+   entry, the folder it gives, and what is wrong there.
 
 When the search finds two folders declaring the same ID, the lookup is an
 error naming both, and an entry decides between them. Here a copy of
@@ -682,7 +685,9 @@ this way:
   `.tcw/tcw-config.local.yaml` and `.tcw/tcw-manifest.local.yaml` are read
   from the worktree when it has them, and otherwise from the main checkout's
   copy of the project, since they are never committed and so a new worktree
-  does not have them.
+  does not have them. An error that says to add an entry names the personal
+  manifest that is read. Creating one in the worktree instead would hide the
+  main checkout's, with every entry in it.
 - **A path that leads out of the repository is read from the main
   checkout**: a manifest entry such as `../core`, a store location outside the
   repository, and the search's folders next to the project and enclosing it.

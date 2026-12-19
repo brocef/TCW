@@ -803,12 +803,11 @@ def install_sites(monkeypatch, *fakes: FakeJira) -> None:
 
     def request(client, method, path, body=None, *, timeout=None):
         assert timeout, "every request passes a timeout"
-        missing = [name for name in (client.config.email_env, client.config.token_env)
+        missing = [key for key, name in (("email-env", client.config.email_env),
+                                         ("token-env", client.config.token_env))
                    if not os.environ.get(name, "").strip()]
         if missing:
-            raise jira.TrackerAuthError(
-                f"Jira credentials are not set: {', '.join(missing)}. "
-                f"Export them, or correct work.jira.credentials in .tcw/tcw-config.yaml.")
+            raise jira.TrackerAuthError(jira.missing_credentials(client.config, missing))
         fake = by_site.get(client.config.site)
         if fake is None:
             raise jira.TrackerUnavailable(f"could not reach the tracker at "

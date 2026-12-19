@@ -154,6 +154,108 @@ def test_set_parent_and_clear_it(tcw, demo):
     assert json.loads(shown.out)["capability"].get("parent") is None
 
 
+# -- TCW-121: the parent of a term that exists --------------------------------------
+
+@pytest.fixture
+def terms(tcw, demo):
+    for name in ("Invoice", "Refund"):
+        assert tcw(["taxonomy", "add", name], demo, "Text.\n").code == 0
+    return demo
+
+
+def test_set_a_terms_parent_and_clear_it(tcw, terms):
+    done = tcw(["taxonomy", "set", "refund", "--parent", "invoice"], terms)
+    assert (done.code, done.out, done.err) == (
+        0, "", "wrote docs/taxonomy/refund/tcw-taxonomy.yaml\n"), done
+    assert state(terms, "taxonomy", "refund")["parent"] == "demo.taxonomy/invoice"
+    again = tcw(["taxonomy", "set", "refund", "--parent", "demo.taxonomy/invoice"], terms)
+    assert (again.code, again.err) == (0, "demo.taxonomy/refund: nothing changed\n"), again
+    assert tcw(["taxonomy", "set", "refund", "--parent", ""], terms).code == 0
+    assert state(terms, "taxonomy", "refund")["parent"] is None
+    assert findings(tcw(["validate"], terms)) == []
+
+
+def test_a_parent_and_labels_are_set_together(tcw, terms):
+    done = tcw(["taxonomy", "set", "refund", "--label", "tier=core", "--parent", "invoice"],
+               terms)
+    assert done.code == 0 and done.err.count("wrote ") == 1, done
+    written = state(terms, "taxonomy", "refund")
+    assert (written["parent"], written["labels"]) == ("demo.taxonomy/invoice", {"tier": "core"})
+    neither = tcw(["taxonomy", "set", "refund"], terms)
+    assert neither.code == 2 and "give --parent, or at least one --label" in neither.err
+
+
+@pytest.mark.parametrize("term, parent, words", [
+    ("invoice", "invoice", "parent names the term itself"),
+    ("invoice", "refund", "parent would form a loop: demo.taxonomy/invoice -> "
+                          "demo.taxonomy/refund -> demo.taxonomy/invoice"),
+    ("invoice", "nothing", "nothing"),
+])
+def test_a_parent_that_cannot_be_is_refused(tcw, terms, term, parent, words):
+    assert tcw(["taxonomy", "set", "refund", "--parent", "invoice"], terms).code == 0
+    before = snapshot(terms)
+    done = tcw(["taxonomy", "set", term, "--parent", parent], terms)
+    assert done.code == (4 if parent == "nothing" else 2) and words in done.err, done
+    assert snapshot(terms) == before
+
+
+def test_the_warning_after_a_move_names_a_command_that_ends_it(tcw, terms):
+    import shlex
+    moved = tcw(["taxonomy", "move", "refund", "--into", "invoice"], terms)
+    assert moved.code == 0, moved
+    named = moved.err.split("set it with `tcw ")[1].split("`")[0]
+    assert named == "taxonomy set invoice/refund --parent invoice"
+    done = tcw(shlex.split(named), terms)
+    assert done.code == 0 and "warning" not in done.err, done
+    assert findings(tcw(["validate"], terms)) == []
+
+
+def test_setting_another_parent_than_the_folders_warns(tcw, terms):
+    assert tcw(["taxonomy", "add", "Other"], terms, "Text.\n").code == 0
+    assert tcw(["taxonomy", "move", "refund", "--into", "invoice"], terms).code == 0
+    done = tcw(["taxonomy", "set", "invoice/refund", "--parent", "other"], terms)
+    assert done.code == 0 and "warning: demo.taxonomy/invoice/refund sits in" in done.err, done
+
+
+def test_a_terms_parent_in_another_project_and_in_an_override(tcw, tmp_path):
+    base = project(tmp_path, "base", work={})
+    obj(base, "taxonomy", "money", name="Money")
+    obj(base, "taxonomy", "money/fee", name="Fee", parent="base.taxonomy/money")
+    child = project(tmp_path, "child", work={})
+    obj(child, "taxonomy", "refund", name="Refund")
+    connect_projects(child, "parent", "base")
+    write_manifest(child, {"base": "../base"})
+    before = snapshot(base)
+    assert tcw(["taxonomy", "set", "refund", "--parent", "base.taxonomy/money"], child).code == 0
+    assert state(child, "taxonomy", "refund")["parent"] == "base.taxonomy/money"
+    assert (store(child, "taxonomy") / "refund").is_dir()
+    cleared = tcw(["taxonomy", "set", "money/fee", "--parent", ""], child)
+    assert cleared.code == 0, cleared
+    assert state(child, "taxonomy", "money/fee") == {"parent": None}
+    shown = json.loads(tcw(["taxonomy", "show", "money/fee", "--json"], child).out)
+    assert shown["term"]["parent"] is None
+    itself = tcw(["taxonomy", "set", "money", "--parent", "base.taxonomy/money"], child)
+    assert itself.code == 2 and "parent names the term itself" in itself.err, itself
+    assert snapshot(base) == before
+
+
+def test_the_folder_is_warned_about_though_a_parent_project_is_missing(tcw, terms):
+    assert tcw(["taxonomy", "move", "refund", "--into", "invoice"], terms).code == 0
+    connect_projects(terms, "parent", "gone")
+    done = tcw(["taxonomy", "set", "invoice/refund", "--parent", ""], terms)
+    assert done.code == 0 and "wrote " in done.err and "warning: demo.taxonomy/invoice/refund " \
+        "sits in" in done.err, done
+
+
+def test_a_terms_parent_as_front_matter(tcw, terms):
+    assert tcw(["project", "convert-records", "--to", "front-matter"], terms).code == 0
+    done = tcw(["taxonomy", "set", "refund", "--parent", "invoice"], terms)
+    assert done.code == 0, done
+    text = (store(terms, "taxonomy") / "refund" / "description.md").read_text()
+    assert "parent: demo.taxonomy/invoice\n" in text and text.endswith("Text.\n"), text
+    assert findings(tcw(["validate"], terms)) == []
+
+
 # -- AC 13 ------------------------------------------------------------------------
 
 @pytest.mark.parametrize("parent, words", [
@@ -367,8 +469,8 @@ def test_a_nested_term_with_no_parent_warns(tcw, demo):
     assert (checked.code, findings(checked)) == (0, [
         "warning: docs/taxonomy/invoice/refund/tcw-taxonomy.yaml: "
         "demo.taxonomy/invoice/refund sits in the folder of demo.taxonomy/invoice, but "
-        "its parent is not set; parent: decides (set it to demo.taxonomy/invoice, or "
-        "move the folder)"])
+        "its parent is not set; parent: decides (set it with `tcw taxonomy set "
+        "invoice/refund --parent invoice`, or move the folder)"])
 
 
 def test_a_term_in_an_organising_folder_does_not_warn(tcw, demo):

@@ -103,3 +103,47 @@ def test_the_script_names_no_2x_interface():
     text = SCRIPT.read_text()
     assert "--json" not in text
     assert "TCW_NODE_ROOT" not in text
+
+
+# -- A stage that keeps rounds (TCW-187) --------------------------------------
+
+ROUNDS = Path("docs") / "work" / FOLDER / "implement"
+
+
+@pytest.fixture
+def built(tmp_path, monkeypatch):
+    """An item at implement in a project that binds the check to `review`."""
+    monkeypatch.setenv("PATH", f"{Path(sys.executable).parent}{os.pathsep}"
+                               f"{os.environ.get('PATH', '')}")
+    hook = hook_command(sys.executable, str(SCRIPT), "implement")
+    root = make_project(tmp_path, "p", config={
+        "stages": {"review": {"pre": [{"command": hook}]}}})
+    write_item(root, FOLDER, {"title": "a", "stage": "implement"})
+    commit_all(root)
+    return root
+
+
+@pytest.mark.parametrize("rounds", [
+    None, {}, {"round-1.md": " \n"}, {"round-1.md": "Done.\n", "round-2.md": ""},
+    {"round-9.md": "Done.\n", "round-10.md": "\n"}, {"handoff-20261218T000000Z.md": "Later.\n"},
+], ids=["no-folder", "empty-folder", "blank", "newest-blank", "ten-after-nine", "only-a-handoff"])
+def test_no_implement_round_refuses_the_move_into_review(rounds, built, monkeypatch, capsys):
+    if rounds is not None:
+        (built / ROUNDS).mkdir(parents=True)
+    for name, text in (rounds or {}).items():
+        (built / ROUNDS / name).write_text(text)
+    code, out = advance(built, monkeypatch, capsys)
+    assert code == 3, out.err
+    assert "has no implement round" in out.err
+    assert stage(built) == "implement"
+
+
+@pytest.mark.parametrize("rounds", [
+    {"round-1.md": "Done.\n"}, {"round-9.md": "\n", "round-10.md": "Done.\n"}])
+def test_a_written_implement_round_lets_the_move_through(rounds, built, monkeypatch, capsys):
+    (built / ROUNDS).mkdir(parents=True)
+    for name, text in rounds.items():
+        (built / ROUNDS / name).write_text(text)
+    code, out = advance(built, monkeypatch, capsys)
+    assert code == 0, out.err
+    assert stage(built) == "review"

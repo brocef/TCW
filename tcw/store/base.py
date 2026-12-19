@@ -249,10 +249,11 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
                   unreadable=frozenset()) -> LoadOrder:
     """`project_id`'s load order from its parent links (Design 4): C3 over
     the parent lists reversed, so that the last listed parent wins (4.1);
-    when any merge made on the way fails, the depth-first order instead (4.4),
-    with the warning of 4.5 naming the first merge to fail, and the one
-    project's parents in a new order that would let C3 succeed, when there is
-    one. A project in `missing` or `unreadable` is placed as one with no
+    when any merge made on the way fails, the same without the links that pass
+    nothing (`_c3_passing`), and then the depth-first order instead (4.4),
+    with the warning of 4.5 naming the first merge to fail, without those
+    links when there are any, and the one project's parents in a new order
+    that would give an order without a warning, when there is one. A project in `missing` or `unreadable` is placed as one with no
     parents (6.4), and one `links` does not hold has none either.
 
     Store-neutral: given each project's links and which projects are not
@@ -262,6 +263,10 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
     found, failure = _c3(project_id, links, absent)
     warning = None
     if found is None:
+        found, without = _c3_passing(project_id, links, absent)
+        # What is left without them is the conflict there is to mend.
+        failure = without or failure
+    if found is None:
         where, heads = failure
         ids = _depth_first(project_id, links, absent)
         named = ", ".join(f"'{head}'" for head in heads)
@@ -270,7 +275,9 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
             how = ": reorder the lists that disagree"
         else:
             how = (f", and listing the parents of '{fix[0]}' as {', '.join(fix[1])} "
-                   f"instead gives an order that keeps every other project's own order")
+                   f"instead gives an order that keeps every other project's own order"
+                   + ("" if fix[2] else f" of the parents that pass something, in the "
+                                        f"projects '{project_id}' inherits from"))
         warning = (f"load order: no order keeps every project's own order of parents "
                    f"(at '{where}': {named} cannot be placed); using depth-first order "
                    f"{', '.join(ids)}; the order of each project's parents: list sets "
@@ -315,6 +322,27 @@ def _c3(project_id: str, links, absent: "set[str]"):
     return found, (failure[0] if found is None else None)
 
 
+def _c3_passing(project_id: str, links, absent: "set[str]"):
+    """The order, the winner first, without the links that pass nothing
+    (`inherit: none`), for when they are all that keeps C3 from finding one:
+    such a link orders nothing the project takes (TCW-164). The projects
+    reached only through them come last, so that they overrule none. As
+    `_c3` returns it: `(order, None)`, `(None, (where, heads))` when there is
+    no order without them either, and `(None, None)` when there is no such
+    link.
+
+    Tried only after `_c3` fails with every link: leaving them out from the
+    start could change the order of a project that has no conflict."""
+    kept = {pid: [link for link in own if link.inherit] for pid, own in links.items()}
+    if all(len(kept[pid]) == len(links[pid]) for pid in links):
+        return None, None
+    found, failure = _c3(project_id, kept, absent)
+    if found is None:
+        return None, failure
+    others = [pid for pid in _depth_first(project_id, links, absent) if pid not in found]
+    return [*found, *reversed(others)], None
+
+
 #: The most parents one project may have for `_reordered` to try every
 #: order of them (6! = 720 orders).
 _MOST_REORDERED = 6
@@ -322,8 +350,10 @@ _MOST_REORDERED = 6
 
 def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]):
     """The first project of `candidates` (each tried once) whose parents, in
-    some other order, let C3 order `project_id`, with that order; None when
-    no one project's list can be reordered so."""
+    some other order, let C3 order `project_id`, with that order and whether
+    the links that pass nothing keep theirs in it too; None when no one
+    project's list can be reordered so. Of one project's orders, one that
+    keeps those too comes before one that does not."""
     from itertools import permutations
     tried: set[str] = set()
     for pid in candidates:
@@ -333,6 +363,7 @@ def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]
         own = list(links.get(pid, ()))
         if not 1 < len(own) <= _MOST_REORDERED:
             continue
+        passing: list[str] | None = None
         for perm in permutations(own):
             if list(perm) == own:
                 continue
@@ -340,9 +371,13 @@ def _reordered(project_id: str, links, absent: "set[str]", candidates: list[str]
             trial[pid] = list(perm)
             try:
                 if _c3(project_id, trial, absent)[0] is not None:
-                    return pid, [link.id for link in perm]
+                    return pid, [link.id for link in perm], True
+                if passing is None and _c3_passing(project_id, trial, absent)[0] is not None:
+                    passing = [link.id for link in perm]
             except ValueError:
                 continue
+        if passing is not None:
+            return pid, passing, False
     return None
 
 
@@ -1175,8 +1210,8 @@ class TaxonomyStore(ABC):
 
     @writes
     @abstractmethod
-    def set_labels(self, target: "FullId | str",
-                   changes: dict[str, str | None]) -> "tuple[FullId, bool]":
+    def set_labels(self, target: "FullId | str", changes: dict[str, str | None], *,
+                   parent: str | None = None) -> "tuple[FullId, bool]":
         """Lay `changes` over the labels the project's own declaration at
         `override_target(target)` holds, writing a None as an explicit null
         (TCW-179 spec D4.2), and every other entry it holds kept as it is.
@@ -1184,7 +1219,10 @@ class TaxonomyStore(ABC):
         has none there. Returns its full identifier and whether anything was
         written: nothing is when the result is what is already stored. A
         stored `labels` that is not a mapping is a `UsageError`, written
-        over by nothing."""
+        over by nothing. `parent`, when given, is the term it belongs under,
+        written in the same change (TCW-121): any term `find_parent` finds,
+        or empty to write an explicit null. The term itself, and a loop, are
+        a `UsageError`."""
 
     @writes
     @abstractmethod

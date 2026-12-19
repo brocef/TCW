@@ -29,7 +29,7 @@ from tcw.migrate.legacy import ROOT_CONFIG, ROOT_LOCAL, Layer3
 from tcw.migrate.model import (ABSENT, Blocker, Delete, Report, Step, Write, digest,
                                file_digest)
 from tcw.project_files import (_RENAMED_KEYS, LOCAL_SENTINEL, SENTINEL, TCW_FOLDER,
-                               VERSION_KEY, key_problems, version_line,
+                               VERSION_KEY, declares_project, key_problems, version_line,
                                without_version)
 from tcw.store.base import MIGRATION_GUIDE, RETIRED_PROJECTS_KEY
 from tcw.cli_suggest import REMOVED_COMMANDS
@@ -666,7 +666,7 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, legacy, family_mod
                 f"move what is at {path_text(target)} elsewhere, then run 'tcw migrate' again"))
             return
         clone = legacy.cache_folder_3x(base, repo)
-        if legacy.holds_project(clone):
+        if declares_project(clone, any_root_file=True):
             personal["path"] = str(clone)
             out.reports.append(Report(
                 "A6", ".tcw/tcw-manifest.local.yaml",
@@ -962,9 +962,16 @@ class _Converter:
         if absent:
             for pid in absent:
                 self.family.member(pid, f"{key}: E1", rel)
-            relations.blockers += [b for b in self.family.blockers
-                                   if b not in relations.blockers]
-            return
+            if self.family.blockers:
+                relations.blockers += [b for b in self.family.blockers
+                                       if b not in relations.blockers]
+                return
+            # This run does not read a project reached only across another's
+            # upstream entry, so whether one of them passes `target` is not
+            # known. The link is written: one left out loses what the project
+            # inherits. One that is not needed brings no project more, and can
+            # change the load order, of which `tcw validate` warns when no
+            # order keeps every list (TCW-259).
         member = self.family.member(target, f"{key}: E4", rel)
         if member is None:
             if not self.family.blockers or self.family.place(target) is None:
@@ -1496,10 +1503,9 @@ class LocationPlan:
 def enclosing_project(folder: Path) -> Path | None:
     """The nearest folder at or above `folder` that holds a TCW project in
     either form, or None."""
-    from tcw.migrate.legacy import holds_project
     folder = Path(folder)
     for candidate in (folder, *folder.parents):
-        if holds_project(candidate):
+        if declares_project(candidate, any_root_file=True):
             return candidate
     return None
 
@@ -1614,11 +1620,11 @@ def clone_entries(root: Path) -> ManifestPlan:
         if entry.url is None or pid in personal:
             continue
         target = Path(os.path.normpath(Path(root) / Path(entry.path).expanduser()))
-        if legacy.holds_project(target):
+        if declares_project(target, any_root_file=True):
             continue
         repository = legacy.RepoDecl3(entry.url, entry.branch, entry.subfolder or "")
         clone = legacy.cache_folder_3x(Path(root), repository)
-        if not legacy.holds_project(clone):
+        if not declares_project(clone, any_root_file=True):
             continue
         out.personal[pid] = {"path": str(clone)}
         out.reports.append(Report(

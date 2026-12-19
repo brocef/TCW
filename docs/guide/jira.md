@@ -157,6 +157,10 @@ work:
     tcw work list: Jira credentials are not set: TCW_JIRA_EMAIL, TCW_JIRA_TOKEN. Export them, or correct work.jira.credentials in .tcw/tcw-config.yaml.
     ```
 
+    The end names the file, or the override variable, that set the names of
+    these two variables, such as your personal file or a parent project's
+    configuration.
+
 - **Two custom fields** tie a ticket to an item: a text field holding the TCW
   project's ID (`TCW Project`) and one holding the item's full identifier
   (`TCW Item`), nested id-path included, such as
@@ -346,8 +350,9 @@ folder last. A rename keeps the key at the front of the folder's name.
 
 When Jira refuses an edit, or cannot be reached part way, the command stops
 with exit code 1 or 5, leaves the folder where it was, and names the tickets
-it set and those `still to be set`, ending with `run the same command again
-to finish the move` and the command. Running it again skips each ticket that
+it set and those `still to be set`. A ticket whose edit was sent and never
+answered `may or may not have been set`. The message ends with `run the same
+command again to finish the move` and the command. Running it again skips each ticket that
 already names the new full identifier and finishes the rest. On success it
 prints one `<old full id> -> <new full id>` line per identifier it changed,
 as in filesystem mode ([the work guide](work.md) describes moving and

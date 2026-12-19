@@ -560,7 +560,7 @@ The rules are in
 TCW never changes git state: it writes an item's files and leaves recording
 them to you. This example is one way a project can keep git in step with its
 work items, using only a stage's `prompt` text and a `post` hook. It behaves
-the same under Claude Code and Codex, and with either backend.
+the same under Claude Code, Codex and Pi, and with either backend.
 
 ### The commit hook
 
