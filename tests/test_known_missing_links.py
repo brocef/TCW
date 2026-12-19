@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 import pytest
 
@@ -105,6 +106,7 @@ def test_a_mark_does_not_hide_a_folder_that_cannot_be_read(tcw, tmp_path, namesp
     (f"{MARKED}{KNOWN_MISSING}", "follows no link"),
     (f"{GONE} text {KNOWN_MISSING}", "follows no link"),
     (f"{GONE}\n{KNOWN_MISSING}", "follows no link"),
+    (f"[a folder](tcw://demo.path/no/such){KNOWN_MISSING}", "only an object's address can be"),
     ("<!-- tcw: know-missing -->", "is no mark TCW knows"),
     ("<!-- TCW: Known-Missing -->", "is no mark TCW knows"),
 ])
@@ -166,6 +168,12 @@ def test_a_rename_rewrites_a_marked_link_and_keeps_the_mark(tcw, tmp_path):  # n
 def test_the_option_takes_one_value(tcw, tmp_path):  # noqa: F811
     ran = tcw(["validate", "--allow", "links"], project(tmp_path, work={}))
     assert ran.code == 2 and "dangling-links" in ran.err, ran
+
+
+def test_comments_that_are_never_closed_are_read_in_one_pass():
+    began = time.process_time()
+    assert known_missing_marks("<!-- tcw: " * 100_000 + KNOWN_MISSING)[0] == set()
+    assert time.process_time() - began < 5
 
 
 def test_the_marks_are_found_by_place():

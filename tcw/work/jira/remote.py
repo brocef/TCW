@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
 from tcw.errors import BackendError, NotFound, TcwError, Unreachable
-from tcw.findings import Finding
+from tcw.findings import Finding, Run as Checks
 from tcw.object_folders import object_paths
 from tcw.work.jira import jql
 from tcw.work.jira.backend import (
@@ -50,6 +50,8 @@ class _Run:
     findings: list[Finding] = field(default_factory=list)
     narration: list[str] = field(default_factory=list)
     samples: dict[tuple[str, str | None], str | None] = field(default_factory=dict)
+    #: Why some of the checks did not run; "" when all did.
+    stopped: str = ""
 
     def error(self, where: str, message: str) -> None:
         self.findings.append(Finding("error", where, message))
@@ -77,20 +79,26 @@ class _Run:
 
 
 def remote_findings(backend: JiraBackend, layout: Layout, reader: Any,
-                    resolve: Callable[[Slug], str] | None = None
-                    ) -> tuple[list[Finding], list[str]]:
+                    resolve: Callable[[Slug], str] | None = None, *,
+                    checks: Checks | None = None) -> tuple[list[Finding], list[str]]:
     """Findings for stdout, and narration for stderr. `resolve` answers a
-    reference into another project (`found`, `missing` or `unresolved`)."""
+    reference into another project (`found`, `missing` or `unresolved`).
+    `checks`, when given, is told why the checks did not run to their end
+    (TCW-14)."""
     run = _Run(backend)
     try:
         _checks(run, layout, reader, resolve or (lambda slug: UNRESOLVED))
     except Unreachable as error:
+        run.stopped = "Jira could not be reached"
         run.findings.append(Finding("unresolved", backend.project,
                                     f"Jira could not be reached, so the remaining "
                                     f"remote checks did not run: {error}"))
     except TcwError as error:
         run.error(PROJECT_WIDE, f"Jira refused a read, so the remaining remote checks "
                                 f"did not run: {error}")
+        run.stopped = "Jira refused a read"
+    if checks is not None and run.stopped:
+        checks.skip(run.stopped, "jira")
     return run.findings, run.narration
 
 
@@ -106,6 +114,7 @@ def _checks(run: _Run, layout: Layout, reader: Any,
         run.error(PROJECT_WIDE, f"Jira rejected the credentials: {error}")
         run.say(f"{backend.project}: the remaining remote checks were skipped, since "
                 f"Jira rejected the credentials")
+        run.stopped = "Jira rejected the credentials"
         return
     try:
         with _jira():
@@ -114,6 +123,7 @@ def _checks(run: _Run, layout: Layout, reader: Any,
         run.error(PROJECT_WIDE, f"Jira project {jira.project} cannot be read: {error}")
         run.say(f"{backend.project}: the remaining remote checks were skipped, since "
                 f"the Jira project cannot be read")
+        run.stopped = "the Jira project cannot be read"
         return
     run.say(f"{backend.project}: the credentials and Jira project {jira.project} are "
             f"readable")
@@ -126,6 +136,7 @@ def _checks(run: _Run, layout: Layout, reader: Any,
                                 f"issue type of {jira.project}")
         run.say(f"{backend.project}: the field, status and move checks were skipped, "
                 f"since the configured issue type does not exist")
+        run.stopped = "the configured issue type does not exist"
         return
     subtask = next((t for t in types if t.subtask), None)
 
@@ -168,12 +179,14 @@ def _checks(run: _Run, layout: Layout, reader: Any,
     else:
         run.say(f"{backend.project}: items and tickets were not checked, since the "
                 f"TCW fields could not be found")
+        run.stopped = "the TCW fields could not be found"
         return
 
     # 8. TCW-69's model checks.
     if not fields_ok:
         run.say(f"{backend.project}: the model checks were skipped, since a configured "
                 f"field could not be read")
+        run.stopped = "a configured field could not be read"
         return
     _model_checks(run, layout, reader, resolve, folders, tickets)
 
@@ -541,6 +554,7 @@ def _model_checks(run: _Run, layout: Layout, reader: Any, resolve: Callable[[Slu
         if isinstance(error, Unreachable):
             raise
         run.say(f"{backend.project}: the model checks were skipped: {error}")
+        run.stopped = "the items could not be read from their tickets"
         return
     # The recorded references are checked offline (TCW-114 Design 3.3), so
     # here each item holds only what its ticket links.

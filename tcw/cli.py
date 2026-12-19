@@ -273,8 +273,8 @@ def collect_findings(project_root: Path, *, notes: list[str] | None = None,
     by `_cmd_validate` and by `tcw migrate`'s check after its run (TCW-116
     Design 2.1)."""
     from tcw.findings import Finding, Run, of
-    from tcw.validate import (AFTER_PROJECTS, NOT_INHERITED, PROJECTS_STOP,
-                              config_findings, validate)
+    from tcw.validate import (NOT_INHERITED, config_findings, stopped_at_projects,
+                              validate)
     notes = [] if notes is None else notes
     run = Run() if run is None else run
     registry = FsProjectRegistry.open(project_root)
@@ -282,8 +282,7 @@ def collect_findings(project_root: Path, *, notes: list[str] | None = None,
     if graph:
         # `validate` is not reached, so the configuration findings it would
         # have led with are added here.
-        run.did("configuration", "projects")
-        run.skip(PROJECTS_STOP, *AFTER_PROJECTS)
+        stopped_at_projects(project_root, run)
         return [*of("configuration", config_findings(project_root)), *of("projects", graph)]
     # A project of the family that is not available here, one finding each
     # (TCW-108 Design 6.5); one that this project's own manifests place is
@@ -454,13 +453,11 @@ def _validate_remote(root: Path, run):
     run.did("jira")
     reader = project_reader(root, FsProjectRegistry.open(root))
     findings, narration = remote_findings(backend, backend.layout, reader,
-                                          reference_resolver(root))
+                                          reference_resolver(root), checks=run)
     # `remote_findings` reports Jira out of reach as one `unresolved` finding
     # located at the project itself; every other finding names a slug or a key.
     unreachable = any(f.severity == "unresolved" and f.where == backend.project
                       for f in findings)
-    if unreachable:
-        run.skip("Jira could not be reached", "jira")
     return findings, narration, unreachable
 
 

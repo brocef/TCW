@@ -1,7 +1,9 @@
 """`tcw validate --remote` (TCW-71 AC 18). Every case asserts, from the
 fake's log, that nothing was written."""
 
+import os
 import re
+import sys
 from dataclasses import dataclass
 
 import pytest
@@ -324,12 +326,49 @@ def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys, argv):
     assert run.lines[-1].startswith("unresolved: tcw: Jira could not be reached")
 
 
+def test_model_checks_that_were_skipped_are_no_pass(clean, monkeypatch, capsys):
+    """TCW-14: the line about them is on standard error, and nothing else
+    would tell a script."""
+    from tcw.errors import BackendError
+    from tcw.work.jira.backend import JiraBackend
+
+    def refused(self, pairs):
+        raise BackendError("TCW-1 has no creation date")
+    monkeypatch.setattr(JiraBackend, "_items", refused)
+    run = remote(clean, monkeypatch, capsys)
+    assert run.code == 0 and "the model checks were skipped: TCW-1 has" in run.err
+    assert "jira: skip: the items could not be read from their tickets" in \
+        run.err.splitlines(), run.err
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                    reason="needs a folder its owner may not read")
+def test_a_mark_does_not_hide_a_jira_item_that_cannot_be_read(clean, monkeypatch, capsys):
+    from tcw.validate import KNOWN_MISSING
+    work = clean.root / "docs" / "work"
+    folder = next(p for p in work.iterdir() if p.is_dir())
+    term = clean.root / "docs" / "taxonomy" / "x"
+    term.mkdir(parents=True)
+    (term / "tcw-taxonomy.yaml").write_text("tcw-version: 4.0.0\nname: X\nkind: Vocabulary\n")
+    (term / "description.md").write_text(f"[x](tcw://tcw.work/{folder.name}){KNOWN_MISSING}\n")
+    monkeypatch.chdir(clean.root)
+    folder.chmod(0)
+    try:
+        code = main(["validate", "--allow", "dangling-links"])
+    finally:
+        folder.chmod(0o755)
+    out, err = capsys.readouterr()
+    assert code == 1 and f"docs/taxonomy/x/description.md: tcw://tcw.work/{folder.name}" in out
+    assert "known to be missing" not in err
+
+
 def test_rejected_credentials_skip_the_rest(clean, monkeypatch, capsys):
     clean.fake.unauthorized()
     run = remote(clean, monkeypatch, capsys)
     assert run.code == 1 and len(run.lines) == 1
     assert run.lines[0].startswith("error: work.jira: Jira rejected the credentials")
     assert "remaining remote checks were skipped" in run.err
+    assert "jira: skip (1 error): Jira rejected the credentials" in run.err.splitlines()
 
 
 def test_the_remote_narration_follows_the_finding_it_explains(clean, monkeypatch):

@@ -41,7 +41,8 @@ from tcw.front_matter import parse as parse_front_matter
 from tcw.object_folders import STATE_FILES, unread_folders, walk
 from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import MISSING, UNRESOLVED
-from tcw.refs import resolve_address
+from tcw.ids import FullId
+from tcw.refs import parse_address, resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.project import _exists, _is_dir, closed_folder
@@ -120,7 +121,9 @@ def links_outside_code(md: str):
 #: What marks the link before it as known to lead to nothing (TCW-14).
 KNOWN_MISSING = "<!-- tcw: known-missing -->"
 # Any comment that starts with `tcw:`; `<!-- tcw-example: … -->` is none.
-_MARK_RE = re.compile(r"<!--[ \t]*(tcw):(.*?)-->", re.IGNORECASE | re.DOTALL)
+# One that is never closed is read up to the next comment only, or many of them
+# would take a time that grows with the square of their number.
+_MARK_RE = re.compile(r"<!--[ \t]*(tcw):((?:(?!-->|<!--).)*)-->", re.IGNORECASE | re.DOTALL)
 
 
 def known_missing_marks(md: str) -> tuple[set[int], list[tuple[int, str]]]:
@@ -369,25 +372,25 @@ def _taxonomy_failure(project_root: Path, said: list[Finding],
     return None
 
 
-def _unreadable_defaults(project_root: Path) -> list[Finding]:
+def _unreadable_defaults(project_root: Path) -> dict[str, Finding]:
     """An error for each store kept at its default `docs/<store>` that this
-    user may not read. Such a folder reads as absent or empty, and a project
+    user may not read, by the store. Such a folder reads as absent or empty, and a project
     may keep no such store, so nothing else would say it was not checked."""
     from tcw.config import STORE_COMPONENTS
     from tcw.store.fs import load_config
     try:
         config = load_config(project_root / SENTINEL)
     except ValueError:
-        return []                        # reported where it is read
-    found = []
+        return {}                        # reported where it is read
+    found = {}
     for comp in STORE_COMPONENTS:
         section = config.get(comp) if isinstance(config, dict) else None
         if isinstance(section, dict) and section.get("path") is not None:
             continue                     # `_configured_path_problem`'s
         root = project_root / "docs" / comp
         if (closed := closed_folder(root)) is not None:
-            found.append(Finding("error", _rel(root, project_root),
-                                 f"cannot be read: {closed}"))
+            found[comp] = Finding("error", _rel(root, project_root),
+                                  f"cannot be read: {closed}")
     return found
 
 
@@ -486,8 +489,10 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
     run = Run() if run is None else run
     store_cls = {"taxonomy": FsTaxonomyStore,
                  "capabilities": FsCapabilitiesStore}[comp]
+    opened = False
     try:
         store = store_cls.open(project_root)
+        opened = True
         # Inside the guard too: a check can open another store on the way — the
         # capabilities check opens the taxonomy — and that one can fail as well.
         if comp == "capabilities":
@@ -510,9 +515,10 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
                 problems.append(Finding("unresolved", _config_file(project_root),
                                         f"{comp}: {missed}"))
     except ValueError as e:
-        run.skip(_store_reason(e), comp)
+        run.skip("a problem in its files stops it" if opened else _store_reason(e), comp)
         return [Finding(_store_severity(e), _config_file(project_root),
-                        f"{comp}: {_config_message(e, project_root)}", "stores")]
+                        f"{comp}: {_config_message(e, project_root)}",
+                        comp if opened else "stores")]
     except InheritedUnavailable as e:
         run.skip(NOT_INHERITED, comp)
         if unavailable is not None:
@@ -650,6 +656,8 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
     # Design 2.2). Its Markdown is still read for `tcw://` links, below.
     resources, closed = _walked_folders(project_root)
     shut: dict[Path, str | None] = {}
+    if closed:
+        run.skip(FOLDER_UNREAD, "files", "links")
 
     def in_resources(f: Path) -> bool:
         resolved = f.resolve()
@@ -663,6 +671,7 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
         if f.parent not in shut:
             shut[f.parent] = why = closed_folder(f.parent)
             if why is not None:
+                run.skip(FOLDER_UNREAD, "files", "links")
                 problems.append(Finding("error", _rel(f.parent, project_root),
                                         f"cannot be read: {why}"))
         return shut[f.parent] is not None
@@ -723,6 +732,7 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                                             f"not checked for tcw:// links: {unreadable}",
                                             "links"))
                 else:
+                    run.skip("a file could not be read", "links")
                     problems.append(Finding("error", _rel(f, project_root), unreadable))
                 continue
             def at_line(position: int) -> str:
@@ -733,9 +743,12 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                 r = resolve_address(project_root, uri)
                 if r.ok:
                     if end in marked:
+                        # Whether a folder is there is not looked up.
+                        why = "and it exists" if isinstance(parse_address(uri), FullId) \
+                            else "which only an object's address can be"
                         problems.append(Finding(
                             "warning", at_line(start), f"{uri} is marked as known to be "
-                            f"missing, and it exists; remove `{KNOWN_MISSING}`", "links"))
+                            f"missing, {why}; remove `{KNOWN_MISSING}`", "links"))
                     continue
                 if end in marked and r.outcome == MISSING:
                     run.known_missing += 1
@@ -852,9 +865,54 @@ def _layout_version_findings(project_root: Path) -> list[Finding]:
                     f"which records the version that reads them")]
 
 
-#: The checks a problem in the project graph keeps from running, in order.
-AFTER_PROJECTS = ("stores", "files", "links", "taxonomy", "capabilities", "work")
 PROJECTS_STOP = "a problem with the projects stops it"
+FOLDER_UNREAD = "a folder could not be read"
+
+
+def _kept_stores(project_root: Path) -> tuple[str, ...]:
+    """The stores this project keeps or says it keeps, read without opening
+    any: for a run that stops before they are opened."""
+    from tcw.config import STORE_COMPONENTS
+    from tcw.store.fs import load_config
+    try:
+        config = load_config(project_root / SENTINEL)
+    except (ValueError, OSError):
+        config = None
+    kept = []
+    for comp in STORE_COMPONENTS:
+        section = config.get(comp) if isinstance(config, dict) else None
+        default = project_root / "docs" / comp
+        if isinstance(section, dict) and (section.get("path") or section.get("repository")) \
+                or _exists(default) or closed_folder(default) is not None:
+            kept.append(comp)
+    return tuple(kept)
+
+
+def stopped_at_projects(project_root: Path, run: Run) -> None:
+    """Tell `run` what a problem in the project graph keeps from running, and
+    that a configuration file nothing could read was not checked: the graph
+    reports it, so `config_findings` does not."""
+    from tcw.store.fs import load_config
+    run.did("configuration", "projects")
+    try:
+        load_config(project_root / SENTINEL)
+    except (ValueError, OSError):
+        run.skip(f"{SENTINEL} cannot be read", "configuration")
+    run.skip(PROJECTS_STOP, "stores", "files", "links", *_kept_stores(project_root))
+
+
+def _stores_unread(project_root: Path, unusable: dict, closed: list, defaults: dict,
+                   trees: dict) -> list[str]:
+    """The stores whose files the scan of files and links cannot see, since
+    they are closed, not fetched, or not where the configuration says."""
+    unread = {*unusable, *defaults, *(comp for *_, comp in closed),
+              *(comp for comp, root in trees.items() if not isinstance(root, Path))}
+    try:
+        WorkLocation.open(project_root)
+    except (ValueError, Unreachable, ProjectGraphError):
+        if _checks_work(project_root):           # it keeps one, or claims to
+            unread.add("work")
+    return [comp for comp in _COMPONENTS if comp in unread]
 
 
 def validate(project_root: Path, *, target: ValidationTarget | None = None,
@@ -879,7 +937,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     run.did("configuration", "projects")
     graph_problems = FsProjectRegistry.open(project_root).check()
     if graph_problems:
-        run.skip(PROJECTS_STOP, *AFTER_PROJECTS)
+        stopped_at_projects(project_root, run)
         return [*configured, *of("projects", graph_problems)]
     registry = FsProjectRegistry.open(project_root).require_valid()
     # Over the projects this checkout can open. A partial graph makes this scan
@@ -890,26 +948,35 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     shared = of("stores", _store_overlaps(Locator.of(project_root)))
     run.did("stores")
     if shared:
-        run.skip("a problem with the stores stops it", *AFTER_PROJECTS[1:])
+        run.skip("a problem with the stores stops it", "files", "links",
+                 *_kept_stores(project_root))
         return [*configured, *shared]
     if target is not None and target.axis == "work":
         return _work_target_findings(project_root, registry, target)
     unusable = _location_findings(project_root)
+    closed: list = []
+    defaults: dict[str, Finding] = {}
     if target is None:
         for comp, said in unusable.items():
             run.skip("its store is not on this machine"
                      if said is not None and said.severity == "unresolved"
                      else STORE_UNUSABLE, comp)
         closed = closed_stores(project_root)
+        defaults = _unreadable_defaults(project_root)
         # It opens and reads as empty, so its check would find nothing.
-        run.skip("its store cannot be read", *(comp for *_, comp in closed))
+        run.skip("its store cannot be read", *(comp for *_, comp in closed), *defaults)
         configured = [*configured, *of("stores", [
             *(f for f in unusable.values() if f is not None),
-            *_unreadable_defaults(project_root),
+            *defaults.values(),
             # One at its local path is reported above, or at its key.
             *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
               for root, why, said, _ in closed if not said)])]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
+    if target is None:
+        unread = _stores_unread(project_root, unusable, closed, defaults, trees)
+        if unread:
+            run.skip(f"the {' and '.join(unread)} store{'s were' if unread[1:] else ' was'} "
+                     f"not read", "files", "links")
     if target is not None:
         roots = _target_roots(project_root, target)
         if not roots:
@@ -937,6 +1004,9 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
             run.did(comp)
             findings = _run_check(project_root, comp, target.ref if target else None,
                                   unavailable, run)
+            if any(f.message.startswith("Subject and Feature not checked: ")
+                   for f in findings):
+                run.skip("the taxonomy its records name was not read", comp)
             if comp == "capabilities" and target is None \
                     and (failure := _taxonomy_failure(
                         project_root, problems,
@@ -1191,6 +1261,7 @@ def _work_findings(project_root: Path, registry, run: Run | None = None
             findings.append(Finding(problem_level(message), str(path), message))
     note = None
     if unreadable:
+        run.skip("a file could not be read", "work")
         note = ("references in these files were not checked, because the files "
                 "could not be read: " + ", ".join(path_text(u.path) for u in unreadable))
     return findings, note
