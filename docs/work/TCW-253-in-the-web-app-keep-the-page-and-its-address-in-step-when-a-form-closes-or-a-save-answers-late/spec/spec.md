@@ -37,7 +37,7 @@ For 3: a save that answers after its form was left reads the item again only whe
 
 - An address for the form itself, such as `/taxonomy/new`. A reload would then open an empty form, and an entry could have that name.
 - What Back asks, and when. TCW-249 settled it.
-- The other things a late save does, which TCW-245 settled.
+- The other things a late save does, which TCW-245 settled, except where the code did not do them (D2).
 
 ## Design
 
@@ -49,7 +49,9 @@ In the list, the entry stays marked as the selected one while the form is open. 
 
 **D2. The save of an entry that answers while a form for a new entry is open over it** reads the entry again, as it does when no form is open: the form for a new entry does not use what the page holds.
 
-**D3. A work item's late save is remembered when it finds a form open over its item.** When that form closes without a save of its own, the page takes the saved record at once and reads the item again. It is forgotten when the page changes. It is not done while the form is open, since the form was filled from the page, and an item that changes under it would change what the form compares with.
+Added while implementing, when the test of criterion 6 showed it: such a save read nothing again under an unchanged scope. The branch for a late answer set `saved` for the list read at the end of `save`, and then returned before it. So the list kept the old name or status after a save whose page was left, though TCW-245 D2 says that the lists are read again. Now the lists of taxonomy and capabilities are read again, and the entry shown with them. The board is not, under an unchanged scope: such a save does not change it, and a Jira project would read it from Jira.
+
+**D3. A work item's late save is remembered when it finds a form open over its item.** When that form closes without a save of its own, whatever closes it (Cancel, the item's own row in the list, "Load the item again"), the page takes the saved record at once and reads the item again. It is forgotten when the page or the scope changes. It is not done while the form is open, since the form was filled from the page, and an item that changes under it would change what the form compares with.
 
 ## Abstraction litmus test
 
@@ -67,8 +69,8 @@ No operation is added or changed. This is the web app's page.
 2. Cancel of a form for a new entry shows the entry that the address names. Opened from the list, it shows "Select an entry." at the address of the list.
 3. A change of scope, with the control and with Back, shows the entry that the address names.
 4. Saving the form goes to the new entry's page, as before, and Back from there goes to the page the form was opened on.
-5. Case 3 of the reproduction: the page shows the new title as soon as the form is cancelled.
-6. An entry's save that answers while a form for a new entry is open over it: Cancel shows the saved text.
+5. Case 3 of the reproduction: the page shows the new title as soon as the form is cancelled, or closed by a click on the item's row.
+6. An entry's save that answers while a form for a new entry is open over it: Cancel shows the saved text. One that answers on another entry's page reads the lists again.
 7. The same for capabilities as for taxonomy in 1 to 3.
 
 ## Risks

@@ -110,7 +110,7 @@ No new operation on a backend. A description is a file of the repository in both
 8. A link whose target is renamed is rewritten and keeps the comment after it.
 9. For each early end named under Problem 3, and each case of Design 3.2: the checks that did not run whole say `skip` with the reason, and none of them `pass`.
 10. Only warnings, and only unresolved findings: `pass` with their count.
-11. Standard output for a project with no mark is byte for byte what it is today. So is the exit code without the option.
+11. Standard output for a project with no mark is byte for byte what it is today. So is the exit code without the option. The one exception: a link to an object behind a folder that cannot be read says so, where it said that there is no such object (4, and Design 4).
 12. With `--remote` and a Jira that cannot be reached: exit code 5, with the option too.
 
 ## Risks
