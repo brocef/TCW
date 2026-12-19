@@ -1004,14 +1004,14 @@ def test_a_project_in_two_folders_stops_the_run_whichever_is_right(tmp_path, rig
 
 
 def test_a_walk_that_stopped_at_the_wrong_placement_goes_on(tmp_path):
-    """The walk for `w`, `m`'s last child, ends before `n` is read."""
+    """The walk for `kin`, `m`'s last child, ends before `n` is read."""
     a = two_relatives(tmp_path, ("m", "n"))
     ws = tmp_path / "ws"
-    proj4(ws / "m", "m", parents=[], children=["a", "y", "w"])
-    proj4(ws / "w", "w", parents=[], children=[])
+    proj4(ws / "m", "m", parents=[], children=["a", "y", "kin"])
+    proj4(ws / "kin", "kin", parents=[], children=[])
     write_manifest(ws / "m", {"y": "../../far/other"})
     found = family_of(a)
-    assert found.member("w", "t", "f") is not None
+    assert found.member("kin", "t", "f") is not None
     assert found.placed["y"].how == "conflict"
     held = found.quiet("y")
     assert held is not None and held.folder == (ws / "y").resolve()
