@@ -2,8 +2,9 @@
 
 **The records gate** checks that the capability and taxonomy changes an item
 declares in `<item>/capabilities.yaml` are actually in the records. It runs on
-the move after implementation (`model.records_gate_stage`), so the records are
-checked while the code that changed them is still being looked at.
+a move that takes the item past the implementation (`model.passes_records_gate`),
+so the records are checked while the code that changed them is still being
+looked at, and a forced move that skips a stage does not skip the check.
 
 **The completion gate** checks that every verdict stage TCW can read accepted
 the latest implementation.

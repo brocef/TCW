@@ -266,8 +266,8 @@ taxonomy:
 ```
 
 The records themselves are changed during `implement`, in the same change as
-the code. The records gate checks them when the item moves into the stage
-after `implement`. How the chain runs from a request to the records is in
+the code. The records gate checks them when the item moves past
+`implement`. How the chain runs from a request to the records is in
 [Taxonomy and Capabilities](taxonomy-and-capabilities.md).
 
 When an item with a `capabilities.yaml` first moves into `implement`, TCW
@@ -378,7 +378,8 @@ has two of its own:
 
 - **The records gate** runs on any move into the stage after `implement`
   (`review`, or whichever stage comes next in your project), whichever stage
-  the item comes from. It checks the item's
+  the item comes from, and on a move that goes past that stage from
+  `implement` or before, or from `discarded`. It checks the item's
   `capabilities.yaml` against the records: everything declared `new` or
   `changed` exists, a `new` capability's status is not still `Missing`,
   everything declared `removed` is gone, and the same for taxonomy terms. A

@@ -89,9 +89,29 @@ def test_the_records_gate_follows_the_last_round_stage_without_a_verdict():
     assert records_gate_stage(without("review", "qa")) == "completed"
 
 
-def test_gates_for_a_target():
-    assert gates_for("review", ALL) == ("records",)
-    assert gates_for("completed", ALL) == ("completion",)
-    assert gates_for("completed", without("review", "qa")) == (
+def test_gates_for_a_move():
+    assert gates_for("implement", "review", ALL) == ("records",)
+    assert gates_for("qa", "completed", ALL) == ("completion",)
+    assert gates_for("implement", "completed", without("review", "qa")) == (
         "completion", "records")
-    assert gates_for("plan", ALL) == ()
+    assert gates_for("spec", "plan", ALL) == ()
+
+
+@pytest.mark.parametrize("current, target, off, checked", [
+    ("implement", "qa", (), True), ("implement", "completed", (), True),
+    ("plan", "qa", (), True), (None, "qa", (), True), (None, "completed", (), True),
+    ("discarded", "qa", (), True), ("discarded", "completed", (), True),
+    # Into the stage after the implementation: from anywhere, as before.
+    ("qa", "review", (), True), ("completed", "review", (), True),
+    # Past the line already, or never over it.
+    ("review", "qa", (), False), ("qa", "completed", (), False),
+    ("completed", "qa", (), False), ("discarded", "plan", (), False),
+    ("qa", "implement", (), False), (None, "implement", (), False),
+    ("implement", "discarded", (), False), (None, "discarded", (), False),
+    # The line moves with the stages that are turned on.
+    ("implement", "completed", ("review",), True), ("qa", "completed", ("review",), False),
+    ("implement", "completed", ("review", "qa"), True),
+])
+def test_tcw255_the_records_gate_is_on_the_line_after_the_implementation(
+        current, target, off, checked):
+    assert ("records" in gates_for(current, target, without(*off))) is checked

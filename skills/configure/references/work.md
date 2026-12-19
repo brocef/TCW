@@ -283,7 +283,7 @@ runs them when it moves an item:
 
 1. TCW's own checks for the target stage run first: the records check on any
    move into the stage after `implement` (`review`, or the next stage turned
-   on), and the completion check on the move into `completed`.
+   on) or past it from an earlier stage, and the completion check on the move into `completed`.
 2. Then the target stage's `pre` hooks run, in order. Only the target's run,
    never those of a stage the move skips. The first one that fails (exits
    with any code but 0) refuses the move, with exit code 3. A forced move

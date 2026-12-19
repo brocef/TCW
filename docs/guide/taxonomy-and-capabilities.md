@@ -796,7 +796,7 @@ until the records themselves change:
    print them, and the `capabilities-create` and `taxonomy-create` skills
    read them. The [configuration guide](configuration.md#stages-and-their-bindings)
    says where to set them.
-4. **The records gate**, on any move into the stage after `implement`, checks
+4. **The records gate**, on any move that takes the item past `implement`, checks
    each entry in the store of the project its full identifier names, against
    that project's own object at the path: everything `new` or `changed`
    exists, a `new` capability's status is not still `Missing`, everything

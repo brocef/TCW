@@ -721,3 +721,46 @@ def test_tcw5_a_term_that_is_gone_is_refused_once(changing):
     del w.reader.revisions[TERM], w.reader.terms[TERM[1]]
     outcome = w.advance(slug)
     assert outcome.code == codes.REFUSED and outcome.messages[0].count(TERM[1]) == 1, outcome
+
+
+# -- TCW-255: a move that passes over the stage after the implementation --------
+
+
+@pytest.mark.parametrize("start", ["plan", "implement", None])
+@pytest.mark.parametrize("to", ["qa", "completed"])
+def test_tcw255_a_forced_move_past_the_next_stage_names_the_records_gate(changing, start,
+                                                                         to):
+    w, slug = changing
+    del w.reader.capabilities[CAP[1]]
+    w.backend.set_reported_stage(slug.folder, start)
+    dry = w.advance(slug, to=to, force=True, reason="why not", dry_run=True)
+    outcome = w.advance(slug, to=to, force=True, reason="why not")
+    assert outcome.stage == to
+    [said] = [o for o in outcome.overridden if o.startswith("records gate")]
+    assert CAP[1] in said and said in dry.overridden
+    assert any(said in str(call) for call in w.moves()), w.moves()
+
+
+@pytest.mark.parametrize("to", ["qa", "completed"])
+def test_tcw255_a_discarded_item_does_not_pass_the_records_gate_unseen(changing, to):
+    w, slug = changing
+    del w.reader.capabilities[CAP[1]]
+    w.backend.set_reported_stage(slug.folder, "discarded")
+    for dry in (True, False):
+        refused(w.advance(slug, to=to, reason="again", dry_run=dry), "records gate",
+                CAP[1])
+    assert w.stage(slug) == "discarded"
+
+
+def test_tcw255_an_item_past_the_line_is_not_checked_again(changing):
+    w, slug = changing
+    del w.reader.capabilities[CAP[1]]
+    w.backend.set_reported_stage(slug.folder, "completed")
+    assert w.advance(slug, to="qa", reason="look again").stage == "qa"
+
+
+def test_tcw255_a_forced_move_past_the_next_stage_names_what_was_not_compared(changing):
+    w, slug = changing
+    w.backend.set_reported_stage(slug.folder, "implement")
+    outcome = w.advance(slug, to="qa", force=True, reason="r")
+    assert any(CAP[1] in m and "not compared" in m for m in outcome.messages), outcome
