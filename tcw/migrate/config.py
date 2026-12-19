@@ -962,9 +962,14 @@ class _Converter:
         if absent:
             for pid in absent:
                 self.family.member(pid, f"{key}: E1", rel)
-            relations.blockers += [b for b in self.family.blockers
-                                   if b not in relations.blockers]
-            return
+            if self.family.blockers:
+                relations.blockers += [b for b in self.family.blockers
+                                       if b not in relations.blockers]
+                return
+            # This run does not read a project reached only across another's
+            # upstream entry, so whether one of them passes `target` is not
+            # known. The link is written: one that is not needed adds nothing,
+            # and one left out loses what the project inherits (TCW-259).
         member = self.family.member(target, f"{key}: E4", rel)
         if member is None:
             if not self.family.blockers or self.family.place(target) is None:
