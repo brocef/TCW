@@ -1,0 +1,4 @@
+new: []
+changed:
+  - cli/validate-a-project
+removed: []
