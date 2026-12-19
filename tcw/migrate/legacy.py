@@ -592,9 +592,10 @@ class Link3:
 def links_3x(text: str) -> list[Link3]:
     """Every `tcw://` link in a Markdown text outside fenced and inline code,
     which is left out as 3.x did (`_strip_code`, `tcw/validate.py:69-71` at
-    v3.0.2), each with its position in the original text. A link whose
-    address a removed code span had split is left out, since it is not one
-    stretch of the file.
+    v3.0.2), each with its position in the original text. Left out is what
+    only the removal makes a link: one that a removed code span had split
+    before the end of its address, and a `[ref]: …` that did not start its
+    line.
 
     A link whose scheme is in another case is parsed with the scheme in lower
     case; its `uri` keeps the text as written, so that the edit replaces
@@ -605,8 +606,9 @@ def links_3x(text: str) -> list[Link3]:
     found = []
     for link in find_links(stripped):
         start, end, uri = link.start, link.end, link.address
-        first, last = index[start], index[end - 1]
-        if last - first != end - start - 1:
+        opening, first, last = index[link.begin], index[start], index[end - 1]
+        if last - opening != end - 1 - link.begin or (
+                link.definition and opening and text[opening - 1] != "\n"):
             continue
         found.append(Link3(uri, first, last + 1,
                            parse_tcw_uri_3x(_SCHEME_3X + uri[len(_SCHEME_3X):])))
