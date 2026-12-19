@@ -787,11 +787,11 @@ def test_a_reorder_made_only_in_a_trial_is_not_checked(tcw, tmp_path, monkeypatc
 def test_a_parent_is_read_as_its_own_run_writes_it(tcw, tmp_path):
     """Cause D (criterion 15): n0's own run places n1 below n2 and writes
     n2, n1; p's run, made after it, reads n0 as written, and with that its
-    reorder changes nothing below, so it reorders. c0's D8 must say so,
-    though c0's own walk cannot place n1 to predict n0 that way."""
+    reorder changes nothing below, so it reorders. c0 finds n1 only above
+    its upstream n0 (TCW-211), and with that there is no conflict left."""
     [(first, rest, validate)] = FAMILIES["seed-s4-412"]["runs"]
     said, found = _agrees(tcw, build(tcw, tmp_path, "seed-s4-412"), first, rest, validate)
-    assert said == found == "n2, n1, n0, p, c0"
+    assert said is None and found is None
 
 
 def _random_family(rng, nothing=0.0):

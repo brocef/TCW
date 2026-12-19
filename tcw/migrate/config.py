@@ -1091,9 +1091,9 @@ class _Converter:
                 relations.blockers += [b for b in self.family.blockers
                                        if b not in relations.blockers]
                 return
-            # This run does not read a project reached only across another's
-            # upstream entry, so whether one of them passes `target` is not
-            # known. The link is written: one left out loses what the project
+            # A project reached only across another's upstream entry need not
+            # be on this machine, so whether one of them passes `target` is
+            # not known. The link is written: one left out loses what the project
             # inherits. One that is not needed brings no project more, and can
             # change the load order, of which `tcw validate` warns when no
             # order keeps every list (TCW-259).
