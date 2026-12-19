@@ -231,7 +231,7 @@ object is not in it. A malformed address, a project nothing declares, and a
 store that cannot be read stay errors, and a project that is not on this
 machine stays **unresolved**.
 
-A comment that is no longer right is a **warning** with its line: the object
+A comment that is not right is a **warning** with its line: the object
 exists after all, the comment follows no link that is checked, or it starts
 with `tcw:` and says something else. A link with a title, as in
 `[text](tcw://… "title")`, is not checked, so the comment has no effect there.
