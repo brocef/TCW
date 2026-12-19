@@ -189,3 +189,117 @@ def test_an_interrupt_during_the_retry_is_never_handed_to_on_error(tmp_path, mon
     with pytest.raises(KeyboardInterrupt):
         removal.remove_tree(top, on_error=errors.append)
     assert errors == []
+
+
+# ── TCW-239: a file moved over a read-only one ───────────────────────────────
+
+def write(path: Path, text: str) -> None:
+    from tcw.store.fs import _atomic_write_all
+    _atomic_write_all([(path, text)])
+
+
+@pytest.fixture
+def as_windows(monkeypatch):
+    """What Windows does with the read-only attribute, on any system: a file
+    that has it is neither replaced nor deleted. Returns a switch that makes
+    every move fail, as one onto a file held open does."""
+    monkeypatch.setattr(sys, "platform", "win32")
+    real_replace, real_remove = os.replace, os.remove
+    held: list[bool] = []
+
+    def replace(source, target, **kw):
+        if held or os.path.lexists(target) and is_read_only(Path(target)):
+            raise PermissionError(13, "Access is denied", str(target))
+        real_replace(source, target, **kw)
+
+    def remove(path, **kw):
+        if is_read_only(Path(path)):
+            raise PermissionError(13, "Access is denied", str(path))
+        real_remove(path, **kw)
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(os, "remove", remove)
+    return lambda: held.append(True)
+
+
+def test_a_read_only_file_is_written_over_and_stays_read_only(tmp_path, as_windows):
+    f = tmp_path / "f.md"
+    f.write_text("old")
+    write(read_only(f), "new")
+    assert f.read_text() == "new" and is_read_only(f)
+    assert os.listdir(tmp_path) == ["f.md"]
+
+
+@pytest.mark.parametrize("locked", [True, False], ids=["read-only", "writable"])
+def test_a_file_that_cannot_be_replaced_is_left_as_it_was(tmp_path, as_windows, locked):
+    f = tmp_path / "f.md"
+    f.write_text("old")
+    if locked:
+        read_only(f)
+    mode = f.stat().st_mode
+    as_windows()
+    with pytest.raises(PermissionError):
+        write(f, "new")
+    assert f.read_text() == "old" and f.stat().st_mode == mode
+    assert os.listdir(tmp_path) == ["f.md"]
+
+
+def test_a_writable_file_refused_for_another_reason_is_tried_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    f, source = tmp_path / "f.md", tmp_path / "s"
+    f.write_text("old")
+    tried = []
+
+    def replace(*names):
+        tried.append(names)
+        raise PermissionError(13, "Access is denied")
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(PermissionError):
+        removal.replace_file(source, f)
+    assert len(tried) == 1
+
+
+def test_a_link_is_not_made_writable_to_be_replaced(tmp_path, monkeypatch):
+    """`chmod` would change the file it names."""
+    target, link = tmp_path / "target", tmp_path / "link"
+    target.write_text("x")
+    try:
+        link.symlink_to(read_only(target))
+    except OSError:
+        pytest.skip("this system does not let the tests make a symbolic link")
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    def refuse(*names):
+        raise PermissionError(13, "Access is denied")
+    monkeypatch.setattr(os, "replace", refuse)
+    monkeypatch.setattr(os, "chmod", lambda *a, **k: pytest.fail("a mode was changed"))
+    with pytest.raises(PermissionError):
+        removal.replace_file(tmp_path / "s", link)
+
+
+def test_off_windows_a_refused_move_is_not_tried_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    f = tmp_path / "f.md"
+    f.write_text("old")
+    tried = []
+
+    def replace(*names):
+        tried.append(names)
+        raise PermissionError(13, "Permission denied")
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(PermissionError):
+        removal.replace_file(tmp_path / "s", read_only(f))
+    assert len(tried) == 1 and is_read_only(f)
+
+
+def test_a_record_whose_file_is_read_only_is_changed(tmp_path, tcw):
+    """By the command, on the system the suite runs on: on Windows, without
+    any stand-in."""
+    root = project(tmp_path, "shop", work={})
+    obj(root, "taxonomy", "till", name="Till", kind="Vocabulary")
+    files = [p for p in (root / "docs/taxonomy/till").rglob("*") if p.is_file()]
+    for f in files:
+        read_only(f)
+    ran = tcw(["taxonomy", "set", "till", "--label", "shelf=front"], root)
+    assert ran.code == 0, ran
+    assert any("shelf" in f.read_text(encoding="utf-8") for f in files)
+    assert all(is_read_only(f) for f in files)

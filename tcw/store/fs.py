@@ -43,7 +43,7 @@ from tcw.ids import (FolderAddress, FullId, IdError, MalformedId, has_scheme,
 from tcw.reference_fields import field as ref_field, fields_of as ref_rows, names as ref_names
 from tcw.front_matter import compose as compose_front_matter
 from tcw.front_matter import parse as parse_front_matter, read_exact
-from tcw.removal import remove_empty_folder, remove_tree
+from tcw.removal import remove_empty_folder, remove_file, remove_tree, replace_file
 from tcw.object_folders import (CLOSED, DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER, LEGACY, MISPLACED, RESERVED, RESOURCES, STATE_FILES,
                                 Walk, disagreement, exact_child, exact_path, folder_parent,
                                 id_path_refused, id_problem, is_object, is_reserved,
@@ -1041,10 +1041,11 @@ def _atomic_write_all(pairs: list[tuple[Path, str]]) -> None:
             except OSError:
                 os.chmod(tmp, 0o666 & ~_umask())
         for tmp, path, _ in staged:
-            tmp.replace(path)
+            replace_file(tmp, path)
     except BaseException:
         for tmp, _, _ in staged:
-            tmp.unlink(missing_ok=True)
+            with suppress(FileNotFoundError):       # promoted already
+                remove_file(tmp)        # it has the target's mode: read-only, perhaps
         raise
     finally:
         # A configuration or a manifest changed under this command's project
