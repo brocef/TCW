@@ -30,10 +30,10 @@ class Run:
         return [line for line in self.out.splitlines() if line]
 
 
-def remote(project, monkeypatch, capsys) -> Run:
+def remote(project, monkeypatch, capsys, *argv) -> Run:
     project.fake.log.clear()
     monkeypatch.chdir(project.root)
-    code = main(["validate", "--remote"])
+    code = main(["validate", "--remote", *argv])
     captured = capsys.readouterr()
     run = Run(code, captured.out, captured.err)
     assert all(LINE.match(line) for line in run.lines), run.out
@@ -53,6 +53,13 @@ def test_a_clean_project_prints_nothing_on_stdout(clean, monkeypatch, capsys):
     run = remote(clean, monkeypatch, capsys)
     assert (run.code, run.out) == (0, ""), run.err
     assert "screen fields left unchecked" in run.err
+    assert "jira: pass" in run.err.splitlines()
+
+
+def test_without_remote_the_jira_check_is_skipped(clean, monkeypatch, capsys):
+    monkeypatch.chdir(clean.root)
+    assert main(["validate"]) == 0
+    assert "jira: skip: needs --remote" in capsys.readouterr().err.splitlines()
 
 
 def test_filesystem_mode_is_a_usage_error(tmp_path, fake, monkeypatch, capsys):
@@ -298,7 +305,8 @@ def test_warnings_alone_exit_zero(clean, monkeypatch, capsys):
                                "status") for line in run.lines)
 
 
-def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys):
+@pytest.mark.parametrize("argv", [[], ["--allow", "dangling-links"]], ids=["plain", "allowed"])
+def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys, argv):
     project = configured(tmp_path, fake,
                          lambda c: c["jira"].update(priorities={"high": "Major"}))
     answer = fake.answer
@@ -308,8 +316,9 @@ def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys):
             fake.unreachable()
         return answer(client, method, path, body)
     monkeypatch.setattr(fake, "answer", failing)
-    run = remote(project, monkeypatch, capsys)
+    run = remote(project, monkeypatch, capsys, *argv)
     assert run.code == 5
+    assert "jira: skip (1 error, 1 unresolved): Jira could not be reached" in run.err, run.err
     assert "error: work.jira: priority 'Major' (work.jira.priorities.high) is not a " \
            "priority of TCW" in run.lines
     assert run.lines[-1].startswith("unresolved: tcw: Jira could not be reached")

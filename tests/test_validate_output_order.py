@@ -1,6 +1,6 @@
 """The order of `tcw validate`'s output (TCW-206): the overrides in effect
-first, then the findings, then the lines about the run, then the closing
-count. The defect showed only with both streams in one pipe, where Python
+first, then the findings, then the lines about the run, then one line for
+each check (TCW-14), then the closing count. The defect showed only with both streams in one pipe, where Python
 holds standard output back, so most of these run the command as its own
 process with standard error sent into standard output's pipe."""
 
@@ -16,6 +16,13 @@ from tests.projectfiles import write_config, write_manifest
 
 SKIPPED = "taxonomy and capabilities checks skipped: a YAML problem above stops them"
 NOT_CHECKED = "references in these files were not checked, because the files could not be read"
+
+
+#: The closing lines of a project with one YAML problem in its taxonomy.
+CHECKED = ["configuration: pass", "projects: pass", "stores: pass", "files: fail (1 error)",
+           "links: pass", "taxonomy: skip: a YAML problem stops it",
+           "capabilities: skip: a YAML problem stops it", "work: pass",
+           "1 error, 0 warnings, 0 unresolved"]
 
 
 def combined(root, env=None) -> tuple[int, list[str]]:
@@ -50,10 +57,9 @@ def test_the_yaml_problem_comes_before_the_note_that_points_above_it(tmp_path):
     (store(root, "taxonomy") / "invoice" / "sample.yaml").write_text("a: [unclosed\n")
     code, lines = combined(root)
     assert code == 1, lines
-    assert len(lines) == 3, lines
     assert lines[0].startswith("error: docs/taxonomy/invoice/sample.yaml: "), lines
     assert lines[1] == SKIPPED
-    assert lines[2] == "1 error, 0 warnings, 0 unresolved"
+    assert lines[2:] == CHECKED
 
 
 def test_the_unread_files_note_follows_every_finding(tmp_path):
@@ -119,5 +125,5 @@ def test_a_reader_that_stops_early_still_leaves_the_count(tmp_path):
         os.close(write)
     assert result.returncode == 1, result.stderr
     lines = result.stderr.splitlines()
-    assert lines[-2:] == [SKIPPED, "1 error, 0 warnings, 0 unresolved"], result.stderr
+    assert lines[-len(CHECKED) - 1:] == [SKIPPED, *CHECKED], result.stderr
     assert "Traceback" not in result.stderr

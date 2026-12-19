@@ -215,6 +215,15 @@ def test_a_clean_save_has_no_warnings(records):
     assert answer.status == 201 and "warnings" not in answer.json
 
 
+def test_a_link_marked_as_known_to_be_missing_is_no_warning(records):
+    gone = "[x](tcw://r.taxonomy/never-was)"
+    for slug, text, warned in (("marked", gone + "<!-- tcw: known-missing -->", False),
+                               ("plain", gone, True)):
+        answer = records.post("/api/taxonomy", {"name": slug, "slug": slug, "body": text})
+        assert answer.status == 201, answer.json
+        assert ("warnings" in answer.json) is warned, answer.json
+
+
 def test_a_saved_object_problem_is_a_finding(records):
     answer = records.post("/api/capabilities", {"path": "broken-cap", "name": "Broken",
                                                 "status": "Partial"})

@@ -35,12 +35,12 @@ from typing import TYPE_CHECKING, Literal
 import yaml
 
 from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
-from tcw.findings import Finding
+from tcw.findings import Finding, Run, of
 from tcw.errors import TcwError
 from tcw.front_matter import parse as parse_front_matter
 from tcw.object_folders import STATE_FILES, unread_folders, walk
 from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
-from tcw.locate import UNRESOLVED
+from tcw.locate import MISSING, UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
@@ -115,6 +115,37 @@ def links_outside_code(md: str):
         start, end = m.span(1)
         if not any(s <= m.start() < e or s < m.end() <= e for s, e in spans):
             yield start, end, m.group(1)
+
+
+#: What marks the link before it as known to lead to nothing (TCW-14).
+KNOWN_MISSING = "<!-- tcw: known-missing -->"
+# Any comment that starts with `tcw:`; `<!-- tcw-example: … -->` is none.
+_MARK_RE = re.compile(r"<!--[ \t]*(tcw):(.*?)-->", re.IGNORECASE | re.DOTALL)
+
+
+def known_missing_marks(md: str) -> tuple[set[int], list[tuple[int, str]]]:
+    """The links of `md` that a mark directly follows, each by the `end` that
+    `links_outside_code` gives, and `(position, message)` for each comment
+    that starts with `tcw:` and marks nothing. Spaces and tabs may stand
+    between a link and its mark. One inside code is text."""
+    spans = code_spans(md)
+    after = {end + 1: end for _, end, _ in links_outside_code(md)}   # past the `)`
+    marked: set[int] = set()
+    wrong: list[tuple[int, str]] = []
+    for m in _MARK_RE.finditer(md):
+        if any(s <= m.start() < e for s, e in spans):
+            continue
+        if m.group(1) != "tcw" or m.group(2).strip() != "known-missing":
+            wrong.append((m.start(), f"`{' '.join(m.group().split())}` is no mark TCW "
+                                     f"knows; the one it knows is `{KNOWN_MISSING}`"))
+            continue
+        at = len(md[:m.start()].rstrip(" \t"))
+        if at in after:
+            marked.add(after[at])
+        else:
+            wrong.append((m.start(), f"`{KNOWN_MISSING}` follows no link that is checked; "
+                                     f"it stands directly after `[text](tcw://…)`"))
+    return marked, wrong
 
 
 def _rel(f: Path, project_root: Path) -> str:
@@ -421,8 +452,18 @@ def _store_severity(error: BaseException | None) -> str:
     return "unresolved" if isinstance(error, StoreNotProvisioned) else "error"
 
 
+#: Why a check did not run, where several places say it.
+NOT_INHERITED = "a project it inherits from is not available here"
+STORE_UNUSABLE = "its store cannot be opened"
+
+
+def _store_reason(error: BaseException | None) -> str:
+    return ("its store has not been fetched" if isinstance(error, StoreNotProvisioned)
+            else STORE_UNUSABLE)
+
+
 def _run_check(project_root: Path, comp: str, identifier: str | None = None,
-               unavailable: list | None = None) -> list[Finding]:
+               unavailable: list | None = None, run: Run | None = None) -> list[Finding]:
     """One component's `check()`, or the reason its store could not be opened.
 
     Opening is guarded for every component, not just work. A store that is
@@ -440,7 +481,9 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
     check itself still runs what needs no inherited content and leaves the
     error on the store (TCW-112 Design 6.5); a store that is there and
     cannot be opened is a finding of its own, naming that store's message.
+    Whatever kept the check from running whole is said to `run`.
     """
+    run = Run() if run is None else run
     store_cls = {"taxonomy": FsTaxonomyStore,
                  "capabilities": FsCapabilitiesStore}[comp]
     try:
@@ -455,6 +498,7 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
         # (TCW-112 Design 6.5): said once, at the project's own file.
         missed = store.view_error
         if missed is not None:
+            run.skip(NOT_INHERITED, comp)
             if missed.reason == "store":
                 problems.append(Finding(
                     "unresolved", _config_file(project_root),
@@ -466,9 +510,11 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
                 problems.append(Finding("unresolved", _config_file(project_root),
                                         f"{comp}: {missed}"))
     except ValueError as e:
+        run.skip(_store_reason(e), comp)
         return [Finding(_store_severity(e), _config_file(project_root),
-                        f"{comp}: {_config_message(e, project_root)}")]
+                        f"{comp}: {_config_message(e, project_root)}", "stores")]
     except InheritedUnavailable as e:
+        run.skip(NOT_INHERITED, comp)
         if unavailable is not None:
             unavailable.append(e)
             return []
@@ -477,11 +523,13 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
     except Unreachable as e:
         # Another store this check opens is not on this machine (TCW-110
         # Design 7.2): it could not be checked, and the run goes on.
+        run.skip("a store it needs is not on this machine", comp)
         return [Finding("unresolved", _config_file(project_root),
                         f"{comp}: {_config_message(e, project_root)}")]
     except ProjectGraphError as e:
+        run.skip(_store_reason(e), comp)
         return [Finding("error", _config_file(project_root),
-                        f"{comp}: {_config_message(e, project_root)}")]
+                        f"{comp}: {_config_message(e, project_root)}", "stores")]
     return problems
 
 
@@ -575,10 +623,13 @@ def _front_matter_findings(f: Path, raw: str, project_root: Path
     return [], False
 
 
-def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding], bool]:
-    """(a) and (b) over `roots`: YAML well-formedness, and `tcw://` links.
+def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
+                   ) -> tuple[list[Finding], bool]:
+    """(a) and (b) over `roots`: YAML well-formedness, and `tcw://` links. They
+    share one list, in the order of the files, so each finding names its check.
     Also whether a YAML problem was found that the component checks would
     raise on re-reading."""
+    run = Run() if run is None else run
     problems: list[Finding] = []
     yaml_syntax_error = False
     # (a) YAML well-formedness, and the shape of the files TCW writes
@@ -655,33 +706,50 @@ def _file_findings(project_root: Path, roots: list[Path]) -> tuple[list[Finding]
             if in_closed(f):
                 continue
             raw, unreadable = _read_text(f)
+            above = 0                    # the lines of the file before `raw`
             if unreadable is None and f.resolve() in fronts:
                 found, stops = _front_matter_findings(f, raw, project_root)
                 problems += found
                 yaml_syntax_error = yaml_syntax_error or stops
                 parsed = parse_front_matter(raw)
                 if parsed is not None:
+                    above = raw[:parsed.body_start].count("\n")
                     raw = parsed.body
             if unreadable is not None:
                 # A resource that cannot be read as text is still a resource:
                 # said, not counted against the project.
                 if in_resources(f):
                     problems.append(Finding("warning", _rel(f, project_root),
-                                            f"not checked for tcw:// links: {unreadable}"))
+                                            f"not checked for tcw:// links: {unreadable}",
+                                            "links"))
                 else:
                     problems.append(Finding("error", _rel(f, project_root), unreadable))
                 continue
-            for _, _, uri in links_outside_code(raw):
+            def at_line(position: int) -> str:
+                return f"{_rel(f, project_root)}:{above + raw[:position].count(chr(10)) + 1}"
+
+            marked, wrong = known_missing_marks(raw)
+            for start, end, uri in links_outside_code(raw):
                 r = resolve_address(project_root, uri)
                 if r.ok:
+                    if end in marked:
+                        problems.append(Finding(
+                            "warning", at_line(start), f"{uri} is marked as known to be "
+                            f"missing, and it exists; remove `{KNOWN_MISSING}`", "links"))
+                    continue
+                if end in marked and r.outcome == MISSING:
+                    run.known_missing += 1
                     continue
                 # A project declared but not on this machine is reported and
                 # not counted (TCW-70 Design 12.1, TCW-110 Design 6.3).
                 level = "unresolved" if r.outcome == UNRESOLVED else "error"
                 # A message about the address's form already starts with it.
                 message = r.reason if r.reason.startswith(uri) else f"{uri} → {r.reason}"
-                problems.append(Finding(level, _rel(f, project_root), message))
-    return problems, yaml_syntax_error
+                problems.append(Finding(level, _rel(f, project_root), message, "links",
+                                        missing_link=r.outcome == MISSING))
+            problems += [Finding("warning", at_line(position), message, "links")
+                         for position, message in wrong]
+    return of("files", problems), yaml_syntax_error
 
 
 TRACKED_PERSONAL_FILE = ("tracked; personal configuration should stay out of "
@@ -784,43 +852,63 @@ def _layout_version_findings(project_root: Path) -> list[Finding]:
                     f"which records the version that reads them")]
 
 
+#: The checks a problem in the project graph keeps from running, in order.
+AFTER_PROJECTS = ("stores", "files", "links", "taxonomy", "capabilities", "work")
+PROJECTS_STOP = "a problem with the projects stops it"
+
+
 def validate(project_root: Path, *, target: ValidationTarget | None = None,
              notes: list[str] | None = None,
-             unavailable: list | None = None, work: bool = True) -> list[Finding]:
+             unavailable: list | None = None, work: bool = True,
+             run: Run | None = None) -> list[Finding]:
     """Every finding for the project ([] = clean). Lines about the run itself
     are appended to `notes` when given; an inherited project a store check
     could not reach goes in `unavailable` when given (see `_run_check`).
     `work=False` leaves out the work checks (e), and nothing else: `tcw
     migrate --no-jira` checks a Jira-backed project so, since those checks
-    open the Jira backend (TCW-116 Design 1.1)."""
+    open the Jira backend (TCW-116 Design 1.1). Each finding names its check,
+    and `run`, when given, is told which checks ran and why any did not."""
     notes = [] if notes is None else notes
+    run = Run() if run is None else run
     from tcw.store.project import FsProjectRegistry
 
     # The configuration first: every layer's problems, and a personal file
     # that version control is tracking (TCW-72 Design 5.5, 10.3). A check of
     # one object leaves them to the whole-project run.
-    configured = config_findings(project_root) if target is None else []
+    configured = of("configuration", config_findings(project_root)) if target is None else []
+    run.did("configuration", "projects")
     graph_problems = FsProjectRegistry.open(project_root).check()
     if graph_problems:
-        return [*configured, *graph_problems]
+        run.skip(PROJECTS_STOP, *AFTER_PROJECTS)
+        return [*configured, *of("projects", graph_problems)]
     registry = FsProjectRegistry.open(project_root).require_valid()
     # Over the projects this checkout can open. A partial graph makes this scan
     # narrower, never wrong: it can miss a collision a complete checkout would
     # catch, and cannot invent one. The unreachable edges themselves are reported
     # by `tcw validate`'s caller, so they are not silently dropped here.
     from tcw.locate import Locator
-    shared = _store_overlaps(Locator.of(project_root))
+    shared = of("stores", _store_overlaps(Locator.of(project_root)))
+    run.did("stores")
     if shared:
+        run.skip("a problem with the stores stops it", *AFTER_PROJECTS[1:])
         return [*configured, *shared]
     if target is not None and target.axis == "work":
         return _work_target_findings(project_root, registry, target)
     unusable = _location_findings(project_root)
     if target is None:
-        configured = [*configured, *(f for f in unusable.values() if f is not None),
-                      *_unreadable_defaults(project_root),
-                      # One at its local path is reported above, or at its key.
-                      *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
-                        for root, why, said in closed_stores(project_root) if not said)]
+        for comp, said in unusable.items():
+            run.skip("its store is not on this machine"
+                     if said is not None and said.severity == "unresolved"
+                     else STORE_UNUSABLE, comp)
+        closed = closed_stores(project_root)
+        # It opens and reads as empty, so its check would find nothing.
+        run.skip("its store cannot be read", *(comp for *_, comp in closed))
+        configured = [*configured, *of("stores", [
+            *(f for f in unusable.values() if f is not None),
+            *_unreadable_defaults(project_root),
+            # One at its local path is reported above, or at its key.
+            *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
+              for root, why, said, _ in closed if not said)])]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
     if target is not None:
         roots = _target_roots(project_root, target)
@@ -828,13 +916,15 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
             return [Finding("error", target.ref, f"no such {target.axis} object")]
     else:
         roots = [r for r in _scan_roots(project_root, trees) if _exists(r)]
-    problems, yaml_syntax_error = _file_findings(project_root, roots)
+    problems, yaml_syntax_error = _file_findings(project_root, roots, run)
+    run.did("files", "links")
     problems = [*configured, *problems]
 
     # (c) component checks — skipped when (a) found a file they'd re-raise on
     if yaml_syntax_error:
         notes.append("taxonomy and capabilities checks skipped: a YAML problem "
                      "above stops them")
+        run.skip("a YAML problem stops it", *trees)
     else:
         # Every tree store, one that cannot open included, so `_run_check`
         # says why. The work store is not among them: its checks are (e).
@@ -844,8 +934,9 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
                 continue            # reported once, at its key
             # Before the component's own check, so a project reads "your path is
             # broken" ahead of whatever the store it fell back to has to say.
+            run.did(comp)
             findings = _run_check(project_root, comp, target.ref if target else None,
-                                  unavailable)
+                                  unavailable, run)
             if comp == "capabilities" and target is None \
                     and (failure := _taxonomy_failure(
                         project_root, problems,
@@ -859,8 +950,8 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
                     notes.append("Subject and Feature of the capabilities not checked: "
                                  "the taxonomy cannot be opened, as said above")
                 findings = kept
-            problems += _path_findings(project_root, comp, findings)
-            problems += findings
+            problems += of("stores", _path_findings(project_root, comp, findings))
+            problems += of(comp, findings)
 
     # (d) With the component checks skipped by a YAML problem, each tree store
     # still says whether it can open and whether a pre-2.5.0 store config is
@@ -869,8 +960,8 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     if yaml_syntax_error and target is None:
         for comp, root in trees.items():
             if isinstance(root, ValueError):
-                problems.append(Finding(_store_severity(root),
-                                        _config_file(project_root), f"{comp}: {root}"))
+                problems.append(Finding(_store_severity(root), _config_file(project_root),
+                                        f"{comp}: {root}", "stores"))
                 continue
             try:
                 store = STORE_CLASSES[comp].open(project_root)
@@ -879,18 +970,21 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
                     unavailable.append(e)
                 else:
                     problems.append(Finding("unresolved", _config_file(project_root),
-                                            f"{comp}: {e}"))
+                                            f"{comp}: {e}", "stores"))
                 continue
-            problems += store._legacy_config_problems()
+            problems += of("stores", store._legacy_config_problems())
 
     # (e) The work checks. Not skipped after a YAML problem: they read only the
     # work store, and an unreadable item is one of their own findings.
-    if work and target is None and "work" not in unusable and _checks_work(project_root):
-        findings, note = _work_findings(project_root, registry)
+    if not work:
+        run.skip("it was not asked for", "work")
+    elif target is None and "work" not in unusable and _checks_work(project_root):
+        run.did("work")
+        findings, note = _work_findings(project_root, registry, run)
         # A path that cannot be used, when the store it falls back to opens or
         # is only not fetched; any other failure to open already names it.
-        problems += _path_findings(project_root, "work", findings)
-        problems += findings
+        problems += of("stores", _path_findings(project_root, "work", findings))
+        problems += of("work", findings)
         if note is not None:
             notes.append(note)
 
@@ -1014,7 +1108,8 @@ def _work_target_findings(project_root: Path, registry,
     return problems
 
 
-def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
+def _work_findings(project_root: Path, registry, run: Run | None = None
+                   ) -> "tuple[list, str | None]":
     """Every work finding for a filesystem-mode project, and a note for stderr
     naming the files whose references could not be checked, or None.
 
@@ -1030,20 +1125,24 @@ def _work_findings(project_root: Path, registry) -> "tuple[list, str | None]":
     from tcw.work.open import open_backend, reference_resolver
     from tcw.work.references import reference_problems, stage_problems
 
+    run = Run() if run is None else run
     config_file = _config_file(project_root)
     try:
         backend = open_backend(project_root)
     except InheritedUnavailable:
         # A key the store needs is undecided: its checks are skipped, and the
         # gap's own finding says so (TCW-109 Design 3.6).
+        run.skip("a setting it needs is not available here", "work")
         return [], None
     except ConfigError:
         # Already reported, file by file, by `config_findings`; a key a
         # parent passes with a problem, as a warning there (TCW-109 1.6).
+        run.skip("a problem in the configuration stops it", "work")
         return [], None
     except BackendError as error:
+        run.skip(_store_reason(error.__cause__), "work")
         return [Finding(_store_severity(error.__cause__), config_file,
-                        _config_message(error, project_root))], None
+                        _config_message(error, project_root), "stores")], None
     if isinstance(backend, JiraBackend):
         # Offline: nothing Jira owns is checked here (TCW-71 Design 9.1).
         # Rounds and declarations are files in both modes, so they are

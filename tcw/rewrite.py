@@ -530,7 +530,7 @@ def unreadable_records(active_root: Path, *, capability: bool = False) -> list[s
     (TCW-152)."""
     from tcw.migrate.record import RecordUnusable, read_record as read_migration_record
     from tcw.store.fs import closed_stores
-    out = [f"{path_text(root)}: {why}" for root, why, _ in closed_stores(Path(active_root))]
+    out = [f"{path_text(root)}: {why}" for root, why, _, _ in closed_stores(Path(active_root))]
     if capability:
         try:
             read_migration_record(active_root)

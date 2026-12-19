@@ -4279,8 +4279,8 @@ def closed_store(store) -> str | None:
     return None if closed is None else f"{path_text(store.root)}: cannot be read: {closed}"
 
 
-def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
-    """`(folder, why, said)` for each of the project's three stores this user
+def closed_stores(project_root: Path) -> list[tuple[Path, str, bool, str]]:
+    """`(folder, why, said, component)` for each of the project's three stores this user
     may not read: the store's own folder, or one above it in a checkout of the
     repository it declares. Such a store opens, and holds nothing, or is taken
     for one that is not there (TCW-256, TCW-258). `said` is whether checking
@@ -4311,10 +4311,10 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
                 except ValueError:
                     closed = None
                 if closed:
-                    out.append((closed[0], closed[1], True))
+                    out.append((closed[0], closed[1], True, cls.COMPONENT))
                 continue
             if why is not None:
-                out.append((root, why, local))
+                out.append((root, why, local, cls.COMPONENT))
                 break
             if local:
                 at_path = root
@@ -4325,7 +4325,7 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
                 if declared and _same_root(root, provisioned_store_root(project_root, declared)) \
                         and (closed := _closed_checkout(project_root, declared, clone=False)):
                     # A closed checkout is an error of its manifest entry.
-                    out.append(closed)
+                    out.append((*closed, cls.COMPONENT))
     return out
 
 

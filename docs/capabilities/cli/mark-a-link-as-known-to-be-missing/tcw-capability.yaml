@@ -1,0 +1,6 @@
+tcw-version: 4.0.0
+name: Mark a link as known to be missing
+Status: Supported
+Subject:
+    - tcw.taxonomy/reference
+Feature: tcw.taxonomy/project-registry

@@ -10,6 +10,19 @@ known) or an item slug. A clean run prints nothing on standard output. Standard
 error carries a closing count, such as `2 errors, 1 warning, 0 unresolved`, and
 notes such as a `TCW_PROJECT_<ID>` override in effect.
 
+**Each check is named with its result.** Before the count, standard error has
+one line for each check the project has use for (`configuration`, `projects`,
+`stores`, `files`, `links`, `taxonomy`, `capabilities`, `work`, and `jira` where
+its work is kept there): `pass`, `fail`, or `skip` with the reason. A check that did not
+run, or could not finish, is `skip` and never `pass`. What it found is counted on
+its line.
+
+**A script can let dangling links pass.** `--allow dangling-links` exits 0 when
+every error is a `tcw://` link to something that does not exist. They are still
+printed. Any other error still exits 1. A single link can be marked instead (see
+[Mark a link as known to be
+missing](tcw://tcw.capabilities/cli/mark-a-link-as-known-to-be-missing)).
+
 There are three severities, and only one fails the run:
 
 - `error` — malformed YAML, which includes a value that cannot exist, such as
@@ -23,7 +36,7 @@ There are three severities, and only one fails the run:
   a key or project ID that is not lowercase letters and digits joined by
   single hyphens. A problem with an override variable, `TCW_<KEY>__<PROJECT>`,
   is an error whose `<where>` is `environment` and whose message starts with
-  the variable's name. Any error makes `tcw validate` exit 1.
+  the variable's name. Any error makes `tcw validate` exit 1, except as `--allow` says above.
 - `warning` — for example a `.tcw/tcw-config.local.yaml` or
   `.tcw/tcw-manifest.local.yaml` that version control is tracking, which should
   stay personal; a committed manifest entry overridden on this machine by the
