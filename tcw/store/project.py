@@ -821,9 +821,9 @@ def _duplicate(project_id: str, used: Path, asked_by: Path | None) -> str:
     message = f"duplicate project id '{project_id}' also used by {path_text(used)}"
     variable = FsProjectRegistry._variable_places(project_id)
     if variable is not None:
-        # Read before any manifest, so no entry would help.
-        return (f"{message}; {variable} gave one of the two, so if both are copies of one "
-                f"project, unset it or make it name the other")
+        # No entry would help while it is set.
+        return (f"{message}; {variable} is set, and is read before any manifest, so if both "
+                f"are copies of one project, unset it or make it name the one to use")
     if asked_by is None:
         return message
     return (f"{message}; if both are copies of one project, an entry for '{project_id}' in "
