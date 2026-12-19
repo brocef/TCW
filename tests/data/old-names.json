@@ -1,0 +1,408 @@
+{
+    "2.8.1": {
+        "commands": {
+            "init": [
+                "--capabilities-path",
+                "--id",
+                "--taxonomy-path",
+                "--work-path"
+            ],
+            "provision": [
+                "--component",
+                "--dry-run",
+                "--refresh"
+            ],
+            "validate": [
+                "--no-recurse"
+            ],
+            "serve": [
+                "--no-open",
+                "--port"
+            ],
+            "taxonomy init": [
+                "--id"
+            ],
+            "taxonomy list": [
+                "--local"
+            ],
+            "taxonomy add": [
+                "--kind",
+                "--parent",
+                "--slug",
+                "--vocab"
+            ],
+            "taxonomy show": [],
+            "taxonomy path": [],
+            "taxonomy rm": [],
+            "taxonomy search": [],
+            "taxonomy check": [],
+            "taxonomy extends add": [],
+            "taxonomy extends rm": [],
+            "capabilities init": [
+                "--id"
+            ],
+            "capabilities list": [
+                "--local-only",
+                "--namespace",
+                "--status"
+            ],
+            "capabilities show": [],
+            "capabilities path": [],
+            "capabilities add": [
+                "--status"
+            ],
+            "capabilities set": [
+                "--field",
+                "--status"
+            ],
+            "capabilities reset": [],
+            "capabilities rm": [],
+            "capabilities search": [],
+            "capabilities extends": [
+                "--rm"
+            ],
+            "capabilities check": [],
+            "capabilities drift": [],
+            "work init": [
+                "--id",
+                "--path"
+            ],
+            "work inbox list": [],
+            "work inbox path": [],
+            "work inbox show": [
+                "--ticket"
+            ],
+            "work inbox accept": [
+                "--part",
+                "--ticket",
+                "--title"
+            ],
+            "work nodes": [],
+            "work reconcile": [
+                "--commit",
+                "--complete-when-ready"
+            ],
+            "work delegate": [
+                "--initiative"
+            ],
+            "work escalate": [
+                "--initiative"
+            ],
+            "work tags list": [],
+            "work tags add": [],
+            "work tags rm": [],
+            "work tracker list": [],
+            "work tracker show": [],
+            "work tracker import": [
+                "--initiative",
+                "--parent",
+                "--part",
+                "--title"
+            ],
+            "work tracker create": [
+                "--all",
+                "--dry-run",
+                "--part"
+            ],
+            "work tracker link": [
+                "--part",
+                "--sync-status"
+            ],
+            "work tracker claim": [
+                "--take-over"
+            ],
+            "work tracker release": [
+                "--force"
+            ],
+            "work tracker unlink": [
+                "--reason"
+            ],
+            "work tracker sync": [
+                "--all"
+            ],
+            "work tombstone add": [
+                "--resolution",
+                "--resolved"
+            ],
+            "work new": [
+                "--blocked-by",
+                "--complexity",
+                "--effort",
+                "--epic",
+                "--initiative",
+                "--parent",
+                "--priority",
+                "--tag",
+                "--tags"
+            ],
+            "work list": [
+                "--all",
+                "--incl-desc",
+                "--include-descendants",
+                "--status",
+                "--tag",
+                "--tags"
+            ],
+            "work show": [
+                "--json"
+            ],
+            "work path": [],
+            "work start": [
+                "--force",
+                "--owner",
+                "--take-over",
+                "--worktree"
+            ],
+            "work submit": [],
+            "work rework": [],
+            "work lifecycle": [
+                "--directive",
+                "--json",
+                "--phase",
+                "--stage",
+                "--transition"
+            ],
+            "work docs": [
+                "--json"
+            ],
+            "work stage prompt": [
+                "--no-exec"
+            ],
+            "work stage gate": [
+                "--no-exec"
+            ],
+            "work stage validate": [],
+            "work stage inbox": [
+                "--no-exec"
+            ],
+            "work stage request": [
+                "--no-exec"
+            ],
+            "work stage spec": [
+                "--no-exec"
+            ],
+            "work stage plan": [
+                "--no-exec"
+            ],
+            "work stage implement": [
+                "--no-exec"
+            ],
+            "work stage verify": [
+                "--no-exec"
+            ],
+            "work stage postmortem": [
+                "--no-exec"
+            ],
+            "work procedure prompt": [
+                "--no-exec"
+            ],
+            "work scaffold": [
+                "--force"
+            ],
+            "work edit": [
+                "--blocked-by",
+                "--blocks",
+                "--complexity",
+                "--effort",
+                "--initiative",
+                "--priority",
+                "--tag",
+                "--tags",
+                "--title",
+                "--type",
+                "--unblocked-by",
+                "--untag",
+                "--untags"
+            ],
+            "work rename": [],
+            "work complete": [
+                "--already-integrated",
+                "--branch",
+                "--confirm",
+                "--force",
+                "--resolution"
+            ],
+            "work drop": [
+                "--confirm"
+            ],
+            "work delete": []
+        },
+        "hook-variables": [
+            "TCW_HOOK_ID",
+            "TCW_HOOK_KIND",
+            "TCW_HOOK_PHASE",
+            "TCW_HOOK_ROLE",
+            "TCW_ITEM_PATH",
+            "TCW_NODE_ROOT",
+            "TCW_RESOLUTION",
+            "TCW_SLUG",
+            "TCW_STATUS",
+            "TCW_TRANSITION"
+        ],
+        "resolutions": [
+            "done",
+            "duplicate",
+            "superseded",
+            "wontfix"
+        ]
+    },
+    "3.0.0": {
+        "commands": {
+            "init": [
+                "--capabilities-path",
+                "--id",
+                "--taxonomy-path",
+                "--work-path"
+            ],
+            "provision": [
+                "--component",
+                "--dry-run"
+            ],
+            "validate": [
+                "--remote"
+            ],
+            "serve": [
+                "--no-open",
+                "--port"
+            ],
+            "projects list": [
+                "--json"
+            ],
+            "config show": [
+                "--origin"
+            ],
+            "taxonomy list": [
+                "--json",
+                "--local"
+            ],
+            "taxonomy add": [
+                "--kind",
+                "--parent",
+                "--slug",
+                "--vocab"
+            ],
+            "taxonomy show": [
+                "--json"
+            ],
+            "taxonomy path": [],
+            "taxonomy rm": [],
+            "taxonomy search": [
+                "--json"
+            ],
+            "taxonomy extends add": [],
+            "taxonomy extends rm": [],
+            "capabilities list": [
+                "--json",
+                "--local",
+                "--namespace",
+                "--status"
+            ],
+            "capabilities show": [
+                "--json"
+            ],
+            "capabilities path": [],
+            "capabilities add": [
+                "--status"
+            ],
+            "capabilities set": [
+                "--field",
+                "--status"
+            ],
+            "capabilities reset": [],
+            "capabilities rm": [],
+            "capabilities search": [
+                "--json"
+            ],
+            "capabilities extends add": [],
+            "capabilities extends rm": [],
+            "capabilities drift": [],
+            "work new": [
+                "--assign-me",
+                "--assignee",
+                "--blocked-by",
+                "--complexity",
+                "--effort",
+                "--parent",
+                "--priority",
+                "--project",
+                "--stage",
+                "--tag"
+            ],
+            "work list": [
+                "--all",
+                "--assignee",
+                "--json",
+                "--mine",
+                "--parent",
+                "--stage",
+                "--tag"
+            ],
+            "work show": [
+                "--json"
+            ],
+            "work path": [
+                "--handoff",
+                "--next"
+            ],
+            "work edit": [
+                "--assign-me",
+                "--assignee",
+                "--blocked-by",
+                "--blocks",
+                "--complexity",
+                "--effort",
+                "--parent",
+                "--priority",
+                "--tag",
+                "--title",
+                "--unblocked-by",
+                "--untag"
+            ],
+            "work advance": [
+                "--dry-run",
+                "--force",
+                "--reason",
+                "--to"
+            ],
+            "work discard": [
+                "--reason"
+            ],
+            "work comment": [],
+            "work rename": [],
+            "work stage prompt": [
+                "--no-exec"
+            ],
+            "work procedure": [
+                "--no-exec"
+            ],
+            "work lifecycle": [
+                "--json",
+                "--stage"
+            ],
+            "work docs": [
+                "--json"
+            ],
+            "work tags list": [],
+            "work tags add": [],
+            "work tags rm": [],
+            "work tickets list": [
+                "--json"
+            ],
+            "work tickets adopt": []
+        },
+        "hook-variables": [
+            "TCW_CONFIG_DIR",
+            "TCW_FORCED",
+            "TCW_FROM_STAGE",
+            "TCW_HOOK_ID",
+            "TCW_HOOK_KIND",
+            "TCW_HOOK_PHASE",
+            "TCW_HOOK_ROLE",
+            "TCW_ITEM_PATH",
+            "TCW_PROJECT_ROOT",
+            "TCW_REASON",
+            "TCW_SLUG",
+            "TCW_STAGE"
+        ]
+    }
+}

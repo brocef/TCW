@@ -208,7 +208,7 @@ this order, each only when it applies:
   `projects:` is kept, above the item under `parents:` or `children:` that
   the entry becomes;
 - `a comment that stood above 'projects' stands above '<key>' now; check that
-  it still holds: <comment>`, for a comment directly above `projects:`, which
+it still holds: <comment>`, for a comment directly above `projects:`, which
   goes with it to `parents:` or `children:`;
 - `<axis>.extends: '<id>' is already inherited through parents`, for an
   `extends` naming a project the parent links already pass that axis down
