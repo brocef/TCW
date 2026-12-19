@@ -23,7 +23,7 @@ Two errors of the project lookup (`tcw/store/project.py`) leave out what they kn
 
 ## Design
 
-1. `_answer` keeps the problem of each entry it passes over. When nothing finds the project, the error's remedy starts with them: "`<manifest>` lists it, but that entry was passed over: it places it at `<folder>`, which …; no folder next to `<project>` or enclosing it declares it; correct that entry, or add one to …". With none, the words are today's.
+1. `_answer` keeps the problem of each entry it passes over. When every entry is passed over, the error's remedy starts with them: "one entry was passed over: the entry for '<id>' in `<manifest>` places it at `<folder>`, which …; no folder next to `<project>` or enclosing it declares it; correct that entry, or add one to …". An entry whose folder is only missing, or holds an older copy of the project, is still the one the error is about, as today: fetching or migrating is what helps there. With none, the words are today's.
 2. `_entry_answer` adds to its message, whether the folder is wrong or not there, where the path lands and why that is not read: "its path leads to `<landing>`, but no remote of the checkout there names the repository the entry declares, `<url>`, so it is read beside the main checkout; if the project at `<landing>` is the one meant, add that repository's remote to its checkout, or correct the remote's URL". `passed_over` decides, as for a store, and one function writes the sentence for both.
 
 ## Abstraction litmus test
