@@ -4198,7 +4198,8 @@ def _closed_checkout(project_root: Path, declaration: "RepositoryDeclaration", *
         places.append(checkout_root(project_root, declaration))
     for checkout in places:
         for folder in (checkout, checkout / (declaration.path or ".")):
-            if (why := closed_folder(folder)) is not None:
+            why = closed_folder(folder, enter=folder is checkout)
+            if why is not None:
                 return folder, why, folder == checkout
     return None
 
