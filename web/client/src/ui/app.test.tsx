@@ -4344,6 +4344,26 @@ test("TCW-253 C5: such a save is forgotten when its page is left", async () => {
     expect(reads()).toBe(before)
 })
 
+test.each(["Cancel", "Save"])(
+    "TCW-253 C5: %s uses up such a save, so a later Cancel reads nothing",
+    async (button) => {
+        const { save, cancel, reads } = await lateTitleUnderAForm()
+        await save.release()
+        const before = reads()
+        if (button === "Save") {
+            fireEvent.change(titleField()!, { target: { value: "Again" } })
+            fireEvent.click(screen.getByRole("button", { name: "Save" }))
+        } else cancel()
+        await waitFor(() => expect(reads()).toBe(before + 1))
+        await openProperties()
+        cancel()
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        expect(reads()).toBe(before + 1)
+    }
+)
+
 test("TCW-253 C6: an entry's save that answers under the form for a new one shows when that closes", async () => {
     const fetch = serveCaps([200, ONE_WARNING])
     const hold = await saveAHeld()
