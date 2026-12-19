@@ -13,6 +13,7 @@ import yaml
 from tcw.findings import CHECKS, Finding, Run, counted
 from tests.objectcli import findings, item, obj, project, store, tcw  # noqa: F401  (a fixture)
 from tests.projectfiles import config_file
+from tests.test_inherited_config import jira_mode
 
 FILES = [check for check in CHECKS if check != "jira"]
 
@@ -306,7 +307,7 @@ def test_a_setting_a_missing_parent_decides(tcw, tmp_path):  # noqa: F811
 
 
 def test_a_work_setting_a_missing_parent_may_pass(tcw, tmp_path):  # noqa: F811
-    root = project(tmp_path, work={"backend": "jira", "jira": {"project": "APP"}})
+    root = project(tmp_path, work=jira_mode(jira={"project": "APP"}))
     add(root, "parents: [shop]\n")
     ran = tcw(["validate"], root)
     assert closing(ran)["work"] == "skip: a setting it needs is not available here", ran
