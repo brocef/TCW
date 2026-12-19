@@ -83,6 +83,7 @@ def test_a_jira_project_with_a_broken_work_config_is_not_called_filesystem(
     assert code == 1, captured
     assert "not jira" not in captured.err and "filesystem" not in captured.err
     assert any(line.startswith("error: ") for line in captured.out.splitlines()), captured
+    assert "jira: skip: the work store cannot be opened" in captured.err.splitlines()
 
 
 def configured(tmp_path, fake, change) -> JiraProject:

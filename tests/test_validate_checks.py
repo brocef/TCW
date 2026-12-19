@@ -305,6 +305,22 @@ def test_a_setting_a_missing_parent_decides(tcw, tmp_path):  # noqa: F811
         "skip: a project it inherits from is not available here", said
 
 
+def test_a_work_setting_a_missing_parent_may_pass(tcw, tmp_path):  # noqa: F811
+    root = project(tmp_path, work={"backend": "jira"})
+    item(root, "2026-01-01-x")
+    add(root, "parents: [shop]\n")
+    ran = tcw(["validate"], root)
+    assert closing(ran)["work"] == "skip: a setting it needs is not available here", ran
+
+
+def test_a_work_item_that_cannot_be_read_hides_its_references(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    (store(root, "work") / "2026-01-01-x" / "tcw-work-item.yaml").write_text("stage: [\n")
+    ran = tcw(["validate"], root)
+    assert ran.code == 1 and "references in these files were not checked" in ran.err, ran
+    assert closing(ran)["work"] == "skip (1 error): a file could not be read", ran
+
+
 def test_a_graph_problem_stops_the_jira_check_too(tcw, tmp_path):  # noqa: F811
     root = project(tmp_path, work={"backend": "jira", "jira": {"project": "ABC"}})
     add(root, "parents: [demo]\n")

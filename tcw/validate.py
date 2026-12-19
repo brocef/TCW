@@ -372,25 +372,25 @@ def _taxonomy_failure(project_root: Path, said: list[Finding],
     return None
 
 
-def _unreadable_defaults(project_root: Path) -> dict[str, Finding]:
+def _unreadable_defaults(project_root: Path) -> list[Finding]:
     """An error for each store kept at its default `docs/<store>` that this
-    user may not read, by the store. Such a folder reads as absent or empty, and a project
+    user may not read. Such a folder reads as absent or empty, and a project
     may keep no such store, so nothing else would say it was not checked."""
     from tcw.config import STORE_COMPONENTS
     from tcw.store.fs import load_config
     try:
         config = load_config(project_root / SENTINEL)
     except ValueError:
-        return {}                        # reported where it is read
-    found = {}
+        return []                        # reported where it is read
+    found = []
     for comp in STORE_COMPONENTS:
         section = config.get(comp) if isinstance(config, dict) else None
         if isinstance(section, dict) and section.get("path") is not None:
             continue                     # `_configured_path_problem`'s
         root = project_root / "docs" / comp
         if (closed := closed_folder(root)) is not None:
-            found[comp] = Finding("error", _rel(root, project_root),
-                                  f"cannot be read: {closed}")
+            found.append(Finding("error", _rel(root, project_root),
+                                 f"cannot be read: {closed}"))
     return found
 
 
@@ -901,11 +901,11 @@ def stopped_at_projects(project_root: Path, run: Run) -> None:
     run.skip(PROJECTS_STOP, "stores", "files", "links", *_kept_stores(project_root))
 
 
-def _stores_unread(project_root: Path, unusable: dict, closed: list, defaults: dict,
-                   trees: dict) -> list[str]:
+def _stores_unread(project_root: Path, unusable: dict, closed: list, trees: dict
+                   ) -> list[str]:
     """The stores whose files the scan of files and links cannot see, since
     they are closed, not fetched, or not where the configuration says."""
-    unread = {*unusable, *defaults, *(comp for *_, comp in closed),
+    unread = {*unusable, *(comp for *_, comp in closed),
               *(comp for comp, root in trees.items() if not isinstance(root, Path))}
     try:
         WorkLocation.open(project_root)
@@ -955,25 +955,23 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
         return _work_target_findings(project_root, registry, target)
     unusable = _location_findings(project_root)
     closed: list = []
-    defaults: dict[str, Finding] = {}
     if target is None:
         for comp, said in unusable.items():
             run.skip("its store is not on this machine"
                      if said is not None and said.severity == "unresolved"
                      else STORE_UNUSABLE, comp)
         closed = closed_stores(project_root)
-        defaults = _unreadable_defaults(project_root)
         # It opens and reads as empty, so its check would find nothing.
-        run.skip("its store cannot be read", *(comp for *_, comp in closed), *defaults)
+        run.skip("its store cannot be read", *(comp for *_, comp in closed))
         configured = [*configured, *of("stores", [
             *(f for f in unusable.values() if f is not None),
-            *defaults.values(),
+            *_unreadable_defaults(project_root),
             # One at its local path is reported above, or at its key.
             *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
               for root, why, said, _ in closed if not said)])]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
     if target is None:
-        unread = _stores_unread(project_root, unusable, closed, defaults, trees)
+        unread = _stores_unread(project_root, unusable, closed, trees)
         if unread:
             run.skip(f"the {' and '.join(unread)} store{'s were' if unread[1:] else ' was'} "
                      f"not read", "files", "links")
