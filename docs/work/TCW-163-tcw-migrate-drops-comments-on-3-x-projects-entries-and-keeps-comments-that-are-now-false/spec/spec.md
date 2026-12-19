@@ -26,7 +26,7 @@ A comment stays with what it is about, and the person is told which to read agai
 
 ## Design
 
-1. A comment on an entry of `projects:`, on its lines or on the lines directly above it, is written above the item the entry becomes under `parents:` or `children:`. An entry in the manifest only has no item there; its comment is dropped and named, as today.
+1. A comment on an entry of `projects:`, on its lines or between it and the entry before it, is written above the item the entry becomes under `parents:` or `children:`. An entry in the manifest only has no item there; its comment is dropped and named, as today.
 2. The comment lines directly above `projects:`, with no empty line between, go with the block: above `parents:`, or `children:` without parents. Where neither is written, they are dropped and named. Where `projects:` is the first key of the file they stay, since they may be about the whole file.
 3. A comment on or above a relation's name (`parent:`) has no line of its own afterwards. It is dropped and named, as today.
 4. Each comment moved by 2 is named in the output, with the request to check that it still holds. One moved by 1 is not: it stays with its project.

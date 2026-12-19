@@ -15,7 +15,7 @@ By TCW-166's rule B20 is right in both.
 
 ## Problem
 
-`Family._links_of` (`tcw/migrate/family.py`) gives a 3.x project's `parent` and `upstream` entries until its links are predicted, and the predicted ones after. The second list also holds the projects that its `extends` entries name. Which list a placement is made with depends on when the walk gets there. TCW-261 added those projects for one question only (`_parents_of`).
+`Family._links_of` (`tcw/migrate/family.py`) gives a 3.x project's `parent` and `upstream` entries until its links are predicted, and the predicted ones after. The second list also holds the projects that its `extends` entries name. Which list a placement is made with depends on when the walk gets there. TCW-261 added those projects for one question only (`_parents_of`). The second cause was found while the tests were written: `_settle` looks at each link once, when its project is reached, and a manifest reached later is never compared.
 
 ## Goals
 
@@ -29,6 +29,7 @@ One answer, whenever it is asked.
 
 1. Until it is predicted, a 3.x project's links are its `parent` and `upstream` entries and the projects its `extends` entries name, each of which becomes a parent link. This holds for the active project and for related ones, so the second families that TCW-165 builds follow the same rule.
 2. `_parents_of` needs no case of its own any more.
+3. When a walk places more projects, the links looked at so far are compared again.
 
 ## Abstraction litmus test
 
@@ -47,4 +48,5 @@ No operation is added or changed. The migration is of a filesystem project's own
 
 ## Risks
 
+- TCW 4 does not refuse the reproduction's layout: it takes the place it reads first. B20 stops there by TCW-166's decision, since the result depends on an order this run cannot know. This item does not change that decision.
 - A run that went through by the order of its children stops. TCW 4 could have read either manifest first.

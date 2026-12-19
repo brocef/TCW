@@ -39,7 +39,7 @@ No operation is added or changed.
 
 ## Acceptance criteria
 
-1. Removing any row of the command table, or a flag from its first column, fails a test.
+1. Removing the rows that name a command of 2.8.1, or a flag that the command lost, fails a test. (A command may be in two rows.)
 2. A second column naming a command, flag or hook variable that 3.0.0 does not have fails a test.
 3. `project`, `created`, `start` and `transitions` each need a row for each place they were in.
 4. The kept file equals what the script writes from the tags.
