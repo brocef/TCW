@@ -34,7 +34,7 @@ from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE_FILES,
                                 read_record, walk)
 from tcw.reference_fields import Field, fields_of
-from tcw.output import path_text
+from tcw.output import path_text, shown
 from tcw.store.yaml_source import safe_load
 from tcw.work.layout import STARTS_FILE
 
@@ -553,7 +553,8 @@ _PART = r"A-Za-z0-9_\-"
 def mentions(active_root: Path, changes: Changes) -> list[str]:
     """Every line of a text file in the three stores that still names an
     old identifier, by full identifier or by its id-path as a whole sequence
-    of parts (Design 6.4): `<file>:<line>: names <old>, not rewritten`. A
+    of parts (Design 6.4): `<file>:<line>: names <old>, not rewritten`, the
+    file as the other lines of a rename spell it (`shown`). A
     file that is not UTF-8 is skipped."""
     olds = [old for old, _ in changes]
     right = rf"(?![{_PART}]|/[{_PART}])"
@@ -569,5 +570,5 @@ def mentions(active_root: Path, changes: Changes) -> list[str]:
         for number, line in enumerate(lines, start=1):
             for old, pattern in patterns:
                 if pattern.search(line):
-                    out.append(f"{path_text(file)}:{number}: names {old}, not rewritten")
+                    out.append(f"{shown(file)}:{number}: names {old}, not rewritten")
     return out

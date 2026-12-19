@@ -28,7 +28,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Iterator
 
 import yaml
 
@@ -786,12 +786,13 @@ def move_object_folder(store_root: Path, old_path: str, new_path: str) -> list[s
     return created
 
 
-def remove_emptied(store_root: Path, old_path: str) -> list[str]:
+def remove_emptied(store_root: Path, old_path: str) -> Iterator[str]:
     """Remove each folder above `old_path` that a move left completely
     empty, from the deepest up to the store root or the first that still
-    holds anything, hidden files included (Design 5.3). Returns them."""
+    holds anything, hidden files included (Design 5.3). Gives each one as
+    soon as it is gone, so that a caller names it even when the next cannot
+    be removed and raises; a caller has to go through them all."""
     root = Path(store_root)
-    removed: list[str] = []
     parts = old_path.split("/")[:-1]
     for depth in range(len(parts), 0, -1):
         rel = "/".join(parts[:depth])
@@ -803,5 +804,4 @@ def remove_emptied(store_root: Path, old_path: str) -> list[str]:
             if error.errno in (errno.ENOTEMPTY, errno.EEXIST):
                 break
             raise
-        removed.append(rel)
-    return removed
+        yield rel

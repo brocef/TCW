@@ -196,7 +196,7 @@ RENAME = "no command can be given a folder whose name breaks that rule: rename i
                             "(<project>.taxonomy/<id-path>), and an id-path holds no '.'"),
     ("2026-01-01-a.b", "work", "'2026-01-01-a.b' names no work item"),
     ("demo.capabilities/cli/has.dot", "capabilities", "the id-part 'has.dot' breaks"),
-    ("has.dot/x", "capabilities", "'dot' is not a namespace"),
+    ("Has.dot/x", "capabilities", "'Has' is not a project ID"),
     ("-x", "work", "the id-part '-x' breaks the rule"),
     ("tcw://demo.capabilities/cli/has.dot", "capabilities", "the id-part 'has.dot' breaks"),
     ("tcw://demo.taxonomy/has.dot", "taxonomy", "the id-part 'has.dot' breaks"),
@@ -215,6 +215,22 @@ def test_input_naming_a_folder_that_breaks_the_rule_says_to_rename_it(text, name
     assert says in message and "letters, digits, '-' and '_'" in message, message
     assert message.endswith(RENAME), message
     assert "write" not in message.replace(RENAME, ""), message
+
+
+@pytest.mark.parametrize("text, says", [
+    ("Demo.work/x", "'Demo' is not a project ID (lowercase letters and digits"),
+    ("local.work/x", "'local' is a reserved project ID"),
+    ("demo.wrok/x", "'wrok' is not a namespace (one of taxonomy, capabilities, work)"),
+    ("demo.Work/x", "'Work' is not a namespace"),
+    ("demo.path/x", "'path' is not a namespace"),
+])
+def test_a_mistyped_project_or_namespace_is_not_a_folder_to_rename(text, says):
+    """TCW-156: the other of the two is right, so it is no folder's name."""
+    with pytest.raises(MalformedId) as caught:
+        sort_input(text, "work", KEY)
+    message = str(caught.value)
+    assert message.startswith(f"{text!r} is not a full identifier: ") and says in message
+    assert "rename" not in message and "id-part" not in message, message
 
 
 @pytest.mark.parametrize("text", ["cli//x", "cli/", "demo.work/x//y",

@@ -125,7 +125,7 @@ def test_an_emptied_read_only_folder_is_removed(tmp_path):
     organising = store / "ns"
     organising.mkdir(parents=True)
     read_only(organising)
-    assert remove_emptied(store, "ns/gone") == ["ns"]
+    assert list(remove_emptied(store, "ns/gone")) == ["ns"]
     assert not organising.exists()
 
 
