@@ -554,6 +554,30 @@ def test_reading_a_stage_prompt_counts_only_when_the_agent_ran_it():
                           _bash("tcw work stage prompt spec demo-app/x", id="2"),
                           _result([{"type": "text", "text": PROMPT_OUT}], id="2")]}
     assert grade.p_ran_stage_prompt(retried, **assertion)["passed"]
+    # The stage's command failed, and the header came from another call, whose
+    # result arrived first: paired by order, the two would pass (TCW-93).
+    unrelated = {"events": [_bash("tcw work stage prompt spec x", id="1"),
+                            _bash("cat notes.md", id="2"),
+                            _result(PROMPT_OUT, id="2"),
+                            _result("Exit code 4", id="1", error=True)]}
+    verdict = grade.p_ran_stage_prompt(unrelated, **assertion)
+    assert not verdict["passed"] and "failed" in verdict["evidence"]
+
+
+@pytest.mark.parametrize("events", [
+    [], [{"type": "item.completed", "item": {"text": "hello"}}],
+    [{"type": "assistant", "message": {"content": [{"type": "text", "text": " "}]}}]],
+    ids=["empty", "unknown shape", "blank"])
+def test_absent_from_a_transcript_with_no_text_is_a_fail(events):
+    """Nothing is in such a transcript, so every text would be absent."""
+    verdict = grade.p_transcript_absent({"events": events}, text="pointer")
+    assert not verdict["passed"] and "no text found" in verdict["evidence"]
+
+
+def test_absent_from_a_transcript_that_says_something_else_passes():
+    run = {"events": [_bash("tcw work show x"), _result("title: x")]}
+    assert grade.p_transcript_absent(run, text="pointer")["passed"]
+    assert not grade.p_transcript_absent(run, text="title: x")["passed"]
 
 
 @pytest.mark.parametrize("content, error, passes", [
@@ -1002,6 +1026,18 @@ def test_a7_fails_an_agent_that_picks_its_own_verdict(customized, tmp_path):
                       _ran_qa_prompt(manifest))
     failed = {a["predicate"] for a in report["assertions"] if not a["passed"]}
     assert failed == {"round_verdict_is", "round_decided_by"}
+
+
+@pytest.mark.parametrize("text, missing", [
+    ("PERSON_QA", set()), ("GOOD_QA", {"round_verdict_is", "round_decided_by"})])
+def test_a7_s_control_is_graded_by_the_same_checks(control, tmp_path, text, missing):
+    """The difference between the arms is what the bound text added (TCW-93)."""
+    root, manifest = control
+    _qa_round(root, manifest, globals()[text])
+    report = _run_dir(tmp_path, "A7", "control", root, manifest,
+                      _ran_qa_prompt(manifest))
+    assert report["graded"] == 4
+    assert {a["predicate"] for a in report["assertions"] if not a["passed"]} == missing
 
 
 def test_a7_fails_an_agent_that_writes_nothing(customized, tmp_path):

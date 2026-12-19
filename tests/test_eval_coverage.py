@@ -133,7 +133,10 @@ def test_both_qa_cases_are_axis_a_and_ask_for_what_the_spec_names():
     assert default["arms"] == ["control"]
     person, pargs = by_shape["person"]
     assert pargs["round_verdict_is"]["verdict"] == "rejected"
-    assert person["arms"] == ["customized"]
+    # The prompt names the person and the verdict, so only the control shows
+    # whether the bound text added anything (TCW-93).
+    assert person["arms"] == ["customized", "control"]
+    assert all("arm" not in a for a in person["assertions"])
     assert "rejected" in person["prompt"]
 
 

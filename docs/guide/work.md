@@ -661,7 +661,10 @@ its own:
   is given. It runs no checks. An agent runs it before working a stage, and
   reads all of it: its first line says how many lines long it is, and that a
   subagent handed the stage loads it the same way, never from a summary or an
-  excerpt. An empty item argument (`''`) counts as no item. Under Claude Code
+  excerpt. When the text has more than 28,000 characters, a `note:` line on
+  standard error comes before it: Claude Code shows a command's output whole
+  only up to about 30,000, so an agent that sees part of the text saves it to
+  a file and reads that. An empty item argument (`''`) counts as no item. Under Claude Code
   the `stage-prompt` skill loads the whole text into the agent, and the
   `stage-subagent` skill hands a stage to a subagent that starts with it; see
   [Using TCW from an AI harness](ai-harness.md#every-skill).

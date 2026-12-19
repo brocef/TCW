@@ -650,6 +650,13 @@ def _personal_note(project: str, root: Path, key_path: tuple) -> None:
     personal_note(root, key_path)
 
 
+#: A stage's text longer than this is announced. Of the harnesses TCW runs
+#: under, Claude Code shows the least of a command's output whole, about
+#: 30,000 characters (TCW-209 saw 29,028 arrive and 37,380 not); Codex shows
+#: about 40,000 and Pi 50 KB (TCW-227).
+LONG_STAGE = 28_000
+
+
 def _stage_prompt(args) -> int:
     from tcw.work.resolve import stage_footer, stage_header, stage_prompt
     step = table_stage(args.stage)
@@ -685,6 +692,14 @@ def _stage_prompt(args) -> int:
             # Every `<slug>` in the output names this item (TCW-74 Design
             # 4.2): the same full identifier hooks receive as TCW_SLUG.
             res.text = res.text.replace("<slug>", str(item.slug))
+        length = len(res.text) + 1                  # with its last line end
+        if length > LONG_STAGE:
+            # Before the text: an output cut short shows its start, and the
+            # stage skills send standard error to the same place.
+            _say(f"note: these instructions are {length:,} characters long, and Claude "
+                 f"Code shows a command's output whole only up to about 30,000. If you "
+                 f"see only part of them, save the output to a file and read that to "
+                 f"its end.")
     return _print_resolution(res, label, args.no_exec)
 
 

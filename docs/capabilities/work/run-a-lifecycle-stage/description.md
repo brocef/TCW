@@ -12,4 +12,6 @@ Errors go to stderr and print nothing on stdout, so a pipeline receives the whol
 
 I name the item by its full identifier (`<project>.work/<id-path>`) or its folder name, or by its ticket key when the project keeps its items in Jira. An item in another project resolves against that project's configuration.
 
+When the instructions are longer than 28,000 characters, a `note:` line on standard error comes before them. It says how long they are, that Claude Code shows a command's output whole only up to about 30,000 characters, and to save them to a file if I see only a part.
+
 When my personal configuration files changed the list being composed, a `note:` line on standard error names them, so I can tell my own additions from the team's.

@@ -134,6 +134,7 @@ class Family:
     _climbed: set = field(default_factory=set, repr=False)
     _settled: set = field(default_factory=set, repr=False)
     _conflicts: dict = field(default_factory=dict, repr=False)
+    _told: set = field(default_factory=set, repr=False)
     _manifests: dict = field(default_factory=dict, repr=False)
     _peeked: dict = field(default_factory=dict, repr=False)
 
@@ -151,7 +152,7 @@ class Family:
         blocker is already recorded."""
         if project_id == self.active.id:
             return self.active
-        placed = self.placed.get(project_id) or self._walk_to(project_id)
+        placed = self._place(project_id)
         if placed is not None and placed.how == "conflict":
             self._recall_conflict(placed)
             return None
@@ -168,12 +169,14 @@ class Family:
 
     def quiet(self, project_id: str) -> Member | None:
         """`member` for a reading that can go without: the project read when
-        it is here, else None, with no B5."""
+        it is here, else None, with no B5. Why a project is not placed is
+        recorded only where TCW 4 will meet the same conflict (`_stops`)."""
         if project_id == self.active.id:
             return self.active
-        placed = self.placed.get(project_id) or self._walk_to(project_id)
+        placed = self._place(project_id)
         if placed is not None and placed.how == "conflict":
-            self._recall_conflict(placed)
+            if self._stops((placed.id, placed.declared_by)):
+                self._recall_conflict(placed)
             return None
         if project_id in self.read:
             return self.read[project_id]
@@ -216,17 +219,79 @@ class Family:
         if blocker not in self.blockers:
             self.blockers.append(blocker)
 
+    def _place(self, project_id: str) -> Placed | None:
+        """Where `project_id` is. A conflict is kept only until another
+        relative places the project, so it is asked again (TCW-261)."""
+        placed = self.placed.get(project_id)
+        return placed if placed is not None and placed.how != "conflict" \
+            else self._walk_to(project_id)
+
     def _walk_to(self, project_id: str) -> Placed | None:
+        """`_walk`, then each conflict met so far that stops the run
+        whoever needs the project (`_stops`) recorded. Any other is recorded
+        only when the conversion must read the project (`member`): TCW 4
+        never asks for it (TCW-261). A caller that sets `blockers` back to
+        an earlier list (a conversion run again) gets them back here."""
+        placed = self._walk(project_id)
+        for key, blocker in self._conflicts.items():
+            if blocker not in self.blockers and self._stops(key):
+                self.blockers.append(blocker)
+        return placed
+
+    def _stops(self, key: tuple[str, str]) -> bool:
+        """Whether the conflict kept under `key`, `(project, asker)`, stops
+        the run even when nothing needs the project: it does not depend on
+        who asks (`_told`), or TCW 4 will follow that link."""
+        named, asker = key
+        return key in self._told or self._followed(asker, named)
+
+    def _followed(self, asker: str, named: str) -> bool:
+        """Whether TCW 4, run in the active project once it is migrated,
+        follows the link from `asker` to `named`: up, the parents of the
+        active project and of its ancestors (`_walk_up`); down, its children
+        and theirs (`_walk_down`)."""
+        return any(asker in self._reached(links) and named in links(asker)
+                   for links in (self._parents_of, self._children_of))
+
+    def _parents_of(self, project_id: str) -> list[str]:
+        """Its parents. Each project that an `extends` of the active project
+        names counts, also before the conversion makes it one."""
+        found = [link.id for link in self._links_of(project_id)]
+        if project_id == self.active.id:
+            from tcw.migrate.config import extended_by
+            found += [pid for ids in extended_by(self.active.raw).values() for pid in ids]
+        return found
+
+    def _children_of(self, project_id: str) -> list[str]:
+        member = self.active if project_id == self.active.id else self.read.get(project_id)
+        if member is None:
+            return []
+        return [r.id for r in member.relations() if r.kind == "children"] \
+            if member.three_x else _named_4(member)[1]
+
+    def _reached(self, links) -> set[str]:
+        """The active project and every one reached from it by `links`
+        (`_parents_of` or `_children_of`)."""
+        seen, queue = {self.active.id}, [self.active.id]
+        while queue:
+            new = set(links(queue.pop())) - seen
+            seen |= new
+            queue += new
+        return seen
+
+    def _walk(self, project_id: str) -> Placed | None:
         """3.x's registry walk (`_visit` and `_follow_edges`,
         `tcw/store/project.py:476-551` at v3.0.2), made only as far as it
         takes to reach `project_id`: from each project reached across a
         `parent` or `children` entry, every entry it holds; from one reached
         across an `upstream` entry, nothing. Each project the walk passes
-        through is read."""
+        through is read. The first entry that places a project is kept; one
+        whose answer is a conflict places nothing, and is kept only while no
+        other does."""
         from tcw.store.project import worktree_anchors
         anchors = worktree_anchors(self.active.folder)
         frontier = [p for p in self.placed.values() if p.relation.kind != "upstream"]
-        seen = {self.active.id, *self.placed}
+        seen = {self.active.id, *(i for i, p in self.placed.items() if p.how != "conflict")}
         while frontier:
             step = frontier.pop(0)
             if not step.here:
@@ -239,14 +304,17 @@ class Family:
             for relation, folder, how in self._edges(member, anchors):
                 if relation.id in seen:
                     continue
-                seen.add(relation.id)
                 placed = Placed(relation.id, folder, how, relation, member.id)
+                if how == "conflict":
+                    self.placed.setdefault(relation.id, placed)
+                    continue
+                seen.add(relation.id)
                 self.placed[relation.id] = placed
                 if relation.id == project_id:
                     return placed
                 if relation.kind != "upstream":
                     frontier.append(placed)
-        return None
+        return self.placed.get(project_id)
 
     # ── A migrated member's relatives, placed as TCW 4 places them ──────────
 
@@ -319,14 +387,38 @@ class Family:
 
     def _decide(self, project_id: str, member: Member,
                 anchors: tuple[Path, Path] | None) -> _Answer4:
+        if project_id == self.active.id:        # TCW 4 looks nowhere for it
+            return _Answer4(self.active.folder, "search", 1)
         roots = self._consulted(member, project_id)
+        above = self._reached(self._parents_of)
         for step, root in enumerate([member, *roots]):
             layers = self._layers(root.folder, anchors)
             if layers.problem is not None:
                 return self._manifest_unread(project_id, member, layers)
+            # TCW 4 walks up before it reads any child, so when it asks for an
+            # ancestor of the active project, no project below is read yet.
+            # It checks the search's answer later against an entry there that
+            # finds the project, and passes over one that is wrong
+            # (`_recheck_search_answers`). The active project is 3.x, and its
+            # own links are never placed here.
+            later = member.id in above and root.id not in above
+            if project_id in layers.refused:
+                if later:
+                    continue
+                return self._entry_refused(project_id, member, *layers.refused[project_id])
             entries = _merged(layers.entries)
             if project_id in entries:
-                return _entry_answer(entries[project_id][0], 1 if step == 0 else 2)
+                folder, entry = entries[project_id]
+                answer = _entry_answer(folder, 1 if step == 0 else 2)
+                wrong = _wrong_holder(folder, project_id)
+                if wrong is not None and later:
+                    continue
+                if wrong is not None:
+                    return self._entry_refused(
+                        project_id, member, entry.file,
+                        f"entry for '{project_id}' places it at {path_text(folder)}, {wrong}")
+                return answer if step == 0 else self._agreed(project_id, member, answer,
+                                                             entry.file, anchors)
         found = search_4(member.folder, project_id, anchors)
         if len(found) == 1:
             return _Answer4(found[0], "search", 0)
@@ -336,6 +428,44 @@ class Family:
             if passing is not None:
                 return passing
         return _Answer4(member.folder.parent / project_id, "absent", 0)
+
+    def _entry_refused(self, project_id: str, member: Member, file: Path,
+                       why: str) -> _Answer4:
+        """B5 for a project whose deciding manifest entry TCW 4 refuses
+        (`FsProjectRegistry._entry_answer`), since nothing else is asked then
+        (TCW-261)."""
+        return self._conflict(project_id, member, Blocker(
+            "B5", str(file), why, "correct the entry, then run 'tcw migrate' again"), 1)
+
+    def _agreed(self, project_id: str, member: Member, answer: _Answer4, file: Path,
+                anchors: tuple[Path, Path] | None) -> _Answer4:
+        """`answer`, from the entry of another project's manifest, `file`,
+        when the search from `member` finds `project_id` nowhere else. Where
+        it does, TCW 4 fails the lookup (`_search_conflict`): B20
+        (TCW-261)."""
+        from tcw.project_files import MANIFEST
+        from tcw.store.project import _same_place_in_two_checkouts
+        for match in search_4(member.folder, project_id, anchors):
+            if _probe_4(match).kind != "project":       # no match to TCW 4
+                continue
+            if _identity(match) == _identity(answer.folder) \
+                    or _same_place_in_two_checkouts(match, answer.folder):
+                continue
+            return self._conflict(project_id, member, Blocker(
+                "B20", str(member.folder / MANIFEST),
+                f"project '{project_id}' is found at {path_text(match)} by the search from "
+                f"{path_text(member.folder)}, and placed at {path_text(answer.folder)} by "
+                f"{path_text(file)}; TCW 4 refuses to choose",
+                f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)}, "
+                f"which is read first, then run 'tcw migrate' again"), answer.step)
+        return answer
+
+    def _conflict(self, project_id: str, member: Member, blocker: Blocker,
+                  step: int) -> _Answer4:
+        """`project_id` not placed, asked from `member`, for `blocker`'s
+        reason, which `_walk_to` or `_recall_conflict` records."""
+        self._conflicts[(project_id, member.id)] = blocker
+        return _Answer4(member.folder.parent / project_id, "conflict", step)
 
     def _manifest_unread(self, project_id: str, member: Member,
                          layers: Layers4) -> _Answer4:
@@ -347,10 +477,8 @@ class Family:
             f"{layers.problem}; until this manifest can be used, it is not known where the "
             f"projects are that '{member.id}' names",
             "mend what the line names, then run 'tcw migrate' again")
-        if blocker not in self.blockers:
-            self.blockers.append(blocker)
-        self._conflicts[(project_id, member.id)] = blocker
-        return _Answer4(member.folder.parent / project_id, "conflict", 1)
+        self._told |= {(project_id, member.id)}     # TCW 4 reads it for any question
+        return self._conflict(project_id, member, blocker, 1)
 
     def _in_passing(self, project_id: str, roots: list[Path],
                     anchors: tuple[Path, Path] | None) -> _Answer4 | None:
@@ -441,10 +569,6 @@ class Family:
         for project_id in named:
             key = (project_id, member.id)
             if key in self._settled:
-                # A caller that sets `blockers` back to an earlier list (a
-                # conversion run again) gets this one back on the next walk.
-                if key in self._conflicts and self._conflicts[key] not in self.blockers:
-                    self.blockers.append(self._conflicts[key])
                 continue
             self._settled.add(key)
             answer = self.answers[key]
@@ -460,6 +584,9 @@ class Family:
                     holders.setdefault(_identity(folder), (folder, entry.file))
             if len(holders) < 2:
                 continue
+            self._told |= {key}
+            if key in self._conflicts:          # `_agreed` has said it already
+                continue
             (one, by_one), (two, by_two) = sorted(holders.values(),
                                                   key=lambda h: (str(h[1]), str(h[0])))[:2]
             blocker = Blocker(
@@ -468,8 +595,6 @@ class Family:
                 f"and at {path_text(two)} by {path_text(by_two)}; which TCW 4 uses depends on the order it reads them",
                 f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)} "
                 f"(or remove one of the two), then run 'tcw migrate' again")
-            if blocker not in self.blockers:
-                self.blockers.append(blocker)
             self._conflicts[key] = blocker
             self.answers[key] = _Answer4(answer.folder, "conflict", answer.step)
 
@@ -535,6 +660,54 @@ def _named_4(member: Member) -> tuple[list[str], list[str]]:
 def _entry_answer(folder: Path, step: int) -> _Answer4:
     """A deciding manifest entry's answer: its folder, whatever is there."""
     return _Answer4(folder, "manifest" if declares_project(folder, any_root_file=True) else "absent", step)
+
+
+def _wrong_holder(folder: Path, project_id: str) -> str | None:
+    """What is wrong with `folder` as the place of `project_id`, or None: it
+    holds the project in either form, or nothing, which is "not on this
+    machine". By TCW 4's own reading of the folder and in its words
+    (`FsProjectRegistry._entry_answer`), except that a 3.x copy of the
+    project is accepted, which that refuses."""
+    probe = _probe_4(folder)
+    if probe.kind in ("project", "legacy", "unversioned") and probe.id is not None:
+        return None if probe.id == project_id else \
+            f"which declares '{probe.id}', not '{project_id}'"
+    if probe.kind == "version":
+        return f"whose {SENTINEL} {probe.detail}"
+    if probe.kind in ("unreadable", "unversioned"):
+        return f"whose {SENTINEL} cannot be read: {probe.detail}"
+    try:
+        held = [p.name for p in Path(folder).iterdir()]
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        return (f"which cannot be listed, so whether it is empty is not known: "
+                f"{error.strerror or error}")
+    return f"which is not a TCW project: it holds files and no {SENTINEL}" \
+        if set(held) - {".git"} else None
+
+
+def _probe_4(folder: Path) -> Any:
+    """What TCW 4 finds in `folder` (`FsProjectRegistry._probe`), with one
+    kind more: `unversioned`, a `.tcw/tcw-config.yaml` with no version, which
+    TCW 4 cannot read and this run reads as a 3.x one."""
+    from dataclasses import replace
+    from tcw.store.project import FsProjectRegistry, _Probe
+    path = Path(folder) / SENTINEL
+    text = _text_of(path)
+    if isinstance(text, str):
+        probe = FsProjectRegistry._probe_text(text, path, legacy=False)
+        if probe.kind != "version":
+            return probe
+        data = legacy.read_layer_3x(path, "shared").data
+        return probe if VERSION_KEY in (data or {}) else replace(
+            probe, kind="unversioned", detail="missing or invalid project id")
+    if not isinstance(text, (FileNotFoundError, NotADirectoryError)):
+        return _Probe("unreadable", detail=str(text), file=path)
+    root = Path(folder) / legacy.ROOT_CONFIG
+    text = _text_of(root)
+    return FsProjectRegistry._probe_text(text, root, legacy=True) \
+        if isinstance(text, str) else _Probe("none")
 
 
 def _identity(folder: Path) -> Any:
@@ -612,11 +785,15 @@ class Layers4:
     """The entries of a 4.0 project's two manifests, one mapping per
     manifest, the personal one first: each ID to the folder it names and the
     entry. Or no entries, and the `problem` with `file`, which makes TCW 4
-    use neither manifest and fail a lookup that consults them (TCW-218)."""
+    use neither manifest and fail a lookup that consults them (TCW-218).
+    `refused` has the entries whose path cannot be expanded, with the file
+    and the reason. Only a personal manifest may hold such a path, so each
+    comes before any entry of the shared one (TCW-261)."""
 
     entries: list[dict[str, tuple[Path, Any]]]
     file: Path | None = None
     problem: str | None = None
+    refused: dict[str, tuple[Path, str]] = field(default_factory=dict)
 
 
 def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Layers4:
@@ -631,6 +808,7 @@ def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Laye
                                    root_of)
     from tcw.store.project import entry_config_path, manifest_entries, personal_file
     out: list[dict[str, tuple[Path, Any]]] = []
+    refused: dict[str, tuple[Path, str]] = {}
     files = [] if personal_files_skipped() else [
         (personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors), True)]
     for path, personal in [*files, (Path(folder) / MANIFEST, False)]:
@@ -643,13 +821,14 @@ def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Laye
         for project_id, entry in entries.items():
             try:
                 written = str(Path(entry.path).expanduser())
-            except RuntimeError:                # `~name` naming no user
+            except RuntimeError as error:       # `~name` naming no user
+                refused[project_id] = (path, f"entry for '{project_id}': {error}")
                 continue
             target = root_of(entry_config_path(Path(folder) / SENTINEL, written,
                                                entry.url, anchors))
             layer[project_id] = (target, entry)
         out.append(layer)
-    return Layers4(out)
+    return Layers4(out, refused=refused)
 
 
 def _text_of(path: Path) -> "str | Exception":

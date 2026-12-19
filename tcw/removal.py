@@ -1,10 +1,11 @@
-"""Deleting a file or folder the same way on every system (TCW-236).
+"""Deleting a file or folder, or moving a file over another, the same way on
+every system (TCW-236, TCW-239).
 
-On macOS and Linux, deleting needs write access to the folder that holds
-the entry, not to the entry, so a read-only file is deleted like any other.
-On Windows the read-only attribute stops the delete (`PermissionError`).
+On macOS and Linux, both need write access to the folder that holds the
+entry, not to the entry, so a read-only file is deleted or replaced like any
+other. On Windows its read-only attribute stops both (`PermissionError`).
 Here, on Windows only, an entry refused while it is read-only is made
-writable and deleted again. One refused for any other reason, such as a file
+writable and the step made again. One refused for any other reason, such as a file
 another program holds open, is left as it was found, attribute included,
 and the error is raised.
 """
@@ -35,8 +36,16 @@ def retry_read_only(remove: Callable, name, error: BaseException) -> None:
     one such case, since git hard-links its objects; skipping the retry for
     such a file would leave that clone undeletable (TCW-236 review round 2,
     finding 2)."""
-    if sys.platform != "win32" or not isinstance(error, PermissionError) \
-            or remove not in (os.unlink, os.remove, os.rmdir):
+    if remove not in (os.unlink, os.remove, os.rmdir):
+        raise error
+    _again_writable(lambda: remove(name), name, error)
+
+
+def _again_writable(step: Callable[[], object], name, error: BaseException) -> None:
+    """Make `step` again after `error` refused it, with `name` made writable,
+    when the read-only attribute is what refused it: the rules of
+    `retry_read_only`, for any step."""
+    if sys.platform != "win32" or not isinstance(error, PermissionError):
         raise error
     try:
         mode = os.lstat(name).st_mode
@@ -46,8 +55,8 @@ def retry_read_only(remove: Callable, name, error: BaseException) -> None:
         raise error
     os.chmod(name, stat.S_IWRITE)
     try:
-        remove(name)
-    except OSError:
+        step()
+    except BaseException:               # a Ctrl-C too leaves the file as it was
         try:
             os.chmod(name, stat.S_IMODE(mode))
         except OSError:
@@ -61,6 +70,16 @@ def remove_file(path: Path | str) -> None:
         os.remove(path)
     except PermissionError as error:
         retry_read_only(os.remove, path, error)
+
+
+def replace_file(source: Path | str, target: Path | str) -> None:
+    """Move `source` over `target`, as `Path.replace` does. A target with the
+    read-only attribute is replaced on Windows too; whether the file then at
+    `target` has the attribute is `source`'s to say."""
+    try:
+        Path(source).replace(target)
+    except PermissionError as error:
+        _again_writable(lambda: Path(source).replace(target), target, error)
 
 
 def remove_empty_folder(path: Path | str) -> None:

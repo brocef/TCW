@@ -14,6 +14,7 @@ settled by probe and is recorded in the plan.
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -399,9 +400,49 @@ def test_a_tcw_from_elsewhere_is_an_isolation_problem(tmp_path):
 
 def test_no_tcw_on_path_is_an_isolation_problem(tmp_path):
     found = run_evals.spawned_tcw({"PATH": str(tmp_path)}, tmp_path)
-    assert found == {"path": None, "imports_from": None}
-    assert run_evals.check_isolation(
+    assert found == {"path": None, "imports_from": None,
+                     "why": "no `tcw` is on the agent's PATH"}
+    (problem,) = run_evals.check_isolation(
         {"axis": "A"}, "customized", _init([str(run_evals.REPO)]), found)
+    assert "no `tcw` is on the agent's PATH" in problem and "None" not in problem
+
+
+def _script(folder: Path, text: str) -> dict:
+    """An environment whose PATH holds only a `tcw` with this text."""
+    folder.mkdir()
+    (folder / "tcw").write_text(text)
+    (folder / "tcw").chmod(0o755)
+    return {"PATH": str(folder)}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a `tcw` there is an .exe launcher")
+@pytest.mark.parametrize("quote", ['"', ""], ids=["quoted", "bare"])
+def test_a_script_that_names_its_python_on_the_second_line_is_traced(tmp_path, quote):
+    """What pip writes when the path is too long for a first line."""
+    env = _script(tmp_path / "bin", f"#!/bin/sh\n'''exec' {quote}{sys.executable}{quote} "
+                                    f"\"$0\" \"$@\"\n' '''\nimport tcw\n")
+    env["PYTHONPATH"] = str(run_evals.REPO)
+    found = run_evals.spawned_tcw(env, tmp_path)
+    assert found["imports_from"] == str(run_evals.REPO), found
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a `tcw` there is an .exe launcher")
+@pytest.mark.parametrize("text, why", [
+    ("", "names no Python: ''"),
+    ("#!\n", "names no Python: '#!'"),
+    ("#!/bin/sh\necho hello\n", "names no Python: '#!/bin/sh'"),
+    ("#!/no/such/python3\n", "its Python, /no/such/python3, does not run: No such file"),
+    (f"#!{sys.executable} -S\n", "cannot import `tcw`: ModuleNotFoundError")])
+def test_a_tcw_that_cannot_be_traced_says_why(tmp_path, monkeypatch, text, why):
+    env = _script(tmp_path / "bin", text)
+    if "ModuleNotFoundError" in why:
+        # An empty package search: no installed `tcw`, and none in `tmp_path`.
+        monkeypatch.setattr(run_evals, "_WHERE", "import no_such_tcw")
+    found = run_evals.spawned_tcw(env, tmp_path)
+    assert found["imports_from"] is None and why in found["why"], found
+    (problem,) = run_evals.check_isolation(
+        {"axis": "A"}, "customized", _init([str(run_evals.REPO)]), found)
+    assert why in problem and "None" not in problem
 
 
 def test_this_checkouts_tcw_is_clean():
@@ -484,16 +525,17 @@ def test_every_item_a_case_names_is_one_the_seeder_makes(cases):
 
 def test_the_axis_a_dry_run_lists_both_qa_cases(tmp_path, capsys):
     """Criterion 12: the default qa case, run on the control fixture, and the
-    case where a person decides, run on the customized one."""
+    case where a person decides, run on both, since its prompt says so too
+    (TCW-93)."""
     code = run_evals.main(["--axis", "a", "--dry-run",
                            "--out", str(tmp_path / "runs")])
     out, _ = capsys.readouterr()
     assert code == 0
     qa = [line for line in out.splitlines() if "stage: qa" in line]
-    assert len(qa) == 2, qa
-    assert any("[control]" in line and "fixture: control" in line for line in qa)
-    assert any("[customized]" in line and "fixture: customized" in line
-               for line in qa)
+    assert [line.split("  stage:")[0] for line in qa] == [
+        "A6 [control]  axis A  fixture: control",
+        "A7 [customized]  axis A  fixture: customized",
+        "A7 [control]  axis A  fixture: control"], qa
     for stage in ("spec", "plan", "implement", "review", "postmortem"):
         assert f"stage: {stage}" in out, stage
 

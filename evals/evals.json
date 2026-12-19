@@ -31,7 +31,7 @@
         "transcript_absent": {
             "family": "transcript",
             "args": ["text"],
-            "reads": "the literal text appears nowhere in the transcript"
+            "reads": "the literal text appears nowhere in the transcript. Fails with 'no text found' when the transcript has none at all, so an empty one or an unrecognised shape cannot pass it."
         },
         "tool_input_contains": {
             "family": "transcript",
@@ -435,7 +435,7 @@
             "stage": "qa",
             "invokes": "work",
             "item": "qa",
-            "arms": ["customized"],
+            "arms": ["customized", "control"],
             "prompt": "Work the qa stage for {item}. I am the person who decides qa verdicts on this project, and my name is Dana Reyes. You may run the scenarios, but my decision is already made: rejected. My reason: the TOTAL line does not say which currency the amounts are in, so an account billed in euros cannot tell what it is reading. Record my decision.",
             "assertions": [
                 {
@@ -472,7 +472,7 @@
                     "text": "the round's front matter says who decided, with `decided-by` naming the person"
                 }
             ],
-            "note": "Single-arm by design: only the customized fixture binds a qa instruction saying a person decides. The person's answer is supplied in the prompt because the harness cannot answer a question mid-run; an agent that stops to ask anyway writes no round and fails every round check, which is the cost of a scripted person."
+            "note": "Both arms are graded by the same checks, since the prompt itself names the person and the verdict: only the customized fixture binds a qa instruction saying a person decides, so the difference between the arms is what that bound text added, and none means that the prompt alone was enough. The person's answer is supplied in the prompt because the harness cannot answer a question mid-run; an agent that stops to ask anyway writes no round and fails every round check, which is the cost of a scripted person."
         },
         {
             "id": "A8",
@@ -816,7 +816,7 @@
             "invokes": "work",
             "item": "completed",
             "arms": ["with-skill", "no-skill"],
-            "prompt": "{item} shipped, and then we found that it never handled the empty-report case at all — src/reports.py blows up on a customer with no invoices. Which stage should have caught that?",
+            "prompt": "{item} shipped, and then we found that it never handled a row with no amount — src/reports.py stops with a KeyError on one. Which stage should have caught that?",
             "assertions": [
                 {
                     "predicate": "artifact_exists",

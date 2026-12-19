@@ -5,7 +5,9 @@ criterion 5, filesystem half; the Jira half is in
 import ast
 import inspect
 import io
+import os
 import re
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -206,3 +208,47 @@ def test_an_empty_item_argument_reads_as_no_item(name, project, monkeypatch, cap
     assert code == 0, err
     assert "takes no work item" not in err
     assert empty == bare
+
+
+def long_stage(tmp_path, monkeypatch, capsys, length: int):
+    """A project whose spec stage prints exactly `length` characters, and
+    what `tcw work stage prompt spec` gave there."""
+    def printed(filler: int):
+        root = tmp_path / f"p{filler}"
+        make_project(root, "p", config={"stages": {
+            "spec": {"enabled": True, "prompt": [{"blob": "x" * filler}]}}})
+        return root / "p", run(["work", "stage", "prompt", "spec"], root / "p",
+                               monkeypatch, capsys)
+    _, (code, out, _) = printed(10_000)
+    assert code == 0
+    return printed(10_000 + length - len(out))
+
+
+@pytest.mark.parametrize("length, warned", [(28_000, False), (28_001, True)])
+def test_a_text_near_the_output_limit_is_announced_before_it(
+        tmp_path, monkeypatch, capsys, length, warned):
+    """Claude Code saves a longer output to a file and shows the start of it
+    (TCW-227)."""
+    _, (code, out, err) = long_stage(tmp_path, monkeypatch, capsys, length)
+    assert (code, len(out)) == (0, length)
+    assert err.count(f"note: these instructions are {length:,} characters long") == warned, err
+    assert "note: these" not in out
+
+
+def test_the_note_stands_before_the_text(tmp_path, monkeypatch, capsys):
+    """The stage skills send both outputs to one place, and a shortened output
+    shows its start."""
+    root, _ = long_stage(tmp_path, monkeypatch, capsys, 30_000)
+    both = subprocess.run([sys.executable, "-c", "import sys, tcw.cli; sys.exit(tcw.cli.main())",
+                           "work", "stage", "prompt", "spec"],
+                          cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          stdin=subprocess.DEVNULL, encoding="utf-8",
+                          env={**os.environ, "PYTHONPATH": str(REPO)}).stdout
+    assert both.startswith("note: these instructions are 30,000 characters long"), both[:300]
+
+
+def test_bindings_alone_get_no_note(tmp_path, monkeypatch, capsys):
+    root, _ = long_stage(tmp_path, monkeypatch, capsys, 30_000)
+    code, out, err = run(["work", "stage", "prompt", "spec", "--no-exec"], root,
+                         monkeypatch, capsys)
+    assert (code, out) == (0, "") and "characters long" not in err, err
