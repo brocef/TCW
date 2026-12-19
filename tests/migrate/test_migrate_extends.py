@@ -250,10 +250,20 @@ def test_an_upstream_listed_after_a_project_that_inherits_it_goes_first(tcw, tmp
                                       {"id": "b", "inherit": ["capabilities"]}]
 
 
+def extending(text: str) -> str:
+    """`text`, a 3.x file, with every upstream passing its capabilities. One
+    that passes nothing takes no part in a conflict (TCW-164), and the
+    families below are about conflicts."""
+    upstream = (yaml.safe_load(text)["projects"] or {}).get("upstream") \
+        if "upstream:" in text else None
+    return text + "".join(["capabilities:\n  extends:\n", *(f"  - {u}\n" for u in upstream)]) \
+        if upstream else text
+
+
 def middle_family(base: Path) -> tuple[Path, Path, Path]:
-    """b's parent is a, and both name core as their upstream: a needs core
-    before it, so b's 3.x order (its parent, then its upstream) cannot be
-    kept."""
+    """b's parent is a, and both name core as their upstream, which passes
+    nothing: b's 3.x order (its parent, then its upstream) and a's need of
+    core before it do not conflict (TCW-164)."""
     core = project(base / "far/core", "id: core\n", git=True)
     a = project(base / "ws", "id: a\nprojects:\n  children:\n    b: b\n"
                              "  upstream:\n    core: ../far/core\n", git=True)
@@ -263,14 +273,14 @@ def middle_family(base: Path) -> tuple[Path, Path, Path]:
 
 
 @pytest.mark.parametrize("first", ["child", "parents"])
-def test_a_middle_project_s_upstream_goes_before_its_parent(tcw, tmp_path, first):
+def test_a_middle_project_s_upstream_is_left_where_it_was_listed(tcw, tmp_path, first):
     from tcw.store.project import FsProjectRegistry, forget_registries
     core, a, b = middle_family(tmp_path)
     order = [b, core, a, b] if first == "child" else [core, a, b]
     for root in order:
         done = migrate(tcw, root)
         assert no_d8(done), done.err
-    assert shared(b)["parents"] == [{"id": "core", "inherit": "none"}, "a"]
+    assert shared(b)["parents"] == ["a", {"id": "core", "inherit": "none"}]
     assert shared(a)["parents"] == [{"id": "core", "inherit": "none"}]
     forget_registries()
     found = FsProjectRegistry.open(b).load_order()
@@ -313,15 +323,16 @@ def test_a_reorder_that_would_change_a_grandchild_s_load_order_is_not_written(tc
     converted, and D8 is reported."""
     for name in ("n1", "n2"):
         migrate(tcw, project(tmp_path / f"far/{name}", f"id: {name}\n", git=True))
-    migrate(tcw, project(tmp_path / "far/n0", "id: n0\nprojects:\n  upstream:\n"
-                                              "    n1: ../n1\n    n2: ../n2\n", git=True))
-    p = project(tmp_path / "ws", "id: p\nprojects:\n  children:\n    kid: kid\n"
-                                 "  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
-                git=True)
+    migrate(tcw, project(tmp_path / "far/n0", extending("id: n0\nprojects:\n  upstream:\n"
+                                                        "    n1: ../n1\n    n2: ../n2\n"),
+                         git=True))
+    p = project(tmp_path / "ws", extending("id: p\nprojects:\n  children:\n    kid: kid\n"
+                                           "  upstream:\n    n0: ../far/n0\n"
+                                           "    n2: ../far/n2\n"), git=True)
     project(tmp_path / "ws/kid", "id: kid\nprojects:\n  parent:\n    p: ..\n"
                                  "  children:\n    grand: grand\n")
-    project(tmp_path / "ws/kid/grand", "id: grand\nprojects:\n  parent:\n    kid: ..\n"
-                                       "  upstream:\n    n2: ../../../far/n2\n")
+    project(tmp_path / "ws/kid/grand", extending(
+        "id: grand\nprojects:\n  parent:\n    kid: ..\n  upstream:\n    n2: ../../../far/n2\n"))
     done = migrate(tcw, p)
     [d8] = [l for l in done.err.splitlines() if l.startswith("  D8 ")]
     assert "using depth-first order n1, n2, n0, p" in d8, d8
@@ -331,13 +342,15 @@ def test_a_reorder_that_would_change_a_grandchild_s_load_order_is_not_written(tc
 def _reorder_family_with(tcw, base: Path, g_upstream: bool) -> tuple[Path, Path]:
     for name in ("n1", "n2"):
         migrate(tcw, project(base / f"far/{name}", f"id: {name}\n", git=True))
-    migrate(tcw, project(base / "far/n0", "id: n0\nprojects:\n  upstream:\n"
-                                          "    n1: ../n1\n    n2: ../n2\n", git=True))
-    p = project(base / "ws", "id: p\nprojects:\n  children:\n    g: g\n"
-                             "  upstream:\n    n0: ../far/n0\n    n2: ../far/n2\n",
-                git=True)
-    g = project(base / "ws/g", "id: g\nprojects:\n  parent:\n    p: ..\n"
-                + ("  upstream:\n    n2: ../../far/n2\n" if g_upstream else ""))
+    migrate(tcw, project(base / "far/n0", extending("id: n0\nprojects:\n  upstream:\n"
+                                                    "    n1: ../n1\n    n2: ../n2\n"),
+                         git=True))
+    p = project(base / "ws", extending("id: p\nprojects:\n  children:\n    g: g\n"
+                                       "  upstream:\n    n0: ../far/n0\n"
+                                       "    n2: ../far/n2\n"), git=True)
+    g = project(base / "ws/g", extending(
+        "id: g\nprojects:\n  parent:\n    p: ..\n"
+        + ("  upstream:\n    n2: ../../far/n2\n" if g_upstream else "")))
     return p, g
 
 
@@ -673,11 +686,11 @@ _ORDER = re.compile(r"load order: .*?using depth-first order ([^;\n]+)")
 
 
 def build(tcw, base: Path, name: str) -> Path:
-    """`FAMILIES[name]` under `base`: every file written, each folder of
+    """`FAMILIES[name]` under `base`: every file written (`extending`), each folder of
     `repos` made a git repository, and each of `premigrate` migrated."""
     entry = FAMILIES[name]
     for folder, text in entry["files"].items():
-        project(base / folder, text)
+        project(base / folder, extending(text))
     for folder in entry["repos"]:
         make(base / folder, {}, git=True)
     for folder in entry["premigrate"]:
