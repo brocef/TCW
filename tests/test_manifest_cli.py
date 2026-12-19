@@ -453,7 +453,7 @@ def test_ac12_one_folder_per_id(tmp_path):
                         if f"in {text} (this machine) that places it at "
                            f"{Path(p).as_posix()} " in errors}
     write_manifest(asker, {"core": str(place)}, local=True)
-    ran, lines = validated(lib)
+    ran, lines = validated(lib, env={"TCW_NO_PERSONAL_CONFIG": None})
     assert "duplicate project id" not in " ".join(lines), lines
 
 

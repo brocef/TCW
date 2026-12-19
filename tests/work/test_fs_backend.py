@@ -375,9 +375,8 @@ def test_a_rename_prints_each_mention_once(tcw_cli, tmp_path):
     (a / "spec" / "spec.md").write_text("intro\nsee 2026-10-01-a\nand 2026-10-01-a\n")
     code, out, err = tcw_cli(["work", "rename", "2026-10-01-a", "new-words"], root)
     assert (code, out) == (0, "p.work/2026-10-01-a -> p.work/2026-10-01-new-words\n")
-    spec = root / "docs" / "work" / "2026-10-01-new-words" / "spec" / "spec.md"
     for number in (2, 3):
-        mention = f"{spec.as_posix()}:{number}: names p.work/2026-10-01-a, not rewritten"
+        mention = f"docs/work/2026-10-01-new-words/spec/spec.md:{number}: names p.work/2026-10-01-a, not rewritten"
         assert err.splitlines().count(mention) == 1, err
 
 
