@@ -265,34 +265,40 @@ def _not_yet(name: str):
 
 
 def collect_findings(project_root: Path, *, notes: list[str] | None = None,
-                     work: bool = True) -> list:
+                     work: bool = True, run=None) -> list:
     """Every finding of an offline `tcw validate` of the project, unprinted,
     with the lines about the run itself appended to `notes`. `work=False`
-    leaves out the work-store checks (`validate`'s section e). Called by
-    `_cmd_validate` and by `tcw migrate`'s check after its run (TCW-116
+    leaves out the work-store checks (`validate`'s section e). `run`, a
+    `tcw.findings.Run`, is told which checks ran and why any did not. Called
+    by `_cmd_validate` and by `tcw migrate`'s check after its run (TCW-116
     Design 2.1)."""
-    from tcw.findings import Finding
-    from tcw.validate import config_findings, validate
+    from tcw.findings import Finding, Run, of
+    from tcw.validate import (NOT_INHERITED, config_findings, stopped_at_projects,
+                              validate)
     notes = [] if notes is None else notes
+    run = Run() if run is None else run
     registry = FsProjectRegistry.open(project_root)
     graph = registry.check()
     if graph:
         # `validate` is not reached, so the configuration findings it would
         # have led with are added here.
-        return [*config_findings(project_root), *graph]
+        stopped_at_projects(project_root, run)
+        return [*of("configuration", config_findings(project_root)), *of("projects", graph)]
     # A project of the family that is not available here, one finding each
     # (TCW-108 Design 6.5); one that this project's own manifests place is
     # reported once, by `manifest_findings` (TCW-107 Design 5.1).
     unavailable: list = []
-    checked = validate(project_root, notes=notes, unavailable=unavailable, work=work)
+    checked = validate(project_root, notes=notes, unavailable=unavailable, work=work, run=run)
     # Where a store check stopped at a project it inherits from (Design 6.5
     # row c), said in that project's one finding.
     inherited = [(e.project, e.axis) for e in unavailable]
     # A gap that left a key of the configuration undecided, after any store
     # check's (TCW-109 Design 3.6).
     from tcw.config import effective
-    inherited += [(gap, "configuration")
-                  for gap in effective(project_root).gaps_withholding]
+    withheld = effective(project_root).gaps_withholding
+    inherited += [(gap, "configuration") for gap in withheld]
+    if withheld:
+        run.skip(NOT_INHERITED, "configuration")
     findings: list[Finding] = registry.availability_findings(inherited)
     findings += registry.manifest_findings(inherited)
     findings += registry.warning_findings()
@@ -301,15 +307,22 @@ def collect_findings(project_root: Path, *, notes: list[str] | None = None,
     warning = registry.load_order().warning
     if warning is not None:
         findings.append(Finding("warning", str(project_root / SENTINEL), warning))
-    return findings + checked
+    return of("projects", findings) + checked
+
+
+#: What `tcw validate --allow` takes: errors that then do not fail the run.
+DANGLING_LINKS = "dangling-links"
 
 
 def _cmd_validate(args: argparse.Namespace) -> int:
     """Findings on stdout, one per line; overrides in effect, what was skipped
-    and the closing count on stderr (TCW-73 Design 6). Exit 1 with any error,
-    5 when `--remote` could not reach Jira, else 0. In this order: the
-    overrides, the findings, the lines about the run, the count (TCW-206)."""
+    and the closing count on stderr (TCW-73 Design 6). Exit 1 with any error
+    that `--allow` does not let pass, 5 when `--remote` could not reach Jira,
+    else 0. In this order: the overrides, the findings, the lines about the
+    run (TCW-206), a line for each check, the count (TCW-14)."""
     from tcw.errors import NO_PROJECT, BackendError, UsageError
+    from tcw.findings import Run, of
+    from tcw.validate import PROJECTS_STOP
     project_root = find_project_root()
     if project_root is None:
         raise BackendError(NO_PROJECT)
@@ -328,16 +341,22 @@ def _cmd_validate(args: argparse.Namespace) -> int:
         if override.warning:
             print(f"warning: {override.warning}", file=sys.stderr)
     notes: list[str] = []
-    findings = collect_findings(project_root, notes=notes)
+    run = Run()
+    allow = args.allow == DANGLING_LINKS
+    findings = collect_findings(project_root, notes=notes, run=run)
     if registry.check():
         # A graph problem ends the run here, before any note or remote check.
-        return _report(findings, project_root)
+        if _work_backend(project_root) == "jira":
+            run.skip(PROJECTS_STOP, "jira")
+        return _report(findings, project_root, run=run, allow=allow)
     if args.remote:
-        remote, narration, unreachable = _validate_remote(project_root)
-        findings += remote
-        code = _report(findings, project_root, [*notes, *narration])
+        remote, narration, unreachable = _validate_remote(project_root, run)
+        findings += of("jira", remote)
+        code = _report(findings, project_root, [*notes, *narration], run=run, allow=allow)
         return 5 if unreachable else code
-    return _report(findings, project_root, notes)
+    if _work_backend(project_root) == "jira":
+        run.skip("needs --remote", "jira")
+    return _report(findings, project_root, notes, run=run, allow=allow)
 
 
 def _located(finding, project_root: Path):
@@ -366,9 +385,10 @@ def _located(finding, project_root: Path):
     return replace(finding, where=where + line, message=message)
 
 
-def _report(findings, project_root: Path, run_lines=()) -> int:
-    """Print each finding on stdout, then each line about the run and the
-    closing count on stderr; 1 when any finding is an error.
+def _report(findings, project_root: Path, run_lines=(), *, run, allow: bool = False) -> int:
+    """Print each finding on stdout, then each line about the run, one for
+    each check of `run`, and the closing count on stderr; 1 when any finding
+    is an error, or, with `allow`, any but a link to nothing.
 
     The lines about the run explain the findings ("a YAML problem above"), so
     they come after them, and the count closes the run. Standard output is
@@ -377,45 +397,47 @@ def _report(findings, project_root: Path, run_lines=()) -> int:
     for rename and move). A reader that has closed standard output makes that
     push fail; the lines on standard error are still written, and the error
     is raised after them, for `main` to handle."""
-    counts = {"error": 0, "warning": 0, "unresolved": 0}
+    from tcw.findings import counted
     for finding in findings:
         print(_located(finding, project_root))
-        counts[finding.severity] += 1
     stopped: OSError | None = None
     try:
         sys.stdout.flush()
     except OSError as error:
         stopped = error
-    for line in run_lines:
+    for line in [*run_lines, *run.lines(findings, allowed=allow)]:
         print(line, file=sys.stderr)
-    plural = {"error": "errors", "warning": "warnings", "unresolved": "unresolved"}
-    print(", ".join(f"{n} {name if n == 1 else plural[name]}"
-                    for name, n in counts.items()), file=sys.stderr)
+    print(counted(findings), file=sys.stderr)
     if stopped is not None:
         raise stopped
-    return 1 if counts["error"] else 0
+    return 1 if any(f.severity == "error" and not (allow and f.missing_link)
+                    for f in findings) else 0
 
 
-def _not_jira_mode(project_root: Path) -> bool:
-    """Whether this project's `work.backend` is plainly something other than
-    `jira`. Read from the raw value, so a Jira-mode project whose work config
-    has some other problem is still Jira mode; a config that does not parse
-    answers False, and the config finding `validate` reports explains it."""
+def _work_backend(project_root: Path):
+    """This project's `work.backend`, from the raw value, so a Jira-mode
+    project whose work config has some other problem is still Jira mode; None
+    when the configuration does not parse."""
     from tcw.store.fs import load_config
     try:
         raw = load_config(project_root / SENTINEL)
     except (ValueError, OSError):
-        return False
+        return None
     work = raw.get("work") if isinstance(raw, dict) else None
-    backend = work.get("backend", "filesystem") if isinstance(work, dict) else "filesystem"
-    return backend != "jira"
+    return work.get("backend", "filesystem") if isinstance(work, dict) else "filesystem"
 
 
-def _validate_remote(root: Path):
+def _not_jira_mode(project_root: Path) -> bool:
+    """Whether this project is plainly not in Jira mode. A configuration that
+    does not parse answers False: the finding `validate` reports explains it."""
+    return _work_backend(project_root) not in (None, "jira")
+
+
+def _validate_remote(root: Path, run):
     """The remote checks of this Jira-mode project (TCW-71 Design 9.2; TCW-73
     Design 6.1): its findings, the lines saying what passed or was skipped,
     for stderr after the findings (TCW-206), and whether Jira could not be
-    reached."""
+    reached. `run` is told whether the check was made."""
     from tcw.errors import TcwError
     from tcw.work.gates import project_reader
     from tcw.work.jira.backend import JiraBackend
@@ -423,13 +445,15 @@ def _validate_remote(root: Path):
     from tcw.work.open import open_backend, reference_resolver
     try:
         backend = open_backend(root)
-    except TcwError:
-        return [], [], False         # the offline checks have reported it
+    except TcwError:                 # the offline checks have reported it
+        run.skip("the work store cannot be opened", "jira")
+        return [], [], False
     if not isinstance(backend, JiraBackend):
         return [], [], False
+    run.did("jira")
     reader = project_reader(root, FsProjectRegistry.open(root))
     findings, narration = remote_findings(backend, backend.layout, reader,
-                                          reference_resolver(root))
+                                          reference_resolver(root), checks=run)
     # `remote_findings` reports Jira out of reach as one `unresolved` finding
     # located at the project itself; every other finding names a slug or a key.
     unreachable = any(f.severity == "unresolved" and f.where == backend.project
@@ -468,10 +492,15 @@ def build_parser() -> argparse.ArgumentParser:
         sub, "validate", help="check this project's files, stores and work items",
         prints="one finding per line, `<severity>: <where>: <message>`; nothing "
         "when clean", writes="nothing",
-        examples=["validate", "validate --remote"])
+        examples=["validate", "validate --remote", "validate --allow dangling-links"])
     p_validate.add_argument(
         "--remote", action="store_true",
         help="also check this Jira-mode project against Jira itself (reads only)",
+    )
+    p_validate.add_argument(
+        "--allow", choices=[DANGLING_LINKS],
+        help="exit 0 when the only errors are links to something that does not "
+        "exist; they are still printed",
     )
     p_validate.set_defaults(own_config=True, stores_written=(), func=_cmd_validate)
 

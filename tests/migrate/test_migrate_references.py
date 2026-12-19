@@ -16,6 +16,7 @@ import yaml
 from tcw.project_files import version_line
 from tests.migrate.fixtures import build_f_single
 from tests.objectcli import tcw  # noqa: F401  (a fixture)
+from tests.test_link_forms import FORMS
 
 V = version_line()
 T, C, W = "docs/taxonomy", "docs/capabilities", "docs/work"
@@ -130,6 +131,19 @@ def test_a_link_with_an_upper_case_scheme_is_rewritten_in_lower_case(tcw, tmp_pa
     checked = tcw(["validate"], app)
     assert rel not in checked.out, checked.out
     assert "TCW 3.x reference" not in checked.out, checked.out
+
+
+@pytest.mark.parametrize("form", FORMS.values(), ids=FORMS)
+def test_a_link_in_any_form_is_converted(tcw, tmp_path, form):
+    """TCW-260: `tcw validate` finds a 3.x address in each of these, and says
+    that migrate converts it."""
+    rel = f"{C}/cli/old/description.md"
+    app = make(tmp_path / "app", {"tcw-config.yaml": FILES, **BASE,
+                                  rel: f"One.\n\n{form.replace('X', 'tcw://C/cli/old')}\n"})
+    done = tcw(["migrate"], app)
+    assert done.code == 0, done.err
+    assert read(app, rel) == f"One.\n\n{form.replace('X', 'tcw://app.capabilities/cli/old')}\n"
+    assert rel not in tcw(["validate"], app).out
 
 
 def test_f_single_names_its_own_objects(tcw, tmp_path):

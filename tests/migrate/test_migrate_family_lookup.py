@@ -22,8 +22,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tcw.errors import ProjectGraphError
 from tcw.migrate import legacy
-from tcw.migrate.family import read_family
+from tcw.migrate.family import personal_entries, read_family
 from tcw.store.project import FsProjectRegistry, forget_registries
 from tests.migrate.test_migrate_config import make
 from tests.objectcli import tcw  # noqa: F401  (a fixture)
@@ -174,6 +175,27 @@ def test_m6_writes_an_entry_a_migrated_ancestors_manifest_would_overrule(tcw, tm
     path = tcw(["project", "path", "x"], a)
     assert path.code == 0, path.err
     assert path.out.strip() == str((tmp_path / "ws/x").resolve())
+
+
+@pytest.mark.parametrize("damaged", ["tcw-manifest.yaml", "tcw-manifest.local.yaml"])
+def test_m6_writes_an_entry_where_an_ancestors_manifest_has_a_problem(
+        tcw, tmp_path, monkeypatch, damaged):
+    """What the mended manifest will say is not known, and an entry of `a`'s
+    own is read before it (TCW-218 review round 1)."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    a = m6_layout(tmp_path, overruled=True)
+    folder = tmp_path / "ws/m/.tcw"
+    good = (folder / "tcw-manifest.yaml").read_text(encoding="utf-8")
+    (folder / "tcw-manifest.local.yaml").write_text(good, encoding="utf-8")
+    (folder / damaged).write_text(BROKEN["an unknown key"], encoding="utf-8")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done.err
+    written = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text())
+    assert written["projects"] == {"x": {"path": "../x"}}
+    (folder / damaged).write_text(good, encoding="utf-8")
+    forget_registries()
+    path = tcw(["project", "path", "x"], a)
+    assert (path.code, path.out.strip()) == (0, str((tmp_path / "ws/x").resolve())), path.err
 
 
 def test_m6_still_leaves_an_entry_out_when_nothing_overrules_the_search(tcw, tmp_path):
@@ -404,3 +426,104 @@ def test_in_passing_a_shared_entry_that_finds_it_beats_a_personal_one_that_does_
     member = found.member("x", "t", "f")
     assert found.blockers == []
     assert member is not None and member.folder == far
+
+
+# ── TCW-218: a manifest TCW 4 does not use ───────────────────────────────────
+
+BROKEN = {
+    "not YAML": "tcw-version: 4.0.0\nprojects: [\n",
+    "a key twice": "tcw-version: 4.0.0\nprojects: {}\nprojects: {}\n",
+    "an unknown key": "tcw-version: 4.0.0\nprojects:\n  x:\n    path: ../../far/x\n    oops: 1\n",
+}
+
+
+def manifests_layout(tmp_path: Path, *, shared: str | None, personal: str | None,
+                     on: str) -> tuple[Path, Path, Path, Path]:
+    """`ws/a` (3.x) names the 4.0 `ws/m`, whose parents are `g` and `x`. The
+    manifests of `on` (`m` or its parent `g`) place `x`: the shared one at
+    `far/x`, the personal one at `other/x`, each unless a text is given for
+    it. Returns `a`, `m` and the two folders."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g", "x"], children=[])
+    proj4(ws / "g", "g", parents=[], children=[])
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    other = proj4(tmp_path / "other/x", "x", parents=[], children=[])
+    folder = ws / on / ".tcw"
+    for name, text, where in (("tcw-manifest.yaml", shared, "../../far/x"),
+                              ("tcw-manifest.local.yaml", personal, "../../other/x")):
+        (folder / name).write_text(
+            text if text is not None
+            else f"tcw-version: 4.0.0\nprojects:\n  x:\n    path: {where}\n",
+            encoding="utf-8")
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    return a, (ws / "m").resolve(), far, other
+
+
+@pytest.mark.parametrize("on", ["m", "g"])
+@pytest.mark.parametrize("broken", ["shared", "personal"])
+@pytest.mark.parametrize("text", BROKEN.values(), ids=BROKEN)
+def test_a_manifest_with_a_problem_stops_the_run(tmp_path, monkeypatch, on, broken, text):
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    a, m, _, _ = manifests_layout(
+        tmp_path, on=on, shared=text if broken == "shared" else None,
+        personal=text if broken == "personal" else None)
+    file = {"shared": "tcw-manifest.yaml", "personal": "tcw-manifest.local.yaml"}[broken]
+    with pytest.raises(ProjectGraphError, match=file.replace(".", r"\.")):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert blocker.code == "B5" and Path(blocker.where).name == file, blocker
+    assert Path(blocker.where).parent.parent.name == on, blocker
+    assert blocker.why.endswith("it is not known where the projects are that 'm' names")
+
+
+def test_the_stop_comes_back_after_the_blockers_are_set_back(tmp_path, monkeypatch):
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    a, *_ = manifests_layout(tmp_path, on="m", shared=BROKEN["not YAML"], personal=None)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    found.blockers[:] = []
+    assert found.member("x", "t", "f") is None
+    assert codes(found) == ["B5"]
+
+
+@pytest.mark.parametrize("skipped", [False, True])
+def test_a_run_without_personal_files_reads_no_personal_manifest(
+        tmp_path, monkeypatch, skipped):
+    a, m, far, other = manifests_layout(tmp_path, on="m", shared=None, personal=None)
+    if skipped:
+        monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
+    else:
+        monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    expected = far if skipped else other
+    assert tcw4_answer(m, "x", m) == expected
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == expected
+    assert found.blockers == []
+
+
+def test_a_problem_in_a_manifest_reached_in_passing_is_passed_over(tmp_path):
+    """`m`'s manifest places `one` and `two`, which `m` does not name; only
+    theirs place `x`. `one`'s has a problem, so `two`'s decides."""
+    ws = tmp_path / "ws"
+    m = proj4(ws / "m", "m", parents=["x"], children=[])
+    one = proj4(tmp_path / "p/one", "one", parents=[], children=[])
+    two = proj4(tmp_path / "p/two", "two", parents=[], children=[])
+    far = proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    write_manifest(m, {"one": "../../p/one", "two": "../../p/two"})
+    (one / ".tcw/tcw-manifest.yaml").write_text(BROKEN["an unknown key"], encoding="utf-8")
+    write_manifest(two, {"x": "../../far/x"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == far
+    assert found.blockers == []
+
+
+def test_the_entries_a_personal_manifest_has_are_seen_without_personal_files(
+        tmp_path, monkeypatch):
+    """`clone_entries` is about to write there, so it asks the file itself."""
+    _, m, *_ = manifests_layout(tmp_path, on="m", shared=None, personal=None)
+    monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
+    assert personal_entries(m, None) == ({"x"}, None)

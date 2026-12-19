@@ -132,13 +132,6 @@ def _records(stores: Mapping[str, tuple[Path, str]]
                 yield path, rows, False
 
 
-def read_record_text(path: Path, front: bool) -> str:
-    """A record's text, to rewrite: a front-matter `description.md` read
-    with its line endings as they are, so that its body is written back
-    byte for byte (TCW-183 Design 2.3)."""
-    return read_exact(path) if front else path.read_text(encoding="utf-8")
-
-
 def yaml_span(text: str, front: bool) -> tuple[int, int] | None:
     """Where a record's YAML lies in its `text`: all of it, or a
     `description.md`'s front matter, or None when that has none."""
@@ -353,7 +346,8 @@ def rewrite_links(text: str, changes: Changes) -> tuple[str, list[str], list[str
     news = set(changes.values())
     row = row_of("markdown", "link")
     edits, changed, done = [], [], []
-    for start, end, address in links_outside_code(text):
+    for link in links_outside_code(text):
+        start, end, address = link.start, link.end, link.address
         try:
             found = parse_address(address)
         except IdError:
@@ -400,7 +394,7 @@ def rewrite_references(active_root: Path, changes: Changes) -> list[Rewritten]:
         if front:
             fronts.add(path)
         try:
-            text = read_record_text(path, front)
+            text = read_exact(path)
             span = yaml_span(text, front)
             if span is None:
                 continue             # `unreadable_records` refused it before
@@ -419,8 +413,9 @@ def rewrite_references(active_root: Path, changes: Changes) -> list[Rewritten]:
         # write carries both (TCW-183 Design 4.5).
         planned = plans.get(path)
         try:
-            text = planned[0] if planned is not None else \
-                read_record_text(path, path in fronts)
+            # With its line endings as they are: a rename changes nothing else
+            # (TCW-183 Design 2.3, TCW-260).
+            text = planned[0] if planned is not None else read_exact(path)
         except (OSError, UnicodeDecodeError):
             continue
         body_start = 0
@@ -496,7 +491,7 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
         if not grouped:
             continue
         try:
-            text = read_record_text(path, front)
+            text = read_exact(path)
             span = yaml_span(text, front)
             if span is None:
                 continue
@@ -530,7 +525,7 @@ def unreadable_records(active_root: Path, *, capability: bool = False) -> list[s
     (TCW-152)."""
     from tcw.migrate.record import RecordUnusable, read_record as read_migration_record
     from tcw.store.fs import closed_stores
-    out = [f"{path_text(root)}: {why}" for root, why, _ in closed_stores(Path(active_root))]
+    out = [f"{path_text(root)}: {why}" for root, why, _, _ in closed_stores(Path(active_root))]
     if capability:
         try:
             read_migration_record(active_root)

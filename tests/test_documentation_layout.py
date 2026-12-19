@@ -96,20 +96,25 @@ class MapError(ValueError):
 def map_patterns(text: str) -> list[str]:
     """The pattern of every row of the table under `## The folder map`: the
     backticked text in the row's first column. Raises `MapError` naming the
-    problem when the heading is missing, the table is, or a row has no
-    backticked pattern."""
+    problem when the heading is missing, the table is, a row has no
+    backticked pattern, or one stands apart from the table, where nobody
+    would see that it is not read (TCW-203). As in Markdown, every line up to
+    the next empty one is a row, with or without a `|` at its start."""
     lines = text.splitlines()
     if MAP_HEADING not in (line.rstrip() for line in lines):
         raise MapError(f"no heading {MAP_HEADING!r}")
     start = [line.rstrip() for line in lines].index(MAP_HEADING) + 1
-    table = []
+    table, ended = [], False
     for line in lines[start:]:
         if line.startswith("#"):
             break
-        if line.startswith("|"):
+        if not line.strip():
+            ended = bool(table)
+        elif ended:
+            if re.match(r"\s*(\||`[^`]+`\s*\|)", line):
+                raise MapError(f"a row stands apart from the table: {line.strip()}")
+        elif table or line.lstrip().startswith("|"):
             table.append(line)
-        elif table:
-            break
     if len(table) < 3:
         raise MapError(f"no table with rows under {MAP_HEADING!r}")
     patterns = []
@@ -170,6 +175,29 @@ def test_the_map_parser_needs_a_backticked_pattern_in_every_row():
         map_patterns(text)
 
 
+MAP = ("## The folder map\n\n| Pattern | Category |\n| --- | --- |\n"
+       "| `README.md` | entry |\n")
+
+
+@pytest.mark.parametrize("cut", ["\n", "\nSome text.\n", "\n  "],
+                         ids=["a blank line", "text", "a blank line and an indent"])
+@pytest.mark.parametrize("row", ["| `docs/**` | all |", "`docs/**` | all"])
+def test_the_map_parser_reports_a_row_apart_from_the_table(cut, row):
+    with pytest.raises(MapError, match=r"a row stands apart from the table: (\| )?`docs/\*\*`"):
+        map_patterns(MAP + cut + row + "\n")
+
+
+def test_the_map_parser_reports_text_that_markdown_reads_as_a_row():
+    with pytest.raises(MapError, match="a row has no backticked pattern: Some text."):
+        map_patterns(MAP + "Some text.\n")
+
+
+@pytest.mark.parametrize("row", ["  | `docs/**` | all |", "`docs/**` | all"],
+                         ids=["indented", "no pipe at the start"])
+def test_the_map_parser_reads_a_row_written_another_way(row):
+    assert map_patterns(MAP + row + "\n\n## Next\n\n| a |\n") == ["README.md", "docs/**"]
+
+
 def test_the_map_parser_reads_the_real_map():
     patterns = real_patterns()
     assert patterns[0] == "README.md"
@@ -226,7 +254,8 @@ def test_every_row_of_the_map_matches_a_file():
 # ── no live file names a moved path (criterion 10) ─────────────────────────────
 
 MOVED = (r"docs/(lifecycle|procedures|plan)/|docs/(releasing|use-cases)\.md"
-         r"|docs/tcw-3\.0-migration-log|scripts/require_artifact")
+         r"|docs/tcw-3\.0-migration-log|scripts/require_artifact"
+         r"|docs/guide/examples/|docs/migration-guide-")
 
 # Folders and files that may name the old paths: records of what was true
 # then. The frozen configurations are compared byte for byte by
@@ -252,6 +281,24 @@ NAMES_A_MOVED_PATH = {
         "the same",
     ("tests/test_capabilities_cli_contract.py", "Planning doc: docs/plan/x.md"):
         "made-up 2.x data in a record, not a path in this repository",
+    ("docs/development/documentation.md", "docs/migration-guide-"):
+        "the pointers left at the old paths of the upgrade guides, and why each has its own row",
+    ("tests/test_documented_cli_surface.py", '"docs/migration-guide-",'):
+        "the pointers at the old paths, which the check of the CLI's surface leaves out",
+    ("tests/test_migration_guide.py", '"docs/guide/examples/commit-item-after-move.sh"'):
+        "asserts what the 2.8 to 3.0 guide says",
+    ("tests/test_validate_command.py", "docs/migration-guide-2.8-to-3.0.0.md"):
+        "checks that a message does not send the user to the old path",
+    ("tests/test_capabilities_cli_contract.py", "docs/migration-guide-2.8-to-3.0.0.md"):
+        "the same",
+    ("tests/config/test_personal_merge.py", "docs/migration-guide-2.8-to-3.0.0.md"):
+        "the same",
+    ("tests/migrate/test_migrate_config.py", "docs/migration-guide-2.8-to-3.0.0.md"):
+        "the same",
+    ("tests/work/test_cli_config.py", "docs/migration-guide-2.8-to-3.0.0.md"):
+        "the same",
+    ("tests/work/test_validate_work.py", "docs/migration-guide-2.8-to-3.0.0.md"):
+        "the same",
 }
 
 
@@ -269,6 +316,12 @@ def lines_naming_a_moved_path() -> list[tuple[str, str]]:
         _, _, line = rest.partition(":")
         found.append((rel, line))
     return found
+
+
+@pytest.mark.parametrize("path", ["docs/guide/examples/x.sh", "docs/migration-guide-2.8.md",
+                                  "docs/releasing.md", "docs/plan/x.md"])
+def test_a_moved_path_is_one_the_check_knows(path):
+    assert re.search(MOVED, f"see {path} for more")
 
 
 def test_no_live_file_names_a_moved_path():

@@ -19,7 +19,7 @@ from tcw.errors import (BackendError, NotFound, ProjectGraphError, TcwError,
 from tcw.ids import FullId, is_project_id, sort_input
 from tcw.output import path_text
 from tcw.store.base import StoreNotProvisioned
-from tcw.store.project import FsProjectRegistry
+from tcw.store.project import FsProjectRegistry, closed_folder
 
 #: Design 6.3's four answers.
 FOUND, MISSING, UNRESOLVED, ERROR = "found", "missing", "unresolved", "error"
@@ -120,7 +120,9 @@ class Locator:
             owner = self.owner_store(full_id.project, full_id.namespace, named_by)
         except _ANSWERED as error:
             return outcome_of(error)
-        return _answer(full_id if owner.has_own(full_id.id_path) else None, full_id)
+        if owner.has_own(full_id.id_path):
+            return Outcome(FOUND, full_id)
+        return _not_found(full_id, owner.root)
 
     def owner_store(self, project_id: str, namespace: str, named_by: Path):
         """The `namespace` store of project `project_id`, as the project at
@@ -156,11 +158,12 @@ class Locator:
                 # A Jira-mode project: the folder scan, never a read of the
                 # ticket, so a check needs no Jira (TCW-71 R20) and no Jira
                 # setting a parent may hold (TCW-109 Design 3.4).
-                found = link_exists(target, full_id.id_path)
-                return _answer(full_id if found else None, full_id)
+                if link_exists(target, full_id.id_path):
+                    return Outcome(FOUND, full_id)
+                return _not_found(full_id, target)
             return Outcome(FOUND, target.read(full_id.id_path))
         except NotFound:
-            return _answer(None, full_id)
+            return _not_found(full_id, target.work_path)
         except BackendError as error:
             if isinstance(error.__cause__, StoreNotProvisioned):
                 return outcome_of(error.__cause__)
@@ -250,6 +253,18 @@ def _no_such(namespace: str, text: str) -> str:
 
 
 _SINGULAR = {"taxonomy": "term", "capabilities": "capability"}
+
+
+def _not_found(full_id: FullId, store: Path) -> Outcome:
+    """The answer for an object that the store at `store` does not show:
+    `missing`, or `error` when a folder on the way to it may not be read, so
+    that it is not known whether it is there (TCW-14)."""
+    at = Path(store)
+    for part in ("", *full_id.id_path.split("/")):
+        at = at / part
+        if (why := closed_folder(at)) is not None:
+            return Outcome(ERROR, message=f"{path_text(at)}: cannot be read: {why}")
+    return _answer(None, full_id)
 
 
 def _answer(found: Any, full_id: FullId) -> Outcome:

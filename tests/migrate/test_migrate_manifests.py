@@ -179,6 +179,30 @@ def test_m4_an_absolute_checkout(tcw, tmp_path, far):
     assert "  A14 " not in migrate(tcw, app).err        # the second run: nothing to say
 
 
+@pytest.mark.parametrize("body, problem", [
+    ("  other: {path: ../zz, oops: 1}\n", "oops"),
+    ("  y: /else/y\n  y: /else/y\n", "duplicate key")])
+@pytest.mark.parametrize("clone_here", [True, False])
+def test_a_clone_that_cannot_be_written_to_a_damaged_manifest_stops_the_run(
+        tcw, tmp_path, monkeypatch, body, problem, clone_here):
+    """For a project already on TCW 4: without a word, nobody would learn that
+    the entry was left out (TCW-218 review round 2). With no clone there is
+    nothing to write, and the file is `tcw validate`'s to report."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")
+    if clone_here:
+        project(cache_folder_3x(tmp_path, RepoDecl3(URL)), "core")
+    app = app_with(tmp_path, f"  upstream:\n    core:\n      repository:\n"
+                             f"        url: {URL}\n")
+    migrate(tcw, app)
+    personal = app / ".tcw/tcw-manifest.local.yaml"
+    text = f"tcw-version: 4.0.0\nprojects:\n{body}"
+    personal.write_text(text, encoding="utf-8")
+    done = migrate(tcw, app, 3 if clone_here else 0)
+    assert ("  B3 " in done.err and problem in done.err) == clone_here, done.err
+    assert "  A6 " not in done.err, done.err
+    assert personal.read_text(encoding="utf-8") == text
+
+
 def test_m5_a_cache_clone_here_is_named_in_the_personal_manifest(tcw, tmp_path,
                                                                  monkeypatch):
     """Criterion 23: and 4.0's lookup finds the project there, once it too

@@ -444,7 +444,8 @@ names.
 - Reading another project's records over the network is never implicit.
 - `tcw validate` reports references into a missing project, and what the
   project inherits from it, as unresolved ("could not check"), not as broken,
-  so a fresh clone in CI can run it (S-4).
+  so a fresh clone in CI can run it (S-4). A check that a missing project keeps
+  from running is named as skipped, never as passed (TCW-14).
 - The web app, under its default scope, lists the project's own items,
   taxonomy and capabilities, and says what it could not read in a notice that
   takes nothing else away (`web/e2e/missing-parent.spec.ts`). The page of one of
@@ -670,7 +671,8 @@ consulting advisors (Codex and a separate read-only agent) at each checkpoint.
   never a file path, a summary or an excerpt in its place (the `work` skill's
   rule on briefs, TCW-209).
 - Exit codes are the interface for scripts: they must stay stable and mean
-  one thing each (`tcw/exit.py`). A missing related project gives the same
+  one thing each (`tcw/exit.py`). A run that should tolerate something says so
+  with an option, such as `tcw validate --allow dangling-links`. A missing related project gives the same
   codes from every component: 7 when the command needs something the project
   inherits from it, and 5 when the command names one of its objects (UC-6).
 

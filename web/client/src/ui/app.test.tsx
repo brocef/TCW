@@ -4132,3 +4132,332 @@ test("TCW-249 C7: a late capability save reads its lists and its page again unde
     expect(after).toContain("/api/capabilities?scope=down")
     expect(after).not.toContain("/api/capabilities")
 })
+
+// --- TCW-253: a form for a new entry has the address of the page it opened on --
+
+/** The app on an entry, or at `here`, with the list behind it in the
+ * browser's history. `axis` decides which of the two kinds of entry. */
+function entryAfterList(
+    axis: "taxonomy" | "capabilities",
+    here = `/${axis}/a`,
+    behind = `/${axis}`
+) {
+    const term = {
+        ...LEDGER,
+        name: "Cap A",
+        slug: "a",
+        "full-id": "p.taxonomy/a",
+    }
+    const made =
+        axis === "taxonomy"
+            ? { term: LEDGER, coreRevision: "r" }
+            : { capability: CAPS[1], coreRevision: "r" }
+    const fetch = serveCaps([200, {}], { scopes: FAMILY }, [
+        [/^GET \/api\/taxonomy\/a(\?|$)/, 200, { term, coreRevision: "r" }],
+        [/^GET \/api\/taxonomy\/ledger(\?|$)/, 200, made],
+        [/^GET \/api\/taxonomy(\?|$)/, 200, { terms: [term, LEDGER] }],
+        [
+            /^GET \/api\/capabilities\/a\?/,
+            200,
+            {
+                capability: CAPS[0],
+                coreRevision: "r1",
+                declaredDescription: "",
+            },
+        ],
+        [/^GET \/api\/capabilities\?/, 200, { capabilities: CAPS }],
+        [new RegExp(`^POST /api/${axis}$`), 201, made],
+    ])
+    renderApp([behind, here], 1)
+    return fetch
+}
+
+const KINDS = [
+    ["taxonomy", "Taxonomy", "Name"],
+    ["capabilities", "Capabilities", "Path"],
+] as const
+
+/** Opens the form for a new entry, and types into `field` when given text. */
+async function openCreate(label: string, field: string, text = "") {
+    fireEvent.click(
+        await screen.findByRole("button", { name: `+ Create ${label}` })
+    )
+    const box = await screen.findByLabelText(field)
+    if (text) fireEvent.change(box, { target: { value: text } })
+    return box
+}
+
+const entryShown = () => screen.findByRole("heading", { name: "Cap A" })
+const address = () => screen.getByTestId("where").textContent
+
+/** Presses Back, answering the leave question with `answer`; how often it
+ * was asked. */
+async function pressBack(answer = true) {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(answer)
+    try {
+        fireEvent.click(screen.getByRole("button", { name: "Browser back" }))
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        return confirm.mock.calls.length
+    } finally {
+        confirm.mockRestore()
+    }
+}
+
+test.each(KINDS)(
+    "TCW-253 C1: Back to the list leaves the form for a new entry (%s)",
+    async (axis, label, field) => {
+        entryAfterList(axis)
+        await entryShown()
+        await openCreate(label, field, "typed")
+        expect(await pressBack(false)).toBe(1)
+        expect(screen.getByLabelText(field)).toHaveValue("typed")
+        expect(address()).toBe(`/${axis}/a`)
+        expect(await pressBack(true)).toBe(1)
+        expect(address()).toBe(`/${axis}`)
+        expect(screen.queryByLabelText(field)).toBeNull()
+        expect(screen.getByText("Select an entry.")).toBeInTheDocument()
+    }
+)
+
+test.each(KINDS)(
+    "TCW-253 C2: Cancel shows the page that the address names (%s)",
+    async (axis, label, field) => {
+        entryAfterList(axis)
+        await entryShown()
+        await openCreate(label, field)
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+        expect(await entryShown()).toBeInTheDocument()
+        expect(address()).toBe(`/${axis}/a`)
+        // From the list, it is the list.
+        await pressBack()
+        await openCreate(label, field)
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+        expect(await screen.findByText("Select an entry.")).toBeInTheDocument()
+        expect(address()).toBe(`/${axis}`)
+    }
+)
+
+test.each(KINDS)(
+    "TCW-253 C3: a change of scope shows the page that the address names (%s)",
+    async (axis, label, field) => {
+        entryAfterList(axis, `/${axis}/a?scope=down`, `/${axis}/a`)
+        await entryShown()
+        await openCreate(label, field)
+        await browserMove("Browser back", "")
+        expect(screen.queryByLabelText(field)).toBeNull()
+        expect(await entryShown()).toBeInTheDocument()
+        await openCreate(label, field)
+        fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+        fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+        await waitFor(() =>
+            expect(screen.getByTestId("search").textContent).toBe("?scope=down")
+        )
+        expect(screen.queryByLabelText(field)).toBeNull()
+        expect(await entryShown()).toBeInTheDocument()
+    }
+)
+
+test("TCW-253 C4: a saved new entry opens, and Back goes to the entry before it", async () => {
+    entryAfterList("taxonomy")
+    await entryShown()
+    await openCreate("Taxonomy", "Name", "Ledger")
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    expect(
+        await screen.findByRole("heading", { name: "Ledger" })
+    ).toBeInTheDocument()
+    await waitFor(() => expect(address()).toBe("/taxonomy/ledger"))
+    expect(await pressBack()).toBe(0)
+    expect(address()).toBe("/taxonomy/a")
+    expect(await entryShown()).toBeInTheDocument()
+})
+
+/** An item whose title a save changes, and whose read after that is held:
+ * what the page shows then is not what it has read again. */
+async function lateTitleUnderAForm(overrides: Partial<TProject> = {}) {
+    const shown = workDetail("2026-10-01-a")
+    const item = shown.item as ReturnType<typeof workItem>
+    const fetch = serve(overrides, [
+        [/^GET \/api\/work\/2026-10-01-a(\?|$)/, 200, shown],
+        [
+            /^PATCH \/api\/work\/2026-10-01-a/,
+            200,
+            { item: { ...item, title: "Saved title" } },
+        ],
+    ])
+    renderApp("/work/2026-10-01-a")
+    await openProperties()
+    fireEvent.change(titleField()!, { target: { value: "Saved title" } })
+    const save = holdRequest("PATCH", /\/api\/work\/2026-10-01-a/)
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+    await save.reached
+    const cancel = () => {
+        const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+        try {
+            fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+        } finally {
+            confirm.mockRestore()
+        }
+    }
+    cancel()
+    await openProperties()
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" &&
+                /^\/api\/work\/2026-10-01-a(\?|$)/.test(call.path)
+        ).length
+    return { save, cancel, reads }
+}
+
+test("TCW-253 C5: a save that answered under an open form shows when the form closes", async () => {
+    const { save, cancel, reads } = await lateTitleUnderAForm()
+    const before = reads()
+    await save.release()
+    // Not under the form, which was filled from what the page held.
+    expect(reads()).toBe(before)
+    const read = holdRequest("GET", /\/api\/work\/2026-10-01-a(\?|$)/)
+    cancel()
+    expect(
+        await screen.findByRole("heading", { name: "Saved title" })
+    ).toBeInTheDocument()
+    await read.reached
+    expect(titleField()).toBeNull()
+    await read.release()
+})
+
+test("TCW-253 C5: the item's own row in the list closes the form to such a save too", async () => {
+    const { save, reads } = await lateTitleUnderAForm()
+    await save.release()
+    const before = reads()
+    fireEvent.click(await screen.findByRole("treeitem", { name: /Alpha/ }))
+    expect(
+        await screen.findByRole("heading", { name: "Saved title" })
+    ).toBeInTheDocument()
+    await waitFor(() => expect(reads()).toBe(before + 1))
+})
+
+test("TCW-253 C5: such a save is forgotten when the scope changes", async () => {
+    const { save, cancel, reads } = await lateTitleUnderAForm({
+        scopes: FAMILY,
+    })
+    await save.release()
+    fireEvent.click(screen.getByRole("combobox", { name: "Scope" }))
+    fireEvent.click(await screen.findByRole("option", { name: /^down/ }))
+    await waitFor(() =>
+        expect(screen.getByTestId("search").textContent).toBe("?scope=down")
+    )
+    await openProperties()
+    const before = reads()
+    cancel()
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByRole("heading", { name: "Saved title" })).toBeNull()
+    expect(reads()).toBe(before)
+})
+
+test("TCW-253 C5: such a save is forgotten when its page is left", async () => {
+    const { save, cancel, reads } = await lateTitleUnderAForm()
+    await save.release()
+    fireEvent.click(screen.getByRole("button", { name: "Taxonomy" }))
+    await waitFor(() => expect(address()).toBe("/taxonomy"))
+    await pressBack()
+    // Read again on coming back, so this says what the project says now.
+    await screen.findByRole("button", { name: "Edit" })
+    await openProperties()
+    const before = reads()
+    cancel()
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(screen.queryByRole("heading", { name: "Saved title" })).toBeNull()
+    expect(reads()).toBe(before)
+})
+
+test.each(["Cancel", "Save"])(
+    "TCW-253 C5: %s uses up such a save, so a later Cancel reads nothing",
+    async (button) => {
+        const { save, cancel, reads } = await lateTitleUnderAForm()
+        await save.release()
+        const before = reads()
+        if (button === "Save") {
+            fireEvent.change(titleField()!, { target: { value: "Again" } })
+            fireEvent.click(screen.getByRole("button", { name: "Save" }))
+        } else cancel()
+        await waitFor(() => expect(reads()).toBe(before + 1))
+        await openProperties()
+        cancel()
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0))
+        })
+        expect(reads()).toBe(before + 1)
+    }
+)
+
+test("TCW-253 C6: an entry's save that answers under the form for a new one shows when that closes", async () => {
+    let status = "Supported"
+    const fetch = serveCaps([200, ONE_WARNING])
+    const inner = globalThis.fetch
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const answer = await inner(input as RequestInfo, init)
+        if (init?.method === "PATCH") status = "Partial"
+        const path = String(input)
+        if (path !== "/api/capabilities/a" || (init?.method ?? "GET") !== "GET")
+            return answer
+        const found = (await answer.json()) as Record<string, unknown>
+        return new Response(
+            JSON.stringify({
+                ...found,
+                capability: {
+                    ...CAPS[0],
+                    name: `Cap A (${status})`,
+                },
+            }),
+            { status: 200 }
+        )
+    }) as unknown as typeof globalThis.fetch
+    const hold = await saveAHeld()
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true)
+    try {
+        fireEvent.click(
+            screen.getByRole("button", { name: "+ Create Capabilities" })
+        )
+    } finally {
+        confirm.mockRestore()
+    }
+    await screen.findByLabelText("Path")
+    const reads = () =>
+        fetch.calls.filter(
+            (call) =>
+                call.method === "GET" && call.path === "/api/capabilities/a"
+        ).length
+    const before = reads()
+    await hold.release()
+    await waitFor(() => expect(reads()).toBeGreaterThan(before))
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    expect(
+        await screen.findByRole("heading", { name: "Cap A (Partial)" })
+    ).toBeInTheDocument()
+    expect(address()).toBe("/capabilities/a")
+})
+test("TCW-253 C6: an entry's save that answers after its page was left reads the lists again", async () => {
+    const fetch = serveCaps([200, ONE_WARNING])
+    const hold = await saveAHeld()
+    await leaveTo(/Cap B/)
+    await waitFor(() => expect(address()).toBe("/capabilities/b"))
+    const before = listPaths(fetch).length
+    await hold.release()
+    await waitFor(() =>
+        expect(listPaths(fetch).slice(before)).toContain("/api/capabilities")
+    )
+    // Not the project, whose read brings the board's with it, which a Jira
+    // project takes from Jira.
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+    expect(
+        fetch.calls.filter((call) => call.path === "/api/project")
+    ).toHaveLength(1)
+})

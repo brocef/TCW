@@ -608,6 +608,9 @@ removed docs/capabilities/recipes/view-a-recipe/resources/allergies.md
 removed docs/capabilities/recipes/view-a-recipe/tcw-capability.yaml
 $ tcw validate
 error: docs/capabilities/recipes/view-a-recipe/tcw-capability.yaml: recipes-mobile.capabilities/recipes/view-a-recipe is incomplete: it overrides nothing, and has no name, Status or description.md; if it overrode an object that moved or was removed, complete it or remove it
+[...]
+capabilities: fail (1 error)
+work: pass
 1 error, 0 warnings, 0 unresolved
 ```
 

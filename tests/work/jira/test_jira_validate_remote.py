@@ -1,7 +1,9 @@
 """`tcw validate --remote` (TCW-71 AC 18). Every case asserts, from the
 fake's log, that nothing was written."""
 
+import os
 import re
+import sys
 from dataclasses import dataclass
 
 import pytest
@@ -30,10 +32,10 @@ class Run:
         return [line for line in self.out.splitlines() if line]
 
 
-def remote(project, monkeypatch, capsys) -> Run:
+def remote(project, monkeypatch, capsys, *argv) -> Run:
     project.fake.log.clear()
     monkeypatch.chdir(project.root)
-    code = main(["validate", "--remote"])
+    code = main(["validate", "--remote", *argv])
     captured = capsys.readouterr()
     run = Run(code, captured.out, captured.err)
     assert all(LINE.match(line) for line in run.lines), run.out
@@ -53,6 +55,13 @@ def test_a_clean_project_prints_nothing_on_stdout(clean, monkeypatch, capsys):
     run = remote(clean, monkeypatch, capsys)
     assert (run.code, run.out) == (0, ""), run.err
     assert "screen fields left unchecked" in run.err
+    assert "jira: pass" in run.err.splitlines()
+
+
+def test_without_remote_the_jira_check_is_skipped(clean, monkeypatch, capsys):
+    monkeypatch.chdir(clean.root)
+    assert main(["validate"]) == 0
+    assert "jira: skip: needs --remote" in capsys.readouterr().err.splitlines()
 
 
 def test_filesystem_mode_is_a_usage_error(tmp_path, fake, monkeypatch, capsys):
@@ -74,6 +83,7 @@ def test_a_jira_project_with_a_broken_work_config_is_not_called_filesystem(
     assert code == 1, captured
     assert "not jira" not in captured.err and "filesystem" not in captured.err
     assert any(line.startswith("error: ") for line in captured.out.splitlines()), captured
+    assert "jira: skip: the work store cannot be opened" in captured.err.splitlines()
 
 
 def configured(tmp_path, fake, change) -> JiraProject:
@@ -298,7 +308,8 @@ def test_warnings_alone_exit_zero(clean, monkeypatch, capsys):
                                "status") for line in run.lines)
 
 
-def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys):
+@pytest.mark.parametrize("argv", [[], ["--allow", "dangling-links"]], ids=["plain", "allowed"])
+def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys, argv):
     project = configured(tmp_path, fake,
                          lambda c: c["jira"].update(priorities={"high": "Major"}))
     answer = fake.answer
@@ -308,11 +319,48 @@ def test_unreachable_mid_run(tmp_path, fake, monkeypatch, capsys):
             fake.unreachable()
         return answer(client, method, path, body)
     monkeypatch.setattr(fake, "answer", failing)
-    run = remote(project, monkeypatch, capsys)
+    run = remote(project, monkeypatch, capsys, *argv)
     assert run.code == 5
+    assert "jira: skip (1 error, 1 unresolved): Jira could not be reached" in run.err, run.err
     assert "error: work.jira: priority 'Major' (work.jira.priorities.high) is not a " \
            "priority of TCW" in run.lines
     assert run.lines[-1].startswith("unresolved: tcw: Jira could not be reached")
+
+
+def test_model_checks_that_were_skipped_are_no_pass(clean, monkeypatch, capsys):
+    """TCW-14: the line about them is on standard error, and nothing else
+    would tell a script."""
+    from tcw.errors import BackendError
+    from tcw.work.jira.backend import JiraBackend
+
+    def refused(self, pairs):
+        raise BackendError("TCW-1 has no creation date")
+    monkeypatch.setattr(JiraBackend, "_items", refused)
+    run = remote(clean, monkeypatch, capsys)
+    assert run.code == 0 and "the model checks were skipped: TCW-1 has" in run.err
+    assert "jira: skip: the items could not be read from their tickets" in \
+        run.err.splitlines(), run.err
+
+
+@pytest.mark.skipif(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+                    reason="needs a folder its owner may not read")
+def test_a_mark_does_not_hide_a_jira_item_that_cannot_be_read(clean, monkeypatch, capsys):
+    from tcw.validate import KNOWN_MISSING
+    work = clean.root / "docs" / "work"
+    folder = next(p for p in work.iterdir() if p.is_dir())
+    term = clean.root / "docs" / "taxonomy" / "x"
+    term.mkdir(parents=True)
+    (term / "tcw-taxonomy.yaml").write_text("tcw-version: 4.0.0\nname: X\nkind: Vocabulary\n")
+    (term / "description.md").write_text(f"[x](tcw://tcw.work/{folder.name}){KNOWN_MISSING}\n")
+    monkeypatch.chdir(clean.root)
+    folder.chmod(0)
+    try:
+        code = main(["validate", "--allow", "dangling-links"])
+    finally:
+        folder.chmod(0o755)
+    out, err = capsys.readouterr()
+    assert code == 1 and f"docs/taxonomy/x/description.md: tcw://tcw.work/{folder.name}" in out
+    assert "known to be missing" not in err
 
 
 def test_rejected_credentials_skip_the_rest(clean, monkeypatch, capsys):
@@ -321,6 +369,7 @@ def test_rejected_credentials_skip_the_rest(clean, monkeypatch, capsys):
     assert run.code == 1 and len(run.lines) == 1
     assert run.lines[0].startswith("error: work.jira: Jira rejected the credentials")
     assert "remaining remote checks were skipped" in run.err
+    assert "jira: skip (1 error): Jira rejected the credentials" in run.err.splitlines()
 
 
 def test_the_remote_narration_follows_the_finding_it_explains(clean, monkeypatch):
@@ -416,3 +465,37 @@ def test_an_entry_into_a_missing_project_is_unresolved_with_remote(clean, monkey
                and "ghost.capabilities/a/b" in line for line in run.lines), run.out
     assert not any(line.startswith("error:") for line in run.lines), run.out
     assert run.code == 0, run.out
+
+
+def _refuse(monkeypatch, fake, ending):
+    """Jira refuses every read of a path that ends in `ending`."""
+    answer = fake.answer
+
+    def refused(client, method, path, body):
+        if path.split("?")[0].endswith(ending):
+            raise fake._error(403, path, "You do not have permission")
+        return answer(client, method, path, body)
+    monkeypatch.setattr(fake, "answer", refused)
+
+
+@pytest.mark.parametrize("ending, reason", [
+    ("/project/TCW", "the Jira project cannot be read"),
+    ("/statuses", "Jira refused a read")])
+def test_a_refused_read_is_no_pass(clean, monkeypatch, capsys, ending, reason):
+    _refuse(monkeypatch, clean.fake, ending)
+    run = remote(clean, monkeypatch, capsys)
+    assert run.code == 1
+    assert f"jira: skip (1 error): {reason}" in run.err.splitlines(), run.err
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda jira: jira.update(**{"issue-type": "Saga"}),
+     "the configured issue type does not exist"),
+    (lambda jira: jira["fields"].update(effort="No Such Field"),
+     "a configured field could not be read"),
+    (lambda jira: jira["fields"].update(item="No Such Field"),
+     "the TCW fields could not be found")], ids=["issue type", "field", "TCW field"])
+def test_a_wrong_setting_is_no_pass(tmp_path, fake, monkeypatch, capsys, change, reason):
+    run = remote(configured(tmp_path, fake, lambda c: change(c["jira"])), monkeypatch, capsys)
+    assert run.code == 1
+    assert re.search(rf"^jira: skip \(\d+ errors?\): {reason}$", run.err, re.M), run.err

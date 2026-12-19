@@ -658,8 +658,8 @@ def test_links_outside_code_give_positions_in_the_original_text():
     from tcw.validate import links_outside_code
     text = CODE_TEXTS[3]
     found = list(links_outside_code(text))
-    assert [a for _, _, a in found] == ["tcw://p.work/x", "tcw://p.work/w"]
-    assert all(text[s:e] == a for s, e, a in found)
+    assert [link.address for link in found] == ["tcw://p.work/x", "tcw://p.work/w"]
+    assert all(text[link.start:link.end] == link.address for link in found)
 
 
 def test_links_outside_code_yield_an_upper_case_scheme_as_written():
@@ -668,8 +668,8 @@ def test_links_outside_code_yield_an_upper_case_scheme_as_written():
     from tcw.validate import links_outside_code
     text = "a [b](TCW://p.work/x) and `[c](Tcw://p.work/y)` and [d](Tcw://p.work/w)"
     found = list(links_outside_code(text))
-    assert [a for _, _, a in found] == ["TCW://p.work/x", "Tcw://p.work/w"]
-    assert all(text[s:e] == a for s, e, a in found)
+    assert [link.address for link in found] == ["TCW://p.work/x", "Tcw://p.work/w"]
+    assert all(text[link.start:link.end] == link.address for link in found)
 
 
 # -- TCW-208: what is only not fetched, and what is wrong here --------------------

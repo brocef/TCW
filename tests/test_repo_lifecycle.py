@@ -235,6 +235,40 @@ def _composed(config, stage=None, procedure=None, tags=()) -> str:
                               project_root=REPO).text)
 
 
+# Where each file is bound, written out rather than read from the configuration,
+# so that a binding cannot be dropped together with its sentence (TCW-203).
+_PROMPTS = ".tcw/prompts/lifecycle/"
+BOUND = {
+    ("spec", "prompt", _PROMPTS + "abstraction.md"),
+    ("spec", "prompt", _PROMPTS + "harness.md"),
+    ("spec", "prompt", _PROMPTS + "templates/spec-bug.md"),
+    ("spec", "prompt", _PROMPTS + "templates/spec.md"),
+    ("plan", "prompt", _PROMPTS + "abstraction.md"),
+    ("implement", "prompt", _PROMPTS + "implementation.md"),
+    ("implement", "prompt", _PROMPTS + "harness.md"),
+    ("review", "prompt", _PROMPTS + "review.md"),
+    ("create-work", "procedure", ".tcw/prompts/procedures/create-work.md"),
+}
+
+
+_REQUIRE = "python .tcw/hooks/require_artifact.py "
+RUN = {
+    ("plan", "pre", _REQUIRE + "spec"),
+    ("implement", "pre", _REQUIRE + "spec"),
+    ("implement", "pre", _REQUIRE + "plan"),
+    ("review", "pre", _REQUIRE + "implement"),
+    ("completed", "pre", "tcw validate"),
+    *((stage, "post", "sh .tcw/hooks/commit-item-after-move.sh")
+      for stage in ("request", "spec", "plan", "implement", "review", "qa", "completed",
+                    "discarded")),
+}
+
+
+def test_everything_is_bound_where_it_is_meant_to_be(config):
+    assert set(_bindings(config, "file")) == BOUND
+    assert set(_bindings(config, "command")) == RUN
+
+
 def test_the_sentence_table_names_every_bound_file(config):
     assert set(SENTENCES) == {value for _, _, value in _bindings(config, "file")}
 

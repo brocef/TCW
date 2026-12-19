@@ -247,12 +247,14 @@ def test_ac35_a_manifest_that_disagrees_with_the_search(tmp_path, monkeypatch):
     registry = FsProjectRegistry.open(app)
     found = texts(registry)
     assert lib.as_posix() in found and (tmp_path.resolve() / "repos" / "lib").as_posix() in found
-    assert ".tcw/tcw-manifest.local.yaml" in found
+    # This run leaves personal files out, so it names the shared manifest.
+    assert f"for 'lib' to .tcw/tcw-manifest.yaml in {app.as_posix()}" in found
     assert registry.unreachable_project("lib") is None
     with pytest.raises(ValueError):
         registry.require_valid()
     # An entry in the asking project's own manifests settles it.
     monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")
+    assert ".tcw/tcw-manifest.local.yaml" in texts(FsProjectRegistry.open(app))
     write_manifest(app, {"lib": "../lib"}, local=True)
     registry = FsProjectRegistry.open(app).require_valid()
     assert registry.found("lib") == {

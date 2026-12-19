@@ -12,16 +12,18 @@ located, places it.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
 
 from tcw.errors import ProjectGraphError, UnknownProject
 from tcw.project_files import LEGACY_PROJECT
-from tcw.store.project import LEGACY_SENTINEL, FsProjectRegistry
+from tcw.store.project import LEGACY_SENTINEL, FsProjectRegistry, forget_registries
 from tests.families import Family, _project, build_family, item_folder
 from tests.projectfiles import write_config, write_manifest
 from tests.test_project_lookup import lookup, proj, reads  # noqa: F401  (a fixture)
+from tests.work.projects import commit_all, git
 
 MISSING = "no project with ID 'zz' is known or found near this one; check the spelling"
 
@@ -519,3 +521,128 @@ def test_with_no_entry_anywhere_the_words_are_as_before(tmp_path):
     said = _said(_passing(tmp_path), "project", "path", "lib")
     assert said.code == 5 and "no manifest lists it, and no folder next to" in said.err, said
     assert "declares it; add it to .tcw/tcw-manifest.yaml or " in said.err, said
+
+
+# ── TCW-167: two manifests as near that place one project at two folders ─────
+
+def two_places(tmp_path: Path, *, order: list[str], second: str,
+               own: dict | None = None) -> dict[str, Path]:
+    """`app` names `lib` as a parent. The search from `app` does not find it.
+    `ws`, the other parent, lists `one` and `two` in `order`; `one`'s manifest
+    places `lib` at `x/lib` and `two`'s at `second`. `own` is added to `app`'s
+    manifest."""
+    roots = {"ws": proj(tmp_path / "ws", "ws"),
+             "app": proj(tmp_path / "app", "app", parent=["ws", "lib"]),
+             "one": proj(tmp_path / "one", "one"),
+             "two": proj(tmp_path / "two", "two"),
+             "x": proj(tmp_path / "x" / "lib", "lib"),
+             "y": proj(tmp_path / "y" / "lib", "lib")}
+    write_manifest(roots["ws"], {name: f"../{name}" for name in order})
+    write_manifest(roots["app"], {"ws": "../ws", **(own or {})})
+    write_manifest(roots["one"], {"lib": "../x/lib"})
+    write_manifest(roots["two"], {"lib": second})
+    return roots
+
+
+@pytest.mark.parametrize("order, used, by, other, by_other", [
+    (["one", "two"], "x", "one", "y", "two"), (["two", "one"], "y", "two", "x", "one")])
+def test_two_manifests_as_near_that_disagree_are_a_warning(
+        tmp_path, order, used, by, other, by_other):
+    roots = two_places(tmp_path, order=order, second="../y/lib")
+    registry = FsProjectRegistry.open(roots["app"])
+    assert registry.project_folder("lib", roots["app"]) == roots[used]
+    assert registry.check() == []
+    (finding,) = registry.warning_findings()
+    manifest = ".tcw/tcw-manifest.yaml"
+    assert (finding.severity, finding.where) == ("warning", str(roots[by] / manifest))
+    said = finding.message
+    for text in (f"'lib' is placed at {roots[used]} by", "which is used",
+                 f"and at {roots[other]} by", by_other, "to say which it is"):
+        assert text in said, said
+    assert registry.warnings() == [said]
+
+
+def test_the_disagreement_is_said_once_and_fails_nothing(tmp_path):
+    """`lib` is asked for by `app`, and by `app`'s other parent too."""
+    roots = two_places(tmp_path, order=["one", "two"], second="../y/lib")
+    proj(roots["ws"], "ws", parent=["lib"])
+    proj(roots["app"], "app", parent=["lib", "ws"])     # an order both can keep
+    family = Family(tmp_path)
+    family.roots.update(roots)
+    ran = family.run("app", "validate")
+    assert ran.code == 0, ran.out + ran.err
+    assert ran.out.count("which is used, and at") == 1, ran.out
+    assert "projects: pass (1 warning)" in ran.err, ran.err
+
+
+def test_a_project_s_own_entry_settles_it(tmp_path):
+    roots = two_places(tmp_path, order=["one", "two"], second="../y/lib",
+                       own={"lib": "../y/lib"})
+    registry = FsProjectRegistry.open(roots["app"])
+    assert registry.project_folder("lib", roots["app"]) == roots["y"]
+    assert registry.warning_findings() == []
+
+
+@pytest.mark.parametrize("second", ["../x/lib", "../gone/lib", "../one"],
+                         ids=["the same folder", "not here", "another project"])
+def test_no_disagreement(tmp_path, second):
+    roots = two_places(tmp_path, order=["one", "two"], second=second)
+    registry = FsProjectRegistry.open(roots["app"])
+    assert registry.project_folder("lib", roots["app"]) == roots["x"]
+    assert registry.warning_findings() == []
+
+
+def test_a_nearer_manifest_decides_with_no_warning(tmp_path):
+    """`two` is listed by `one`, one step further down, so the order of the
+    lookup decides between them, not the order of writing."""
+    roots = two_places(tmp_path, order=["one"], second="../y/lib")
+    write_manifest(roots["one"], {"two": "../two", "lib": "../x/lib"})
+    registry = FsProjectRegistry.open(roots["app"])
+    assert registry.project_folder("lib", roots["app"]) == roots["x"]
+    assert registry.warning_findings() == []
+
+
+def test_the_same_place_in_two_checkouts_is_no_disagreement(tmp_path):
+    roots = two_places(tmp_path, order=["one", "two"], second="../y/lib")
+    shutil.rmtree(tmp_path / "y")
+    git(tmp_path / "x", "init", "-q")
+    commit_all(tmp_path / "x")
+    git(tmp_path / "x", "worktree", "add", "-q", "--detach", str(tmp_path / "y"))
+    registry = FsProjectRegistry.open(roots["app"])
+    assert registry.project_folder("lib", roots["app"]) == roots["x"]
+    assert registry.warning_findings() == []
+
+
+@pytest.mark.parametrize("skipped", [False, True], ids=["personal files", "none"])
+@pytest.mark.parametrize("chosen", ["x", "y"])
+def test_the_advice_settles_it_for_every_project_that_asks(
+        tmp_path, monkeypatch, chosen, skipped):
+    """`app`'s two parents both name `lib`, and each lists `one` and `two`.
+    An entry in one parent's manifest would leave the other with its own
+    answer, and one ID in two folders is an error (TCW-167 review round 1)."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    if skipped:
+        monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
+    roots = {"x": proj(tmp_path / "x/lib", "lib"), "y": proj(tmp_path / "y/lib", "lib")}
+    for name, place in (("one", "x"), ("two", "y")):
+        write_manifest(proj(tmp_path / name, name), {"lib": f"../{place}/lib"})
+    for name in ("p1", "p2"):
+        write_manifest(proj(tmp_path / "far" / name, name, parent=["lib"]),
+                       {"one": "../../one", "two": "../../two"})
+    near = {"p1": "../../far/p1", "p2": "../../far/p2"}
+    app = proj(tmp_path / "near/app", "app", parent=["p1", "p2"])
+    write_manifest(app, near)
+    registry = FsProjectRegistry.open(app)
+    assert registry.check() == []
+    (said,) = registry.warnings()
+    file = ".tcw/tcw-manifest.yaml" if skipped else ".tcw/tcw-manifest.local.yaml"
+    assert f"add an entry for 'lib' to {file} in {app}" in said, said
+    if skipped:
+        write_manifest(app, {**near, "lib": f"../../{chosen}/lib"})
+    else:
+        (app / file).write_text(f"tcw-version: 4.0.0\nprojects:\n  lib: ../../{chosen}/lib\n",
+                                encoding="utf-8")
+    forget_registries()
+    settled = FsProjectRegistry.open(app)
+    assert settled.check() == [] and settled.warnings() == []
+    assert settled.project_folder("lib", app) == roots[chosen]
