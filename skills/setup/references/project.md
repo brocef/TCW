@@ -24,7 +24,7 @@ nearest one the same way.
 - **`.tcw/tcw-config.yaml` exists, and a command says a store or a related
   project is not on this machine.** The project uses TCW and this machine lacks
   part of it. Go to "A project that is set up elsewhere".
-- **`tcw validate` exits 0 and prints `0 errors, 0 warnings, 0 unresolved`.**
+- **`tcw validate` exits 0 and ends with `0 errors, 0 warnings, 0 unresolved`.**
   TCW already works here. To change how it behaves, use the `configure` skill
   instead.
 
