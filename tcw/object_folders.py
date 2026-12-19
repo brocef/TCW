@@ -226,8 +226,9 @@ class Walk:
     - `closed`: the folders this user may not list or enter, where an object
       may be. Each is placed among the others as one with nothing in it, so a
       caller that must not miss an object asks here too (TCW-256);
-    - `unread`: the same for an object's fixed folders and `resources/`,
-      which hold no object and can hold a link to one.
+    - `fixed`: each object's fixed folders and its `resources/`, which are
+      not entered: they hold no object, and can hold a link to one
+      (`unread_folders`).
     """
 
     objects: tuple[str, ...]
@@ -235,7 +236,7 @@ class Walk:
     files: tuple[tuple[str, str, str], ...]
     resources: tuple[str, ...]
     closed: tuple[str, ...] = ()
-    unread: tuple[str, ...] = ()
+    fixed: tuple[str, ...] = ()
 
 
 def _entries(folder: Path) -> list[os.DirEntry]:
@@ -321,7 +322,7 @@ def walk(root: Path, namespace: str, *,
     files: list[tuple[str, str, str]] = []
     resources: list[str] = []
     closed: list[str] = []
-    unread: list[str] = []
+    fixed: list[str] = []
     root = Path(root)
 
     def visit(folder: Path, rel: str, context: str, owner: str) -> None:
@@ -357,8 +358,7 @@ def walk(root: Path, namespace: str, *,
             if context == "object" and _skipped_in_object(entry.name, namespace):
                 if entry.name == RESOURCES:
                     resources.append(path)
-                if _closed(child):
-                    unread.append(path)
+                fixed.append(path)
                 continue
             if _closed(child):
                 closed.append(path)
@@ -396,7 +396,27 @@ def walk(root: Path, namespace: str, *,
     if _is_dir(root):
         visit(root, "", "root", "")
     return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources), tuple(closed),
-                tuple(unread))
+                tuple(fixed))
+
+
+def unread_folders(root: Path, found: Walk) -> list[str]:
+    """Every folder in the store at `root` that this user may not read, the
+    topmost of each: `found.closed`, and those in an object's fixed folders
+    and `resources/`, at any depth. Hidden folders are left out, as they are
+    from the walk."""
+    out = list(found.closed)
+
+    def visit(folder: Path, path: str) -> None:
+        if _closed(folder):
+            out.append(path)
+            return
+        for entry in _entries(folder):
+            if entry.is_dir(follow_symlinks=False):
+                visit(folder / entry.name, f"{path}/{entry.name}")
+
+    for path in found.fixed:
+        visit(Path(root) / path, path)
+    return sorted(out)
 
 
 def object_paths(root: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT
@@ -535,7 +555,7 @@ def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
             problems.append(Finding("warning", where(at), "is not part of any object"))
     below = [*found.objects, *found.closed,
              *(path for path, kind, _ in found.folders if kind in (LEGACY, UNMADE))]
-    for path in sorted((*found.closed, *found.unread)):
+    for path in unread_folders(root, found):
         problems.append(Finding("error", where(root / path),
                                 "cannot be read, so what it holds is not checked"))
     for path, kind, detail in found.folders:

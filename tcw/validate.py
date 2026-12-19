@@ -38,7 +38,7 @@ from tcw.errors import InheritedUnavailable, ProjectGraphError, Unreachable
 from tcw.findings import Finding
 from tcw.errors import TcwError
 from tcw.front_matter import parse as parse_front_matter
-from tcw.object_folders import STATE_FILES, walk
+from tcw.object_folders import STATE_FILES, unread_folders, walk
 from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
@@ -47,7 +47,7 @@ from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.project import _exists, _is_dir, closed_folder
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
-    WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
+    WorkLocation, _UniqueKeyLoader, closed_stores, declared_url, load_yaml,
 )
 from tcw.output import path_text
 
@@ -508,7 +508,9 @@ def _walked_folders(project_root: Path) -> tuple[list[Path], list[Path]]:
 
     def add(root: Path, walked) -> None:
         found.extend((root / p).resolve() for p in walked.resources)
-        closed.extend((root / p).resolve() for p in (*walked.closed, *walked.unread))
+        closed.extend((root / p).resolve() for p in unread_folders(root, walked))
+        if closed_folder(root) is not None:
+            closed.append(root.resolve())
     for comp in ("taxonomy", "capabilities"):
         try:
             store = STORE_CLASSES[comp].open(project_root)
@@ -803,7 +805,10 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
     unusable = _location_findings(project_root)
     if target is None:
         configured = [*configured, *(f for f in unusable.values() if f is not None),
-                      *_unreadable_defaults(project_root)]
+                      *_unreadable_defaults(project_root),
+                      # One at its local path is reported above, or at its key.
+                      *(Finding("error", _rel(root, project_root), f"cannot be read: {why}")
+                        for root, why, local in closed_stores(project_root) if not local)]
     trees = _tree_roots(project_root, skip=set(unusable)) if target is None else {}
     if target is not None:
         roots = _target_roots(project_root, target)

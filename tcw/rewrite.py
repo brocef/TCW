@@ -32,7 +32,7 @@ import yaml
 from tcw.ids import FullId, IdError, parse_address, parse_full_id
 from tcw.front_matter import parse as parse_front_matter, read_exact
 from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, FRONT_MATTER, STATE_FILES,
-                                read_record, walk)
+                                read_record, unread_folders, walk)
 from tcw.reference_fields import Field, fields_of
 from tcw.output import path_text, shown
 from tcw.store.yaml_source import safe_load
@@ -152,11 +152,12 @@ def _text_files(roots: Mapping[str, Path]) -> Iterator[Path]:
     """Every file under the three stores, `resources/` included, in name
     order: for links and mentions, not objects. Not what an item's records
     were when its implementation started: that names them as they were then."""
+    from tcw.store.project import _is_file
     for root in roots.values():
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.name != STARTS_FILE \
-                    and not any(p.startswith(".")
-                                          for p in path.relative_to(root).parts):
+            if any(p.startswith(".") for p in path.relative_to(root).parts):
+                continue
+            if _is_file(path) and path.name != STARTS_FILE:
                 yield path
 
 
@@ -518,27 +519,6 @@ def field_problems(active_root: Path, changes: Changes) -> list[str]:
     return problems
 
 
-def _closed_stores(project_root: Path) -> list[str]:
-    """Each store whose own folder this user may not read, with why. `_stores`
-    finds nothing in one, or does not find it (TCW-256)."""
-    from tcw.store.fs import (SENTINEL, FsCapabilitiesStore, FsTaxonomyStore,
-                              WorkLocation, declared_url, load_config)
-    from tcw.store.project import closed_folder
-    config = load_config(project_root / SENTINEL)
-    out = []
-    for cls in (FsTaxonomyStore, FsCapabilitiesStore, WorkLocation):
-        section = config.get(cls.COMPONENT)
-        section = section if isinstance(section, dict) else {}
-        try:
-            root = cls._local_root(project_root, section.get("path"),
-                                   url=declared_url(section))
-        except Exception:     # in a project that is not here, or one validate reports
-            continue
-        if (why := closed_folder(Path(root))) is not None:
-            out.append(f"{path_text(root)}: {why}")
-    return out
-
-
 def unreadable_records(active_root: Path) -> list[str]:
     """Every record that could hold a reference and cannot be read (Design
     5.4 e): any object's state file in the three stores, or its front matter
@@ -546,12 +526,14 @@ def unreadable_records(active_root: Path) -> list[str]:
     A record kept in the other layout, or half converted, is one that
     cannot be read (TCW-183 Design 3.2, 4.6). So is one in a folder, or a
     store, that this user may not read."""
-    out = _closed_stores(Path(active_root))
+    from tcw.store.fs import closed_stores
+    out = [f"{path_text(root)}: {why}" for root, why, _ in closed_stores(Path(active_root))]
     for namespace, (root, layout) in _stores(active_root).items():
         found = walk(root, namespace, layout=layout)
-        # `unread` too: a document in one may hold a link, which is rewritten.
+        # An object's own folders too: a document there may hold a link, which
+        # is rewritten.
         out += [f"{path_text(root / path)}: what it holds is not known"
-                for path in sorted((*found.closed, *found.unread))]
+                for path in unread_folders(root, found)]
         for id_path in found.objects:
             folder = root / id_path
             path = folder / (DESCRIPTION if layout == FRONT_MATTER and namespace != "work"

@@ -290,6 +290,13 @@ def test_unreadable_records_are_named(demo):
     assert "2026-10-22-r/capabilities.yaml" in found
 
 
+def test_a_store_path_no_system_takes_is_left_to_validate(demo):
+    """TCW-256: asking whether such a folder is closed raised."""
+    config = demo / ".tcw/tcw-config.yaml"
+    config.write_text(config.read_text() + '\ntaxonomy: {path: "a\\0b"}\n')
+    assert unreadable_records(demo) == []
+
+
 def test_mentions_skip_a_file_that_is_not_utf8(demo):
     (demo / "docs/work/2026-10-22-r/spec/notes.md").write_bytes(
         b"\xff\xfe demo.work/" + OLD.encode())

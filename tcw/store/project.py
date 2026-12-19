@@ -819,6 +819,11 @@ def _duplicate(project_id: str, used: Path, asked_by: Path | None) -> str:
     lookup led to this one: its own personal manifest is what it reads first,
     so an entry there settles it (TCW-174)."""
     message = f"duplicate project id '{project_id}' also used by {path_text(used)}"
+    variable = FsProjectRegistry._variable_places(project_id)
+    if variable is not None:
+        # Read before any manifest, so no entry would help.
+        return (f"{message}; {variable} gave one of the two, so if both are copies of one "
+                f"project, unset it or make it name the other")
     if asked_by is None:
         return message
     return (f"{message}; if both are copies of one project, an entry for '{project_id}' in "
@@ -1962,11 +1967,7 @@ class FsProjectRegistry(ProjectRegistry):
         if known is not None and self._identity(known) != self._identity(answer.folder):
             return self._recorded(
                 answer.folder / SENTINEL,
-                # The variable is read before any manifest, so no entry would help.
-                f"duplicate project id '{project_id}' also used by {path_text(known / SENTINEL)}; "
-                f"{override_variable(project_id)} gave this folder, so if both are copies of one "
-                f"project, unset it or set it to {path_text(known)}" if answer.by == "variable"
-                else _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL))
+                _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL))
         return None
 
     def _recorded(self, path: Path, message: str) -> str:

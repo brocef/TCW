@@ -4,6 +4,8 @@ folders are made by hand: this file is about finding, listing and checking
 them."""
 
 import json
+import os
+import sys
 
 import pytest
 
@@ -101,6 +103,27 @@ def test_a_fresh_adoption_beside_a_stateless_folder_is_refused(jira_project, tcw
     assert sorted(p.name for p in jira_project.work.iterdir()
                   if not p.name.startswith(".")) == ["TCW-1-x"]
     assert list((jira_project.work / "TCW-1-x").iterdir()) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                    reason="needs a folder that its owner may not read")
+@pytest.mark.parametrize("mode", [0, 0o444])
+def test_an_adoption_beside_a_folder_that_cannot_be_read_is_refused(jira_project, tcw, mode):
+    """TCW-256: it may hold the folder an interrupted run left for the key."""
+    fake = jira_project.fake
+    group = jira_project.work / "group"
+    (group / "TCW-1-x").mkdir(parents=True)
+    key = fake.ticket("Other words", project="TCW", status="To Do").key
+    assert key == "TCW-1"
+    fake.log.clear()
+    group.chmod(mode)
+    try:
+        adopted = tcw(["tickets", "adopt", key], jira_project.root)
+    finally:
+        group.chmod(0o700)
+    assert adopted.code != 0 and "group cannot be read" in adopted.err, adopted
+    assert fake.writes() == []
+    assert [p.name for p in jira_project.work.iterdir() if not p.name.startswith(".")] == ["group"]
 
 
 def test_a_resumed_adoption_finishes_a_stateless_folder(jira_project, tcw):

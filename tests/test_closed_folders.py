@@ -5,12 +5,13 @@ beside it, before anything is changed. TCW-208 covers a store closed whole."""
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 
 import pytest
 import yaml
 
-from tcw.store.fs import FsTaxonomyStore
+from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
 from tests.objectcli import item, obj, project, store, tcw  # noqa: F401
 from tests.projectfiles import config_file, write_config_file, write_manifest
 
@@ -137,6 +138,58 @@ def test_a_move_refuses_beside_a_configured_store_below_a_closed_folder(shop, tc
     config["capabilities"] = {"path": "far/caps"}
     write_config_file(path, yaml.safe_dump(config, sort_keys=False))
     refused(shop, tcw, shop / "far", shut, "taxonomy", "rename", "till", "desk")
+
+
+@pytest.fixture
+def fetched(shop, tmp_path):
+    """The capabilities of `shop` in a checkout of the repository it declares."""
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    subprocess.run(["git", "init", "-q", str(clone)], check=True)
+    caps = store(shop, "capabilities").rename(clone / "caps")
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    config["capabilities"] = {"repository": {
+        "url": "https://example.invalid/caps.git", "path": "caps", "checkout": str(clone)}}
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    assert FsCapabilitiesStore.open(shop).root == caps.resolve()
+    return caps
+
+
+def test_a_move_refuses_beside_a_fetched_store_closed_whole(shop, tcw, shut, fetched):
+    ran = refused(shop, tcw, fetched, shut, "taxonomy", "rename", "till", "desk")
+    assert ran.err.count(str(fetched)) == 1, ran
+
+
+def test_validate_reports_a_fetched_store_closed_whole_once(shop, tcw, shut, fetched):
+    (fetched / "loose.md").write_text("x")
+    shut(fetched)
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1, ran
+    assert ran.out.splitlines() == [f"error: {fetched}: cannot be read: Permission denied"], ran
+
+
+@pytest.mark.parametrize("where", ["taxonomy/till/resources", "work/2026-10-22-a/spec"])
+def test_a_folder_below_an_objects_own_is_not_passed_over(shop, tcw, shut, where):
+    """It may hold a document with a link, which a rename rewrites."""
+    item(shop, "2026-10-22-a")
+    folder = shop / "docs" / where / "sub"
+    folder.mkdir(parents=True)
+    (folder / "n.md").write_text("[it](tcw://shop.taxonomy/stock)\n")
+    refused(shop, tcw, folder, shut, "taxonomy", "rename", "stock", "goods")
+    shut(folder)
+    ran = tcw(["validate"], shop)
+    assert ran.out.splitlines() == [f"error: docs/{where}/sub: cannot be read, so what it holds "
+                                    f"is not checked"], ran
+
+
+def test_a_hidden_folder_stops_no_rename(shop, tcw, shut):
+    folder = store(shop, "taxonomy") / "till" / ".cache"
+    folder.mkdir()
+    (folder / "n.md").write_text("x")
+    shut(folder)
+    ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    assert ran.code == 0, ran
 
 
 @pytest.mark.parametrize("closed", ["", "pay"])

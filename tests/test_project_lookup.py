@@ -526,8 +526,8 @@ def test_a_variable_that_gave_the_second_folder_is_named(tmp_path, monkeypatch):
     with pytest.raises(ProjectGraphError) as error:
         registry.project_folder("core", work)
     said = str(error.value)
-    assert "TCW_PROJECT_CORE gave this folder" in said and "manifest" not in said, said
-    assert f"unset it or set it to {one.as_posix()}" in said, said
+    assert "TCW_PROJECT_CORE gave one of the two" in said and "manifest" not in said, said
+    assert one.as_posix() in said and two.as_posix() in said, said
     monkeypatch.setenv("TCW_PROJECT_CORE", str(one))
     assert FsProjectRegistry.open(one).project_folder("core", work) == one
 

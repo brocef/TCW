@@ -1794,7 +1794,7 @@ class FsTreeStore:
                          tuple(f for f in found.files if own(f[0]) and f[1] == EXTRA),
                          found.resources,
                          tuple(p for p in found.closed if own(p)),
-                         tuple(p for p in found.unread if own(p)))
+                         tuple(p for p in found.fixed if own(p)))
         skip = {self.root / self.LEGACY_CONFIG_NAME} if self.LEGACY_CONFIG_NAME else set()
         named = [p for p in found.objects if id_path is None or p == id_path]
         return shape_problems(found, self.root, self.COMPONENT, self.project_id,
@@ -2853,20 +2853,22 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         here: nothing to ask. One that cannot be opened or read refuses the
         removal, because whether it names the term cannot then be known.
         """
+        unread = f"cannot remove '{slug}': the capabilities that might name it cannot be read: "
         try:
             caps = FsCapabilitiesStore.open(
                 self.project_root, locator=self.locator if self._as_other else None)
             if (closed := closed_store(caps)) is not None:
-                raise ValueError(closed)
+                raise Refused(unread + closed)
             if not _is_dir(caps.root):
                 return []
             if (found := walk(caps.root, caps.COMPONENT, layout=caps.layout).closed):
-                raise ValueError(", ".join(path_text(caps.root / p) for p in found))
+                raise Refused(unread + ", ".join(path_text(caps.root / p) for p in found))
             declared = [(path, decl.fields) for path, decl in caps._declarations().items()
                         if decl is not None]
+        except Refused:
+            raise
         except (ValueError, TcwError, yaml.YAMLError) as e:
-            raise Refused(f"cannot remove '{slug}': the capabilities that might "
-                             f"name it cannot be read: {e}") from None
+            raise Refused(f"{unread}{e}") from None
         out = []
         for path, fields in declared:
             named = set()
@@ -4238,6 +4240,34 @@ def closed_store(store) -> str | None:
     opens all the same and then holds nothing; None when it can be read."""
     closed = closed_folder(store.root)
     return None if closed is None else f"{path_text(store.root)}: cannot be read: {closed}"
+
+
+def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
+    """`(folder, why, local)` for each of the project's three stores whose own
+    folder this user may not read. `local` is whether that is where
+    `<component>.path`, or the default, puts it, and not a checkout of the
+    repository it declares. Such a store opens, and holds nothing, or is taken
+    for one that is not there (TCW-256)."""
+    try:
+        config = load_config(Path(project_root) / SENTINEL)
+    except ValueError:
+        return []                        # `validate` reports it
+    out = []
+    for cls in (FsTaxonomyStore, FsCapabilitiesStore, WorkLocation):
+        section = config.get(cls.COMPONENT) if isinstance(config, dict) else None
+        section = section if isinstance(section, dict) else {}
+        for local in (True, False):
+            try:
+                root = Path(cls._local_root(project_root, section.get("path"),
+                                            url=declared_url(section))
+                            if local else cls.open(project_root).root)
+                why = closed_folder(root)
+            except Exception:     # not here, or one `validate` reports
+                continue
+            if why is not None:
+                out.append((root, why, local))
+                break
+    return out
 
 
 def resolve_store(store_cls, project_root: Path, active_root: Path | None = None):
