@@ -918,3 +918,23 @@ def test_one_blocker_for_a_conflict_two_steps_up(tmp_path):
     found.member("y", "t", "f")             # a walk that stops on its way
     found._walk_to("\0")
     assert [b.code for b in found.blockers] == ["B20"]
+
+
+def test_a_reason_set_aside_is_given_again_by_a_reading_that_can_go_without(tmp_path):
+    """The placement is kept, so no walk runs to give it."""
+    a, _ = entry_layout(tmp_path, on="m", entry="../../far/other")
+    found = walked(a)
+    (blocker,) = found.blockers
+    found.blockers = []
+    assert found.quiet("x") is None
+    assert found.blockers == [blocker]
+
+
+def test_parents_that_name_each_other_do_not_keep_the_run_from_ending(tmp_path):
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g"], children=["a", "sib"])
+    proj4(ws / "g", "g", parents=["m"], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    write_manifest(ws / "m", {"sib": "../../far/other"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert "B5" not in [b.code for b in walked(a).blockers]
