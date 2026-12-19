@@ -90,7 +90,13 @@ is a 3.x file, and TCW 4.0 reads only 4.0 files.
     updated the way it was installed (the [README's Installation](../../README.md#installation)
     section has the commands for Claude Code, Codex and Pi); in Claude Code the
     plugin then installs the matching `tcw` at the start of the next session.
-    `tcw --version` prints `tcw 4.0.0` once it is in place.
+    `tcw --version` prints `tcw 4.0.0`, or a later version, once it is in
+    place. When it still prints a 3.x version, the computer has a second
+    install that comes first on `PATH`, the list of folders a command is looked
+    for in. `which -a tcw` (`where tcw` on Windows) lists every one, the one
+    that runs first. Remove the old one with the tool that installed it, such
+    as `python3 -m pip uninstall tcw-cli` for that Python, or put pipx's folder
+    before it on `PATH`.
 
 5. **Have the Jira credentials at hand, or plan to convert the tickets later.**
    A project whose work is kept in Jira has its tickets converted too, which
@@ -624,8 +630,12 @@ manifests before it searches, so the entry is written to keep the folder
     tcw work list: /home/me/src/mono: is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); run 'tcw migrate' in it to move it to TCW 4
     ```
 
-    Migrating a child first is allowed and gives the same files, but its
-    commands stop until its parent is migrated. The check `tcw migrate` makes
+    Migrating a child first is allowed, but its commands stop until its parent
+    is migrated, and a `parents:` list can be written in another order. The run
+    chooses an order that gives no load-order warning where it can, and reads
+    the related projects for that as they are at that moment. This concerns
+    only projects whose upstreams pass something on (3.x's `extends`). Parents
+    first gives the order that the D8 reports describe. The check `tcw migrate` makes
     after a real run stops there too, so the run lists none of the child's
     own A12 findings, and its summary ends:
 
