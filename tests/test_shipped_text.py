@@ -110,6 +110,8 @@ SHIPPED = {
     "skills/documentation-sync/scripts/unpushed-version.sh",
     "skills/extras-autonomous-work/SKILL.md",
     "skills/extras-report/SKILL.md",
+    "skills/extras-sync-records/SKILL.md",
+    "skills/extras-sync-records/agents/openai.yaml",
     "skills/extras-triage-issues/SKILL.md",
     "skills/setup/SKILL.md",
     "skills/setup/references/capabilities.md",

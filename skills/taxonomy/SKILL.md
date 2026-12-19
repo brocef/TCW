@@ -85,6 +85,10 @@ so the records say what the code does by the time review reads them. The move
 out of implement checks every declared term: a `new` or `changed` one present,
 a `removed` one gone.
 
+To bring the records in step with a change that is already made and has no work
+item, ask the person to start the `extras-sync-records` skill, which only a
+person can start. One term needs no such comparison.
+
 ## Writing terms with the commands
 
 How to word a term, and which kind it is, is the `taxonomy-create` skill. What

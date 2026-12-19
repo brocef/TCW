@@ -849,6 +849,21 @@ key, and an entry that cannot be checked, such as one in the 3.x form or one
 naming a project that keeps no store for that axis. A change not made yet is
 not reported until the gate.
 
+### Without a work item
+
+A project can keep these records and keep its work in another tracker. Nothing
+then declares a change, so nothing checks that the records follow the code. Two
+things help:
+
+- After you change code, type the name of the `extras-sync-records` skill, with
+  ticket keys if you have them. It compares your change, the tickets and the
+  records, shows a table of what it would change, and asks about everything that
+  is unclear or contradictory. It writes only the rows you approve.
+- With `check` after its name, it shows the same table and changes nothing. Run
+  it before you ask for a review.
+
+Agents do not start this skill by themselves.
+
 ### A project with no ledger of its own
 
 A project that keeps no capabilities ledger, such as a planning project made

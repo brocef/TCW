@@ -78,6 +78,10 @@ the ledger; the commands are:
 - **Removed capability:** `tcw capabilities rm <path>`. `rm` deletes one of the project's own capabilities, an override included (it then says what the path shows), and refuses — deleting nothing — an inherited one, one with capabilities nested under it, and one another capability still references through `Superseded by`, `Blocked by`, `Roles`, `When` or `parent`; the message names what to repoint or remove first.
 - **Renamed or moved capability:** `tcw capabilities rename <path> <name>` changes the last part of its path, and `tcw capabilities move <path> --into <id-path>` (or `--top`) moves its folder; the capabilities nested in it go with it, and every reference to it in the project's own records and documents is rewritten. Each prints one `<old full id> -> <new full id>` line per identifier changed; references in other projects are not rewritten, so pass those lines on. Only the project's own capabilities can be renamed or moved, and never an override (exit 3), which must stay at the path of what it overrides.
 
+**Without a work item**, there is no declaration to compare with. To bring the
+records in step with a change that is already made, ask the person to start the
+`extras-sync-records` skill, which only a person can start.
+
 **No flipping at completion.** Nothing changes the records later. The move out
 of implement checks the declaration against the ledger — every `new` and
 `changed` capability present, no `new` one still `Missing`, no `changed` one the

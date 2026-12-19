@@ -82,6 +82,7 @@ Each case is marked:
     - [S-10 Things TCW does not own that sit inside a project](#s-10-things-tcw-does-not-own-that-sit-inside-a-project)
     - [S-11 Version control](#s-11-version-control)
     - [S-12 Operating system](#s-12-operating-system)
+    - [S-13 Records without the work system](#s-13-records-without-the-work-system)
 - [The checklist](#the-checklist)
 - [Adding a case](#adding-a-case)
 
@@ -975,6 +976,26 @@ issue #89), from Git Bash and PowerShell.
   Windows reading path
   is tested by simulation on macOS and Linux; its tests that use the real
   `PeekNamedPipe` run only on Windows.
+
+### S-13 Records without the work system
+
+**Seen.** A team adopts the taxonomy and the capabilities and keeps its work in
+its own tracker (GitHub issue #88). Its developers change the records in the
+same change as the code.
+
+**Requirements**
+
+- `tcw taxonomy`, `tcw capabilities` and `tcw validate` work in a project that
+  has never had a work item, and say nothing about work.
+- The `capabilities` and `taxonomy` skills say what to do without a work item,
+  and name `extras-sync-records`.
+- `extras-sync-records` writes nothing before a person approves it, and
+  repeats no rule on statuses, gaps or overrides.
+
+**Known gaps**
+
+- Nothing checks by itself that the records follow the code. A person has to
+  start the skill, with `check` before a review.
 
 ## The checklist
 

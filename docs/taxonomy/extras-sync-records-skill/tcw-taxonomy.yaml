@@ -1,0 +1,6 @@
+tcw-version: 4.4.2
+name: TCW Extras Record Sync Skill
+kind: Feature
+relatesTo: []
+vocabulary:
+- tcw.taxonomy/skill

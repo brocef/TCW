@@ -25,7 +25,8 @@ start the same skill the way that harness does; see
 
 You do not have to type a skill's name. "Plan a change that exports invoices as
 PDF" starts the planning skill too, because the agent picks skills from what you
-ask. Typing the name makes sure you get the one you mean.
+ask. Typing the name makes sure you get the one you mean. One skill starts only
+when you type its name: `extras-sync-records`, since it can change many records.
 
 ## Everyday work
 
@@ -140,11 +141,12 @@ uses Jira, it leaves the item waiting and moves on.
 
 **Extras**
 
-| Skill                                                                    | What it does                                                             |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) | Drives items to completion without you.                                  |
-| [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | Turns your project's GitHub issues that are worth doing into work items. |
-| [`extras-report`](../../skills/extras-report/SKILL.md)                   | Reports a bug or suggestion about TCW itself.                            |
+| Skill                                                                    | What it does                                                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) | Drives items to completion without you.                                                        |
+| [`extras-sync-records`](../../skills/extras-sync-records/SKILL.md)       | Compares a code change with your taxonomy and capabilities, and updates them once you approve. |
+| [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | Turns your project's GitHub issues that are worth doing into work items.                       |
+| [`extras-report`](../../skills/extras-report/SKILL.md)                   | Reports a bug or suggestion about TCW itself.                                                  |
 
 **Agents.** Claude Code also gets two agents that only read and report. A skill
 starts them when they help; you can also ask for one by name.

@@ -112,6 +112,7 @@ def test_the_scans_read_exactly_the_owned_documents():
         "skills/documentation-sync/references/release-notes-and-changelogs.md",
         "skills/extras-autonomous-work/SKILL.md",
         "skills/extras-report/SKILL.md",
+        "skills/extras-sync-records/SKILL.md",
         "skills/extras-triage-issues/SKILL.md",
         "skills/setup/SKILL.md",
         "skills/setup/references/capabilities.md",

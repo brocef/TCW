@@ -1,0 +1,4 @@
+# Codex: only a person starts this skill, as `disable-model-invocation` says in
+# SKILL.md for Claude Code and Pi.
+policy:
+  allow_implicit_invocation: false

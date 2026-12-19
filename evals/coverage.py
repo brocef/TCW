@@ -44,6 +44,11 @@ EXCLUSIONS = {
        for name in ("commands-plan-work",
                     "commands-drive-work-to-completion",
                     "commands-process-inbox")},
+    "extras-sync-records":
+        "It asks the person about every unclear point and waits for approval, "
+        "which a non-interactive harness cannot give. Its `check` form asks "
+        "nothing and could be graded, started by name, once the fixture holds a "
+        "change with a ticket to compare.",
     "commands-pause-work":
         "Its observable outcome is an agent that stops and stays stopped, so a "
         "graded run has no produced artifact to read and would have to measure "
