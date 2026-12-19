@@ -48,4 +48,4 @@ No new operation. `tcw migrate` converts files of the repository.
 
 ## Risks
 
-A link that is not needed takes part in the load order, so a project migrated child first can let another project win than it does with the parents first. `tcw validate` warns of it once all are migrated; the run itself cannot know.
+A link that is not needed takes part in the load order, so another project can win than would without it, whichever project is migrated first. `tcw validate` warns once all are migrated when no order keeps every list; the run itself cannot know.
