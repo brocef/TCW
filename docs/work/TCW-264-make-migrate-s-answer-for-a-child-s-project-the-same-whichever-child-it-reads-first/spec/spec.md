@@ -24,7 +24,7 @@ Of 2,000 random families, each migrated with up to five orders of its children a
 ## Goals
 
 - For one set of files, the run stops or goes through, and writes the same files, in every order in which TCW 3 itself would have used the same projects.
-- It stops for a search and a manifest that disagree exactly where TCW 4 would refuse.
+- It stops for a search and a manifest that disagree where TCW 4 would refuse. The cases known to be left are under Non-goals.
 
 ## Non-goals
 
@@ -32,11 +32,19 @@ Of 2,000 random families, each migrated with up to five orders of its children a
 - The rule of TCW-166 that two manifests which disagree stop the run, whether or not TCW 4 reads both.
 - The second case of the ticket's first comment, where the answer depends on which project is asked for first. It shows only in the lookups. A whole run of that layout stops in both orders, as TCW 4 does.
 
+- Rarer cases that a review found, which are the same before and after this change. Of 1,000 further random families, 38 go through to a result that TCW 4 refuses, against 43 before:
+    - The search finds two copies, and only the entry this run writes names one of them. The run goes through, and TCW 4 refuses.
+    - The parents of an upstream project are not asked when nothing needs them, so a conflict there is not seen.
+    - Two manifests place a project in two folders, and the project that asks is reached by two kinds of entry. The order can still decide between a stop and a result.
+    - The migrated project has an entry that would settle the conflict, and the run leaves it out because its own search finds the folder (one family of the 1,000).
+
 ## Design
 
 - **The lookup** (`_decide`) takes the manifests of every project placed so far, in the order in which TCW 4 consults them once it has read them all (`_could_consult`), without those that TCW 4 does not read in this run (`_read_too`): it reads what is above the migrated project, and its children and theirs.
 - **The later comparison** (`_settle`) also covers what the search answered, or where it found two. It takes the first entry TCW 4 would consult, also one whose folder is not there, and stops with the same B20 as the first lookup. One function decides for both (`_clash`).
-- **The entry this run writes** (`_refuses`): where TCW 4 reads the migrated project's manifest before the one that disagrees, and the run writes an entry there that agrees with the search, there is nothing to choose.
+- **The entry this run writes** (`_refuses`): where TCW 4 reads the migrated project's manifest before the one that disagrees, and the run writes an entry there that agrees with the search, there is nothing to choose. The run writes that entry also where the search from the migrated project finds the folder, because a manifest says otherwise.
+- **A question that TCW 4 does not ask** (`_stops`): the project stays where the search found it, also when a manifest read later disagrees. Withdrawing the answer would let the next project that names it decide.
+- **An ancestor's question that a child's manifest answers** is compared again as a search's answer is, since TCW 4 has not read the child when it asks.
 - A question is kept by the project's ID, the asking project's ID and its folder (`_question`). A conflict that only another copy of the asking project meets does not stop the run unless the project is needed. A project is read in the folder where it was placed (`_read_at`).
 - Of several manifests that name one folder, B20 names the first by path.
 
@@ -56,7 +64,7 @@ Nothing changes in a family with one copy of each project.
 2. The same where the other manifest names a folder that is not there.
 3. Where the migrated project itself has an entry that agrees with the search and is read first, the run goes through in both orders.
 4. Of the 2,000 families, the order decides only where it did in TCW 3, or which of two copies a line names.
-5. Each family whose result changes from going through to stopping is one that TCW 4 refuses, and none that now goes through has that conflict in TCW 4.
+5. Each family whose result changes from going through to stopping is one that TCW 4 refuses. Where one now goes through that stopped before, TCW 4 accepts the result, or refuses it for a conflict named under Non-goals.
 6. Every other test of `tcw migrate` passes, except the one that fixed the old behavior (`test_an_answer_is_kept_once_given`), whose result TCW 4 refuses.
 
 ## Risks

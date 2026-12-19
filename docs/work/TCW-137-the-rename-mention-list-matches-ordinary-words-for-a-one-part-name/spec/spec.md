@@ -27,7 +27,8 @@ On 2026-12-19, at commit 16651ae39, in a copy of `examples/unary/bookshelf`: `tc
 A one-part id-path counts as written as a name in two places:
 
 - **A code span that holds nothing else**, such as `` `book` ``. This is how documents name a term.
-- **An argument of a command on the same kind of record**, in a code span or on a line that starts with the command, with or without `$ ` before it: `tcw taxonomy show book` for a term, `tcw capabilities …` for a capability, `tcw work …` for an item. `tcw project list` does not name a term `project`.
+- **An argument of a command on the same kind of record**, in a code span or on a line that starts with the command, with or without `$ ` before it: `tcw taxonomy show book` for a term, `tcw capabilities …` for a capability, `tcw work …` for an item. `tcw project list` does not name a term `project`. The command may stand after another one, such as `printf … | tcw taxonomy add …`.
+- **For a term, the value of a field in a `tcw capabilities` command**, such as `--field Subject=book,member`, since a capability names its terms there. (Added after the review.)
 
 A field that holds id-paths needs no rule of its own. The rename rewrites those that are references, and reads a bare word in no other.
 
