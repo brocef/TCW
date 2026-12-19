@@ -362,14 +362,16 @@ def test_an_allowed_link_says_so_on_a_skipped_line_too(tcw, tmp_path):  # noqa: 
         "skip (1 error, 1 warning), allowed: a file could not be read"
 
 
-def test_a_stop_at_the_projects_names_only_the_stores_kept(tcw, tmp_path):  # noqa: F811
-    """A project with a taxonomy alone, named as its own parent: no line for
-    the two stores it does not keep."""
+def test_a_stop_at_the_stores_names_only_the_stores_kept(tcw, tmp_path):  # noqa: F811
+    """Two stores in one folder stop the run: no line for the third, which the
+    project does not keep."""
     root = project(tmp_path, work={})
-    obj(root, "taxonomy", "till", name="Till")
-    for other in ("capabilities", "work"):
-        shutil.rmtree(root / "docs" / other)
-    write_config(root, "id: demo\nparents: [demo]\n")
+    for name in ("taxonomy", "capabilities", "work"):
+        shutil.rmtree(store(root, name))
+    (root / "docs/one").mkdir(parents=True)
+    write_config(root, "id: demo\ntaxonomy:\n  path: docs/one\n"
+                       "capabilities:\n  path: docs/one\n")
     said = closing(tcw(["validate"], root))
-    assert said["taxonomy"].startswith("skip: "), said
-    assert "capabilities" not in said and "work" not in said, said
+    assert said["taxonomy"] == said["capabilities"] == \
+        "skip: a problem with the stores stops it", said
+    assert "work" not in said, said
