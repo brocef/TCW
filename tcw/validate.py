@@ -44,7 +44,7 @@ from tcw.locate import UNRESOLVED
 from tcw.refs import resolve_address
 from tcw.store.yaml_source import load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
-from tcw.store.project import _exists, _is_dir
+from tcw.store.project import _exists, _is_dir, closed_folder
 from tcw.store.fs import (
     OWNED_YAML_NAMES, STORE_CLASSES, FsCapabilitiesStore, FsTaxonomyStore,
     WorkLocation, _UniqueKeyLoader, declared_url, load_yaml,
@@ -309,24 +309,30 @@ def _path_findings(project_root: Path, comp: str,
     return [Finding("error", _config_file(project_root), configured)]
 
 
-def _taxonomy_failure(project_root: Path) -> str | None:
-    """Why the project's taxonomy cannot be opened, when that is an error,
-    which its own check or the configuration's has then reported. None when it
-    opens, or what it needs is only not on this machine."""
+def _taxonomy_failure(project_root: Path, said: list[Finding],
+                      path_said: bool) -> str | None:
+    """Why the project's taxonomy cannot be opened, when that is an error and
+    the run has already said it: in `said`, or, with `path_said`, as a
+    `taxonomy.path` the configuration checks refuse in their own words. None
+    when it opens, when what it needs is only not on this machine, and when
+    the reason is another one that nothing has said yet."""
     from tcw.store.fs import LocationProjectAbsent
     try:
         FsTaxonomyStore.open(project_root)
     except (StoreNotProvisioned, LocationProjectAbsent, Unreachable, InheritedUnavailable):
         return None
     except (ValueError, ProjectGraphError) as error:
-        return str(error)
+        reason = _config_message(error, project_root)
+        if path_said and reason.startswith("taxonomy.path") \
+                or any(f.severity == "error" and reason in f.message for f in said):
+            return str(error)
     return None
 
 
 def _unreadable_defaults(project_root: Path) -> list[Finding]:
     """An error for each store kept at its default `docs/<store>` that this
-    user may not look at. Such a folder reads as absent, and a project may
-    keep no such store, so nothing else would say that it was not checked."""
+    user may not read. Such a folder reads as absent or empty, and a project
+    may keep no such store, so nothing else would say it was not checked."""
     from tcw.config import STORE_COMPONENTS
     from tcw.store.fs import load_config
     try:
@@ -339,13 +345,9 @@ def _unreadable_defaults(project_root: Path) -> list[Finding]:
         if isinstance(section, dict) and section.get("path") is not None:
             continue                     # `_configured_path_problem`'s
         root = project_root / "docs" / comp
-        try:
-            root.stat()
-        except (FileNotFoundError, NotADirectoryError):
-            continue
-        except OSError as error:
+        if (closed := closed_folder(root)) is not None:
             found.append(Finding("error", _rel(root, project_root),
-                                 f"cannot be read: {error.strerror}"))
+                                 f"cannot be read: {closed}"))
     return found
 
 
@@ -810,7 +812,10 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
             findings = _run_check(project_root, comp, target.ref if target else None,
                                   unavailable)
             if comp == "capabilities" and target is None \
-                    and (failure := _taxonomy_failure(project_root)) is not None:
+                    and (failure := _taxonomy_failure(
+                        project_root, problems,
+                        path_said="taxonomy" in unusable
+                        and unusable["taxonomy"] is None)) is not None:
                 # Said at the taxonomy; here it is only what went unchecked
                 # (TCW-254 D4). A check of one object said nothing above.
                 kept = [f for f in findings

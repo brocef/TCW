@@ -16,6 +16,7 @@ from tcw.store.yaml_source import UniqueKeyLoader, load, safe_load
     ("a: 1\nn: !!int ''\n", 2, "not a value of the type tag:yaml.org,2002:int"),
     ("a: 1\nn: !!bool x\n", 2, "not a value of the type tag:yaml.org,2002:bool"),
     ("a: 1\nn: !!timestamp abc\n", 2, "not a value of the type"),
+    ("a: 1\nn: !!map [a]\n", 2, "expected a mapping node, but found sequence"),
 ])
 def test_a_value_that_cannot_exist_is_a_yaml_error_at_its_line(loader, text, line, reason):
     with pytest.raises(yaml.constructor.ConstructorError) as caught:

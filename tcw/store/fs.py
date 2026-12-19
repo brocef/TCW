@@ -633,7 +633,7 @@ def init(components: list[str], root: Path, project_id: str | None = None,
         base = located.get(c) or store_location(root, c, None)
         section = existing_config.get(c)
         if (c != "work" and isinstance(section, dict)
-                and section.get("repository") is not None and not base.exists()):
+                and section.get("repository") is not None and not _exists(base)):
             # A local tree always wins over a declared home (`resolve_store`
             # rule 1), so an empty one scaffolded here would hide the real store
             # from then on. Whether the home is already provisioned decides the
@@ -3758,7 +3758,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if taxonomy is None:
             try:
                 taxonomy = self._taxonomy()
-            except (ValueError, ProjectGraphError) as e:
+            except (ValueError, ProjectGraphError, Unreachable) as e:
                 # A taxonomy that is configured and will not open — declared and
                 # not yet provisioned, or at an address that names no project —
                 # costs the Subject/Feature checks, not
@@ -3768,7 +3768,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 unchecked = f"Subject and Feature not checked: {e}"
                 # Not fetched is not wrong, and a fresh clone passes (TCW-208).
                 unchecked_level = "unresolved" if isinstance(
-                    e, (StoreNotProvisioned, LocationProjectAbsent)) else "error"
+                    e, (StoreNotProvisioned, LocationProjectAbsent, Unreachable)) \
+                    else "error"
         if identifier is None:
             problems += self._legacy_config_problems()     # see FsTaxonomyStore.check
         view, self.view_error = _view_or_error(self)
@@ -4452,7 +4453,7 @@ class FsStoreProvisioner(StoreProvisioner):
         # Check the filesystem marker rather than invoking Git: an
         # already-available second run is deliberately a zero-subprocess no-op.
         return (_is_store_layout(target, self.component)
-                and (checkout / ".git").exists())
+                and _exists(checkout / ".git"))
 
     def ensure_available(self, *, dry_run: bool = False) -> ProvisionResult:
         if self.declaration is None:
@@ -4465,7 +4466,7 @@ class FsStoreProvisioner(StoreProvisioner):
             return ProvisionResult(action="available", available=True,
                                    location=str(target),
                                    detail=f"{self.component}: already available")
-        if checkout.exists():
+        if _exists(checkout):
             # Something is at the checkout and it is not a usable store. It is
             # never fetched into or replaced (TCW-73 Design 8.4): say which of
             # the two is wrong, contacting nothing.

@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import stat
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -240,6 +239,7 @@ def plan(project_root: Path, to: str | None) -> Conversion:
     its shared file names) would do, read without writing anything."""
     from tcw.store import config_edit
     from tcw.store.fs import SENTINEL, FsCapabilitiesStore, FsTaxonomyStore, load_config
+    from tcw.store.project import closed_folder
     config_path = Path(project_root) / SENTINEL
     config = load_config(config_path)
     current = layout_of(config)
@@ -248,15 +248,12 @@ def plan(project_root: Path, to: str | None) -> Conversion:
     refusals = conversion.refusals
     for namespace, cls in zip(NAMESPACES, (FsTaxonomyStore, FsCapabilitiesStore)):
         root = Path(cls.open(Path(project_root)).root)
-        try:
-            if not stat.S_ISDIR(root.stat().st_mode):
-                continue
-        except (FileNotFoundError, NotADirectoryError):
-            continue
-        except OSError as error:
+        if (closed := closed_folder(root)) is not None:
             # Not "no records": recording the conversion would leave records
             # nobody saw in the layout the project no longer reads.
-            refusals.append(f"{path_text(root)}: cannot be read: {error.strerror}")
+            refusals.append(f"{path_text(root)}: cannot be read: {closed}")
+            continue
+        if not root.is_dir():
             continue
         if target == FRONT_MATTER and current != FRONT_MATTER:
             # Under front-matter every `description.md` already makes its

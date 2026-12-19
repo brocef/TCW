@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.projectfiles import config_file, write_config
+from tests.projectfiles import config_file, write_config, write_manifest
 from tests.statefiles import CAPABILITY_STATE
 from tests.test_tree_inheritance import (capability, findings, home, project,  # noqa: F401
                                          tcw)
@@ -151,3 +151,29 @@ def test_a_check_of_one_capability_still_says_the_taxonomy_is_wrong(shop, path):
     found = validate(shop, target=ValidationTarget("capabilities", "pay"), notes=notes)
     assert ["Subject and Feature not checked" in f.message for f in found] == [True], found
     assert notes == []
+
+
+@pytest.mark.parametrize("repository, reason", [
+    ("{url: 5}", "repository.url"), ("[]", "repository")])
+def test_another_fault_of_the_taxonomy_is_not_taken_for_its_path(shop, tcw, repository,
+                                                                 reason):
+    """The configuration checks say what is wrong with the path; that the
+    declaration beside it is wrong too was said by the capabilities alone."""
+    with_a_subject(shop)
+    write_config(shop, "id: shop\ntaxonomy:\n  path: /nonexistent/x\n"
+                       f"  repository: {repository}\n")
+    ran = tcw(shop, "validate")
+    assert [f for f in findings(ran) if reason in f], ran
+
+
+def test_the_capabilities_are_checked_though_the_taxonomys_project_is_absent(shop, tcw):
+    """Nothing is wrong, so it is no error; the rest is checked all the same."""
+    with_a_subject(shop)
+    write_config(shop, "id: shop\nparents:\n  - {id: away, inherit: none}\n"
+                       "taxonomy:\n  path: tcw://away.path/docs/taxonomy\n")
+    write_manifest(shop, {"away": {"path": "../away"}})
+    ran = tcw(shop, "validate")
+    assert [f for f in findings(ran) if "Nonsense" in f], ran
+    assert [f for f in findings(ran) if f.startswith("unresolved:")
+            and "Subject and Feature not checked" in f], ran
+    assert not [f for f in findings(ran) if f.startswith("error:") and "away" in f], ran

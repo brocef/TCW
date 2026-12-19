@@ -818,12 +818,46 @@ def test_tcw208_a_default_store_that_cannot_be_looked_at_is_an_error(tmp_path, a
 def test_tcw208_no_conversion_is_recorded_for_records_nobody_could_see(tmp_path, any_python):
     from tcw.convert_records import plan
     root = _node_with(tmp_path, work={})
-    (root / "docs").chmod(0)
+    (root / "docs" / "taxonomy").mkdir(parents=True, exist_ok=True)
+    for closed, refused in ((root / "docs", 2), (root / "docs" / "taxonomy", 1)):
+        closed.chmod(0)
+        try:
+            conversion = plan(root, "front-matter")
+        finally:
+            closed.chmod(0o700)
+        assert len([r for r in conversion.refusals if "cannot be read" in r]) == refused
+
+
+@CLOSED
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_closed_default_store_is_said_once(tmp_path, any_python, component):
+    """The folder is there, and what is in it cannot be listed."""
+    root = _node_with(tmp_path, work={})
+    folder = root / "docs" / component
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0)
     try:
-        conversion = plan(root, "front-matter")
+        found = validate(root)
     finally:
-        (root / "docs").chmod(0o700)
-    assert len([r for r in conversion.refusals if "cannot be read" in r]) == 2
+        folder.chmod(0o700)
+    assert [(f.severity, f.where) for f in found] == [("error", f"docs/{component}")], found
+
+
+@CLOSED
+def test_tcw208_a_fetch_is_planned_into_a_folder_that_cannot_be_looked_at(
+        tmp_path, any_python):
+    from tcw.store.fs import FsStoreProvisioner, declared_repository
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, "taxonomy", checkout=str(tmp_path / "closed" / "clone"))
+    (tmp_path / "closed").mkdir()
+    declaration, _ = declared_repository(root, "taxonomy")
+    (tmp_path / "closed").chmod(0)
+    try:
+        result = FsStoreProvisioner(root, "taxonomy", declaration).ensure_available(
+            dry_run=True)
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert result.action == "planned"
 
 
 @CLOSED

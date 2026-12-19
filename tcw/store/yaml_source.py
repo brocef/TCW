@@ -42,6 +42,8 @@ def load(text: str, path: Path | str | None, loader: type = yaml.SafeLoader):
             place = place or node.start_mark       # the innermost value's
             raise
         except _MISTAGGED:
+            if not isinstance(node, yaml.ScalarNode):
+                raise                              # a fault of TCW's own reader
             place = place or node.start_mark
             raise ValueError(f"not a value of the type {node.tag}") from None
 
@@ -67,6 +69,9 @@ class UniqueKeyLoader(yaml.SafeLoader):
 
 
 def _no_dup_keys(loader: yaml.SafeLoader, node: yaml.MappingNode) -> dict:
+    if not isinstance(node, yaml.MappingNode):     # `!!map [a]`, as PyYAML says it
+        raise yaml.constructor.ConstructorError(
+            None, None, f"expected a mapping node, but found {node.id}", node.start_mark)
     mapping: dict = {}
     for key_node, value_node in node.value:
         key = loader.construct_object(key_node, deep=True)
