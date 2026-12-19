@@ -31,9 +31,11 @@ A reference that the run writes is found again after the run.
 ## Design
 
 1. The run knows the full identifiers it wrote (`StorePlan.owners`). For each project they name, other than `a` and those that have had their own decision already, and that the family placed on this machine, the run asks where TCW 4 will look.
-2. No entry is written when the search from `a` finds the folder the run read, or a manifest that TCW 4 reads before the search names that folder, and no such manifest names another one. Otherwise the entry is written by the rules that a relation's entry follows (M1 to M6).
-3. A project that a relative places by its `repository` gets an entry only where a manifest misplaces it. That relative's own manifest says where it is, once it is migrated.
-4. The manifests are therefore finished after the stores are planned.
+2. No entry is written when TCW 4 would find the folder the run read without one. That is so when the search from `a` finds that folder, or a manifest that TCW 4 reads before the search names it, and neither names another folder: TCW 4 refuses to choose between a manifest and its search.
+3. A 3.x project above or below `a` that places the project by its `repository` counts as such a manifest. Its own run writes that entry. A sibling does not count, since TCW 4 does not read its manifest from `a`.
+4. Otherwise the entry is written by the rules that a relation's entry follows (M1 to M6). Where those would stop the run (B3 for a `#` in the address, B13 for a folder that is taken), the run writes the folder it read in the personal manifest instead, and says so (A14). An entry that is there only for a reference never stops a run.
+5. In a linked git worktree, TCW 4 reads a path that leaves the worktree from the same place in the main checkout. The path is written so that it leads to the project from there, and so also once the branch is merged. This holds for every entry the run derives from a folder, those for relations included: they had the same fault before.
+6. The manifests are finished after the stores are planned.
 
 ## Abstraction litmus test
 
@@ -52,7 +54,9 @@ No operation is added or changed. A manifest says where projects are on this mac
 3. Where the manifest of `n` places `y` already, no entry is written.
 4. A reference in a term's fields, in a link in a text, and in a `capabilities.yaml` counts alike.
 5. A second run changes nothing.
+6. No run that went through before stops, and none whose result `tcw validate` accepted is worse, in a linked worktree too.
 
 ## Risks
 
+- A project that is still 3.x and gets an entry makes `tcw validate` report an error until it is migrated, where a reference to it was "unresolved" before. A relation's entry does the same, and the run names the project (A8).
 - The entry is in the shared manifest and is a relative path. It holds on another machine where the folders lie the same way, as for every entry that the run writes.
