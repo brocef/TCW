@@ -433,9 +433,11 @@ class Relations:
         comments = block_comments(text, "projects")
 
         def above(ids, *groups) -> tuple[tuple[str, ...], ...]:
-            """Each item's comments: those of the entries it comes from."""
-            return tuple(tuple(c for group in groups
-                               for c in comments.entries.get((group, pid), ())) for pid in ids)
+            """Each item's comments: those of the entries it comes from. A
+            child that an `extends` names becomes a parent (D6)."""
+            return tuple(tuple(
+                c for group in (groups if pid in self.children else (*groups, "children"))
+                for c in comments.entries.get((group, pid), ())) for pid in ids)
         out: list = [RemoveTop("projects", comments=text is not None)]
         if self.parents:
             out.append(SetTop("parents", [link.value() for link in self.parents], "id",
@@ -1413,7 +1415,7 @@ def _passed_by_3x(axis: str, mapping: dict, family, graph: dict
     ones they reach in turn (`taxonomy_reach_3x`). `projects:` passed
     neither. A migrated project's link naming taxonomy was an `extends`. One
     passing everything may have been (E1), and an `extends` naming a project
-    further up was removed as already inherited (E5), so its file does not
+    further up was removed as already inherited, so its file does not
     say which of the projects above it in `graph` it extended: each of them
     is in the second set (TCW-161), which holds the first one's too."""
     from tcw.store.base import passing

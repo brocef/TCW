@@ -387,6 +387,20 @@ def test_each_comment_of_a_project_named_twice_is_written_once(tcw, tmp_path):
         "a comment is dropped from tcw-config.yaml: # same"]
 
 
+def test_the_comment_of_a_child_that_becomes_a_parent_goes_with_it(tcw, tmp_path):
+    """D6: a child that an `extends` names."""
+    ws = project(tmp_path / "ws", "ws",
+                 "projects:\n  children:\n    app: app  # the app\n"
+                 "    core: ../core  # shared terms\ntaxonomy:\n  extends:\n  - core\n", git=True)
+    project(tmp_path / "ws/app", "app")
+    project(tmp_path / "core", "core")
+    done = migrate(tcw, ws)
+    text = (ws / ".tcw/tcw-config.yaml").read_text(encoding="utf-8")
+    assert "parents:\n# shared terms\n- id: core\n" in text, text
+    assert "children:\n# the app\n- app\n" in text, text
+    assert "a comment is dropped" not in done.err
+
+
 def test_a_comment_that_is_written_nowhere_is_not_said_to_have_moved(tcw, tmp_path):
     """`parents:` is there already, so nothing is written to it."""
     ws = project(tmp_path / "ws", "ws",
