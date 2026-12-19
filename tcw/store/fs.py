@@ -4182,13 +4182,17 @@ def _closed_checkout(project_root: Path, declaration: "RepositoryDeclaration", *
     the repository `declaration` names, and why: a checkout a manifest places,
     or, with `clone`, the fetched one, or the store's folder in either. None when none is
     closed. Asked when no store opens there, since a store below a closed
-    folder looks like one that was never fetched (TCW-258)."""
+    folder looks like one that was never fetched (TCW-258).
+
+    A clone that cannot even be looked at, below a closed folder of its own,
+    is not among them: whether it was fetched is not known, and that is not
+    an error (TCW-208)."""
     places: list[Path] = []
     try:
         places += FsProjectRegistry.open(project_root).placed_checkouts(declaration.url)
     except Exception:                    # no answer, as in `_registry_checkout_root`
         pass
-    if clone:
+    if clone and _exists(checkout_root(project_root, declaration)):
         places.append(checkout_root(project_root, declaration))
     for checkout in places:
         for folder in (checkout, checkout / (declaration.path or ".")):

@@ -350,6 +350,26 @@ def test_a_store_that_was_never_fetched_stops_no_move(shop, tcw, placed, tmp_pat
     assert ran.code == 0, ran
 
 
+def test_a_clone_that_cannot_be_looked_at_stops_no_move(shop, tcw, tmp_path):
+    """Whether it was ever fetched is not known (TCW-208)."""
+    store(shop, "capabilities").rename(tmp_path / "caps-aside")
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    config["capabilities"] = {"repository": {
+        "url": "https://example.invalid/caps.git", "checkout": str(cache / "clone")}}
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    cache.chmod(0)
+    try:
+        checked = tcw(["validate"], shop)
+        moved = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    finally:
+        cache.chmod(0o700)
+    assert (checked.code, moved.code) == (0, 0), (checked, moved)
+    assert "has not been provisioned here" in checked.out, checked
+
+
 def test_a_folder_that_is_no_clone_is_still_called_that(shop, tcw, fetched, tmp_path):
     (fetched.parent / ".git").rename(tmp_path / "git-aside")
     fetched.rename(tmp_path / "caps-aside")
