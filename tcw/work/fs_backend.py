@@ -49,6 +49,7 @@ from tcw.work.model import (
     title_words as make_title_words, validate_changes,
 )
 from tcw.output import path_text
+from tcw.store.yaml_source import safe_load
 
 STATE_FILE = STATE_FILES["work"]
 COMMENTS = "comments"
@@ -124,7 +125,7 @@ def _load(folder: Path, project: str,
     name = id_path.rpartition("/")[2]
     path = folder / STATE_FILE
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = safe_load(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         raise Unreadable(path, None, f"cannot be read: {error}") from None
     if not isinstance(raw, dict):
@@ -224,7 +225,7 @@ def _state_text(path: Path, item: Item, raw_stage: str) -> str:
     data = _dump(item, raw_stage)
     if existing_version_line(path) is not None:
         try:
-            old = yaml.safe_load(path.read_text(encoding="utf-8"))
+            old = safe_load(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             old = None
         if isinstance(old, dict) and "id" in old:
@@ -654,6 +655,6 @@ def _raw(path: Path) -> Any:
     """A state file's mapping as written, or None when it cannot be read
     (its reader has reported why)."""
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        return safe_load(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return None

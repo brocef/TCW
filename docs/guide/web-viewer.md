@@ -116,7 +116,9 @@ What was read is shown, whatever else failed. A notice above the page gives
 each reason, with **Retry**, and stays until that part is read. It never
 closes the page or the form you have open, and what you typed is kept. When the
 page you are on could not be read again, the notice says that it shows what was
-read before.
+read before. A taxonomy entry or capability opens from its address also when the
+list beside it could not be read, for example because another entry's file is
+broken.
 
 The usual case is a project that inherits from a parent that is not on this
 machine. Its work items are listed under every scope. Its taxonomy and

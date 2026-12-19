@@ -38,6 +38,7 @@ def _scalar(value: Any) -> str:
     other value (a number, `.inf`, a date) is written as YAML writes it, so
     it keeps its type."""
     import yaml
+    from tcw.store.yaml_source import safe_load
     if value is None:
         return "null"
     if isinstance(value, bool):
@@ -53,7 +54,7 @@ def _scalar(value: Any) -> str:
         return _one_line(yaml.safe_dump(value))
     if _PLAIN.fullmatch(value) and not value.endswith(" "):
         try:
-            if yaml.safe_load(value) == value:
+            if safe_load(value) == value:
                 return value
         except yaml.YAMLError:
             pass                       # `...` and the like: quoted below
@@ -262,6 +263,7 @@ def render(config, *, origin: bool) -> str:
     `_secret` is printed as `HIDDEN`: the one value whose printed form is not
     the effective value."""
     import yaml
+    from tcw.store.yaml_source import safe_load
     from tcw.config import dotted
     meant = _masked(config.values)
     writer = _Writer(config, origin=origin)
@@ -270,7 +272,7 @@ def render(config, *, origin: bool) -> str:
     # Whatever YAML gave, the output must read back as it: a value written in
     # a form that reads back as something else is refused, not printed.
     try:
-        read = yaml.safe_load(text)
+        read = safe_load(text)
         wrong = _differs({} if read is None else read, meant)
     except yaml.YAMLError:
         wrong = ()

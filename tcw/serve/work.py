@@ -198,12 +198,13 @@ def _stage_row(row, ctx: WorkContext) -> dict[str, Any]:
 def _axes(root: Path) -> dict[str, bool]:
     """Which axes this project keeps: a store whose folder is there."""
     from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore, WorkLocation
+    from tcw.store.project import _is_dir
     kept = {}
     for name, opener in (("taxonomy", FsTaxonomyStore.open),
                          ("capabilities", FsCapabilitiesStore.open),
                          ("work", WorkLocation.open)):
         try:
-            kept[name] = Path(opener(root).root).is_dir()
+            kept[name] = _is_dir(Path(opener(root).root))
         except ValueError:
             kept[name] = False
     return kept

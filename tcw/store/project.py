@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import re
 import subprocess
@@ -27,7 +28,8 @@ from tcw.project_files import (LEGACY_PROJECT, LEGACY_SENTINEL, LOCAL_CONFIG_NAM
 from tcw.store.manifest import ManifestEntry, parse_manifest
 from tcw.store.checkouts import normalized_url
 from tcw.store.links import parse_children, parse_parents
-from tcw.store.yaml_source import UniqueKeyLoader as _UniqueKeyLoader, load as _load_named_yaml
+from tcw.store.yaml_source import (UniqueKeyLoader as _UniqueKeyLoader, load as _load_named_yaml,
+                                   safe_load)
 from tcw.output import path_text
 
 def override_variable(project_id: str) -> str:
@@ -149,6 +151,23 @@ def _exists(path: Path) -> bool:
         return path.exists()
     except OSError:
         return False
+
+
+def closed_folder(path: Path) -> str | None:
+    """Why this user may not read the folder `path`, or may not find out
+    whether it is there; None when it can be read or is not there. The three
+    helpers above call such a folder absent, or say that it is there and leave
+    the reader to find nothing in it: a caller for which "no store" is a sound
+    answer asks this first."""
+    try:
+        path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as error:
+        return error.strerror or type(error).__name__
+    if _is_dir(path) and not os.access(path, os.R_OK | os.X_OK):
+        return os.strerror(errno.EACCES)
+    return None
 
 
 def _below(path: Path, root: Path) -> Path | None:
@@ -410,7 +429,7 @@ def passed_over_message(key: str, landing: Path, instead: Path, url: str) -> str
 def _other_checkout(target: Path, anchors: tuple[Path, Path]):
     """`_repository_of(target)` when `target` is a folder in a checkout of a
     repository other than the worktree's own, else None."""
-    if not target.is_dir():
+    if not _is_dir(target):
         return None
     found, own = _repository_of(target), _repository_of(anchors[0])
     if found is None or own is None or found[0] == own[0]:
@@ -1711,7 +1730,7 @@ class FsProjectRegistry(ProjectRegistry):
         if copy == where:
             return None
         try:
-            held = yaml.safe_load(copy.read_text(encoding="utf-8"))
+            held = safe_load(copy.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             return None
         try:                                   # read as `_read_config` reads it

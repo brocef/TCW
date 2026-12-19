@@ -39,6 +39,8 @@ from tcw.output import shown
 from tcw.removal import remove_empty_folder
 from tcw.project_files import VERSION_KEY, version_line, version_problem, without_version
 from tcw.output import path_text
+from tcw.store.project import _is_dir, _is_file
+from tcw.store.yaml_source import safe_load
 
 #: Each namespace's state file (Design 1.1).
 STATE_FILES = {"taxonomy": "tcw-taxonomy.yaml",
@@ -238,7 +240,7 @@ def _entries(folder: Path) -> list[os.DirEntry]:
 
 
 def _holds_file(folder: Path, name: str) -> bool:
-    return (folder / name).is_file()
+    return _is_file(folder / name)
 
 
 def _description_text(folder: Path) -> str | None:
@@ -370,7 +372,7 @@ def walk(root: Path, namespace: str, *,
             folders.append((path, ORGANISING, ""))
             visit(child, path, ORGANISING, "")
 
-    if root.is_dir():
+    if _is_dir(root):
         visit(root, "", "root", "")
     return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources))
 
@@ -586,7 +588,7 @@ def parse_state_text(text: str, file: Path) -> tuple[dict | None, str | None]:
     """`read_state` of a state file whose text is `text`, read from no disk
     (TCW-116 B3; plan Decided 8). What `yaml.safe_load` raises is the
     caller's, as for `read_state`."""
-    return _versioned(yaml.safe_load(text))
+    return _versioned(safe_load(text))
 
 
 CONVERT_HINT = "run 'tcw project convert-records'"

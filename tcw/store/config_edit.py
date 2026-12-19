@@ -42,7 +42,7 @@ from pathlib import Path
 
 import yaml
 from tcw.project_files import VERSION_KEY, version_line
-from tcw.store.yaml_source import load as _load_named_yaml
+from tcw.store.yaml_source import load as _load_named_yaml, safe_load
 from tcw.output import path_text
 
 
@@ -241,7 +241,7 @@ def edit_text(path: Path, text: str | None, edits: list[Edit], *,
     version = None
     if versioned and VERSION_KEY not in mapping:
         version = version_line()
-        target = {**yaml.safe_load(version), **target}
+        target = {**safe_load(version), **target}
     if target == mapping:
         return None
     doc = _Document(text)
@@ -417,7 +417,7 @@ class _Document:
         plain = value and not (flow and any(c in value for c in ",[]{}"))
         if plain:
             try:
-                plain = yaml.safe_load(value) == value and "\n" not in value
+                plain = safe_load(value) == value and "\n" not in value
             except yaml.YAMLError:
                 plain = False
         return value if plain else json.dumps(value, ensure_ascii=False)

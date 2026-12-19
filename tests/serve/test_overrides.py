@@ -531,3 +531,13 @@ def test_tcw208_a_link_into_a_store_not_fetched_says_so(family, serve_project):
     uri = "tcw://core.taxonomy/money"
     answer = serve_project(app).post("/api/resolve", {"uris": [uri]}).json[uri]
     assert answer["reason"] == "unresolved" and "project provision" in answer["detail"]
+
+
+def test_tcw252_an_entry_opens_beside_one_whose_file_is_broken(tmp_path, serve_project):
+    root = repo(tmp_path, "solo")
+    write_cap(root, "one", Status="Supported")
+    write_cap(root, "two", Status="Supported")
+    (root / "docs/capabilities/two" / CAPABILITY_STATE).write_text("a: [\n")
+    answer = serve_project(root).get("/api/capabilities/one")
+    assert answer.status == 200, answer.body
+    assert answer.json["capability"]["full-id"] == "solo.capabilities/one"

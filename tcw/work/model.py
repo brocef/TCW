@@ -446,13 +446,29 @@ def implementation_stage(enabled: frozenset[str]) -> str:
 
 
 def records_gate_stage(enabled: frozenset[str]) -> str:
-    """Where the records gate runs: the stage after the implementation."""
+    """The stage after the implementation. The line the records gate guards
+    lies just before it (`passes_records_gate`)."""
     return next_stage(implementation_stage(enabled), enabled)
 
 
-def gates_for(target: str, enabled: frozenset[str]) -> tuple[str, ...]:
+def passes_records_gate(current: str | None, target: str,
+                        enabled: frozenset[str]) -> bool:
+    """Whether a move from `current` to `target` is one the records gate
+    checks (TCW-255): any move into the stage after the implementation, and
+    one to a later stage from before that line. An item with no stage, or a
+    discarded one, may never have been checked, so it counts as before it."""
+    line = position(records_gate_stage(enabled))
+    if stage(target).discard or position(target) < line:
+        return False
+    return position(target) == line or current is None \
+        or stage(current).discard or position(current) < line
+
+
+def gates_for(current: str | None, target: str,
+              enabled: frozenset[str]) -> tuple[str, ...]:
+    """The built-in gates of a move from `current` to `target`."""
     gates = stage(target).gates
-    if target == records_gate_stage(enabled):
+    if passes_records_gate(current, target, enabled):
         gates += (RECORDS_GATE,)
     return gates
 

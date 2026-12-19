@@ -34,7 +34,7 @@ from pathlib import Path
 import yaml
 
 from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused,
-                        StateFileProblem, TcwError,
+                        ProjectGraphError, StateFileProblem, TcwError,
                         Unreachable, UsageError)
 from tcw.findings import Finding
 from tcw.labels import LABELS_KEY, labels_problems, usable
@@ -54,7 +54,7 @@ from tcw.object_folders import (DEFAULT_LAYOUT, DESCRIPTION, EXTRA, FRONT_MATTER
                                 state_text, walk)
 from tcw.output import path_text, shown as _shown
 from tcw.ownership import require_clear
-from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml
+from tcw.store.yaml_source import UniqueKeyLoader, load as _load_named_yaml, safe_load
 from tcw.store.base import (
     CAP_FIELDS, CAP_LIFECYCLES, MIGRATION_GUIDE, CAP_PRIORITIES, CAP_STATUSES,
     RETIRED_CAP_FIELDS, RETIRED_PROJECTS_KEY, retired_key_problem,
@@ -77,7 +77,7 @@ from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, LOCAL_MANIFEST,
                                unreadable_message, version_problem,
                                without_version)
 from tcw.store.project import (FsProjectRegistry, _below, _exists, _is_dir, _is_file,
-                               forget_registries, git_environment,
+                               closed_folder, forget_registries, git_environment,
                                passed_over, read_as_written, validate_project_id,
                                worktree_anchors)
 
@@ -633,7 +633,7 @@ def init(components: list[str], root: Path, project_id: str | None = None,
         base = located.get(c) or store_location(root, c, None)
         section = existing_config.get(c)
         if (c != "work" and isinstance(section, dict)
-                and section.get("repository") is not None and not base.exists()):
+                and section.get("repository") is not None and not _exists(base)):
             # A local tree always wins over a declared home (`resolve_store`
             # rule 1), so an empty one scaffolded here would hide the real store
             # from then on. Whether the home is already provisioned decides the
@@ -644,6 +644,10 @@ def init(components: list[str], root: Path, project_id: str | None = None,
                     if others else "")
             try:
                 resolve_store(STORE_CLASSES[c], root)
+            except StoreDeclarationError as error:
+                # What is declared is wrong, or the repository is here without
+                # the folder: provisioning refuses that too (TCW-254).
+                raise ValueError(f"{error}.{rest}" if rest else str(error)) from None
             except ValueError:
                 raise ValueError(
                     f"{path_text(root / SENTINEL)}: {c} declares a repository; run `tcw project provision` "
@@ -1149,7 +1153,11 @@ def passed_over_stores(project_root: Path, mapping: object) -> list[str]:
         if not isinstance(configured, str) or not configured.strip() \
                 or has_scheme(configured) or url is None:
             continue
-        found = store_passed_over(project_root, Path(configured).expanduser(), url)
+        try:
+            value = Path(configured).expanduser()
+        except RuntimeError:         # a `~name` naming no user; reported as any `~` path
+            continue
+        found = store_passed_over(project_root, value, url)
         if found is not None:
             out.append(passed_over_message(f"{component}.path", *found, url))
     return out
@@ -1881,7 +1889,7 @@ class FsTreeStore:
                 # store cannot open (Design 1.3's third case).
                 raise registry.unavailable(self.project_id, entry.id, self.COMPONENT,
                                            store_error=error) from None
-            if store.root.is_dir():
+            if _is_dir(store.root):
                 found.append((entry.id, store))
         return found
 
@@ -3283,7 +3291,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         modified = []
         for pid in found.chain:
             member = stores[pid]
-            declaration = member._declarations().get(path)
+            # This one object's, so a sibling's malformed file stops nothing.
+            _, declaration = member._declaration_at(path)
             modified.append(member._object_modified(
                 member.root / path, declaration.fields if declaration else {}))
         return Capability(
@@ -3749,15 +3758,21 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if taxonomy is None:
             try:
                 taxonomy = self._taxonomy()
-            except ValueError as e:
+                if taxonomy is not None and (closed := closed_store(taxonomy)):
+                    # Every entry would read as one that does not exist.
+                    raise StoreDeclarationError(closed)
+            except (ValueError, ProjectGraphError, Unreachable) as e:
                 # A taxonomy that is configured and will not open — declared and
-                # not yet provisioned, say — costs the Subject/Feature checks, not
+                # not yet provisioned, or at an address that names no project —
+                # costs the Subject/Feature checks, not
                 # every other problem this ledger has. Said once, and only if a
                 # capability checked here names a Subject or Feature: otherwise
                 # nothing went unchecked, and every save would carry the line.
+                taxonomy = None
                 unchecked = f"Subject and Feature not checked: {e}"
                 # Not fetched is not wrong, and a fresh clone passes (TCW-208).
-                unchecked_level = "unresolved" if isinstance(e, StoreNotProvisioned) \
+                unchecked_level = "unresolved" if isinstance(
+                    e, (StoreNotProvisioned, LocationProjectAbsent, Unreachable)) \
                     else "error"
         if identifier is None:
             problems += self._legacy_config_problems()     # see FsTaxonomyStore.check
@@ -4172,7 +4187,11 @@ def store_location(project_root: Path, component: str, configured: str | None, *
     if configured is None:
         return project_root / "docs" / component
     if not has_scheme(configured):
-        value = Path(configured).expanduser()
+        try:
+            value = Path(configured).expanduser()
+        except RuntimeError as error:          # as `checkout_root` says it
+            raise StoreDeclarationError(f"{component}.path: '{configured}' cannot be "
+                                        f"resolved: {error}") from None
         if value.is_absolute():            # names a place, not an offset
             return value
         return anchor_configured_path(project_root, value, url) / value
@@ -4200,6 +4219,13 @@ def store_location(project_root: Path, component: str, configured: str | None, *
 def _same_root(a: Path, b: Path) -> bool:
     """Whether two project roots are one folder, compared by identity."""
     return _below(Path(a).resolve(), Path(b).resolve()) == Path(".")
+
+
+def closed_store(store) -> str | None:
+    """Why this user may not read the folder of an open tree store, which
+    opens all the same and then holds nothing; None when it can be read."""
+    closed = closed_folder(store.root)
+    return None if closed is None else f"{path_text(store.root)}: cannot be read: {closed}"
 
 
 def resolve_store(store_cls, project_root: Path, active_root: Path | None = None):
@@ -4259,6 +4285,11 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         raw_root = store_cls._local_root(project_root, configured, locator=locator,
                                          url=declared_url(section))
     except LocationProjectAbsent as absent:
+        if declaration_problems:
+            # A repository that is declared and malformed is what to correct,
+            # as in rule 4, and not a project that is only not here.
+            raise StoreDeclarationError(
+                f"{path_text(config_path)}: {'; '.join(declaration_problems)}") from None
         if declaration is None:
             raise absent.unreachable from None
         # Unusable here, so the declaration answers (rules 1.5 to 3).
@@ -4356,12 +4387,12 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         # missing: `tcw project provision` refuses this clone too, and never
         # fetches into it. What is declared, or the clone, is wrong (TCW-208).
         checkout = checkout_root(project_root, declaration)
-        if checkout.exists() and not (checkout / ".git").exists():
+        if _exists(checkout) and not _exists(checkout / ".git"):
             raise StoreDeclarationError(
                 f"{path_text(config_path)}: {component}.repository: "
                 f"{path_text(checkout)} already exists and is not a clone; "
                 f"move it aside or point `checkout` elsewhere") from None
-        if checkout.exists():
+        if _exists(checkout):
             raise StoreDeclarationError(
                 f"{path_text(config_path)}: {component}.repository: {declaration.url} is "
                 f"here, at {path_text(checkout)}, and has no {component} store at "
@@ -4438,7 +4469,7 @@ class FsStoreProvisioner(StoreProvisioner):
         # Check the filesystem marker rather than invoking Git: an
         # already-available second run is deliberately a zero-subprocess no-op.
         return (_is_store_layout(target, self.component)
-                and (checkout / ".git").exists())
+                and _exists(checkout / ".git"))
 
     def ensure_available(self, *, dry_run: bool = False) -> ProvisionResult:
         if self.declaration is None:
@@ -4451,7 +4482,7 @@ class FsStoreProvisioner(StoreProvisioner):
             return ProvisionResult(action="available", available=True,
                                    location=str(target),
                                    detail=f"{self.component}: already available")
-        if checkout.exists():
+        if _exists(checkout):
             # Something is at the checkout and it is not a usable store. It is
             # never fetched into or replaced (TCW-73 Design 8.4): say which of
             # the two is wrong, contacting nothing.
@@ -4747,7 +4778,7 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
             return f"{project_id}: {url}: {legacy_message(clone / at)}"
         return f"{project_id}: {url} has no TCW project at '{where}'"
     try:
-        mapping = yaml.safe_load(config.read_text(encoding="utf-8"))
+        mapping = safe_load(config.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
         return f"{project_id}: {url}: {where}/{SENTINEL} cannot be read: {error}"
     problem = version_problem(mapping)
@@ -4758,7 +4789,7 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
         return f"{project_id}: {url} holds project '{declared}' at '{where}', not '{project_id}'"
     if subfolder and (clone / SENTINEL).is_file():
         try:
-            top = yaml.safe_load((clone / SENTINEL).read_text(encoding="utf-8"))
+            top = safe_load((clone / SENTINEL).read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             top = None
         other = top.get("id") if isinstance(top, dict) else None

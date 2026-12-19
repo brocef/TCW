@@ -812,6 +812,8 @@ export function App() {
 
     // A term or capability of the served project is read when the list
     // shown holds it, and its page is cleared when the list no longer does.
+    // When the list could not be read it cannot say, so the entry is read:
+    // another entry's broken file does not hide this one (TCW-252).
     // Another project's is read by its full identifier whether or not the
     // list holds it: under `down` the list shows an override's original,
     // and a status line links to the override (Design 6.4, 6.9).
@@ -825,15 +827,18 @@ export function App() {
         (data[axis] as AxisItem[]).some(
             (item) => itemKey(axis, item, projectId) === selected
         )
+    const entryRead =
+        listed ||
+        elsewhere ||
+        (axis !== "work" && selected !== null && Boolean(failures[axis]))
     // The page a detail is read for, or none: a work item whenever one is
-    // chosen; a term or capability when the list holds it or it is another
-    // project's (above).
+    // chosen; a term or capability by the rule above.
     const detailPage =
         selected === null
             ? null
             : axis === "work"
               ? pageKey("work", selected)
-              : listed || elsewhere
+              : entryRead
                 ? pageKey(axis, selected)
                 : null
     const shownAnswer =
@@ -871,7 +876,7 @@ export function App() {
     const loadingDetail = detailPage !== null && shownAnswer === null
     const listRead = elsewhere ? null : listsRead
     useEffect(() => {
-        if (axis === "work" || !selected || !(listed || elsewhere)) return
+        if (axis === "work" || !selected || !entryRead) return
         let stale = false
         const page = pageKey(axis, selected)
         void fetchJson<Detail>(
@@ -908,7 +913,16 @@ export function App() {
         // A list reload reads the served project's entry again, after a
         // save; another project's, which nothing here writes, is read once.
         // `detailVersion` is the page's own Retry, or a save's.
-    }, [axis, selected, listRead, projectId, scopeChoice, detailVersion]) // eslint-disable-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        axis,
+        selected,
+        entryRead,
+        listRead,
+        projectId,
+        scopeChoice,
+        detailVersion,
+    ])
 
     // Only views that offer items to choose read every item: the forms
     // and editors, and an item page whose record is edited here. The

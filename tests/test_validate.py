@@ -795,6 +795,132 @@ def test_tcw208_an_unreadable_path_is_said_once(tmp_path, any_python, component,
     assert [f.severity for f in found if f.severity == "error"] == ["error"], found
 
 
+CLOSED = pytest.mark.skipif(
+    os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0,
+    reason="needs a folder its own user cannot read")
+
+
+@CLOSED
+def test_tcw208_a_default_store_that_cannot_be_looked_at_is_an_error(tmp_path, any_python):
+    """With `docs/` closed every store reads as absent, which is a sound state:
+    without this the run would pass, having checked nothing."""
+    root = _node_with(tmp_path, work={})
+    (root / "docs").chmod(0)
+    try:
+        found = validate(root)
+    finally:
+        (root / "docs").chmod(0o700)
+    assert [(f.severity, f.where) for f in found if "cannot be read" in f.message] == [
+        ("error", f"docs/{c}") for c in ("taxonomy", "capabilities", "work")], found
+
+
+@CLOSED
+def test_tcw208_no_conversion_is_recorded_for_records_nobody_could_see(tmp_path, any_python):
+    from tcw.convert_records import plan
+    root = _node_with(tmp_path, work={})
+    (root / "docs" / "taxonomy").mkdir(parents=True, exist_ok=True)
+    for closed, refused in ((root / "docs", 2), (root / "docs" / "taxonomy", 1)):
+        closed.chmod(0)
+        try:
+            conversion = plan(root, "front-matter")
+        finally:
+            closed.chmod(0o700)
+        assert len([r for r in conversion.refusals if "cannot be read" in r]) == refused
+
+
+@CLOSED
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_closed_default_store_is_said_once(tmp_path, any_python, component):
+    """The folder is there, and what is in it cannot be listed."""
+    root = _node_with(tmp_path, work={})
+    folder = root / "docs" / component
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0)
+    try:
+        found = validate(root)
+    finally:
+        folder.chmod(0o700)
+    assert [(f.severity, f.where) for f in found] == [("error", f"docs/{component}")], found
+
+
+@CLOSED
+@pytest.mark.parametrize("mode", [0, 0o444])
+@pytest.mark.parametrize("configured", [False, True])
+def test_tcw208_a_closed_taxonomy_is_said_once_beside_a_subject(
+        tmp_path, any_python, mode, configured):
+    """What it holds is unknown, so no Subject is called a dangling one. With
+    mode 444 its names can be listed and nothing in it can be looked at."""
+    root = _node_with(tmp_path, work={})
+    folder = root / "terms" if configured else root / "docs" / "taxonomy"
+    if configured:
+        config = yaml.safe_load(config_file(root).read_text())
+        config["taxonomy"] = {"path": "terms"}
+        write_config_file(config_file(root), yaml.safe_dump(config, sort_keys=False))
+    (folder / "money").mkdir(parents=True)
+    (folder / "money" / "tcw-taxonomy.yaml").write_text(
+        "tcw-version: 4.0.0\nname: money\nkind: Vocabulary\n")
+    (folder / "money" / "description.md").write_text("T\n")
+    pay = root / "docs" / "capabilities" / "pay"
+    pay.mkdir(parents=True)
+    (pay / "tcw-capability.yaml").write_text(
+        "tcw-version: 4.0.0\nname: pay\nStatus: Supported\nSubject: [corelib.taxonomy/money]\n")
+    (pay / "description.md").write_text("T\n")
+    folder.chmod(mode)
+    try:
+        notes = []
+        found = [f for f in validate(root, notes=notes) if f.severity == "error"]
+    finally:
+        folder.chmod(0o700)
+    assert len(found) == 1 and "cannot be read" in found[0].message, found
+    assert any("Subject and Feature" in n for n in notes), notes
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_malformed_repository_beside_an_absent_project_is_an_error(
+        tmp_path, component):
+    """The run ended there with one line about the project."""
+    root = _node_with(tmp_path, work={})
+    config = yaml.safe_load(config_file(root).read_text())
+    config["parents"] = [{"id": "away", "inherit": "none"}]
+    config[component] = {"path": "tcw://away.path/docs/x", "repository": {"url": 5}}
+    write_config_file(config_file(root), yaml.safe_dump(config, sort_keys=False))
+    write_manifest(root, {"away": {"path": "../away"}})
+    assert [f for f in validate(root) if f.severity == "error"
+            and f"{component}.repository" in f.message]
+
+
+@CLOSED
+def test_tcw208_a_fetch_is_planned_into_a_folder_that_cannot_be_looked_at(
+        tmp_path, any_python):
+    from tcw.store.fs import FsStoreProvisioner, declared_repository
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, "taxonomy", checkout=str(tmp_path / "closed" / "clone"))
+    (tmp_path / "closed").mkdir()
+    declaration, _ = declared_repository(root, "taxonomy")
+    (tmp_path / "closed").chmod(0)
+    try:
+        result = FsStoreProvisioner(root, "taxonomy", declaration).ensure_available(
+            dry_run=True)
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert result.action == "planned"
+
+
+@CLOSED
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
+def test_tcw208_a_checkout_that_cannot_be_looked_at_is_not_fetched(tmp_path, any_python,
+                                                                    component):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, component, checkout=str(tmp_path / "closed" / "clone"))
+    (tmp_path / "closed").mkdir()
+    (tmp_path / "closed").chmod(0)
+    try:
+        found = validate(root)
+    finally:
+        (tmp_path / "closed").chmod(0o700)
+    assert {f.severity for f in found} == {"unresolved"}, found
+
+
 @pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
 def test_tcw208_a_folder_in_the_clones_place_is_not_called_the_clone(tmp_path, component):
     root = _node_with(tmp_path, work={})
@@ -840,3 +966,26 @@ def test_tcw208_a_blocker_in_a_store_not_fetched_is_unresolved(tmp_path):
          "blocked-by": ["other.work/2026-01-01-y"]}))
     [found] = [f for f in validate(root) if "other.work/2026-01-01-y" in f.message]
     assert found.severity == "unresolved" and "not been fetched" in found.message, found
+
+
+# -- TCW-254: the advice of `tcw project new` ----------------------------------------
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
+def test_tcw254_project_new_does_not_advise_a_fetch_that_would_be_refused(
+        tmp_path, component):
+    """The clone is here without the folder: provisioning refuses it too."""
+    root = _node_with(tmp_path, work={})
+    (tmp_path / "clone" / ".git").mkdir(parents=True)
+    _unfetched(root, component, path="docs/mistyped", checkout="../clone")
+    with pytest.raises(ValueError, match="mistyped") as caught:
+        init([component], root)
+    assert "project provision" not in str(caught.value)
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities"])
+def test_tcw254_project_new_still_advises_fetching_what_is_not_here(tmp_path, component):
+    root = _node_with(tmp_path, work={})
+    _unfetched(root, component)
+    with pytest.raises(ValueError, match="run `tcw project provision` to fetch it"):
+        init([component], root)

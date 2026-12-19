@@ -26,7 +26,7 @@ from tcw.work.layout import ACCEPTED, REJECTED, Layout
 from tcw.work.model import (
     COMPLETION_GATE, FLOW, RECORDS_GATE, SIDE, TERMINAL, Item, Slug,
     discard_stage, gates_for, implementation_stage, inbox_stage, is_skip, next_stage,
-    position, records_gate_stage, stage as table_stage,
+    passes_records_gate, position, stage as table_stage,
 )
 from tcw.output import path_text
 
@@ -205,7 +205,7 @@ def _run_gates(item: Item, target: str, force: bool, config: WorkConfig,
     `force` the first failure refuses the move; with it every gate runs and
     the failures are returned for the note."""
     failures: list[str] = []
-    for gate in gates_for(target, config.enabled):
+    for gate in gates_for(item.stage, target, config.enabled):
         if gate == RECORDS_GATE:
             problems = records_gate(layout, item.slug, reader)
         elif gate == COMPLETION_GATE:
@@ -328,7 +328,7 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
         messages.append(f"moved to {target}, but what the declared records are "
                         f"now could not be recorded ({error}), so the records "
                         f"gate may not know whether they were changed")
-    if target == records_gate_stage(config.enabled):
+    if passes_records_gate(item.stage, target, config.enabled):
         unknown = not_compared(layout, item.slug)
         if unknown:
             messages.append(f"declared changed, and not compared, since what they "

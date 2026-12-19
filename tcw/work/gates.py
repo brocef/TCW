@@ -2,8 +2,9 @@
 
 **The records gate** checks that the capability and taxonomy changes an item
 declares in `<item>/capabilities.yaml` are actually in the records. It runs on
-the move after implementation (`model.records_gate_stage`), so the records are
-checked while the code that changed them is still being looked at.
+a move that takes the item past the implementation (`model.passes_records_gate`),
+so the records are checked while the code that changed them is still being
+looked at, and a forced move that skips a stage does not skip the check.
 
 **The completion gate** checks that every verdict stage TCW can read accepted
 the latest implementation.
@@ -31,6 +32,8 @@ from tcw.output import wrote
 from tcw.reference_fields import names as ref_names
 from tcw.store.base import RefError, StoreNotProvisioned
 from tcw.store.fs import FsCapabilitiesStore, FsTaxonomyStore
+from tcw.store.project import _is_dir
+from tcw.store.yaml_source import safe_load
 from tcw.work.layout import ACCEPTED, Layout
 from tcw.work.model import STAGES, Item, Slug
 
@@ -142,7 +145,7 @@ def parse_declarations(path: Path) -> Declared | str:
     if not path.exists():
         return Declared()
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = safe_load(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if raw is None:
@@ -195,7 +198,7 @@ def read_starts(path: Path) -> dict[str, str] | str:
     if not path.exists():
         return {}
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = safe_load(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, yaml.YAMLError) as error:
         return f"cannot be read: {error}"
     if not isinstance(raw, dict) or set(raw) != {"schema", "revisions"} \
@@ -530,7 +533,7 @@ def route_capability_path(path: str, *, own: "FsCapabilitiesStore | None",
         return Invalid(str(error))
     except _READ_ERRORS as error:
         return _unchecked_from(error)
-    if not store.root.is_dir():
+    if not _is_dir(store.root):
         return Unchecked(f"project '{full_id.project}' keeps no capabilities ledger")
     return Route(full_id, store)
 
@@ -660,7 +663,7 @@ def _open_or_reason(store_cls, root: Path):
         store = store_cls.open(root)
     except (ValueError, yaml.YAMLError) as error:
         return None, error
-    return (store, None) if store.root.is_dir() else (None, None)
+    return (store, None) if _is_dir(store.root) else (None, None)
 
 
 def project_reader(project_root: Path, registry) -> RecordsReader:
