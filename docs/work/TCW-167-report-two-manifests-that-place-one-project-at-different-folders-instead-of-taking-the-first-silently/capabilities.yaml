@@ -1,4 +1,4 @@
 new: []
 changed:
-- cli/validate-a-project
+- tcw.capabilities/cli/validate-a-project
 removed: []

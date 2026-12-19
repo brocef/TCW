@@ -23,7 +23,7 @@ The user learns that two manifests disagree, which folder is used, and how to de
 
 1. When an entry reached in passing decides, the other manifests as near as its own are read on. If one places the project at another folder that holds it too, the lookup gives a warning:
 
-    > `'x' is placed at <folder> by <manifest>, which is used, and at <other folder> by <manifest>; add an entry for 'x' to <personal manifest of the asking project> to say which it is`
+    > `'x' is placed at <folder> by <manifest>, which is used, and at <other folder> by <manifest>; add an entry for 'x' to <personal manifest of the active project> to say which it is`
 
 2. It is a **warning**, not an error. An error would fail `tcw validate` in a project for two files of other projects, where today everything works, and the project may be the right one.
 3. The same place in two checkouts of one repository is not a disagreement, as for the search (`_same_place_in_two_checkouts`). An entry with a problem, or whose folder is not on this machine, has no say.
@@ -44,7 +44,7 @@ No operation is added or changed. Manifests belong to the layer that places fold
 
 1. Two manifests reached in passing that place `x` at two folders, each holding it: `tcw validate` gives one warning that names both manifests and both folders, and exits as it did without it. The folder used is the one used today.
 2. The same with the entries written in the other order: the other folder is used, and the warning says so.
-3. An entry for `x` in the asking project's own manifest: no warning. Nor for a manifest one step further away.
+3. An entry for `x` in the active project's own manifest: no warning, whichever folder it names and however many projects of the family ask for `x`. Nor for a manifest one step further away.
 4. No warning when both name one folder, when the second names a folder that is absent or holds another project, or when the two are one place in two checkouts of a repository.
 5. `tcw show` and other commands that read `x` work as before.
 
