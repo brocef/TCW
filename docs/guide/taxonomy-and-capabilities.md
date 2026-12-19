@@ -108,6 +108,8 @@ $ tcw taxonomy path
 <clone>/examples/unary/bookshelf/docs/taxonomy
 ```
 
+### Adding a term
+
 An entry is a folder holding `tcw-taxonomy.yaml` (its name, kind and links)
 and `description.md`, or, in a project that keeps its records as front matter,
 `description.md` alone, with those fields at its top (see
@@ -126,6 +128,8 @@ is made at the top of this project's store, with `parent:` naming that term,
 and a line
 starting `not nested:` says so. `--flat` makes the folder at the top of the
 store under any parent, and still records `parent:`.
+
+### Linking a feature to its vocabulary
 
 Feature entries can carry repeatable `--vocab <ref>` links to the vocabulary
 they involve. A ref is a full identifier, a path here (an inherited term's
@@ -318,6 +322,8 @@ removed docs/capabilities/lending/request-a-book/bulk/description.md
 removed docs/capabilities/lending/request-a-book/bulk/tcw-capability.yaml
 ```
 
+### Adding and changing a capability
+
 A new capability's body is read from standard input. Give its status with
 `--status`; without it the status is `Missing`. `set` changes a capability's
 status or fields in place; an empty value clears a field. The records change
@@ -344,6 +350,8 @@ read as given, so it must name its namespace folder, and a line starting
 inside another capability's folder without `--parent` is created with a
 warning that `parent:` is not set.
 
+### Removing a capability
+
 `rm` deletes one local capability, and each folder above it that the removal
 leaves empty, and nothing else. It refuses, deleting nothing, an inherited
 capability (it names the project the capability belongs to), one with
@@ -351,6 +359,8 @@ capabilities nested under it (so `rm billing/invoices` is refused while
 `billing/invoices/bulk` exists), and one another capability
 still points at through `Superseded by`, `Blocked by`, `Roles`, `When` or
 `parent`.
+
+### Checked references
 
 `tcw validate` checks the metadata, resolves each `Subject` pointer against the
 taxonomy, and checks that each `Feature` pointer names a taxonomy feature. The
@@ -481,7 +491,9 @@ inherited object's: `rename` and `move` refuse it with exit code 3.
 
 ## Inheriting and overriding
 
-**Inheritance.** A project inherits the taxonomy and the capabilities of every
+### What is inherited
+
+A project inherits the taxonomy and the capabilities of every
 parent whose `inherit` includes that axis, configured under `parents:` in
 `.tcw/tcw-config.yaml`, and through every level: a parent's own parents pass
 down too, as far as each link's `inherit` allows.
@@ -494,6 +506,8 @@ Plain `list` and `show` cover the active project's own objects;
 `--scope up` adds what it inherits, and
 [the command line guide](cli.md) explains `--scope` and `--project`. A project
 cannot delete an inherited object, only **override** it.
+
+### Writing an override
 
 **An override** is the project's own object at the same path as the inherited
 one, holding only what it changes. Nothing in it points at the original: being
@@ -541,7 +555,9 @@ body:
   …or take a photo of the dish with the camera.
 ```
 
-**How the two combine.** The override and the original are combined field by
+### How the two combine
+
+The override and the original are combined field by
 field: each field the override holds replaces the original's, a field it
 leaves out keeps the original's value, a YAML `null` clears the field, and a
 list such as `Subject` or `appendedDocs` is replaced whole. The description is
@@ -552,7 +568,9 @@ read from the `resources/` folder of the project that declared the list, for
 example a mobile app appending "…or take a photo with the camera." An override
 that does not list `prependedDocs` or `appendedDocs` keeps the original's.
 
-**Undoing an override.** `reset` drops the override and inherits again, as
+### Undoing an override
+
+`reset` drops the override and inherits again, as
 here in a copy of the same `recipes-mobile` from
 [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
@@ -590,7 +608,9 @@ Delete a local one with `tcw capabilities rm` and drop a nested override with
 says what the path shows afterwards, such as
 `auth/login now shows top.capabilities/auth/login`.
 
-**An override whose original moved.** An object that overrides nothing must be
+### An override whose original moved
+
+An object that overrides nothing must be
 complete on its own: a name, for a capability a `Status`, and a
 `description.md`, which may be empty. (In the `front-matter` layout every
 record has a `description.md`, so only a missing name or `Status` is
@@ -614,7 +634,9 @@ work: pass
 1 error, 0 warnings, 0 unresolved
 ```
 
-**Two unrelated parents at one path.** When two projects the active project
+### Two unrelated parents at one path
+
+When two projects the active project
 inherits from each have an object at the same path, and neither inherits it
 from the other, the active project uses the one that comes later in its load
 order (the order its sources are read in, which
@@ -639,7 +661,9 @@ payments.capabilities/checkout/pay
 payments.capabilities/payments/refund
 ```
 
-**A parent not on this machine.** Finding a parent's folder is about this
+### A parent not on this machine
+
+Finding a parent's folder is about this
 machine only; parent links, inheritance and overrides are what every store
 keeps. When a parent that passes an axis cannot be found here, a listing of
 this project's own objects warns and shows only its own declarations, an
@@ -735,6 +759,8 @@ $ tcw capabilities list --scope down --namespace checkout --json
   ]
 }
 ```
+
+### Reading each project's status
 
 Read mixed status from `--json` or from `show`, never from a plain listing. In
 `--json`, each capability record carries `statuses`, one entry per covered

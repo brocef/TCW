@@ -527,6 +527,9 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   without `--parent` is refused with exit code 2. When the parent belongs to
   another project, the folder is made at the top of this project's work store,
   and `tcw work new` says so in a line starting `not nested:`.
+
+### Moving and renaming
+
 - **`tcw work move <item> --into <id-path>`** moves the item's folder into
   another item's folder, or into an organising folder, which is made when it
   is missing, except that a folder named like a tracker key (such as
@@ -570,6 +573,8 @@ References in other projects are not rewritten: both commands end by saying
 them: pass on the identifiers above`. In Jira mode they also edit each moved
 ticket's `TCW Item` ([the Jira guide](jira.md) says how, and what happens when
 Jira stops part way).
+
+### Comments and tags
 
 - **`tcw work comment <item>`** adds a comment, reading its text from
   standard input.
