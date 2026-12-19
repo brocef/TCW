@@ -724,6 +724,12 @@ export function App() {
     // so a form closed and opened again is a change too.
     const [shownForm, setShownForm] = useState(workMode)
     const [visit, setVisit] = useState(0)
+    // The answer to a save of the item shown, when it came while a form was
+    // open over the item. The page takes it when that form closes, and not
+    // before, since the form was filled from the page (TCW-253 D3). Another
+    // page or scope reads its own.
+    const [lateSave, setLateSave] = useState<{ response: unknown } | null>(null)
+    if (pageNow !== shownPage) setLateSave(null)
     if (pageNow !== shownPage || workMode !== shownForm) {
         setShownPage(pageNow)
         setShownForm(workMode)
@@ -1187,8 +1193,9 @@ export function App() {
                       body: "",
                   }
                 : { path: "", name: "", status: "Missing", body: "" }
+        // The entry shown stays selected: the form has that page's address,
+        // and closes to it (TCW-253 D1).
         setEditor({ mode: "create", id: nextEditor.current++, axis, draft })
-        setSelected(null)
         setDirty(false)
         setErrors([])
         setConflict(null)
@@ -1266,7 +1273,6 @@ export function App() {
         // (TCW-245 D2, D7); `opened` is the editor as Save found it.
         const opened = editor
         const started = visit
-        const startScope = scopeKey
         setSavingEditor(opened.id)
         setErrors([])
         setConflict(null)
@@ -1360,12 +1366,12 @@ export function App() {
             if (!isCurrent(started, opened.id)) {
                 if (!result.ok) return
                 showToast(saveMessage(label, result.data))
-                saved = current.current.scope === startScope
-                // Under another scope the lists are read as it shows them,
-                // since `loadRecords` below is the old scope's. Its own read
-                // of them may have been answered before the save was
-                // (TCW-249 D3).
-                if (!saved) setProjectReads((count) => count + 1)
+                // The lists are read as the scope now shown has them, since
+                // `loadRecords` below is the scope's that Save was clicked
+                // in. This scope's own read of them may have been answered
+                // before the save was (TCW-249 D3). The entry shown is read
+                // again with them.
+                setProjectReads((count) => count + 1)
                 return
             }
             if (opened.mode === "core" && isStaleWrite(result)) {
@@ -1480,19 +1486,27 @@ export function App() {
         (parseFullId(selected ?? "")?.project ?? projectId) === projectId
     const ownsRecord = project?.recordOwner === "local" && ownsItem
 
-    const leaveWorkMode = () => {
-        if (!confirmLeave()) return
-        setWorkMode(null)
-        setDirty(false)
-    }
-    const workSaved = (message: string, response: unknown) => {
-        showSaveResult(message, response)
-        // As a saved entry's record is (TCW-249 D4).
+    /** The page takes the saved item at once, as it does a saved entry's
+     * record (TCW-249 D4). */
+    const showSavedItem = (response: unknown) =>
         setWorkAnswer((current) =>
             current?.page === objectNow && current.detail
                 ? { ...current, detail: savedItem(current.detail, response) }
                 : current
         )
+    const leaveWorkMode = () => {
+        if (!confirmLeave()) return
+        setWorkMode(null)
+        setDirty(false)
+        if (!lateSave) return
+        setLateSave(null)
+        showSavedItem(lateSave.response)
+        retryDetail()
+    }
+    const workSaved = (message: string, response: unknown) => {
+        showSaveResult(message, response)
+        setLateSave(null)
+        showSavedItem(response)
         // A form that replaced the page is done; a part of the page (the
         // declaration, blocks, a comment) clears its own unsaved state, and
         // the other parts keep theirs.
@@ -1507,20 +1521,23 @@ export function App() {
      * still does (TCW-245 D2): its toast, and the item lists read again,
      * under the scope now shown. That scope's own read may have been
      * answered before the save was (TCW-249 D3). */
-    const lateWorkAnswer = (toast: string, startObject?: string) => {
+    const lateWorkAnswer = (
+        toast: string,
+        startObject?: string,
+        response?: unknown
+    ) => {
         showToast(toast)
         setAllWork(null)
         reloadBoard()
         // A save whose form was closed, or whose page part (a comment, the
         // declaration) was hidden by a form since closed, while its item
         // stayed on the page, under whatever scope: read it again to show
-        // what was saved. Not while another form is open over it.
-        if (
-            startObject !== undefined &&
-            current.current.object === startObject &&
-            !current.current.formOpen
-        )
-            retryDetail()
+        // what was saved. Not while another form is open over it: then the
+        // answer waits for that form to close.
+        if (startObject === undefined || current.current.object !== startObject)
+            return
+        if (current.current.formOpen) setLateSave({ response })
+        else retryDetail()
     }
     /** `onCurrent` while visit `bound` is still the current one, else
      * `onLate`. A work form closed, or replaced by another, ends its visit
@@ -1541,7 +1558,12 @@ export function App() {
         onVisit(
             bound,
             () => workSaved(message, response),
-            () => lateWorkAnswer(saveMessage(message, response), startObject)
+            () =>
+                lateWorkAnswer(
+                    saveMessage(message, response),
+                    startObject,
+                    response
+                )
         )
     /** Replace the item page with a form, after asking when anything on
      * the page is unsaved, since the page's drafts go with it. */
