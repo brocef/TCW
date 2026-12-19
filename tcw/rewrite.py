@@ -562,17 +562,58 @@ def unreadable_records(active_root: Path, *, capability: bool = False) -> list[s
 _PART = r"A-Za-z0-9_\-"
 
 
+#: A code span in a line of Markdown, and what it holds.
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
+#: What follows the first `=` of an argument.
+_FIELD_VALUE = re.compile(r"=(\S*)")
+
+
+def _named_by(old: FullId) -> Callable[[str], bool]:
+    """Whether a line names `old`: by its full identifier, or by its id-path
+    as a whole sequence of parts. A term's or a capability's id-path of one
+    part is mostly an ordinary word, such as `book`. It counts only where it
+    is written as a name: alone in a code span, or in a command (`_command`)
+    in a code span or on the line itself (TCW-137)."""
+    right = rf"(?![{_PART}]|/[{_PART}])"
+    full = rf"(?<![{_PART}.]){re.escape(str(old))}{right}"
+    path = rf"(?<![{_PART}./]){re.escape(old.id_path)}{right}"
+    if old.namespace == "work" or len(old.parts) > 1:
+        return lambda line, found=re.compile(f"{full}|{path}").search: bool(found(line))
+    full_id = re.compile(full)
+    name = re.compile(path)
+    own, capabilities = _command(old.namespace), _command("capabilities")
+
+    def in_command(text: str) -> bool:
+        start = own.search(text)
+        if start and name.search(text, start.end()):
+            return True
+        # A capability names its terms in a field: `--field Subject=book,member`.
+        start = capabilities.search(text) if old.namespace == "taxonomy" else None
+        return start is not None and any(
+            name.search(value) for value in _FIELD_VALUE.findall(text, start.end()))
+
+    def named(line: str) -> bool:
+        return bool(full_id.search(line)) or any(
+            span[2].strip() == old.id_path or in_command(span[2])
+            for span in _CODE_SPAN.finditer(line)) or in_command(_CODE_SPAN.sub("``", line))
+    return named
+
+
+def _command(namespace: str) -> re.Pattern[str]:
+    """The start of a `tcw <namespace> <subcommand>` command, at the start of
+    the text, after a `$ ` prompt, or after another command."""
+    return re.compile(rf"(?:^\s*(?:\$ )?|[|;&(]\s*)tcw (?:-C (?:\"[^\"]*\"|'[^']*'|\S+) )?"
+                      rf"{namespace} [a-z]\S* ")
+
+
 def mentions(active_root: Path, changes: Changes) -> list[str]:
     """Every line of a text file in the three stores that still names an
-    old identifier, by full identifier or by its id-path as a whole sequence
-    of parts (Design 6.4): `<file>:<line>: names <old>, not rewritten`, the
-    file as the other lines of a rename spell it (`shown`). A
-    file that is not UTF-8 is skipped."""
-    olds = [old for old, _ in changes]
-    right = rf"(?![{_PART}]|/[{_PART}])"
-    patterns = [(old, re.compile(
-        rf"(?<![{_PART}.]){re.escape(str(old))}{right}"
-        rf"|(?<![{_PART}./]){re.escape(old.id_path)}{right}")) for old in olds]
+    old identifier (`_named_by`): `<file>:<line>: names <old>, not rewritten`,
+    the file as the other lines of a rename spell it (`shown`). A file that
+    is not UTF-8 is skipped."""
+    named = [(old, _named_by(old)) for old, _ in changes]
     out = []
     for file in _text_files(store_roots(active_root)):
         try:
@@ -580,7 +621,7 @@ def mentions(active_root: Path, changes: Changes) -> list[str]:
         except (OSError, UnicodeDecodeError):
             continue
         for number, line in enumerate(lines, start=1):
-            for old, pattern in patterns:
-                if pattern.search(line):
+            for old, names in named:
+                if names(line):
                     out.append(f"{shown(file)}:{number}: names {old}, not rewritten")
     return out

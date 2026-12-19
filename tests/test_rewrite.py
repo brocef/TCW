@@ -3,6 +3,7 @@ listed (TCW-114 Design 6; plan Step 16)."""
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from tcw.ids import FullId
 from tcw.reference_fields import fields_of
 from tcw.rewrite import (RewriteStopped, field_problems, mentions, rewrite_references,
                          rewrite_yaml, unreadable_records)
-from tests.objectcli import obj, project
+from tests.objectcli import obj, project, tcw  # noqa: F401  (a fixture)
 from tests.statefiles import write_state
 
 OLD = "2026-10-22-old"
@@ -318,3 +319,64 @@ def test_a_nested_part_is_named_by_its_whole_path(demo):
     said = [m for m in mentions(demo, nested) if "more.md" in m]
     assert said == [f"{Path(demo / 'docs/work/2026-10-22-r/spec/more.md').as_posix()}:1: names "
                     f"demo.work/{OLD}/p, not rewritten"]
+
+
+@pytest.mark.parametrize("line, listed", [
+    ("See demo.taxonomy/invoice for it.", True),
+    ("The term `invoice` says it.", True),
+    ("The term ``invoice`` says it.", True),
+    ("Run `tcw taxonomy show invoice` to read it.", True),
+    ("Run `tcw -C ../demo taxonomy rename invoice bill` there.", True),
+    ("$ tcw taxonomy show invoice", True),
+    ("    tcw taxonomy add Line --parent invoice", True),
+    ("The term ` invoice ` says it.", True),
+    ("Run `tcw taxonomy show 'invoice'` to read it.", True),
+    ("Run `tcw taxonomy set line --parent=invoice` now.", True),
+    ("Run `tcw -C \"my dir\" taxonomy show invoice` now.", True),
+    ("Run `printf 'A line.' | tcw taxonomy add Line --parent invoice` now.", True),
+    ("printf 'A line.' | tcw taxonomy add Line --parent invoice", True),
+    ("$ cd demo && tcw taxonomy show invoice", True),
+    ("Run `tcw capabilities set cli/x --field Subject=invoice` now.", True),
+    ("Run `tcw capabilities set cli/x --field \"Subject=line,invoice\"` now.", True),
+    ("Run `tcw capabilities set cli/x --field Feature='invoice'` now.", True),
+    ("An invoice is what an account owes.", False),
+    ("name: Invoice", False),
+    ("name: invoice", False),
+    ("Run `an invoice check` now.", False),
+    ("The term `invoice/line` says it.", False),
+    ("Run `tcw taxonomy show invoice/line` now.", False),
+    ("Run `tcw project path invoice` now.", False),
+    ("Run `tcw capabilities show invoice` now.", False),
+    ("Run `tcw taxonomy list` for an invoice.", False),
+    ("Run `cd demo; tcw taxonomy list` for an invoice.", False),
+    ("Run `tcw capabilities set invoice --field Subject=line` now.", False),
+])
+def test_a_name_of_one_part_counts_only_where_it_is_written_as_a_name(demo, line, listed):
+    """It is mostly an ordinary word (TCW-137)."""
+    (demo / "docs/work/2026-10-22-r/spec/more.md").write_text(f"First.\n{line}\n")
+    said = [m for m in mentions(demo, INVOICE) if "more.md" in m]
+    assert [m.rsplit("more.md", 1)[1] for m in said] == (
+        [":2: names demo.taxonomy/invoice, not rewritten"] if listed else [])
+
+
+def test_a_capability_of_one_part_is_named_by_its_own_command(demo):
+    (demo / "docs/work/2026-10-22-r/spec/more.md").write_text(
+        "`tcw capabilities show pay`\n`tcw taxonomy show pay`\nI pay.\n")
+    changes = pairs(("demo.capabilities/pay", "demo.capabilities/settle"))
+    said = [m for m in mentions(demo, changes) if "more.md" in m]
+    assert len(said) == 1 and ":1: names" in said[0]
+
+
+def test_a_path_of_several_parts_and_an_item_count_in_a_sentence(demo):
+    (demo / "docs/work/2026-10-22-r/spec/more.md").write_text(
+        f"As roles/admin says.\nAs {OLD} says.\n")
+    said = [m for m in mentions(demo, [*ADMIN, *WORK]) if "more.md" in m]
+    assert [m.rsplit(":", 2)[1] for m in said] == ["1", "2"]
+
+
+def test_renaming_a_common_word_lists_no_sentence_that_uses_it(tmp_path, tcw):
+    """In the example project, where 53 lines hold the word (TCW-137)."""
+    shelf = tmp_path / "bookshelf"
+    shutil.copytree(Path(__file__).resolve().parent.parent / "examples/unary/bookshelf", shelf)
+    done = tcw(["taxonomy", "rename", "book", "volume"], shelf)
+    assert done.code == 0 and "taxonomy/book, not rewritten" not in done.out + done.err, done

@@ -480,7 +480,11 @@ references in other projects are not rewritten; tcw validate there reports them:
 
 Each prints one `<old full id> -> <new full id>` line per identifier it
 changed. References in other projects are not rewritten; `tcw validate` in
-those projects reports them, so pass the printed identifiers on. A move
+those projects reports them, so pass the printed identifiers on. Places in your
+own documents that still use an old identifier are listed and left for you to
+edit. A name with no `/` in it, such as `book`, is listed only where it is written as
+a name: in full, alone in a code span, or in a command such as
+`tcw taxonomy show book`. A move
 changes no `parent`: an object moved into another's folder without that parent
 gets a warning, from the move and from `tcw validate`, saying `parent: decides`.
 The warning names the command that sets it: `tcw taxonomy set <path> --parent
