@@ -160,7 +160,7 @@ def missing_credentials(config, missing: list[str]) -> str:
         fix = f"work.jira.credentials in {files[missing[0]]}"
     else:
         fix = " and ".join(
-            f"{variables[key]}, which sets work.jira.credentials.{key}" if key in variables
+            f"{variables[key]} (which sets work.jira.credentials.{key})" if key in variables
             else f"work.jira.credentials.{key} in {files[key]}" for key in missing)
     return (f"Jira credentials are not set: {', '.join(names[key] for key in missing)}. "
             f"Export them, or correct {fix}.")

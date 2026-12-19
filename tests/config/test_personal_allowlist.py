@@ -177,7 +177,7 @@ def test_the_place_that_set_a_credentials_name_is_named(personal, monkeypatch):
     assert _missing(personal.root) == f"{key} in {user}."
     monkeypatch.setenv("TCW_WORK_JIRA_CREDENTIALS_EMAIL_ENV__P", "OTHER_EMAIL")
     assert _missing(personal.root) == (
-        f"TCW_WORK_JIRA_CREDENTIALS_EMAIL_ENV__P, which sets {key}.email-env and "
+        f"TCW_WORK_JIRA_CREDENTIALS_EMAIL_ENV__P (which sets {key}.email-env) and "
         f"{key}.token-env in {user}.")
 
 
