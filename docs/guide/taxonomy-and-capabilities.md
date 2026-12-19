@@ -192,7 +192,7 @@ entries, below.
 replaces the inherited value whole; labels do not. A parent's labels hold
 unless your project's own entry at the same path sets that key to another value,
 or to `null` to remove it. `tcw taxonomy set` on an entry your project only
-inherits writes your project's override, holding only the labels you set, and
+inherits writes your project's override, holding only what you set, and
 never changes the parent's file. Removing that override with `tcw taxonomy rm`
 brings back the parent's labels.
 

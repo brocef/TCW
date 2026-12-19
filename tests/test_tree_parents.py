@@ -239,6 +239,14 @@ def test_a_terms_parent_in_another_project_and_in_an_override(tcw, tmp_path):
     assert snapshot(base) == before
 
 
+def test_the_folder_is_warned_about_though_a_parent_project_is_missing(tcw, terms):
+    assert tcw(["taxonomy", "move", "refund", "--into", "invoice"], terms).code == 0
+    connect_projects(terms, "parent", "gone")
+    done = tcw(["taxonomy", "set", "invoice/refund", "--parent", ""], terms)
+    assert done.code == 0 and "wrote " in done.err and "warning: demo.taxonomy/invoice/refund " \
+        "sits in" in done.err, done
+
+
 def test_a_terms_parent_as_front_matter(tcw, terms):
     assert tcw(["project", "convert-records", "--to", "front-matter"], terms).code == 0
     done = tcw(["taxonomy", "set", "refund", "--parent", "invoice"], terms)

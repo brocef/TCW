@@ -312,6 +312,38 @@ def test_a_closed_checkout_of_a_project_nothing_connects_stops_no_move(shop, tcw
     assert ran.code == 0, ran
 
 
+@pytest.mark.parametrize("by", ["a personal entry", "the variable"])
+@pytest.mark.parametrize("to", ["open", "absent"])
+def test_a_closed_checkout_that_was_overruled_stops_no_move(shop, tcw, shut, placed, tmp_path,
+                                                            monkeypatch, by, to):
+    """The folder in use has no store, and the closed one would not be used
+    if it were open."""
+    other = tmp_path / "other"
+    if to == "open":
+        project(tmp_path, "recs", work={}, name="other")
+    if by == "the variable":
+        monkeypatch.setenv("TCW_PROJECT_RECS", str(other))
+    else:
+        monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+        write_manifest(shop, {"recs": {"path": "../other",
+                                       "repository": "https://example.invalid/recs.git"}},
+                       local=True)
+    if by == "the variable" and to == "absent":
+        pytest.skip("a variable naming a folder that is not there decides nothing")
+    shut(placed)
+    ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)
+    assert ran.code == 0, ran
+
+
+def test_a_move_refuses_while_a_closed_checkout_is_answered_for_by_a_clone(shop, tcw, shut,
+                                                                           placed, tmp_path):
+    import shutil
+    clone = tmp_path / "never-fetched"
+    shutil.copytree(placed / "caps", clone / "caps")
+    (clone / ".git").mkdir()
+    refused(shop, tcw, placed, shut, "taxonomy", "rename", "till", "desk")
+
+
 def test_a_store_that_was_never_fetched_stops_no_move(shop, tcw, placed, tmp_path):
     placed.rename(tmp_path / "elsewhere")
     ran = tcw(["taxonomy", "rename", "stock", "goods"], shop)

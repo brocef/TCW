@@ -4176,11 +4176,11 @@ def _registry_checkout_root(
     return (found / declaration.path) if declaration.path else found
 
 
-def _closed_checkout(project_root: Path,
-                     declaration: "RepositoryDeclaration") -> tuple[Path, str] | None:
+def _closed_checkout(project_root: Path, declaration: "RepositoryDeclaration", *,
+                     clone: bool = True) -> tuple[Path, str] | None:
     """The first folder this user may not read on the way to a store kept in
     the repository `declaration` names, and why: a checkout a manifest places,
-    or the fetched clone, or the store's folder in either. None when none is
+    or, with `clone`, the fetched one, or the store's folder in either. None when none is
     closed. Asked when no store opens there, since a store below a closed
     folder looks like one that was never fetched (TCW-258)."""
     places: list[Path] = []
@@ -4188,7 +4188,8 @@ def _closed_checkout(project_root: Path,
         places += FsProjectRegistry.open(project_root).placed_checkouts(declaration.url)
     except Exception:                    # no answer, as in `_registry_checkout_root`
         pass
-    places.append(checkout_root(project_root, declaration))
+    if clone:
+        places.append(checkout_root(project_root, declaration))
     for checkout in places:
         for folder in (checkout, checkout / (declaration.path or ".")):
             if (why := closed_folder(folder)) is not None:
@@ -4306,6 +4307,13 @@ def closed_stores(project_root: Path) -> list[tuple[Path, str, bool]]:
             if why is not None:
                 out.append((root, why, local))
                 break
+            if not local:
+                # The fetched clone answers for a checkout placed here that is
+                # closed, and the store in that one would be passed over.
+                declared, _ = declared_repository(project_root, cls.COMPONENT)
+                if declared and _same_root(root, provisioned_store_root(project_root, declared)) \
+                        and (closed := _closed_checkout(project_root, declared, clone=False)):
+                    out.append((*closed, True))
     return out
 
 

@@ -138,7 +138,7 @@ def _set(args: argparse.Namespace) -> int:
         try:
             term = st.get_local(target.id_path)
         except InheritedUnavailable:        # the write is done, and stands
-            term = None
+            term = st.declaration(target.id_path)
         # As `capabilities set` warns: not for an override, whose folder is
         # where the inherited term's path puts it.
         if term is not None and term.overrides is None \
