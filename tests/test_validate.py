@@ -844,6 +844,52 @@ def test_tcw208_a_closed_default_store_is_said_once(tmp_path, any_python, compon
 
 
 @CLOSED
+@pytest.mark.parametrize("mode", [0, 0o444])
+@pytest.mark.parametrize("configured", [False, True])
+def test_tcw208_a_closed_taxonomy_is_said_once_beside_a_subject(
+        tmp_path, any_python, mode, configured):
+    """What it holds is unknown, so no Subject is called a dangling one. With
+    mode 444 its names can be listed and nothing in it can be looked at."""
+    root = _node_with(tmp_path, work={})
+    folder = root / "terms" if configured else root / "docs" / "taxonomy"
+    if configured:
+        config = yaml.safe_load(config_file(root).read_text())
+        config["taxonomy"] = {"path": "terms"}
+        write_config_file(config_file(root), yaml.safe_dump(config, sort_keys=False))
+    (folder / "money").mkdir(parents=True)
+    (folder / "money" / "tcw-taxonomy.yaml").write_text(
+        "tcw-version: 4.0.0\nname: money\nkind: Vocabulary\n")
+    (folder / "money" / "description.md").write_text("T\n")
+    pay = root / "docs" / "capabilities" / "pay"
+    pay.mkdir(parents=True)
+    (pay / "tcw-capability.yaml").write_text(
+        "tcw-version: 4.0.0\nname: pay\nStatus: Supported\nSubject: [corelib.taxonomy/money]\n")
+    (pay / "description.md").write_text("T\n")
+    folder.chmod(mode)
+    try:
+        notes = []
+        found = [f for f in validate(root, notes=notes) if f.severity == "error"]
+    finally:
+        folder.chmod(0o700)
+    assert len(found) == 1 and "cannot be read" in found[0].message, found
+    assert any("Subject and Feature" in n for n in notes), notes
+
+
+@pytest.mark.parametrize("component", ["taxonomy", "capabilities", "work"])
+def test_tcw208_a_malformed_repository_beside_an_absent_project_is_an_error(
+        tmp_path, component):
+    """The run ended there with one line about the project."""
+    root = _node_with(tmp_path, work={})
+    config = yaml.safe_load(config_file(root).read_text())
+    config["parents"] = [{"id": "away", "inherit": "none"}]
+    config[component] = {"path": "tcw://away.path/docs/x", "repository": {"url": 5}}
+    write_config_file(config_file(root), yaml.safe_dump(config, sort_keys=False))
+    write_manifest(root, {"away": {"path": "../away"}})
+    assert [f for f in validate(root) if f.severity == "error"
+            and f"{component}.repository" in f.message]
+
+
+@CLOSED
 def test_tcw208_a_fetch_is_planned_into_a_folder_that_cannot_be_looked_at(
         tmp_path, any_python):
     from tcw.store.fs import FsStoreProvisioner, declared_repository

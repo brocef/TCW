@@ -77,7 +77,7 @@ from tcw.project_files import (CONFIG_NAME, LOCAL_CONFIG_NAME, LOCAL_MANIFEST,
                                unreadable_message, version_problem,
                                without_version)
 from tcw.store.project import (FsProjectRegistry, _below, _exists, _is_dir, _is_file,
-                               forget_registries, git_environment,
+                               closed_folder, forget_registries, git_environment,
                                passed_over, read_as_written, validate_project_id,
                                worktree_anchors)
 
@@ -3758,6 +3758,9 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if taxonomy is None:
             try:
                 taxonomy = self._taxonomy()
+                if taxonomy is not None and (closed := closed_store(taxonomy)):
+                    # Every entry would read as one that does not exist.
+                    raise StoreDeclarationError(closed)
             except (ValueError, ProjectGraphError, Unreachable) as e:
                 # A taxonomy that is configured and will not open — declared and
                 # not yet provisioned, or at an address that names no project —
@@ -3765,6 +3768,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 # every other problem this ledger has. Said once, and only if a
                 # capability checked here names a Subject or Feature: otherwise
                 # nothing went unchecked, and every save would carry the line.
+                taxonomy = None
                 unchecked = f"Subject and Feature not checked: {e}"
                 # Not fetched is not wrong, and a fresh clone passes (TCW-208).
                 unchecked_level = "unresolved" if isinstance(
@@ -4217,6 +4221,13 @@ def _same_root(a: Path, b: Path) -> bool:
     return _below(Path(a).resolve(), Path(b).resolve()) == Path(".")
 
 
+def closed_store(store) -> str | None:
+    """Why this user may not read the folder of an open tree store, which
+    opens all the same and then holds nothing; None when it can be read."""
+    closed = closed_folder(store.root)
+    return None if closed is None else f"{path_text(store.root)}: cannot be read: {closed}"
+
+
 def resolve_store(store_cls, project_root: Path, active_root: Path | None = None):
     """This project's store for `store_cls`'s component, in one ordered ladder.
 
@@ -4274,6 +4285,11 @@ def resolve_store(store_cls, project_root: Path, active_root: Path | None = None
         raw_root = store_cls._local_root(project_root, configured, locator=locator,
                                          url=declared_url(section))
     except LocationProjectAbsent as absent:
+        if declaration_problems:
+            # A repository that is declared and malformed is what to correct,
+            # as in rule 4, and not a project that is only not here.
+            raise StoreDeclarationError(
+                f"{path_text(config_path)}: {'; '.join(declaration_problems)}") from None
         if declaration is None:
             raise absent.unreachable from None
         # Unusable here, so the declaration answers (rules 1.5 to 3).

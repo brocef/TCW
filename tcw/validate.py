@@ -316,9 +316,15 @@ def _taxonomy_failure(project_root: Path, said: list[Finding],
     `taxonomy.path` the configuration checks refuse in their own words. None
     when it opens, when what it needs is only not on this machine, and when
     the reason is another one that nothing has said yet."""
-    from tcw.store.fs import LocationProjectAbsent
+    from tcw.store.fs import LocationProjectAbsent, closed_store
     try:
-        FsTaxonomyStore.open(project_root)
+        store = FsTaxonomyStore.open(project_root)
+        closed = closed_store(store)
+        if closed is not None and any(
+                f.severity == "error" and "cannot be read: " in f.message
+                and (f.where == _rel(store.root, project_root)
+                     or path_text(store.root) in f.message) for f in said):
+            return closed
     except (StoreNotProvisioned, LocationProjectAbsent, Unreachable, InheritedUnavailable):
         return None
     except (ValueError, ProjectGraphError) as error:
