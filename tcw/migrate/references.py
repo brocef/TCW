@@ -88,7 +88,8 @@ class View:
         have read, and that project has the rest, TCW 3 either read that term
         or read what the sure ones give. Two of those with the path were
         ambiguous, so it is the former. One is `Unsure`, since both are
-        possible. The project's own term is not: TCW 3 refused a folder of
+        possible, and so is one with the path that TCW 3 may not have read
+        either. The project's own term is not: TCW 3 refused a folder of
         its own named as a project it reads."""
         sources = self.sources_of(axis)
         sure = {pid: paths for pid, paths in sources.items()
@@ -109,11 +110,19 @@ class View:
                 return named
             if owner in sure:
                 if inside:
-                    raise Unsure(f"{ref} can be {rest} of '{head}' or {path} of '{owner}'; the "
-                                 f"project that leads to '{head}' is on TCW 4, and no longer "
-                                 f"says which of them TCW 3 read")
+                    raise self._unsure(ref, owner)
                 return named
+        other = next((pid for pid in sorted(sources) if ref in sources[pid]), None)
+        if inside and other is not None:
+            raise self._unsure(ref, other)
         return owner_in(sources)
+
+    @staticmethod
+    def _unsure(ref: str, other: str) -> Unsure:
+        head, _, rest = ref.partition("/")
+        return Unsure(f"{ref} can be {rest} of '{head}' or {ref} of '{other}'; the project "
+                      f"that leads to '{head}' is on TCW 4, and no longer says which of them "
+                      f"TCW 3 read")
 
 
 class Unsure(Ambiguous3):

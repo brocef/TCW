@@ -354,47 +354,57 @@ class Family:
 
     def _walk_above(self, project_id: str) -> Placed | None:
         """`project_id`, placed past the end of 3.x's walk: from each project
-        above the active one that the walk reached across an `upstream`
-        entry, the projects it will have as parents on 4.0, and theirs, only
-        as far as it takes. An `upstream` entry becomes a parent link, so 4.0
-        reads them, and a load order is wrong without them (TCW-211).
+        that walk reached across an `upstream` entry, the projects it will
+        have as parents on 4.0, and theirs, only as far as it takes. An
+        `upstream` entry becomes a parent link, so 4.0 reads them, and a load
+        order is wrong without them (TCW-211). Children are not looked at:
+        4.0 follows a project above the active one only further up. An entry
+        whose folder holds nothing leaves the project to the next one that
+        names it, as in `_walk`. A parent already placed across an `upstream`
+        entry, by a child's say, is followed too when it is met.
 
-        4.0 goes only up from the active project, so children are not looked
-        at, and neither is what is above a child's upstream. An entry whose
-        folder holds nothing leaves the project to the next one that names
-        it, as in `_walk`."""
+        The projects above the active one are gone through first, as 4.0
+        does. What is above the others, such as a child's upstreams, counts
+        for the load order of the child. 4.0 does not look there when it
+        reads the active project. So a project that is above the active one,
+        and that those first projects do not find, is not here, whoever else
+        places it."""
         from tcw.store.project import worktree_anchors
         if project_id in self.above:
             return self.above[project_id]
         if project_id in self._nowhere:
             return None
         anchors = worktree_anchors(self.active.folder)
-        ancestors = self._reached(self._parents_of)
-        frontier = [p for p in (*self.placed.values(), *self.above.values())
-                    if p.id in ancestors
-                    and (p.relation.kind == "upstream" or p.id in self.above)]
-        while frontier:
-            step = frontier.pop(0)
-            if not step.here:
-                continue
-            member = self.read.get(step.id) or read_member(step.id, step.folder, step.how)
-            if member is None:
-                continue
-            if step.id not in self.read:
-                self._keep(member)
-            links = {link.id for link in self._links_of(step.id)} - {self.active.id}
-            for relation, folder, how in self._edges(member, anchors):
-                known = self.placed.get(relation.id)
-                if relation.id not in links or relation.id in self.above \
-                        or known is not None and self._settled(known):
+        for first in (True, False):
+            ancestors = self._reached(self._parents_of)
+            frontier = [p for p in (*self.placed.values(), *self.above.values())
+                        if p.here and (p.relation.kind == "upstream" or p.id in self.above)
+                        and (p.id in ancestors) == first]
+            met = {p.id for p in frontier}
+            while frontier:
+                step = frontier.pop(0)
+                member = self.read.get(step.id) or read_member(step.id, step.folder, step.how)
+                if member is None:
                     continue
-                placed = Placed(relation.id, folder, how, relation, member.id)
-                if not placed.here:
-                    continue
-                self.above[relation.id] = placed
-                if relation.id == project_id:
-                    return placed
-                frontier.append(placed)
+                if step.id not in self.read:
+                    self._keep(member)
+                links = {link.id for link in self._links_of(step.id)} - {self.active.id}
+                for relation, folder, how in self._edges(member, anchors):
+                    if relation.id not in links or relation.id in met \
+                            or not first and relation.id in ancestors:
+                        continue
+                    placed = self.above.get(relation.id) or self.placed.get(relation.id)
+                    if placed is None or not self._settled(placed):
+                        placed = Placed(relation.id, folder, how, relation, member.id)
+                        if not placed.here:
+                            continue
+                        self.above[relation.id] = placed
+                        if relation.id == project_id:
+                            return placed
+                    elif relation.id not in self.above and placed.relation.kind != "upstream":
+                        continue            # the first walk went on from it
+                    met.add(relation.id)
+                    frontier.append(placed)
         self._nowhere.add(project_id)
         return None
 

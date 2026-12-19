@@ -505,3 +505,51 @@ def test_a_project_at_a_missing_folder_is_not_read_from_elsewhere(tcw, tmp_path)
     for name in ("deep", "wide", "under"):
         migrate(tcw, tmp_path / name)
     assert "'deep' is not on this machine" in migrate(tcw, tmp_path / "app", 3).err
+
+
+def test_a_reorder_is_held_back_by_what_is_above_a_child_s_upstream(tcw, tmp_path):  # noqa: F811
+    """Listing `three` before `hub` would give `app` a load order without a
+    conflict, and change the one of its child `kid`. That shows only with
+    `mid`, which is above `far`, an upstream of `kid`."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  upstream:\n    three: ../three\n  parent:\n    hub: ../hub\n"
+               "  children:\n    kid: ../kid\ncapabilities:\n  extends: [three]\n",
+        "hub": "id: hub\nprojects:\n  children:\n    app: ../app\n  upstream:\n    two: ../two\n"
+               "    four: ../four\n    three: ../three\ncapabilities:\n  extends: [three]\n",
+        "kid": "id: kid\nprojects:\n  upstream:\n    far: ../far\n  parent:\n    app: ../app\n"
+               "capabilities:\n  extends: [far]\n",
+        "far": passing("far", "mid"), "mid": passing("mid", "four", "two"),
+        "two": passing("two", "four", "three"), "three": passing("three", "four"), "four": passing("four")})
+    assert "load order" in migrate(tcw, tmp_path / "app").err
+    assert parents_of(tmp_path, "app") == ["hub", "three"]
+
+
+@pytest.mark.parametrize("ups", [("one", "under"), ("under", "one")], ids=["missing first", "missing last"])
+def test_a_project_that_a_child_names_too_is_still_followed_up(tcw, tmp_path, ups):  # noqa: F811
+    """`one` places `deep` at a missing folder, so the run asks for it before
+    it has read `under`. `mid`, which places it rightly, is placed through
+    `kid` by then."""
+    links = "".join(f"    {pid}: ../{pid}\n" for pid in ups)
+    build(tmp_path, {
+        "app": f"id: app\nprojects:\n  upstream:\n{links}  children:\n    kid: ../kid\n{TERMS}[under]\n",
+        "kid": "id: kid\nprojects:\n  parent:\n    app: ../app\n  upstream:\n    mid: ../mid\n",
+        "one": "id: one\nprojects:\n  upstream:\n    deep: ../gone/deep\n",
+        "under": f"id: under\nprojects:\n  upstream:\n    mid: ../mid\n{TERMS}[mid]\n",
+        "mid": f"id: mid\nprojects:\n  upstream:\n    deep: ../deep\n{TERMS}[deep]\n",
+        "deep": "id: deep\n"}, {**SHOP, "deep/till": ""})
+    migrate(tcw, tmp_path / "app")
+    assert relates_to(tmp_path) == ["deep.taxonomy/till"]
+
+
+def test_two_readings_neither_of_them_sure_are_for_the_user_too(tcw, tmp_path):  # noqa: F811
+    """As above, where `mid`, which has the folder `wide`, is itself a
+    project that TCW 3 may not have read."""
+    build(tmp_path, {
+        "app": f"id: app\nprojects:\n  upstream:\n    under: ../under\n{TERMS}[under]\n",
+        "under": f"id: under\nprojects:\n  parent:\n    mid: ../mid\n{TERMS}[mid]\n",
+        "mid": "id: mid\nprojects:\n  parent:\n    wide: ../wide\n  children:\n    under: ../under\n",
+        "wide": "id: wide\nprojects:\n  children:\n    mid: ../mid\n"},
+        {"app/shop": "relatesTo: [wide/till]\n", "wide/till": "", "mid/wide": "", "mid/wide/till": ""})
+    for name in ("wide", "mid", "under"):
+        migrate(tcw, tmp_path / name)
+    assert "can be till of 'wide' or wide/till of 'mid'" in migrate(tcw, tmp_path / "app", 3).err
