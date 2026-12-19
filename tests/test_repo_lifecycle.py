@@ -251,8 +251,22 @@ BOUND = {
 }
 
 
-def test_every_file_is_bound_where_it_is_meant_to_be(config):
+_REQUIRE = "python .tcw/hooks/require_artifact.py "
+RUN = {
+    ("plan", "pre", _REQUIRE + "spec"),
+    ("implement", "pre", _REQUIRE + "spec"),
+    ("implement", "pre", _REQUIRE + "plan"),
+    ("review", "pre", _REQUIRE + "implement"),
+    ("completed", "pre", "tcw validate"),
+    *((stage, "post", "sh .tcw/hooks/commit-item-after-move.sh")
+      for stage in ("request", "spec", "plan", "implement", "review", "qa", "completed",
+                    "discarded")),
+}
+
+
+def test_everything_is_bound_where_it_is_meant_to_be(config):
     assert set(_bindings(config, "file")) == BOUND
+    assert set(_bindings(config, "command")) == RUN
 
 
 def test_the_sentence_table_names_every_bound_file(config):

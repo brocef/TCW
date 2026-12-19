@@ -177,6 +177,27 @@ def test_m6_writes_an_entry_a_migrated_ancestors_manifest_would_overrule(tcw, tm
     assert path.out.strip() == str((tmp_path / "ws/x").resolve())
 
 
+@pytest.mark.parametrize("damaged", ["tcw-manifest.yaml", "tcw-manifest.local.yaml"])
+def test_m6_writes_an_entry_where_an_ancestors_manifest_has_a_problem(
+        tcw, tmp_path, monkeypatch, damaged):
+    """What the mended manifest will say is not known, and an entry of `a`'s
+    own is read before it (TCW-218 review round 1)."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    a = m6_layout(tmp_path, overruled=True)
+    folder = tmp_path / "ws/m/.tcw"
+    good = (folder / "tcw-manifest.yaml").read_text(encoding="utf-8")
+    (folder / "tcw-manifest.local.yaml").write_text(good, encoding="utf-8")
+    (folder / damaged).write_text(BROKEN["an unknown key"], encoding="utf-8")
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done.err
+    written = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text())
+    assert written["projects"] == {"x": {"path": "../x"}}
+    (folder / damaged).write_text(good, encoding="utf-8")
+    forget_registries()
+    path = tcw(["project", "path", "x"], a)
+    assert (path.code, path.out.strip()) == (0, str((tmp_path / "ws/x").resolve())), path.err
+
+
 def test_m6_still_leaves_an_entry_out_when_nothing_overrules_the_search(tcw, tmp_path):
     a = m6_layout(tmp_path, overruled=False)
     done = tcw(["migrate", "--no-jira"], a)

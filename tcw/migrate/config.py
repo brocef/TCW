@@ -568,24 +568,28 @@ def plan_manifests(root: Path, located: list[Located], project_id: str, family,
     for pid in consulted:
         member = family.quiet(pid) if family is not None else None
         if member is not None and not member.three_x:
-            earlier.append((pid, family_module.manifest_entries_4(member.folder, anchors)))
+            earlier.append((pid, family_module.manifest_layers_4(member.folder, anchors)))
     for item in located:
         _plan_entry(root, item, out, legacy, family_module, earlier)
     return out
 
 
 def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
-    """Whether a manifest of `earlier` (each `(owner, entries)`), which
+    """Whether a manifest of `earlier` (each `(owner, Layers4)`), which
     4.0 reads before its search, has an entry for `project_id` placing it at
-    a folder other than `declared`. Then that entry, not the search, would
+    a folder other than `declared`, or has a problem: TCW 4 stops at such a
+    manifest, and what it will say once mended is not known (TCW-218). Then that entry, not the search, would
     decide, so the active project's own entry is written (TCW-166 Design 3).
     An entry naming `declared` decides the same folder, so it changes
     nothing."""
     import os
-    for owner, entries in earlier:
-        if owner == project_id or project_id not in entries:
+    for owner, layers in earlier:
+        if owner == project_id:
             continue
-        if Path(os.path.realpath(entries[project_id][0])) != declared:
+        if layers.problem is not None:
+            return True
+        named = [entries[project_id] for entries in layers.entries if project_id in entries]
+        if named and Path(os.path.realpath(named[0][0])) != declared:
             return True
     return False
 
@@ -1613,6 +1617,8 @@ def clone_entries(root: Path) -> ManifestPlan:
         return out
     from tcw.store.project import worktree_anchors
     personal = personal_entries(root, worktree_anchors(Path(root)))
+    if personal is None:            # `tcw validate` names the problem
+        return out
     for pid, entry in entries.items():
         if entry.url is None or pid in personal:
             continue

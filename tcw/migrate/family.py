@@ -346,7 +346,7 @@ class Family:
             "B5", str(layers.file),
             f"{layers.problem}; until this manifest can be used, it is not known where the "
             f"projects are that '{member.id}' names",
-            "correct the manifest, then run 'tcw migrate' again")
+            "mend what the line names, then run 'tcw migrate' again")
         if blocker not in self.blockers:
             self.blockers.append(blocker)
         self._conflicts[(project_id, member.id)] = blocker
@@ -513,8 +513,7 @@ class Family:
 
     def _entries(self, folder: Path, anchors: tuple[Path, Path] | None
                  ) -> dict[str, tuple[Path, Any]]:
-        """`manifest_entries_4`: the two manifests' entries as one, the
-        personal one's first, each project's manifests read once a run."""
+        """The two manifests' entries as one, the personal one's first."""
         return _merged(self._layers(folder, anchors).entries)
 
     def _layers(self, folder: Path, anchors: tuple[Path, Path] | None) -> Layers4:
@@ -620,14 +619,6 @@ class Layers4:
     problem: str | None = None
 
 
-def manifest_entries_4(folder: Path, anchors: "tuple[Path, Path] | None"
-                       ) -> dict[str, tuple[Path, Any]]:
-    """The entries of the 4.0 project at `folder`'s two manifests as one,
-    the personal one's first: each ID to the folder it names and the entry
-    (`manifest_layers_4`, merged)."""
-    return _merged(manifest_layers_4(folder, anchors).entries)
-
-
 def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Layers4:
     """The manifests of the 4.0 project at `folder` as TCW 4 reads them
     (`FsProjectRegistry._manifests_of`): no personal one when this run skips
@@ -669,14 +660,16 @@ def _text_of(path: Path) -> "str | Exception":
         return error
 
 
-def personal_entries(folder: Path, anchors: "tuple[Path, Path] | None") -> set[str]:
+def personal_entries(folder: Path, anchors: "tuple[Path, Path] | None") -> set[str] | None:
     """The IDs the personal manifest of the project at `folder` already has
     an entry for, whether or not this run uses personal files: for a run
-    about to write one there."""
+    about to write one there. None when the file has a problem, so that
+    nothing can be added to it."""
     from tcw.project_files import LOCAL_MANIFEST_NAME
     from tcw.store.project import manifest_entries, personal_file
     path = personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors)
-    return set(manifest_entries(_text_of(path), path, personal=True)[0] or {})
+    entries, problems = manifest_entries(_text_of(path), path, personal=True)
+    return None if problems else set(entries or {})
 
 
 def _merged(layers: list[dict[str, tuple[Path, Any]]]) -> dict[str, tuple[Path, Any]]:

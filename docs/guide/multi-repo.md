@@ -265,10 +265,10 @@ first answer of these:
    project can reach a child of a sibling that only the sibling's manifest
    lists; a project found this way is not added to any view. The first entry
    whose folder holds the project decides. When another manifest as near
-   places the project at a different folder that holds it too, only the order
-   in which their projects are listed decides between them, so `tcw validate`
-   warns, naming both manifests and both folders. An entry in the naming
-   project's own manifest settles it. An entry whose folder does not
+   places the project at a different folder that holds it too, nothing but the
+   order in which TCW reads them decides between them, so `tcw validate`
+   warns, naming both manifests and both folders. An entry in the manifest of
+   the project you run it in settles it. An entry whose folder does not
    hold a 4.0 copy of the project, including a 3.x copy or one a newer TCW
    wrote, is passed over, and one naming a folder not on this machine is
    used only if no later entry finds the project. These manifests

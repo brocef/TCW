@@ -98,7 +98,8 @@ def map_patterns(text: str) -> list[str]:
     backticked text in the row's first column. Raises `MapError` naming the
     problem when the heading is missing, the table is, a row has no
     backticked pattern, or one stands apart from the table, where nobody
-    would see that it is not read (TCW-203)."""
+    would see that it is not read (TCW-203). As in Markdown, every line up to
+    the next empty one is a row, with or without a `|` at its start."""
     lines = text.splitlines()
     if MAP_HEADING not in (line.rstrip() for line in lines):
         raise MapError(f"no heading {MAP_HEADING!r}")
@@ -107,11 +108,12 @@ def map_patterns(text: str) -> list[str]:
     for line in lines[start:]:
         if line.startswith("#"):
             break
-        if not line.lstrip().startswith("|"):
+        if not line.strip():
             ended = bool(table)
         elif ended:
-            raise MapError(f"a row stands apart from the table: {line.strip()}")
-        else:
+            if re.match(r"\s*(\||`[^`]+`\s*\|)", line):
+                raise MapError(f"a row stands apart from the table: {line.strip()}")
+        elif table or line.lstrip().startswith("|"):
             table.append(line)
     if len(table) < 3:
         raise MapError(f"no table with rows under {MAP_HEADING!r}")
@@ -177,16 +179,23 @@ MAP = ("## The folder map\n\n| Pattern | Category |\n| --- | --- |\n"
        "| `README.md` | entry |\n")
 
 
-@pytest.mark.parametrize("cut", ["\n", "Some text.\n", "\n  "],
+@pytest.mark.parametrize("cut", ["\n", "\nSome text.\n", "\n  "],
                          ids=["a blank line", "text", "a blank line and an indent"])
-def test_the_map_parser_reports_a_row_apart_from_the_table(cut):
-    with pytest.raises(MapError, match=r"a row stands apart from the table: \| `docs/\*\*`"):
-        map_patterns(MAP + cut + "| `docs/**` | all |\n")
+@pytest.mark.parametrize("row", ["| `docs/**` | all |", "`docs/**` | all"])
+def test_the_map_parser_reports_a_row_apart_from_the_table(cut, row):
+    with pytest.raises(MapError, match=r"a row stands apart from the table: (\| )?`docs/\*\*`"):
+        map_patterns(MAP + cut + row + "\n")
 
 
-def test_the_map_parser_reads_an_indented_row():
-    assert map_patterns(MAP + "  | `docs/**` | all |\n\n## Next\n\n| a |\n") == [
-        "README.md", "docs/**"]
+def test_the_map_parser_reports_text_that_markdown_reads_as_a_row():
+    with pytest.raises(MapError, match="a row has no backticked pattern: Some text."):
+        map_patterns(MAP + "Some text.\n")
+
+
+@pytest.mark.parametrize("row", ["  | `docs/**` | all |", "`docs/**` | all"],
+                         ids=["indented", "no pipe at the start"])
+def test_the_map_parser_reads_a_row_written_another_way(row):
+    assert map_patterns(MAP + row + "\n\n## Next\n\n| a |\n") == ["README.md", "docs/**"]
 
 
 def test_the_map_parser_reads_the_real_map():

@@ -840,6 +840,15 @@ def personal_manifest(root: Path, anchors: "tuple[Path, Path] | None | bool" = T
     return f"{LOCAL_MANIFEST} in {path_text(root)}" if within else LOCAL_MANIFEST
 
 
+def _first_manifest(root: Path, anchors: "tuple[Path, Path] | None | bool" = True) -> str:
+    """The manifest of the project at `root` that this run reads first, for a
+    message that says to settle something there: its personal one, or its
+    shared one where personal files are left out."""
+    if personal_files_skipped():
+        return f"{MANIFEST} in {path_text(root)}"
+    return personal_manifest(root, anchors, within=True)
+
+
 def _duplicate(project_id: str, used: Path, asked_by: Path | None, anchors) -> str:
     """One ID found in two folders, the other being that of the configuration
     `used`. `asked_by` is the configuration of the project whose link or
@@ -1772,7 +1781,7 @@ class FsProjectRegistry(ProjectRegistry):
                     f"'{project_id}' is found at {path_text(match)} by the search from "
                     f"{path_text(asker)}, but {path_text(decided.entry.file)} places it at "
                     f"{path_text(placed)}; add an entry for '{project_id}' to "
-                    f"{personal_manifest(asker, self._anchors, within=True)}, which that lookup "
+                    f"{_first_manifest(asker, self._anchors)}, which that lookup "
                     f"reads first, to say which folder it is")
         return None
 
@@ -2329,7 +2338,7 @@ class FsProjectRegistry(ProjectRegistry):
                             if decided is None:
                                 decided = answer
                             else:
-                                self._warn_two_places(project_id, named_by, decided, answer)
+                                self._warn_two_places(project_id, decided, answer)
                             break       # its personal manifest before its shared one
                         if answer.copy is not None and copy is None:
                             copy = answer
@@ -2382,11 +2391,13 @@ class FsProjectRegistry(ProjectRegistry):
         return _Answer(named=project_id in named, remedy=remedy,
                        message=_not_here_message(project_id, remedy))
 
-    def _warn_two_places(self, project_id: str, asker: Path, used: _Answer,
-                         other: _Answer) -> None:
+    def _warn_two_places(self, project_id: str, used: _Answer, other: _Answer) -> None:
         """A warning when `other`, from a manifest as near as that of `used`,
         places `project_id` at another folder that holds it: which of the two
-        is read depends on the order their projects are listed in (TCW-167).
+        is read depends on the order they are read in (TCW-167). The entry
+        that settles it belongs to the active project, whose manifests every
+        lookup of the family reads: one in the asking project's would leave
+        the others asking (review round 1).
         The same place in two checkouts of one repository is no disagreement.
         Said once for a project, whoever asks and however many disagree."""
         if (project_id in self._two_places
@@ -2398,7 +2409,7 @@ class FsProjectRegistry(ProjectRegistry):
                    f"{path_text(used.entry.file)}, which is used, and at "
                    f"{path_text(other.folder)} by {path_text(other.entry.file)}; add an entry "
                    f"for '{project_id}' to "
-                   f"{personal_manifest(asker, self._anchors, within=True)} to say which it is")
+                   f"{_first_manifest(self.project_root, self._anchors)} to say which it is")
         self._warnings.append(message)
         self._warning_findings.append(Finding("warning", str(used.entry.file), message))
 

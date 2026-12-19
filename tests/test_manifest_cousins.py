@@ -19,7 +19,7 @@ import pytest
 
 from tcw.errors import ProjectGraphError, UnknownProject
 from tcw.project_files import LEGACY_PROJECT
-from tcw.store.project import LEGACY_SENTINEL, FsProjectRegistry
+from tcw.store.project import LEGACY_SENTINEL, FsProjectRegistry, forget_registries
 from tests.families import Family, _project, build_family, item_folder
 from tests.projectfiles import write_config, write_manifest
 from tests.test_project_lookup import lookup, proj, reads  # noqa: F401  (a fixture)
@@ -611,3 +611,38 @@ def test_the_same_place_in_two_checkouts_is_no_disagreement(tmp_path):
     registry = FsProjectRegistry.open(roots["app"])
     assert registry.project_folder("lib", roots["app"]) == roots["x"]
     assert registry.warning_findings() == []
+
+
+@pytest.mark.parametrize("skipped", [False, True], ids=["personal files", "none"])
+@pytest.mark.parametrize("chosen", ["x", "y"])
+def test_the_advice_settles_it_for_every_project_that_asks(
+        tmp_path, monkeypatch, chosen, skipped):
+    """`app`'s two parents both name `lib`, and each lists `one` and `two`.
+    An entry in one parent's manifest would leave the other with its own
+    answer, and one ID in two folders is an error (TCW-167 review round 1)."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    if skipped:
+        monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
+    roots = {"x": proj(tmp_path / "x/lib", "lib"), "y": proj(tmp_path / "y/lib", "lib")}
+    for name, place in (("one", "x"), ("two", "y")):
+        write_manifest(proj(tmp_path / name, name), {"lib": f"../{place}/lib"})
+    for name in ("p1", "p2"):
+        write_manifest(proj(tmp_path / "far" / name, name, parent=["lib"]),
+                       {"one": "../../one", "two": "../../two"})
+    near = {"p1": "../../far/p1", "p2": "../../far/p2"}
+    app = proj(tmp_path / "near/app", "app", parent=["p1", "p2"])
+    write_manifest(app, near)
+    registry = FsProjectRegistry.open(app)
+    assert registry.check() == []
+    (said,) = registry.warnings()
+    file = ".tcw/tcw-manifest.yaml" if skipped else ".tcw/tcw-manifest.local.yaml"
+    assert f"add an entry for 'lib' to {file} in {app}" in said, said
+    if skipped:
+        write_manifest(app, {**near, "lib": f"../../{chosen}/lib"})
+    else:
+        (app / file).write_text(f"tcw-version: 4.0.0\nprojects:\n  lib: ../../{chosen}/lib\n",
+                                encoding="utf-8")
+    forget_registries()
+    settled = FsProjectRegistry.open(app)
+    assert settled.check() == [] and settled.warnings() == []
+    assert settled.project_folder("lib", app) == roots[chosen]
