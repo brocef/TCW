@@ -962,10 +962,7 @@ def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
     folder itself, not the walk, because `git rm -rf` deletes hidden folders,
     fixed folders and `resources/` all the same."""
     blockers = removal_blockers(d, root, layout=layout)
-    closed = [where for where, name in blockers if name == CLOSED]
-    if closed:
-        raise Refused(f"cannot remove '{id_path}': {', '.join(closed)} cannot be read, so "
-                      f"what it holds is not known; make it readable first")
+    _refuse_closed(f"cannot remove '{id_path}'", blockers)
     legacy = [(where, name) for where, name in blockers if name != "state"]
     if legacy:
         where, name = legacy[0]
@@ -975,6 +972,15 @@ def _blocked_removal(d: Path, root: Path, namespace: str, id_path: str, *,
     if nested:
         raise Refused(f"cannot remove '{id_path}': nested under it: "
                       f"{', '.join(nested)} (remove those first)")
+
+
+def _refuse_closed(cannot: str, blockers: list[tuple[str, str]]) -> None:
+    """Refuse, starting with `cannot`, while a folder that would be deleted
+    may not be read: the deletion would stop there half done (TCW-256)."""
+    closed = [where for where, name in blockers if name == CLOSED]
+    if closed:
+        raise Refused(f"{cannot}: {', '.join(closed)} cannot be read, so "
+                      f"what it holds is not known; make it readable first")
 
 
 def _bad_name(id_path: str) -> str | None:
@@ -1786,7 +1792,9 @@ class FsTreeStore:
                          tuple(f for f in found.folders
                                if own(f[0]) and f[1] in (MISPLACED, RESERVED, LEGACY)),
                          tuple(f for f in found.files if own(f[0]) and f[1] == EXTRA),
-                         found.resources)
+                         found.resources,
+                         tuple(p for p in found.closed if own(p)),
+                         tuple(p for p in found.unread if own(p)))
         skip = {self.root / self.LEGACY_CONFIG_NAME} if self.LEGACY_CONFIG_NAME else set()
         named = [p for p in found.objects if id_path is None or p == id_path]
         return shape_problems(found, self.root, self.COMPONENT, self.project_id,
@@ -2848,8 +2856,12 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
         try:
             caps = FsCapabilitiesStore.open(
                 self.project_root, locator=self.locator if self._as_other else None)
+            if (closed := closed_store(caps)) is not None:
+                raise ValueError(closed)
             if not _is_dir(caps.root):
                 return []
+            if (found := walk(caps.root, caps.COMPONENT, layout=caps.layout).closed):
+                raise ValueError(", ".join(path_text(caps.root / p) for p in found))
             declared = [(path, decl.fields) for path, decl in caps._declarations().items()
                         if decl is not None]
         except (ValueError, TcwError, yaml.YAMLError) as e:
@@ -3459,14 +3471,6 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                              f"{', '.join(referrers)} (repoint or clear those fields first)")
         self._rm_object(d, target.id_path)
 
-    def _nested_entries(self, d: Path) -> list[str]:
-        """Every folder below `d` holding a state file of any store or a 3.x
-        one, relative to the store: `removal_blockers`, asked of the folder
-        itself rather than `_object_dirs`, which skips dot-directories,
-        `resources/` and unreadable entries that `git rm -rf` would delete all
-        the same."""
-        return [where for where, _ in removal_blockers(d, self.root, layout=self.layout)]
-
     def _referrers(self, target: Path) -> list[str]:
         """`<full id> (<field>)` for every other capability of this project
         whose own reference fields or `parent` name the capability folder
@@ -3547,8 +3551,12 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                              f"(it inherits '{inherited}' verbatim)")
         d = self.root / path
         # Refused, as `remove` refuses, when anything is nested under the
-        # override: `_rm` would delete it with the folder.
-        nested = self._nested_entries(d)
+        # override: `_rm` would delete it with the folder. Asked of the folder
+        # itself and not of `_object_dirs`, which skips hidden folders and
+        # `resources/`, deleted all the same.
+        blockers = removal_blockers(d, self.root, layout=self.layout)
+        _refuse_closed(f"cannot reset '{identifier}'", blockers)
+        nested = [where for where, _ in blockers]
         if nested:
             raise Refused(f"cannot reset '{identifier}': nested under its override: "
                           f"{', '.join(nested)} (delete a local capability with "

@@ -10,8 +10,9 @@ import sys
 import pytest
 import yaml
 
-from tests.objectcli import obj, project, store, tcw  # noqa: F401
-from tests.projectfiles import config_file, write_config_file
+from tcw.store.fs import FsTaxonomyStore
+from tests.objectcli import item, obj, project, store, tcw  # noqa: F401
+from tests.projectfiles import config_file, write_config_file, write_manifest
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32" or (hasattr(os, "geteuid") and os.geteuid() == 0),
@@ -65,6 +66,84 @@ def test_validate_says_it_once(shop, tcw, shut):
     said = [line for line in ran.out.splitlines() if "drawer" in line]
     assert said == ["error: docs/taxonomy/till/drawer: cannot be read, so what it holds "
                     "is not checked"], ran
+
+
+@pytest.mark.parametrize("inside", [
+    "stock",                         # beside the other terms
+    "group/only",                    # in a folder of its own
+    "till/resources", "till/drawer"])
+def test_validate_says_nothing_else_about_it(shop, tcw, shut, inside):
+    """Not that its files are no object's, nor that the folder above it holds
+    no object: neither is known."""
+    folder = store(shop, "taxonomy") / inside
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "deeper").mkdir()
+    for name in ("note.md", "note.yaml"):
+        (folder / name).write_text("a: 1\n")
+    shut(folder)
+    ran = tcw(["validate"], shop)
+    assert ran.out.splitlines() == [f"error: docs/taxonomy/{inside}: cannot be read, so what "
+                                    f"it holds is not checked"], ran
+    assert ran.code == 1, ran
+
+
+def test_a_closed_stage_folder_of_a_work_item(shop, tcw, shut):
+    folder = item(shop, "2026-10-22-a")
+    (folder / "spec").mkdir()
+    (folder / "spec" / "spec.md").write_text("About [it](tcw://shop.taxonomy/till).\n")
+    shut(folder / "spec")
+    ran = tcw(["validate"], shop)
+    assert ran.code == 1 and ran.out.count("cannot be read") == 1, ran
+    assert "docs/work/2026-10-22-a/spec: cannot be read" in ran.out, ran
+    ran = tcw(["taxonomy", "rename", "till", "desk"], shop)
+    assert ran.code != 0 and "2026-10-22-a/spec" in ran.err, ran
+    assert (store(shop, "taxonomy") / "till").is_dir()
+
+
+def test_the_check_of_one_object_names_a_closed_folder_in_it(shop, shut):
+    """What `tcw serve` asks after a save."""
+    shut(store(shop, "taxonomy") / "till" / "drawer")
+    found = FsTaxonomyStore.open(shop).check("till")
+    assert [(f.where, f.message) for f in found] == [
+        ("docs/taxonomy/till/drawer", "cannot be read, so what it holds is not checked")]
+
+
+@pytest.mark.parametrize("closed", ["capabilities", "work"])
+def test_a_move_refuses_beside_a_store_closed_whole(shop, tcw, shut, closed):
+    obj(shop, "capabilities", "pay", name="Pay", Status="Supported",
+        Subject=["shop.taxonomy/till"])
+    item(shop, "2026-10-22-a")
+    refused(shop, tcw, store(shop, closed), shut, "taxonomy", "rename", "till", "desk")
+
+
+def test_a_move_refuses_beside_a_configured_store_below_a_closed_folder(shop, tcw, shut):
+    (shop / "far").mkdir()
+    store(shop, "capabilities").rename(shop / "far" / "caps")
+    path = config_file(shop)
+    config = yaml.safe_load(path.read_text())
+    config["capabilities"] = {"path": "far/caps"}
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    refused(shop, tcw, shop / "far", shut, "taxonomy", "rename", "till", "desk")
+
+
+@pytest.mark.parametrize("closed", ["", "pay"])
+def test_a_term_is_not_removed_while_a_capability_cannot_be_read(shop, tcw, shut, closed):
+    refused(shop, tcw, store(shop, "capabilities") / closed, shut, "taxonomy", "rm", "stock")
+
+
+def test_a_reset_refuses_and_says_why(tmp_path, tcw, shut):
+    up = project(tmp_path, "up", work={})
+    obj(up, "capabilities", "pay", name="Pay", Status="Supported")
+    root = project(tmp_path, "shop", work={})
+    path = config_file(root)
+    config = yaml.safe_load(path.read_text())
+    config["parents"] = [{"id": "up", "inherit": ["capabilities"]}]
+    write_config_file(path, yaml.safe_dump(config, sort_keys=False))
+    write_manifest(root, {"up": "../up"})
+    folder = obj(root, "capabilities", "pay", Status="Missing") / "resources"
+    folder.mkdir()
+    ran = refused(root, tcw, folder, shut, "capabilities", "reset", "pay")
+    assert "nested" not in ran.err and "make it readable first" in ran.err, ran
 
 
 def test_a_conversion_refuses(shop, tcw, shut):

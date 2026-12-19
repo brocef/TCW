@@ -145,8 +145,11 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
     raw = placement.entry.path
     absolute = Path(raw).is_absolute() or raw.startswith("~")
 
-    def refused(bound, place: Path = shown) -> str:
-        """Why `place` breaks the rule, which the message then gives whole."""
+    def refused(bound, place: Path = shown,
+                path_is: str = "which leads through a folder that is not there") -> str:
+        """Why `place` breaks the rule, which the message then gives whole.
+        `path_is` says what is wrong with the written path when the place
+        itself would do."""
         below = _below_folder(place.parent, bound)
         if same_folder(place, bound):
             why = ", which is the folder holding its owner's repository"
@@ -159,8 +162,8 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
         elif absolute:
             why = f", by the path '{raw}', which is not a relative one"
         else:
-            why = f", by the path '{raw}', which leads through a folder that is not there"
-        return (f"{pid}: {path_text(file)} places it at {path_text(shown)}{why}; a manifest that "
+            why = f", by the path '{raw}', {path_is}"
+        return (f"{pid}: {path_text(file)} places it at {path_text(place)}{why}; a manifest that "
                 f"is not this project's own may place a clone only by a relative path, in a "
                 f"folder directly inside {path_text(bound)} that is not hidden; {way_out}")
 
@@ -174,11 +177,14 @@ def _bound_problem(placement, active_root: Path, cloned: dict, home: Path
                 f"repository holds '{path_text(owner)}' ({unknown}), so the folder a manifest that is "
                 f"not this project's own may use is not known; {way_out}"), None, False, None
     if written.name in ("", ".", ".."):
-        return refused(bound), None, False, bound
+        return refused(bound, path_is="which does not end in a folder's name"), None, False, bound
     try:
         held = Path(os.path.realpath(written.parent, strict=True))
-    except OSError:
+    except FileNotFoundError:
         return refused(bound), None, False, bound
+    except OSError as error:
+        return refused(bound, path_is=f"which cannot be followed: {error.strerror or error}"), \
+            None, False, bound
     target = held / written.name
     if not same_folder(held, bound) or target.name.startswith("."):
         return refused(bound, target), None, False, bound

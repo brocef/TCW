@@ -223,9 +223,11 @@ class Walk:
     - `files`: `(path, class, owner)` for the files that are no object's own,
       `owner` the object's id-path for `EXTRA`;
     - `resources`: each object's `resources/` folder, which is not entered;
-    - `closed`: the folders this user may not list or enter. Each is placed
-      among the others as one with nothing in it, so a caller that must not
-      miss an object asks here too (TCW-256).
+    - `closed`: the folders this user may not list or enter, where an object
+      may be. Each is placed among the others as one with nothing in it, so a
+      caller that must not miss an object asks here too (TCW-256);
+    - `unread`: the same for an object's fixed folders and `resources/`,
+      which hold no object and can hold a link to one.
     """
 
     objects: tuple[str, ...]
@@ -233,6 +235,7 @@ class Walk:
     files: tuple[tuple[str, str, str], ...]
     resources: tuple[str, ...]
     closed: tuple[str, ...] = ()
+    unread: tuple[str, ...] = ()
 
 
 def _entries(folder: Path) -> list[os.DirEntry]:
@@ -318,9 +321,12 @@ def walk(root: Path, namespace: str, *,
     files: list[tuple[str, str, str]] = []
     resources: list[str] = []
     closed: list[str] = []
+    unread: list[str] = []
     root = Path(root)
 
     def visit(folder: Path, rel: str, context: str, owner: str) -> None:
+        if _closed(folder):
+            return      # a folder may list its names and let none be read
         # `context` is how the folder itself was classed: the root, an
         # organising folder, an object, an unmade or 3.x folder, or a folder
         # already reported (or inside one).
@@ -351,9 +357,11 @@ def walk(root: Path, namespace: str, *,
             if context == "object" and _skipped_in_object(entry.name, namespace):
                 if entry.name == RESOURCES:
                     resources.append(path)
+                if _closed(child):
+                    unread.append(path)
                 continue
-            if _closed(child) and not _closed(folder):
-                closed.append(path)                # one below it goes with it
+            if _closed(child):
+                closed.append(path)
             if _marked(child, namespace, layout):
                 objects.append(path)
                 if is_reserved(entry.name, namespace):
@@ -387,7 +395,8 @@ def walk(root: Path, namespace: str, *,
 
     if _is_dir(root):
         visit(root, "", "root", "")
-    return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources), tuple(closed))
+    return Walk(tuple(objects), tuple(folders), tuple(files), tuple(resources), tuple(closed),
+                tuple(unread))
 
 
 def object_paths(root: Path, namespace: str, *, layout: str = DEFAULT_LAYOUT
@@ -524,9 +533,9 @@ def shape_problems(found: Walk, root: Path, namespace: str, project: str, *,
                                     "file into an object's folder"))
         elif at not in skipped and path.rpartition("/")[2] != FOLDER_README:
             problems.append(Finding("warning", where(at), "is not part of any object"))
-    below = [*found.objects,
+    below = [*found.objects, *found.closed,
              *(path for path, kind, _ in found.folders if kind in (LEGACY, UNMADE))]
-    for path in found.closed:
+    for path in sorted((*found.closed, *found.unread)):
         problems.append(Finding("error", where(root / path),
                                 "cannot be read, so what it holds is not checked"))
     for path, kind, detail in found.folders:

@@ -1,5 +1,7 @@
 ## Fixed
 
-- `tcw validate` reports a folder inside a store that the user may not read as an error; it warned that the folder "holds no TCW object" (TCW-256). `Walk.closed` lists such folders.
-- `tcw project convert-records`, and `rename`, `move` and `rm` of a term, capability or work item, refuse beside such a folder, before anything is changed. A conversion left its records in the old layout and recorded the new one, and `rm` stopped half way.
+- `tcw validate` reports a folder inside a store that the user may not read as an error, an item's stage folders and an object's `resources/` included, and says nothing else about what it holds; it warned that the folder "holds no TCW object" (TCW-256). `Walk.closed` lists those where an object may be, `Walk.unread` the others.
+- `rename` and `move` of a term, capability or work item refuse while such a folder is in any of the three stores, or one of the stores is closed whole, before anything is changed. They left the references in it as they were without a word.
+- `tcw project convert-records` refuses beside a folder where a record may be. It left the records there in the old layout and recorded the new one.
+- `tcw taxonomy rm`, `tcw capabilities rm` and `tcw capabilities reset` refuse while a folder they would delete cannot be read; they stopped half way. `tcw taxonomy rm` also refuses when a capability that might name the term cannot be read.
 - `tcw validate` says once why a closed taxonomy cannot be read also when `taxonomy.path` holds `..` or a symbolic link.

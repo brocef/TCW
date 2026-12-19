@@ -247,7 +247,8 @@ stops after the configuration findings and that problem.
   an **error**, such as a `path` that names a file, or a `repository` that has
   been fetched and has no folder at its `path`, or a `docs/<store>` folder that
   you may not read. A folder inside a store that you may not read is an
-  **error** too, and what it holds is not checked. When the taxonomy cannot be
+  **error** too, unless its name starts with a dot, and what it holds is not
+  checked. When the taxonomy cannot be
   opened, the capabilities are still checked, except for the `Subject` and
   `Feature` that name its entries, and a note says so.
 - **Taxonomy and capabilities**: each of the project's own objects as the

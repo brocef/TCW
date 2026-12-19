@@ -508,7 +508,7 @@ def _walked_folders(project_root: Path) -> tuple[list[Path], list[Path]]:
 
     def add(root: Path, walked) -> None:
         found.extend((root / p).resolve() for p in walked.resources)
-        closed.extend((root / p).resolve() for p in walked.closed)
+        closed.extend((root / p).resolve() for p in (*walked.closed, *walked.unread))
     for comp in ("taxonomy", "capabilities"):
         try:
             store = STORE_CLASSES[comp].open(project_root)

@@ -1962,7 +1962,11 @@ class FsProjectRegistry(ProjectRegistry):
         if known is not None and self._identity(known) != self._identity(answer.folder):
             return self._recorded(
                 answer.folder / SENTINEL,
-                _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL))
+                # The variable is read before any manifest, so no entry would help.
+                f"duplicate project id '{project_id}' also used by {path_text(known / SENTINEL)}; "
+                f"{override_variable(project_id)} gave this folder, so if both are copies of one "
+                f"project, unset it or set it to {path_text(known)}" if answer.by == "variable"
+                else _duplicate(project_id, known / SENTINEL, asked_by / SENTINEL))
         return None
 
     def _recorded(self, path: Path, message: str) -> str:
