@@ -84,6 +84,8 @@ ALLOWED = {
         "whether a destination folder is empty",
     ("scripts/cut_version.py", "combine_upcoming"):
         "the upcoming/ release-note entry files",
+    ("scripts/run_tests.py", "files_under"):
+        "the test files to run",
 }
 
 

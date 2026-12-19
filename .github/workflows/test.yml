@@ -58,7 +58,7 @@ jobs:
             matrix:
                 # The `requires-python` floor, and the version the maintainer
                 # actually develops on (3.14). 3.12 and 3.13 are omitted
-                # deliberately: the suite is ~1200 tests at ~3 minutes a leg, and
+                # deliberately: a leg takes minutes that are paid for, and
                 # floor + ceiling catches both back- and forward-compat
                 # breakage. Keep the ceiling at or above the local interpreter —
                 # a matrix that tops out below it tests a configuration nobody
@@ -73,7 +73,9 @@ jobs:
             # `tcw serve` no longer needs it. The Node-dependent check has its
             # own job below.
             - run: pip install -e '.[dev]'
-            - run: pytest
+            # `pytest` on several files at a time. It fails when a collected test
+            # reports no result, so a file cannot be left out unnoticed.
+            - run: python scripts/run_tests.py
 
     web-build:
         # `tcw serve` serves the committed build under `tcw/serve/dist`, not the

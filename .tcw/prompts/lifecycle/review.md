@@ -11,10 +11,11 @@ capability records. What neither can check is below._
 
 Do both of these over the item's whole difference, not only its last commit:
 
-1. **Run the test suite the way CI runs it:** bare `pytest` from the
-   repository root, not `python -m pytest`. The two put different folders on
-   Python's module search path, so a suite that passes one way can fail the
-   other, and CI uses the bare form. A failing or erroring test means the
+1. **Run the test suite the way CI runs it:** `python scripts/run_tests.py`
+   from the repository root. It runs the `pytest` command on several test files
+   at a time. Do not use `python -m pytest`, which puts another folder on
+   Python's module search path, so a suite that passes that way can fail in
+   CI. A failing or erroring test means the
    verdict is not `accepted`.
 2. **Invoke the `documentation-sync` skill** to evaluate this project's
    documentation entries (`tcw work docs` prints them) against the change, and
