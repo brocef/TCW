@@ -527,3 +527,88 @@ def test_the_entries_a_personal_manifest_has_are_seen_without_personal_files(
     _, m, *_ = manifests_layout(tmp_path, on="m", shared=None, personal=None)
     monkeypatch.setenv("TCW_NO_PERSONAL_CONFIG", "1")
     assert personal_entries(m, None) == ({"x"}, None)
+
+
+# ── TCW-261: a manifest entry TCW 4 refuses ──────────────────────────────────
+
+def entry_layout(tmp_path: Path, *, on: str, entry: str, beside: bool = False,
+                 personal: bool = False) -> tuple[Path, Path]:
+    """`ws/a` (3.x) names the 4.0 `ws/m`, whose parents are `g` and `x`. The
+    manifest of `on` places `x` at `entry`; a 4.0 `x` is at `far/x`, and at
+    `ws/x`, where the search finds it, when `beside`. Returns `a` and `m`."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g", "x"], children=[])
+    proj4(ws / "g", "g", parents=[], children=[])
+    proj4(tmp_path / "far/x", "x", parents=[], children=[])
+    proj4(tmp_path / "far/other", "other", parents=[], children=[])
+    proj3(tmp_path / "far/old", "id: x\n", git=False)
+    proj3(tmp_path / "far/old-other", "id: other\n", git=False)
+    (tmp_path / "far/files").mkdir()
+    (tmp_path / "far/files/a.txt").write_text("a", encoding="utf-8")
+    if beside:
+        proj4(ws / "x", "x", parents=[], children=[])
+    name = "tcw-manifest.local.yaml" if personal else "tcw-manifest.yaml"
+    (ws / on / ".tcw" / name).write_text(
+        f"tcw-version: 4.0.0\nprojects:\n  x:\n    path: {entry}\n", encoding="utf-8")
+    return proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n",
+                 git=False), (ws / "m").resolve()
+
+
+@pytest.mark.parametrize("on", ["m", "g"])
+@pytest.mark.parametrize("beside", [False, True], ids=["nowhere else", "found by the search"])
+@pytest.mark.parametrize("entry, why", [
+    ("../../far/other", "which declares 'other', not 'x'"),
+    ("../../far/old-other", "which declares 'other', not 'x'"),
+    ("../../far/files", "which is not a TCW project: it holds files")])
+def test_an_entry_for_another_folder_s_project_stops_the_run(
+        tmp_path, on, beside, entry, why):
+    a, m = entry_layout(tmp_path, on=on, entry=entry, beside=beside)
+    with pytest.raises(ProjectGraphError):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert blocker.code == "B5" and why in blocker.why, blocker
+    assert Path(blocker.where) == m.parent / on / ".tcw/tcw-manifest.yaml", blocker
+
+
+@pytest.mark.parametrize("on", ["m", "g"])
+def test_an_entry_below_the_home_folder_of_nobody_stops_the_run(tmp_path, monkeypatch, on):
+    """Only a personal manifest may hold such a path."""
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
+    a, m = entry_layout(tmp_path, on=on, entry="~no-such-user/x", beside=True, personal=True)
+    with pytest.raises(ProjectGraphError, match="entry for 'x'"):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert blocker.code == "B5" and "home" in blocker.why, blocker
+    assert Path(blocker.where).name == "tcw-manifest.local.yaml", blocker
+
+
+@pytest.mark.parametrize("entry", ["../../far/x", "../../far/none"], ids=["held", "absent"])
+def test_another_project_s_entry_that_the_search_disagrees_with_stops_the_run(tmp_path, entry):
+    a, m = entry_layout(tmp_path, on="g", entry=entry, beside=True)
+    with pytest.raises(ProjectGraphError, match="is found at"):
+        tcw4_answer(m, "x", m)
+    found = family_of(a)
+    assert found.member("x", "t", "f") is None
+    (blocker,) = found.blockers
+    assert blocker.code == "B20" and "by the search" in blocker.why, blocker
+    assert "add an entry for 'x' to .tcw/tcw-manifest.yaml in" in blocker.fix, blocker
+
+
+def test_the_member_s_own_entry_decides_against_the_search(tmp_path):
+    a, m = entry_layout(tmp_path, on="m", entry="../../far/x", beside=True)
+    far = (tmp_path / "far/x").resolve()
+    assert tcw4_answer(m, "x", m) == far
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == far and found.blockers == []
+
+
+@pytest.mark.parametrize("on", ["m", "g"])
+def test_a_3x_copy_where_the_entry_says_is_accepted(tmp_path, on):
+    a, _ = entry_layout(tmp_path, on=on, entry="../../far/old")
+    found = family_of(a)
+    assert found.member("x", "t", "f").folder == (tmp_path / "far/old").resolve()
+    assert found.blockers == []

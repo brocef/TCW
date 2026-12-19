@@ -577,8 +577,9 @@ def plan_manifests(root: Path, located: list[Located], project_id: str, family,
 def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
     """Whether a manifest of `earlier` (each `(owner, Layers4)`), which
     4.0 reads before its search, has an entry for `project_id` placing it at
-    a folder other than `declared`, or has a problem: TCW 4 stops at such a
-    manifest, and what it will say once mended is not known (TCW-218). Then
+    a folder other than `declared`, or has a problem, or one in that entry:
+    TCW 4 stops at such a manifest, and what it will say once mended is not
+    known (TCW-218). Then
     that manifest, not the search, would decide, so the active project's own
     entry is written (TCW-166 Design 3). An entry naming `declared` decides
     the same folder, so it changes nothing."""
@@ -586,7 +587,7 @@ def _overruled(project_id: str, declared: Path, earlier: list) -> bool:
     for owner, layers in earlier:
         if owner == project_id:
             continue
-        if layers.problem is not None:
+        if layers.problem is not None or project_id in layers.refused:
             return True
         named = [entries[project_id] for entries in layers.entries if project_id in entries]
         if named and Path(os.path.realpath(named[0][0])) != declared:

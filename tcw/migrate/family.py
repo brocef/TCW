@@ -324,9 +324,21 @@ class Family:
             layers = self._layers(root.folder, anchors)
             if layers.problem is not None:
                 return self._manifest_unread(project_id, member, layers)
+            if project_id in layers.refused:
+                return self._entry_refused(project_id, member, *layers.refused[project_id])
             entries = _merged(layers.entries)
             if project_id in entries:
-                return _entry_answer(entries[project_id][0], 1 if step == 0 else 2)
+                folder, entry = entries[project_id]
+                answer = _entry_answer(folder, 1 if step == 0 else 2)
+                if project_id == self.active.id:        # TCW 4 looks nowhere for it
+                    return answer
+                wrong = _wrong_holder(folder, project_id)
+                if wrong is not None:
+                    return self._entry_refused(
+                        project_id, member, entry.file,
+                        f"entry for '{project_id}' places it at {path_text(folder)}, {wrong}")
+                return answer if step == 0 else self._agreed(project_id, member, answer,
+                                                             entry.file, anchors)
         found = search_4(member.folder, project_id, anchors)
         if len(found) == 1:
             return _Answer4(found[0], "search", 0)
@@ -337,20 +349,54 @@ class Family:
                 return passing
         return _Answer4(member.folder.parent / project_id, "absent", 0)
 
+    def _entry_refused(self, project_id: str, member: Member, file: Path,
+                       why: str) -> _Answer4:
+        """B5 for a project whose deciding manifest entry TCW 4 refuses
+        (`FsProjectRegistry._entry_answer`), since nothing else is asked then
+        (TCW-261)."""
+        return self._conflict(project_id, member, Blocker(
+            "B5", str(file), why, "correct the entry, then run 'tcw migrate' again"), 1)
+
+    def _agreed(self, project_id: str, member: Member, answer: _Answer4, file: Path,
+                anchors: tuple[Path, Path] | None) -> _Answer4:
+        """`answer`, from the entry of another project's manifest, `file`,
+        when the search from `member` finds `project_id` nowhere else. Where
+        it does, TCW 4 fails the lookup (`_search_conflict`): B20
+        (TCW-261)."""
+        from tcw.project_files import MANIFEST
+        from tcw.store.project import _same_place_in_two_checkouts
+        for match in search_4(member.folder, project_id, anchors):
+            if _identity(match) == _identity(answer.folder) \
+                    or _same_place_in_two_checkouts(match, answer.folder):
+                continue
+            return self._conflict(project_id, member, Blocker(
+                "B20", str(member.folder / MANIFEST),
+                f"project '{project_id}' is found at {path_text(match)} by the search from "
+                f"{path_text(member.folder)}, and placed at {path_text(answer.folder)} by "
+                f"{path_text(file)}; TCW 4 refuses to choose",
+                f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)}, "
+                f"which is read first, then run 'tcw migrate' again"), answer.step)
+        return answer
+
+    def _conflict(self, project_id: str, member: Member, blocker: Blocker,
+                  step: int) -> _Answer4:
+        """`project_id` not placed, asked from `member`, for `blocker`'s
+        reason, which is recorded again whenever the answer is read again."""
+        if blocker not in self.blockers:
+            self.blockers.append(blocker)
+        self._conflicts[(project_id, member.id)] = blocker
+        return _Answer4(member.folder.parent / project_id, "conflict", step)
+
     def _manifest_unread(self, project_id: str, member: Member,
                          layers: Layers4) -> _Answer4:
         """B5 for a project whose place a manifest with a problem decides:
         TCW 4 fails such a lookup, and what the mended file will say is not
         known. Not placed, as a project B20 names is not (TCW-218)."""
-        blocker = Blocker(
+        return self._conflict(project_id, member, Blocker(
             "B5", str(layers.file),
             f"{layers.problem}; until this manifest can be used, it is not known where the "
             f"projects are that '{member.id}' names",
-            "mend what the line names, then run 'tcw migrate' again")
-        if blocker not in self.blockers:
-            self.blockers.append(blocker)
-        self._conflicts[(project_id, member.id)] = blocker
-        return _Answer4(member.folder.parent / project_id, "conflict", 1)
+            "mend what the line names, then run 'tcw migrate' again"), 1)
 
     def _in_passing(self, project_id: str, roots: list[Path],
                     anchors: tuple[Path, Path] | None) -> _Answer4 | None:
@@ -537,6 +583,18 @@ def _entry_answer(folder: Path, step: int) -> _Answer4:
     return _Answer4(folder, "manifest" if declares_project(folder, any_root_file=True) else "absent", step)
 
 
+def _wrong_holder(folder: Path, project_id: str) -> str | None:
+    """What is wrong with `folder` as the place of `project_id`, or None: it
+    holds the project in either form, or nothing, which is "not on this
+    machine" (`FsProjectRegistry._entry_answer`)."""
+    if declares_project(folder, any_root_file=True):
+        held = declared_id(folder)
+        return None if held is None or held == project_id else \
+            f"which declares '{held}', not '{project_id}'"
+    return f"which is not a TCW project: it holds files and no {SENTINEL}" \
+        if _occupied(folder) else None
+
+
 def _identity(folder: Path) -> Any:
     """`folder` as one place on disk, however it is spelled: its device and
     inode, or its resolved path where those cannot be read."""
@@ -612,11 +670,15 @@ class Layers4:
     """The entries of a 4.0 project's two manifests, one mapping per
     manifest, the personal one first: each ID to the folder it names and the
     entry. Or no entries, and the `problem` with `file`, which makes TCW 4
-    use neither manifest and fail a lookup that consults them (TCW-218)."""
+    use neither manifest and fail a lookup that consults them (TCW-218).
+    `refused` has the entries whose path cannot be expanded, with the file
+    and the reason. Only a personal manifest may hold such a path, so each
+    comes before any entry of the shared one (TCW-261)."""
 
     entries: list[dict[str, tuple[Path, Any]]]
     file: Path | None = None
     problem: str | None = None
+    refused: dict[str, tuple[Path, str]] = field(default_factory=dict)
 
 
 def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Layers4:
@@ -631,6 +693,7 @@ def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Laye
                                    root_of)
     from tcw.store.project import entry_config_path, manifest_entries, personal_file
     out: list[dict[str, tuple[Path, Any]]] = []
+    refused: dict[str, tuple[Path, str]] = {}
     files = [] if personal_files_skipped() else [
         (personal_file(Path(folder), LOCAL_MANIFEST_NAME, anchors), True)]
     for path, personal in [*files, (Path(folder) / MANIFEST, False)]:
@@ -643,13 +706,14 @@ def manifest_layers_4(folder: Path, anchors: "tuple[Path, Path] | None") -> Laye
         for project_id, entry in entries.items():
             try:
                 written = str(Path(entry.path).expanduser())
-            except RuntimeError:                # `~name` naming no user
+            except RuntimeError as error:       # `~name` naming no user
+                refused[project_id] = (path, f"entry for '{project_id}': {error}")
                 continue
             target = root_of(entry_config_path(Path(folder) / SENTINEL, written,
                                                entry.url, anchors))
             layer[project_id] = (target, entry)
         out.append(layer)
-    return Layers4(out)
+    return Layers4(out, refused=refused)
 
 
 def _text_of(path: Path) -> "str | Exception":

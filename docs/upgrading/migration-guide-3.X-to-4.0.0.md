@@ -319,7 +319,9 @@ Some of the reports need a word more:
   projects in, so the run does not guess. The line names both folders and
   both manifests; add an entry for the project to the `.tcw/tcw-manifest.yaml`
   of the folder the line names (or remove one of the two entries), and run
-  `tcw migrate` again.
+  `tcw migrate` again. It also names one that such a manifest places in one
+  folder while the search, from the project that names it, finds it in
+  another: TCW 4 refuses to choose, and the same entry settles it.
 - **B21** names a migration record, `.tcw/tcw-migration.yaml`, that this TCW
   cannot read: a newer TCW wrote it, or the file is damaged, such as one
   that holds a section twice after a merge. The record is
@@ -693,7 +695,9 @@ manifests before it searches, so the entry is written to keep the folder
    B5 also names a manifest, when a parent or child that is already migrated
    names other projects, and one of its two manifests, or of its family's,
    has a problem. TCW 4 uses neither of the two then, so the run cannot know where
-   those others are. Mend the file and run `tcw migrate` again.
+   those others are. Mend the file and run `tcw migrate` again. The same
+   holds for a single entry there that places one of those others at a folder
+   holding another project, or files that are no project.
 
 6. **What 3.x inheritance becomes.** The links are converted as below. A
    conversion is printed under `reads differently in TCW 4:` where the
