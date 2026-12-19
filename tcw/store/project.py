@@ -127,10 +127,26 @@ def personal_file(root: Path, name: str,
 
 def _is_file(path: Path) -> bool:
     """`path.is_file()`, answering False for a path that cannot be looked at.
-    Python 3.11 raises PermissionError for a path inside a folder that cannot
-    be searched, where 3.12 and later answer False; this answers as they do."""
+    Python 3.11 and 3.12 raise PermissionError for a path inside a folder that
+    cannot be searched, where 3.14 answers False; this answers as 3.14 does."""
     try:
         return path.is_file()
+    except OSError:
+        return False
+
+
+def _is_dir(path: Path) -> bool:
+    """`path.is_dir()`, answering as `_is_file` does."""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _exists(path: Path) -> bool:
+    """`path.exists()`, answering as `_is_file` does."""
+    try:
+        return path.exists()
     except OSError:
         return False
 
