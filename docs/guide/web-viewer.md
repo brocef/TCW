@@ -328,6 +328,7 @@ pnpm install
 pnpm build          # rebuild tcw/serve/dist/client from web/client
 pnpm check:build    # confirm the committed build matches the source
 pnpm test           # client unit tests
+pnpm lint
 ```
 
 The other commands for contributors, such as the formatter, are in

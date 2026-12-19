@@ -570,7 +570,9 @@ def _entry_path(root: Path, folder: Path, pid: str, url: str | None = None,
     (`entry_config_path`), which may lie deeper or less deep, and the main
     checkout itself reads it once the branch is merged. So there it must
     lead to the project from both places, or else it is the path from the
-    main checkout's place. `url`: the repository the entry names."""
+    main checkout's place. A project kept beside the worktree is one of a
+    set of copies, and is beside the main checkout for everyone who has it
+    there. `url`: the repository the entry names."""
     import os
     from tcw.migrate.family import declared_id
     from tcw.store.project import entry_config_path, root_of, worktree_anchors
@@ -587,7 +589,9 @@ def _entry_path(root: Path, folder: Path, pid: str, url: str | None = None,
         read = root_of(entry_config_path(root / SENTINEL, path, url, anchors))
         return os.path.realpath(read) == os.path.realpath(folder)
 
-    if leads(written) and declared_id(Path(os.path.normpath(there / written))) == pid:
+    beside = Path(os.path.realpath(folder)).is_relative_to(os.path.realpath(top.parent))
+    if leads(written) and (beside or declared_id(
+            Path(os.path.normpath(there / written))) == pid):
         return written
     from_main = _relative(there, folder)
     return from_main if leads(from_main) or not leads(written) else written
@@ -635,7 +639,7 @@ def add_named(root: Path, references, links: "Links", family, project_id: str,
         entry = ManifestPlan()
         _plan_entry(root, Located(placed.relation, family.base_of(placed), placed.folder),
                     entry, earlier)
-        if entry.blockers:
+        if entry.blockers or _manifest_writes(root, entry.shared, entry.personal)[1]:
             folder = os.path.realpath(placed.folder)
             entry = ManifestPlan(personal={pid: {"path": folder}}, reports=[Report(
                 "A14", ".tcw/tcw-manifest.local.yaml",

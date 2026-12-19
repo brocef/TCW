@@ -1384,11 +1384,13 @@ def entries_of(a: Path, name: str) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8"))["projects"] if path.is_file() else {}
 
 
-@pytest.mark.parametrize("url, beside", [("y.git#v1", False), ("y.git", True)],
-                         ids=["B3", "B13"])
+@pytest.mark.parametrize("url, beside", [
+    ("y.git#v1", False), ("y.git\n        path: apps/server", False), ("y.git", True)],
+    ids=["B3", "B3 of the parser", "B13"])
 def test_an_entry_for_a_reference_never_stops_the_run(tcw, tmp_path, monkeypatch, url, beside):
     """`m` misplaces `y`. The entry that a relation would get stops the run:
-    its address holds `#`, or `../y` holds something else."""
+    its address holds `#`, the folder in its repository is not how its path
+    ends, or `../y` holds something else."""
     a = term_of_a_grandparent(tmp_path, "far", misplaced=True)
     n_is_3x(tmp_path, f"      repository:\n        url: https://example.invalid/{url}\n"
                       + ("" if beside else "      path: ../y\n"))
@@ -1493,6 +1495,10 @@ def test_an_entry_path_is_read_alike_from_a_worktree_and_its_main_checkout(tmp_p
     # Worktrees kept beside each other: the path reads the copy there, and `y`
     # itself from the main checkout.
     assert _entry_path(beside, beside.parent / "y", "y") == "../y"
+    # The same where nothing is beside the main checkout: others have `y` there.
+    only = proj4(tmp_path / "copies/deep/only", "only", parents=[], children=[])
+    subprocess.run(["git", "init", "-q", str(only)], check=True)
+    assert _entry_path(beside, only, "only") == "../only"
     # The path from the worktree would lead there, but not once merged.
     assert _entry_path(inside, far, "y") == "../../far/y"
     assert _moved(inside, far.parent / "n/../y", far, "y", None) == "../../far/y"
