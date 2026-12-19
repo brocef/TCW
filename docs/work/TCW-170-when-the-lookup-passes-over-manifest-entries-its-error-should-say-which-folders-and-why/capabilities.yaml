@@ -1,0 +1,4 @@
+new: []
+changed:
+    - tcw.capabilities/cli/find-a-projects-folder-from-its-id
+removed: []
