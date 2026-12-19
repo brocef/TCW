@@ -42,7 +42,7 @@ No storage operation is added or changed: the line is about text already compose
 
 ## Use cases
 
-- **Harnesses:** no situation describes them. The line is the same in each.
+- **S-2:** the line is the same in each harness, and names the one with the lowest limit.
 - **UC-1 to UC-5:** a project with its own long text is who sees it.
 
 ## Acceptance criteria
