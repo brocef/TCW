@@ -4,13 +4,16 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 
 import pytest
+import yaml
 
 from tcw.findings import CHECKS, Finding, Run, counted
 from tests.objectcli import findings, item, obj, project, store, tcw  # noqa: F401  (a fixture)
 from tests.projectfiles import config_file
+from tests.test_inherited_config import jira_mode
 
 FILES = [check for check in CHECKS if check != "jira"]
 
@@ -48,12 +51,24 @@ def test_a_clean_project_passes_every_check(tcw, tmp_path):  # noqa: F811
 
 
 def test_a_store_the_project_does_not_keep_is_left_out(tcw, tmp_path):  # noqa: F811
-    import shutil
     root = full(tmp_path)
     for name in ("taxonomy", "capabilities", "work"):
         shutil.rmtree(store(root, name))
     said = closing(tcw(["validate"], root))
-    assert list(said) == ["configuration", "projects", "stores", "files", "links"], said
+    assert said == dict.fromkeys(["configuration", "projects", "stores", "files", "links"],
+                                 "pass"), said
+
+
+def test_a_work_store_that_cannot_be_opened_was_not_read(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    (root / "notes.txt").write_text("x")
+    config = config_file(root)
+    data = yaml.safe_load(config.read_text())
+    data["work"] = {**(data.get("work") or {}), "path": "notes.txt"}
+    config.write_text(yaml.safe_dump(data, sort_keys=False))
+    said = closing(tcw(["validate"], root))
+    assert said["work"] == "skip: its store cannot be opened", said
+    assert said["links"] == "skip: the work store was not read", said
 
 
 def test_each_finding_is_counted_at_its_check(tcw, tmp_path):  # noqa: F811
@@ -124,7 +139,6 @@ def test_a_store_that_is_no_folder_is_skipped(tcw, tmp_path):  # noqa: F811
 
 
 def test_a_store_not_fetched_is_skipped(tcw, tmp_path, monkeypatch):  # noqa: F811
-    import shutil
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
     root = full(tmp_path)
     shutil.rmtree(store(root, "taxonomy"))
@@ -167,6 +181,151 @@ def test_the_closing_lines_count_every_finding(tcw, tmp_path):  # noqa: F811
     total = sum(int(word) for line in closing(ran).values() if "(" in line
                 for word in line[line.index("(") + 1:line.index(")")].split() if word.isdigit())
     assert total == len(findings(ran)) > 2, ran
+
+
+# -- a check that could not finish is never `pass` ------------------------------------
+
+needs_modes = pytest.mark.skipif(
+    sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
+    reason="needs a folder its owner may not read")
+
+
+def capability_on_till(root) -> None:
+    path = store(root, "capabilities") / "pay" / "tcw-capability.yaml"
+    path.write_text(path.read_text() + "Subject: [demo.taxonomy/till]\n")
+
+
+def not_a_folder(root):
+    (root / "notes.txt").write_text("x")
+    add(root, "taxonomy:\n  path: notes.txt\n")
+
+
+def not_fetched(root):
+    shutil.rmtree(store(root, "taxonomy"))
+    add(root, "taxonomy:\n  repository:\n    url: https://example.invalid/terms.git\n")
+
+
+@pytest.mark.parametrize("broken, code", [(not_a_folder, 1), (not_fetched, 0)])
+def test_a_taxonomy_that_was_not_read(tcw, tmp_path, monkeypatch, broken, code):  # noqa: F811
+    """The capabilities name its entries, and its files were not scanned."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    root = full(tmp_path)
+    capability_on_till(root)
+    broken(root)
+    ran = tcw(["validate"], root)
+    said = closing(ran)
+    assert ran.code == code, ran
+    assert said["capabilities"].startswith("skip") and \
+        said["capabilities"].endswith(": the taxonomy its records name was not read"), ran
+    for check in ("files", "links"):
+        assert said[check] == "skip: the taxonomy store was not read", ran
+
+
+@needs_modes
+def test_stores_in_a_closed_folder_were_not_read(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    (root / "docs").chmod(0)
+    try:
+        ran = tcw(["validate"], root)
+    finally:
+        (root / "docs").chmod(0o755)
+    said = closing(ran)
+    assert ran.code == 1 and said["stores"].startswith("fail"), ran
+    for check in ("files", "links"):
+        assert said[check] == \
+            "skip: the taxonomy and capabilities and work stores were not read", ran
+    for check in ("taxonomy", "capabilities", "work"):
+        assert said[check].startswith("skip"), ran
+
+
+@needs_modes
+@pytest.mark.parametrize("folder", ["till", ".hidden"])
+def test_a_folder_in_a_store_that_cannot_be_read(tcw, tmp_path, folder):  # noqa: F811
+    root = full(tmp_path)
+    shut = store(root, "taxonomy") / folder
+    shut.mkdir(exist_ok=True)
+    (shut / "notes.md").write_text("x")
+    shut.chmod(0o444)
+    try:
+        ran = tcw(["validate"], root)
+    finally:
+        shut.chmod(0o755)
+    for check in ("files", "links"):
+        assert closing(ran)[check].startswith("skip") and \
+            closing(ran)[check].endswith(": a folder could not be read"), ran
+
+
+def test_a_text_that_cannot_be_read_holds_links_nobody_checked(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    (store(root, "taxonomy") / "till" / "description.md").write_bytes(b"\xff\xfe")
+    ran = tcw(["validate"], root)
+    said = closing(ran)
+    assert ran.code == 1 and said["files"] == "fail (1 error)", ran
+    assert said["links"] == "skip: a file could not be read", ran
+    assert said["stores"] == "pass", ran             # the store opened
+
+
+@pytest.mark.parametrize("text", ["id: [demo\n", "id: demo\nid: demo\n"])
+def test_a_configuration_that_cannot_be_read_was_not_checked(tcw, tmp_path, text):  # noqa: F811
+    root = full(tmp_path)
+    config_file(root).write_text(text)
+    ran = tcw(["validate"], root)
+    said = closing(ran)
+    assert ran.code == 1 and said["projects"].startswith("fail"), ran
+    assert said["configuration"] == "skip: .tcw/tcw-config.yaml cannot be read", ran
+
+
+@pytest.mark.parametrize("kept", ["taxonomy", "work"])
+@pytest.mark.parametrize("broken", ["parents: [demo]\n", "id: [\n"])
+def test_a_store_the_project_does_not_keep_has_no_line(tcw, tmp_path, kept, broken):  # noqa: F811
+    root = full(tmp_path)
+    for name in {"taxonomy", "capabilities", "work"} - {kept}:
+        shutil.rmtree(store(root, name))
+    add(root, broken)
+    said = closing(tcw(["validate"], root))
+    assert [name for name in said if name in ("taxonomy", "capabilities", "work")] == [kept]
+
+
+@pytest.mark.parametrize("path, code, reason", [
+    ("tcw://nobody.path/docs", 1, "its store cannot be opened"),
+    ("tcw://shop.path/docs", 0, "its store is not on this machine"),
+])
+def test_a_store_at_an_address_that_cannot_be_used(tcw, tmp_path, path, code, reason):  # noqa: F811
+    root = full(tmp_path)
+    add(root, f"children: [shop]\ntaxonomy:\n  path: {path}\n")
+    ran = tcw(["validate"], root)
+    assert ran.code == code and closing(ran)["taxonomy"] == f"skip: {reason}", ran
+
+
+def test_a_setting_a_missing_parent_decides(tcw, tmp_path):  # noqa: F811
+    """What the parent would pass is not known, so neither check is whole."""
+    root = full(tmp_path)
+    add(root, "parents: [shop]\n")
+    said = closing(tcw(["validate"], root))
+    assert said["configuration"] == \
+        "skip: a project it inherits from is not available here", said
+
+
+def test_a_work_setting_a_missing_parent_may_pass(tcw, tmp_path):  # noqa: F811
+    root = project(tmp_path, work=jira_mode(jira={"project": "APP"}))
+    add(root, "parents: [shop]\n")
+    ran = tcw(["validate"], root)
+    assert closing(ran)["work"] == "skip: a setting it needs is not available here", ran
+
+
+def test_a_work_item_that_cannot_be_read_hides_its_references(tcw, tmp_path):  # noqa: F811
+    root = full(tmp_path)
+    (store(root, "work") / "2026-01-01-x" / "tcw-work-item.yaml").write_text("stage: [\n")
+    ran = tcw(["validate"], root)
+    assert ran.code == 1 and "references in these files were not checked" in ran.err, ran
+    assert closing(ran)["work"] == "skip (1 error): a file could not be read", ran
+
+
+def test_a_graph_problem_stops_the_jira_check_too(tcw, tmp_path):  # noqa: F811
+    root = project(tmp_path, work={"backend": "jira", "jira": {"project": "ABC"}})
+    add(root, "parents: [demo]\n")
+    ran = tcw(["validate"], root)
+    assert closing(ran)["jira"] == "skip: a problem with the projects stops it", ran
 
 
 def test_the_run_record():
