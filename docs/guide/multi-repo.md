@@ -69,7 +69,8 @@ and capability entries a project inherits and overrides, and
 `work.tags` and `work.jira` but never `work.backend`. A parent with
 `inherit: none` passes nothing, and is still part of the project's family,
 for example a planning workspace whose items the project's items name as
-their parents.
+their parents. When the orders of parents disagree, TCW leaves such links out
+before it reports a conflict.
 
 A parent never has to name its children. A shared library that other
 projects read is named as a parent by each of them, and its own files say

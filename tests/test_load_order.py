@@ -102,6 +102,52 @@ def test_ac14_the_first_merge_to_fail_is_named(pp, at):
     assert at in order("pp", links).warning
 
 
+# TCW-164: a link that passes nothing.
+
+NOTHING = frozenset()
+
+
+def test_a_parent_that_passes_nothing_causes_no_conflict():
+    links = graph(aa=["xx", "yy"], zz=["yy", "xx", "ww"],
+                  pp=["aa", ParentLink("zz", NOTHING)])
+    found = order("pp", links)
+    assert found.warning is None
+    # What only `zz` reaches comes first, where it overrules nothing.
+    assert found.ids == ids("ww, zz, xx, yy, aa, pp")
+    # With the link passing something, the conflict is real.
+    links["pp"][1] = ParentLink("zz", frozenset({"config"}))
+    assert "at 'pp'" in order("pp", links).warning
+
+
+def test_the_link_that_passes_nothing_may_be_an_ancestors():
+    links = graph(aa=["xx", "yy"], zz=["yy", "xx"],
+                  mm=["aa", ParentLink("zz", NOTHING)], pp=["mm"])
+    found = order("pp", links)
+    assert (found.warning, found.ids) == (None, ids("zz, xx, yy, aa, mm, pp"))
+
+
+def test_without_a_conflict_a_link_that_passes_nothing_keeps_its_place():
+    # `zz` alone decides between `xx` and `yy` here, though it passes nothing.
+    links = graph(zz=["yy", "xx"], aa=["xx"], bb=["yy"],
+                  pp=[ParentLink("zz", NOTHING), "aa", "bb"])
+    plain = graph(zz=["yy", "xx"], aa=["xx"], bb=["yy"], pp=["zz", "aa", "bb"])
+    assert order("pp", links) == order("pp", plain)
+    assert order("pp", links).warning is None
+
+
+def test_a_conflict_that_remains_without_it_is_reported_as_before():
+    links = graph(aa=["xx", "yy"], bb=["yy", "xx"], zz=["xx"],
+                  pp=["aa", "bb", ParentLink("zz", NOTHING)])
+    plain = graph(aa=["xx", "yy"], bb=["yy", "xx"], zz=["xx"], pp=["aa", "bb", "zz"])
+    found = order("pp", links)
+    assert found.ids == order("pp", plain).ids and found.warning is not None
+
+
+def test_a_loop_through_a_link_that_passes_nothing_is_still_one():
+    with pytest.raises(ValueError):
+        order("pp", graph(pp=[ParentLink("zz", NOTHING)], zz=["pp"]))
+
+
 def test_a_project_with_no_parents_is_alone():
     found = order("app", {})
     assert found.ids == ("app",) and found.complete and found.warning is None
