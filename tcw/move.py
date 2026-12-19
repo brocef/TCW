@@ -347,6 +347,9 @@ def _stopped(error: BaseException, lines: list[str], target: Target,
     parts = [message]
     if lines:
         parts.append("written so far, by this run or an earlier one: " + "; ".join(lines))
+    unsure = getattr(error, "unsure", None)
+    if unsure:
+        parts.append(f"may or may not have been set: {unsure}")
     pending = getattr(error, "pending", None)
     if pending:
         parts.append(f"still to be set: {', '.join(pending)}")

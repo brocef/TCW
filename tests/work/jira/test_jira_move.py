@@ -102,6 +102,7 @@ def test_ac12_failed_edits_are_finished_by_running_again(tcw, nest):
     assert first.out == ""
     assert f"set {nest.keys[0]}'s TCW Item to {wid(nest.new(0))}" in first.err
     assert f"still to be set: {nest.keys[1]}, {nest.keys[2]}" in first.err
+    assert "may or may not" not in first.err
     assert "the folder is still at" in first.err
     assert "run the same command again" in first.err
     assert nest.edits().count(nest.keys[0]) == 1
@@ -113,7 +114,10 @@ def test_ac12_failed_edits_are_finished_by_running_again(tcw, nest):
     assert second.code == 5, second.err
     assert f"{nest.keys[0]}'s TCW Item already names {wid(nest.new(0))}" in second.err
     assert f"set {nest.keys[1]}'s TCW Item to {wid(nest.new(1))}" in second.err
-    assert f"still to be set: {nest.keys[2]}" in second.err
+    # The edit was sent and not answered: Jira may have made it (TCW-136).
+    assert f"may or may not have been set: {nest.keys[2]}" in second.err
+    assert "still to be set" not in second.err
+    assert "run the same command again" in second.err
 
     before = len(nest.edits())
     third = run(tcw, nest, "rename", nest.epic, "new")
@@ -124,6 +128,45 @@ def test_ac12_failed_edits_are_finished_by_running_again(tcw, nest):
     # No ticket was ever set back to an old value.
     assert not [b for m, p, b in nest.fake.log if m == "PUT" and b
                 and b.get("fields", {}).get(ITEM) in [wid(p_) for p_ in nest.paths]]
+
+
+def test_the_tickets_after_one_in_doubt_are_still_to_be_set(tcw, nest):
+    """TCW-136: only the ticket whose edit got no answer is in doubt."""
+    nest.fake.fail_edit(1, then_unreachable=True)
+    stopped = run(tcw, nest, "rename", nest.epic, "new")
+    assert stopped.code == 5, stopped.err
+    assert (f"may or may not have been set: {nest.keys[0]}; "
+            f"still to be set: {nest.keys[1]}, {nest.keys[2]}; ") in stopped.err
+
+
+@pytest.mark.parametrize("stop", ["unreachable", "rate_limited"])
+def test_a_ticket_whose_edit_was_never_made_is_not_in_doubt(tcw, nest, stop):
+    """Jira is gone before the ticket is read again, or turns requests away."""
+    edits = []
+
+    def before(method, path):
+        if method == "PUT":
+            edits.append(path)
+        elif len(edits) == 1 and "/issue/" in path:
+            nest.fake.before_request(None)
+            getattr(nest.fake, stop)()
+    nest.fake.before_request(before)
+    stopped = run(tcw, nest, "rename", nest.epic, "new")
+    assert stopped.code == 5, stopped.err
+    assert "may or may not" not in stopped.err
+    assert f"still to be set: {nest.keys[1]}, {nest.keys[2]}" in stopped.err
+
+
+def test_an_edit_turned_away_for_its_rate_is_not_in_doubt(tcw, nest):
+    def before(method, path):
+        if method == "PUT":
+            nest.fake.before_request(None)
+            nest.fake.rate_limited()
+    nest.fake.before_request(before)
+    stopped = run(tcw, nest, "rename", nest.epic, "new")
+    assert stopped.code == 5, stopped.err
+    assert "may or may not" not in stopped.err
+    assert f"still to be set: {nest.keys[0]}, " in stopped.err
 
 
 def test_ac12_a_failed_folder_move_keeps_every_ticket_set(tcw, nest, monkeypatch):
