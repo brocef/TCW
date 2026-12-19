@@ -2,7 +2,10 @@
 
 ## Capability changes
 
-Changed: `tcw.capabilities/cli/validate-a-project`, which will say that a folder inside a store that may not be read is an error.
+Changed:
+
+- `tcw.capabilities/cli/validate-a-project` will say that a folder inside a store that may not be read is an error.
+- `tcw.capabilities/cli/convert-records-between-layouts`, `taxonomy/remove-a-local-term`, `capabilities/remove-a-capability`, `capabilities/reset-an-override` and `work/rename-a-work-item` will say that they refuse beside one.
 
 ## Problem
 
@@ -23,16 +26,17 @@ Changed: `tcw.capabilities/cli/validate-a-project`, which will say that a folder
 
 - `list`, `show` and `search`, which leave out what they cannot read. `tcw validate` reports it.
 - A file that cannot be read, which each of these commands already reports.
-- `tcw taxonomy rm` of a term that a capability in a closed folder elsewhere may name.
+- `rm` of a term or capability that one of its own kind in a closed folder elsewhere may name.
+- A closed folder whose name starts with a dot. No record is looked for there; only a removal, which would delete it, refuses.
 - `tcw migrate`, which reads 3.x stores with its own code.
 
 ## Design
 
-1. `Walk` gets `closed`: each folder the user may not list or enter, the topmost only.
-2. `tcw validate` reports each as one error, "cannot be read, so what it holds is not checked", in place of the warning. In all three stores.
-3. `convert-records` refuses with a line for each.
-4. A move or rename of any object refuses when there is one in any of the three stores, through `unreadable_records`.
-5. `rm` refuses when there is one inside the object's folder, a hidden one or one in `resources/` included, since all of it would be deleted.
+1. `Walk` gets `closed`: each folder where an object may be that the user may not list or enter, the topmost only. The walk does not go into one. It also gets `unread`: the same for an object's fixed folders and its `resources/`, which hold no object but may hold a document with a link to one.
+2. `tcw validate` reports each as one error, "cannot be read, so what it holds is not checked", in place of the warning. In all three stores. It says nothing else about what is in it, nor that a folder above it holds no object.
+3. `convert-records` refuses with a line for each of `closed`.
+4. A move or rename of any object refuses when there is one of either kind in any of the three stores, or when a store is closed whole, through `unreadable_records`: it rewrites references and links in all three.
+5. `rm` and `tcw capabilities reset` refuse when there is one inside the object's folder, a hidden one or one in `resources/` included, since all of it would be deleted. `tcw taxonomy rm` refuses too when a capability that might name the term cannot be read, as `_capability_referrers` already promised.
 6. `_taxonomy_failure` recognizes the finding by what it is about, not by a path in its text.
 
 "May not" is what `os.access` answers, the test that `closed_folder` (TCW-208) also makes.
@@ -57,7 +61,10 @@ With a folder of mode 000, and again of mode 444, inside the taxonomy store:
 3. `rename` of the term above it, of another term and of a capability refuse, name it and change no file.
 4. `rm` of the term above it refuses, names it and changes no file. The same for a closed `resources/` and a closed hidden folder in it.
 5. With `taxonomy.path: ../terms` closed and a capability that names a Subject, `tcw validate` reports one error.
-6. 1 to 5 hold on Python 3.11, 3.12 and 3.14.
+6. 1 holds for a folder beside the terms, one in a folder of its own, a `resources/` and an item's `spec/`, with no other finding about it.
+7. With the capabilities or the work store closed whole, `rename` of a term refuses and changes no file.
+8. `tcw taxonomy rm` refuses with the capabilities store, or a capability's folder, closed; `tcw capabilities reset` refuses with a closed `resources/` in the override, saying that it cannot be read.
+9. 1 to 8 hold on Python 3.11, 3.12 and 3.14.
 
 ## Risks
 

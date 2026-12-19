@@ -1,4 +1,9 @@
 new: []
 changed:
   - tcw.capabilities/cli/validate-a-project
+  - tcw.capabilities/cli/convert-records-between-layouts
+  - tcw.capabilities/taxonomy/remove-a-local-term
+  - tcw.capabilities/capabilities/remove-a-capability
+  - tcw.capabilities/capabilities/reset-an-override
+  - tcw.capabilities/work/rename-a-work-item
 removed: []

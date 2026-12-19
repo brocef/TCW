@@ -26,9 +26,9 @@ One sentence, "places it at X<why>; a manifest that is not this project's own ma
 3. `, inside Y but not directly`;
 4. `, a hidden folder`;
 5. `, by the path '<path>', which is not a relative one`;
-6. `, by the path '<path>', which leads through a folder that is not there`.
+6. `, by the path '<path>', which` with `leads through a folder that is not there`, `cannot be followed: <why>` (a loop of links, a folder that may not be read) or `does not end in a folder's name` (a path ending in `..`).
 
-Where the entry leads is worked out as today, links followed.
+Where the entry leads is worked out as today. The place named is the one the rule is asked of: where a path ends in a link, the link and not what it leads to, so that the reason is true of it.
 
 ## Abstraction litmus test
 
