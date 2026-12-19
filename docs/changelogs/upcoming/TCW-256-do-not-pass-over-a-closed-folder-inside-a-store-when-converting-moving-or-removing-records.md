@@ -5,3 +5,4 @@
 - `tcw project convert-records` refuses beside a folder where a record may be. It left the records there in the old layout and recorded the new one.
 - `tcw taxonomy rm`, `tcw capabilities rm` and `tcw capabilities reset` refuse while a folder they would delete cannot be read; they stopped half way. `tcw taxonomy rm` also refuses when a capability that might name the term cannot be read.
 - `tcw validate` says once why a closed taxonomy cannot be read also when `taxonomy.path` holds `..` or a symbolic link.
+- On Python 3.11 and 3.12, showing a term or capability whose `resources/` can be listed and not entered no longer stops with "Permission denied" (`_resource_files`).

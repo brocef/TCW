@@ -36,8 +36,10 @@ def shut(request):
 @pytest.fixture
 def shop(tmp_path):
     root = project(tmp_path, "shop", work={})
-    for path in ("till", "till/drawer", "stock"):
-        obj(root, "taxonomy", path, name=path, kind="Vocabulary")
+    obj(root, "taxonomy", "till", name="Till", kind="Vocabulary")
+    obj(root, "taxonomy", "till/drawer", name="Drawer", kind="Vocabulary",
+        parent="shop.taxonomy/till")
+    obj(root, "taxonomy", "stock", name="Stock", kind="Vocabulary")
     obj(root, "capabilities", "pay", name="Pay", Status="Supported")
     return root
 
@@ -85,6 +87,17 @@ def test_validate_says_nothing_else_about_it(shop, tcw, shut, inside):
     assert ran.out.splitlines() == [f"error: docs/taxonomy/{inside}: cannot be read, so what "
                                     f"it holds is not checked"], ran
     assert ran.code == 1, ran
+
+
+def test_an_entry_is_shown_without_the_files_it_may_not_read(shop, tcw, shut):
+    """On Python 3.11 and 3.12, `resources/` that lists its names and lets
+    none be read stopped `show` with "Permission denied"."""
+    folder = store(shop, "taxonomy") / "till" / "resources"
+    folder.mkdir()
+    (folder / "note.txt").write_text("x")
+    shut(folder)
+    ran = tcw(["taxonomy", "show", "till"], shop)
+    assert ran.code == 0 and "Till" in ran.out, ran
 
 
 def test_a_closed_stage_folder_of_a_work_item(shop, tcw, shut):

@@ -1755,7 +1755,7 @@ class FsTreeStore:
             rel = f.relative_to(d)
             if any(part.startswith(".") for part in rel.parts):
                 continue
-            if f.is_file() and self._within_store(f):
+            if _is_file(f) and self._within_store(f):
                 found.append(rel.as_posix())
         return sorted(found)
 
