@@ -157,10 +157,11 @@ def test_a_parent_not_here_skips_what_inherits_from_it(tcw, tmp_path):  # noqa: 
         assert said[check] == "skip: a project it inherits from is not available here", ran
 
 
-def test_only_the_two_streams_agree_on_the_count(tcw, tmp_path):  # noqa: F811
+def test_the_closing_lines_count_every_finding(tcw, tmp_path):  # noqa: F811
     """Every finding names its check, so the closing lines count them all."""
     root = full(tmp_path)
-    add(root, "children: [shop]\nno-such-key: 1\n")
+    add(root, "children: [shop]\n")
+    obj(root, "capabilities", "owe", name="Owe", Status="Nonsense")
     (store(root, "taxonomy") / "till" / "description.md").write_text("[x](tcw://C/y)\n")
     ran = tcw(["validate"], root)
     total = sum(int(word) for line in closing(ran).values() if "(" in line

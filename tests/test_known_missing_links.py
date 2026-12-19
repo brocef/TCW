@@ -60,7 +60,7 @@ def test_a_broken_record_fails_with_the_option_too(tcw, tmp_path):  # noqa: F811
 
 
 @pytest.mark.parametrize("address, severity", [
-    ("tcw://demo.taxonomy/Not_A_Path", "error"),          # malformed
+    ("tcw://demo.nonsense/x", "error"),                   # malformed
     ("tcw://C/demo/cli/x", "error"),                      # the form of TCW 3
     ("tcw://nobody.taxonomy/till", "error"),              # a project nobody declares
     ("tcw://shop.taxonomy/till", "unresolved"),           # declared, and not here
@@ -80,16 +80,22 @@ def test_a_mark_hides_only_what_does_not_exist(tcw, tmp_path, address, severity,
 
 @pytest.mark.skipif(sys.platform == "win32" or not hasattr(os, "geteuid") or os.geteuid() == 0,
                     reason="needs a folder its owner may not read")
-def test_a_mark_does_not_hide_a_store_that_cannot_be_read(tcw, tmp_path):  # noqa: F811
-    root = described(tmp_path, f"[x](tcw://demo.capabilities/cli/x){KNOWN_MISSING}\n")
-    closed = store(root, "capabilities")
-    closed.chmod(0)
+@pytest.mark.parametrize("namespace, closed", [
+    ("capabilities", "."), ("capabilities", "cli"), ("capabilities", "cli/x"), ("work", ".")])
+def test_a_mark_does_not_hide_a_folder_that_cannot_be_read(tcw, tmp_path, namespace, closed):  # noqa: F811
+    """Whether the object is there is not known."""
+    path = "cli/x" if namespace == "capabilities" else "2026-01-01-x"
+    root = described(tmp_path, f"[x](tcw://demo.{namespace}/{path}){KNOWN_MISSING}\n")
+    (store(root, namespace) / path).mkdir(parents=True)
+    folder = store(root, namespace) / closed
+    folder.chmod(0)
     try:
         ran = tcw(ALLOW, root)
     finally:
-        closed.chmod(0o755)
+        folder.chmod(0o755)
     assert ran.code == 1 and "known to be missing" not in ran.err, ran
-    assert line_of(ran, "capabilities").startswith("skip"), ran
+    assert [line for line in findings(ran) if line.startswith(f"error: {TERM}: ")], ran
+    assert "allowed" not in line_of(ran, "links"), ran
 
 
 @pytest.mark.parametrize("text, said", [
