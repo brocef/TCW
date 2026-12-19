@@ -249,8 +249,7 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
                   unreadable=frozenset()) -> LoadOrder:
     """`project_id`'s load order from its parent links (Design 4): C3 over
     the parent lists reversed, so that the last listed parent wins (4.1);
-    when any merge made on the way fails, the same without the links that pass
-    nothing (`_c3_passing`), and then the depth-first order instead (4.4),
+    when any merge made on the way fails, the depth-first order instead (4.4),
     with the warning of 4.5 naming the first merge to fail, and the one
     project's parents in a new order that would let C3 succeed, when there is
     one. A project in `missing` or `unreadable` is placed as one with no
@@ -262,8 +261,6 @@ def load_order_of(project_id: str, links, *, missing=frozenset(),
     absent = set(missing) | set(unreadable)
     found, failure = _c3(project_id, links, absent)
     warning = None
-    if found is None:
-        found = _c3_passing(project_id, links, absent)
     if found is None:
         where, heads = failure
         ids = _depth_first(project_id, links, absent)
@@ -316,25 +313,6 @@ def _c3(project_id: str, links, absent: "set[str]"):
 
     found = resolve(project_id)
     return found, (failure[0] if found is None else None)
-
-
-def _c3_passing(project_id: str, links, absent: "set[str]") -> list[str] | None:
-    """The order, the winner first, without the links that pass nothing
-    (`inherit: none`), for when they are all that keeps C3 from finding one:
-    such a link orders nothing the project takes (TCW-164). The projects
-    reached only through them come last, so that they overrule none. None
-    when there is no such link, or no order without them either.
-
-    Tried only after `_c3` fails with every link: leaving them out from the
-    start could change the order of a project that has no conflict."""
-    kept = {pid: [link for link in own if link.inherit] for pid, own in links.items()}
-    if all(len(kept[pid]) == len(links[pid]) for pid in links):
-        return None
-    found, _ = _c3(project_id, kept, absent)
-    if found is None:
-        return None
-    others = [pid for pid in _depth_first(project_id, links, absent) if pid not in found]
-    return [*found, *reversed(others)]
 
 
 #: The most parents one project may have for `_reordered` to try every
