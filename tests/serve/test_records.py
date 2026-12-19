@@ -219,7 +219,7 @@ def test_a_link_marked_as_known_to_be_missing_is_no_warning(records):
     gone = "[x](tcw://r.taxonomy/never-was)"
     for slug, text, warned in (("marked", gone + "<!-- tcw: known-missing -->", False),
                                ("plain", gone, True)):
-        answer = records.post("/api/taxonomy", {"name": slug, "slug": slug, "body": text})
+        answer = records.post("/api/taxonomy", {"name": slug, "slug": slug, "description": text})
         assert answer.status == 201, answer.json
         assert ("warnings" in answer.json) is warned, answer.json
 
