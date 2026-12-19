@@ -553,3 +553,20 @@ def test_two_readings_neither_of_them_sure_are_for_the_user_too(tcw, tmp_path): 
     for name in ("wide", "mid", "under"):
         migrate(tcw, tmp_path / name)
     assert "can be till of 'wide' or wide/till of 'mid'" in migrate(tcw, tmp_path / "app", 3).err
+
+
+@pytest.mark.parametrize("link", [False, True], ids=["relatesTo", "link"])
+def test_a_reference_written_in_full_by_hand_gets_the_manifest_entry_too(tcw, tmp_path, link):  # noqa: F811
+    """A run that stops at a reference with two readings asks for the full
+    identifier. `wide` is not beside `app`, so TCW 4 would not find it."""
+    build(tmp_path, {
+        "app": f"id: app\nprojects:\n  upstream:\n    under: ../libs/under\n{TERMS}[under]\n",
+        "libs/under": f"id: under\nprojects:\n  parent:\n    wide: ../wide\n{TERMS}[wide]\n",
+        "libs/wide": "id: wide\nprojects:\n  children:\n    under: ../under\n"},
+        {"app/shop": "" if link else "relatesTo: [wide.taxonomy/till]\n", "libs/wide/till": ""})
+    if link:
+        (tmp_path / "app/docs/taxonomy/shop/description.md").write_text(
+            "See [t](tcw://wide.taxonomy/till).\n")
+    for name in ("libs/wide", "libs/under", "app"):
+        migrate(tcw, tmp_path / name)
+    assert "0 errors, 0 warnings, 0 unresolved" in tcw(["validate"], tmp_path / "app").err

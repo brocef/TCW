@@ -620,7 +620,7 @@ def plan_manifests(root: Path, located: list[Located], project_id: str, family,
 def add_named(root: Path, references, links: "Links", family, project_id: str,
               out: ManifestPlan) -> None:
     """An entry in `out` for each project that only the full identifiers the
-    run writes (`references`) name, where TCW 4, asked from this project,
+    run writes or finds written (`references`) name, where TCW 4, asked from this project,
     would not find the folder the run read (TCW-263). A project of
     `links.located` had its decision in `plan_manifests`. Such an entry
     never stops the run: where a relation's entry would, the folder the run

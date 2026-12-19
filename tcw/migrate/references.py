@@ -169,7 +169,10 @@ class Owners:
 
     def owner_of(self, value: str, row: Field, where: str) -> str | None:
         """The full identifier `value` names, or None to leave it."""
-        if not value or looks_full(value):
+        if not value:
+            return None
+        if looks_full(value):               # written by hand, as B10 asks: left, but named
+            self.given[f"{where} {row.name} {value}"] = value
             return None
         if row.namespace == "work":
             project, _, folder = value.partition("/")
@@ -235,7 +238,10 @@ class Owners:
         edits = []
         for link in links_3x(text):
             body = link.uri[len("tcw://"):]
-            if link.parsed is None or looks_full(body):
+            if looks_full(body):
+                self.given[f"{where} link {link.uri}"] = link.uri
+                continue
+            if link.parsed is None:
                 continue
             namespace = _AXES[link.parsed.axis]
             prefix, ref = link.parsed.namespace or None, link.parsed.ref
