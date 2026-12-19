@@ -218,9 +218,18 @@ def test_a_plain_parent_of_an_upstream_project_makes_no_reference_ambiguous(tcw,
         "under": "id: under\nprojects:\n  parent:\n    wide: ../wide\n",
         "wide": "id: wide\nprojects:\n  children:\n    under: ../under\n",
     }, {**SHOP, "under/till": "", "wide/till": ""})
+    item = tmp_path / "app/docs/work/2026-10-01-a"
+    item.mkdir(parents=True)
+    (item / "item.yaml").write_text("title: A\nstage: request\npriority: medium\n")
+    (item / "capabilities.yaml").write_text("taxonomy:\n  changed:\n  - till\n")
+    (tmp_path / "app/docs/taxonomy/shop/description.md").write_text("See [it](tcw://T/till).\n")
     for name in ("wide", "under", "app"):
         migrate(tcw, tmp_path / name)
     assert relates_to(tmp_path) == ["under.taxonomy/till"]
+    assert yaml.safe_load((item / "capabilities.yaml").read_text())["taxonomy"] == {
+        "changed": ["under.taxonomy/till"]}
+    assert "(tcw://under.taxonomy/till)" in (
+        tmp_path / "app/docs/taxonomy/shop/description.md").read_text()
 
 
 def test_a_term_two_plain_parents_have_still_stops_the_run(tcw, tmp_path):  # noqa: F811
@@ -236,19 +245,23 @@ def test_a_term_two_plain_parents_have_still_stops_the_run(tcw, tmp_path):  # no
     assert "(hub, wide)" in migrate(tcw, tmp_path / "app", 3).err
 
 
-def test_a_project_only_such_a_reference_names_gets_a_manifest_entry(tcw, tmp_path):  # noqa: F811
-    """`wide` is beside `under` and not beside `app`, so TCW 4's search from
+@pytest.mark.parametrize("order", [("app", "libs/deep", "libs/wide", "libs/under"),
+                                   ("libs/deep", "libs/wide", "libs/under", "app")],
+                         ids=["child first", "parents first"])
+def test_a_project_only_such_a_reference_names_gets_a_manifest_entry(tcw, tmp_path, order):  # noqa: F811
+    """`deep` is beside `under` and not beside `app`, so TCW 4's search from
     `app` does not find it."""
     build(tmp_path, {
         "app": "id: app\nprojects:\n  upstream:\n    under: ../libs/under\ntaxonomy:\n  extends: [under]\n",
         "libs/under": "id: under\nprojects:\n  upstream:\n    wide: ../wide\ntaxonomy:\n  extends: [wide]\n",
-        "libs/wide": "id: wide\n",
-    }, {**SHOP, "libs/wide/till": ""})
-    for name in ("app", "libs/wide", "libs/under"):
+        "libs/wide": "id: wide\nprojects:\n  upstream:\n    deep: ../deep\ntaxonomy:\n  extends: [deep]\n",
+        "libs/deep": "id: deep\n",
+    }, {**SHOP, "libs/deep/till": ""})
+    for name in order:
         migrate(tcw, tmp_path / name)
-    assert relates_to(tmp_path) == ["wide.taxonomy/till"]
+    assert relates_to(tmp_path) == ["deep.taxonomy/till"]
     manifest = yaml.safe_load((tmp_path / "app/.tcw/tcw-manifest.yaml").read_text())
-    assert manifest["projects"]["wide"] == {"path": "../libs/wide"}
+    assert manifest["projects"]["deep"] == {"path": "../libs/deep"}
     checked = tcw(["validate"], tmp_path / "app")
     assert "0 errors, 0 warnings, 0 unresolved" in checked.out + checked.err, checked
 
@@ -343,3 +356,71 @@ def test_what_an_upstream_project_extends_through_its_parent_is_followed(tcw, tm
         migrate(tcw, tmp_path / name)
     checked = tcw(["validate"], tmp_path / "app")
     assert "0 errors, 0 warnings, 0 unresolved" in checked.out + checked.err, checked
+
+
+@pytest.mark.parametrize("steps", [1, 2])
+def test_a_term_folder_with_the_id_of_a_plain_parent_is_the_project_s_own(tcw, tmp_path, steps):  # noqa: F811
+    """TCW 3 read nothing of `billing`, so `billing/till` is `app`'s term and
+    not the term `till` of that project."""
+    last = "under" if steps == 1 else "wide"
+    family = {
+        "app": "id: app\nprojects:\n  upstream:\n    under: ../under\ntaxonomy:\n  extends: [under]\n",
+        "under": f"id: under\nprojects:\n  parent:\n    {'billing' if steps == 1 else 'wide'}: "
+                 f"../{'billing' if steps == 1 else 'wide'}\n",
+        "billing": f"id: billing\nprojects:\n  children:\n    {last}: ../{last}\n"}
+    if steps == 2:
+        family["wide"] = ("id: wide\nprojects:\n  parent:\n    billing: ../billing\n"
+                          "  children:\n    under: ../under\n")
+    build(tmp_path, family, {"app/shop": "relatesTo: [billing/till]\n", "app/billing": "",
+                             "billing/till": ""})
+    own = tmp_path / "app/docs/taxonomy/billing/till"
+    own.mkdir()
+    (own / "meta.yaml").write_text("name: own\nkind: Vocabulary\n")
+    (own / "description.md").write_text("x\n")
+    for name in ("billing", *(["wide"] if steps == 2 else []), "under", "app"):
+        migrate(tcw, tmp_path / name)
+    assert relates_to(tmp_path) == ["app.taxonomy/billing/till"]
+
+
+def test_what_is_not_sure_of_the_taxonomy_says_nothing_of_the_capabilities(tcw, tmp_path):  # noqa: F811
+    """`app` extends the capabilities of `wide` itself, so TCW 3 read both
+    and refused the reference."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  upstream:\n    under: ../under\n    wide: ../wide\n    hub: ../hub\n"
+               "taxonomy:\n  extends: [under]\ncapabilities:\n  extends: [wide, hub]\n",
+        "under": "id: under\nprojects:\n  parent:\n    wide: ../wide\n",
+        "wide": "id: wide\nprojects:\n  children:\n    under: ../under\n", "hub": "id: hub\n"})
+    for at, more in (("app/docs/capabilities/cli/x", "Blocked by: auth/login\n"),
+                     ("wide/docs/capabilities/auth/login", ""), ("hub/docs/capabilities/auth/login", "")):
+        (tmp_path / at).mkdir(parents=True)
+        (tmp_path / at / "meta.yaml").write_text(f"name: X\nStatus: Supported\n{more}")
+        (tmp_path / at / "description.md").write_text("x\n")
+    for name in ("wide", "under", "hub"):
+        migrate(tcw, tmp_path / name)
+    said = migrate(tcw, tmp_path / "app", 3).err
+    assert "B10" in said and "(hub, wide)" in said
+
+
+def test_a_project_missing_far_above_does_not_stop_the_run_for_an_entry_elsewhere(tcw, tmp_path):  # noqa: F811
+    """`gone` is in `app`'s load order only through `wide`, far above. That
+    `kid` names it too changes nothing."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  upstream:\n    under: ../under\n  children:\n    kid: ../kid\n"
+               "capabilities:\n  extends: [peer]\n",
+        "kid": "id: kid\nprojects:\n  parent:\n    app: ../app\n  upstream:\n    peer: ../peer\n    gone: ../gone\n",
+        "peer": "id: peer\n", "under": "id: under\nprojects:\n  upstream:\n    wide: ../wide\n",
+        "wide": "id: wide\nprojects:\n  upstream:\n    gone: ../gone\n"})
+    migrate(tcw, tmp_path / "app")
+    assert parents_of(tmp_path, "app") == ["under", "peer"]
+
+
+@pytest.mark.parametrize("migrated", [(), ("deep", "wide", "under")], ids=["3.x", "on TCW 4"])
+def test_a_project_far_above_is_not_one_that_extends_may_name(tcw, tmp_path, migrated):  # noqa: F811
+    """`wide` passes nothing of `deep` on, so `app` would not inherit it."""
+    build(tmp_path, {
+        "app": passing("app", "under").replace("extends: [under]", "extends: [under, deep]"),
+        "under": passing("under", "wide"), "deep": passing("deep"),
+        "wide": "id: wide\nprojects:\n  upstream:\n    deep: ../deep\n"})
+    for name in migrated:
+        migrate(tcw, tmp_path / name)
+    assert "B14" in migrate(tcw, tmp_path / "app", 3).err

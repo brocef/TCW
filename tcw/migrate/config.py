@@ -1084,12 +1084,18 @@ class _Converter:
             out.already.append(f"{key}: '{target}' is already inherited through "
                                f"parents")
             return
-        # A project far above (`Family.above`) is read only to predict a load
-        # order, so nothing it lacks may stop the run.
-        far = subject.id in self.family.above
-        absent = sorted(self.absent & set(graph))
-        if absent and not far:
-            for pid in absent:
+        # A project far above (`Family.far`) is read only to predict a load
+        # order, so nothing it lacks, and no project reached only through
+        # one, may stop the run.
+        far = self.family.far(subject.id)
+        if self.absent & set(graph) and not far:
+            near, frontier = set(), [subject.id]
+            while frontier:
+                pid = frontier.pop()
+                if pid not in near and not self.family.far(pid):
+                    near.add(pid)
+                    frontier += [link.id for link in graph.get(pid, ())]
+            for pid in sorted(self.absent & near):
                 self.family.member(pid, f"{key}: E1", rel)
             if self.family.blockers:
                 relations.blockers += [b for b in self.family.blockers

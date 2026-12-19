@@ -347,9 +347,10 @@ Some of the reports need a word more:
   each parent before the first earlier parent that inherits it (such as an
   upstream listed after a parent that itself names that upstream, when both
   pass it on; one that passes nothing causes no conflict), and
-  writes that order only when the projects that pass something are loaded in
-  exactly the depth-first order TCW 4.0 would use for the list as written,
-  for this project and for every project below it that is on this machine.
+  writes that order only when, for each of taxonomy, capabilities and
+  configuration, the projects that pass it on are loaded in exactly the
+  depth-first order TCW 4.0 would use for the list as written, for this
+  project and for every project below it that is on this machine.
   It never changes a value there: when the moved order would load those
   projects in another order for any of them, the list is written as
   converted and D8 is reported. A project below it that is not on this

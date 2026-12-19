@@ -67,10 +67,9 @@ class View:
     sources: dict[str, dict[str, set[str]]] = field(default_factory=dict)
     children: list[str] = field(default_factory=list)
     moved: dict[str, dict[str, str]] = field(default_factory=dict)
-    #: The sources that TCW 3 may not have read: each is reached only through
-    #: a parent link of a migrated project that passes everything, which need
-    #: not have been an `extends` (E1). One of them never makes a reference
-    #: ambiguous that names one thing without them (TCW-211).
+    #: The taxonomy sources that TCW 3 may not have read: each is reached only
+    #: through a parent link of a migrated project that passes everything,
+    #: which need not have been an `extends` (E1). See `owner_among`.
     perhaps: set[str] = field(default_factory=set)
     #: B21 for each source whose record cannot be read, so that what it moved
     #: is not known: reported by the first reference to a capability of it.
@@ -80,20 +79,18 @@ class View:
         return {pid: paths[axis] for pid, paths in self.sources.items() if axis in paths}
 
     def owner_among(self, axis: str, owner_in):
-        """`owner_in(sources)`, the owner of a reference and its id-path,
-        among all the sources of `axis`; when more than one has it, among
-        those TCW 3 surely read. Raises `Ambiguous3` when that names none."""
+        """`owner_in(sources)`, the owner of a reference and its id-path, or
+        a `TermClash`: among the sources of `axis` that TCW 3 surely read,
+        and only when neither they nor the project itself have it, among
+        all of them (TCW-211)."""
         sources = self.sources_of(axis)
-        try:
-            return owner_in(sources)
-        except Ambiguous3:
-            sure = {pid: paths for pid, paths in sources.items() if pid not in self.perhaps}
-            if len(sure) == len(sources):
-                raise
-            owner, path = owner_in(sure)
-            if owner is None:
-                raise
-            return owner, path
+        sure = {pid: paths for pid, paths in sources.items()
+                if axis != "taxonomy" or pid not in self.perhaps}
+        named = owner_in(sure)
+        if len(sure) == len(sources) or isinstance(named, TermClash) \
+                or named[0] is not None or named[1] in self.own.get(axis, ()):
+            return named
+        return owner_in(sources)
 
 
 B10_FIX = "qualify the reference with the project that owns it, then run 'tcw migrate' again"
@@ -166,9 +163,10 @@ class Owners:
                         owner, path = self.view.owner_among(
                             row.namespace, lambda among: bare_owner_3x(bare, own, among))
                 elif row.record == "capabilities-yaml":
-                    routed = route_term_entry_3x(value, children=self.view.children,
-                                                 own=own, sources=sources,
-                                                 project_id=self.project)
+                    routed = self.view.owner_among(
+                        row.namespace, lambda among: route_term_entry_3x(
+                            value, children=self.view.children, own=own, sources=among,
+                            project_id=self.project))
                     if isinstance(routed, TermClash):
                         self.blockers.append(Blocker("B10", where, routed.why, routed.fix))
                         return None

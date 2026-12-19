@@ -155,8 +155,22 @@ class Family:
         return self.placed.get(project_id)
 
     def found(self, project_id: str) -> Placed | None:
-        """Where the run found a project it read, or else `place`."""
-        return self.above.get(project_id) or self.placed.get(project_id)
+        """Where the run found a project it read, or else `place`. One read
+        only on TCW 4's way up from a migrated project (`_climb`) is placed
+        by that project's manifests or search, as `_edges` gives it."""
+        from tcw.migrate.legacy import Relation3
+        placed = self.above.get(project_id) or self.placed.get(project_id)
+        member = self.read.get(project_id)
+        if member is not None and (placed is None or not placed.here):
+            return Placed(project_id, member.folder, member.how,
+                          Relation3("upstream", project_id), self.active.id)
+        return placed
+
+    def far(self, project_id: str) -> bool:
+        """Whether 3.x's walk does not reach `project_id`, and this run knows
+        of it, or of its absence, only to predict what TCW 4 will read."""
+        return project_id != self.active.id and (
+            project_id in self.above or project_id not in self.placed)
 
     def member(self, project_id: str, why: str, where: str) -> Member | None:
         """The related project `project_id`, read, for a conversion that must
@@ -171,14 +185,13 @@ class Family:
         if placed is not None and placed.how == "conflict":
             self._recall_conflict(placed)
             return None
-        if project_id in self.above:        # found for a prediction (`quiet`)
-            if placed is not None:
-                self._absent(placed, why, where)
+        if placed is None:                  # at most read for a prediction (`quiet`)
+            return None
+        if project_id in self.above:
+            self._absent(placed, why, where)
             return None
         if project_id in self.read:
             return self.read[project_id]
-        if placed is None:
-            return None
         found = read_member(project_id, placed.folder, placed.how) if placed.here else None
         if found is None:
             self._absent(placed, why, where)
