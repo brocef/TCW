@@ -320,7 +320,8 @@ Some of the reports need a word more:
   and `tcw validate` warns, in this project and every project below it.
   When a converted `parents:` list would warn, `tcw migrate` tries moving
   each parent before the first earlier parent that inherits it (such as an
-  upstream listed after a parent that itself names that upstream), and
+  upstream listed after a parent that itself names that upstream, when both
+  pass it on; one that passes nothing causes no conflict), and
   writes that order only when its load order is exactly the depth-first
   order TCW 4.0 would use for the list as written, and every project below
   it that is on this machine keeps the load order it would have had too.
