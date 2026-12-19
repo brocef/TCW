@@ -938,3 +938,81 @@ def test_parents_that_name_each_other_do_not_keep_the_run_from_ending(tmp_path):
     write_manifest(ws / "m", {"sib": "../../far/other"})
     a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
     assert "B5" not in [b.code for b in walked(a).blockers]
+
+
+# Review round 3: one relative misplaces a project, another places it right.
+
+def two_relatives(tmp_path: Path, order: tuple[str, str]) -> Path:
+    """`ws/a` (3.x) has the parents `m` and `n`, in `order`, and the upstream
+    `z`. `m` misplaces its child `y`, which nothing of `a` needs from `m`;
+    `y` is also `n`'s parent, found at `ws/y`, so it is an ancestor of `a`,
+    and its manifest places `z` elsewhere. Returns `a`."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=[], children=["a", "y"])
+    proj4(ws / "n", "n", parents=["y"], children=["a"])
+    proj4(ws / "y", "y", parents=[], children=["n"])
+    for folder, project_id in (("ws/z", "z"), ("far/z", "z"), ("far/other", "other")):
+        proj4(tmp_path / folder, project_id, parents=[], children=[])
+    write_manifest(ws / "m", {"y": "../../far/other"})
+    write_manifest(ws / "y", {"z": "../../far/z"})
+    parents = "".join(f"    {p}: ../{p}\n" for p in order)
+    return proj3(ws / "a", f"id: a\nprojects:\n  parent:\n{parents}"
+                           f"  upstream:\n    z: ../z\n", git=True)
+
+
+@pytest.mark.parametrize("order", [("m", "n"), ("n", "m")], ids=["m first", "n first"])
+@pytest.mark.parametrize("walk_first", [False, True])
+def test_the_right_placement_is_used_whatever_the_order(tmp_path, order, walk_first):
+    a = two_relatives(tmp_path, order)
+    y = (tmp_path / "ws/y").resolve()
+    for ask in ("quiet", "member"):
+        found = walked(a) if walk_first else family_of(a)
+        held = found.quiet("y") if ask == "quiet" else found.member("y", "t", "f")
+        assert held is not None and held.folder == y, ask
+        assert found.placed["y"].declared_by == "n" and found.blockers == []
+
+
+@pytest.mark.parametrize("order", [("m", "n"), ("n", "m")], ids=["m first", "n first"])
+def test_an_ancestor_that_another_relative_misplaces_still_counts(tcw, tmp_path, order):
+    """`y`'s manifest overrules the search for `z`, so `a` writes an entry of
+    its own (M6). Taking `y` for absent left it out."""
+    a = two_relatives(tmp_path, order)
+    done = tcw(["migrate", "--no-jira"], a)
+    assert done.code == 0, done
+    written = yaml.safe_load((a / ".tcw/tcw-manifest.yaml").read_text(encoding="utf-8"))
+    assert written["projects"] == {"z": {"path": "../z"}}
+    forget_registries()
+    path = tcw(["project", "path", "z"], a)
+    assert (path.code, path.out.strip()) == (0, str((tmp_path / "ws/z").resolve())), path
+    forget_registries()
+    assert tcw(["validate"], a).code == 0
+
+
+@pytest.mark.parametrize("right", ["g", "h"])
+def test_a_project_in_two_folders_stops_the_run_whichever_is_right(tmp_path, right):
+    """TCW-166's rule, as before: which of the two TCW 4 reads first is not
+    known. One blocker, whatever the search finds."""
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=["g", "h"], children=["a", "sib"])
+    proj4(ws / "sib", "sib", parents=[], children=[])
+    proj4(tmp_path / "far/sib", "sib", parents=[], children=[])
+    for holder in ("g", "h"):
+        proj4(ws / holder, holder, parents=[], children=[])
+        write_manifest(ws / holder, {"sib": "../sib" if holder == right else "../../far/sib"})
+    a = proj3(ws / "a", "id: a\nprojects:\n  parent:\n    m: ../m\n", git=False)
+    assert [b.code for b in walked(a).blockers] == ["B20"]
+
+
+def test_a_walk_that_stopped_at_the_wrong_placement_goes_on(tmp_path):
+    """The walk for `w`, `m`'s last child, ends before `n` is read."""
+    a = two_relatives(tmp_path, ("m", "n"))
+    ws = tmp_path / "ws"
+    proj4(ws / "m", "m", parents=[], children=["a", "y", "w"])
+    proj4(ws / "w", "w", parents=[], children=[])
+    write_manifest(ws / "m", {"y": "../../far/other"})
+    found = family_of(a)
+    assert found.member("w", "t", "f") is not None
+    assert found.placed["y"].how == "conflict"
+    held = found.quiet("y")
+    assert held is not None and held.folder == (ws / "y").resolve()
+    assert found.blockers == []

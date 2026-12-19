@@ -152,7 +152,7 @@ class Family:
         blocker is already recorded."""
         if project_id == self.active.id:
             return self.active
-        placed = self.placed.get(project_id) or self._walk_to(project_id)
+        placed = self._place(project_id)
         if placed is not None and placed.how == "conflict":
             self._recall_conflict(placed)
             return None
@@ -173,7 +173,7 @@ class Family:
         recorded only where TCW 4 will meet the same conflict (`_stops`)."""
         if project_id == self.active.id:
             return self.active
-        placed = self.placed.get(project_id) or self._walk_to(project_id)
+        placed = self._place(project_id)
         if placed is not None and placed.how == "conflict":
             if self._stops((placed.id, placed.declared_by)):
                 self._recall_conflict(placed)
@@ -218,6 +218,13 @@ class Family:
                           "fetch the project as the line says, then run 'tcw migrate' again")
         if blocker not in self.blockers:
             self.blockers.append(blocker)
+
+    def _place(self, project_id: str) -> Placed | None:
+        """Where `project_id` is. A conflict is kept only until another
+        relative places the project, so it is asked again (TCW-261)."""
+        placed = self.placed.get(project_id)
+        return placed if placed is not None and placed.how != "conflict" \
+            else self._walk_to(project_id)
 
     def _walk_to(self, project_id: str) -> Placed | None:
         """`_walk`, then each conflict met so far that stops the run
@@ -268,11 +275,13 @@ class Family:
         takes to reach `project_id`: from each project reached across a
         `parent` or `children` entry, every entry it holds; from one reached
         across an `upstream` entry, nothing. Each project the walk passes
-        through is read."""
+        through is read. The first entry that places a project is kept; one
+        whose answer is a conflict places nothing, and is kept only while no
+        other does."""
         from tcw.store.project import worktree_anchors
         anchors = worktree_anchors(self.active.folder)
         frontier = [p for p in self.placed.values() if p.relation.kind != "upstream"]
-        seen = {self.active.id, *self.placed}
+        seen = {self.active.id, *(i for i, p in self.placed.items() if p.how != "conflict")}
         while frontier:
             step = frontier.pop(0)
             if not step.here:
@@ -285,14 +294,17 @@ class Family:
             for relation, folder, how in self._edges(member, anchors):
                 if relation.id in seen:
                     continue
-                seen.add(relation.id)
                 placed = Placed(relation.id, folder, how, relation, member.id)
+                if how == "conflict":
+                    self.placed.setdefault(relation.id, placed)
+                    continue
+                seen.add(relation.id)
                 self.placed[relation.id] = placed
                 if relation.id == project_id:
                     return placed
                 if relation.kind != "upstream":
                     frontier.append(placed)
-        return None
+        return self.placed.get(project_id)
 
     # ── A migrated member's relatives, placed as TCW 4 places them ──────────
 
@@ -538,7 +550,7 @@ class Family:
                 continue
             self._settled.add(key)
             answer = self.answers[key]
-            if answer.step == 1 or key in self._conflicts:
+            if answer.step == 1:
                 continue
             holders: dict[Any, tuple[Path, Any]] = {}
             for other in self._could_consult(member, project_id):
@@ -550,6 +562,9 @@ class Family:
                     holders.setdefault(_identity(folder), (folder, entry.file))
             if len(holders) < 2:
                 continue
+            self._told |= {key}
+            if key in self._conflicts:          # `_agreed` has said it already
+                continue
             (one, by_one), (two, by_two) = sorted(holders.values(),
                                                   key=lambda h: (str(h[1]), str(h[0])))[:2]
             blocker = Blocker(
@@ -558,7 +573,6 @@ class Family:
                 f"and at {path_text(two)} by {path_text(by_two)}; which TCW 4 uses depends on the order it reads them",
                 f"add an entry for '{project_id}' to {MANIFEST} in {path_text(member.folder)} "
                 f"(or remove one of the two), then run 'tcw migrate' again")
-            self._told |= {key}
             self._conflicts[key] = blocker
             self.answers[key] = _Answer4(answer.folder, "conflict", answer.step)
 
