@@ -32,11 +32,11 @@ Of 2,000 random families, each migrated with up to five orders of its children a
 - The rule of TCW-166 that two manifests which disagree stop the run, whether or not TCW 4 reads both.
 - The second case of the ticket's first comment, where the answer depends on which project is asked for first. It shows only in the lookups. A whole run of that layout stops in both orders, as TCW 4 does.
 
-- Results that TCW 4 refuses and the run does not stop for, which are the same before and after this change. The reviews sorted the 38 of 1,000 random families that go through so:
+- Results that TCW 4 refuses and the run does not stop for, which this change does not set out to find. Of 1,000 random families, 35 go through so, against 43 before:
     - 24 hold two copies of a project, of which TCW 4 reads both (`duplicate project id`).
     - In 6, TCW 4 finds two folders that declare a project beside the one that asks.
-    - In 6, the search finds two copies and only the entry this run writes names one of them.
-    - In 2, the conflict lies above an upstream project, whose parents are not asked when nothing needs them.
+    - In 5, the search from a migrated relative finds one copy, and only the entry this run writes names the other. One of these stopped before, over another copy of that relative, which TCW 4 does not read.
+    - A conflict above an upstream project, whose parents are not asked when nothing needs them, also goes through (layouts of the second review).
 
 ## Design
 
