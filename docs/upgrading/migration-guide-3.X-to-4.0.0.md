@@ -270,6 +270,11 @@ Some of the reports need a word more:
   is not a term there: it could mean either. The line names the projects
   that have the folder and offers a full identifier for each meaning, such
   as `'b.taxonomy/turn' or 'a.taxonomy/b/turn'`. Fix the entry by hand.
+  Last, it is a reference such as `wide/till` when a project you extend has a
+  term folder `wide`, and a project `wide` with the term `till` is further up,
+  above one that is already on TCW 4. That one's file no longer says whether
+  it extended `wide`, so the run cannot know which term 3.x read. Write the
+  project in front: `hub/wide/till`, or `wide.taxonomy/till`.
 - **B18** names the files the run would write that git would ignore, on one
   line for each rule that ignores any, and that rule, as
   `<file>:<line>:<pattern>`. A file is named only when what it comes from is

@@ -196,10 +196,10 @@ def build(base, projects: dict[str, str], terms: dict[str, str] | None = None) -
             (base / folder / "docs" / store).mkdir(parents=True)
         (base / folder / "tcw-config.yaml").write_text(text)
     for at, more in (terms or {}).items():
-        folder, _, term = at.rpartition("/")
-        made = base / folder / "docs/taxonomy" / term
+        folder = max((f for f in projects if at.startswith(f"{f}/")), key=len)
+        made = base / folder / "docs/taxonomy" / at[len(folder) + 1:]
         made.mkdir()
-        (made / "meta.yaml").write_text(f"name: {term}\nkind: Vocabulary\n{more}")
+        (made / "meta.yaml").write_text(f"name: {made.name}\nkind: Vocabulary\n{more}")
         (made / "description.md").write_text("x\n")
 
 
@@ -424,3 +424,84 @@ def test_a_project_far_above_is_not_one_that_extends_may_name(tcw, tmp_path, mig
     for name in migrated:
         migrate(tcw, tmp_path / name)
     assert "B14" in migrate(tcw, tmp_path / "app", 3).err
+
+
+TERMS = "taxonomy:\n  extends: "
+
+
+@pytest.mark.parametrize("clash", [False, True], ids=["one project", "another has the folder"])
+def test_a_child_s_id_does_not_hide_a_term_tcw_3_may_have_read(tcw, tmp_path, clash):  # noqa: F811
+    """`kid` is a child of `app` and a term folder of `wide`, which `under`
+    extended. No term of the child, or of `hub`, has the path."""
+    ups = "  upstream:\n    under: ../under\n    hub: ../hub\n"
+    build(tmp_path, {
+        "app": f"id: app\nprojects:\n{ups}  children:\n    kid: ../kid\n{TERMS}[under, hub]\n",
+        "kid": "id: kid\nprojects:\n  parent:\n    app: ../app\n", "hub": "id: hub\n",
+        "under": f"id: under\nprojects:\n  parent:\n    wide: ../wide\n{TERMS}[wide]\n",
+        "wide": "id: wide\nprojects:\n  children:\n    under: ../under\n"},
+        {"wide/kid": "", "wide/kid/till": "", **({"hub/kid": "", "hub/kid/other": ""} if clash else {})})
+    item = tmp_path / "app/docs/work/2026-10-01-a"
+    item.mkdir(parents=True)
+    (item / "item.yaml").write_text("title: A\nstage: request\npriority: medium\n")
+    (item / "capabilities.yaml").write_text("taxonomy:\n  changed:\n  - kid/till\n")
+    for name in ("wide", "under", "hub", "app"):
+        migrate(tcw, tmp_path / name)
+    routed = yaml.safe_load((item / "capabilities.yaml").read_text())
+    assert routed["taxonomy"]["changed"] == ["wide.taxonomy/kid/till"]
+
+
+@pytest.mark.parametrize("folders", [1, 2])
+def test_a_reference_with_two_readings_is_for_the_user_to_settle(tcw, tmp_path, folders):  # noqa: F811
+    """`wide/till` is the term `till` of `wide`, or a term of a folder `wide`,
+    by whether `under` extended `wide`. Two projects with that folder would
+    have made TCW 3 refuse it, so then it is the former."""
+    hubs = ["hub", "mill"][:folders]
+    ups = "".join(f"    {pid}: ../{pid}\n" for pid in ("under", *hubs))
+    build(tmp_path, {
+        "app": f"id: app\nprojects:\n  upstream:\n{ups}{TERMS}[under, {', '.join(hubs)}]\n",
+        "under": f"id: under\nprojects:\n  parent:\n    wide: ../wide\n{TERMS}[wide]\n",
+        "wide": "id: wide\nprojects:\n  children:\n    under: ../under\n",
+        **{pid: f"id: {pid}\n" for pid in hubs}},
+        {"app/shop": "relatesTo: [wide/till]\n", "wide/till": "",
+         **{f"{pid}/{path}": "" for pid in hubs for path in ("wide", "wide/till")}})
+    (tmp_path / "app/docs/taxonomy/shop/description.md").write_text("See [t](tcw://T/wide/till).\n")
+    for name in ("wide", "under", *hubs):
+        migrate(tcw, tmp_path / name)
+    said = migrate(tcw, tmp_path / "app", 3 if folders == 1 else 0)
+    if folders == 1:
+        assert said.err.count("can be till of 'wide' or wide/till of 'hub'") == 2, said
+    else:
+        assert relates_to(tmp_path) == ["wide.taxonomy/till"]
+
+
+@pytest.mark.parametrize("gone", [True, False], ids=["a missing folder", "the right folder"])
+def test_a_project_above_a_child_s_upstream_is_not_one_app_will_find(tcw, tmp_path, gone):  # noqa: F811
+    """`hub` places `deep` at a missing folder. The upstream of `app`'s child
+    places it rightly, but TCW 4 does not look there when it reads `app`."""
+    where = "../gone/deep" if gone else "../deep"
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  parent:\n    hub: ../hub\n  children:\n    kid: ../kid\n"
+               "capabilities:\n  extends: [peer]\n",
+        "hub": f"id: hub\nprojects:\n  parent:\n    deep: {where}\n  children:\n    app: ../app\n"
+               "  upstream:\n    peer: ../peer\n",
+        "kid": "id: kid\nprojects:\n  parent:\n    app: ../app\n  upstream:\n    mill: ../mill\n",
+        "mill": "id: mill\nprojects:\n  upstream:\n    deep: ../deep\n",
+        "deep": "id: deep\nprojects:\n  children:\n    hub: ../hub\n  upstream:\n    peer: ../peer\n"
+                "capabilities:\n  extends: [peer]\n",
+        "peer": "id: peer\n"})
+    said = migrate(tcw, tmp_path / "app", 3 if gone else 0)
+    assert ("B5" in said.err and "'deep' is not on this machine" in said.err) is gone
+
+
+def test_a_project_at_a_missing_folder_is_not_read_from_elsewhere(tcw, tmp_path):  # noqa: F811
+    """`hub` places `deep` at a missing folder. The run read it on the way up
+    from `under`, which is on TCW 4; `app` would still look where `hub` says."""
+    build(tmp_path, {
+        "app": "id: app\nprojects:\n  parent:\n    hub: ../hub\n  upstream:\n    under: ../under\n"
+               "capabilities:\n  extends: [deep]\n",
+        "hub": "id: hub\nprojects:\n  children:\n    app: ../app\n  upstream:\n    deep: ../gone/deep\n",
+        "under": "id: under\nprojects:\n  upstream:\n    wide: ../wide\n",
+        "wide": "id: wide\nprojects:\n  upstream:\n    deep: ../deep\n", "deep": "id: deep\n"})
+    for name in ("deep", "wide", "under"):
+        migrate(tcw, tmp_path / name)
+    assert "'deep' is not on this machine" in migrate(tcw, tmp_path / "app", 3).err

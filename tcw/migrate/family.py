@@ -155,16 +155,8 @@ class Family:
         return self.placed.get(project_id)
 
     def found(self, project_id: str) -> Placed | None:
-        """Where the run found a project it read, or else `place`. One read
-        only on TCW 4's way up from a migrated project (`_climb`) is placed
-        by that project's manifests or search, as `_edges` gives it."""
-        from tcw.migrate.legacy import Relation3
-        placed = self.above.get(project_id) or self.placed.get(project_id)
-        member = self.read.get(project_id)
-        if member is not None and (placed is None or not placed.here):
-            return Placed(project_id, member.folder, member.how,
-                          Relation3("upstream", project_id), self.active.id)
-        return placed
+        """Where the run found a project it read, or else `place`."""
+        return self.above.get(project_id) or self.placed.get(project_id)
 
     def far(self, project_id: str) -> bool:
         """Whether 3.x's walk does not reach `project_id`, and this run knows
@@ -187,10 +179,7 @@ class Family:
             return None
         if placed is None:                  # at most read for a prediction (`quiet`)
             return None
-        if project_id in self.above:
-            self._absent(placed, why, where)
-            return None
-        if project_id in self.read:
+        if placed.here and project_id in self.read:
             return self.read[project_id]
         found = read_member(project_id, placed.folder, placed.how) if placed.here else None
         if found is None:
@@ -213,10 +202,10 @@ class Family:
             if self._stops((placed.id, placed.declared_by)):
                 self._recall_conflict(placed)
             return None
-        if project_id in self.read:
-            return self.read[project_id]
         if placed is None or not placed.here:
             return None
+        if project_id in self.read:
+            return self.read[project_id]
         found = read_member(project_id, placed.folder, placed.how)
         if found is not None:
             self._keep(found)
@@ -365,21 +354,25 @@ class Family:
 
     def _walk_above(self, project_id: str) -> Placed | None:
         """`project_id`, placed past the end of 3.x's walk: from each project
-        that walk reached across an `upstream` entry, the projects it will
-        have as parents on 4.0, and theirs, only as far as it takes. An
-        `upstream` entry becomes a parent link, so 4.0 reads them, and a load
-        order is wrong without them (TCW-211). Children are not looked at:
-        4.0 follows a project above the active one only further up. An entry
-        whose folder holds nothing leaves the project to the next one that
-        names it, as in `_walk`."""
+        above the active one that the walk reached across an `upstream`
+        entry, the projects it will have as parents on 4.0, and theirs, only
+        as far as it takes. An `upstream` entry becomes a parent link, so 4.0
+        reads them, and a load order is wrong without them (TCW-211).
+
+        4.0 goes only up from the active project, so children are not looked
+        at, and neither is what is above a child's upstream. An entry whose
+        folder holds nothing leaves the project to the next one that names
+        it, as in `_walk`."""
         from tcw.store.project import worktree_anchors
         if project_id in self.above:
             return self.above[project_id]
-        if project_id in self.read or project_id in self._nowhere:
+        if project_id in self._nowhere:
             return None
         anchors = worktree_anchors(self.active.folder)
-        frontier = [*(p for p in self.placed.values() if p.relation.kind == "upstream"),
-                    *self.above.values()]
+        ancestors = self._reached(self._parents_of)
+        frontier = [p for p in (*self.placed.values(), *self.above.values())
+                    if p.id in ancestors
+                    and (p.relation.kind == "upstream" or p.id in self.above)]
         while frontier:
             step = frontier.pop(0)
             if not step.here:

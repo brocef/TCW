@@ -78,19 +78,46 @@ class View:
     def sources_of(self, axis: str) -> dict[str, set[str]]:
         return {pid: paths[axis] for pid, paths in self.sources.items() if axis in paths}
 
-    def owner_among(self, axis: str, owner_in):
-        """`owner_in(sources)`, the owner of a reference and its id-path, or
-        a `TermClash`: among the sources of `axis` that TCW 3 surely read,
-        and only when neither they nor the project itself have it, among
-        all of them (TCW-211)."""
+    def owner_among(self, axis: str, ref: str, owner_in):
+        """`owner_in(sources)`, the owner of the reference `ref` and its
+        id-path, or a `TermClash`: among the sources of `axis` that TCW 3
+        surely read, and only when neither they nor the project itself have
+        it, among all of them (TCW-211).
+
+        When the first folder of `ref` is the ID of a project TCW 3 may not
+        have read, and that project has the rest, TCW 3 either read that term
+        or read what the sure ones give. Two of those with the path were
+        ambiguous, so it is the former. One is `Unsure`, since both are
+        possible. The project's own term is not: TCW 3 refused a folder of
+        its own named as a project it reads."""
         sources = self.sources_of(axis)
         sure = {pid: paths for pid, paths in sources.items()
                 if axis != "taxonomy" or pid not in self.perhaps}
-        named = owner_in(sure)
-        if len(sure) == len(sources) or isinstance(named, TermClash) \
-                or named[0] is not None or named[1] in self.own.get(axis, ()):
-            return named
+        if len(sure) == len(sources):
+            return owner_in(sources)
+        head, _, rest = ref.partition("/")
+        inside = head not in sure and rest in sources.get(head, ())
+        try:
+            named = owner_in(sure)
+        except Ambiguous3:
+            if inside:
+                return head, rest
+            raise
+        if not isinstance(named, TermClash):
+            owner, path = named
+            if owner is None and path in self.own.get(axis, ()):
+                return named
+            if owner in sure:
+                if inside:
+                    raise Unsure(f"{ref} can be {rest} of '{head}' or {path} of '{owner}'; the "
+                                 f"project that leads to '{head}' is on TCW 4, and no longer "
+                                 f"says which of them TCW 3 read")
+                return named
         return owner_in(sources)
+
+
+class Unsure(Ambiguous3):
+    """A reference with two readings, either of which TCW 3 may have had."""
 
 
 B10_FIX = "qualify the reference with the project that owns it, then run 'tcw migrate' again"
@@ -109,7 +136,10 @@ class Owners:
     moved: dict[str, str] = field(default_factory=dict)
     view: View = field(default_factory=View)
 
-    def _ambiguous(self, where: str, row: Field, value: str) -> None:
+    def _ambiguous(self, where: str, row: Field, value: str, problem: Ambiguous3) -> None:
+        if isinstance(problem, Unsure):
+            self.blockers.append(Blocker("B10", where, f"{row.name}: {problem}", B10_FIX))
+            return
         owners = sorted(pid for pid, paths in self.view.sources_of(row.namespace).items()
                         if value in paths)
         self.blockers.append(Blocker(
@@ -161,10 +191,10 @@ class Owners:
                     if owner is None:
                         bare = path
                         owner, path = self.view.owner_among(
-                            row.namespace, lambda among: bare_owner_3x(bare, own, among))
+                            row.namespace, bare, lambda among: bare_owner_3x(bare, own, among))
                 elif row.record == "capabilities-yaml":
                     routed = self.view.owner_among(
-                        row.namespace, lambda among: route_term_entry_3x(
+                        row.namespace, value, lambda among: route_term_entry_3x(
                             value, children=self.view.children, own=own, sources=among,
                             project_id=self.project))
                     if isinstance(routed, TermClash):
@@ -173,9 +203,9 @@ class Owners:
                     owner, path = routed
                 else:
                     owner, path = self.view.owner_among(
-                        row.namespace, lambda among: bare_owner_3x(value, own, among))
-            except Ambiguous3:
-                self._ambiguous(where, row, value)
+                        row.namespace, value, lambda among: bare_owner_3x(value, own, among))
+            except Ambiguous3 as problem:
+                self._ambiguous(where, row, value, problem)
                 return None
             if not path or id_path_problem(path):
                 return None
@@ -208,9 +238,14 @@ class Owners:
                 new = FullId(prefix or self.project, "work", ref).address()
             else:
                 try:
-                    owner, path = self.view.owner_among(namespace, lambda among: link_owner_3x(
-                        link.parsed, self.view.own, {pid: self.view.sources[pid]
-                                                     for pid in among}))
+                    named = f"{prefix}/{ref}" if prefix else ref
+                    owner, path = self.view.owner_among(
+                        namespace, named, lambda among: link_owner_3x(
+                            link.parsed, self.view.own,
+                            {pid: self.view.sources[pid] for pid in among}))
+                except Unsure as problem:
+                    self.blockers.append(Blocker("B10", where, f"{link.uri}: {problem}", B10_FIX))
+                    continue
                 except Ambiguous3:
                     self.blockers.append(Blocker(
                         "B10", where, f"{link.uri}: is in more than one project this "
