@@ -137,3 +137,22 @@ def test_text_that_almost_fits_is_read_in_a_time_that_grows_with_its_length(piec
     began = time.process_time()
     list(find_links(piece * (1_000_000 // len(piece))))
     assert time.process_time() - began < 5
+
+
+def test_a_rename_keeps_windows_line_ends(tcw, tmp_path):  # noqa: F811
+    """In a description and in a record beside it, with a fence that the
+    rename must still see as code."""
+    root = described(tmp_path, "")
+    text = ("[a](tcw://demo.taxonomy/desk)\r\n\r\n~~~\r\n[b](tcw://demo.taxonomy/desk)\r\n"
+            "~~~\r\n\r\n[c](tcw://demo.taxonomy/desk\r\n\"t\")\r\n")
+    (root / TERM).write_bytes(text.encode())
+    record = root / "docs/taxonomy/till/tcw-taxonomy.yaml"
+    before = record.read_bytes().replace(b"\n", b"\r\n") + \
+        b"relates-to:\r\n- demo.taxonomy/desk\r\n"
+    record.write_bytes(before)
+    ran = tcw(["taxonomy", "rename", "desk", "table"], root)
+    assert ran.code == 0, ran
+    assert (root / TERM).read_bytes().decode() == \
+        text.replace("[a](tcw://demo.taxonomy/desk", "[a](tcw://demo.taxonomy/table").replace(
+            "[c](tcw://demo.taxonomy/desk", "[c](tcw://demo.taxonomy/table")
+    assert record.read_bytes() == before.replace(b"/desk", b"/table")

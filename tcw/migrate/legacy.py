@@ -523,7 +523,7 @@ def store_folder_3x(root: Path, component: str, section: Any) -> StoreFolder3:
 #: (TCW-155) and every form Markdown has for a link (TCW-260), and tells the
 #: user that `tcw migrate` converts a 3.x address it finds there. So migrate
 #: finds links as validate does, with `find_links` (TCW-220).
-_FENCE_RE_3X = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$",
+_FENCE_RE_3X = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t\r]*$",
                           re.MULTILINE | re.DOTALL)
 _INLINE_CODE_RE_3X = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", re.DOTALL)
 

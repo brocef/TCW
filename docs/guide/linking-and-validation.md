@@ -287,7 +287,7 @@ stops after the configuration findings and that problem.
   `tcw-version` is older than 4.3; see the table below.
 - **`tcw://` links** in every Markdown file of the stores resolve, including
   the Markdown in an object's `resources/` folder. Links inside code spans and
-  fenced code are ignored, so documents that teach the scheme do not fail
+  fenced code are ignored (code marked by indentation alone is not), so documents that teach the scheme do not fail
   themselves. Every form Markdown has for a link is read: `[text](tcw://…)`,
   also with a title or with the address in angle brackets, `<tcw://…>` by
   itself, and the definition `[name]: tcw://…` that `[text][name]` uses. An
