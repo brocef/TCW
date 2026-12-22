@@ -92,6 +92,7 @@ export function workItem(
     return {
         "full-id": `p.work/${folder}`,
         owner: "p",
+        key: null,
         title: folder,
         stage: "ask",
         created: "2026-10-01T09:00:00+00:00",

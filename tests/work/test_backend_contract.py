@@ -269,3 +269,21 @@ def test_a_nested_create_puts_the_folder_under_the_parents(backend, tmp_path):
     flat = backend.create("Flat", Changes(parent=epic.slug), stage="request",
                           request=None)
     assert "/" not in flat.slug.folder
+
+
+def test_an_item_has_the_key_its_backend_knows_it_by(backend):
+    """`Item.key` (TCW-270 rule 7) is the name `lookup` takes, for a nested
+    item its own and not its parent's, and None where a store has no such
+    names. `key_of` gives the same from the folder alone."""
+    epic = new(backend, "Epic")
+    part = backend.create("Part", Changes(parent=epic.slug), stage="request",
+                          request=None, nest=True)
+    expected = ["TCW-1", "TCW-2"] if isinstance(backend, JiraBackend) else [None, None]
+    folders = [epic.slug.folder, part.slug.folder]
+    assert "/" in part.slug.folder
+    assert [backend.read(f).key for f in folders] == expected
+    assert {i.slug.folder: i.key for i in backend.list(Query(all=True))} == \
+        dict(zip(folders, expected))
+    assert [type(backend).key_of(f) for f in folders] == expected
+    for folder, key in zip(folders, expected):
+        assert key is None or backend.lookup(key) == folder

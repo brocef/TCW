@@ -316,6 +316,7 @@ def _fallback(ctx: WorkContext, error: Exception) -> dict[str, Any]:
     """The board of a project whose backend owns the record and cannot
     answer: its item folders alone, read from the work path."""
     return {"items": [{**identity(ctx.slug(folder)),
+                       "key": ctx.backend.key_of(folder),
                        "path": str(ctx.layout.item_dir(ctx.slug(folder)))}
                       for folder in item_folders(ctx)],
             "people": {}, "fallback": True, "unavailable": str(error)}

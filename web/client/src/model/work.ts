@@ -64,6 +64,7 @@ export function boardRows(board: TBoard): WorkItem[] {
             : {
                   "full-id": row["full-id"],
                   owner: row.owner,
+                  key: row.key,
                   path: row.path,
                   title: folderOf(row["full-id"]),
                   stage: null,

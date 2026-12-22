@@ -55,6 +55,22 @@ def test_show_json_carries_the_request_and_comments(tcw, fx):
     assert shown["item"]["untracked"] == []
 
 
+def test_the_key_is_in_the_json_and_not_in_the_text(tcw, fx, jira_project):  # noqa: F811
+    """TCW-270 criterion 10: the text form is what it was before `key`."""
+    text = ("full-id: {id}\nowner: {owner}\ntitle: A b\nstage: request\ncreated: {created}\n"
+            "priority: medium\neffort: \ncomplexity: \ntags: \nassignee: \nparent: \n"
+            "blocked-by: \nblocks: \nchildren: \npath: {path}\n\nrequest: none\n")
+    ticket, folder = jira_project.item("A b", "a-b", priority="Medium")
+    for root, slug, key in ((fx, new(tcw, fx, "A b"), None),
+                            (jira_project.root, f"tcw.work/{folder}", ticket)):
+        item = json.loads(tcw(["show", slug, "--json"], root).out)["item"]
+        assert item["key"] == key
+        [listed] = json.loads(tcw(["list", "--json"], root).out)["items"]
+        assert listed == item
+        assert tcw(["show", slug], root).out == text.format(
+            id=slug, owner=item["owner"], created=item["created"], path=item["path"])
+
+
 def test_an_item_with_no_request(tcw, fx):
     slug = new(tcw, fx, "A b")
     out = tcw(["show", slug], fx).out

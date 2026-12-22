@@ -536,6 +536,8 @@ class JiraBackend:
     def is_item_folder(self, folder: str) -> bool:
         return link_exists(self.work_path, folder)
 
+    key_of = staticmethod(folder_key)
+
     def _walked(self):
         """The walk of the work path, kept for this backend's life, so
         `resolve_keys`, which asks `lookup` once per key, walks the store once
@@ -653,7 +655,8 @@ class JiraBackend:
                               priority=p.priority, effort=p.effort,
                               complexity=p.complexity, tags=p.tags, assignee=p.assignee,
                               parent=parent, blocked_by=blocked_by,
-                              untracked=tuple(untracked)))
+                              untracked=tuple(untracked),
+                              key=self.key_of(slug.folder)))
         return items
 
     def _slug_of(self, value: Any) -> Slug | None:

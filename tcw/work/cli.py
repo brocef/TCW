@@ -458,6 +458,8 @@ def _show(args) -> int:
     for key, value in record.items():
         if key == "untracked" and not value:
             continue
+        if key == "key":               # for programs; in `--json` alone
+            continue
         if key == "assignee":
             value = _person(backend, value)
         if isinstance(value, list):

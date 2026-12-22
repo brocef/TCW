@@ -78,6 +78,9 @@ export interface WorkItem {
     /** `<project>.work/<folder>` (TCW-110 Design 4.3). */
     "full-id": string
     owner: string
+    /** The name only the backend uses for the item: in Jira, the ticket's
+     * key. `null` when the backend has none. */
+    key: string | null
     title: string
     stage: string | null
     created: string
@@ -101,6 +104,7 @@ export interface WorkItem {
 export interface TFallbackRow {
     "full-id": string
     owner: string
+    key: string | null
     path: string
 }
 
