@@ -34,7 +34,7 @@ Six of the first group also show a fault in TCW. A 3.x project's configuration w
 
 **D1. The job.** The `pytest` job's matrix gains `windows-latest` with Python 3.11, the oldest version TCW supports, and 3.14, the newest, and runs `scripts/run_tests.py` as the others do. The release workflow calls this file, so a Windows failure stops a release. (3.14 was added at implement: from 3.13, Python on Windows no longer calls `/x` an absolute path, and one version did not show it.)
 
-**D2. A time limit.** Each job ends after 60 minutes, so that a test that hangs on Windows does not hold a release for GitHub's six hours. If the Windows job regularly takes more than about 20 minutes, it is split in two; the first runs decide.
+**D2. A time limit.** Each job ends after 60 minutes, so that a test that hangs on Windows does not hold a release for GitHub's six hours. If the Windows job regularly takes more than about 20 minutes, it is split in two; the first runs decide. (They took 17 and 23 minutes, so it is split: `run_tests.py --share 1/2` and `2/2`.)
 
 **D3. Line ends.** `.gitattributes` says that text files are checked out with `\n` on every system. Git for Windows, on GitHub's machines and by default on a person's, otherwise writes `\r\n`, and tests compare bytes. The rule serves contributors as well as CI. No tracked file has `\r\n`, so none changes.
 
