@@ -405,15 +405,19 @@ def _person(backend: WorkBackend, account: str | None) -> str | None:
 def _author_names(backend: WorkBackend, comments) -> dict[str | None, str | None]:
     """Each comment author's display name, each person looked up at most once:
     None for one the backend gives no name for, or whose name cannot be read
-    now, which never stops the rest from being printed."""
+    now, which never stops the rest from being printed. After one failure
+    Jira is asked for no more, so an outage costs one timeout, not one for
+    each person."""
     names: dict[str | None, str | None] = {}
+    asking = True
     for author in dict.fromkeys(c.author for c in comments):
         names[author] = None
-        if author is not None and isinstance(backend, JiraBackend):
+        if (author is not None and isinstance(backend, JiraBackend)
+                and (asking or author in backend.names)):
             try:
                 names[author] = user_name(backend, author)
             except Exception:
-                pass
+                asking = False
     return names
 
 
