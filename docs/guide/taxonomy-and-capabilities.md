@@ -20,6 +20,36 @@ See also [The Work component](work.md),
 [Linking and validation](linking-and-validation.md),
 [Related projects](multi-repo.md) and [The command line](cli.md).
 
+## Contents
+
+- [`tcw taxonomy`: the nouns](#tcw-taxonomy-the-nouns)
+    - [Adding a term](#adding-a-term)
+    - [Linking a feature to its vocabulary](#linking-a-feature-to-its-vocabulary)
+    - [Labels](#labels)
+- [Bootstrapping a taxonomy or a capabilities ledger](#bootstrapping-a-taxonomy-or-a-capabilities-ledger)
+- [`tcw capabilities`: the user stories](#tcw-capabilities-the-user-stories)
+    - [Adding and changing a capability](#adding-and-changing-a-capability)
+    - [Removing a capability](#removing-a-capability)
+    - [Checked references](#checked-references)
+- [Where a record's fields are kept](#where-a-records-fields-are-kept)
+- [Renaming and moving](#renaming-and-moving)
+- [Inheriting and overriding](#inheriting-and-overriding)
+    - [What is inherited](#what-is-inherited)
+    - [Writing an override](#writing-an-override)
+    - [How the two combine](#how-the-two-combine)
+    - [Leaving a status to the projects that inherit it](#leaving-a-status-to-the-projects-that-inherit-it)
+    - [Undoing an override](#undoing-an-override)
+    - [An override whose original moved](#an-override-whose-original-moved)
+    - [Two unrelated parents at one path](#two-unrelated-parents-at-one-path)
+    - [A parent not on this machine](#a-parent-not-on-this-machine)
+- [How records mark overrides](#how-records-mark-overrides)
+- [Mixed status across a family](#mixed-status-across-a-family)
+    - [Reading each project's status](#reading-each-projects-status)
+- [From a request to the records](#from-a-request-to-the-records)
+    - [Without a work item](#without-a-work-item)
+    - [A project with no ledger of its own](#a-project-with-no-ledger-of-its-own)
+- [Drift](#drift)
+
 ## `tcw taxonomy`: the nouns
 
 Taxonomy entries form a tree of folders, and an entry's path is its identity:

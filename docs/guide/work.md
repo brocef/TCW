@@ -12,6 +12,35 @@ See also [the command line](cli.md) for what every command prints and the exit
 codes, [Configuration](configuration.md) for changing how stages behave, and
 [Related projects](multi-repo.md) for parent links and other projects' items.
 
+## Contents
+
+- [What a work item is](#what-a-work-item-is)
+- [The stages](#the-stages)
+- [The item folder](#the-item-folder)
+    - [Stage documents and rounds](#stage-documents-and-rounds)
+    - [Verdicts, `judges`, and when a verdict is stale](#verdicts-judges-and-when-a-verdict-is-stale)
+    - [Who records the qa verdict](#who-records-the-qa-verdict)
+    - [Handoffs](#handoffs)
+    - [Comments](#comments)
+    - [`capabilities.yaml`: the records an item changes](#capabilitiesyaml-the-records-an-item-changes)
+- [Moving an item](#moving-an-item)
+    - [The next stage](#the-next-stage)
+    - [`--to`: a stage of your choosing](#--to-a-stage-of-your-choosing)
+    - [`--force` and `--reason`](#--force-and---reason)
+    - [`--dry-run`](#--dry-run)
+    - [Discarding, and reopening a finished item](#discarding-and-reopening-a-finished-item)
+    - [Built-in gates](#built-in-gates)
+    - [After the move: `post` hooks, and exit code 6](#after-the-move-post-hooks-and-exit-code-6)
+- [Inbox items and tickets without an item](#inbox-items-and-tickets-without-an-item)
+- [Creating and changing items](#creating-and-changing-items)
+    - [Moving and renaming](#moving-and-renaming)
+    - [Comments and tags](#comments-and-tags)
+    - [Another project's items](#another-projects-items)
+- [References, and what `tcw validate` reports](#references-and-what-tcw-validate-reports)
+- [Stage instructions and procedures](#stage-instructions-and-procedures)
+- [TCW never changes git state](#tcw-never-changes-git-state)
+- [Commands](#commands)
+
 ## What a work item is
 
 An item is a **folder in the work store** (the folder `tcw work path` prints,

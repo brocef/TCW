@@ -9,6 +9,19 @@ agent runs the `tcw` commands and writes the documents for you.
 start the same skill the way that harness does; see
 [Differences between harnesses](#differences-between-harnesses).
 
+## Contents
+
+- [Before you start](#before-you-start)
+- [Everyday work](#everyday-work)
+    - [Plan a change](#plan-a-change)
+    - [Drive it to completion](#drive-it-to-completion)
+    - [Process the inbox](#process-the-inbox)
+    - [Pause and resume](#pause-and-resume)
+    - [Work without you](#work-without-you)
+- [Every skill](#every-skill)
+- [Giving skills your own instructions](#giving-skills-your-own-instructions)
+- [Differences between harnesses](#differences-between-harnesses)
+
 ## Before you start
 
 1. Install the plugin, as the [README](../../README.md#installation) says, and
@@ -156,8 +169,16 @@ starts them when they help; you can also ask for one by name.
 | `reviewer`        | Checks a finished change against its spec and plan, and recommends a verdict.           |
 | `backlog-auditor` | Checks whether one unfinished item is still right, by comparing its claims to the code. |
 
-A project can change what most of these do by attaching its own instructions; see
-[Configuration](configuration.md#stages-and-their-bindings).
+## Giving skills your own instructions
+
+Several of these skills read part of their instructions from your project's
+configuration when they start. You can add your team's rules to TCW's text, or
+replace it, without editing a skill: for example, what a spec must cover, how a
+new work item is filed, or how a capability is worded.
+
+The configuration guide
+[lists the skills that support this](configuration.md#skills-that-read-your-projects-instructions),
+with the setting for each and TCW's default text.
 
 ## Reading work items inside Claude Code
 

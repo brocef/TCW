@@ -67,7 +67,7 @@ and can be left out without touching the others. The tests pass after every step
   and does nothing outside a TCW project (rule 2). **Create** `hooks/mod/project.ts` for
   that check, and `hooks/mod/register.test.ts`.
 - **Change** `.claude-plugin/plugin.json`: point `hooks` to the new file, and add the
-  settings `interface` and `titles-in-replies`, both on. If `$.state` values need a types
+  settings `interface` and `titles_in_replies`, both on. If `$.state` values need a types
   file, it is `hooks/mod/types.d.ts`, named under `types`.
 - **Create** `scripts/test_mod.py`. It copies `.claude-plugin/`, `hooks/` and `LICENSE` to a
   temporary folder, and runs `claude plugin validate` and `claude plugin test` there, with a

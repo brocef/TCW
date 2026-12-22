@@ -8,6 +8,31 @@ without reading each command's code. Each command's own options are in its
 [taxonomy and capabilities](taxonomy-and-capabilities.md) and
 [validation](linking-and-validation.md).
 
+## Contents
+
+- [How commands are named](#how-commands-are-named)
+- [A mistyped or removed command gets a suggestion](#a-mistyped-or-removed-command-gets-a-suggestion)
+- [Running a command in another project's folder: `-C`](#running-a-command-in-another-projects-folder--c)
+- [Standard output carries only the result](#standard-output-carries-only-the-result)
+    - [Printing fewer rows: `--limit`](#printing-fewer-rows---limit)
+- [Which projects a command covers: `--scope` and `--project`](#which-projects-a-command-covers---scope-and---project)
+    - [`--scope`: how far to look](#--scope-how-far-to-look)
+    - [`--project`: one project of the scope](#--project-one-project-of-the-scope)
+    - [A covered project that cannot be read](#a-covered-project-that-cannot-be-read)
+- [Output records: `--json`](#output-records---json)
+    - [The keys of a record](#the-keys-of-a-record)
+    - [A listing of several projects](#a-listing-of-several-projects)
+    - [A listing of one covered project](#a-listing-of-one-covered-project)
+    - [A listing without its parent](#a-listing-without-its-parent)
+    - [What a work item's record adds](#what-a-work-items-record-adds)
+- [Standard error carries everything said to a person](#standard-error-carries-everything-said-to-a-person)
+- [Commands never ask questions](#commands-never-ask-questions)
+- [Long text is read from standard input](#long-text-is-read-from-standard-input)
+- [Where a child's folder goes: `--parent` and `--flat`](#where-a-childs-folder-goes---parent-and---flat)
+- [Naming an object](#naming-an-object)
+- [Exit codes](#exit-codes)
+- [Using the rules from a script](#using-the-rules-from-a-script)
+
 ## How commands are named
 
 A command is written `tcw <noun> [<child noun>] <verb>`: `tcw work new`,

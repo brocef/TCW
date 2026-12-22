@@ -99,7 +99,7 @@ followed by its title in italics, in brackets.
   name, against a list of terminals known to show links. The link's address is the
   ticket in Jira mode, and the item's folder on the filesystem.
 - The message Claude wrote is not changed, and neither is the mark that opens a reply.
-- A second setting, `titles-in-replies`, turns rule 6 off by itself.
+- A second setting, `titles_in_replies`, turns rule 6 off by itself.
 
 **7. What `tcw` adds.** The list of an item's files, as `listing` in
 `tcw/serve/files.py` works it out today, moves to where the CLI and the web app both use
@@ -200,7 +200,7 @@ of date, which TCW-275 covers.
    written, the table still draws, and the reply still opens with its mark. Text selected
    and copied from a line with no mention is as Claude wrote it.
 8. In a terminal not on the list of those that show links, no web address appears that
-   Claude did not write. With `titles-in-replies` off, the reply is drawn as without the
+   Claude did not write. With `titles_in_replies` off, the reply is drawn as without the
    mod.
 9. In both backends, and with the work store in a second repository, `documents` holds
    exactly the files the web app lists as present for the same item. That covers a handoff
@@ -290,3 +290,8 @@ display setting:
 
 An adversarial review on 2026-12-22 found six blocking faults in this spec's first draft.
 Rules 4 to 9 and the criteria were rewritten in answer.
+
+Building it showed that the mod needs Claude Code 2.1.299 or newer. Versions 2.1.287 and
+2.1.296 refuse a mod that passes `$` to a function in another file, and an installed
+plugin then says nothing in the chat. Joining the mod into one file would load there. It
+was turned down: it would serve 11 published versions, whose hooks and skills work anyway.

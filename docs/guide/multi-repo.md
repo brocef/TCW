@@ -24,6 +24,27 @@ skill's [`projects.md`](../../skills/configure/references/projects.md) and
 [the configuration guide](configuration.md) and
 [the command line guide](cli.md).
 
+## Contents
+
+- [A project and the active project](#a-project-and-the-active-project)
+- [Parents and children](#parents-and-children)
+    - [Parent links: `parents:`](#parent-links-parents)
+    - [Children: `children:`](#children-children)
+- [The load order](#the-load-order)
+- [Where a related project is on this machine](#where-a-related-project-is-on-this-machine)
+    - [Manifests](#manifests)
+    - [How TCW looks for a project](#how-tcw-looks-for-a-project)
+- [A related project not on this machine](#a-related-project-not-on-this-machine)
+- [Views of the whole family: `--scope`](#views-of-the-whole-family---scope)
+- [Changing another project's objects](#changing-another-projects-objects)
+- [Stores in another repository](#stores-in-another-repository)
+- [Fetching what is missing: `tcw project provision`](#fetching-what-is-missing-tcw-project-provision)
+    - [Fetching at another branch, for one run](#fetching-at-another-branch-for-one-run)
+    - [Where a clone may be placed](#where-a-clone-may-be-placed)
+    - [Folders that stopped clones leave behind](#folders-that-stopped-clones-leave-behind)
+- [Git worktrees](#git-worktrees)
+- [Moving from 3.x](#moving-from-3x)
+
 ## A project and the active project
 
 A **project** is a folder holding `.tcw/tcw-config.yaml`. That file gives the

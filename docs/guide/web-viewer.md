@@ -27,6 +27,24 @@ change to a record, to the configuration, or to the git remotes of a related
 project's checkout. Restart it after a folder becomes a git checkout, or after
 you add or remove a git worktree.
 
+## Contents
+
+- [The project served, and the others it can show](#the-project-served-and-the-others-it-can-show)
+    - [The scope control and the project filter](#the-scope-control-and-the-project-filter)
+    - [What the app shows of a capability across projects](#what-the-app-shows-of-a-capability-across-projects)
+    - [Another project's objects are read-only](#another-projects-objects-are-read-only)
+    - [Following links between projects](#following-links-between-projects)
+    - [When another project cannot be read](#when-another-project-cannot-be-read)
+    - [When part of the page cannot be read](#when-part-of-the-page-cannot-be-read)
+    - [The records are the command line's](#the-records-are-the-command-lines)
+- [What you can read](#what-you-can-read)
+- [What you can edit and create](#what-you-can-edit-and-create)
+    - [No lifecycle moves](#no-lifecycle-moves)
+- [When the work is kept in Jira](#when-the-work-is-kept-in-jira)
+- [Suggestions as you type](#suggestions-as-you-type)
+- [Security](#security)
+- [Building the client (contributors)](#building-the-client-contributors)
+
 ## The project served, and the others it can show
 
 The app edits one project, the one it was started in (the served project). It
