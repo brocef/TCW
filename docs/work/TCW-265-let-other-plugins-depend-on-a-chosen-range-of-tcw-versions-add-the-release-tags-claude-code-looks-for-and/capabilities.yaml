@@ -1,0 +1,8 @@
+new:
+    - tcw.capabilities/plugin/depend-on-tcw-from-another-plugin
+changed: []
+removed: []
+taxonomy:
+    new: []
+    changed: []
+    removed: []
