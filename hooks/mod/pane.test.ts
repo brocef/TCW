@@ -132,6 +132,26 @@ describe("opening an item", () => {
         expect(all).not.toContain("Ctrl+X")
     })
 
+    test("names who wrote a comment, and never by an account ID", async ($, on) => {
+        const at = "2026-01-06T10:00:00Z"
+        const id = "557058:1f-2a"
+        const comments = [
+            { at, author: id, "author-name": "Grace", text: "One." },
+            { at, author: id, "author-name": null, text: "Two." },
+            { at, author: "Ada", "author-name": null, text: "Three." },
+        ]
+        const { start, run } = session(on, {
+            show: () => json({ ...FULL_ITEM, comments }),
+        })
+        await start($)
+        await run($, "APP-2")
+        const text = await (await drawn($)).words()
+        expect(text).toContain("**2026-01-06 10:00 UTC, Grace**")
+        expect(text).toContain("**2026-01-06 10:00 UTC**")
+        expect(text).toContain("**2026-01-06 10:00 UTC, Ada**")
+        expect(text).not.toContain(id)
+    })
+
     test("by its key, its folder or its full identifier reads the same item", async ($, on) => {
         const { start, run, shows } = session(on)
         await start($)
