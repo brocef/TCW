@@ -1,7 +1,7 @@
 name: test
 
-# By default only what is about to be shared is tested: a full run takes about
-# twenty minutes on Windows, and GitHub runs a limited number at once. A push to a
+# By default only what is about to be shared is tested: a run is eight jobs,
+# and GitHub runs a limited number at once. A push to a
 # feature branch raises no run at all, and a pull request raises one whose job
 # skips unless something asks for it. Three things always run the suite anyway:
 # a push to `main`, a pull request opened by Dependabot, and a release (which
@@ -70,12 +70,13 @@ jobs:
                 python-version: ["3.11", "3.12", "3.14"]
                 # Windows on both ends: Python itself changed there in 3.13,
                 # where `/x`, which names no drive, stopped being an absolute
-                # path.
+                # path. In two halves each: a whole run took up to 24 minutes
+                # there, and a release waits for the slowest job.
                 include:
-                    - os: windows-latest
-                      python-version: "3.11"
-                    - os: windows-latest
-                      python-version: "3.14"
+                    - { os: windows-latest, python-version: "3.11", share: 1/2 }
+                    - { os: windows-latest, python-version: "3.11", share: 2/2 }
+                    - { os: windows-latest, python-version: "3.14", share: 1/2 }
+                    - { os: windows-latest, python-version: "3.14", share: 2/2 }
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-python@v7
@@ -87,7 +88,7 @@ jobs:
             - run: pip install -e '.[dev]'
             # `pytest` on several files at a time. It fails when a collected test
             # reports no result, so a file cannot be left out unnoticed.
-            - run: python scripts/run_tests.py
+            - run: python scripts/run_tests.py --share ${{ matrix.share || '1/1' }}
 
     web-build:
         # `tcw serve` serves the committed build under `tcw/serve/dist`, not the

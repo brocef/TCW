@@ -109,3 +109,39 @@ def test_each_file_is_in_one_group(suite, most):
 def test_ci_runs_this_script():
     workflow = Path(run_tests.__file__).parents[1] / ".github/workflows/test.yml"
     assert "- run: python scripts/run_tests.py\n" in workflow.read_text(encoding="utf-8")
+
+
+def test_the_shares_hold_every_file_once(suite, capsys):
+    for n in range(5):
+        (suite / f"tests/test_more{n}.py").write_text("#" * n + "\ndef test_x():\n    pass\n",
+                                                      encoding="utf-8")
+    files = run_tests.files_under(["tests"])
+    for n in (1, 2, 3, 9):
+        shares = [run_tests.share_of(files, (k, n)) for k in range(1, n + 1)]
+        assert sorted(file for share in shares for file in share) == sorted(files)
+        assert max(map(len, shares)) - min(map(len, shares)) <= 1
+    ran = 0
+    for share in ("1/2", "2/2"):
+        assert run_tests.main(["--share", share]) == 0
+        ran += run_tests.counts(capsys.readouterr().out)["passed"]
+    assert ran == 3 + 5
+
+
+@pytest.mark.parametrize("share", ["0/2", "3/2", "2", "1/0", "a/b"])
+def test_a_share_that_is_none_is_refused(suite, capsys, share):
+    with pytest.raises(SystemExit) as stopped:
+        run_tests.main(["--share", share])
+    assert stopped.value.code == 2 and "is not a share" in capsys.readouterr().err
+
+
+def test_ci_runs_every_share():
+    """Each system and Python version in the workflow has all its shares."""
+    import yaml
+    text = (Path(__file__).parent.parent / ".github/workflows/test.yml").read_text(
+        encoding="utf-8")
+    held: dict[tuple, list[str]] = {}
+    for job in yaml.safe_load(text)["jobs"]["pytest"]["strategy"]["matrix"]["include"]:
+        held.setdefault((job["os"], job["python-version"]), []).append(job["share"])
+    for shares in held.values():
+        of = len(shares)
+        assert sorted(shares) == [f"{k}/{of}" for k in range(1, of + 1)], held

@@ -3,6 +3,7 @@
     python scripts/run_tests.py            # the whole suite
     python scripts/run_tests.py -j 4       # at most four at a time
     python scripts/run_tests.py tests/migrate tests/test_ids.py
+    python scripts/run_tests.py --share 1/2   # half of the files, for one of two machines
 
 Each process is the plain `pytest` command, started in the repository's root
 on some of the test files, with a temporary folder of its own. A test file is
@@ -65,6 +66,22 @@ def groups(files: list[Path], most: int) -> list[list[Path]]:
     return out
 
 
+def share_of(files: list[Path], share: tuple[int, int]) -> list[Path]:
+    """The files of share `k` of `n`: every file is in exactly one of the `n`,
+    whatever is added to the suite. They are dealt out by size, so the shares
+    take about as long as each other."""
+    k, n = share
+    sizes = {file: (ROOT / file).stat().st_size for file in files}
+    return sorted(files, key=lambda f: (-sizes[f], f.as_posix()))[k - 1::n]
+
+
+def _share(text: str) -> tuple[int, int]:
+    found = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", text)
+    if found is None or int(found[1]) > int(found[2]):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a share such as 1/2")
+    return int(found[1]), int(found[2])
+
+
 def counts(output: str) -> dict[str, int]:
     """What the last line of a pytest run says, by outcome."""
     lines = [line for line in output.splitlines() if COUNT.search(line)]
@@ -100,12 +117,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="test files or folders (default: tests)")
     parser.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 8),
                         help="how many at a time (default: %(default)s)")
+    parser.add_argument("--share", type=_share, default=(1, 1), metavar="K/N",
+                        help="run only share K of N equal ones, one for each machine")
     parser.add_argument("--times", action="store_true",
                         help="print how long each process took, with its files")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs takes 1 or more")
-    pytest, files = pytest_command(), files_under(args.paths)
+    pytest, files = pytest_command(), share_of(files_under(args.paths), args.share)
     if not files:
         raise SystemExit("run_tests: no test files there")
     temp = Path(tempfile.mkdtemp(prefix="tcw-tests-")).resolve()

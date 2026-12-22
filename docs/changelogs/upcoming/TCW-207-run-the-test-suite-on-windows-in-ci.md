@@ -5,4 +5,4 @@
 
 ## Internal
 
-- CI runs the whole suite on Windows, on Python 3.11 and 3.14, and each job ends after 60 minutes (TCW-207). `.gitattributes` checks text out with `\n` on every system. 27 tests written since the suite last ran on Windows are corrected for it.
+- CI runs the whole suite on Windows, on Python 3.11 and 3.14, in two halves each, and each job ends after 60 minutes (TCW-207). `scripts/run_tests.py --share K/N` runs one of N equal shares of the test files. `.gitattributes` checks text out with `\n` on every system. 27 tests written since the suite last ran on Windows are corrected for it.
