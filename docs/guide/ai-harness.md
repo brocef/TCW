@@ -19,6 +19,7 @@ start the same skill the way that harness does; see
     - [Pause and resume](#pause-and-resume)
     - [Work without you](#work-without-you)
 - [Every skill](#every-skill)
+- [Giving skills your own instructions](#giving-skills-your-own-instructions)
 - [Differences between harnesses](#differences-between-harnesses)
 
 ## Before you start
@@ -168,8 +169,16 @@ starts them when they help; you can also ask for one by name.
 | `reviewer`        | Checks a finished change against its spec and plan, and recommends a verdict.           |
 | `backlog-auditor` | Checks whether one unfinished item is still right, by comparing its claims to the code. |
 
-A project can change what most of these do by attaching its own instructions; see
-[Configuration](configuration.md#stages-and-their-bindings).
+## Giving skills your own instructions
+
+Several of these skills read part of their instructions from your project's
+configuration when they start. You can add your team's rules to TCW's text, or
+replace it, without editing a skill: for example, what a spec must cover, how a
+new work item is filed, or how a capability is worded.
+
+The configuration guide
+[lists the skills that support this](configuration.md#skills-that-read-your-projects-instructions),
+with the setting for each and TCW's default text.
 
 ## Differences between harnesses
 

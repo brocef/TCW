@@ -36,6 +36,7 @@ configuration commands actually use, and where each value came from.
 - [When a parent is not on this machine](#when-a-parent-is-not-on-this-machine)
 - [Whose problem a mistake is](#whose-problem-a-mistake-is)
 - [Stages and their bindings](#stages-and-their-bindings)
+- [Skills that read your project's instructions](#skills-that-read-your-projects-instructions)
 - [How hooks run](#how-hooks-run)
 - [Declaring which documents track which changes](#declaring-which-documents-track-which-changes)
 - [Example: keeping git in step with each stage change (something your project adds)](#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)
@@ -436,19 +437,86 @@ A `skill:` in a `post` list is reported for the agent to run, never run by
 TCW. A `skill:` in a `pre` list is refused: a check that is only reported would
 always pass.
 
-**Procedures** are TCW's instructions that are not stages, such as
-`documentation-sync` and `search`; `tcw work procedure <id>` prints one.
-`work.procedures.<id>` takes the same text bindings as a stage's `prompt`,
-composed the same way; the ids are listed in
-[`work.md`](../../skills/configure/references/work.md#workprocedures).
+## Skills that read your project's instructions
 
-Your own rules for how a capability record or a taxonomy term is worded go in
-`capabilities.procedures.create` and `taxonomy.procedures.create`, printed by
-`tcw capabilities procedure create` and `tcw taxonomy procedure create` and read
-by the `capabilities-create` and `taxonomy-create` skills; see
-[`work.md`](../../skills/configure/references/work.md#capabilitiesprocedures).
-Like every procedure, they are each project's own and never reach a child
-project.
+Some of TCW's skills hold only part of their instructions. The rest is text
+`tcw` composes from your configuration when the skill starts, so you can change
+what the skill does without editing the skill. Claude Code puts that text into
+the skill as it loads, which it calls **dynamic context injection**; in Codex
+and Pi the agent runs the command the skill names and reads the same text.
+
+These are the skills that read it, and TCW's own text for each, which is what
+they read until you configure something:
+
+| Skill                                                                    | What your text changes                                              | Key to set                           | TCW's default text                                                      |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                     | how an agent works one stage                                        | `work.stages.<stage>.prompt`         | one per stage, listed below                                             |
+| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                 | the same text, when a subagent works the stage                      | `work.stages.<stage>.prompt`         | one per stage, listed below                                             |
+| [`work-create`](../../skills/work-create/SKILL.md)                       | how an idea becomes a work item                                     | `work.procedures.create-work`        | [`create-work`](../../tcw/work/procedures/create-work.md)               |
+| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)       | how work is stopped, and what is saved for resuming it              | `work.procedures.pause-work`         | [`pause-work`](../../tcw/work/procedures/pause-work.md)                 |
+| [`documentation-sync`](../../skills/documentation-sync/SKILL.md)         | how the documents a change must update are decided                  | `work.procedures.documentation-sync` | [`documentation-sync`](../../tcw/work/procedures/documentation-sync.md) |
+| [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) | who advises the agent, and what it does where a person would decide | `work.procedures.unattended-work`    | [`unattended-work`](../../tcw/work/procedures/unattended-work.md)       |
+| [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | how GitHub issues are sorted and answered                           | `work.procedures.triage-issues`      | [`triage-issues`](../../tcw/work/procedures/triage-issues.md)           |
+| [`capabilities-create`](../../skills/capabilities-create/SKILL.md)       | how a capability record is worded                                   | `capabilities.procedures.create`     | [`create`](../../tcw/capabilities/procedures/create.md)                 |
+| [`taxonomy-create`](../../skills/taxonomy-create/SKILL.md)               | how a taxonomy term is worded                                       | `taxonomy.procedures.create`         | [`create`](../../tcw/taxonomy/procedures/create.md)                     |
+
+The default text of each stage: [`inbox`](../../tcw/work/prompts/inbox.md),
+[`request`](../../tcw/work/prompts/request.md),
+[`spec`](../../tcw/work/prompts/spec.md),
+[`plan`](../../tcw/work/prompts/plan.md),
+[`implement`](../../tcw/work/prompts/implement.md),
+[`review`](../../tcw/work/prompts/review.md),
+[`qa`](../../tcw/work/prompts/qa.md)
+and [`postmortem`](../../tcw/work/prompts/postmortem.md).
+
+Some of these files hold paragraphs for both places work can be kept, the
+filesystem and Jira. An agent gets only the ones for your project's backend.
+
+`work.stages.<stage>.prompt` is described under
+[Stages and their bindings](#stages-and-their-bindings). The other keys name
+**procedures**: TCW's instructions that are not stages. Each takes a list of the
+same text bindings, composed the same way, so `inherit: true` adds your text to
+TCW's and a list without it replaces TCW's. The two `create` procedures do not
+accept `when:`, because their commands take no work item:
+
+```yaml
+work:
+    procedures:
+        create-work:
+            - inherit: true
+            - blob: Give every new item a priority.
+capabilities:
+    procedures:
+        create:
+            - inherit: true
+            - file: .tcw/prompts/procedures/create-capability.md
+```
+
+To see the text a skill will read, run the command it runs:
+`tcw work stage prompt <stage> [<item>]`, `tcw work procedure <id>`,
+`tcw capabilities procedure create` or `tcw taxonomy procedure create`. With
+`--no-exec`, each lists the bindings that would be used instead.
+
+- **Some rules stay TCW's.** Most of these skills also hold rules your text
+  cannot turn off, such as asking you before anything is posted to a GitHub issue.
+- **Skills without a row can still follow your text.** The
+  [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md),
+  [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md) and
+  [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md)
+  skills work through the stages, so they follow your stage instructions. The
+  [`work`](../../skills/work/SKILL.md) skill reads two more procedures when
+  you ask for what they cover: [`search`](../../tcw/work/procedures/search.md), for
+  a question about the board, and
+  [`audit-backlog`](../../tcw/work/procedures/audit-backlog.md), for a review of the
+  unfinished items.
+- **They are each project's own.** Like a stage's bindings, a procedure's text
+  never reaches a child project.
+
+The exact rules for each key are in the reference:
+[`work.procedures`](../../skills/configure/references/work.md#workprocedures),
+[`capabilities.procedures`](../../skills/configure/references/work.md#capabilitiesprocedures)
+and
+[`taxonomy.procedures`](../../skills/configure/references/work.md#taxonomyprocedures).
 
 ## How hooks run
 

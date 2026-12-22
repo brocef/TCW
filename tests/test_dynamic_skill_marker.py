@@ -112,3 +112,22 @@ def test_the_key_points_at_the_rules(skill):
     assert "#" in line and "../README.md" in line, (
         f"{skill.parent.name}: the dynamic_skill line must end in a comment "
         f"naming ../README.md (skills/README.md): {line!r}")
+
+
+GUIDE = REPO / "docs" / "guide" / "configuration.md"
+
+
+def test_the_configuration_guide_lists_every_skill_a_project_can_configure():
+    """The guide's table has one row per `dynamic_skill: true` skill, and the
+    section links TCW's default text for every stage and procedure."""
+    section = GUIDE.read_text(encoding="utf-8").split(
+        "\n## Skills that read your project's instructions\n")[1].split("\n## ")[0]
+    listed = re.findall(r"^\|\s*\[`([^`]+)`\]\(\.\./\.\./skills/", section, re.M)
+    dynamic = [p.parent.name for p in SKILLS if front_matter(p)["dynamic_skill"]]
+    assert sorted(listed) == sorted(dynamic)
+
+    linked = set(re.findall(r"\(\.\./\.\./(tcw/[^)#]+\.md)\)", section))
+    shipped = {p.relative_to(REPO).as_posix()
+               for pattern in ("tcw/work/prompts/*.md", "tcw/*/procedures/*.md")
+               for p in REPO.glob(pattern)}
+    assert linked == shipped
