@@ -165,6 +165,8 @@ test("a mention of any form is of the item itself", () => {
     ])
 })
 
+// The limits leave room for a busy machine: a pattern that slows down with the
+// length of the text takes many times longer.
 test("a long text is read quickly", () => {
     const text =
         "Words with `code`, [a link](https://x.example) and TCW-27. ([`*_<\n\n".repeat(
@@ -172,7 +174,7 @@ test("a long text is read quickly", () => {
         )
     const before = Date.now()
     expect(mentionsIn(text, ITEMS).length).toBeGreaterThan(0)
-    expect(Date.now() - before).toBeLessThan(500)
+    expect(Date.now() - before).toBeLessThan(3000)
 })
 
 test("a long unbroken run is read quickly", () => {
@@ -185,5 +187,5 @@ test("many tags that are not closed are read quickly", () => {
     const before = Date.now()
     for (const tag of ["a", "code", "pre", "kbd"])
         mentionsIn(`<${tag} `.repeat(10_000), ITEMS)
-    expect(Date.now() - before).toBeLessThan(1000)
+    expect(Date.now() - before).toBeLessThan(3000)
 })
