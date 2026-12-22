@@ -290,3 +290,8 @@ display setting:
 
 An adversarial review on 2026-12-22 found six blocking faults in this spec's first draft.
 Rules 4 to 9 and the criteria were rewritten in answer.
+
+Building it showed that the mod needs Claude Code 2.1.299 or newer. Versions 2.1.287 and
+2.1.296 refuse a mod that passes `$` to a function in another file, and an installed
+plugin then says nothing in the chat. Joining the mod into one file would load there. It
+was turned down: it would serve 11 published versions, whose hooks and skills work anyway.
