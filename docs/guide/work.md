@@ -504,6 +504,9 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   and an item is listed when it carries **any** of the tags given. In Jira
   mode, tags are the ticket's labels. `--scope` adds the items of related
   projects ([the command line](cli.md) describes it).
+  `--sort created`, `priority`, `effort` or `title` orders them, each child
+  after its parent; `--order asc` or `desc` chooses the direction.
+  `--limit <n>` prints the first ones only.
 - **`tcw work show <item>`** prints everything about one item: its properties,
   its request and its comments, newest first. `--json` prints the same as one
   JSON object.

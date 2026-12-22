@@ -25,6 +25,7 @@ from tcw.prompt_output import print_resolution as _print_resolution, resolved as
 from tcw.store.base import normalize_tag
 from tcw.store.fs import FsProjectRegistry, find_project_root
 from tcw.stdin import read_piped_stdin
+from tcw.limit import cut, limit_option, print_sections
 from tcw.work.advance import advance as advance_item, discard as discard_item
 from tcw.work.backend import Query, WorkBackend, folder_disagreement
 from tcw.work.jira.backend import KEY, JiraBackend
@@ -37,6 +38,7 @@ from tcw.work.model import (
 from tcw.work.open import (existing_item, external_stages_of, name_item, open_backend,
                            project_facts, read_layered, read_work_config,
                            resolve_work_input)
+from tcw.work.order import DEFAULT_ORDER, ordered
 from tcw.work.record import item_record, readable
 from tcw.work.scoped import COUNTED_ACROSS
 from tcw.output import path_text
@@ -296,6 +298,8 @@ def _list(args) -> int:
         table_stage(name)              # an unknown stage is a usage error
     if args.mine:
         _alone(args, "--mine")
+    if args.order is not None and args.sort is None:
+        raise UsageError("--order needs --sort: it is the direction of a sort key")
     root = project_root()
     covered = _covered(args, root)
     backend = open_backend(root)
@@ -311,14 +315,29 @@ def _list(args) -> int:
                   all=args.all)
     if covered is not None:
         return _list_scope(args, covered, backend, query, assignee)
-    items = backend.list(query)
+    items = _printed(args, [(backend.project, backend.list(query))])
     if args.json:
         every = _readable(backend)
         print_json("items", [item_record(i, every, _layout(backend)) for i in items])
-        return codes.OK
-    for item in items:
-        print(item.slug)
     return codes.OK
+
+
+def _printed(args, projects: list[tuple[str, list]]) -> list:
+    """Each project's items in the order `--sort` asks for and as many as
+    `--limit` lets through (TCW-50), printed unless `--json` is given, whose
+    document holds the items returned."""
+    if args.sort is not None:
+        projects = [(name, ordered(items, args.sort, args.order))
+                    for name, items in projects]
+    if args.limit is not None:
+        sections = cut(projects, args.limit)
+        print_sections(sections, None if args.json else lambda item: item.slug)
+        return [item for section in sections for item in section.rows]
+    items = [item for _, items in projects for item in items]
+    if not args.json:
+        for item in items:
+            print(item.slug)
+    return items
 
 
 def _list_scope(args, covered, backend: WorkBackend, query: Query,
@@ -336,13 +355,13 @@ def _list_scope(args, covered, backend: WorkBackend, query: Query,
     if scoped.bad:
         _say("warning: these items could not be read, so blocks and children "
              "may be incomplete: " + ", ".join(scoped.bad))
+    items = _printed(args, [(name, items) for name, items, _ in scoped.by_project])
     if args.json:
-        print_json(None, {"items": [item_record(i, scoped.every, _layout(b))
-                                    for i, b in scoped.items()],
+        holds = {name: held for name, _, held in scoped.by_project}
+        print_json(None, {"items": [item_record(i, scoped.every,
+                                                _layout(holds[i.slug.project]))
+                                    for i in items],
                           **_projects(covered)})
-        return codes.OK
-    for item, _ in scoped.items():
-        print(item.slug)
     return codes.OK
 
 
@@ -598,12 +617,18 @@ def _move_item(args) -> int:
 
 def _tickets_list(args) -> int:
     tickets, query = inbox(open_backend(project_root()))
-    if args.json:
+    waiting = len(tickets)
+    if args.limit is not None:
+        sections = cut([("tickets", tickets)], args.limit)
+        print_sections(sections, None if args.json else lambda ticket: ticket["key"])
+        if args.json:
+            print_json("tickets", sections[0].rows)
+    elif args.json:
         print_json("tickets", tickets)
     else:
         for ticket in tickets:
             print(ticket["key"])
-    _say(f"{len(tickets)} ticket{'' if len(tickets) == 1 else 's'} waiting in Jira to "
+    _say(f"{waiting} ticket{'' if waiting == 1 else 's'} waiting in Jira to "
          f"become items")
     _say(f"JQL: {query}")
     return codes.OK
@@ -956,6 +981,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = command(cmds, "list", help="list items",
                 prints="one full identifier per line, or --json", writes="nothing",
                 examples=["list", f"list --stage {start_stage()} --tag auth",
+                          "list --sort created --limit 10",
                           "list --all --json", "list --scope down --json"])
     p.add_argument("--stage", action="append",
                    help=f"only items at this stage; repeat for more ({stages})")
@@ -968,6 +994,14 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                    help="only items assigned to you: user.name, or your Jira account")
     p.add_argument("--all", action="store_true",
                    help="include items that have ended")
+    p.add_argument("--sort", choices=tuple(DEFAULT_ORDER),
+                   help="order each project's items by this, children after their "
+                        "parent and items without it last (default: the order the "
+                        "items are kept in)")
+    p.add_argument("--order", choices=("asc", "desc"),
+                   help="the direction of --sort (default: "
+                        + ", ".join(f"{k} {v}" for k, v in DEFAULT_ORDER.items()) + ")")
+    limit_option(p)
     scope_options(p)
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "items": [...]}, and "projects" when '
@@ -1140,6 +1174,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p = command(verbs, "list", help="tickets waiting to become items",
                 prints="one ticket key per line, or --json", writes="nothing",
                 examples=["tickets list", "tickets list --json"])
+    limit_option(p, each="the ")
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "tickets": [...]}')
     p.set_defaults(stores_written=(), func=_tickets_list)

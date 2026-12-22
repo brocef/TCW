@@ -21,6 +21,7 @@ from tcw.scope import scope_options
 from tcw.tree_scope import (LEFT_OUT, active_store, covered_for, missing_key, name_line,
                             print_rows, refuse_local, scope_keys, show_lines, show_row,
                             term_detail, warn_incomplete)
+from tcw.limit import limit_option
 from tcw.stdin import read_piped_stdin
 from tcw.store.base import NotASlug
 from tcw.store.fs import FsTaxonomyStore, find_component_project, no_store_here
@@ -48,12 +49,13 @@ def _list(args: argparse.Namespace) -> int:
     # Parsed before any store is read, so a malformed filter is a usage
     # error alone (TCW-179 spec D6.7).
     labels = parse_filter(args.label or [])
-    return print_rows(_covered(args), NAME, args.json, labels=labels)
+    return print_rows(_covered(args), NAME, args.json, limit=args.limit, labels=labels)
 
 
 def _search(args: argparse.Namespace) -> int:
     labels = parse_filter(args.label or [])
-    return print_rows(_covered(args), NAME, args.json, query=args.query, labels=labels)
+    return print_rows(_covered(args), NAME, args.json, limit=args.limit,
+                      query=args.query, labels=labels)
 
 
 def _show(args: argparse.Namespace) -> int:
@@ -185,6 +187,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pl.add_argument("--local", action="store_true", help=argparse.SUPPRESS)
     scope_options(pl)
     _label_filter(pl)
+    limit_option(pl)
     pl.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                          'scope is not own')
@@ -265,6 +268,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pse.add_argument("query", help="text matched case-insensitively in names + descriptions")
     scope_options(pse)
     _label_filter(pse)
+    limit_option(pse)
     pse.add_argument("--json", action="store_true",
                      help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                           'scope is not own')

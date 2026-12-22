@@ -4,6 +4,7 @@ The `edit` and `advance` halves of AC 3's key-typing case need writes; they
 are in `test_jira_write.py` and `test_jira_advance.py`.
 """
 
+import json
 from datetime import date, datetime, timezone
 
 import pytest
@@ -251,3 +252,33 @@ def test_mine_says_jira_was_the_problem(jira_project, tcw, switch, code, cause, 
     assert (result.code, result.out) == (code, ""), result
     assert cause in result.err and "no identity" not in result.err, result.err
     assert len(result.err.splitlines()) == 1, result.err
+
+
+# -- sorting and limiting (TCW-50) -------------------------------------------------
+
+
+def test_sort_and_limit_ask_jira_for_nothing_more(jira_project, tcw):
+    made = {name: jira_project.item(name, name.lower(), priority=priority)[1]
+            for name, priority in (("B", "Low"), ("A", "Highest"), ("C", None))}
+    log = jira_project.fake.log
+    whole = tcw(["list"], jira_project.root)
+    assert whole.out.split() == [f"tcw.work/{made[name]}" for name in "BAC"], whole
+    asked = list(log)
+    log.clear()
+    ran = tcw(["list", "--sort", "priority", "--limit", "2"], jira_project.root)
+    assert ran.out.split() == [f"tcw.work/{made[name]}" for name in "AB"], ran
+    assert "# tcw (2 of 3)" in ran.err and "and 1 additional row" in ran.err, ran
+    assert log == asked
+
+
+def test_waiting_tickets_are_limited_and_all_counted(jira_project, tcw):
+    keys = [jira_project.fake.ticket(f"T{n}", project="TCW", status="To Do").key
+            for n in range(3)]
+    whole = tcw(["tickets", "list"], jira_project.root)
+    assert sorted(whole.out.split()) == sorted(keys) and "#" not in whole.err, whole
+    ran = tcw(["tickets", "list", "--limit", "1"], jira_project.root)
+    assert ran.out.split() == whole.out.split()[:1], ran
+    assert "# tickets (1 of 3)\nand 2 additional rows\n3 tickets waiting" in ran.err, ran
+    listed = json.loads(tcw(["tickets", "list", "--limit", "1", "--json"],
+                            jira_project.root).out)
+    assert [ticket["key"] for ticket in listed["tickets"]] == ran.out.split()
