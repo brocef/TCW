@@ -20,7 +20,7 @@ Changed: `cli/inherit-configuration-from-parents` and `work/keep-work-items-in-j
 ## Design
 
 1. With the filesystem backend, `work.jira` is not used by the project and is no finding, whether or not the project lists children: a parent does not always know who inherits from it.
-2. A key under it that TCW does not know, and a value that is not a mapping, are still errors in the project that wrote them, since that is where they can be corrected. A key that is missing is not: a child may set it.
+2. What is wrong with it whoever reads it, an unknown key or a value that cannot be, is still an error in the project that wrote it, since that is where it can be corrected. A key that is missing is not: a child may set it. (The first version checked only the names of keys; the review of 2026-12-22 showed that a wrong value then failed nobody's validation, while every work command of the child failed.)
 3. Somebody who meant to use Jira and forgot `backend: jira` is still told: each stage's `status` is an error that names `backend: jira`.
 4. A child reads the settings as it does today.
 
@@ -36,7 +36,7 @@ UC-4 and UC-5 (a planning workspace, and a Jira project shared by several projec
 
 1. A parent with files and a `work.jira` holding `site` and `credentials` passes `tcw validate`, and `tcw work list` works in it.
 2. A child of it with `backend: jira` gets both values.
-3. `work.jira.sight` in that parent is an error in the parent. A missing `project` is not.
+3. `work.jira.sight`, and a `site` of `5`, in that parent are errors in the parent. A missing `project` is not.
 4. A project with a `status` on a stage and no `backend: jira` is still refused.
 5. `tcw migrate` still plans such a file without a blocker, unless a stage holds a `status`.
 

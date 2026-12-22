@@ -429,3 +429,8 @@ def test_a_term_of_another_project_than_project_is_refused(family, shared):
         shown = shared.get(f"/api/taxonomy/{key}?scope=up{project}")
         assert shown.status == 200, shown.body
         assert shown.json["term"]["full-id"] == "docs.taxonomy/plan"
+
+
+def test_the_form_offers_every_status(shared):
+    offered = shared.get("/api/project").json["capabilityScales"]["status"]
+    assert offered == ["Blocked", "Delegated", "Missing", "Omitted", "Partial", "Supported"]

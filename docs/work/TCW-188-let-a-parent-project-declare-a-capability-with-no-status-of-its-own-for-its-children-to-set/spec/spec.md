@@ -19,14 +19,14 @@ A capability has one of five statuses (`CAP_STATUSES`, `tcw/store/base.py:1342`)
 ## Non-goals
 
 - Refusing the status in a project that has no children. The issue asks for that, and TCW cannot know it: a parent never has to name its children (`docs/guide/multi-repo.md`, "A parent never has to name its children"), so a library that others read would be refused for no fault.
-- A report in the parent about its children. Whether they have done it is theirs to answer, the parent often cannot correct it, and a child that is not on this machine would be missed. `tcw capabilities list --scope down --status Delegated` shows it.
+- A report in the parent about its children. Whether they have done it is theirs to answer, the parent often cannot correct it, and a child that is not on this machine would be missed. `tcw capabilities show <path> --scope down` shows each listed child's status.
 - Making the warning an error. `tcw validate` exits 0 on warnings today.
 
 ## Design
 
 1. A sixth status, `Delegated`. `Unset` would read as no status at all, which is an error, and `Abstract` is a programmers' word.
 2. Everything that takes or shows a status takes it: `add`, `set`, `list --status`, the web app's form.
-3. `tcw validate` warns, for each capability whose status in this project is `Delegated` and is set by another project: `its status is Delegated by '<project>', and this project has not set its own; set one with tcw capabilities set <path> --status <status>, or write Delegated here to leave it to the projects that inherit from this one`. It is asked of everything the project sees, not only of its own records.
+3. `tcw validate` warns, for each capability whose status in this project is `Delegated` and is set by another project: `its status is Delegated by '<project>', and this project has not set its own; set one with tcw capabilities set <path> --status <status>, or write Delegated here to leave it to the projects that inherit from this one`. It is asked of everything the project sees, not only of its own records. A record that only clears the status with `null` has not set one.
 4. A project in the middle that passes the choice on writes `Delegated` itself. It gets no warning, and the projects below it are told that the choice comes from it.
 5. `Gaps` and `Blocked by` say what is wrong with a delivery, and nothing is delivered here. A record that is `Delegated` and has one of them, its own or an inherited one, is an error that names the field and says how to clear it. `add` refuses it, as it refuses a `Partial` without `Gaps`; `set` leaves it to `validate`, as it does there.
 6. `drift` and the check on completing a work item need no change: `drift` lists an inherited capability until the project rules on it, and writing `Delegated` is a ruling. Only `Missing` stops a new capability at completion (`tcw/work/gates.py:342`).
@@ -67,7 +67,7 @@ All in `tests/test_delegated_status.py` unless named.
 | 5   | n/a | n/a | n/a | `test_gaps_and_blockers_do_not_belong` | n/a |
 | 6   | n/a | n/a | n/a | n/a | `test_drift_lists_it_until_ruled_on` |
 | 7   | n/a | `test_one_capability_by_name` | n/a | n/a | n/a |
-| 8   | `test_the_web_app_offers_it` | n/a | n/a | n/a | n/a |
+| 8   | `test_the_form_offers_every_status` in `tests/serve/test_scope.py` | n/a | n/a | n/a | n/a |
 
 ## Risks
 

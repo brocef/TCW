@@ -3,13 +3,12 @@ is a bare repository in the test's own folder."""
 
 from __future__ import annotations
 
-import shutil
-
 import pytest
 
 from tcw.output import path_text
 from tests.provision_support import (make_remote, project_files, real_git,
                                      stand_in_git, version_line)  # noqa: F401
+from tests.removal import remove_tree
 from tests.test_project_provision import app_project, provision, staging_left
 from tests.test_project_files_cli import tcw
 
@@ -56,7 +55,7 @@ def test_a_branch_for_one_project(lib, tmp_path):
     missing = tcw(app, "validate")
     assert missing.code == 1 and "no taxonomy entry lib.taxonomy/new-term" in \
         missing.out + missing.err, missing
-    shutil.rmtree(tmp_path / "lib")
+    remove_tree(tmp_path / "lib")             # git's read-only files, on Windows
     done = provision(app, "--branch", "lib=feat/x")
     assert done.code == 0, done
     assert " at feat/x → " in done.err
@@ -193,3 +192,56 @@ def test_a_dry_run_asks_nobody(lib, tmp_path, stand_in_git):
     assert done.code == 0, done
     assert " at feat/x → " in done.err
     assert not (tmp_path / "lib").exists()
+
+
+def test_the_settings_of_this_repository_play_no_part(lib, tmp_path):
+    # As in the clone: one that sends the address elsewhere would have the
+    # wrong repository answer, and one holding a token would send it along.
+    app, remote = lib
+    real_git(app, "init", "-q")
+    other = make_remote(tmp_path, "without", project_files("lib"))
+    real_git(app, "config", f"url.{other}.insteadOf", str(remote))
+    done = provision(app, "--try-branch", "feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"
+
+
+def test_a_repository_git_cannot_read(lib, tmp_path):
+    app, _ = lib
+    if (app / ".git").is_dir():
+        remove_tree(app / ".git")
+    (app / ".git").write_text("not a git file\n")
+    done = provision(app, "--try-branch", "feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"
+
+
+def test_only_a_branch_of_exactly_that_name(lib):
+    # git reads the name as a pattern: `feat/*` finds `feat/x`.
+    app, _ = lib
+    done = provision(app, "--branch", "lib=feat/*")
+    assert done.code == 1 and "has no branch 'feat/*'" in done.err, done
+
+
+def test_a_project_that_came_with_another_ones_clone(tmp_path):
+    """`two` is named only by `one`, whose clone brings it."""
+    remote = make_remote(tmp_path, "pair", {
+        **project_files("one", at="one", parents=["two"]), **project_files("two", at="two")})
+    branch_with(tmp_path, "pair", "feat/x", {"note": "x"})
+    web = app_project(tmp_path, name="web", parents=["one"], manifest={
+        "one": {"path": "../pair/one", "subfolder": "one", "repository": str(remote)}})
+    done = provision(web, "--branch", "two=feat/x")
+    assert done.code == 1, done
+    assert "'two' came with the clone in" in done.err and "which is at 'main'" in done.err
+    remove_tree(tmp_path / "pair")
+    # At its repository's default branch, which is the one asked for.
+    assert provision(web, "--branch", "two=main").code == 0
+    remove_tree(tmp_path / "pair")
+    assert provision(web, "--branch", "one=feat/x", "--branch", "two=feat/x").code == 0
+
+
+def test_a_dry_run_names_a_project_it_does_not_know(lib, stand_in_git):
+    app, _ = lib
+    done = provision(app, "--dry-run", "--branch", "libb=feat/x")
+    assert done.code == 0, done
+    assert "libb: not among the projects to fetch now" in done.err

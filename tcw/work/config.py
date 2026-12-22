@@ -515,8 +515,8 @@ def parse_work_config(mapping: Any, origins: Mapping[KeyPath, Any] | None = None
         # that inherit from it, and it does not always know who they are
         # (TCW-145). What is wrong with them whoever reads them is said here,
         # where it can be corrected.
-        from tcw.work.jira.config import name_problems
-        for problem in name_problems(mapping["jira"]):
+        from tcw.work.jira.config import problems_for_children
+        for problem in problems_for_children(mapping["jira"]):
             problems.add(problem.key_path, problem.message)
 
     path = mapping.get("path")

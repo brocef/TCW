@@ -272,6 +272,8 @@ def _credential_problems(name: str, mapping: dict) -> list[str]:
 #: The sections whose own keys `unknown_keys` checks. `work:` reports its keys
 #: as errors, and `user:` is refused whole in a shared file.
 _CHECKED_SECTIONS = ("taxonomy", "capabilities")
+#: Removed from them in 4.0, and refused by the store itself.
+_REMOVED_FROM_SECTIONS = ("extends",)
 #: Known, and an error in a shared file, so never offered as one to write there.
 _PERSONAL = {("user",)}
 
@@ -290,7 +292,8 @@ def unknown_keys(mapping: Mapping) -> list[tuple[KeyPath, str]]:
                        if len(path) == len(at) + 1 and path[:-1] == at
                        and path not in _PERSONAL)
         for key in values:
-            if key in known or not follows_naming_rule(key) or (not at and key in skipped):
+            if key in known or not follows_naming_rule(key) or key in (
+                    _REMOVED_FROM_SECTIONS if at else skipped):
                 continue
             near = get_close_matches(key, known, n=1)
             found.append(((*at, key), "TCW does not know this key, so it is ignored; " + (

@@ -430,6 +430,8 @@ def test_a_parent_with_files_may_hold_jira_settings(tmp_path, run):
 @pytest.mark.parametrize("jira,where", [
     ({"sight": "x"}, "work.jira.sight"),
     ({"fields": {"itm": "x"}}, "work.jira.fields.itm"),
+    ({"site": 5}, "work.jira.site"), ({"timeout": "soon"}, "work.jira.timeout"),
+    ({"credentials": {"email-env": "me@example.net"}}, "work.jira.credentials.email-env"),
     ({"credentials": "x"}, "work.jira.credentials"), ("x", "work.jira")])
 def test_a_mistake_in_settings_for_children_is_the_parents(tmp_path, jira, where):
     [problem] = problems(load_config(made(tmp_path, "org", work={"jira": jira})))

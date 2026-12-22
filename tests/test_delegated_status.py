@@ -52,10 +52,12 @@ def test_a_project_that_set_none_is_told(pair):
     assert message.startswith("its status is Delegated by 'base', and 'app' has not set "
                               f"its own: set one with tcw capabilities set {PATH} ")
     done = tcw(app, "validate")
-    assert done.code == 0 and message in done.err + done.out
+    assert done.code == 0 and f"base.capabilities/{PATH}: {message}" in done.err + done.out
     # A record of its own that sets no status is no answer either.
     write_cap(app, PATH, complete=False, Priority="P1")
     assert told(app) == [message]
+    [finding] = [f for f in store(app).check() if f.severity == "warning"]
+    assert finding.where == f"docs/capabilities/{PATH}/tcw-capability.yaml"
     write_cap(app, PATH, complete=False, Status="Supported")
     assert told(app) == []
 
@@ -108,7 +110,10 @@ def test_one_capability_by_name(pair):
     assert told(app, "other/thing") == []
 
 
-def test_the_web_app_offers_it():
-    from tcw.store.base import CAP_STATUSES
-    from tcw.serve import work
-    assert "Delegated" in CAP_STATUSES and work.CAP_STATUSES is CAP_STATUSES
+def test_a_status_only_cleared_is_not_set(pair):
+    _, app = pair
+    store(app).set(PATH, {"Status": None})
+    [message] = told(app)
+    assert "by 'base'" in message
+    store(app).set("other/thing", {"Status": None})
+    assert len(told(app)) == 1, "nothing was delegated there"

@@ -1,3 +1,3 @@
 ## Changed
 
-- `work.jira` in a project without `backend: jira` is no longer an error (TCW-145). Unknown keys under it, and values that are not mappings, still are (`name_problems` in `tcw/work/jira/config.py`).
+- `work.jira` in a project without `backend: jira` is no longer an error (TCW-145). Every other problem in the block still is, except a missing key, which a child may set (`problems_for_children` in `tcw/work/jira/config.py`).

@@ -61,7 +61,8 @@ def test_every_known_key_is_silent():
 
 def test_a_key_with_an_error_gets_no_warning(app):
     assert unknown_keys({"Bad_Key": 1, 3: 1, "projects": {}, "connected-projects": {},
-                         "user": {"name": "a"}}) == []
+                         "user": {"name": "a"}, "taxonomy": {"extends": ["x"]},
+                         "capabilities": {"extends": ["x"]}}) == []
 
 
 def test_no_other_command_says_it(app):

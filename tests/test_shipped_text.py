@@ -35,6 +35,10 @@ GIT_WORDS = re.compile(
 
 # Exact phrases the git scan accepts, each a fact rather than an instruction.
 GIT_ALLOWED = {
+    "skills/setup/references/project.md": {
+        "--branch <id>=<branch>": "the options of `tcw project provision` that name what to fetch (TCW-189)",
+        "--try-branch=<branch>": "the options of `tcw project provision` that name what to fetch (TCW-189)",
+    },
     "skills/extras-report/SKILL.md": {
         "repository, branch and directory names":
             "advice on anonymizing an example in a bug report, not on running git "
@@ -46,6 +50,9 @@ GIT_ALLOWED = {
             "(TCW-75 spec, Design 6; TCW-72 spec, Risks)",
     },
     "skills/configure/references/projects.md": {
+        "`--branch <id>=<branch>`": "the options of `tcw project provision` that name what to fetch (TCW-189)",
+        "`--try-branch=<branch>`": "the options of `tcw project provision` that name what to fetch (TCW-189)",
+        "#fetching-at-another-branch-for-one-run": "the guide's heading on them",
         "`<url>#<branch>`":
             "the written shape of a manifest entry's `repository` value "
             "(`tcw/store/manifest.py:42-58`), not an instruction to run git "

@@ -22,7 +22,7 @@ In a copy of an example project, `taxonmy:` with a `path:` under it, added to `.
 
 1. `tcw validate` warns for each key of `.tcw/tcw-config.yaml` that `known_keys()` (`tcw/config_keys.py`) does not hold: `<key>: TCW does not know this key, so it is ignored; the known ones are …`. The finding names the file. The personal file and the user-wide file need no such check: what they may set is a fixed list, and anything else in them is already an error (`_allowed`, `tcw/config.py:611`).
 2. A key that breaks the naming rule is already an error and gets no second finding.
-3. A key TCW removed and refuses (`projects`, `connected-projects`) keeps its own error, and gets no warning.
+3. A key TCW removed and refuses (`projects`, `connected-projects`, and `extends` under the two sections) keeps its own error, and gets no warning.
 4. A key one edit away from a known one is named: `did you mean 'taxonomy'?`.
 
 ## Abstraction litmus test

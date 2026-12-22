@@ -25,12 +25,12 @@ A child project's change that needs an unmerged change of its parent cannot be v
 1. `tcw project provision --branch <id>=<branch>`, repeatable: project `<id>` is cloned at `<branch>` in place of the branch its manifest entry names. The address and the folder still come from the entry. When the repository has no such branch, that project is refused and nothing is cloned for it.
 2. `--try-branch <branch>`: every project this run fetches is cloned at `<branch>` when its repository has a branch of that name, and at the manifest's otherwise. A repository that cannot be asked is a failure, never "it has none". An empty value counts as not given, since a CI variable such as GitHub's `GITHUB_HEAD_REF` is empty outside a pull request.
 3. `--branch` wins over `--try-branch` for the project it names.
-4. Whether the repository has the branch is asked of it with `git ls-remote --heads`, without a prompt, after the line that says which repository is contacted. The line for each clone names the branch that is used.
+4. Whether the repository has the branch is asked of it with `git ls-remote --heads`, without a prompt, after the line that says which repository is contacted. The line for each clone names the branch that is used. It is asked from an empty folder, so that the settings of the repository the command runs in play no part, as they play none in the clone (added after the review of 2026-12-22).
 5. Projects that share one clone share its branch. A `--branch` for one of them is the branch of the clone; two that differ refuse them all, naming both options.
 6. A project named by `--branch` that is on this machine when the run starts is refused with exit code 1, before anything is fetched, stores included: `'<id>' is already on this machine at <folder>, and TCW does not switch it; switch it with git, or remove it and run this again`. Going on would validate against the wrong branch without a word, which is the fault being fixed. `--try-branch` passes such a project over with one line.
 7. A project named by `--branch` that the run never came to is a failure at the end, naming it.
 8. Usage errors (exit code 2): no `=`, an ID that is no project ID, an empty branch in `--branch`, a branch that starts with `-`, the same ID twice with different branches, and either option together with `--component`, which fetches no project.
-9. `--dry-run` contacts nothing, so for `--try-branch` its line says `at <branch> if the repository has it, else at <the manifest's>`.
+9. `--dry-run` contacts nothing, so for `--try-branch` its line says `at <branch> if the repository has it, else at <the manifest's>`. A project named by `--branch` that is not among those to fetch gets a line that says so.
 
 ## Abstraction litmus test
 

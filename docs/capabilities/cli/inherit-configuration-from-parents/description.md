@@ -10,4 +10,4 @@ As a user, I let a project take its work settings from the projects it builds on
 
 `tcw work tags add` in a child that has no list of its own writes `inherit: true` first, so it keeps following its parents' tags.
 
-A parent that keeps its own items in files may hold `work.jira` for its children. It does not use the settings, and only what is wrong whoever reads them is an error there: an unknown key, or a block that is not a mapping.
+A parent that keeps its own items in files may hold `work.jira` for its children. It does not use the settings, and every problem in them but a missing key, which a child may set, is an error there.

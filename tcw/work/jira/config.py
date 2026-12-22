@@ -35,6 +35,8 @@ REQUIRED = ("site", "project", "credentials", "fields")
 CREDENTIAL_KEYS = ("email-env", "token-env")
 FIELD_KEYS = ("project", "item", "effort", "complexity")
 REQUIRED_FIELDS = ("project", "item")
+#: What a missing key is told.
+REQUIRED_KEY = "required"
 
 
 @dataclass(frozen=True)
@@ -95,34 +97,11 @@ def _unknown(raw: dict, known: tuple[str, ...], where: KeyPath,
         problems.add((*where, key), f"unknown key; expected one of {', '.join(known)}")
 
 
-def name_problems(raw: Any) -> list[ConfigProblem]:
-    """What is wrong with a `work.jira` whoever reads it: a block that is not
-    a mapping, and a key TCW does not know. For a project that holds the
-    settings only for the projects inheriting from it (TCW-145), where a key
-    that is missing may be set by one of them."""
-    where = ("work", "jira")
-    problems = _Problems()
-    if raw is None:
-        return problems
-    block = _mapping(raw, where, problems)
-    if block is None:
-        return problems
-    _unknown(block, KEYS, where, problems)
-    for key, known in (("credentials", CREDENTIAL_KEYS), ("fields", FIELD_KEYS),
-                       ("priorities", PRIORITIES)):
-        if block.get(key) is None:
-            continue
-        inner = _mapping(block[key], (*where, key), problems)
-        if inner is not None:
-            _unknown(inner, known, (*where, key), problems)
-    return problems
-
-
 def _missing(raw: dict, required: tuple[str, ...], where: KeyPath,
              problems: _Problems) -> bool:
     absent = [k for k in required if k not in raw]
     for key in absent:
-        problems.add((*where, key), "required")
+        problems.add((*where, key), REQUIRED_KEY)
     return bool(absent)
 
 
@@ -246,3 +225,12 @@ def parse_jira_config(raw: Any) -> tuple[JiraConfig | None, list[ConfigProblem]]
                       token_env=credentials[1], fields=fields, priorities=priorities,
                       issue_type=issue_type, inbox_query=inbox_query,
                       timeout=timeout), problems
+
+
+def problems_for_children(raw: Any) -> list[ConfigProblem]:
+    """What is wrong with a `work.jira` whoever reads it, for a project that
+    holds the settings only for the projects inheriting from it (TCW-145):
+    every problem but a key that is missing, which one of them may set."""
+    if raw is None:
+        return []
+    return [p for p in parse_jira_config(raw)[1] if p.message != REQUIRED_KEY]

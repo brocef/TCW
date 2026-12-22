@@ -624,15 +624,21 @@ GitHub Actions, where `github.head_ref` is the branch of a pull request and is
 empty otherwise:
 
 ```yaml
-- run: tcw project provision --try-branch "$BRANCH"
+- run: tcw project provision "--try-branch=$BRANCH"
   env:
     BRANCH: ${{ github.head_ref }}
 - run: tcw validate
 ```
 
+Write the option and its value as one argument, as here, where the value may
+be empty: Windows PowerShell 5.1 leaves an empty argument out, and the option
+would take the next one as its value.
+
 **TCW never switches a copy that is already here.** `--branch` for a project
 that is on this machine exits 1 before anything is fetched, and names its
-folder: switch it with git, or remove it and run the command again.
+folder: switch it with git, or remove it and run the command again. After a
+run that fetched some projects and failed others, leave out `--branch` for the
+ones it fetched.
 `--try-branch` leaves such projects as they are and lists them.
 
 ### Where a clone may be placed

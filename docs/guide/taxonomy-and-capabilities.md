@@ -590,13 +590,14 @@ In each project that inherits it, `tcw validate` warns until the project has
 set a status:
 
 ```text
-warning: docs/capabilities/accounts/stay-signed-in: its status is Delegated by 'recipes', and 'recipes-mobile' has not set its own: set one with tcw capabilities set accounts/stay-signed-in --status <status>, or set Delegated to leave it to the projects that inherit from 'recipes-mobile'
+warning: recipes.capabilities/accounts/stay-signed-in: its status is Delegated by 'recipes', and 'recipes-mobile' has not set its own: set one with tcw capabilities set accounts/stay-signed-in --status <status>, or set Delegated to leave it to the projects that inherit from 'recipes-mobile'
 ```
 
 A project in the middle that does not deliver it either sets `Delegated`
 itself, and the projects below it are asked in turn. In the parent,
-`tcw capabilities list --scope down --status Delegated` lists what is left to
-others, and `tcw capabilities show <path> --scope down` each project's status.
+`tcw capabilities list --status Delegated` lists what is left to others. When
+the parent lists its children under `children:`,
+`tcw capabilities show <path> --scope down` shows each one's status.
 
 A `Delegated` capability takes no `Gaps` and no `Blocked by`, since nothing is
 delivered there. An override that sets `Delegated` over a `Partial` clears the

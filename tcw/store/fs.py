@@ -3915,6 +3915,20 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 found(f"{problem}; clear it with --field '{key}='")
         return out
 
+    @staticmethod
+    def _cleared_status(view, chain, path: str) -> tuple:
+        """`(project, Status)` of the nearest project of `chain` that gives the
+        path a status, where a nearer one wrote `null`; `(None, None)` when
+        none does."""
+        for project in chain:
+            try:
+                status = view.stores[project]._own_declaration(path).fields.get("Status")
+            except (StateFileProblem, yaml.YAMLError):
+                break
+            if status is not None:
+                return project, status
+        return None, None
+
     def _unset_findings(self, view, id_paths) -> list[Finding]:
         """A warning for each capability another project left to this one: its
         status here is `Delegated`, and this project did not write that
@@ -3926,13 +3940,22 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 found = view.combined(path)
             except (StateFileProblem, yaml.YAMLError):
                 continue                  # reported by the checks of that file
-            if found is None or found.fields.get("Status") != DELEGATED:
+            if found is None:
                 continue
             by = found.declared_by.get("Status")
-            if by == self.project_id:
+            status = found.fields.get("Status")
+            if status is None:
+                # A record that only clears the status has not set one.
+                by, status = self._cleared_status(view, found.chain, path)
+            if status != DELEGATED or by == self.project_id:
                 continue
+            # With no record of its own there is no file here to point at, so
+            # the capability inherited is named.
+            where = self._where(self._record_file(self.root / path)) \
+                if found.chain[0] == self.project_id \
+                else f"{found.chain[0]}.{self.COMPONENT}/{path}"
             out.append(Finding(
-                "warning", self._where(path),
+                "warning", where,
                 f"its status is {DELEGATED} by '{by}', and '{self.project_id}' has "
                 f"not set its own: set one with tcw capabilities set {path} --status "
                 f"<status>, or set {DELEGATED} to leave it to the projects that "
