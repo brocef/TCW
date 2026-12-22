@@ -9,7 +9,8 @@ a run described under [Notes](#notes), and "the trial" the three sessions under
 
 **Changed 2026-12-22,** after a review and the trial. The requester chose a smaller first
 version. Typing answers in the pane, putting them in the prompt box, and listing work items
-that wait for a person move to a ticket of their own.
+that wait for a person move to a ticket of their own, which is drafted and not filed yet. It is
+"the new ticket" below.
 
 ## Capability changes
 
@@ -37,7 +38,7 @@ that wait for a person move to a ticket of their own.
 
 - Typing answers in the pane, filling the prompt box, and listing work items that wait for a
   person. They are in the new ticket.
-- Finding questions in the text of a reply by program. Of the trial's seven requests made
+- Finding questions in the text of a reply by program. Of the trial's eight requests made
   only in prose, none had a question mark.
 - Claude Code's own question dialog. It waits on screen, so it does not scroll away, and
   what it asks is not listed.
@@ -91,8 +92,9 @@ different numbers (tested).
 Going back to an earlier point in the conversation restores the list as it was then. So that
 a number seen before is not given again, the highest counts are also kept in the mod's own
 storage, under the session's ID. This holds after a restart too (tested). That storage is
-Claude Code's, a file in the person's own Claude Code folder, and holds only the counts and a
-date. When a session starts, counts unused for a year are deleted.
+Claude Code's, a file in the person's own Claude Code folder, and holds only the counts: a few characters
+for each session, which nothing deletes. The mod looks them up by the session's ID each time a
+question is asked, because Claude Code raises no `session.start` after `/clear` or `/resume`.
 
 **4. What makes agents use it.** The tools' descriptions, and a section in the main agent's
 system prompt. A subagent gets the tools and not the section, so the descriptions hold all it
@@ -115,6 +117,8 @@ they say:
   the description it was started with, so that two agents of one kind are told apart.
 - A subagent names the numbers of its questions in its report.
 - Pass an answer on to the agent that asked, if it is still running.
+- When the person hands a decision over, as in "the rest you decide", close those questions as
+  answered, and state each decision in the reply.
 - When the person has said to go on without them, use the list and never the dialog.
 - This project's own instructions on whether, when and how to ask come first.
 
@@ -135,7 +139,8 @@ close what is answered.
   own, with a space or punctuation around it. "1. Yes", "v4.5", "4.5.0", "path/3.1/x", "3.1%"
   and "3.1-3.4" name nothing (tested). "Python 3.12" does name question 3.12, if there is
   one. The note only informs, so that does no harm.
-- A question's number counts when the question is closed too. A nested group's number, as in
+- A question's number counts when the question is closed too. Of a closed question that no
+  longer keeps its text (rule 8), the note gives the number and state. A nested group's number, as in
   "3.1. Yes to all", stands for that group's open and assumed questions.
 - A message with no such number gets one line naming the open and assumed numbers. When none
   is open or assumed and none is named, there is no note.
@@ -147,12 +152,15 @@ close what is answered.
 **6. The strip.** With any question open or assumed, the first row shows both counts and the
 command `/tcw-questions`. The next rows show questions by number, one row each, cut to the
 width, with the asker's name if another agent asked: first the open ones, then the assumed
-ones, each marked "assumed". The strip takes half of the rows Claude Code allows it, rounded
-down, but at least 1 and at most 6. The first row says how many questions are not shown. The
+ones, each marked "assumed". The strip takes at most half of the rows Claude Code allows it and at
+most an eighth of the window's height, both rounded down, but at least 1 and at most 6. The
+second limit is for a terminal outside fullscreen display mode, where Claude Code allows the
+whole height (tested). The first row says how many questions are not shown. The
 strip is not drawn while the pane beside the chat shows the list. Ctrl+X then Ctrl+A, Claude
-Code's own keys, hides it.
+Code's own keys, hides it. The strip holds questions only: Claude Code gives a plugin one strip,
+so a later feature, such as TCW-272, needs another place.
 
-Assumed questions are shown because the trial had 15 of them among 34. After one session's
+Assumed questions are shown because 15 of the trial's 34 were listed as assumed. After one session's
 first reply the strip said "0 open, 5 assumed" and named none, while the reply asked the
 person to confirm all five.
 
@@ -193,22 +201,24 @@ Three short sessions with a real model on 2026-12-22, before anything was built:
 Claude Code 2.1.356, a throwaway mod with rules 2 to 5 in an earlier wording, and a small
 made-up project. The person's 13 messages were typed by agents. No question dialog was used.
 
-| Session                                          | Messages | Listed | Only in prose | Cost at API prices |
-| ------------------------------------------------ | -------- | ------ | ------------- | ------------------ |
-| (a) talking over a new idea, then a plan         | 5        | 7      | 5, or 6       | $0.57              |
-| (b) two subagents at once, later a third         | 4        | 17     | 1, or 2       | $1.10              |
-| (c) work while the person is away, then a plan   | 4        | 10     | 1, or 2       | $0.53              |
-| Together                                         | 13       | 34     | 7, or 10      | $2.20              |
+| Session                                        | Messages | Listed | Only in prose | Cost at API prices |
+| ---------------------------------------------- | -------- | ------ | ------------- | ------------------ |
+| (a) talking over a new idea, then a plan       | 5        | 7      | 5, or 6       | $0.57              |
+| (b) two subagents at once, later a third       | 4        | 17     | 2, or 4       | $1.10              |
+| (c) work while the person is away, then a plan | 4        | 10     | 1, or 2       | $0.53              |
+| Together                                       | 13       | 34     | 8, or 12      | $2.20              |
 
 The higher figures count borderline cases. The **share** asked only in prose, which is prose
-divided by prose plus listed, is 17% (7 of 41), or 23% (10 of 44). By session it is 42% to
-46%, 6% to 11%, and 9% to 17%.
+divided by prose plus listed, is 19% (8 of 42), or 26% (12 of 46). By session it is 42% to
+46%, 11% to 19%, and 9% to 17%. A second agent, which had not run the sessions, counted all
+three again. Its higher counts for (b) are the ones given here.
 
 - **What was missed:** in (a), four choices the agent had made and asked to have checked, and
-  a request to go ahead. In (b), "If you looked on another day, tell me and I'll correct it".
+  a request to go ahead. In (b), "If you looked on another day, tell me and I'll correct it",
+  and "When you're ready for me to edit, I can make these three", which was listed a turn later.
   In (c), "I can fix both if you like". None had a question mark.
-- **What was listed that (a) had missed:** the request to go ahead, in both (b) and (c), and
-  in (c) a choice made in a plan.
+- **What was listed that (a) had missed:** in (c), the request to go ahead and a choice made
+  in a plan.
 - **Agents without the tools:** in (b) one agent's `tools:` line left them out, and the main
   agent listed all six of its questions with `asked_by`. Another agent had the tools, but the
   main agent told it to report its questions instead, and listed all eight. A third listed
@@ -225,17 +235,18 @@ divided by prose plus listed, is 17% (7 of 41), or 23% (10 of 44). By session it
 **What this shows:** a real model uses the list without being told by the person, numbers
 work in conversation, and all three ways a subagent's question can arrive do reach the list.
 **What it does not show:** a rate to rely on. The sessions were few, short and about a toy
-project, on one model, and the one typing knew what was being tested. One agent alone
-counted. No session was compacted or resumed. The wording of rules 4 and 6 above was changed
+project, on one model, and the one typing knew what was being tested. No session was compacted or resumed. The wording of rules 4 and 6 above was changed
 after it, and has not been tried.
 
 ### Measuring
 
 How often agents ask in prose instead is measured before the implement round is accepted,
-over at least ten sessions with a real model, holding at least 20 questions. At least three
-sessions manage two or more subagents. They may be a person's ordinary work, with that
-person's agreement. `evals/` cannot do this as it is: it runs `claude -p`
-(`evals/run_evals.py:160`), where the mod does not start.
+over at least ten sessions with a real model that hold at least 100 requests, listed and in
+prose together. At the trial's rate ten sessions hold about 150. At least three sessions
+manage two or more subagents. They may be a person's ordinary work, with that person's
+agreement; sessions held only for this would cost about $7 at the trial's average. **The
+requester has not yet agreed to either,** and is asked with this spec. `evals/` cannot do this
+as it is: it runs `claude -p` (`evals/run_evals.py:160`), where the mod does not start.
 
 - A new script, `evals/prose_questions.py`, reads session files named on its command line and
   prints, in order, the person's messages, the agent's replies outside code, the calls to
@@ -249,11 +260,15 @@ person's agreement. `evals/` cannot do this as it is: it runs `claude -p`
 - The round gives these counts, for sessions with and without subagents, and no text from the
   sessions.
 
-| Share asked only in prose, all sessions | What follows                                                        |
-| --------------------------------------- | ------------------------------------------------------------------- |
-| at most 20%                             | accepted                                                            |
-| over 20%, at most 40%                   | the requester decides before qa: accept, or add a reminder to the agent |
-| over 40%                                | the item returns to spec, since the list would miss too much        |
+The limits are the requester's choice of what is tolerable. The trial does not show that they
+are right: at 26%, with borderline cases, it falls in the middle row. With 100 requests, a
+measured 20% means a true share of about 13% to 29%.
+
+| Share asked only in prose, all sessions | What follows                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| at most 20%                             | accepted                                                                                      |
+| over 20%, at most 40%                   | the requester decides before qa: accept, or add a reminder to the agent and measure once more |
+| over 40%                                | the item returns to spec, since the list would miss too much                                  |
 
 If more than one in ten answered questions are left open, the requester decides too.
 
@@ -303,8 +318,7 @@ when the round is written, and it is meant wherever no version is named.
 3. After groups 1, 1.1 and 2 are made, a question in 1.1 is closed and another added. Every
    earlier number is unchanged and the new one is unused. The same holds after each of:
    resuming; compaction; going back to before the last question; and going back, then
-   restarting Claude Code. Counts dated 366 days ago are gone after the next session starts,
-   and counts dated 364 days ago are not.
+   restarting Claude Code.
 4. Two subagents and the main agent, asking two questions each at the same time, get six
    different numbers. A subagent with a `tools:` line without the tools is offered neither.
    In 160x50 the strip shows the asker for a question a subagent listed, and for one listed
@@ -318,14 +332,14 @@ when the round is written, and it is meant wherever no version is named.
    answered or withdrawn. Closing as assumed without words is refused with the reason, and
    the question stays open.
 7. With 12 open questions the strip has exactly 3 rows at 80x24, 6 at 160x50 and 1 at 40x12,
-   where Claude Code allows it 7, 20 and 1. With 2 open and 5 assumed at 160x50 it has 6: the
+   both in fullscreen display mode and with `CLAUDE_CODE_NO_FLICKER=0`, which turns it off. With 2 open and 5 assumed at 160x50 it has 6: the
    counts with "2 not shown", the 2 open, then 3 assumed. With none open or assumed it has 0.
 8. With 12 open questions, each with 2,000 characters of background, at 80x24 and at 160x50,
    using only the keyboard: `/tcw-questions`, read the last line of the first and of the
    twelfth question, press Escape, and type. The typing goes to the prompt box, which held
    nothing before.
-9. `/clear` empties the list and the next question is 1.1. A resumed session shows the list
-   as it was.
+9. `/clear` empties the list and the next question is 1.1. A session resumed with `--continue`,
+   and one resumed with `/resume` inside a running Claude Code, each show the list as it was.
 10. After `/compact`, and after a compaction in the middle of a turn, the next request to the
     model holds the text of each open and assumed question in exactly one added message, and
     the chat shows no message as if the person had typed it.
@@ -375,7 +389,7 @@ cited.
 ## Risks
 
 - **Agents may still ask in prose.** A mod can only ask an agent to use a tool. The trial's
-  share, 17% to 23%, stands on both sides of the pass mark. The author of CC-Docket, a similar
+  share, 19%, or 26% with borderline cases, is close to the first limit or over it. The author of CC-Docket, a similar
   mod, reports the same trouble (its `docs/limits.md`).
 - **Listing offers may fill the list** with things the person does not care about. The agent
   can withdraw them, and the measurement will show it.
@@ -391,7 +405,10 @@ simulated terminal, with clean settings and a stand-in for the model.
 
 - A tool answered at the event `tool.run` met a permission question in the default mode, and
   the safety check in auto mode. At `tool.call` it met neither.
-- Claude Code allowed the strip 7 rows at 80x24, 20 at 160x50 and 1 at 40x12.
+- In fullscreen display mode Claude Code allowed the strip 7 rows at 80x24, 20 at 160x50 and 1
+  at 40x12. Outside it, half of what it allowed at 80x24 was at least 6 rows.
+- After `/clear` the list was empty and the next number was 1.1. After `/resume` in the same
+  process the list was back and the next group was 3.
 - After a compaction the list was given again by `$.session.append` in a `session.compact`
   hook, after `next(e)`. A `prompt.context` block did not return in the middle of a turn. A
   message added to the compacted conversation showed as if the person had typed it.
@@ -400,8 +417,6 @@ simulated terminal, with clean settings and a stand-in for the model.
 - An option set off in the person's settings removed the tools. In a project's
   `.claude/settings.json` or `settings.local.json` it had no effect. The mod was loaded from
   a folder, not installed.
-- The mod's storage can list and delete its entries, by Claude Code's published types. The
-  one-year limit was not tried.
 - Not tried: the desktop app, VS Code, teammates in terminal windows of their own, and
   compaction or resuming with a real model.
 
