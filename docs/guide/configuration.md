@@ -177,8 +177,9 @@ Converting a file to a newer format is called **migration**; `tcw migrate`
 migrates a whole project, its files and its Jira tickets. Only the major and
 minor numbers of `tcw-version` matter: a patch release never changes a
 format. Your user-wide file (below) is not a `tcw-*.yaml` file and must not
-hold a `tcw-version` line: one there stops every command run in a project
-with exit 1.
+hold a `tcw-version` line: every TCW on the machine reads that one file, and a
+3.x TCW refuses the line too. One there stops every command run in a project
+with exit 1 and says to remove it.
 
 Every key follows one naming rule: lowercase letters and digits joined by
 single hyphens, and a key that breaks it is refused, naming the file and the

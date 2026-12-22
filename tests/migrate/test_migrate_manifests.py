@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -66,6 +67,18 @@ def test_m1_a_relative_locator_is_the_shared_path_as_written(tcw, tmp_path, far)
     config = yaml.safe_load((app / ".tcw/tcw-config.yaml").read_text())
     assert config["parents"] == [{"id": "core", "inherit": "none"}]
     assert "projects" not in config
+
+
+def test_m1_a_folder_written_the_windows_way_is_shared_with_slashes(tcw, tmp_path, far):
+    r"""Everyone who shares the project reads the entry, and off Windows a `\`
+    is part of a name, so there the text stays as it is (TCW-207)."""
+    written = r"..\..\far\core"
+    app = app_with(tmp_path, f"  upstream:\n    core: '{written}'\n")
+    if sys.platform != "win32":
+        project(app / written, "core")
+    migrate(tcw, app)
+    path = "../../far/core" if sys.platform == "win32" else written
+    assert manifests(app) == ({"core": {"path": path}}, None)
 
 
 def only_here(path, relation: str = "upstream", source: str = "tcw-config.yaml") -> str:

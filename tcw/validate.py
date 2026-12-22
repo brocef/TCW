@@ -44,7 +44,7 @@ from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import MISSING, UNRESOLVED
 from tcw.ids import FullId
 from tcw.refs import parse_address, resolve_address
-from tcw.store.yaml_source import load as _load_named_yaml, safe_load
+from tcw.store.yaml_source import DuplicateKey, load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.project import _exists, _is_dir, closed_folder
 from tcw.store.fs import (
@@ -527,7 +527,9 @@ def _run_check(project_root: Path, comp: str, identifier: str | None = None,
             else:
                 problems.append(Finding("unresolved", _config_file(project_root),
                                         f"{comp}: {missed}"))
-    except ValueError as e:
+    except (ValueError, yaml.YAMLError) as e:
+        # A YAML error is one no scan of the files foresaw: still a finding,
+        # never the end of the run (TCW-130).
         run.skip("a problem in its files stops it" if opened else _store_reason(e), comp)
         return [Finding(_store_severity(e), _config_file(project_root),
                         f"{comp}: {_config_message(e, project_root)}",
@@ -612,6 +614,27 @@ def _front_matter_records(project_root: Path) -> set[Path]:
     return found
 
 
+def _record_files(project_root: Path) -> set[Path]:
+    """The files the taxonomy and capabilities checks read, resolved: each
+    object's state file, and its `description.md` where that may hold its
+    fields. A YAML problem in one of these stops those checks, which would
+    read it again and fail; one in any other file stops nothing (TCW-130).
+    Named by the folder's place in the store's walk, whatever the file is
+    called: a state file loose at the store's root is no object's."""
+    from tcw.object_folders import DESCRIPTION, FRONT_MATTER
+    found: set[Path] = set()
+    for comp in ("taxonomy", "capabilities"):
+        try:
+            store = STORE_CLASSES[comp].open(project_root)
+        except (ValueError, TcwError):
+            continue
+        names = (STATE_FILES[comp],
+                 *((DESCRIPTION,) if store.layout == FRONT_MATTER else ()))
+        for id_path in walk(store.root, comp, layout=store.layout).objects:
+            found.update((store.root / id_path / name).resolve() for name in names)
+    return found
+
+
 def _on_file_lines(error: yaml.YAMLError, shift: int) -> yaml.YAMLError:
     from tcw.front_matter import on_file_lines
     return on_file_lines(error, shift)
@@ -631,11 +654,11 @@ def _front_matter_findings(f: Path, raw: str, project_root: Path
     try:
         data = _load_named_yaml(found.yaml_text, f, _UniqueKeyLoader)
     except yaml.YAMLError as e:
-        marked = isinstance(e, yaml.MarkedYAMLError)
-        if marked:
+        stops = not isinstance(e, DuplicateKey)
+        if isinstance(e, yaml.MarkedYAMLError):
             # Counted from the YAML's first line; the opening `---` is above it.
             e = _on_file_lines(e, 1)
-        return [Finding("error", where, str(e))], marked
+        return [Finding("error", where, str(e))], stops
     if data is not None and not isinstance(data, dict):
         return [Finding("error", where,
                         f"expected a mapping, found {type(data).__name__}")], True
@@ -668,6 +691,7 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
     # like any other, and must not switch the component checks off (TCW-111
     # Design 2.2). Its Markdown is still read for `tcw://` links, below.
     resources, closed = _walked_folders(project_root)
+    records = _record_files(project_root)
     shut: dict[Path, str | None] = {}
     if closed:
         run.skip(FOLDER_UNREAD, "files", "links")
@@ -702,15 +726,16 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
             text, unreadable = _read_text(f)
             if unreadable is not None:
                 problems.append(Finding("error", _rel(f, project_root), unreadable))
-                # The component checks would re-read it and fail the same way.
-                yaml_syntax_error = True
+                # The component checks would re-read a record's file and fail
+                # the same way.
+                yaml_syntax_error = yaml_syntax_error or f.resolve() in records
                 continue
             try:
                 data = _load_named_yaml(text, f, _UniqueKeyLoader)
             except yaml.YAMLError as e:
                 problems.append(Finding("error", _rel(f, project_root), str(e)))
-                if isinstance(e, yaml.MarkedYAMLError):   # real syntax error, not dup-key
-                    yaml_syntax_error = True
+                if not isinstance(e, DuplicateKey):   # the checks read past that one
+                    yaml_syntax_error = yaml_syntax_error or f.resolve() in records
                 continue
             if f.name in OWNED_YAML_NAMES and data is not None and not isinstance(data, dict):
                 problems.append(Finding("error", _rel(f, project_root),
@@ -718,7 +743,7 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                                         f"{type(data).__name__}"))
                 # Same reason a syntax error skips (c): the component check
                 # re-reads this file through `load_yaml`, which now raises on it.
-                yaml_syntax_error = True
+                yaml_syntax_error = yaml_syntax_error or f.resolve() in records
 
     # (a) again, for records whose fields are a description's front matter
     # (TCW-183 Design 8.1), and (b) tcw:// link resolution, in their bodies only.
@@ -747,6 +772,8 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                                             "links"))
                 else:
                     problems.append(Finding("error", _rel(f, project_root), unreadable))
+                    # A record's own description, as for a state file above.
+                    yaml_syntax_error = yaml_syntax_error or f.resolve() in records
                 continue
             def at_line(position: int) -> str:
                 return f"{_rel(f, project_root)}:{above + raw[:position].count(chr(10)) + 1}"
@@ -1036,8 +1063,9 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
             problems += of(comp, findings)
 
     # (d) With the component checks skipped by a YAML problem, each tree store
-    # still says whether it can open and whether a pre-2.5.0 store config is
-    # left in it. Only that much: a migration message that malformed YAML
+    # still says whether it can open, whether a pre-2.5.0 store config is left
+    # in it, and what is wrong with the shape of its folders, which is found
+    # from names (TCW-130). Only that much: a message that malformed YAML
     # elsewhere could hide would be found only after fixing something unrelated.
     if yaml_syntax_error and target is None:
         for comp, root in trees.items():
@@ -1055,6 +1083,7 @@ def validate(project_root: Path, *, target: ValidationTarget | None = None,
                                             f"{comp}: {e}", "stores"))
                 continue
             problems += of("stores", store._legacy_config_problems())
+            problems += of(comp, store._shape_findings())
 
     # (e) The work checks. Not skipped after a YAML problem: they read only the
     # work store, and an unreadable item is one of their own findings.

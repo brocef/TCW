@@ -4,6 +4,8 @@ A term's record carries its `parent`, and its attachments are the files in its `
 
 When a parent is not on this machine, `show` of one of my project's own entries still works: it prints the entry's own declaration alone, with `partial: inherited content could not be read` in place of an `overrides:` line, and the JSON record carries `"partial": true` and no `overrides`. A warning on standard error says only my project's own declarations are shown, and it exits 0. `show` of an entry my project inherits stops with exit 7. With `--project <id>`, `show` of an entry of that project works in the same way when something that project inherits is not here.
 
+An entry that overrides nothing and lacks a part of a complete one, such as an override whose original was removed, is still shown, with a warning on standard error in the words of `tcw validate`. When it declares no name, the text form prints `name: (none declared)`, and the JSON record lists the parts under `missing`, where `name` is one made from the path. When the name could come from a parent that is not on this machine, the text form prints `name: (not known: inherited content could not be read)`.
+
 Under `--scope down` or `all`, `show` also prints `overridden by:`, naming each override of the entry in the projects the scope covers.
 
 The record carries `labels` after `kind`, the term's labels combined key by key over what my project inherits, `{}` when it has none; the text form prints a `labels:` block, one `key: value` line each in key order, and nothing when there are none. Under `--scope down` or `all`, when the entry's row holds more than one project's entry, the record carries `labels-by-project` and the text form a `labels by project:` block, one line per project.

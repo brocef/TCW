@@ -554,10 +554,10 @@ def test_two_manifests_as_near_that_disagree_are_a_warning(
     assert registry.check() == []
     (finding,) = registry.warning_findings()
     manifest = ".tcw/tcw-manifest.yaml"
-    assert (finding.severity, finding.where) == ("warning", str(roots[by] / manifest))
+    assert (finding.severity, finding.where) == ("warning", (roots[by] / manifest).as_posix())
     said = finding.message
-    for text in (f"'lib' is placed at {roots[used]} by", "which is used",
-                 f"and at {roots[other]} by", by_other, "to say which it is"):
+    for text in (f"'lib' is placed at {roots[used].as_posix()} by", "which is used",
+                 f"and at {roots[other].as_posix()} by", by_other, "to say which it is"):
         assert text in said, said
     assert registry.warnings() == [said]
 
@@ -636,7 +636,7 @@ def test_the_advice_settles_it_for_every_project_that_asks(
     assert registry.check() == []
     (said,) = registry.warnings()
     file = ".tcw/tcw-manifest.yaml" if skipped else ".tcw/tcw-manifest.local.yaml"
-    assert f"add an entry for 'lib' to {file} in {app}" in said, said
+    assert f"add an entry for 'lib' to {file} in {app.as_posix()}" in said, said
     if skipped:
         write_manifest(app, {**near, "lib": f"../../{chosen}/lib"})
     else:

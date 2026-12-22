@@ -138,6 +138,28 @@ to try, is itself a finding.
 A listing stays one full identifier per line whatever `--scope` covers; which
 project each object belongs to is in the identifier itself.
 
+### Printing fewer rows: `--limit`
+
+`tcw work list`, `tcw work tickets list`, and the `list` and `search` of
+`tcw taxonomy` and `tcw capabilities` take `--limit <n>`. It prints the first
+`n` rows of each project the command covers, and standard error says how many
+there are:
+
+<!-- tcw-example: unary/bookshelf -->
+
+```console
+$ tcw work list --limit 2
+# bookshelf (2 of 8)
+bookshelf.work/2026-12-10-email-a-reminder-before-a-loan-is-due
+bookshelf.work/2026-12-10-fix-renewals-counting-the-wrong-day
+and 6 additional rows
+```
+
+Only the identifiers are on standard output. `--limit 0` gives the counts alone
+and `--limit -1` every row. With `--limit`, the rows of one project are printed
+together. `--json` holds the same rows. Without the option every row is
+printed, with no heading and no note.
+
 ## Which projects a command covers: `--scope` and `--project`
 
 A project can have parents, the projects it inherits taxonomy, capabilities

@@ -278,7 +278,8 @@ A ticket written in Jira becomes an item when it is **adopted**.
 
 `tcw work tickets list` prints the tickets waiting, one key per line, oldest
 first; `--json` gives each one's key, summary, status, creation time,
-reporter, web address and description. By default these are the tickets of
+reporter, web address and description. `--limit <n>` prints the first `n`
+only. By default these are the tickets of
 this Jira project at the inbox status with no `TCW Item` yet. A project can
 offer more with its own Jira query,
 [`work.jira.inbox-query`](../../skills/configure/references/jira.md#workjirainbox-query).

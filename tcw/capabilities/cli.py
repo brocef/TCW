@@ -19,7 +19,9 @@ from tcw.locate import find_tree_writable
 from tcw.output import changed, own_only, print_json, say
 from tcw.scope import scope_options
 from tcw.tree_scope import (LEFT_OUT, active_store, capability_detail, covered_for,
-                            print_rows, refuse_local, scope_keys, show_lines, show_row)
+                            missing_key, name_line, print_rows, refuse_local, scope_keys,
+                            show_lines, show_row, warn_incomplete)
+from tcw.limit import limit_option
 from tcw.stdin import read_piped_stdin
 from tcw.store.base import CAP_STATUSES, Capability
 from tcw.store.fs import FsCapabilitiesStore, find_component_project, no_store_here
@@ -52,12 +54,12 @@ def _covered(args: argparse.Namespace):
 
 def _list(args: argparse.Namespace) -> int:
     refuse_local(args)
-    return print_rows(_covered(args), NAME, args.json, status=args.status,
-                      namespace=args.namespace)
+    return print_rows(_covered(args), NAME, args.json, limit=args.limit,
+                      status=args.status, namespace=args.namespace)
 
 
 def _search(args: argparse.Namespace) -> int:
-    return print_rows(_covered(args), NAME, args.json, query=args.query)
+    return print_rows(_covered(args), NAME, args.json, limit=args.limit, query=args.query)
 
 
 def _show(args: argparse.Namespace) -> int:
@@ -68,9 +70,11 @@ def _show(args: argparse.Namespace) -> int:
     covered.warn(LEFT_OUT[NAME][1], say)
     if cap.partial and st.view_error is not None:
         own_only(st.view_error, cap.owner)
+    warn_incomplete(cap, say)
     if args.json:
         projects = covered.projects_json()
-        print_json(None, {"capability": {**capability_detail(cap), **scope_keys(row)},
+        print_json(None, {"capability": {**capability_detail(cap), **missing_key(cap),
+                                         **scope_keys(row)},
                           **({} if projects is None else {"projects": projects})})
         return codes.OK
     overridden, block = show_lines(covered, row)
@@ -79,7 +83,7 @@ def _show(args: argparse.Namespace) -> int:
              *([f"overrides: {cap.overrides}"] if cap.overrides is not None else []),
              *overridden,
              *(["partial: inherited content could not be read"] if cap.partial else []),
-             f"name: {cap.name}"]
+             name_line(cap)]
     lines += [f"{k}: {_fmt(v)}" for k, v in cap.fields.items()]
     lines += block
     body = cap.body.strip()
@@ -264,6 +268,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pl.add_argument("--namespace", help="only capabilities under this namespace folder")
     pl.add_argument("--local", action="store_true", help=argparse.SUPPRESS)
     scope_options(pl)
+    limit_option(pl)
     pl.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "capabilities": [...]}, and "projects" '
                          'when the scope is not own')
@@ -366,6 +371,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                             "capabilities search refund --scope up"])
     pse.add_argument("query", help="text matched case-insensitively in names + bodies")
     scope_options(pse)
+    limit_option(pse)
     pse.add_argument("--json", action="store_true",
                      help='print {"schema": 2, "capabilities": [...]}, and "projects" '
                           'when the scope is not own')

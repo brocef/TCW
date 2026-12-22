@@ -212,7 +212,9 @@ def test_yaml_loose_in_a_term_is_still_parsed(tcw, demo):
     assert code == 1
     assert any("docs/taxonomy/invoice/sample.yaml" in f and "while parsing" in f
                for f in found), found
-    assert "taxonomy and capabilities checks skipped" in checked.err
+    # No check reads it, so the others run and say where it belongs (TCW-130).
+    assert any(f.endswith("move it into resources/") for f in found), found
+    assert "checks skipped" not in checked.err
 
 
 def test_markdown_in_resources_that_is_not_utf8_warns(tcw, demo):

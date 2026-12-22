@@ -1425,8 +1425,9 @@ def test_taxonomy_add_still_writes_an_override_without_a_parent(tcw, tmp_path):
 
 def test_a_source_that_cannot_be_read_does_not_crash_the_parent_rule(tcw, tmp_path):
     """TCW-158 spec Risks: a source whose state file does not parse makes
-    `chain` raise. Validate's answer is the one it gave before TCW-158: it
-    stops on the broken file, exit 1, and prints no parent finding."""
+    `chain` raise. Validate reports the broken file, exit 1, and prints no
+    parent finding. It is a finding like any other, on standard output, and
+    the other checks still run (TCW-130)."""
     base = project(tmp_path, "base")
     child = project(tmp_path, "child", "base")
     complete_cap(base, "auth/login", "Login", "Supported")
@@ -1436,7 +1437,8 @@ def test_a_source_that_cannot_be_read_does_not_crash_the_parent_rule(tcw, tmp_pa
     assert "Traceback" not in ran.out + ran.err
     assert not [line for line in findings(ran) if "names the object itself" in line]
     assert ran.code == 1, ran.out + ran.err
-    assert "while parsing" in ran.err
+    assert len(findings(ran)) == 1 and "while parsing" in ran.out
+    assert "taxonomy: pass" in ran.err
 
 
 def test_taxonomy_add_without_flat_refuses_a_parent_naming_the_term_it_overrides(

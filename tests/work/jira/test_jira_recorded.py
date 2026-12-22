@@ -269,8 +269,9 @@ def test_validate_refuses_a_recorded_ticket_on_this_site(tcw, with_item, monkeyp
             f"link") in out
 
 
-def test_a_parent_whose_jira_settings_are_undecided_stops_with_exit_7(tcw, three,
-                                                                       tmp_path):
+@pytest.mark.parametrize("flag", ["--parent", "--blocked-by"])
+def test_a_reference_whose_jira_settings_are_undecided_stops_with_exit_7(tcw, three,
+                                                                          tmp_path, flag):
     """`inh` takes `work.jira` from `base`, which is not on this machine
     (TCW-109): which place the value belongs in cannot be told."""
     from tests.projectfiles import connect_projects
@@ -283,7 +284,7 @@ def test_a_parent_whose_jira_settings_are_undecided_stops_with_exit_7(tcw, three
     write_item(inh, "INH-1-epic", "ticket: https://acme.atlassian.net/browse/INH-1\n")
     write_manifest(app.root, {"inh": "../inh"})
     before = len(app.fake.log)
-    result = tcw(["new", "z", "--parent", "inh.work/INH-1-epic"], app.root)
+    result = tcw(["new", "z", flag, "inh.work/INH-1-epic"], app.root)
     assert result.code == 7, result.err
     assert "'base'" in result.err and "not on this machine" in result.err
     assert len(app.fake.log) == before

@@ -43,10 +43,10 @@ def make_taxonomy(tmp_path):
     obj(root, "capabilities", "cli/x", name="X", Status="Supported",
         parent="demo.capabilities/cli", Subject=["demo.taxonomy/invoice/refund"])
     (root / "docs/capabilities/cli/x/description.md").write_text(
-        "About [refunds](tcw://demo.taxonomy/invoice/refund).\n")
+        "About [refunds](tcw://demo.taxonomy/invoice/refund).\n", newline="\n")
     folder = item(root, "2026-10-22-a")
     (folder / "capabilities.yaml").write_text(
-        "taxonomy: {changed: [demo.taxonomy/invoice]}\n")
+        "taxonomy: {changed: [demo.taxonomy/invoice]}\n", newline="\n")
     return root
 
 

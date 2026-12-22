@@ -8,7 +8,6 @@ implemented" until their phase lands (capabilities = Phase 3, work = Phase 5).
 import argparse
 import errno
 import os
-import re
 import signal
 import sys
 from pathlib import Path
@@ -32,7 +31,7 @@ from tcw.store.project import FsProjectRegistry
 import yaml
 from tcw.taxonomy import cli as taxonomy_cli
 from tcw.work import cli as work_cli
-from tcw.output import path_text
+from tcw.output import path_text, say, shown
 
 
 # Every component the provisioning verb can serve. This was narrowed to `work`
@@ -359,32 +358,6 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     return _report(findings, project_root, notes, run=run, allow=allow)
 
 
-def _located(finding, project_root: Path):
-    """`finding` with its `where` relative to the project when it is a path
-    inside it, absolute otherwise, so every finding names a file one way. The
-    message loses a leading copy of that path, which some checks repeat."""
-    from dataclasses import replace
-    where, line = finding.where, ""
-    # `isabs`, not a leading `/`: on Windows an absolute path starts with a
-    # drive (TCW-229).
-    if not os.path.isabs(where):
-        return finding
-    if (m := re.fullmatch(r"(.+?)(:\d+)", where)):
-        where, line = m.group(1), m.group(2)
-    message = finding.message
-    for spelling in dict.fromkeys((where, str(Path(where).resolve()),
-                                   path_text(Path(where).resolve()))):
-        if message.startswith(spelling + ": "):
-            message = message[len(spelling) + 2:]
-    for root in (project_root, project_root.resolve()):
-        try:
-            where = str(Path(where).relative_to(root))
-            break
-        except ValueError:
-            continue
-    return replace(finding, where=where + line, message=message)
-
-
 def _report(findings, project_root: Path, run_lines=(), *, run, allow: bool = False) -> int:
     """Print each finding on stdout, then each line about the run, one for
     each check of `run`, and the closing count on stderr; 1 when any finding
@@ -397,9 +370,9 @@ def _report(findings, project_root: Path, run_lines=(), *, run, allow: bool = Fa
     for rename and move). A reader that has closed standard output makes that
     push fail; the lines on standard error are still written, and the error
     is raised after them, for `main` to handle."""
-    from tcw.findings import counted
+    from tcw.findings import counted, located
     for finding in findings:
-        print(_located(finding, project_root))
+        print(located(finding, project_root))
     stopped: OSError | None = None
     try:
         sys.stdout.flush()
@@ -472,6 +445,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     # here (TCW-72 Design 2.3).
     from tcw import config as layered
     layered.end_command()
+    if shown(project_root) != ".":
+        say(f"serving {path_text(project_root)}; paths are shown from there")
     return serve(project_root, port=args.port, open_browser=not args.no_open)
 
 

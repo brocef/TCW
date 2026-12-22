@@ -199,6 +199,12 @@ jira: skip: needs --remote
 - **`skip`**: it did not run, or could not finish, for the reason given. A
   check that was skipped says nothing about what it would have found.
 
+A file with broken YAML stops the `taxonomy` and `capabilities` checks only
+when it is the record of a term or a capability, which those checks read: one
+of this project's own, or one it inherits from another project. They
+still say then which files and folders are in the wrong place. Any other broken
+file is reported, and the checks run.
+
 `taxonomy`, `capabilities` and `work` are left out in a project that keeps no
 such store, and `jira` in one that keeps its work in files. A script that
 reads the findings reads standard output, which holds nothing else.

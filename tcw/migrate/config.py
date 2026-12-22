@@ -795,6 +795,10 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> 
                 f"'tcw project provision' will fetch it into {path_text(target)}"))
     if "path" not in shared and "path" not in personal:
         return
+    if "path" in shared:
+        # Everyone who shares the project reads this file, so a folder that a
+        # 3.x file gives as Windows writes it (`..\far`) has `/` here.
+        shared["path"] = path_text(shared["path"])
     if shared:
         out.shared.setdefault(pid, shared)
     if personal:
@@ -1712,7 +1716,9 @@ def plan_locations(root: Path, mapping: dict, project_id: str,
         found = store_folder_3x(root, component, section)
         if found.folder is None:
             continue
-        absolute = os.path.isabs(configured) or configured.startswith("~")
+        # By its root, not `os.path.isabs`: on Windows that says True of `/x`,
+        # which has no drive, up to Python 3.12 and False from 3.13 on.
+        absolute = bool(Path(configured).root) or configured.startswith("~")
         if not absolute and found.form != "outside":
             continue
         folder = Path(os.path.realpath(os.path.normpath(found.folder.absolute())))

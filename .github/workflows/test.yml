@@ -1,6 +1,7 @@
 name: test
 
-# CI minutes are paid for, so the default is not to spend them. A push to a
+# By default only what is about to be shared is tested: a run is eight jobs,
+# and GitHub runs a limited number at once. A push to a
 # feature branch raises no run at all, and a pull request raises one whose job
 # skips unless something asks for it. Three things always run the suite anyway:
 # a push to `main`, a pull request opened by Dependabot, and a release (which
@@ -50,20 +51,32 @@ jobs:
             github.event_name != 'pull_request'
             || github.event.pull_request.user.login == 'dependabot[bot]'
             || contains(github.event.pull_request.labels.*.name, 'run-ci')
-        runs-on: ubuntu-latest
+        runs-on: ${{ matrix.os }}
+        # Longer than any job has taken. A test that hangs ends here, not after
+        # GitHub's own six hours.
+        timeout-minutes: 60
         strategy:
-            # Both legs always report. A failure on 3.13 that hides whether 3.11
-            # also broke costs a second push to find out.
+            # Every job always reports. A failure on one that hides whether the
+            # others also broke costs a second push to find out.
             fail-fast: false
             matrix:
-                # The `requires-python` floor, and the version the maintainer
-                # actually develops on (3.14). 3.12 and 3.13 are omitted
-                # deliberately: a leg takes minutes that are paid for, and
-                # floor + ceiling catches both back- and forward-compat
-                # breakage. Keep the ceiling at or above the local interpreter —
-                # a matrix that tops out below it tests a configuration nobody
+                # The `requires-python` floor, the version the maintainer
+                # develops on (3.14), and one between them: argparse words some
+                # of its messages differently on 3.12 and 3.13 than on either
+                # end. Keep the ceiling at or above the local interpreter: a
+                # matrix that tops out below it tests a configuration nobody
                 # runs.
-                python-version: ["3.11", "3.14"]
+                os: [ubuntu-latest]
+                python-version: ["3.11", "3.12", "3.14"]
+                # Windows on both ends: Python itself changed there in 3.13,
+                # where `/x`, which names no drive, stopped being an absolute
+                # path. In two halves each: a whole run took up to 24 minutes
+                # there, and a release waits for the slowest job.
+                include:
+                    - { os: windows-latest, python-version: "3.11", share: 1/2 }
+                    - { os: windows-latest, python-version: "3.11", share: 2/2 }
+                    - { os: windows-latest, python-version: "3.14", share: 1/2 }
+                    - { os: windows-latest, python-version: "3.14", share: 2/2 }
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-python@v7
@@ -75,7 +88,7 @@ jobs:
             - run: pip install -e '.[dev]'
             # `pytest` on several files at a time. It fails when a collected test
             # reports no result, so a file cannot be left out unnoticed.
-            - run: python scripts/run_tests.py
+            - run: python scripts/run_tests.py --share ${{ matrix.share || '1/1' }}
 
     web-build:
         # `tcw serve` serves the committed build under `tcw/serve/dist`, not the

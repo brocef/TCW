@@ -41,4 +41,6 @@ one on this machine is followed. A link to a project that is not on this
 machine is shown as a labelled name. An unresolved link stays inert and says why.
 See [Edit TCW content in a local web app](tcw://tcw.capabilities/web/editing).
 
+A message names a file from the served project's folder, wherever in the project the server was started. The server sees a change to the git remotes of a related project's checkout at the next request; only a folder that becomes a checkout, or a worktree added or removed, needs a restart.
+
 A taxonomy term's page shows its labels, one `key: value` line each, and under `--scope down` or `all` its labels by project. The taxonomy tree has a Labels filter beside Kind, offering every `key = value` the listed terms carry, a child project's included; ticking two values of one key shows terms with either, and two keys shows terms with both. It is hidden when no term has a label.

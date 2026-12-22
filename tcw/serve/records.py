@@ -7,15 +7,18 @@ check, whose findings come back as `warnings` and never undo the save.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, is_dataclass
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any, Callable
 
 from tcw.errors import NotFound, TcwError, UsageError
-from tcw.findings import Finding
+from tcw.findings import Finding, located
 from tcw.ids import MalformedId, identity, inherited_keys, parent_text, sort_input
 from tcw.ids import parse_address
 from tcw.locate import UNRESOLVED, find_tree
+from tcw.output import path_text
 from tcw.refs import resolve_address
 from tcw.serve.server import (Request, Written, creates, not_found, route, usage)
 from tcw.store.base import Capability, Term
@@ -37,7 +40,7 @@ def jsonable(value: Any) -> Any:
         # as the CLI's records carry them (TCW-112 Design 3.3, 3.4).
         rest = {k: v for k, v in asdict(value).items()
                 if k not in ("slug", "path", "origin", "parent", "overrides", "partial",
-                             "status_from")}
+                             "status_from", "missing", "unnamed")}
         data = {**identity(value.full_id), "parent": parent_text(value.parent),
                 **inherited_keys(value), **rest}
         if isinstance(value, Capability):
@@ -123,16 +126,24 @@ def _shown(request: Request, axis: str):
                          **({} if projects is None else {"projects": projects})}
 
 
-def finding_record(finding: Finding) -> dict[str, str]:
-    return {"severity": finding.severity, "where": finding.where,
-            "message": finding.message}
+def finding_record(finding: Finding, root: Path) -> dict[str, str]:
+    """`finding` for the page, naming each file inside the project from the
+    project's folder, also where a YAML error's own text names it (TCW-135)."""
+    finding = located(finding, root)
+    message = finding.message
+    for folder in (root, root.resolve()):
+        # Only where the path starts: a longer one, or an address that has the
+        # same text in the middle, is left as it is.
+        message = re.sub(rf"(?<![\w./:-]){re.escape(path_text(folder))}/", "", message)
+    return {"severity": finding.severity, "where": finding.where, "message": message}
 
 
 def checked(response: dict, request: Request, target: ValidationTarget) -> dict:
     """`response` with the saved object's validation findings as `warnings`.
     A check that cannot finish is itself one warning: the save stands."""
     try:
-        found = [finding_record(f) for f in validate(request.root, target=target)]
+        found = [finding_record(f, request.root)
+                 for f in validate(request.root, target=target)]
     except Exception as error:
         found = [{"severity": "warning", "where": target.ref or "",
                   "message": f"validation could not complete: {error}"}]

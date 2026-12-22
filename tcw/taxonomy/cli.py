@@ -18,8 +18,10 @@ from tcw.labels import parse_changes, parse_filter
 from tcw.locate import find_tree_writable
 from tcw.output import changed, own_only, print_json, say
 from tcw.scope import scope_options
-from tcw.tree_scope import (LEFT_OUT, active_store, covered_for, print_rows, refuse_local,
-                            scope_keys, show_lines, show_row, term_detail)
+from tcw.tree_scope import (LEFT_OUT, active_store, covered_for, missing_key, name_line,
+                            print_rows, refuse_local, scope_keys, show_lines, show_row,
+                            term_detail, warn_incomplete)
+from tcw.limit import limit_option
 from tcw.stdin import read_piped_stdin
 from tcw.store.base import NotASlug
 from tcw.store.fs import FsTaxonomyStore, find_component_project, no_store_here
@@ -47,12 +49,13 @@ def _list(args: argparse.Namespace) -> int:
     # Parsed before any store is read, so a malformed filter is a usage
     # error alone (TCW-179 spec D6.7).
     labels = parse_filter(args.label or [])
-    return print_rows(_covered(args), NAME, args.json, labels=labels)
+    return print_rows(_covered(args), NAME, args.json, limit=args.limit, labels=labels)
 
 
 def _search(args: argparse.Namespace) -> int:
     labels = parse_filter(args.label or [])
-    return print_rows(_covered(args), NAME, args.json, query=args.query, labels=labels)
+    return print_rows(_covered(args), NAME, args.json, limit=args.limit,
+                      query=args.query, labels=labels)
 
 
 def _show(args: argparse.Namespace) -> int:
@@ -63,10 +66,11 @@ def _show(args: argparse.Namespace) -> int:
     covered.warn(LEFT_OUT[NAME][1], say)
     if term.partial and st.view_error is not None:
         own_only(st.view_error, term.owner)
+    warn_incomplete(term, say)
     detail = term_detail(term)
     if args.json:
         projects = covered.projects_json()
-        print_json(None, {"term": {**detail, **scope_keys(row)},
+        print_json(None, {"term": {**detail, **missing_key(term), **scope_keys(row)},
                           **({} if projects is None else {"projects": projects})})
         return codes.OK
     overridden, _ = show_lines(covered, row)
@@ -75,7 +79,7 @@ def _show(args: argparse.Namespace) -> int:
              *([f"overrides: {term.overrides}"] if term.overrides is not None else []),
              *overridden,
              *(["partial: inherited content could not be read"] if term.partial else []),
-             f"name: {term.name}", f"kind: {term.kind}"]
+             name_line(term), f"kind: {term.kind}"]
     if term.labels:
         lines += ["labels:", *(f"  {k}: {v}" for k, v in term.labels.items())]
     if row.labels_by_project:
@@ -183,6 +187,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pl.add_argument("--local", action="store_true", help=argparse.SUPPRESS)
     scope_options(pl)
     _label_filter(pl)
+    limit_option(pl)
     pl.add_argument("--json", action="store_true",
                     help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                          'scope is not own')
@@ -263,6 +268,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     pse.add_argument("query", help="text matched case-insensitively in names + descriptions")
     scope_options(pse)
     _label_filter(pse)
+    limit_option(pse)
     pse.add_argument("--json", action="store_true",
                      help='print {"schema": 2, "terms": [...]}, and "projects" when the '
                           'scope is not own')

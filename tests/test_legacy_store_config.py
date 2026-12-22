@@ -276,7 +276,7 @@ def test_an_unparseable_leftover_gets_both_its_parse_error_and_the_report(tmp_pa
     notes: list[str] = []
     problems = validate(consumer, notes=notes)
 
-    assert any("checks skipped" in n for n in notes), notes
+    assert not any("checks skipped" in n for n in notes), notes     # nothing reads it
     assert [p for p in problems if p.where == "docs/taxonomy/config.yaml"
             and MARK not in p.message], problems
     _assert_one_leftover(problems, "taxonomy", "docs/taxonomy/config.yaml",

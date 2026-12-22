@@ -27,7 +27,7 @@ higher layer wins.
    `XDG_CONFIG_HOME` holds an absolute path, and otherwise
    `~/.config/tcw/config.yaml`. It must not hold a `tcw-version` line: one
    there stops every command run in a project with exit 1 and
-   `<file>: tcw-version: a shared key; a personal file cannot set it`.
+   `<file>: tcw-version: the user-wide file takes no version, since every TCW on this machine reads it; remove this line`.
 4. **`.tcw/tcw-config.local.yaml`**, beside the team's file, which applies to
    this project only. Like every `tcw-*.yaml` file, it starts with
    `tcw-version: 4.0.0`.

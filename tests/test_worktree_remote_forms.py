@@ -106,8 +106,6 @@ def test_an_insteadof_rule_rewrites_the_declared_url(tcw, tmp_path, where):
                                     "https://git.example.com/mirror/org/planning.git")
     copy, linked = _side_by_side(tmp_path / "real", tmp_path / "copy")
     assert _store(linked) != copy / "sub/docs/work"     # no rule yet
-    from tcw.store import project
-    project._REPOSITORY_CACHE.clear()
     _insteadof({"home": tmp_path / "home/.gitconfig",
                 "xdg": tmp_path / "xdg/git/config",
                 "checkout": planning / ".git/config"}[where])
@@ -173,3 +171,38 @@ def test_a_worktree_made_elsewhere_is_unchanged_and_silent(tcw, tmp_path):
     assert dry.code == 0, dry.err
     assert NOTE not in dry.err
     assert f"left in another repository: {Path(planning.resolve()).as_posix()}" in dry.err.splitlines()
+
+
+# -- a server that keeps running (TCW-168) ---------------------------------------------------
+
+
+def _change(planning: Path, by: str) -> None:
+    if by == "remote":
+        _git("-C", planning, "remote", "set-url", "origin", DECLARED)
+    else:
+        _insteadof(planning / ".git/config")
+
+
+@pytest.mark.parametrize("by", ["remote", "insteadOf"])
+def test_the_next_request_sees_a_change_to_the_checkouts_config(tmp_path, monkeypatch, by):
+    from tcw.config import command_span
+    from tcw.store import project
+    planning, _ = _repositories(tmp_path / "real",
+                                "https://git.example.com/mirror/org/planning.git")
+    copy, linked = _side_by_side(tmp_path / "real", tmp_path / "copy")
+    read, started = [], []
+    entries, lines = project._config_entries, project._git_lines
+    monkeypatch.setattr(project, "_config_entries", lambda config: (
+        read.append(config) or entries(config)))
+    monkeypatch.setattr(project, "_git_lines", lambda *a: started.append(a) or lines(*a))
+    with command_span():
+        assert _store(linked) != copy / "sub/docs/work"
+        before = len(started)
+        _change(planning, by)
+        # One request reads the file once, so its answers agree.
+        assert _store(linked) != copy / "sub/docs/work"
+        checkouts = [c for c in read if c == (planning / ".git/config").resolve()]
+        assert len(checkouts) == 1, read
+    with command_span():
+        assert _store(linked) == copy / "sub/docs/work"
+    assert len(started) == before               # `git` was not started again

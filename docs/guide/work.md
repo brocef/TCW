@@ -504,6 +504,9 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   and an item is listed when it carries **any** of the tags given. In Jira
   mode, tags are the ticket's labels. `--scope` adds the items of related
   projects ([the command line](cli.md) describes it).
+  `--sort created`, `priority`, `effort` or `title` orders them, each child
+  after its parent; `--order asc` or `desc` chooses the direction.
+  `--limit <n>` prints the first ones only.
 - **`tcw work show <item>`** prints everything about one item: its properties,
   its request and its comments, newest first. `--json` prints the same as one
   JSON object.
@@ -514,7 +517,11 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
 - **Blocking.** `--blocked-by <item>` says an item must wait for another;
   `--unblocked-by` takes one off. The reference is always written on the
   blocked item, by `tcw work new` or `tcw work edit` run on that item;
-  `tcw work show` of the other item lists it under `blocks`.
+  `tcw work show` of the other item lists it under `blocks`. The other item may
+  be in another project, even one that keeps its work in Jira and whose Jira
+  settings come from a project that is not on this machine: its folder is
+  enough. A project that keeps its own work in Jira needs those settings, and
+  stops with exit code 7 without them.
 - **Parents.** `--parent <item>` puts an item under another. An item with
   children is an **epic**; `tcw work show` lists its children (with
   `--scope down`, also those in this project's child projects), and

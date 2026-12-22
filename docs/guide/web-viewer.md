@@ -17,6 +17,16 @@ output, as soon as the server is listening. Ctrl-C stops it with
 does (a shell shows exit status 130); SIGTERM, which `kill <pid>` and process
 managers send, stops it with `stopped` and exit code 0.
 
+A message in the app names a file from the project's folder, such as
+`docs/work/…`, wherever in the project you started the server. Started in a
+folder inside the project, it says so on standard error:
+`serving <folder>; paths are shown from there`.
+
+While it runs, the server reads the files again for each request, so it sees a
+change to a record, to the configuration, or to the git remotes of a related
+project's checkout. Restart it after a folder becomes a git checkout, or after
+you add or remove a git worktree.
+
 ## The project served, and the others it can show
 
 The app edits one project, the one it was started in (the served project). It

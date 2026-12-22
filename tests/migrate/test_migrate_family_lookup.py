@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -975,6 +976,12 @@ def test_an_entry_for_another_folder_s_project_stops_the_run(
     assert Path(blocker.where) == m.parent / on / ".tcw/tcw-manifest.yaml", blocker
 
 
+#: `~name` is always a folder beside the person's own there, whoever `name` is.
+NOBODY = pytest.mark.skipif(sys.platform == "win32", reason=(
+    "Windows gives every user name a home folder, so `~no-such-user` never fails to expand"))
+
+
+@NOBODY
 @pytest.mark.parametrize("on", ["m", "g"])
 def test_an_entry_below_the_home_folder_of_nobody_stops_the_run(tmp_path, monkeypatch, on):
     """Only a personal manifest may hold such a path."""
@@ -1449,7 +1456,8 @@ def entry_below(tmp_path: Path, entry: str, *, between: bool = False) -> Path:
     return proj3(ws / "a", f"id: a\nprojects:\n{related}", git=True)
 
 
-@pytest.mark.parametrize("entry", ["../../far/other", "~no-such-user/x"])
+@pytest.mark.parametrize("entry", [
+    "../../far/other", pytest.param("~no-such-user/x", marks=NOBODY)])
 def test_a_child_s_wrong_entry_does_not_answer_for_an_ancestor(
         tcw, tmp_path, monkeypatch, entry):
     monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG", raising=False)
@@ -1670,7 +1678,7 @@ def term_of_a_grandparent(tmp_path: Path, where: str, parents: tuple[str, ...] =
         make(ws / "a/docs/work/2026-10-01-x", {
             "item.yaml": "title: X\nstage: inbox\n",
             "capabilities.yaml": "taxonomy:\n  changed:\n  - till\n"})
-    at = {"m": "../m", "n": os.path.relpath(beside / "n", ws / "a")}
+    at = {"m": "../m", "n": Path(os.path.relpath(beside / "n", ws / "a")).as_posix()}
     listed = "".join(f"    {p}: {at[p]}\n" for p in parents)
     return proj3(ws / "a", f"id: a\nprojects:\n  parent:\n{listed}"
                            f"taxonomy:\n  extends:\n  - n\n", git=True)
@@ -1705,8 +1713,8 @@ def test_a_project_only_a_reference_names_gets_an_entry_when_it_is_not_near(
 def test_a_project_a_reference_names_gets_an_entry_when_a_manifest_misplaces_it(
         tcw, tmp_path, where, parents):
     a = term_of_a_grandparent(tmp_path, where, parents, misplaced=True)
-    assert migrated_entries(tcw, a)["y"] == {"path": os.path.relpath(
-        tmp_path / where / "y", a)}
+    assert migrated_entries(tcw, a)["y"] == {"path": Path(os.path.relpath(
+        tmp_path / where / "y", a)).as_posix()}
 
 
 def test_a_project_a_reference_names_gets_no_entry_where_tcw_4_finds_it(tcw, tmp_path):
@@ -1807,7 +1815,7 @@ def test_an_entry_for_a_reference_never_stops_the_run(tcw, tmp_path, monkeypatch
     folder = os.path.realpath(tmp_path / "far/y")
     assert "y" not in entries_of(a, "tcw-manifest.yaml")
     assert entries_of(a, "tcw-manifest.local.yaml") == {"y": {"path": folder}}
-    assert f"projects.y.path: {folder}, where this run read 'y'" in done.err
+    assert f"projects.y.path: {Path(folder).as_posix()}, where this run read 'y'" in done.err
 
 
 def test_an_entry_is_relative_to_the_project_that_holds_it(tcw, tmp_path):

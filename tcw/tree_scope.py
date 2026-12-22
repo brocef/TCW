@@ -21,9 +21,11 @@ from typing import Any, Callable
 from tcw.errors import BackendError, InheritedUnavailable, NotFound, UsageError
 from tcw.ids import FullId, identity, inherited_keys, parent_text, sort_input
 from tcw.labels import Filter, matches, row_matches
+from tcw.limit import by_owner, cut, print_sections
 from tcw.output import own_only_line
 from tcw.scope import UNAVAILABLE, Covered, not_its_project
 from tcw.store.base import (UNAVAILABILITY_ERRORS, ProjectView, ScopeObject, ScopeRow,
+                            incomplete, part_names,
                             row_order, scope_rows, text_matches)
 from tcw.output import path_text
 
@@ -67,6 +69,25 @@ def term_record(term) -> dict:
     return {**identity(term.full_id), "parent": parent_text(term.parent),
             **inherited_keys(term), "name": term.name, "kind": term.kind,
             "labels": dict(term.labels)}
+
+
+def missing_key(obj) -> dict:
+    """`missing`, only for a record that lacks a part (TCW-133)."""
+    return {"missing": part_names(obj.missing)} if obj.missing else {}
+
+
+def name_line(obj) -> str:
+    """`show`'s `name:` line: a name that no declaration gives is never
+    printed as though one did (TCW-133)."""
+    if not obj.unnamed:
+        return f"name: {obj.name}"
+    return ("name: (not known: inherited content could not be read)" if obj.partial
+            else "name: (none declared)")
+
+
+def warn_incomplete(obj, say: Callable[[str], None]) -> None:
+    if obj.missing:
+        say(f"warning: {incomplete(obj.full_id, obj.missing)}")
 
 
 def term_detail(term) -> dict:
@@ -494,10 +515,12 @@ def list_document(covered: Covered, axis: str, read: TreeRead,
             **({} if projects is None else {"projects": projects})}
 
 
-def print_rows(covered: Covered, axis: str, as_json: bool, **filters) -> int:
+def print_rows(covered: Covered, axis: str, as_json: bool, *, limit: int | None = None,
+               **filters) -> int:
     """A `list` or `search` over `covered`: the warnings, then one full
     identifier per line, or the `--json` document; the exit code is the
-    active project's, as today (`left_out`)."""
+    active project's, as today (`left_out`). With `limit`, the rows of each
+    project come together, the first ones of each (TCW-50)."""
     from tcw.output import left_out, print_json, say
     read = listing(covered, axis, **filters)
     covered.warn(LEFT_OUT[axis][0], say)
@@ -505,7 +528,16 @@ def print_rows(covered: Covered, axis: str, as_json: bool, **filters) -> int:
         for warning in read.store.view_warnings(
                 {r.obj.full_id.id_path for r in read.rows}):
             say(f"warning: {warning}")
-    if as_json:
+    if limit is not None:
+        gone = covered.unavailable()
+        sections = cut(by_owner(read.rows, [m.id for m in covered.wanted()
+                                            if m.id not in gone],
+                                lambda row: row.obj.owner), limit)
+        print_sections(sections, None if as_json else lambda row: row.obj.full_id)
+        read.rows = [row for section in sections for row in section.rows]
+        if as_json:
+            print_json(None, list_document(covered, axis, read))
+    elif as_json:
         print_json(None, list_document(covered, axis, read))
     else:
         for row in read.rows:

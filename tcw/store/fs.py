@@ -60,7 +60,7 @@ from tcw.store.base import (
     RETIRED_CAP_FIELDS, RETIRED_PROJECTS_KEY, retired_key_problem,
     TAXONOMY_EDITABLE_FIELDS, _UNSET, Capability, CapabilitiesStore,
     CapabilityDetail, Combined, Declaration, NotASlug, clash_warning, combine,
-    is_slug, missing_parts, slugify, StaleRevision,
+    incomplete, is_slug, missing_parts, slugify, StaleRevision,
     parse_repository_declaration, ProvisionResult, RepositoryDeclaration,
     StoreDeclarationError, StoreLocationUnusable, StoreNotProvisioned,
     CAP_STATUS_REQUIRES, status_requirement_problems,
@@ -2558,14 +2558,8 @@ def _not_inherited(full_id: FullId, project_id: str, active_root: Path) -> None:
 def _incomplete(full_id: FullId, declaration: Declaration, axis: str) -> str | None:
     """Design 6.1's error for an object that overrides nothing and lacks a
     part of a complete one, naming each part, or None."""
-    missing = ["description.md" if part == "description" else part
-               for part in missing_parts(declaration, axis)]
-    if not missing:
-        return None
-    named = missing[0] if len(missing) == 1 else \
-        f"{', '.join(missing[:-1])} or {missing[-1]}"
-    return (f"{full_id} is incomplete: it overrides nothing, and has no {named}; if it "
-            f"overrode an object that moved or was removed, complete it or remove it")
+    missing = missing_parts(declaration, axis)
+    return incomplete(full_id, missing) if missing else None
 
 
 def _view_or_error(store: FsTreeStore) -> tuple["_View | None", "InheritedUnavailable | None"]:
@@ -2704,6 +2698,8 @@ class FsTaxonomyStore(FsTreeStore, TaxonomyStore):
             overrides=None if partial or found.overrides is None
             else FullId(found.overrides, "taxonomy", slug),
             partial=partial,
+            missing=() if partial else found.missing,
+            unnamed=not fields.get("name"),
         )
 
     def _local_slugs(self) -> list[str]:
@@ -3364,6 +3360,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             else FullId(found.overrides, "capabilities", path),
             partial=partial,
             status_from=found.declared_by.get("Status"),
+            missing=() if partial else found.missing,
+            unnamed=not found.fields.get("name"),
         )
 
     def list_all(self, status=None, namespace=None, local_only=False) -> list[Capability]:

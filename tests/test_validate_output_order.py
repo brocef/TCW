@@ -13,6 +13,7 @@ import sys
 
 from tests.objectcli import obj, project, store
 from tests.projectfiles import write_config, write_manifest
+from tests.statefiles import TAXONOMY_STATE
 
 SKIPPED = "taxonomy and capabilities checks skipped: a YAML problem above stops them"
 NOT_CHECKED = "references in these files were not checked, because the files could not be read"
@@ -54,10 +55,10 @@ def test_the_yaml_problem_comes_before_the_note_that_points_above_it(tmp_path):
     """AC 1: the YAML error, then the note, then the count, last."""
     root = project(tmp_path, work={})
     obj(root, "taxonomy", "invoice", name="Invoice")
-    (store(root, "taxonomy") / "invoice" / "sample.yaml").write_text("a: [unclosed\n")
+    (store(root, "taxonomy") / "invoice" / TAXONOMY_STATE).write_text("a: [unclosed\n")
     code, lines = combined(root)
     assert code == 1, lines
-    assert lines[0].startswith("error: docs/taxonomy/invoice/sample.yaml: "), lines
+    assert lines[0].startswith(f"error: docs/taxonomy/invoice/{TAXONOMY_STATE}: "), lines
     assert lines[1] == SKIPPED
     assert lines[2:] == CHECKED
 
@@ -114,7 +115,7 @@ def test_a_reader_that_stops_early_still_leaves_the_count(tmp_path):
     count did before TCW-206, and the exit code is 1."""
     root = project(tmp_path, work={})
     obj(root, "taxonomy", "invoice", name="Invoice")
-    (store(root, "taxonomy") / "invoice" / "sample.yaml").write_text("a: [unclosed\n")
+    (store(root, "taxonomy") / "invoice" / TAXONOMY_STATE).write_text("a: [unclosed\n")
     read, write = os.pipe()
     os.close(read)                  # the reader is gone before anything is written
     try:
