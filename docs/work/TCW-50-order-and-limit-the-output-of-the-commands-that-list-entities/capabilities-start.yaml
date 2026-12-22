@@ -1,0 +1,8 @@
+schema: 1
+revisions:
+  tcw.capabilities/work/view-the-board: 4282201e8789d7ad
+  tcw.capabilities/work/adopt-a-jira-ticket: 4c1535a2051e5873
+  tcw.capabilities/taxonomy/browse-the-term-forest: 551503ca49edfb3b
+  tcw.capabilities/taxonomy/search-terms: 4668619a1ab38b25
+  tcw.capabilities/capabilities/browse-capabilities-by-status: a8a992b041c6993b
+  tcw.capabilities/capabilities/search-capabilities: dd638c4024cc87de
