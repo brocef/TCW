@@ -4,4 +4,5 @@ Status: Supported
 Subject:
 - tcw.taxonomy/work-item/lifecycle-stage
 - tcw.taxonomy/work-item/lifecycle-hook
+- tcw.taxonomy/binding
 Feature: tcw.taxonomy/configurable-work-lifecycle

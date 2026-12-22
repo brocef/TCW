@@ -1,6 +1,7 @@
 tcw-version: 4.0.0
-name: Read the documentation gate for a change
+name: Read the documentation entries for a change
 Status: Supported
 Subject:
+- tcw.taxonomy/documentation-entry
 - tcw.taxonomy/work-item/lifecycle-stage
 - tcw.taxonomy/cli

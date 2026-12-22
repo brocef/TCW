@@ -1,5 +1,5 @@
 As a user, I list the documents that must move with my code in
-`tcw-config.yaml` under `work.documentation`, so the lifecycle can put them in
+`.tcw/tcw-config.yaml` under `work.documentation`, so the lifecycle can put them in
 front of whoever is doing the work instead of hoping they go looking. Each entry
 is three required keys — `path`, the document; `trigger`, the named condition
 under which it must be updated; and `description`, what to write there.
@@ -20,7 +20,7 @@ routinely names a file I intend to create, and a placeholder like
 does not police the trigger vocabulary, which is mine to extend past the base
 names with anything my project needs.
 
-A problem in one entry does not blank the gate: entries that parse are kept
+A problem in one entry does not hide the others: entries that parse are kept
 alongside the problems, so a typo costs me that entry rather than every
 document my project tracks.
 
@@ -30,4 +30,4 @@ in its `CLAUDE.md` or `AGENTS.md` — and nothing about its stage instructions
 changes. The configuration form is the recommended one because a heading someone
 renames is not a contract, but it is not required.
 
-Reading them back is [Read the documentation gate for a change](tcw://tcw.capabilities/work/read-the-documentation-gate-for-a-change).
+Reading them back is [Read the documentation entries for a change](tcw://tcw.capabilities/work/read-the-documentation-entries-for-a-change).

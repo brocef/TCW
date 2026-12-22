@@ -1,0 +1,10 @@
+tcw-version: 4.5.0
+name: Dynamic Prompting
+kind: Feature
+relatesTo: []
+vocabulary:
+- tcw.taxonomy/procedure
+- tcw.taxonomy/binding
+- tcw.taxonomy/work-item/lifecycle-stage
+- tcw.taxonomy/ai-harness
+- tcw.taxonomy/skill

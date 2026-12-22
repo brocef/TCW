@@ -1,0 +1,1 @@
+Building the instructions an agent reads from TCW's own text and the project's, at the moment they are needed, so that a project can change what its agents are told without editing a skill. TCW builds the text the same way in every AI harness; only how it reaches the agent differs.

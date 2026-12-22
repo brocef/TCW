@@ -3,4 +3,4 @@ name: Run a lifecycle stage
 Status: Supported
 Subject:
 - tcw.taxonomy/work-item/lifecycle-stage
-Feature: tcw.taxonomy/configurable-work-lifecycle
+Feature: tcw.taxonomy/dynamic-prompting

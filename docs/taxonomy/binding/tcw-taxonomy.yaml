@@ -1,0 +1,6 @@
+tcw-version: 4.5.0
+name: Binding
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/procedure
+    - tcw.taxonomy/work-item/lifecycle-hook

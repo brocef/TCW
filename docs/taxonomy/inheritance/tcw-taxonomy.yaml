@@ -1,0 +1,8 @@
+tcw-version: 4.5.0
+name: Inheritance
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/parent-link
+    - tcw.taxonomy/load-order
+    - tcw.taxonomy/override
+    - tcw.taxonomy/owning-project

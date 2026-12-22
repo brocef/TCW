@@ -1,7 +1,8 @@
 tcw-version: 4.0.0
 name: Configurable Work Lifecycle
 kind: Feature
-relatesTo: []
+relatesTo:
+    - tcw.taxonomy/dynamic-prompting
 vocabulary:
     - tcw.taxonomy/work-item/lifecycle-stage
     - tcw.taxonomy/work-item/lifecycle-hook

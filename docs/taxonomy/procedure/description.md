@@ -1,0 +1,1 @@
+One of TCW's named sets of instructions that is not a lifecycle stage, such as `create-work`, which says how an idea becomes a work item. A project can add to a procedure's text or replace it, but cannot add procedures of its own.

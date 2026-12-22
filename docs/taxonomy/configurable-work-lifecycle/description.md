@@ -1,1 +1,1 @@
-Configuring which optional stages a project uses, and binding its own instructions, checks and commands to each stage, so TCW's fixed order of stages carries a team's methodology without TCW knowing it.
+Choosing which optional stages a project uses, and attaching its own checks and commands to each, so TCW's fixed order of stages carries a team's way of working without TCW knowing it. What an agent is told at each stage is [Dynamic Prompting](tcw://tcw.taxonomy/dynamic-prompting).

@@ -155,6 +155,43 @@ file belongs in a folder that already has a row. Add a row only for a new kind
 of file, and keep each file matched by exactly one row; the test reports a
 row that matches no file, so remove a row when its folder goes away.
 
+## How guide sections are titled
+
+A title in [`docs/guide/`](../guide/) tells the reader which of two things the
+section does:
+
+- **It explains how part of TCW works.** The title is a noun, in Title Case,
+  taken from a term in [`docs/taxonomy/`](../taxonomy/) or from a capability:
+  "Load Order", not "The load order" or "How projects are ordered". The text
+  uses the same name.
+- **It tells the reader how to do something.** The title says what they will do,
+  in ordinary words and sentence case: "Changing another project's objects".
+
+A section that does both is split, or titled by its main purpose. Where an idea
+has no term, ask whether people need a name for it. If they do, register the
+term first. If they do not, use a plain noun: a term is never registered only
+to give a section a title.
+
+**Group related sections** under a heading that names their subject, so that the
+Contents list shows how the subject is put together. A heading with one section
+under it is usually a sign that the two should be one.
+[`tests/test_guide_contents.py`](../../tests/test_guide_contents.py) fails when
+a guide's Contents list and its headings differ.
+
+**One word for what TCW keeps.** A taxonomy entry, a capability and a work item
+are each an **object**. Do not call one a "record", which also reads as a verb,
+and do not use a different general word for some of the three: where only two are
+meant, name them, as in "a term or a capability". One line of a command's JSON
+output is a **row**. Names that hold the older word, such as the `record-layout`
+key and `tcw project convert-records`, are written as they are.
+
+**TCW is not only for engineers.** Anyone who knows a product should be able to
+read its taxonomy and capabilities, so terms, capabilities and the guides are
+written for that reader. An everyday title may replace a registered name only
+where the name would mean nothing to the section's readers, as in the part of
+the [Jira guide](../guide/jira.md#for-people-outside-engineering) for people who
+write tickets.
+
 ## Who owns each kind of fact
 
 The guides are written for people, the skills for agents, and the

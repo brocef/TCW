@@ -103,7 +103,7 @@ capability-ids:
   cap-adbbef: work/open-a-work-item
   cap-bbc8ce: work/prioritize-a-work-item
   cap-1d5a2e: work/read-a-work-item
-  cap-e9512e: work/read-the-documentation-gate-for-a-change
+  cap-e9512e: work/read-the-documentation-entries-for-a-change
   cap-f404ac: work/rename-a-work-item
   cap-f3413c: work/retitle-a-work-item
   cap-f42255: work/run-a-lifecycle-stage
