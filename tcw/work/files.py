@@ -106,3 +106,31 @@ def verdicts(layout: Layout, slug: Slug) -> list[dict[str, str]]:
     layout = _item_only(layout)
     return [{"stage": row.name, "verdict": layout.current_verdict(slug, row.name)}
             for row in file_stages(layout) if row.verdict]
+
+
+def documents(layout: Layout, slug: Slug) -> list[dict[str, Any]]:
+    """The item's files that exist, as one flat list for another program to
+    read (TCW-270 rule 7), in `listing`'s order: by stage, a stage's rounds
+    and its handoffs newest first, and the declaration file last. Each has
+    its `stage` (None for the declaration), its `kind` (`document`, `round`,
+    `handoff` or `declaration`) and its absolute `path`. A round has its
+    `number`, and the newest round of a stage that gives verdicts has the
+    stage's current `verdict`."""
+    item_dir = layout.item_dir(slug).absolute()
+    judged = {v["stage"]: v["verdict"] for v in verdicts(layout, slug)}
+    found: list[dict[str, Any]] = []
+    for entry in listing(layout, slug):
+        stage = entry["stage"]
+
+        def row(kind: str, file: dict[str, Any], **more: Any) -> dict[str, Any]:
+            return {"stage": stage, "kind": kind, "path": str(item_dir / file["path"]),
+                    **more}
+
+        if "document" in entry and entry["document"]["present"]:
+            found.append(row("declaration" if stage is None else "document",
+                             entry["document"]))
+        for one in entry.get("rounds", ()):
+            found.append(row("round", one, number=one["number"],
+                             **({"verdict": judged.pop(stage)} if stage in judged else {})))
+        found += [row("handoff", one) for one in entry.get("handoffs", ())]
+    return found

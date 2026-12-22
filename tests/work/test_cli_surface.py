@@ -47,7 +47,7 @@ def test_show_json_carries_the_request_and_comments(tcw, fx):
     tcw(["comment", slug], fx, stdin="one\n")
     tcw(["comment", slug], fx, stdin="two\n")
     shown = json.loads(tcw(["show", slug, "--json"], fx).out)
-    assert list(shown) == ["schema", "item", "request", "comments"]
+    assert list(shown) == ["schema", "item", "request", "comments", "documents"]
     assert shown["schema"] == 2 and shown["item"]["full-id"] == slug
     assert "Need X" in shown["request"]
     assert [c["text"].strip() for c in shown["comments"]] == ["two", "one"]

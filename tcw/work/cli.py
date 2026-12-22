@@ -28,6 +28,7 @@ from tcw.stdin import read_piped_stdin
 from tcw.limit import cut, limit_option, print_sections
 from tcw.work.advance import advance as advance_item, discard as discard_item
 from tcw.work.backend import Query, WorkBackend, folder_disagreement
+from tcw.work.files import documents
 from tcw.work.jira.backend import KEY, JiraBackend
 from tcw.work.jira.tickets import adopt, inbox, user_name
 from tcw.work.gates import project_reader
@@ -450,7 +451,8 @@ def _show(args) -> int:
     if args.json:
         print_json(None, {"item": record, "request": request, "comments": [
             {"at": _stamp(c.at), "author": c.author, "text": c.text}
-            for c in comments], **({} if covered is None else _projects(covered))})
+            for c in comments], "documents": documents(_layout(backend), slug),
+            **({} if covered is None else _projects(covered))})
         return codes.OK
     lines = []
     for key, value in record.items():
@@ -1027,8 +1029,9 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("slug", help=SLUG_HELP)
     scope_options(p)
     p.add_argument("--json", action="store_true",
-                   help="print one JSON object: the item, what it asks for, and "
-                        "its comments, and \"projects\" when the scope is not own")
+                   help="print one JSON object: the item, what it asks for, its "
+                        "comments and its documents (each file's stage, kind and "
+                        "path), and \"projects\" when the scope is not own")
     p.set_defaults(stores_written=(), func=_show)
 
     p = command(cmds, "path", help="a path in the work store",
