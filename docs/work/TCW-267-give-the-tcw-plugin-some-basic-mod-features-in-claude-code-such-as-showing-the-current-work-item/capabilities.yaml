@@ -1,0 +1,5 @@
+# TCW-267 is a parent item. Each child declares the records it adds or changes;
+# spec/spec.md, "Capability changes", lists which child is expected to declare what.
+new: []
+changed: []
+removed: []
