@@ -1,7 +1,9 @@
+import fnmatch
 import http.client
 import importlib.util
 import io
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -123,7 +125,9 @@ def _assert_cut_is_clean(root: Path, version: str) -> None:
         folder = root / "docs" / kind / "upcoming"
         assert sorted(p.name for p in folder.iterdir()) == ["README.md"]
         assert (folder / "README.md").read_text() == README
-    assert f"v{version}" in _git_out(root, "tag").split()
+    head = _git_out(root, "rev-parse", "HEAD")
+    for tag in (f"v{version}", f"tcw--v{version}"):
+        assert _git_out(root, "rev-parse", f"{tag}^{{commit}}") == head
     assert _git_out(root, "log", "-1", "--pretty=%s").strip() == f"chore(release): cut v{version}"
     assert _git_out(root, "status", "--porcelain") == ""
 
@@ -440,6 +444,7 @@ def test_the_pushed_tags_are_the_remotes_newest_first(tmp_path):
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     subprocess.run(["git", "-C", str(root), "tag", "v0.10.0"], check=True)
+    subprocess.run(["git", "-C", str(root), "tag", "tcw--v0.10.0"], check=True)
     subprocess.run(["git", "-C", str(root), "remote", "add", "origin", str(remote)],
                    check=True)
     subprocess.run(["git", "-C", str(root), "push", "-q", "origin", "v0.9.0", "v0.10.0"],
@@ -459,3 +464,34 @@ def test_a_program_that_is_missing_or_fails_gives_its_reason(tmp_path):
 def test_either_a_version_or_the_check_is_given(tmp_path, argv):
     with pytest.raises(SystemExit):
         cv.main(argv, root=make_repo(tmp_path))
+
+
+@pytest.mark.parametrize("tag", ["v0.2.3", "tcw--v0.2.3"])
+def test_a_cut_whose_tag_is_there_is_refused(tmp_path, tag):
+    root = make_repo(tmp_path, "0.2.2")
+    subprocess.run(["git", "-C", str(root), "tag", tag], check=True)
+    before = _git_out(root, "rev-parse", "HEAD"), _git_out(root, "tag")
+    with pytest.raises(SystemExit, match=f"there is a tag {tag} already"):
+        cv.main(["patch"], root=root)
+    assert (_git_out(root, "rev-parse", "HEAD"), _git_out(root, "tag")) == before
+    assert _git_out(root, "status", "--porcelain") == ""
+
+
+def test_a_cut_names_what_to_push(tmp_path, capfd):
+    cv.main(["patch"], root=make_repo(tmp_path, "0.2.2"))
+    out = capfd.readouterr().out
+    assert "git push --atomic origin main v0.2.3 tcw--v0.2.3\n" in out
+    assert "--tags" not in out
+
+
+def test_the_plugin_tag_starts_no_release():
+    """Claude Code looks for the plugin's own name in the tag, and the release
+    workflow must take only the other tag for a release."""
+    repo = SCRIPT.parent.parent
+    name = json.loads((repo / ".claude-plugin/plugin.json").read_text())["name"]
+    release, plugin = cv.release_tags("1.2.3")
+    assert plugin == f"{name}--v1.2.3"
+    workflow = (repo / ".github/workflows/release.yml").read_text(encoding="utf-8")
+    patterns = json.loads(re.search(r"(?m)^ +tags: (\[.*\])$", workflow).group(1))
+    assert [t for t in (release, plugin)
+            if any(fnmatch.fnmatchcase(t, p) for p in patterns)] == [release]

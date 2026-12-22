@@ -1,7 +1,8 @@
 name: release
 
-# Publishing is `scripts/cut_version.py` followed by `git push --tags`. Nothing
-# else triggers an upload.
+# Publishing is `scripts/cut_version.py` followed by the push it prints. Nothing
+# else triggers an upload. The release's other tag, `tcw--v<version>`, is for
+# plugins that depend on TCW, and must not match here.
 on:
     push:
         tags: ["v*"]

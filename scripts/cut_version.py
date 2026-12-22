@@ -9,6 +9,10 @@ entry files in `docs/{changelogs,release-notes}/upcoming/` into each folder's
 `v{version}.md` (deleting them, keeping the folder's README.md), then commits
 and tags. Does NOT push — publishing stays a human step.
 
+The release commit gets two tags. `v{version}` publishes when it is pushed;
+`tcw--v{version}` is the one Claude Code looks for when another plugin asks for a
+range of TCW versions.
+
 Naming the current version (X.Y.Z equal to what the files hold) cuts it
 without bumping, when it has no tag yet; while it has none, patch, minor and
 major are refused, since they would skip it.
@@ -39,6 +43,10 @@ VERSION_FILES = {
     ".claude-plugin/marketplace.json": r'"version": "([0-9]+\.[0-9]+\.[0-9]+)"',
     ".codex-plugin/plugin.json":       r'"version": "([0-9]+\.[0-9]+\.[0-9]+)"',
 }
+
+# Before the version in the tag Claude Code resolves a dependent plugin's range
+# against: `<plugin name>--v<version>`.
+PLUGIN_TAG = "tcw--v"
 
 # upcoming entry folder → the section headings that lead its combined document,
 # in this order; every other heading follows in the order it first appears.
@@ -109,11 +117,15 @@ def _git(root: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(root), *args], check=True)
 
 
-def _tagged(root: Path, version: str) -> bool:
-    """Whether `v{version}` is a tag here. Local tags only: no network."""
-    out = subprocess.run(["git", "-C", str(root), "tag", "--list", f"v{version}"],
-                         capture_output=True, text=True, check=True).stdout
-    return bool(out.strip())
+def release_tags(version: str) -> list[str]:
+    """The tags a release's commit gets, the one that publishes it first."""
+    return [f"v{version}", f"{PLUGIN_TAG}{version}"]
+
+
+def _present(root: Path, *tags: str) -> list[str]:
+    """Those of `tags` that are here. Local tags only: no network."""
+    return subprocess.run(["git", "-C", str(root), "tag", "--list", *tags],
+                          capture_output=True, text=True, check=True).stdout.split()
 
 
 #: How long each question of `release_notices` may take, in seconds.
@@ -290,7 +302,7 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
             print(line)
         return 0
     old = current_version(root)
-    tagged = _tagged(root, old)
+    tagged = _present(root, f"v{old}")
     if args.bump in ("patch", "minor", "major") and not tagged:
         # A bump from a version never released would skip that version.
         sys.exit(f"cut_version: v{old} has no tag yet; cut it with "
@@ -298,6 +310,9 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     new = next_version(old, args.bump)
     if new == old and tagged:
         sys.exit(f"cut_version: v{old} is already tagged")
+    if there := _present(root, *release_tags(new)):
+        # Before anything is touched: git would refuse it after the commit.
+        sys.exit(f"cut_version: there is a tag {' and '.join(there)} already")
 
     missing = [rel for rel in UPCOMING if not (root / rel).is_dir()]
     if missing:
@@ -313,9 +328,13 @@ def main(argv: list[str] | None = None, root: Path | None = None) -> int:
     combined = combine_upcoming(root, new)
     _git(root, "add", "--", *VERSION_FILES.keys(), *combined)
     _git(root, "commit", "-qm", f"chore(release): cut v{new}")  # picks up the staged removals too
-    _git(root, "tag", f"v{new}")
+    for tag in release_tags(new):
+        _git(root, "tag", tag)
     was = "the version files already held it" if new == old else f"was v{old}"
-    print(f"cut v{new} ({was}). Push with: git push origin main --tags")
+    # By name, not `--tags`: GitHub starts no workflow, so publishes nothing, when
+    # more than three tags arrive at once.
+    print(f"cut v{new} ({was}). Push with: git push --atomic origin main "
+          f"{' '.join(release_tags(new))}")
     print("Before the push, `python scripts/cut_version.py --check` says whether CI is "
           "red on main")
     return 0
