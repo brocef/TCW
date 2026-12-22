@@ -23,8 +23,9 @@ tcw = "tcw.cli:run"
 # setuptools is the build backend, and `test_shipped_prompts` builds a wheel
 # with `--no-build-isolation` to keep the suite off the network. It is not
 # bundled with the interpreter from 3.12 on, so without this the wheel test
-# fails on the 3.14 leg alone.
-dev = ["pytest", "jsonschema", "setuptools>=61"]
+# fails on the 3.14 leg alone. 70.1 is the first that builds a wheel without
+# the separate `wheel` package; Python 3.11 on Windows comes with an older one.
+dev = ["pytest", "jsonschema", "setuptools>=70.1"]
 
 [tool.setuptools.packages.find]
 include = ["tcw*"]
