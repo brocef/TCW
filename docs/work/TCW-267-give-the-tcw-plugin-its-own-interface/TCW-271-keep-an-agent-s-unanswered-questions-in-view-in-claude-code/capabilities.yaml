@@ -1,0 +1,10 @@
+new:
+    - tcw.capabilities/plugin/keep-open-questions-in-view
+changed:
+    - tcw.capabilities/plugin/turn-the-interface-off
+removed: []
+taxonomy:
+    new:
+        - tcw.taxonomy/open-question
+    changed:
+        - tcw.taxonomy/claude-code-interface
