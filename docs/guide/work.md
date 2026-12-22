@@ -191,6 +191,7 @@ tcw work path <item>                      # the item's folder
 tcw work path <item> spec                 # spec/spec.md
 tcw work path <item> implement --next     # the next implement round to write
 tcw work path <item> implement --handoff  # a new handoff file for implement
+tcw work path <item> --list               # every file the item has, one per line
 ```
 
 ### Verdicts, `judges`, and when a verdict is stale
@@ -510,7 +511,8 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   unfinished includes the items with no stage the model knows.
 - **`tcw work show <item>`** prints everything about one item: its properties,
   its request and its comments, newest first. `--json` prints the same as one
-  JSON object.
+  JSON object, with the item's `documents` too: each file's stage, kind and path,
+  and a review's current verdict.
 - **`tcw work edit <item>`** changes properties. A flag left out leaves the
   property alone, and an empty value clears it (`--assignee ''`). `--tag` and
   `--untag` add and remove tags; `--assign-me` assigns the item to you (your

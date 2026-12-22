@@ -159,6 +159,45 @@ starts them when they help; you can also ask for one by name.
 A project can change what most of these do by attaching its own instructions; see
 [Configuration](configuration.md#stages-and-their-bindings).
 
+## Reading work items inside Claude Code
+
+In Claude Code the plugin can also show work items beside the conversation, or in
+its place when the window is small. It needs Claude Code 2.1.299 or newer, in the
+terminal, the desktop app or VS Code. An older version runs the rest of the plugin
+as before, without this. The sign of one is that `/tcw-work-item` is an unknown
+command; update Claude Code and start a new session.
+
+- **`/tcw-work-item <item>`** opens an item: its title, stage and properties, its
+  documents, what it asks for, and its comments. Name the item in any form
+  `tcw work show` accepts. It works while Claude is answering.
+- **`/tcw-work-item`** alone lists the items mentioned in the conversation, the
+  latest first, finished ones included. Choose one with the arrow keys and Enter.
+- **Titles in replies.** The first time a block of Claude's reply names an item, its
+  title follows the ID. In iTerm2, Ghostty, Kitty, WezTerm and VS Code's terminal the
+  ID is also a link that opens the item.
+
+Everything works from the keyboard, and the keys are shown at the top: Tab and Enter
+open a document or a related item, `b` goes back, `r` reads the item again, and
+Escape returns to the prompt. If the prompt already held text when the item opened,
+empty it and press Ctrl+X, then Tab, to move to the item. Your text is never changed.
+
+What is shown is as fresh as the time beside it. Nothing is read on a timer, so press
+`r` to see a change made elsewhere. When Jira cannot be reached, the item's documents
+still open.
+
+Two settings of the `tcw` plugin, both on, are in Claude Code's `/config` menu:
+
+| Setting                | Off                                                     |
+| ---------------------- | ------------------------------------------------------- |
+| TCW inside Claude Code | none of this appears; TCW's skills work as before       |
+| Titles in replies      | replies are left as Claude wrote them; the rest remains |
+
+In a folder that belongs to no TCW project, nothing appears.
+
+When you install the plugin, Claude Code may say that two options are not yet set.
+Both have a default, so there is nothing to do. When you copy several lines of a
+reply whose IDs are links, each line starts with two extra spaces.
+
 ## Differences between harnesses
 
 The skills and the `tcw` command are the same everywhere, so the work comes out
@@ -172,6 +211,7 @@ the same. What differs is how much happens by itself:
 | Installing and updating the `tcw` command   | done when a session starts           | ask for the `setup` skill                  | run `/skill:setup`                         |
 | Check that `tcw` and the skills match       | done when a session starts           | the agent runs it once per session         | the agent runs it once per session         |
 | The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
+| Reading items beside the conversation       | `/tcw-work-item`                     | not included                               | not included                               |
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
 Claude Code calls the third row **dynamic context injection**: a command's output

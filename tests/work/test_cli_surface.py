@@ -273,14 +273,18 @@ def test_an_author_a_comment_does_not_name_is_looked_up_once(tcw, jira_project):
 def test_a_name_that_cannot_be_read_does_not_stop_show(tcw, jira_project):
     fake = jira_project.fake
     key, _ = jira_project.item("A thing", "a-thing")
-    fake.tickets[key].comments.append(_comment({"accountId": "acct-bo"}, 1))
+    # The last one's name came with the comment, so it is given all the same;
+    # of the other two, only the first is asked for.
+    for at, who in enumerate(({"accountId": "acct-ada", "displayName": "Ada"},
+                              {"accountId": "acct-cy"}, {"accountId": "acct-bo"})):
+        fake.tickets[key].comments.append(_comment(who, at))
 
     def fails_for_people(method, path):
         if "/user?" in path:
             fake.unreachable()
     fake.before_request(fails_for_people)
     run = tcw(["show", key, "--json"], jira_project.root)
-    assert _authors(run) == [("acct-bo", None)]
+    assert _authors(run) == [("acct-ada", "Ada"), ("acct-cy", None), ("acct-bo", None)]
     assert len(fake.requests(fragment="/user?")) == 1
     shown = json.loads(run.out)
     assert shown["item"]["key"] == key and shown["comments"][0]["text"].strip() == "hello"

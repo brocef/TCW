@@ -29,6 +29,7 @@ to give the worktree its own environment is in
 ```sh
 python scripts/run_tests.py    # the whole Python suite; what CI runs (.github/workflows/test.yml)
 pytest tests/test_ids.py       # one file, or whatever you name
+python scripts/test_mod.py     # the plugin's code that runs inside Claude Code; needs `claude`, but no login
 pnpm typecheck                 # formatting check, then TypeScript
 pnpm lint                      # ESLint over the web app
 pnpm test                      # web app unit tests
