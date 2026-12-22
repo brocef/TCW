@@ -38,7 +38,8 @@ follow these and tell the user which instruction you did not follow, and why.
 3. **Give the status the product really has.** `Supported` when it works;
    `Partial` when it works with a gap, and that gap is written in its `Gaps`
    field; `Missing` only for a gap the team has acknowledged, never as a plan;
-   `Omitted` only when the product deliberately does not have it. A behavior
+   `Omitted` only when the product deliberately does not have it; `Delegated`
+   only in a parent whose inheriting projects each set their own. A behavior
    that was folded into another capability is removed, not marked `Omitted`.
 4. **Link only registered taxonomy.** A `Feature` or `Subject` names a term
    that already exists. When the right Feature does not exist yet, write it

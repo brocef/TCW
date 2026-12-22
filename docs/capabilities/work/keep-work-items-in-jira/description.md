@@ -15,3 +15,5 @@ edit, and never sets one back: one that stops can be finished by running the
 same command again.
 
 In Jira mode the item folder holds `tcw-work-item.yaml`; a ticket's key is found at any depth of the work store; and a full identifier never exceeds the 255 characters of the `TCW Item` field.
+
+The settings under `work.jira` can come from a parent that keeps its own items in files; only a project with `work.backend: jira` uses them.

@@ -197,7 +197,10 @@ the search's limits.
 A command that needs a related project that is not on this machine says so
 and names `tcw project provision <id>` when the deciding manifest entry gives
 a `repository`. `tcw project provision` clones each missing project and store
-it can, and never updates one that is already here. Where it may place a
+it can, and never updates one that is already here. To check a change that
+spans repositories, `--branch <id>=<branch>` or `--try-branch <branch>` fetches
+a project at another branch than its entry names, for that run only
+([Fetching at another branch](../../../docs/guide/multi-repo.md#fetching-at-another-branch-for-one-run)). Where it may place a
 clone is limited: when it refuses, report the refusal, do not retry, and
 offer the user the ways past it that
 [Where a clone may be placed](../../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) lists.

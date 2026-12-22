@@ -188,7 +188,12 @@ project and file each value came from.
 Two things are always the project's own and never come from a parent:
 `work.backend: jira`, which each Jira-mode project writes in its own
 `.tcw/tcw-config.yaml`, and the stages with their Jira statuses
-(`work.stages`). A child of a Jira-mode parent that does not write
+(`work.stages`). So the shared parent may keep its own items in files: its
+`work.jira` is then there for its children only, and `tcw validate` in it
+reports only what is wrong whoever reads it, such as a key TCW does not know.
+A project that means to use Jira itself and leaves `backend: jira` out keeps
+its items in files, and a Jira `status` on any of its stages is an error that
+says so. A child of a Jira-mode parent that does not write
 `work.backend: jira` keeps its items in files.
 
 A credential variable's name may also come from an override variable, such

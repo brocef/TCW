@@ -226,7 +226,8 @@ body:
 `tcw capabilities list --scope down --project app`. Its results are never
 grouped: each record is that project's own object as that project sees it, and
 carries no `statuses` and no `overridden-by`. The ID must be one the scope
-covers; any other is a usage error (exit code 2) that names what the scope
+covers. Any other is refused with exit code 2, or with exit code 1 when no
+project has that ID, as everywhere an unknown project is named. The message names what the scope
 does cover and then ends in one of three ways, quoted from `tcw/scope.py` and
 `tcw/store/project.py`:
 

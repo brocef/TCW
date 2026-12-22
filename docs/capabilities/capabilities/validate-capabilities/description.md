@@ -27,3 +27,8 @@ inheritance cycles, of a capability's `id` and of a project ID colliding with a
 top-level entry are gone.
 
 Under `record-layout: front-matter` the fields are read from the front matter of `description.md`, and the description is what follows it.
+
+A capability whose status is `Delegated` by a project I inherit from is a
+warning until my project sets a status of its own, `Delegated` included when it
+leaves the choice to the projects below it. `Delegated` with a `Gaps` or a
+`Blocked by`, inherited ones included, is an error.

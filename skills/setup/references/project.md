@@ -118,6 +118,8 @@ tcw project provision --dry-run                 # print what would be fetched; c
 tcw project provision                           # fetch every declared store and related project
 tcw project provision <id>                      # only that project and the projects it inherits from
 tcw project provision --component taxonomy      # only one component's store
+tcw project provision --branch <id>=<branch>    # that project at this branch, for this run
+tcw project provision --try-branch <branch>     # each project at this branch where it has one
 ```
 
 `tcw project provision` clones what is missing and leaves alone what is

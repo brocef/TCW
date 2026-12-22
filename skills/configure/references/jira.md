@@ -50,7 +50,9 @@ work:
 
 `site`, `project`, `credentials` and `fields` (with its `project` and `item`)
 are required, each set in this project's file or passed down by a parent;
-every other key has a default. An unknown key is reported. With
+every other key has a default. An unknown key is reported. A project without
+`backend: jira` may hold any part of the block for its children; for its own
+items it uses files, so add `backend: jira` when it is to use Jira itself. With
 any problem in the block, every `tcw work` command refuses until it is fixed,
 and `tcw validate` names each problem by its key.
 

@@ -571,6 +571,9 @@ brings the manifest that places it, running the command again fetches it.
 - `tcw project provision <id>` fetches only that project and the projects it
   inherits from, and no store;
 - `--component <axis>` fetches only that store, and no project;
+- `--branch <id>=<branch>` and `--try-branch <branch>` fetch projects at another
+  branch than their manifest entries name
+  ([below](#fetching-at-another-branch-for-one-run));
 - `--dry-run` prints the plan and contacts nothing.
 
 It **clones what is missing and never updates what is already here**, so
@@ -596,6 +599,41 @@ and the message gives git's reason. So a private repository needs credentials
 that git can find without asking: a credential helper that already holds
 them, or an ssh key loaded in an ssh agent, with the server already in your
 known hosts.
+
+### Fetching at another branch, for one run
+
+A change can span two repositories: `lib` gains a taxonomy term on its branch
+`feat/new-term`, and `app`, which inherits from `lib`, uses the term on a
+branch of its own. Until `lib`'s branch is merged, a check of `app` against
+`lib`'s main branch reports the term as missing. Two options say which branch
+to fetch, without changing a manifest:
+
+- `--branch <id>=<branch>`, given as often as needed, clones that project at
+  that branch. When its repository has no such branch, the project is refused.
+- `--try-branch <branch>` clones every project this run fetches at that branch
+  where its repository has one of that name, and at its manifest entry's
+  otherwise. When a repository cannot be asked, that project is refused. An
+  empty value counts as not given.
+
+`--branch` wins for the project it names, and projects that share one clone
+share its branch. Neither option changes the stores a project keeps in a
+repository of their own.
+
+So one step in continuous integration serves both kinds of change. Here, in
+GitHub Actions, where `github.head_ref` is the branch of a pull request and is
+empty otherwise:
+
+```yaml
+- run: tcw project provision --try-branch "$BRANCH"
+  env:
+    BRANCH: ${{ github.head_ref }}
+- run: tcw validate
+```
+
+**TCW never switches a copy that is already here.** `--branch` for a project
+that is on this machine exits 1 before anything is fetched, and names its
+folder: switch it with git, or remove it and run the command again.
+`--try-branch` leaves such projects as they are and lists them.
 
 ### Where a clone may be placed
 

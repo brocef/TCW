@@ -40,3 +40,6 @@ removes the override folder it had just made, rather than leaving an empty one
 behind; an override that already existed keeps what the write put in it.
 
 `tcw capabilities set --parent` changes the parent, and an empty value clears it; on an inherited capability it is written into my override like any other field.
+
+`Delegated` is the status for a capability my project declares and leaves to the
+projects that inherit from it: each of them sets its own.

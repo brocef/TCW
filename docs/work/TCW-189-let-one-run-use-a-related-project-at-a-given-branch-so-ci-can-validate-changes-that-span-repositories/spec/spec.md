@@ -2,7 +2,7 @@
 
 ## Capability changes
 
-Changed: `cli/provision-declared-stores`.
+Changed: `cli/fetch-a-project-that-is-not-on-this-machine`.
 
 ## Problem
 

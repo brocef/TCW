@@ -255,7 +255,10 @@ stops after the configuration findings and that problem.
   configuration, each named by its key. A personal file that git tracks,
   `.tcw/tcw-config.local.yaml` (your configuration for this project, on this
   machine) or `.tcw/tcw-manifest.local.yaml`, is a **warning**: it is meant to
-  stay out of version control.
+  stay out of version control. So is a key of `.tcw/tcw-config.yaml` that TCW
+  does not know, at the top level or directly under `taxonomy` or
+  `capabilities`: it is ignored, and often a misspelling. No other command
+  says so.
 - **Manifests.** Every entry of `.tcw/tcw-manifest.yaml` and
   `.tcw/tcw-manifest.local.yaml`, whether or not anything names that project:
   an entry whose folder is not on this machine is **unresolved**, and one
