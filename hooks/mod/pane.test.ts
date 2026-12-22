@@ -22,6 +22,7 @@ const props = {
 function session(
     on: On,
     {
+        list = (): Reply | Promise<Reply> => json(LISTED),
         show = (): Reply | Promise<Reply> => json(FULL_ITEM),
         files = { [SPEC]: "# The spec\n\nIts words." } as Record<
             string,
@@ -34,7 +35,7 @@ function session(
     const opened: Record<string, unknown>[] = []
     const commands: string[] = []
     const beneath = machine(on, (args) => {
-        if (args[1] === "list") return json(LISTED)
+        if (args[1] === "list") return list()
         return args[1] === "show" ? show() : documents
     })
     on("ui.open", (_, e) => {
@@ -309,25 +310,56 @@ describe("moving around", () => {
         expect(runs).toHaveLength(before + 1)
     })
 
-    test("of two reads of an item, the one asked for last is shown", async ($, on) => {
-        const answers: ((reply: Reply) => void)[] = []
-        const { start, run, clock } = session(on, {
-            show: () => new Promise<Reply>((done) => answers.push(done)),
+    for (const [how, older] of [
+        ["fails", DOWN],
+        ["is older text", json({ ...FULL_ITEM, request: "The older text." })],
+    ] as const) {
+        test(`of two reads of an item, the one asked for last is shown when the first ${how}`, async ($, on) => {
+            const answers: ((reply: Reply) => void)[] = []
+            const { start, run, clock } = session(on, {
+                show: () => new Promise<Reply>((done) => answers.push(done)),
+            })
+            await start($)
+            await run($, "APP-2")
+            const { ui, words } = await drawn($)
+            // Not waited for: it ends when its answer comes.
+            void ui.press({ key: "read again" })
+            await clock.settle()
+            expect(answers).toHaveLength(2)
+            answers[1]?.(json({ ...FULL_ITEM, request: "The newer text." }))
+            await clock.settle()
+            answers[0]?.(older)
+            await clock.settle()
+            expect(await words()).toContain("The newer text.")
+            expect(await words()).not.toContain("Jira cannot be reached")
         })
-        await start($)
-        await run($, "APP-2")
-        const { ui, words } = await drawn($)
-        // Not waited for: it ends when its answer comes.
-        void ui.press({ key: "read again" })
-        await clock.settle()
-        expect(answers).toHaveLength(2)
-        answers[1]?.(json({ ...FULL_ITEM, request: "The newer text." }))
-        await clock.settle()
-        answers[0]?.(DOWN)
-        await clock.settle()
-        expect(await words()).toContain("The newer text.")
-        expect(await words()).not.toContain("Jira cannot be reached")
-    })
+
+        test(`and so when the first was asked for before the list was there, and ${how}`, async ($, on) => {
+            const answers: ((reply: Reply) => void)[] = []
+            let list = () => {}
+            const listed = new Promise<void>((done) => (list = done))
+            const { start, run, shows, clock } = session(on, {
+                list: () => listed.then(() => json(LISTED)),
+                show: () => new Promise<Reply>((done) => answers.push(done)),
+            })
+            await start($)
+            await run($, "APP-2")
+            list()
+            await clock.settle()
+            await run($, "APP-2")
+            expect(shows().map((args) => args.at(-1))).toEqual([
+                "APP-2",
+                FULL_ID,
+            ])
+            answers[1]?.(json({ ...FULL_ITEM, request: "The newer text." }))
+            await clock.settle()
+            answers[0]?.(older)
+            await clock.settle()
+            const { words } = await drawn($)
+            expect(await words()).toContain("The newer text.")
+            expect(await words()).not.toContain("reading…")
+        })
+    }
 
     test("a read cut off by a reload of the mod is no longer said to go on", async ($, on) => {
         // What was kept when the mod stopped, until the new one keeps its own.

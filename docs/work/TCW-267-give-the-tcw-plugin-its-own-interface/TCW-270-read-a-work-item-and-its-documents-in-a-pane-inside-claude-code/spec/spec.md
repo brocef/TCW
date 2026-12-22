@@ -301,4 +301,5 @@ was turned down: it would serve 11 published versions, whose hooks and skills wo
 
 Two more limits of older versions were found by running them. A pane that asks for a part
 which scrolls by itself is drawn empty before 2.1.337, and a pane cannot take the whole window
-before 2.1.334. The mod asks Claude Code for its version, and asks for neither in an older one.
+before 2.1.334: it stays in its small box when it asks to. The mod asks Claude Code for its
+version. In an older one it does not ask for the scrolling part, and does not offer `w`.

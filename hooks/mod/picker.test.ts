@@ -22,8 +22,12 @@ type Row = {
 }
 
 /** A session that hears a conversation, and draws the picker. */
-function session(on: On, list: () => Reply | Promise<Reply> = () => LIST) {
-    const beneath = machine(on, list)
+function session(
+    on: On,
+    list: () => Reply | Promise<Reply> = () => LIST,
+    root?: string
+) {
+    const beneath = machine(on, list, root)
     let rows = 0
     on("ui.open", () => ({ value: { isPlaced: true } }))
     on("session.surfaces", () => ({ value: ["terminal"] }))
@@ -272,6 +276,27 @@ describe("after /clear, which leaves the mod without its list", () => {
         await say($, "Two")
         expect(runs).toHaveLength(1)
     })
+})
+
+test("a message during a read of the list does not ask for another", async ($, on) => {
+    let finish = () => {}
+    const slow = new Promise<void>((resolve) => (finish = resolve))
+    const { start, say, runs, clock } = session(on, async () => {
+        await slow
+        return LIST
+    })
+    await start($)
+    await say($, "APP-1 comes first.")
+    finish()
+    await clock.settle()
+    expect(runs).toHaveLength(1)
+})
+
+test("a message outside a TCW project starts nothing", async ($, on) => {
+    const { start, say, runs } = session(on, () => LIST, "/elsewhere")
+    await start($)
+    await say($, "APP-1 comes first.")
+    expect(runs).toEqual([])
 })
 
 test("what was said before /clear is not listed after it", async ($, on) => {

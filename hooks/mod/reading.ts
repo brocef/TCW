@@ -93,8 +93,12 @@ export async function readAgain($: EngineInterface): Promise<void> {
     if (place.kind === "document") await readFile($, place.path)
 }
 
-/** The last read asked for of each item, by the name it was asked for by. */
-const lastReads = new Map<string, symbol>()
+/** How many reads of items were asked for: each read's own number. */
+let reads = 0
+/** The last read asked for by each name. */
+const lastReads = new Map<string, number>()
+/** The read each item's copy came from, by the item's full identifier. */
+const answeredReads = new Map<string, number>()
 
 /** Says that nothing is being read. A read does not outlive a reload of the mod. */
 export async function forgetReads($: EngineInterface): Promise<void> {
@@ -102,15 +106,19 @@ export async function forgetReads($: EngineInterface): Promise<void> {
 }
 
 async function readItemOf($: EngineInterface, name: string): Promise<void> {
-    const thisRead = Symbol(name)
+    const thisRead = (reads += 1)
     lastReads.set(name, thisRead)
-    // An answer that comes after a later read was asked for says nothing new.
-    const isOverdue = () => lastReads.get(name) !== thisRead
+    // An answer that comes after a later read was asked for says nothing new. Before
+    // the list is there, one item can be asked for by two names.
+    const isOverdue = (id: string) =>
+        lastReads.get(name) !== thisRead ||
+        (answeredReads.get(id) ?? 0) > thisRead
     await update($, pane, (last) => ({ ...last, isReading: true }))
     const answer = await readItem($, name)
-    if (isOverdue()) return
     const readAt = await $.clock.now()
     if (answer.isAnswered) {
+        if (isOverdue(answer.value.id)) return
+        answeredReads.set(answer.value.id, thisRead)
         const copy = { ...answer.value, readAt }
         await update($, pane, (last) => settled(last, name, copy, null))
         return
@@ -118,7 +126,7 @@ async function readItemOf($: EngineInterface, name: string): Promise<void> {
     // The documents do not need Jira, so they may still be there to read.
     const documents = await readDocuments($, name)
     const listed = itemNamed(await knownItems($), name)
-    if (isOverdue()) return
+    if (isOverdue(listed?.id ?? name)) return
     await update($, pane, (last) => {
         if (!documents.isAnswered)
             return settled(last, name, undefined, answer.problem)
