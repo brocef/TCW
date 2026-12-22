@@ -386,3 +386,31 @@ def test_files_are_written_once_and_nothing_asks(lib, tmp_path, own_settings):
                  f"\tsmudge = '{program}' '{script.as_posix()}' %f\n")
     assert provision(app, "--branch", "lib=feat/x").code == 0
     assert seen.read_text().splitlines() == ["on-x.big 0"]
+
+
+def test_a_git_template_that_names_another_remote(lib, tmp_path, own_settings):
+    app, _ = lib
+    template = tmp_path / "template"
+    template.mkdir()
+    (template / "config").write_text(
+        '[remote "upstream"]\n\tfetch = +refs/heads/*:refs/remotes/upstream/*\n')
+    own_settings(f"[init]\n\ttemplateDir = {template.as_posix()}\n")
+    done = provision(app, "--try-branch", "feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"
+
+
+def test_a_branch_with_a_submodule(lib, tmp_path, own_settings):
+    # As in a plain clone, which leaves the submodule's folder empty.
+    app, _ = lib
+    work = tmp_path / "remote-work/lib"
+    commit = real_git(work, "rev-parse", "main").strip()
+    (work / ".gitmodules").write_text('[submodule "sub"]\n\tpath = sub\n\turl = ../sub\n')
+    real_git(work, "add", ".gitmodules")
+    real_git(work, "update-index", "--add", "--cacheinfo", f"160000,{commit},sub")
+    real_git(work, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "sub")
+    real_git(work, "push", "-q", str(tmp_path / "remotes/lib.git"), "feat/x")
+    own_settings("[submodule]\n\trecurse = true\n\tactive = .\n")
+    done = provision(app, "--branch", "lib=feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"

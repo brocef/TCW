@@ -4973,21 +4973,28 @@ def _check_out_branch(clone: Path, project_id: str, url: str, wanted: str,
     written once: nothing on a branch that is not used can stop the run.
     `env` is the clone's, since a filter may contact the server again."""
     def git(*argv) -> str:
-        done = _git(["git", "-C", str(clone), *argv], capture_output=True, text=True,
-                    encoding="utf-8", errors="replace", env=env)
+        # A clone fetches no submodule unless asked to, whatever the user's
+        # settings for a checkout are.
+        done = _git(["git", "-C", str(clone), "-c", "submodule.recurse=false", *argv],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    env=env)
         if done.returncode != 0:
             raise FetchRefused(f"{project_id}: could not check out its clone of {url}: "
                                f"{_git_reason(done) or f'exit {done.returncode}'}")
         return done.stdout
 
-    # From the clone's own settings: `git remote` also lists a remote that only
-    # the user's settings for every repository name.
-    key = git("config", "--local", "--name-only", "--get-regexp",
-              r"^remote\..*\.fetch$").splitlines()[0]
-    remote = f"refs/remotes/{key.removeprefix('remote.').removesuffix('.fetch')}/"
     # Compared as text: a file system may take `head` for `HEAD`, which every
     # clone has and which is no branch.
-    refs = set(git("for-each-ref", "--format=%(refname)", remote, "refs/tags/").splitlines())
+    refs = set(git("for-each-ref", "--format=%(refname)").splitlines())
+    # From the clone's own settings: `git remote` also lists a remote that only
+    # the user's settings for every repository name. A git template may have put
+    # another there too, which was not fetched from, so it has no branches.
+    keys = git("config", "--local", "--name-only", "--get-regexp",
+               r"^remote\..*\.fetch$").splitlines()
+    remotes = [f"refs/remotes/{key.removeprefix('remote.').removesuffix('.fetch')}/"
+               for key in keys]
+    remote = next((r for r in remotes if any(ref.startswith(r) for ref in refs)),
+                  remotes[0])
     refs.discard(f"{remote}HEAD")
     if remote + wanted in refs:
         branch = wanted
