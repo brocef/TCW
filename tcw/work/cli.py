@@ -332,7 +332,13 @@ def _printed(args, projects: list[tuple[str, list]]) -> list:
                     for name, items in projects]
     if args.limit is not None:
         sections = cut(projects, args.limit)
-        print_sections(sections, None if args.json else lambda item: item.slug)
+        if not args.json:
+            # Without --all or --stage, the total counts no item that has ended.
+            kind = "" if args.all or args.stage else "unfinished "
+            print_sections(sections, lambda item: item.slug, f"{kind}work item",
+                           f"{kind}work items",
+                           filtered=bool(args.stage or args.tag or args.parent or args.mine
+                                         or args.assignee is not None))
         return [item for section in sections for item in section.rows]
     items = [item for _, items in projects for item in items]
     if not args.json:
@@ -620,10 +626,12 @@ def _tickets_list(args) -> int:
     tickets, query = inbox(open_backend(project_root()))
     waiting = len(tickets)
     if args.limit is not None:
-        sections = cut([("tickets", tickets)], args.limit)
-        print_sections(sections, None if args.json else lambda ticket: ticket["key"])
+        sections = cut([("Jira", tickets)], args.limit)
         if args.json:
             print_json("tickets", sections[0].rows)
+        else:
+            print_sections(sections, lambda ticket: ticket["key"], "waiting ticket",
+                           "waiting tickets")
     elif args.json:
         print_json("tickets", tickets)
     else:

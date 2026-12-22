@@ -1,7 +1,8 @@
 """How every `tcw` command shapes what it prints (TCW-73 Design 1).
 
 stdout carries a command's product and nothing else; everything said to a
-person goes to stderr through `say`. A file a command writes or removes is
+person goes to stderr through `say`. The one exception is the line `--limit`
+puts above the rows in a terminal (`tcw/limit.py`). A file a command writes or removes is
 named on stderr, one line each, with the path as `shown` gives it.
 """
 
@@ -23,6 +24,30 @@ _SHOWN = threading.local()
 def say(line: str) -> None:
     """One line of narration on stderr."""
     print(line, file=sys.stderr)
+
+
+def is_terminal(stream) -> bool:
+    """Whether `stream` is a terminal a person reads.
+
+    On Windows `isatty()` is true for every character device, the null
+    device `NUL` included, so there a terminal is a console: a handle
+    `GetConsoleMode` accepts."""
+    try:
+        fd = stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        return False
+    if sys.platform != "win32":
+        return os.isatty(fd)
+    import ctypes
+    import msvcrt
+    try:
+        handle = msvcrt.get_osfhandle(fd)
+    except OSError:
+        return False
+    mode = ctypes.c_uint32()
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetConsoleMode.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+    return bool(kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
 
 
 def path_text(path: object) -> str:

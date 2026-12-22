@@ -267,18 +267,21 @@ def test_sort_and_limit_ask_jira_for_nothing_more(jira_project, tcw):
     log.clear()
     ran = tcw(["list", "--sort", "priority", "--limit", "2"], jira_project.root)
     assert ran.out.split() == [f"tcw.work/{made[name]}" for name in "AB"], ran
-    assert "# tcw (2 of 3)" in ran.err and "and 1 additional row" in ran.err, ran
+    assert ran.err == whole.err, ran
     assert log == asked
 
 
-def test_waiting_tickets_are_limited_and_all_counted(jira_project, tcw):
+def test_waiting_tickets_are_limited_and_all_counted(jira_project, tcw, monkeypatch):
     keys = [jira_project.fake.ticket(f"T{n}", project="TCW", status="To Do").key
             for n in range(3)]
     whole = tcw(["tickets", "list"], jira_project.root)
     assert sorted(whole.out.split()) == sorted(keys) and "#" not in whole.err, whole
     ran = tcw(["tickets", "list", "--limit", "1"], jira_project.root)
     assert ran.out.split() == whole.out.split()[:1], ran
-    assert "# tickets (1 of 3)\nand 2 additional rows\n3 tickets waiting" in ran.err, ran
+    assert ran.err == whole.err and "3 tickets waiting" in ran.err, ran
+    monkeypatch.setattr("tcw.limit.is_terminal", lambda stream: True)
+    shown = tcw(["tickets", "list", "--limit", "1"], jira_project.root)
+    assert shown.out == "\nShowing 1 of 3 waiting tickets in Jira\n\n" + ran.out, shown
     listed = json.loads(tcw(["tickets", "list", "--limit", "1", "--json"],
                             jira_project.root).out)
     assert [ticket["key"] for ticket in listed["tickets"]] == ran.out.split()

@@ -506,7 +506,8 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
   projects ([the command line](cli.md) describes it).
   `--sort created`, `priority`, `effort` or `title` orders them, each child
   after its parent; `--order asc` or `desc` chooses the direction.
-  `--limit <n>` prints the first ones only.
+  `--limit <n>` prints the first ones only. What a terminal then counts as
+  unfinished includes the items with no stage the model knows.
 - **`tcw work show <item>`** prints everything about one item: its properties,
   its request and its comments, newest first. `--json` prints the same as one
   JSON object.

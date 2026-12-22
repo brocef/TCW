@@ -515,6 +515,10 @@ def list_document(covered: Covered, axis: str, read: TreeRead,
             **({} if projects is None else {"projects": projects})}
 
 
+#: What a row of each axis is called, one and many.
+NOUNS = {"taxonomy": ("term", "terms"), "capabilities": ("capability", "capabilities")}
+
+
 def print_rows(covered: Covered, axis: str, as_json: bool, *, limit: int | None = None,
                **filters) -> int:
     """A `list` or `search` over `covered`: the warnings, then one full
@@ -533,7 +537,9 @@ def print_rows(covered: Covered, axis: str, as_json: bool, *, limit: int | None 
         sections = cut(by_owner(read.rows, [m.id for m in covered.wanted()
                                             if m.id not in gone],
                                 lambda row: row.obj.owner), limit)
-        print_sections(sections, None if as_json else lambda row: row.obj.full_id)
+        if not as_json:
+            print_sections(sections, lambda row: row.obj.full_id, *NOUNS[axis],
+                           filtered=any(filters.values()))
         read.rows = [row for section in sections for row in section.rows]
         if as_json:
             print_json(None, list_document(covered, axis, read))

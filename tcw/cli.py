@@ -31,7 +31,7 @@ from tcw.store.project import FsProjectRegistry
 import yaml
 from tcw.taxonomy import cli as taxonomy_cli
 from tcw.work import cli as work_cli
-from tcw.output import path_text, say, shown
+from tcw.output import is_terminal, path_text, say, shown
 
 
 # Every component the provisioning verb can serve. This was narrowed to `work`
@@ -575,30 +575,6 @@ def _reader_gone(error: OSError) -> bool:
     return ctypes.get_last_error() == 232
 
 
-def _is_terminal(stream) -> bool:
-    """Whether `stream` is a terminal a person reads.
-
-    On Windows `isatty()` is true for every character device, the null
-    device `NUL` included, so there a terminal is a console: a handle
-    `GetConsoleMode` accepts."""
-    try:
-        fd = stream.fileno()
-    except (AttributeError, OSError, ValueError):
-        return False
-    if sys.platform != "win32":
-        return os.isatty(fd)
-    import ctypes
-    import msvcrt
-    try:
-        handle = msvcrt.get_osfhandle(fd)
-    except OSError:
-        return False
-    mode = ctypes.c_uint32()
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.GetConsoleMode.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
-    return bool(kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
-
-
 def _write_utf8() -> None:
     """Make stdout and stderr write UTF-8 when they go to a pipe or a file.
 
@@ -613,7 +589,7 @@ def _write_utf8() -> None:
     Left alone: a terminal, which already gets what it expects (on Windows
     Python writes to a console through its Unicode interface; elsewhere a
     terminal's locale says what it can show), though not the null device,
-    which Windows counts as one (`_is_terminal`); a stream already in UTF-8; and
+    which Windows counts as one (`is_terminal`); a stream already in UTF-8; and
     each stream's error handler, which is kept, since `reconfigure` would
     otherwise reset it to `strict` and a name that is not valid text (a lone
     surrogate in a folder name) would stop a command that only reports it.
@@ -624,7 +600,7 @@ def _write_utf8() -> None:
         if encoding == "utf8" or not hasattr(stream, "reconfigure"):
             continue
         try:
-            if _is_terminal(stream):
+            if is_terminal(stream):
                 continue
             stream.reconfigure(encoding="utf-8", errors=stream.errors)
         except (OSError, ValueError):

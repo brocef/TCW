@@ -1,5 +1,7 @@
 """`--limit` on the commands that list things (TCW-50): the first rows of
-each project a command covers, and how many there are, said on stderr."""
+each project a command covers. As `gh` does it, a terminal is also shown how
+many there are, on standard output above the rows; anything else that reads
+the output gets the rows alone, and nothing on standard error."""
 
 from __future__ import annotations
 
@@ -8,7 +10,7 @@ import sys
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
 
-from tcw.output import say
+from tcw.output import is_terminal
 
 NO_LIMIT = -1
 
@@ -20,16 +22,10 @@ class Section:
     rows: list
     total: int
 
-    @property
-    def heading(self) -> str:
-        count = (f"{self.total}" if len(self.rows) == self.total
-                 else f"{len(self.rows)} of {self.total}")
-        return f"# {self.name} ({count})"
-
-    @property
-    def note(self) -> str | None:
-        left = self.total - len(self.rows)
-        return f"and {left} additional row{'' if left == 1 else 's'}" if left else None
+    def heading(self, one: str, many: str, filtered: bool) -> str:
+        return (f"Showing {len(self.rows)} of {self.total} "
+                f"{one if self.total == 1 else many} in {self.name}"
+                f"{' that match your search' if filtered else ''}")
 
 
 def _limit(text: str) -> int:
@@ -46,8 +42,8 @@ def _limit(text: str) -> int:
 def limit_option(parser: argparse.ArgumentParser, *, each: str = "each project's ") -> None:
     parser.add_argument(
         "--limit", type=_limit, metavar="N",
-        help=f"print only the first N of {each}rows, and say on stderr how many there "
-             f"are; 0 prints the counts alone, {NO_LIMIT} every row")
+        help=f"print only the first N of {each}rows; {NO_LIMIT} prints every row. In a "
+             f"terminal, a line above them says how many there are")
 
 
 def cut(sections: Iterable[tuple[str, list]], limit: int) -> list[Section]:
@@ -66,15 +62,15 @@ def by_owner(rows: list, names: Iterable[str], owner: Callable[[Any], str]
     return list(held.items())
 
 
-def print_sections(sections: list[Section], line: Callable[[Any], object] | None) -> None:
-    """Each section's heading, its rows as `line` gives them, and its note.
-    Without `line`, as for `--json`, only what stderr says. Standard output is
-    flushed first, so the order holds where both streams are read together."""
+def print_sections(sections: list[Section], line: Callable[[Any], object],
+                   one: str, many: str, filtered: bool = False) -> None:
+    """Each section's rows as `line` gives them. In a terminal, each has a
+    heading above it, on the same stream, so nothing can part the two.
+    `one` and `many` name what the rows are; `filtered` says that the totals
+    count only what a filter let through."""
+    terminal = is_terminal(sys.stdout)
     for section in sections:
-        say(section.heading)
-        if line is not None:
-            for row in section.rows:
-                print(line(row))
-            sys.stdout.flush()
-        if section.note:
-            say(section.note)
+        if terminal:
+            print(f"\n{section.heading(one, many, filtered)}\n")
+        for row in section.rows:
+            print(line(row))

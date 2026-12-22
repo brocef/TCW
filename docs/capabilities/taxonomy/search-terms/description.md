@@ -2,4 +2,4 @@ As a user, I run `tcw taxonomy search <query>` to find entries whose name or des
 
 `--label` filters a search as it filters `tcw taxonomy list`: `K=V`, `K!=V` or `K`, the same key twice matching either value, different keys all matching. Each JSON record carries `labels`, and under `--scope down` or `all`, `labels-by-project` where a row holds more than one project's entry.
 
-`--limit <n>` prints the first `n` rows of each project the command covers, each project's together, and says on standard error how many there are, as `# <project> (2 of 5)`, and how many were left out; `0` gives the counts alone and `-1` every row. Without it, everything is printed.
+`--limit <n>` prints the first `n` rows of each project the command covers, each project's together. In a terminal, a line above each project's rows says how many there are, such as `Showing 2 of 5 terms in shop that match your search`. A pipe, a file and `--json` get the rows alone, as with `gh`. `0` prints no rows and `-1` every row. Without `--limit`, everything is printed and nothing is said.

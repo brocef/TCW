@@ -4,7 +4,8 @@ behaving the same way at its edges, so I learn the rules once.
 **Standard output carries only what the command produces.** A list prints one
 identifier per line — the full identifier of a work item, term or capability,
 `<project>.<namespace>/<id-path>`, or a project ID — and nothing else, so I can
-pipe it into another command. A command that offers `--json` prints exactly one
+pipe it into another command. (Only when I ask for the first rows with `--limit`
+and read them in a terminal is there a line above them saying how many there are.) A command that offers `--json` prints exactly one
 JSON object with `"schema": 2` at the top, with any list under a named key
 (`"items"`, `"terms"`, `"capabilities"`, `"projects"`). Every JSON record of a
 work item, term or capability carries `full-id`, its full identifier, and

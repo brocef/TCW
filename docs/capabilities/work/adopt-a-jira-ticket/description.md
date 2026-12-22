@@ -4,4 +4,4 @@ As a person triaging a Jira-mode project, I see the tickets waiting to become it
 
 The folder an adoption writes holds `tcw-work-item.yaml`. Finishing a nested `tcw work new` puts the folder inside the parent's folder, where the ticket's `TCW Item` says, while a fresh adoption stays at the top; a fresh adoption's full identifier fits in 255 characters, and it is still refused while a folder named for the key with no state file sits anywhere in the work store.
 
-`tcw work tickets list --limit <n>` prints the first `n` waiting tickets, and says on standard error how many there are, as `# tickets (2 of 5)`, and how many were left out; `0` gives the counts alone and `-1` every row. Without it, everything is printed.
+`tcw work tickets list --limit <n>` prints the first `n` waiting tickets. In a terminal, a line above them says how many there are, such as `Showing 2 of 5 waiting tickets in Jira`. A pipe, a file and `--json` get the rows alone, as with `gh`. `0` prints no rows and `-1` every row. Without `--limit`, every ticket is printed, with no line above. The number waiting and the query are on standard error either way.

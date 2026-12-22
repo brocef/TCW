@@ -1,6 +1,6 @@
 # Spec — Order and limit the output of the commands that list entities
 
-Revised on 2026-12-22 for TCW 4. The spec of September was written for TCW 3; it is in this file's history. What Brian decided then still holds, except the two points he decided anew on 2026-12-22: there is no limit unless `--limit` is given, and the heading goes to standard error, only with `--limit`.
+Revised on 2026-12-22 for TCW 4. The spec of September was written for TCW 3; it is in this file's history. What Brian decided then still holds, except the two points he decided anew on 2026-12-22: there is no limit unless `--limit` is given, and what is said about the count follows `gh` (D5).
 
 ## Capability changes
 
@@ -44,11 +44,11 @@ An item with no value for the key comes last in either direction. Items that are
 
 **D4. Limiting.** `--limit <n>` on `tcw work list`, `tcw work tickets list`, and `list` and `search` of `tcw taxonomy` and `tcw capabilities`. It keeps the first `n` rows of each project the command covers. `-1` means no limit and `0` no rows. Anything else that is not a whole number above 0 is a usage error.
 
-**D5. What is said.** With `--limit`, also with `-1` and `0`, standard error has a heading before each project's rows, `# <project> (<total>)`, or `# <project> (<printed> of <total>)` when some were left out, and then, after the rows, `and <n> additional rows`. A covered project with no rows has the heading `(0)`. Standard output holds the identifiers alone.
+**D5. What is said.** As `gh` does it, which is Brian's choice of 2026-12-22 at qa. With `--limit`, when standard output is a terminal, a line above each project's rows says how many there are: `Showing <printed> of <total> unfinished work items in <project>`, with `that match your search` when a filter was given, and a blank line on each side. It is on standard output, where the rows are, so nothing can part them. Where standard output is not a terminal, and with `--json`, there are the rows alone and nothing more on standard error than without the option. The first version wrote headings and notes to standard error, where they lost their place as soon as the two streams went to different readers.
 
 **D6. The rows of one project come together.** `tcw taxonomy` and `tcw capabilities` under a wider scope list entries by path, whoever owns them. With `--limit`, they are grouped by the project that owns the row, in scope order, and keep today's order inside each group.
 
-**D7. `--json`** holds the rows that would be printed, in the same order, and its form does not change. The headings go to standard error there too. `children` and `blocks` of a work item are still worked out from every item.
+**D7. `--json`** holds the rows that would be printed, in the same order, and its form does not change. `children` and `blocks` of a work item are still worked out from every item.
 
 **D8. Where it is done.** Sorting and limiting work on what a backend's `list` returned. Neither is asked of a backend, so both behave the same for files and Jira, and Jira's own listing is still read whole.
 
@@ -61,7 +61,7 @@ No new operation. The model orders and cuts a list of items it was given. "Creat
 - **UC-1**: without the options, nothing changes.
 - **UC-3, UC-4** (several projects): D3, D4 and D6.
 - **UC-5** (one Jira project shared by several): each project lists its own tickets, as now.
-- **UC-6** (a project that is not here): it is named as unavailable, as now, and has no heading.
+- **UC-6** (a project that is not here): it is named as unavailable, as now, and has no line of its own.
 - **S-3** (files or Jira): D8. An item in Jira may have no effort or a priority this project has no word for; it comes last.
 - **S-6** (automated runs): exit codes do not change.
 
@@ -72,7 +72,7 @@ The checklist: nothing is written, and no format changes.
 1. Without `--sort`, `--order` or `--limit`, each listing prints what it did, on both streams.
 2. Each key gives D1's order, in both directions and by default, with items without a value last and equal ones by identifier.
 3. A child comes directly after its parent and that parent's earlier children, whatever its own value. A child whose parent is not listed is sorted alone. A circle of parents loses no item.
-4. `--limit 2` over five items prints two, with `# <project> (2 of 5)` and `and 3 additional rows` on standard error. Over two items it prints both, with `(2)` and no note. `0` prints none; `-1` prints all, with the heading.
+4. `--limit 2` over five items prints two. In a terminal the line `Showing 2 of 5 …` is above them; in a pipe there is nothing but the two, and standard error is as without the option. `0` prints none; `-1` prints all.
 5. `--limit -2`, `--limit x`, `--sort size` and `--order asc` alone each exit 2 and print nothing on standard output.
 6. Under `--scope down`, the limit applies to each project by itself, in the work listing and in both others.
 7. `--json` with `--limit` and `--sort` holds the same rows in the same order, and `children` still counts items the limit left out.
@@ -80,4 +80,4 @@ The checklist: nothing is written, and no format changes.
 
 ## Risks
 
-- An agent that is given a limit may take the rows for all there is. That is why the count is said, and why there is no default limit.
+- An agent that is given a limit may take the rows for all there is. In a pipe nothing says that rows were left out. That is `gh`'s behavior too, the guide says it, and there is no default limit.

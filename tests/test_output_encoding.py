@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from tcw.cli import _is_terminal, _write_utf8
+from tcw.cli import is_terminal, _write_utf8
 from tests.work.projects import make_project
 
 ARROW = "→"
@@ -77,7 +77,7 @@ def test_output_sent_to_the_null_device_does_not_stop_the_command(tmp_path):
 
 def test_the_null_device_is_not_a_terminal():
     with open(os.devnull, "w") as null:
-        assert not _is_terminal(null)
+        assert not is_terminal(null)
 
 
 def test_an_error_message_reaches_a_pipe_in_utf8(tmp_path):
@@ -119,7 +119,7 @@ def test_a_terminal_is_left_in_its_own_encoding(monkeypatch):
     """A terminal already gets what it expects; only a pipe or a file is
     changed."""
     term = _stream("strict", _Terminal)
-    monkeypatch.setattr("tcw.cli._is_terminal", lambda stream: stream is term)
+    monkeypatch.setattr("tcw.cli.is_terminal", lambda stream: stream is term)
     monkeypatch.setattr(sys, "stdout", term)
     monkeypatch.setattr(sys, "stderr", term)
     _write_utf8()
@@ -131,9 +131,9 @@ def test_a_windows_console_is_a_terminal(tmp_path):
     """A child given a console of its own, its output not redirected, finds
     it a terminal; the same child's `NUL` is not."""
     report = tmp_path / "report.txt"
-    script = ("import sys; from tcw.cli import _is_terminal; "
+    script = ("import sys; from tcw.cli import is_terminal; "
               f"open({str(report)!r}, 'w').write("
-              "str(_is_terminal(sys.stdout)) + ' ' + str(_is_terminal(open('NUL', 'w'))))")
+              "str(is_terminal(sys.stdout)) + ' ' + str(is_terminal(open('NUL', 'w'))))")
     subprocess.run([sys.executable, "-c", script], check=True, timeout=60,
                    creationflags=subprocess.CREATE_NEW_CONSOLE)
     assert report.read_text() == "True False"
