@@ -974,7 +974,9 @@ def test_a_malformed_leftover_store_config_is_still_reported(tmp_path):
                     if p.where == "docs/taxonomy/config.yaml"
                     and "no longer read" not in p.message]
     assert len(parse_errors) == 1, problems
-    assert any("checks skipped" in n for n in notes), notes
+    # Nothing reads it, so it stops no check (TCW-130), and its own report comes too.
+    assert not any("checks skipped" in n for n in notes), notes
+    assert any("no longer read" in p.message for p in problems), problems
 
 
 @pytest.mark.parametrize("slug", ["A B", "a/b", "Memo", "a--b", "a-", "a_b"])

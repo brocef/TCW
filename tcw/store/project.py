@@ -56,10 +56,11 @@ def override_variable(project_id: str) -> str:
 # server run under `tcw serve`. A graph walk re-probes the same handful of
 # directories, so an unbounded module-level dict is the right cache here —
 # don't "fix" it into an LRU. The price is that a directory added or removed as
-# a linked worktree while a server runs is seen only after a restart.
+# a linked worktree, or made a checkout, while a server runs is seen only after
+# a restart. What a checkout's git `config` holds is not kept here: it is read
+# once for each command or request (`_config_of`).
 _ANCHOR_CACHE: dict[Path, tuple[Path, Path] | None] = {}
-_REPOSITORY_CACHE: dict[Path, tuple[Path, tuple[str, ...],
-                                  tuple[tuple[str, str], ...]] | None] = {}
+_COMMON_CACHE: dict[Path, Path | None] = {}
 _CHECKOUT_CACHE: dict[Path, tuple[Path, Path | None, Path] | None] = {}
 
 
@@ -603,18 +604,30 @@ def _same_place_in_two_checkouts(a: Path, b: Path) -> bool:
 def _repository_of(folder: Path):
     """The git common dir of the checkout `folder` is in, its remotes' URLs,
     and the `url.<base>.insteadOf` rules of its config, as (prefix, base);
-    None outside one. Cached as `worktree_anchors` is. Only `git rev-parse`
-    runs, as for every read of where a project is: the remotes and rules are
-    read from the common dir's `config` file, which every checkout of the
-    repository shares."""
+    None outside one. The common dir is cached as `worktree_anchors` is. Only
+    `git rev-parse` runs, as for every read of where a project is: the remotes
+    and rules are read from the common dir's `config` file, which every
+    checkout of the repository shares."""
     key = folder.resolve()
-    if key not in _REPOSITORY_CACHE:
+    if key not in _COMMON_CACHE:
         found = _git_lines(key, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        common = Path(found[0]).resolve() if found else None
-        entries = [] if common is None else _config_entries(common / "config")
-        _REPOSITORY_CACHE[key] = None if common is None else (
-            common, tuple(_remote_urls(entries)), tuple(_insteadof_rules(entries)))
-    return _REPOSITORY_CACHE[key]
+        _COMMON_CACHE[key] = Path(found[0]).resolve() if found else None
+    common = _COMMON_CACHE[key]
+    return None if common is None else (common, *_config_of(common))
+
+
+def _config_of(common: Path) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
+    """The remotes' URLs and the insteadOf rules in the `config` file of the
+    git common dir `common`, read once for each command, or request of `tcw
+    serve`, so that a remote added while a server runs is seen by its next
+    request (TCW-168). Outside both it is read each time."""
+    from tcw.config import command_state
+    state = command_state()
+    kept = {} if state is None else state.setdefault("git configs", {})
+    if common not in kept:
+        entries = _config_entries(common / "config")
+        kept[common] = (tuple(_remote_urls(entries)), tuple(_insteadof_rules(entries)))
+    return kept[common]
 
 
 def _insteadof_rules_of_user() -> list[tuple[str, str]]:

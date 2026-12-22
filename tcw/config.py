@@ -626,14 +626,15 @@ def _allowed(mapping: dict, origin: Origin, root: Path | None, refused: list,
             problems.append(Problem(None, (), f"{variable}: {dotted(here)}: {message}",
                                     root))
 
-    def shared(here: KeyPath, value: Any, message: str) -> None:
+    def shared(here: KeyPath, value: Any, message: str,
+               reason: str = "shared key") -> None:
         if variable is not None:
             problems.append(Problem(None, (), f"{variable}: {dotted(here)} is a shared "
                                               f"key; an environment variable cannot "
                                               f"set it", root))
         else:
             problems.append(Problem(origin.file, here, message, root))
-        refused.append(Setting(origin.file, here, value, "shared key", variable))
+        refused.append(Setting(origin.file, here, value, reason, variable))
 
     null = ("null has no meaning in an environment variable; unset it instead"
             if variable is not None
@@ -670,6 +671,13 @@ def _allowed(mapping: dict, origin: Origin, root: Path | None, refused: list,
             problems += found
             if inner:
                 kept[key] = inner
+        elif here == ("tcw-version",) and origin.layer == "user" and variable is None:
+            # Not a setting anyone shares: the version of one file's format.
+            # TCW 3.x, which reads this same file, refuses the line too, so
+            # one that 4.x accepted would stop every 3.x command (TCW-150).
+            shared(here, value, "the user-wide file takes no version, since every TCW "
+                                "on this machine reads it; remove this line",
+                   "the user-wide file takes no version")
         else:
             message = ("'user' takes only 'name'" if here[0] == "user" else
                        "a shared key; a personal file cannot set it")

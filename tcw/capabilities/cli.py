@@ -19,7 +19,8 @@ from tcw.locate import find_tree_writable
 from tcw.output import changed, own_only, print_json, say
 from tcw.scope import scope_options
 from tcw.tree_scope import (LEFT_OUT, active_store, capability_detail, covered_for,
-                            print_rows, refuse_local, scope_keys, show_lines, show_row)
+                            missing_key, name_line, print_rows, refuse_local, scope_keys,
+                            show_lines, show_row, warn_incomplete)
 from tcw.stdin import read_piped_stdin
 from tcw.store.base import CAP_STATUSES, Capability
 from tcw.store.fs import FsCapabilitiesStore, find_component_project, no_store_here
@@ -68,9 +69,11 @@ def _show(args: argparse.Namespace) -> int:
     covered.warn(LEFT_OUT[NAME][1], say)
     if cap.partial and st.view_error is not None:
         own_only(st.view_error, cap.owner)
+    warn_incomplete(cap, say)
     if args.json:
         projects = covered.projects_json()
-        print_json(None, {"capability": {**capability_detail(cap), **scope_keys(row)},
+        print_json(None, {"capability": {**capability_detail(cap), **missing_key(cap),
+                                         **scope_keys(row)},
                           **({} if projects is None else {"projects": projects})})
         return codes.OK
     overridden, block = show_lines(covered, row)
@@ -79,7 +82,7 @@ def _show(args: argparse.Namespace) -> int:
              *([f"overrides: {cap.overrides}"] if cap.overrides is not None else []),
              *overridden,
              *(["partial: inherited content could not be read"] if cap.partial else []),
-             f"name: {cap.name}"]
+             name_line(cap)]
     lines += [f"{k}: {_fmt(v)}" for k, v in cap.fields.items()]
     lines += block
     body = cap.body.strip()

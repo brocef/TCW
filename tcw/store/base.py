@@ -472,7 +472,9 @@ class Combined:
     `description`, the project whose declaration supplied it, so a store can
     read what that key names (attached documents) from that project.
     `unreadable` is a chain member whose declaration could not be read, in
-    which case nothing was combined."""
+    which case nothing was combined. `missing` is what an object that
+    overrides nothing lacks to be complete (`missing_parts`): told from its
+    declaration, where an empty description is one."""
 
     chain: tuple
     fields: dict
@@ -480,6 +482,7 @@ class Combined:
     declared_by: dict = field(default_factory=dict)
     unused: tuple = ()
     unreadable: str | None = None
+    missing: tuple = ()
 
     @property
     def owner(self) -> str:
@@ -503,6 +506,20 @@ def missing_parts(declaration: Declaration, axis: str) -> list[str]:
     if declaration.description is None:
         missing.append("description")
     return missing
+
+
+def part_names(parts) -> list[str]:
+    """`missing_parts`' parts as a message or `--json` names them."""
+    return ["description.md" if part == "description" else part for part in parts]
+
+
+def incomplete(full_id: FullId, parts) -> str:
+    """What `check` and `show` say of an object that overrides nothing and
+    lacks `parts` of a complete one (Design 6.1)."""
+    parts = part_names(parts)
+    named = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} or {parts[-1]}"
+    return (f"{full_id} is incomplete: it overrides nothing, and has no {named}; if it "
+            f"overrode an object that moved or was removed, complete it or remove it")
 
 
 def combine(declarers, passes, *, axis: str, unreadable=frozenset()) -> Combined | None:
@@ -582,7 +599,9 @@ def combine(declarers, passes, *, axis: str, unreadable=frozenset()) -> Combined
             description = text
             declared_by["description"] = pid
             break
-    return Combined(tuple(chain), fields, description, declared_by, tuple(unused))
+    missing = missing_parts(declared[chain[0]], axis) if len(chain) == 1 else ()
+    return Combined(tuple(chain), fields, description, declared_by, tuple(unused),
+                    missing=tuple(missing))
 
 
 # ---------------------------------------------------------------------------
@@ -1079,6 +1098,10 @@ class Term:
     overrides, the chain's second member, or None. `partial` is True for a
     record read from the owner's own declaration alone, without its inherited
     content (TCW-112 Design 3.4), when whether it overrides one is not known.
+
+    `missing` names what the record lacks to be complete when it overrides
+    nothing, which `check` reports as an error, and `unnamed` is True when no
+    declaration read gives a name, so `name` was made from the path (TCW-133).
     """
     slug: str
     name: str
@@ -1099,6 +1122,8 @@ class Term:
     parent: "FullId | str | None" = None
     overrides: "FullId | None" = None
     partial: bool = False
+    missing: tuple[str, ...] = ()
+    unnamed: bool = False
 
     @property
     def full_id(self) -> FullId:
@@ -1371,8 +1396,8 @@ class Capability:
 
     `path` is the identity (path from the capabilities root, e.g.
     `auth/providers/github`), and the only one: TCW 4.0 has no opaque `id`
-    (TCW-112 Design 5). `owner`, `full_id`, `origin`, `overrides` and
-    `partial` are as for `Term`.
+    (TCW-112 Design 5). `owner`, `full_id`, `origin`, `overrides`,
+    `partial`, `missing` and `unnamed` are as for `Term`.
     `fields` holds the locked metadata vocabulary (`CAP_FIELDS`); `Subject` may
     be a list of taxonomy slugs.
     """
@@ -1390,6 +1415,8 @@ class Capability:
     # The project whose declaration sets the Status, or None when none does:
     # another than `owner` when the capability inherits it (TCW-128).
     status_from: str | None = None
+    missing: tuple[str, ...] = ()
+    unnamed: bool = False
 
     @property
     def status(self) -> str | None:

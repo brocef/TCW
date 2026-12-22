@@ -25,6 +25,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
 from tcw.config import command_span
+from tcw.output import path_text, showing_from
 from tcw.ownership import clearance, refuse_shared_store
 from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused, TcwError,
                         Unreachable, UsageError)
@@ -365,7 +366,7 @@ class TcwHandler(BaseHTTPRequestHandler):
         # The stores it clears are remembered for this request alone, so a
         # configuration changed while the server runs is seen by the next
         # write (TCW-154 Design 4).
-        with command_span(), clearance():
+        with command_span(), clearance(), showing_from(request.root):
             check_writes(found[0], request)
             if found[0].writes is not None:
                 refuse_shared_store(request.root, found[0].stores)
@@ -478,6 +479,9 @@ def serve(project_root: Path, port: int = DEFAULT_PORT, open_browser: bool = Tru
         stack.callback(httpd.server_close)
         url = f"http://{HOST}:{httpd.server_port}/"
         print(url, flush=True)
+        if Path.cwd() != project_root.resolve():
+            print(f"serving {path_text(project_root)}; paths are shown from there",
+                  file=sys.stderr)
         if open_browser:
             threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         in_main = threading.current_thread() is threading.main_thread()

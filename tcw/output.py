@@ -10,8 +10,14 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
+
+#: The folder this thread's paths are shown from, when it is not the current
+#: one (`showing_from`).
+_SHOWN = threading.local()
 
 
 def say(line: str) -> None:
@@ -31,15 +37,34 @@ def path_text(path: object) -> str:
     return text.replace("\\", "/") if sys.platform == "win32" else text
 
 
+@contextmanager
+def showing_from(folder: str | os.PathLike) -> Iterator[None]:
+    """While it is open, `shown` in this thread gives paths relative to
+    `folder` rather than to the current directory: what `tcw serve` answers
+    is read in a browser, which has no current directory (TCW-135). The
+    folder in use before is put back on leaving."""
+    before = getattr(_SHOWN, "folder", None)
+    _SHOWN.folder = Path(folder)
+    try:
+        yield
+    finally:
+        _SHOWN.folder = before
+
+
 def shown(path: str | os.PathLike) -> str:
-    """`path` relative to the current directory when it is inside it, else
-    absolute, as `path_text` spells it."""
+    """`path` relative to the current directory, or to the folder that
+    `showing_from` names, when it is inside it, else absolute, as `path_text`
+    spells it. A relative `path` is one from the current directory either
+    way."""
     path = Path(path)
     absolute = path if path.is_absolute() else Path.cwd() / path
-    try:
-        return path_text(absolute.relative_to(Path.cwd()))
-    except ValueError:
-        return path_text(absolute)
+    base = getattr(_SHOWN, "folder", None)
+    for folder in ((Path.cwd(),) if base is None else (base, base.resolve())):
+        try:
+            return path_text(absolute.relative_to(folder))
+        except ValueError:
+            continue
+    return path_text(absolute)
 
 
 def wrote(path: str | os.PathLike) -> None:

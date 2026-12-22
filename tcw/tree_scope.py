@@ -24,6 +24,7 @@ from tcw.labels import Filter, matches, row_matches
 from tcw.output import own_only_line
 from tcw.scope import UNAVAILABLE, Covered, not_its_project
 from tcw.store.base import (UNAVAILABILITY_ERRORS, ProjectView, ScopeObject, ScopeRow,
+                            incomplete, part_names,
                             row_order, scope_rows, text_matches)
 from tcw.output import path_text
 
@@ -67,6 +68,25 @@ def term_record(term) -> dict:
     return {**identity(term.full_id), "parent": parent_text(term.parent),
             **inherited_keys(term), "name": term.name, "kind": term.kind,
             "labels": dict(term.labels)}
+
+
+def missing_key(obj) -> dict:
+    """`missing`, only for a record that lacks a part (TCW-133)."""
+    return {"missing": part_names(obj.missing)} if obj.missing else {}
+
+
+def name_line(obj) -> str:
+    """`show`'s `name:` line: a name that no declaration gives is never
+    printed as though one did (TCW-133)."""
+    if not obj.unnamed:
+        return f"name: {obj.name}"
+    return ("name: (not known: inherited content could not be read)" if obj.partial
+            else "name: (none declared)")
+
+
+def warn_incomplete(obj, say: Callable[[str], None]) -> None:
+    if obj.missing:
+        say(f"warning: {incomplete(obj.full_id, obj.missing)}")
 
 
 def term_detail(term) -> dict:

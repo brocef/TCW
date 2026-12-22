@@ -240,16 +240,32 @@ def name_item(text, active: Callable[[], WorkBackend], root: Path) -> Slug:
     return resolve_work_input(text, active, root)[0]
 
 
-def existing_item(text, active: Callable[[], WorkBackend], root: Path
-                  ) -> tuple[Slug, WorkBackend]:
-    """`resolve_work_input`, and the item must be there: a reference a
-    command is about to store is read from its owner's backend first, by
-    its folder alone, so a misspelt or wrong-case one stops the command
-    (exit 4) before anything is written (TCW-110 AC 25)."""
-    slug, backend = resolve_work_input(text, active, root)
-    if not backend.is_item_folder(slug.folder):
+def existing_item(text, active: Callable[[], WorkBackend], root: Path) -> Slug:
+    """The identifier `resolve_work_input` gives, and the item must be there:
+    a reference a command is about to store is looked up in its owner's
+    project first, by its folder alone, so a misspelt or wrong-case one stops
+    the command (exit 4) before anything is written (TCW-110 AC 25).
+
+    A full identifier of another project is answered by `item_folders`, as
+    `validate` answers it, so a Jira-mode owner's settings, which may come
+    from a project that is not on this machine, are not needed (TCW-131).
+    A Jira-mode active project does need them, to tell whether the item is a
+    ticket on its own site, so there the owner's backend is opened and an
+    undecided setting stops the command before any request."""
+    found = sort_input(str(text) if isinstance(text, FullId) else text, "work", KEY)
+    if found.form == "a" and found.full_id.project != _active_id(root, active) \
+            and not isinstance(active(), JiraBackend):
+        slug = Slug.of(found.full_id)
+        owner, registry = _reading_root(slug.project, root)
+        holder = item_folders(owner, personal=False, registry=registry)
+        there = (link_exists(holder, slug.folder) if isinstance(holder, Path)
+                 else holder.is_item_folder(slug.folder))
+    else:
+        slug, backend = resolve_work_input(text, active, root)
+        there = backend.is_item_folder(slug.folder)
+    if not there:
         raise NotFound(f"no work item {slug}")
-    return slug, backend
+    return slug
 
 
 def reference_resolver(project_root: Path) -> Callable[[Slug], str]:

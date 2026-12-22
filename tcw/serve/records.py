@@ -37,7 +37,7 @@ def jsonable(value: Any) -> Any:
         # as the CLI's records carry them (TCW-112 Design 3.3, 3.4).
         rest = {k: v for k, v in asdict(value).items()
                 if k not in ("slug", "path", "origin", "parent", "overrides", "partial",
-                             "status_from")}
+                             "status_from", "missing", "unnamed")}
         data = {**identity(value.full_id), "parent": parent_text(value.parent),
                 **inherited_keys(value), **rest}
         if isinstance(value, Capability):

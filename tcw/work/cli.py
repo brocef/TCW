@@ -85,7 +85,7 @@ def _references(changes: Changes, backend: WorkBackend, root: Path) -> Changes:
     exist any more: removing a reference to a deleted item is how it is
     cleaned up."""
     def named(text) -> Slug:
-        return existing_item(text, lambda: backend, root)[0]
+        return existing_item(text, lambda: backend, root)
 
     def sorted_(text) -> Slug:
         return resolve_work_input(text, lambda: backend, root)[0]
@@ -305,7 +305,7 @@ def _list(args) -> int:
     for tag in sorted(tags or ()):
         if tag not in backend.config.tags:
             _say(f"warning: tag '{tag}' is not in this project's registry")
-    parent = existing_item(args.parent, lambda: backend, root)[0] if args.parent else None
+    parent = existing_item(args.parent, lambda: backend, root) if args.parent else None
     query = Query(stages=frozenset(args.stage) if args.stage else None,
                   parent=parent, assignee=assignee, tags=tags,
                   all=args.all)
