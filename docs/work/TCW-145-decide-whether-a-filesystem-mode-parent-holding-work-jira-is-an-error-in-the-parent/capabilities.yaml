@@ -1,0 +1,5 @@
+new: []
+changed:
+    - tcw.capabilities/cli/inherit-configuration-from-parents
+    - tcw.capabilities/work/keep-work-items-in-jira
+removed: []

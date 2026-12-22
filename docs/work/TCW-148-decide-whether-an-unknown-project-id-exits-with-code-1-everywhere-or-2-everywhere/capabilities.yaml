@@ -1,0 +1,4 @@
+new: []
+changed:
+    - tcw.capabilities/cli/choose-which-projects-a-list-or-show-command-covers
+removed: []
