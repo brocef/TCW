@@ -1,5 +1,5 @@
-As a user whose machine lays out connected projects differently from the way
-the committed manifests describe it, I tell TCW where a connected project
+As a user whose machine lays out related projects differently from the way
+the committed manifests describe it, I tell TCW where a related project
 actually sits here, without editing any file that another machine reads. I set
 `TCW_PROJECT_<ID>` — the project's ID, uppercased, with hyphens as
 underscores — to the folder holding that project's `.tcw/` folder. For a
@@ -25,7 +25,7 @@ no TCW project, or a project with a different ID, is reported and refused
 rather than quietly ignored, so a mistyped variable tells me what it found
 instead of doing nothing.
 
-Every command that resolves connected projects honours the same variable,
+Every command that resolves related projects honours the same variable,
 because it is read when the connections are loaded rather than by any one
 command. `tcw project path <id>` prints the folder the lookup chose, so I can
 see that the variable took effect (see [Find where a project is on this

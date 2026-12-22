@@ -4,11 +4,11 @@ new:
     - tcw.capabilities/cli/read-ancestors-in-one-load-order
 changed:
     - tcw.capabilities/cli/host-multiple-projects-in-one-repo
-    - tcw.capabilities/cli/list-connected-projects
+    - tcw.capabilities/cli/list-related-projects
     - tcw.capabilities/cli/validate-a-project
     - tcw.capabilities/cli/rely-on-one-output-contract
     - tcw.capabilities/cli/override-the-team-configuration-for-myself
-    - tcw.capabilities/cli/declare-a-connected-projects-home-repository
+    - tcw.capabilities/cli/declare-a-related-projects-home-repository
     - tcw.capabilities/cli/reference-a-tcw-object
     - tcw.capabilities/taxonomy/inherit-taxonomy-from-parents
     - tcw.capabilities/capabilities/inherit-capabilities-from-parents

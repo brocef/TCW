@@ -244,8 +244,7 @@ tcw validate
 
 ### 34. The checks TCW makes on every move
 
-Two checks are built in. Moving an item out of `implement`, the records
-check, confirms that what its `capabilities.yaml` declares is in the
+Two checks are built in. Moving an item out of `implement`, the ledger check, confirms that what its `capabilities.yaml` declares is in the
 records. Moving an item into `completed`, the completion check, confirms
 that every verdict it needs is `accepted`. Neither refuses anything in the
 example as it is checked in, so seeing them refuse takes a copy.

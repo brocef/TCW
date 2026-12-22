@@ -1,5 +1,5 @@
 As a user arriving on a machine that has only some of a project's family, I
-run `tcw project provision` to fetch the connected projects that are not here.
+run `tcw project provision` to fetch the related projects that are not here.
 Each is cloned from the repository its deciding manifest entry gives (the entry
 the lookup reads first; see [Find a project's folder from its
 ID](tcw://tcw.capabilities/cli/find-a-projects-folder-from-its-id)) into the folder that entry

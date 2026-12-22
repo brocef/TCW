@@ -24,7 +24,7 @@ exit 1 when it cannot read it, naming the file and saying what to do:
 
 The same check applies to the project's personal file, to its two manifests,
 `.tcw/tcw-manifest.yaml` and `.tcw/tcw-manifest.local.yaml`, and to the
-configuration of a connected project, which is then not read. When a manifest
+configuration of a related project, which is then not read. When a manifest
 entry placed that project, the version is reported as a problem with the entry;
 when the search or `TCW_PROJECT_<ID>` found it, the problem names the project's
 own `.tcw/tcw-config.yaml`. A project that `tcw project provision` fetches is

@@ -168,7 +168,7 @@ arrival it names.
   entry gives its repository. Where the fetched copy may go is limited:
   when provisioning refuses, report the refusal, do not retry, and offer the
   user the ways past it that
-  [Where a clone may be placed](../../docs/guide/multi-repo.md#clone-placement) in the
+  [Clone Placement](../../docs/guide/multi-repo.md#clone-placement) in the
   TCW repository lists.
 - **Exit 7, `inherits its`:** something this project inherits through a
   parent link is not available here, because that parent is not on this

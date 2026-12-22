@@ -13,7 +13,7 @@ changed:
     - tcw.capabilities/work/keep-work-items-in-jira
     - tcw.capabilities/work/manage-the-work-inbox
     - tcw.capabilities/work/configure-the-work-store-location
-    - tcw.capabilities/cli/list-connected-projects
+    - tcw.capabilities/cli/list-related-projects
     - tcw.capabilities/cli/reference-a-tcw-object
     - tcw.capabilities/capabilities/override-inherited
     - tcw.capabilities/web/editing

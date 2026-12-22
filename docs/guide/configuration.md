@@ -65,8 +65,9 @@ root, not from `.tcw/`. `tcw project new` creates the folder. It can hold:
 
 - `.tcw/tcw-config.yaml`, the project's shared file, committed with the
   project, which everyone working on it reads;
-- `.tcw/tcw-config.local.yaml`, your **personal file** for this project,
-  holding settings that are yours alone (see [Configuration Layers](#configuration-layers));
+- `.tcw/tcw-config.local.yaml`, your **personal file** for this project, holding
+  settings that are yours alone (see
+  [Configuration Layers](#configuration-layers));
 - `.tcw/tcw-manifest.yaml` and `.tcw/tcw-manifest.local.yaml`, which say
   where other projects are on this machine, shared and personal. They are
   described in [Related projects](multi-repo.md);
@@ -563,10 +564,11 @@ for the project's list, in the same way.
 - **Text can include the item's request**, wherever you put a pair of
   [request markers](../../skills/configure/references/work.md#the-request-in-a-prompt-tcwrequesttcwrequest).
 - **A `generate:` script can decide what to say.** It is
-  [given the item and its request](../../skills/configure/references/work.md#what-a-generate-binding-gets). When
-  it fails, runs too long or prints too much
-  ([the limits](../../skills/configure/references/work.md#hook-limits)), the whole prompt fails with a message
-  naming the script, so an agent never works from half its instructions.
+  [given the item and its request](../../skills/configure/references/work.md#what-a-generate-binding-gets).
+  When it fails, runs too long or prints too much
+  ([the limits](../../skills/configure/references/work.md#hook-limits)), the
+  whole prompt fails with a message naming the script, so an agent never works
+  from half its instructions.
 - **To see what an agent will read,** run the command its skill runs:
   `tcw work stage prompt <stage> [<item>]`, `tcw work procedure <id>`,
   `tcw capabilities procedure create` or `tcw taxonomy procedure create`. With

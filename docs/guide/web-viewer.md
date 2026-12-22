@@ -82,12 +82,13 @@ its rounds with their verdicts, and any handoffs.
 
 ### Taxonomy and Capability Trees
 
-The Taxonomy and Capabilities tabs list the terms and the capabilities the
-scope covers, each one owned by another project marked with that project. Each
-is shown under the one its `parent:` names, even when its folder is not inside that
-one's, as with a parent in another project or `--flat`. When the parent
-is not in the list (for example, the scope shows only this project), it
-sits under a label naming the parent; the label opens no page.
+The Taxonomy and Capabilities tabs list the terms and the capabilities the scope
+covers, each one owned by another project marked with that project. A term or
+capability is shown under its parent, the one its `parent:` names, even when its
+folder is not inside the parent's folder, as with a parent in another project or
+`--flat`. When the parent is not in the list (for example, the scope shows only
+this project), the term or capability sits under a label naming the parent; the
+label opens no page.
 
 A term's **labels** are shown on its page, one `key: value` line
 each, and under `down` or `all` its **Labels by project**. The taxonomy tree
@@ -139,8 +140,9 @@ What a list holds can be checked against the command line: each object has the
 keys that its row in the `--json` output of `tcw taxonomy list`,
 `tcw capabilities list` or `tcw work list` has for the same scope (`full-id`,
 `owner`, `overrides`, `statuses` and the rest), with some of the server's own
-beside them. The page of an [override](taxonomy-and-capabilities.md#overrides) shows the line
-`overrides` and the full identifier of the object it replaces, under its heading.
+beside them. The page of an [override](taxonomy-and-capabilities.md#overrides)
+shows the line `overrides` and the full identifier of the object it overrides,
+under its heading.
 
 ### Capability Status by Project
 
@@ -173,9 +175,9 @@ the folder of the project with ID `<owner>`):
 tcw -C tcw://<owner>.path/ work advance <full id>
 ```
 
-An object's **full identifier** is the name that says which project owns it, its
-**owning project**, such as `core.work/<folder>` for a work item of the project
-`core`; [Linking and validation](linking-and-validation.md) explains them. To
+An object's **full identifier**, such as `core.work/<folder>` for a work item of the
+project `core`, says which project owns it, its **owning project**;
+[Linking and validation](linking-and-validation.md#full-identifiers) explains it. To
 change an inherited capability, the project makes an
 [override](taxonomy-and-capabilities.md#inheritance-and-overrides) of its own
 with `tcw capabilities set`, and the server's refusal of such an edit names that
@@ -183,10 +185,10 @@ command.
 
 ### Links Between Projects
 
-A [`tcw://` link](linking-and-validation.md#tcw-addresses) in a document, its scheme written
-in any case, and an item named as a parent, a blocker, a child or a blocked
-item, opens its object's page inside the app when that object's project is on
-this machine, whichever project owns it. The page opened is
+A [`tcw://` link](linking-and-validation.md#tcw-addresses) in a document, its
+scheme written in any case, and an item named as a parent, a blocker, a child or
+a blocked item, opens its object's page inside the app when that object's
+project is on this machine, whichever project owns it. The page opened is
 [read-only](#read-only-objects-of-other-projects). A link to a project that is
 not on this machine is shown as its name with a badge naming the project,
 described as "In project `<id>`; open it there", and does not navigate. A link
@@ -221,13 +223,14 @@ scope. Its taxonomy and capabilities are listed with the scope on `own`; a wider
 scope cannot read them, and the notice says so; the lists then keep showing what
 they showed before the scope was changed, or nothing when the page was opened at
 that scope. With the scope on `down` and one project below it chosen in the
-project filter, that project's own are listed. Under every scope, forms suggest
-its own alone, and the notice says why and how to add the parent. The page of
-one of its own terms or capabilities shows what the project itself says, with
-"partial: inherited content could not be read" and the reason, and you can edit
-it. A change that cannot be checked without the parent is refused until the
-parent is there: one to the kind or the vocabulary of a term that may take
-either from the parent, and one that names one of the parent's.
+project filter, that project's own terms and capabilities are listed. Under
+every scope, forms suggest only the active project's own, and the notice says
+why and how to add the parent. The page of one of its own terms or capabilities
+shows what the project itself says, with "partial: inherited content could not
+be read" and the reason, and you can edit it. A change that cannot be checked
+without the parent is refused until the parent is there: one to the kind or the
+vocabulary of a term that may take either from the parent, and one that names a
+term or capability of the parent.
 
 ## Editing and creating objects
 
@@ -343,18 +346,19 @@ In a project whose work backend is Jira, Jira keeps each item's request,
 comments, stage and properties. They are shown read-only, each with **Open in
 Jira** to edit it there. The item's files are on disk and stay editable. How
 many searches the board costs is in
-[Shared Jira Projects](jira.md#shared-jira-projects). The new-item form
-shows the fields Jira's create screen has, and a **Tickets** view lists inbox
-tickets with **Adopt**, which makes one an item ([Adopting tickets](jira.md#adopting-tickets)) and opens
-it. Adopting runs the request stage's `post` hooks, as `tcw work tickets adopt`
-does; if one fails, the item is still made, and the page shows what failed.
+[Shared Jira Projects](jira.md#shared-jira-projects). The new-item form shows
+the fields Jira's create screen has, and a **Tickets** view lists inbox tickets
+with **Adopt**, which makes one an item
+([Adopting tickets](jira.md#adopting-tickets)) and opens it. Adopting runs the
+request stage's `post` hooks, as `tcw work tickets adopt` does; if one fails,
+the item is still made, and the page shows what failed.
 
 The new-item form accepts a parent or a blocker in another project.
-[Some of these Jira cannot link](jira.md#parents-and-blockers-jira-cannot-link), and they are kept in the item's file
-instead. Once the item is made, its page says so, in the box of warnings shown
-after a save. That box belongs to the page that was saved: it goes as soon as
-you move to another page, by a link, the list, a tab or the browser's back and
-forward buttons.
+[Some of these Jira cannot link](jira.md#parents-and-blockers-jira-cannot-link),
+and they are kept in the item's file instead. Once the item is made, its page
+says so, in the box of warnings shown after a save. That box belongs to the page
+that was saved: it goes as soon as you move to another page, by a link, the
+list, a tab or the browser's back and forward buttons.
 
 When Jira cannot be reached, or its credentials are not set, the server still
 starts. The board lists the item folders found on disk under a banner that

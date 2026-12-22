@@ -59,15 +59,14 @@ then two lines, `Prints:` (what it puts on standard output) and `Writes:`
 
 ### Command Suggestions
 
-A command name `tcw` does not know is a usage error (exit code 2), and the
-last line of the error suggests what was probably meant. Mistyping list after
+A command name `tcw` does not know is a usage error (exit code 2), and the last
+line of the error suggests what was probably meant. Mistyping list after
 `tcw work` is answered with ``did you mean `tcw work list`?``. Typing new
-straight after tcw, with no noun, is answered with
-``did you mean `tcw work new` or `tcw project new`?``, because both exist.
-Typing list straight after tcw suggests
-``did you mean one of `tcw taxonomy list`, `tcw capabilities list`, `tcw work list`?``,
-and no project command, since listing projects is a question about the
-project rather than one of its three axes.
+straight after tcw, with no noun, is answered with ``did you mean `tcw work new`
+or `tcw project new`?``, because both exist. Typing list straight after tcw
+suggests ``did you mean one of `tcw taxonomy list`, `tcw capabilities list`,
+`tcw work list`?``, and no project command, since listing projects is a question
+about the project rather than one of its three axes.
 
 Four commands of TCW 3.x that are gone in 4.0, `init`, `projects`, `config` and
 `provision`, are each answered with the `tcw project` command that replaces it.
@@ -148,7 +147,7 @@ Windows, macOS and Linux.
 
 ### Git State
 
-TCW never changes git state: it writes files and leaves recording them to you. It
+TCW never changes git state: it writes files and leaves committing them to you. It
 never stages, commits, pulls, pushes or switches a branch. The one command that
 runs `git clone` is `tcw project provision`, which clones a store or a project
 that is declared and missing, because you asked it to. TCW does **read** git
@@ -161,7 +160,10 @@ where it needs to:
 - to notice that it is running in a linked
   [git worktree](multi-repo.md#git-worktrees);
 - in `tcw project provision`, to check that a folder already there is a clone of
-  the declared repository.
+  the declared repository;
+- to compare a related project's checkout with the repository it is declared to
+  come from;
+- in `tcw migrate`, to see which files git tracks and which it ignores.
 
 A project that wants each move of a work item committed adds that itself. The
 configuration guide's example of
@@ -280,15 +282,15 @@ A scope never covers a sibling, a project that shares a parent with this one
 but is neither its ancestor nor its descendant. So `tcw work list --scope down`
 run in `core` lists the items of `core` and of every project below it.
 
-Under `own`, an object this project inherits from a parent and does not
-override is not listed; `tcw capabilities show billing/charge` in `app`, whose
-parent `core` has that capability, answers
+Under `own`, an object this project inherits from a parent and does not override
+is not listed; `tcw capabilities show billing/charge` in `app`, whose parent
+`core` has that capability, answers
 `no such capability: 'billing/charge'; 'app' inherits core.capabilities/billing/charge there: add --scope up, or name it by that full identifier`
-(exit code 4). Where several covered projects have an object at the same path,
-a listing shows it once, as the active project sees it, or, when
-that project has nothing there, as the covered project whose object the
-others override. Its row in `--json` says what each project makes of it (the
-`statuses` and `overridden-by` [keys](#object-keys)). In `shop`, a project of
+(exit code 4). Where several covered projects have an object at the same path, a
+listing shows it once, as the active project sees it, or, when that project has
+nothing there, as the covered project whose object the others override. Its row
+in `--json` says what each project makes of it (the `statuses` and
+`overridden-by` [keys](#object-keys)). In `shop`, a project of
 [the complex example](../../examples/complex/README.md), once its child
 `shop-mobile` sets its own status for `checkout/pay`,
 `tcw capabilities show checkout/pay --scope down` prints the following. The
@@ -322,8 +324,8 @@ body:
 grouped: each row is that project's own object as that project sees it, and
 carries no `statuses` and no `overridden-by`. The ID must be one the scope
 covers. Any other is refused with exit code 2, or with exit code 1 when no
-project has that ID, as everywhere an unknown project is named. The message names what the scope
-does cover and then ends in one of three ways:
+project has that ID, as everywhere an unknown project is named. The message
+names what the scope does cover and then ends in one of three ways:
 
 - `; --scope <wider scope> covers it`, when a wider scope would;
 - `; no project with ID '<id>' is known or found near this one; check the spelling`,
@@ -388,11 +390,12 @@ adds its child projects: app, site`. The children's items are not read to say it
 
 The active project is different. When something it inherits cannot be read, such
 as a parent's capabilities, a listing under the default `--scope own` shows only
-its own declarations with a warning (and marks them `partial`,
-[below](#object-keys)); under `--scope up`, `down` or `all` it stops with exit
-code 7, as does a command that needs an inherited setting. A covered project
-that `--project` keeps is listed and shown in the same way when something _it_
-inherits cannot be read: its own declarations, marked `partial`, with a warning.
+its own declarations with a warning (and marks them `partial`; see
+[Object Keys](#object-keys)); under `--scope up`, `down` or `all` it stops with
+exit code 7, as does a command that needs an inherited setting. A covered
+project that `--project` keeps is listed and shown in the same way when
+something _it_ inherits cannot be read: its own declarations, marked `partial`,
+with a warning.
 
 ## Output Contract
 
@@ -422,7 +425,7 @@ it.
 | `tcw work path`                                                                                | one path                                                                              |
 | `tcw work advance`, `tcw work discard`                                                         | the stage the item is at after the move; with `--dry-run`, the stage it would move to |
 | `tcw work rename`, `tcw work move`                                                             | one `<old full id> -> <new full id>` line per identifier it changed, the item first   |
-| `tcw work stage prompt`, `tcw work procedure`                                                  | the composed instructions                                                             |
+| `tcw work stage prompt`, and `procedure` of `tcw work`, `tcw taxonomy` and `tcw capabilities`  | the composed instructions                                                             |
 | `tcw work lifecycle`                                                                           | every stage, its kind, whether it is turned on, and its bindings                      |
 | `tcw work docs`                                                                                | the project's documentation entries                                                   |
 | `tcw work tags list`                                                                           | one tag per line                                                                      |
@@ -513,18 +516,18 @@ Every command exits with one of these codes:
 | 7    | Something this project inherits is not available here.                                                                         | A parent it inherits from is not on this machine, or that parent's own parent links could not be read, and the command needs what it passes down, such as `tcw project config` reading an inherited setting.                                                                                                                                                                              |
 | 130  | Interrupted: the command was stopped by Ctrl-C (SIGINT).                                                                       | Ctrl-C pressed while a command waits on piped input or on a hook, or while `tcw serve` is serving. Standard error says `<command>: interrupted`, with no Python traceback. The process ends by SIGINT, as an interrupted program normally does, so a shell shows exit status 130 and a shell loop around it stops. What the command had already written stays.                            |
 
-A request about another project's work item shows how the codes fit
-together. Run in `app`, `tcw work show core.work/2026-10-24-shared-epic` prints
-the item and exits 0 when `core` is on this machine, exits 5 when it is not,
-and exits 1 when no project with the ID `core` is known at all.
-`tcw work edit core.work/2026-10-24-shared-epic --priority high` is refused
-with exit code 3 in every case, because a command changes only the project it
-runs as; where `core` is on this machine, the message names the folder to
-give `tcw -C` to make the change there, and a new item for `core` is
-made the same way, with `tcw -C <folder> work new`. A TCW 3.x project could
-file an item into another project from its own folder; the
-[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) says what replaces that
-in 4.0.
+A request about another project's work item shows how the codes fit together.
+Run in `app`, `tcw work show core.work/2026-10-24-shared-epic` prints the item
+and exits 0 when `core` is on this machine, exits 5 when it is not, and exits 1
+when no project with the ID `core` is known at all.
+`tcw work edit core.work/2026-10-24-shared-epic --priority high` is refused with
+exit code 3 in every case, because a command changes only the project it runs
+as; where `core` is on this machine, the message names the folder to give
+`tcw -C` to make the change there, and a new item for `core` is made the same
+way, with `tcw -C <folder> work new`. A TCW 3.x project could file an item into
+another project from its own folder; the
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) says what
+replaces that in 4.0.
 
 ### JSON Output: `--json`
 

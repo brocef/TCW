@@ -1,4 +1,4 @@
-As a user working in a checkout that holds only some of my connected projects'
+As a user working in a checkout that holds only some of my related projects'
 repositories, I declare where a _connected project_ comes from, beside the
 path that says where it sits on my own machine. Both are in the project's
 manifest entry, `.tcw/tcw-manifest.yaml`: the entry's `path`, and its
@@ -28,8 +28,8 @@ declared stores](tcw://tcw.capabilities/cli/provision-declared-stores)). A store
 repository is a project already here is still read inside that project's
 folder, matched against the manifest entries that give that repository.
 
-Declaring a connected project's home repository does not make any command
+Declaring a related project's home repository does not make any command
 reach the network; only `tcw project provision`, when I run it, does.
 
-Every connected project is placed the same way, whether it is a parent, a
+Every related project is placed the same way, whether it is a parent, a
 child, or a project further up or down the family.

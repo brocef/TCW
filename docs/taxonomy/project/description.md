@@ -1,4 +1,5 @@
-A TCW project: a folder holding a `.tcw/` folder whose `tcw-config.yaml` file
+One product, or one part of a product, that is described and tracked with TCW. On
+disk it is a folder holding a `.tcw/` folder whose `tcw-config.yaml` file
 carries a canonical ID, and which owns bounded `docs/{taxonomy,capabilities,work}/`
 stores. The folder holding `.tcw/` is the project root: every path in the
 configuration is read from there. The nearest enclosing folder, the starting

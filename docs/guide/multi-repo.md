@@ -329,17 +329,17 @@ $ tcw capabilities list
 tcw capabilities list: <clone>/examples/simple-inheritance/recipes-mobile/.tcw/tcw-config.yaml: project 'recipes' is declared by more than one folder near this one: <clone>/examples/simple-inheritance/recipes and <clone>/examples/simple-inheritance/recipes-copy; add an entry for 'recipes' to .tcw/tcw-manifest.local.yaml (this machine) or .tcw/tcw-manifest.yaml (everyone)
 ```
 
-An entry in an ancestor's manifest must also agree with what the search from
-the naming project finds; when the two disagree, the lookup is an error
-saying which folder each gives, and an entry in the naming project's own
-personal manifest settles it. A main checkout and a linked worktree of one
-repository (or two of its linked worktrees), with the project at the same
-place in each, do not disagree (two separate clones still do): from a linked worktree
-the search finds a sibling repository's project beside the main checkout,
-while a manifest, read as written, may place it in that repository's own
-worktree beside this one, and then the manifest's folder is the one read.
-When the search found the project first, because the naming project lists
-it before the project whose manifest places it, the two are still reported.
+An entry in an ancestor's manifest must also agree with what the search from the
+naming project finds; when the two disagree, the lookup is an error saying which
+folder each gives, and an entry in the naming project's own personal manifest
+settles it. A main checkout and a linked worktree of one repository (or two of
+its linked worktrees), with the project at the same place in each, do not
+disagree (two separate clones still do): from a linked worktree the search finds
+a sibling repository's project beside the main checkout, while a manifest, read
+as written, may place it in that repository's own worktree beside this one, and
+then the manifest's folder is the one read. When the search found the project
+first, because the naming project lists it before the project whose manifest
+places it, the two are still reported.
 
 `tcw project path <id>` prints the folder TCW found for a project, and
 `tcw project list --json` says, for each related project, whether it was
@@ -357,8 +357,9 @@ works depends on what the command needs:
   editing and moving its own work items all work without the missing parent.
 - **A listing of the active project's own taxonomy or capabilities**, under the
   default scope, shows only the project's own declarations, warns, and exits 0.
-  `show` of an override does the same, with the line
-  `partial: inherited content could not be read`. Here `recipes-mobile`, of
+  `show` of one of the project's own terms or capabilities does the same, with
+  the line `partial: inherited content could not be read`. Here
+  `recipes-mobile`, of
   [the simple-inheritance example](../../examples/simple-inheritance/README.md),
   is run after its parent `recipes` is moved away in a copy of the example:
 
@@ -375,8 +376,9 @@ works depends on what the command needs:
 - **A command that needs what the missing project passes down exits 7**: a
   taxonomy or capabilities command with `--scope up`, `down` or `all`, which
   needs what the project inherits (`--scope down --project <id>` still lists one
-  project below it); `tcw taxonomy set` and `tcw capabilities set` at a path
-  that may be inherited, `tcw capabilities reset` and `tcw capabilities drift`;
+  project below it); the `add`, `rename` and `move` commands of `tcw taxonomy` and
+  `tcw capabilities`, and their `set` at a path that may be inherited;
+  `tcw capabilities reset` and `tcw capabilities drift`;
   and a command that needs a setting the project inherits through `config`. The
   commands that read or register tags (`tcw work tags list`,
   `tcw work tags add`, `tcw work tags rm`, and `--tag` on `tcw work new` and
@@ -402,11 +404,11 @@ works depends on what the command needs:
   a command run with `tcw -C tcw://<id>.path/`. An ID that no related project, no
   manifest and no nearby folder has is a different mistake, and exits 1:
   `no project with ID '<id>' is known or found near this one; check the spelling`.
-- **`tcw validate`** reports what it could not check as **unresolved**, which
-  is neither a warning nor an error, keeps checking everything else, and
-  exits 0. It says what the missing project's absence leaves unchecked, such
-  as `could not check what it passes down to 'app' or the projects above it`,
-  and, for an item whose parent or blocker is in that project,
+- **`tcw validate`** reports what it could not check as **unresolved**, which is
+  neither a warning nor an error, keeps checking everything else, and exits 0.
+  It says what the missing project's absence leaves unchecked, such as
+  `could not check what it passes down to 'app' or the projects above it`, and,
+  for an item whose parent or blocker is in that project,
   `parent workspace.work/2026-10-15-plan-billing is in a project that cannot be reached from here`.
 - **A command that covers several projects**, with a wider [scope](#scope),
   leaves out a covered project it cannot read when it does not need it, prints
@@ -752,19 +754,20 @@ anything:
 
 ### Interrupted Clones
 
-- **A folder holding only `.git` is refused.** It is what a clone or a
-  submodule update leaves when it stopped before checking out a file. TCW
-  does not guess whether to finish or replace it:
+- **A folder holding only `.git` is refused.** It is what a clone or a submodule
+  update leaves when it stopped before checking out a file. TCW does not guess
+  whether to finish or replace it:
   `holds only .git (a clone or a submodule update that stopped); finish or remove it with git, then run again`.
-  Until then, the project counts as not on this machine. A folder holding
-  other files is refused too, with
+  Until then, the project counts as not on this machine. A folder holding other
+  files is refused too, with
   `is not empty; move it aside, or correct the manifest entry in …`; an empty
   folder is filled.
-- **A `.tcw-staging-<hex>` folder** (`<hex>` being eight random characters
-  drawn from `0` to `9` and `a` to `f`) is where a clone is made before it is
-  checked and moved into place, in the folder that will hold it. TCW removes it when the clone is done or
-  fails; a run that was stopped part way, such as by closing the terminal,
-  can leave one behind. Nothing reads it, and it is safe to delete.
+- **A `.tcw-staging-<hex>` folder** (`<hex>` being eight random characters drawn
+  from `0` to `9` and `a` to `f`) is where a clone is made before it is checked
+  and moved into place, in the folder that will hold it. TCW removes it when the
+  clone is done or fails; a run that was stopped part way, such as by closing
+  the terminal, can leave one behind. Nothing reads it, and it is safe to
+  delete.
 
 ## Git Worktrees
 
@@ -798,8 +801,8 @@ worktree.
 
 ### Worktrees Inside Another Checkout
 
-There is one exception to reading such a path from the main checkout: **where
-the path, read as written, lands in another checkout**. A
+A path that leads out of the repository is read from the main checkout, with one
+exception: **where the path, read as written, lands in another checkout**. A
 manifest entry or a store location that leads out of the repository is
 read where it is written when it lands on a project or folder inside a
 checkout, main or linked, of another repository, and of the repository the
@@ -841,13 +844,14 @@ way.
 
 ## Migration from 3.x
 
-In 3.x, related projects were listed under a `projects:` key in the
-project's configuration file, with paths, as parent, children or `upstream`
-entries; taxonomy and capabilities were inherited through `extends`; and an
-item could be filed into another project's inbox from here. In 4.0, parent
-links are `parents:` and `children:` by ID, locations are in manifests, a
-library its readers name as a parent replaces an upstream entry, inheritance
-follows the parent links, and an item for another project is made in that
-project, by running the command with `tcw -C <folder>`. `tcw migrate`
-converts a 3.x project's files; the [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) maps every
-3.x name to its 4.0 replacement.
+In 3.x, related projects were listed under a `projects:` key in the project's
+configuration file, with paths, as parent, children or `upstream` entries;
+taxonomy and capabilities were inherited through `extends`; and an item could be
+filed into another project's inbox from here. In 4.0, parent links are
+`parents:` and `children:` by ID, locations are in manifests, a library its
+readers name as a parent replaces an upstream entry, inheritance follows the
+parent links, and an item for another project is made in that project, by
+running the command with `tcw -C <folder>`. `tcw migrate` converts a 3.x
+project's files; the
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) maps every 3.x
+name to its 4.0 replacement.

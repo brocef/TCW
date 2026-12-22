@@ -13,7 +13,7 @@ TCW can open a project on this machine, while the ID remains its stable
 identity. Connections fail closed when a declaration is _inconsistent_ — an
 entry placing a folder that holds another project, one ID found in two
 folders, a loop of parents, a listed child that does not name its parent back,
-configuration that cannot be read. A connected project that is simply not on this machine is a different
+configuration that cannot be read. A related project that is simply not on this machine is a different
 thing and is treated as one: the project drops out of the graph, my other
 commands keep working, and `tcw validate` reports it as `unresolved` every run.
 A command that needs the absent project tells me where its manifest entry
@@ -29,7 +29,7 @@ worktree TCW reads git metadata for one narrow purpose — working out where a
 relative path was written from, so it still points where it was meant to (see
 [Run TCW from inside a git worktree](tcw://tcw.capabilities/cli/run-from-a-git-worktree)).
 That never adds, removes, or re-parents a project. `tcw project list` shows the
-result — see [List connected projects](tcw://tcw.capabilities/cli/list-connected-projects);
+result — see [List related projects](tcw://tcw.capabilities/cli/list-related-projects);
 `tcw project path <id>` prints where any one of them is on this machine (see
 [Find where a project is on this
 machine](tcw://tcw.capabilities/cli/find-where-a-project-is-on-this-machine)), and

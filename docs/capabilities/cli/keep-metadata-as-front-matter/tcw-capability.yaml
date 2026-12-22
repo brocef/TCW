@@ -1,5 +1,5 @@
 tcw-version: 4.0.0
-name: Keep an object's fields as front matter
+name: Keep metadata as front matter
 Status: Supported
 Subject:
     - tcw.taxonomy/metadata-layout

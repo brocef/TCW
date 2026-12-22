@@ -1,6 +1,6 @@
 As a user, I record where the projects mine connects to are on disk in a
 manifest, not in `.tcw/tcw-config.yaml`, so a project's location is written
-once, in one place, and `parents:` and `children:` name connected projects by
+once, in one place, and `parents:` and `children:` name related projects by
 ID only.
 
 There are two manifests in a project's `.tcw/` folder.

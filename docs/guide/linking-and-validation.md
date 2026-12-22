@@ -212,14 +212,14 @@ Jira, changing nothing there, as
 [the Jira guide](jira.md#checking-the-jira-setup) describes; in a project whose
 work is not kept in Jira, `--remote` is a usage error.
 
-`tcw validate` exits with code 1 when there is any error, and 0 otherwise;
-with `--remote`, 5 when Jira could not be reached. With
-`--allow dangling-links` it also exits 0 when every error is a link to
-something that does not exist. Those links are still printed as errors. So
-`tcw validate` answers whether all is well, and
-`tcw validate --allow dangling-links` whether anything is broken. Run in a folder that holds
-no project, it exits 1, saying there is no TCW project here and naming
-`tcw project new --id <id>`; run in a TCW 3.x project, it exits 1 with
+`tcw validate` exits with code 1 when there is any error, and 0 otherwise; with
+`--remote`, 5 when Jira could not be reached. With `--allow dangling-links` it
+also exits 0 when every error is a link to something that does not exist. Those
+links are still printed as errors. So `tcw validate` answers whether all is
+well, and `tcw validate --allow dangling-links` whether anything is broken. Run
+in a folder that holds no project, it exits 1, saying there is no TCW project
+here and naming `tcw project new --id <id>`; run in a TCW 3.x project, it exits
+1 with
 `<folder> is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); run 'tcw migrate' in it to move it to TCW 4`.
 The other codes are in [the command-line guide](cli.md#exit-codes).
 
@@ -282,7 +282,7 @@ Some problems stop the checks that come after them:
 - **A problem in the project's own parent or child links**, such as a loop, means
   there is no order in which to read the projects it inherits from. The run stops
   after the `configuration` and `projects` checks. So it does for a
-  `.tcw/tcw-config.yaml` or a manifest that cannot be used at all.
+  `.tcw/tcw-config.yaml` that cannot be read, or a manifest with any mistake in it.
 - **Stores that share a folder, or lie inside one another,** stop every check
   after `stores`.
 
@@ -347,7 +347,7 @@ checked, and what names one of them, such as a capability's `Subject`, is
 names a file, or a `repository` that has been fetched and has no folder at its
 `path`, or a `docs/<store>` folder that you may not read. When the taxonomy
 cannot be opened, the capabilities are still checked, except for the `Subject`
-and `Feature` that name its entries, and a note says so.
+and `Feature` that name its terms, and a note says so.
 
 | What is found                                                                               | Severity | The message                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -397,9 +397,9 @@ repository has not been fetched here, is **unresolved**. A link can be marked as
 
 A finding about a link prints the address and then the reason, such as
 `tcw://core.taxonomy/nothing → no taxonomy entry core.taxonomy/nothing`, or
-`tcw://gone.taxonomy/x → project 'gone' is not on this machine: <…>` for a
-link into a project that is not on this machine. A link whose form is wrong
-says so after the address, such as
+`tcw://gone.taxonomy/x → project 'gone' is not on this machine: <…>` for a link
+into a project that is not on this machine. A link whose form is wrong says so
+after the address, such as
 `tcw://demo.path/../x is not a tcw:// address: a folder path has no '.' or '..' part, which a URL parser would drop`.
 
 #### Object Folders
@@ -463,7 +463,7 @@ that need it are left out.
 | An object of the project's own that overrides nothing and is not complete                                                                           | `error`      | `<full identifier> is incomplete: it overrides nothing, and has no name or description.md; if it overrode an object that moved or was removed, complete it or remove it`                                                                                                                                                                                                        |
 | Two projects, neither inheriting from the other, with an object at one path                                                                         | `warning`    | `taxonomy <id-path>: '<first>' and '<second>' each have an object at this path, and neither inherits it from the other; '<project>' uses the one from '<second>', which comes later in its load order, and nothing from '<first>'; to choose for yourself, give '<project>' a complete object of its own at <id-path> (a name and a description), holding every field you want` |
 | An `overrides` key in a state file, the 3.x override pointer that `tcw migrate` converts                                                            | `error`      | `'overrides' was removed in TCW 4.0: an override is an object at the same path as the object it overrides; run 'tcw migrate' in this project, or move this folder to that path and delete the key`                                                                                                                                                                              |
-| An inheritance file from before TCW 2.5.0: `config.yaml` at the root of the taxonomy store, or `.config.yaml` at the root of the capabilities store | `error`      | `no longer read since TCW 2.5.0; a project inherits taxonomy and capabilities from its parents (parents: in .tcw/tcw-config.yaml); delete this file`                                                                                                                                                                                                                            |
+| An inheritance file from before TCW 2.5.0: `config.yaml` at the root of the taxonomy store, or `.config.yaml` at the root of the capabilities store | `error`      | `a project inherits taxonomy and capabilities from its parents (parents: in .tcw/tcw-config.yaml); delete this file`                                                                                                                                                                                                                                                            |
 
 For that last one, name under `parents:` any project the file lists that you
 still inherit from, then delete the file. TCW never edits or deletes it, and the
@@ -473,29 +473,33 @@ says why the file existed.
 
 #### Work Items
 
-With the filesystem backend, plain `tcw validate` runs every `work` check below.
-In a Jira-mode project the stage, parent and blocking items are kept in Jira, so
-plain `tcw validate` checks only each item folder's name and its
-`tcw-work-item.yaml`, a ticket key used by two folders, a folder of rounds for a
-stage Jira keeps, the latest `review` round, and the form of each folder's
-`capabilities.yaml` and `capabilities-start.yaml`: one that cannot be read or is
-malformed is an error, whatever the item's stage. The `parent` and `blocked-by`
-and stage-ahead checks, and the check of the terms and capabilities a
-`capabilities.yaml` declares, run only under `tcw validate --remote`, which
-reads each item's properties from Jira and reports under `jira`. What else it
-checks is in [Checking the Jira setup](jira.md#checking-the-jira-setup).
+With the filesystem backend, plain `tcw validate` runs every `work` check below
+except the one for Jira-mode projects. In a Jira-mode project the stage, parent
+and blocking items are kept in Jira, so plain `tcw validate` checks only each
+item folder's name and its `tcw-work-item.yaml`, a ticket key used by two
+folders, a folder of rounds for a stage Jira keeps, the latest `review` round,
+and the form of each folder's `capabilities.yaml` and `capabilities-start.yaml`:
+one that cannot be read or is malformed is an error, whatever the item's stage.
+The `parent` and `blocked-by` and stage-ahead checks, and the check of the terms
+and capabilities a `capabilities.yaml` declares, run only under
+`tcw validate --remote`, which reads each item's properties from Jira and
+reports under `jira`. A parent or blocker kept in the item's own file, because
+Jira cannot link it, is checked without `--remote`. What else `--remote` checks
+is in [Checking the Jira setup](jira.md#checking-the-jira-setup).
 
 - a `tcw-work-item.yaml` that cannot be read is an **error**;
 - in a Jira-mode project, a `tcw-work-item.yaml` whose `ticket:` is not the key
-  its folder's name starts with is an **error**, and so is a parent or a blocker
+  its folder's name starts with is an **error** (in a file written by TCW 4.0.0,
+  which holds the ticket's address, that address must be on `work.jira.site` and
+  name the folder's key), and so is a parent or a blocker
   kept in that file that is a ticket on the project's own Jira site, since that
   belongs on the ticket; the finding gives the `tcw work edit` that moves it there;
 - a `parent` or `blocked-by` naming an item that does not exist is a
   **warning**, such as
   `blocked-by references a missing item, core.work/2026-01-01-missing`;
 - an item whose stage is ahead of its documents, such as an item at
-  `implement` with nothing from `spec`, is a **warning** until the item is
-  finished;
+  `implement` with nothing from `spec`, is a **warning** until the
+  item is finished (it happens when an item was forced past a stage);
 - a reference into a project that is not on this machine is **unresolved**, and
   the finding says it `is in a project that cannot be reached from here`;
 - the latest `review` or `qa` round with no usable `verdict` and `judges` is

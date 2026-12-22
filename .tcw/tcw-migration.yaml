@@ -18,7 +18,7 @@ capability-ids:
   cap-017b87: cli/change-objects-only-in-the-project-that-owns-them
   cap-91bd7c: cli/check-the-installed-version
   cap-9fb86f: cli/choose-which-projects-a-list-or-show-command-covers
-  cap-596612: cli/declare-a-connected-projects-home-repository
+  cap-596612: cli/declare-a-related-projects-home-repository
   cap-2d83ea: cli/fetch-a-project-that-is-not-on-this-machine
   cap-bbe15b: cli/find-a-projects-folder-from-its-id
   cap-be6d93: cli/find-where-a-project-is-on-this-machine
@@ -29,7 +29,7 @@ capability-ids:
   cap-f118a5: cli/install-from-pypi
   cap-18038d: cli/keep-an-objects-other-files-in-its-resources-folder
   cap-a0e87e: cli/list-a-projects-children
-  cap-8eb642: cli/list-connected-projects
+  cap-8eb642: cli/list-related-projects
   cap-ebdc3f: cli/locate-tcw-storage-folders
   cap-eeaeb9: cli/migrate-a-tcw-3-x-project-to-tcw-4
   cap-e10aa2: cli/name-a-projects-parents

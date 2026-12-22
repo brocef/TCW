@@ -1,4 +1,5 @@
-How TCW reads the links between projects: each project's `parents:` and
+The other projects a project is linked to, as its parents or its children, and how
+TCW reads those links: each project's `parents:` and
 `children:` in its `.tcw/tcw-config.yaml`, by ID, and the children listed in
 the active project's personal file. It finds each project's folder from its ID
 (`TCW_PROJECT_<ID>`, then the manifests of the naming project and its family,

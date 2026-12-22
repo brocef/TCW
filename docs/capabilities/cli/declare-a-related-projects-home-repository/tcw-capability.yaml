@@ -1,5 +1,5 @@
 tcw-version: 4.0.0
-name: Declare a connected project's home repository
+name: Declare a related project's home repository
 Status: Supported
 Feature: tcw.taxonomy/provisioning
 Subject:

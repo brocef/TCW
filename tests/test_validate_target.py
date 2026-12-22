@@ -140,8 +140,7 @@ def test_one_work_item_reports_its_own_problems_only(tmp_path):
 
 
 def test_one_work_item_uses_the_item_it_is_given(tmp_path):
-    """The caller's item decides the stage: a terminal one skips the records
-    check that `tcw-work-item.yaml`'s stage would run."""
+    """The caller's item decides the stage: a terminal one skips the ledger check that `tcw-work-item.yaml`'s stage would run."""
     from dataclasses import replace
     from tcw.work.open import open_backend
     root = _node(tmp_path)

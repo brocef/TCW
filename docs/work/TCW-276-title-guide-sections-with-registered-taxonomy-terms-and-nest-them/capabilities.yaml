@@ -3,8 +3,10 @@ new:
     - tcw.capabilities/work/declare-capability-changes-in-another-projects-ledger
     - tcw.capabilities/capabilities/inherit-capabilities-from-parents
     - tcw.capabilities/taxonomy/inherit-taxonomy-from-parents
-    - tcw.capabilities/cli/keep-an-objects-fields-as-front-matter
-    - tcw.capabilities/cli/convert-objects-between-layouts
+    - tcw.capabilities/cli/keep-metadata-as-front-matter
+    - tcw.capabilities/cli/convert-terms-and-capabilities-between-layouts
+    - tcw.capabilities/cli/list-related-projects
+    - tcw.capabilities/cli/declare-a-related-projects-home-repository
 changed:
     - tcw.capabilities/work/configure-procedures
     - tcw.capabilities/work/run-a-procedure
@@ -67,7 +69,13 @@ changed:
     - tcw.capabilities/work/read-a-work-item
     - tcw.capabilities/work/rename-a-work-item
     - tcw.capabilities/work/view-the-board
+    - tcw.capabilities/cli/run-from-a-git-worktree
+    - tcw.capabilities/cli/find-a-projects-folder-from-its-id
+    - tcw.capabilities/cli/host-multiple-projects-in-one-repo
+    - tcw.capabilities/cli/record-where-other-projects-are-in-a-manifest
 removed:
+    - tcw.capabilities/cli/list-connected-projects
+    - tcw.capabilities/cli/declare-a-connected-projects-home-repository
     - tcw.capabilities/work/read-the-documentation-gate-for-a-change
     - tcw.capabilities/work/declare-capability-changes-in-a-child-projects-ledger
     - tcw.capabilities/capabilities/federate
@@ -121,6 +129,10 @@ taxonomy:
         - tcw.taxonomy/work-item/comment
         - tcw.taxonomy/format-version
         - tcw.taxonomy/label
+        - tcw.taxonomy/configure-skill
+        - tcw.taxonomy/personal-configuration
+        - tcw.taxonomy/extras-sync-records-skill
+        - tcw.taxonomy/capabilities-create-skill
     removed:
         - tcw.taxonomy/record-layout
         - tcw.taxonomy/project-registry

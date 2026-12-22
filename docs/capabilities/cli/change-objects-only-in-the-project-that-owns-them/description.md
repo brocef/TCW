@@ -3,7 +3,7 @@ that owns it. Every command and web route that changes or deletes an object
 refuses one that another project owns (exit 3, and on the web `403`), writes
 nothing, and names the folder to run the command in instead, or says that the
 owning project is not on this machine. The rule has one answer whatever the
-projects' relation: a parent's object, a child's and an unconnected project's
+projects' relation: a parent's object, a child's and an unrelated project's
 are refused alike.
 
 A reference to another project's object is still allowed, because it belongs to the object that holds it: an item of mine may name a parent or a blocker in

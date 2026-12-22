@@ -58,7 +58,8 @@ capabilities.
 | stop for now                        | `/tcw:commands-pause-work`                         |
 | have several items done without you | `/tcw:extras-autonomous-work <items>`              |
 
-`<item>` is a work item's [full identifier](linking-and-validation.md), as
+`<item>` is a work item's
+[full identifier](linking-and-validation.md#full-identifiers), as
 `tcw work list` prints it. In a project that uses Jira, the ticket's key, such
 as `SHOP-42`, is enough once the ticket has been taken on as a work item, which
 processing the inbox does.
@@ -114,9 +115,9 @@ suggests changes in a comment on the ticket), and leaves the planning to
 /tcw:commands-pause-work
 ```
 
-The agent stops at a sensible point, writes a **handoff** (a note of what
-resuming needs), and gives you one message. Paste that message into a new
-session to carry on.
+The agent stops at a sensible point, writes a [handoff](work.md#handoffs) (a
+note of what resuming needs), and gives you one message. Paste that message into
+a new session to carry on.
 
 ### Have work done without you
 
@@ -131,7 +132,7 @@ uses Jira, it leaves the item waiting and moves on.
 
 ## Skills and Agents
 
-Each **skill** links to the instructions the agent reads.
+Each skill's name links to the instructions the agent reads.
 
 ### Core Skills
 
@@ -147,15 +148,15 @@ These look after the three parts of TCW. The agent usually starts them by itself
 
 ### Workflow Skills
 
-| Skill                                                                                          | What it does                                                                    |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it.  |
-| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                          |
-| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                        |
-| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                            |
-| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                           |
-| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                                           | Loads one stage's whole instructions for an item into the conversation.         |
-| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                                       | Hands one stage to a subagent that starts with that stage's whole instructions. |
+| Skill                                                                                          | What it does                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it.        |
+| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                                |
+| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                              |
+| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                                  |
+| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                                 |
+| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                                           | Loads one stage's whole instructions for an item into the conversation.               |
+| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                                       | Hands one stage to a second agent, which starts with that stage's whole instructions. |
 
 ### Setup and Configuration Skills
 
@@ -212,14 +213,15 @@ the same. What differs is how much happens by itself:
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
 The third row is how each harness delivers the text that
-[Dynamic Prompting](configuration.md#dynamic-prompting) builds. Claude Code calls
-its way **dynamic context injection**: a command's output becomes part of the
-skill before the agent reads it. Only Claude Code does this.
-It is how the `stage-prompt` skill delivers a stage's whole text; elsewhere the
-agent runs `tcw work stage prompt` and reads all of its output. When the
-text has more than 28,000 characters, a `note:` line on standard error comes before
-it, because Claude Code shows a command's output whole only up to about 30,000; an
-agent that sees part of the text saves it to a file and reads that.
+[Dynamic Prompting](configuration.md#dynamic-prompting) builds. Claude Code
+calls its way **dynamic context injection**: a command's output becomes part of
+the skill before the agent reads it. Only Claude Code does this. It is how the
+`stage-prompt` skill delivers a stage's whole text; elsewhere the agent runs
+`tcw work stage prompt` and reads all of its output. When the text has more than
+28,000 characters, a `note:` line on standard error comes before it, because
+Claude Code shows a command's output whole only up to about 30,000; the note
+tells an agent that sees only part of the text to save it to a file and read
+that.
 
 The last row is a Claude Code hook in the plugin, not one of your project's
 [lifecycle hooks](configuration.md#lifecycle-hooks). It refuses a command that

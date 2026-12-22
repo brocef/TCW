@@ -20,7 +20,7 @@ DOCS = REPO / "docs"
 CAPABILITIES = DOCS / "capabilities"
 TAXONOMY = DOCS / "taxonomy"
 
-NEW = ("cli/rely-on-one-output-contract", "cli/list-connected-projects",
+NEW = ("cli/rely-on-one-output-contract", "cli/list-related-projects",
        "cli/validate-a-project",
        "work/declare-capability-changes-in-another-projects-ledger")
 REMOVED = ("cli/use-shorthand-to-read-an-item", "cli/validate-a-node",

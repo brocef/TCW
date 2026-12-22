@@ -44,7 +44,7 @@ codes, [Configuration](configuration.md) for changing how stages behave,
 
 ## Work Items
 
-A work item is an [object](taxonomy-and-capabilities.md), as a taxonomy term and
+A work item is an [object](cli.md#objects), as a taxonomy term and
 a capability are. It is a **folder in the work store** (the folder
 `tcw work path` prints, `docs/work/` unless the project says otherwise) holding a
 **state file**, `tcw-work-item.yaml`, whose presence makes the folder an item.
@@ -221,10 +221,10 @@ no round file is written. The
 
 TCW ships the instructions an agent follows at each stage, and a project adds
 its own. `tcw work stage prompt <stage> [<item>]` prints them for one stage, and
-for one item when an item is given; an empty item (`''`) counts as none. It runs no
-checks. Under Claude Code the `stage-prompt` and `stage-subagent` skills load the
-same text; see [Workflow Skills](ai-harness.md#workflow-skills). How TCW puts the text
-together, and how a project changes it, is
+for one item when an item is given; an empty item (`''`) counts as none. It runs
+no checks. Under Claude Code the `stage-prompt` and `stage-subagent` skills load
+the same text; see [Workflow Skills](ai-harness.md#workflow-skills). How TCW
+puts the text together, and how a project changes it, is
 [Dynamic Prompting](configuration.md#dynamic-prompting).
 
 ### Work Inbox
@@ -293,8 +293,9 @@ about each.
 
 ### Stage Documents and Rounds
 
-A stage's files sit in a folder named after the stage. Some stages keep one
-document. The others keep a **round**, a new numbered document, for each attempt.
+A stage's files sit in a folder named after the stage. `request`,
+`spec`, `plan` and `postmortem` each keep one document. `implement`, `review` and
+`qa` instead keep a **round**, a new numbered document, for each attempt.
 `tcw work path` prints
 where a file goes, so nobody has to assemble a path by hand:
 
@@ -442,10 +443,12 @@ implementation.
 
 `--force` moves the item to the target stage even when a gate, a `pre` hook or a
 rule about [which stage may follow](#target-stages) refuses. It requires
-`--reason` saying why. Every check still runs, and the trace comment names
-what failed. In a copy of `bookshelf`, of [the unary example](../../examples/unary/README.md)
-([how the samples were run](../../examples/README.md#samples-in-the-guides)), the comment is the last part of what `tcw work show` prints;
-`<clone>` stands for the folder TCW was cloned into:
+`--reason` saying why. Every check still runs, and the trace comment names what
+failed. In a copy of `bookshelf`, of
+[the unary example](../../examples/unary/README.md)
+([how the samples were run](../../examples/README.md#samples-in-the-guides)),
+the comment is the last part of what `tcw work show` prints; `<clone>` stands
+for the folder TCW was cloned into:
 
 <!-- tcw-example: unary/bookshelf -->
 
@@ -594,11 +597,12 @@ says how to create or change an item elsewhere.
 
 ### Setting parents and blockers
 
-An item's `parent` and `blocked-by` are [references](linking-and-validation.md#references)
-to other items, each written as a full identifier. They may point into other
-projects. `tcw work new` and `tcw work edit` refuse a reference to an item that does
-not exist (exit code 4) or to a project TCW cannot find (exit code 1).
-`tcw validate` checks the references already written; what it reports is in
+An item's `parent` and `blocked-by` are
+[references](linking-and-validation.md#references) to other items, each written
+as a full identifier. They may point into other projects. `tcw work new` and
+`tcw work edit` refuse a reference to an item that does not exist (exit code 4)
+or to a project TCW cannot find (exit code 1). `tcw validate` checks the
+references already written; what it reports is in
 [Linking and validation](linking-and-validation.md#checks).
 
 - **Blockers.** `--blocked-by <item>` says an item must wait for another;
@@ -641,12 +645,12 @@ id-paths start with its folder's name. A move changes no `parent`: an item moved
 into another's folder without that parent gets a warning, from the move and
 from `tcw validate`, saying `parent: decides`.
 
-Both commands change the full identifier of the item
-and of every item nested in it, so both rewrite every reference to those
-identifiers in this project, such as another item's `parent` or `blocked-by`
-and a `tcw://` link in a document, and name each file they rewrote on
-standard error. Each prints one `<old full id> -> <new full id>` line per
-identifier it changed, the item first. In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)),
+Both commands change the full identifier of the item and of every item nested in
+it, so both rewrite every reference to those identifiers in this project, such
+as another item's `parent` or `blocked-by` and a `tcw://` link in a document,
+and name each file they rewrote on standard error. Each prints one
+`<old full id> -> <new full id>` line per identifier it changed, the item first.
+In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)),
 renaming an item that has a child:
 
 <!-- tcw-example: unary/bookshelf -->

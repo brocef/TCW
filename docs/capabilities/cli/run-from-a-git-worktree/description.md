@@ -1,5 +1,5 @@
 As a user, I run any `tcw` command from inside a linked git worktree and get the
-same connected projects the primary checkout resolves. A relative path in a
+same related projects the primary checkout resolves. A relative path in a
 manifest entry was written against the project's position in its primary
 checkout, so inside a worktree it would otherwise point at the wrong folder and
 every command — including read-only ones — would fail. TCW re-anchors such a

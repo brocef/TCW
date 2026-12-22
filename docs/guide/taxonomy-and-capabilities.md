@@ -5,13 +5,14 @@ the user stories: what someone can do with those things. A capability points at
 taxonomy terms; taxonomy never points back. Both are folders of files in the
 repository, and both change in the same commit as the code they describe.
 
-Every term and every capability is an **object**, as every work item is, with a
-**full identifier**: the ID of the project that owns it, its namespace
-(`taxonomy` or `capabilities`), and its path in that project's store, such as
+Terms, capabilities and work items are all **objects**. Each has a **full
+identifier**: the ID of the project that owns it, its namespace (`taxonomy`,
+`capabilities` or `work`), and its path in that project's store, such as
 `shop.taxonomy/invoice` or `shop.capabilities/billing/invoices`. Commands print
 full identifiers, and accept either one or a path in the active project (the
-project the command runs in). [Linking and validation](linking-and-validation.md)
-explains full identifiers and the forms commands accept.
+project the command runs in).
+[Linking and validation](linking-and-validation.md) explains full identifiers
+and the forms commands accept.
 
 All the terms, or all the capabilities, that one project owns are a **ledger**:
 its taxonomy ledger and its capabilities ledger. The folder a ledger is kept in
@@ -82,9 +83,11 @@ term from `billing/permission`. There are two kinds:
 - a **Feature** is something users or other applications meet, which operates on
   or involves vocabulary.
 
-Here terms are added and read in `bookshelf`, the project of [the unary example](../../examples/unary/README.md). The `add`
-commands write files, so run them in a copy of the example
-([how the samples were run](../../examples/README.md#samples-in-the-guides)); `<clone>` stands for the folder TCW was cloned into:
+Here terms are added and read in `bookshelf`, the project of
+[the unary example](../../examples/unary/README.md). The `add` commands write
+files, so run them in a copy of the example
+([how the samples were run](../../examples/README.md#samples-in-the-guides));
+`<clone>` stands for the folder TCW was cloned into:
 
 <!-- tcw-example: unary/bookshelf -->
 
@@ -167,12 +170,12 @@ $ tcw taxonomy path
 A term is a folder holding `tcw-taxonomy.yaml` (its name, kind and links) and
 `description.md`, or, in a project that keeps metadata as front matter,
 `description.md` alone, with those fields at its top (see
-[Metadata Layout](#metadata-layout)). Its description is read from **standard input**, and may
-be left empty. Without `--slug`, the last part of the path is made from the
-name. A `--slug` you give must already be in that form: lowercase letters and
-digits, in words joined by single hyphens, such as `memo` or `credit-note`.
-Anything else, a space, a capital letter or a `/` included, is a usage error
-(exit code 2) and nothing is created.
+[Metadata Layout](#metadata-layout)). Its description is read from **standard
+input**, and may be left empty. Without `--slug`, the last part of the path is
+made from the name. A `--slug` you give must already be in that form: lowercase
+letters and digits, in words joined by single hyphens, such as `memo` or
+`credit-note`. Anything else, a space, a capital letter or a `/` included, is a
+usage error (exit code 2) and nothing is created.
 
 `--parent` names the term the new one belongs under, by its full identifier or
 its path here, and writes it to the new term's `parent:` field.
@@ -200,9 +203,9 @@ internal technical ones.
 
 #### Setting labels
 
-In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)), whose terms
-already carry an `area` label, adding, changing, clearing and filtering on
-labels:
+In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)),
+whose terms already carry an `area` label, adding, changing, clearing and
+filtering on labels:
 
 <!-- tcw-example: unary/bookshelf -->
 
@@ -315,8 +318,8 @@ A capability never points at a work item. Work items point at capabilities,
 through each item's `capabilities.yaml` (see
 [Declared Changes](#declared-changes)).
 
-In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)), adding, reading, changing and removing
-capabilities:
+In a copy of `bookshelf` ([the unary example](../../examples/unary/README.md)),
+adding, reading, changing and removing capabilities:
 
 <!-- tcw-example: unary/bookshelf -->
 
@@ -448,13 +451,12 @@ bookshelf.capabilities/lending/fines -> bookshelf.capabilities/catalogue/fines
 references in other projects are not rewritten; tcw validate there reports them: pass on the identifiers above
 ```
 
-Each prints one `<old full id> -> <new full id>` line per identifier it
-changed. References in other projects are not rewritten; `tcw validate` in
-those projects reports them, so pass the printed identifiers on. Places in your
-own documents that still use an old identifier are listed and left for you to
-edit. A name with no `/` in it, such as `book`, is listed only where it is written as
-a name: in full, alone in a code span, or in a command such as
-`tcw taxonomy show book`.
+Each prints one `<old full id> -> <new full id>` line per identifier it changed.
+References in other projects are not rewritten; `tcw validate` in those projects
+reports them, so pass the printed identifiers on. Places in your own documents
+that still use an old identifier are listed and left for you to edit. A name
+with no `/` in it, such as `book`, is listed only where it is written as a name:
+in full, alone in a code span, or in a command such as `tcw taxonomy show book`.
 
 A move changes no `parent`: an object moved into another's folder without that
 parent gets a warning, from the move and from `tcw validate`, saying
@@ -478,7 +480,7 @@ so a family can mix the two. Work items always keep `tcw-work-item.yaml`.
 
 - With `state-file`, TCW's only layout before 4.3, the metadata has a file of its
   own, the **state file**: `tcw-taxonomy.yaml` or `tcw-capability.yaml`. The
-  `description.md` next to it is plain text.
+  `description.md` next to it holds the description alone.
 - With `front-matter`, each term or capability is one file. Its metadata is
   **front matter**, a block of YAML that opens `description.md`, between two
   lines that are exactly `---`. The description, when there is one, follows
@@ -606,8 +608,10 @@ inherited path is refused with exit code 3 and points at `set`, since it would
 write a full copy.
 
 `show` names the object an override replaces on its `overrides:` line. This is
-an override in project `recipes-mobile`, of [the simple-inheritance example](../../examples/simple-inheritance/README.md), of a capability it inherits
-from its parent `recipes`, written by `tcw capabilities set`:
+an override in project `recipes-mobile`, of
+[the simple-inheritance example](../../examples/simple-inheritance/README.md),
+of a capability it inherits from its parent `recipes`, written by
+`tcw capabilities set`:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
 
@@ -688,14 +692,14 @@ says what the path shows afterwards, such as
 
 #### Incomplete Overrides
 
-An object that overrides nothing must be
-complete on its own: a name, for a capability a `Status`, and a
-`description.md`, which may be empty. (In the `front-matter` layout every
-object has a `description.md`, so only a missing name or `Status` is
-reported.) When the original is moved or removed in
-its own project, the override is left overriding nothing, and `tcw validate`
-reports it as **incomplete** (exit code 1). Here, in a copy of [the simple-inheritance example](../../examples/simple-inheritance/README.md), the parent
-`recipes` removes a capability that `recipes-mobile` overrides:
+An object that overrides nothing must be complete on its own: a name, for a
+capability a `Status`, and a `description.md`, which may be empty. (In the
+`front-matter` layout every object has a `description.md`, so only a missing
+name or `Status` is reported.) When the original is moved or removed in its own
+project, the override is left overriding nothing, and `tcw validate` reports it
+as **incomplete** (exit code 1). Here, in a copy of
+[the simple-inheritance example](../../examples/simple-inheritance/README.md),
+the parent `recipes` removes a capability that `recipes-mobile` overrides:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
 
@@ -724,14 +728,14 @@ path.
 
 ### Paths Shared by Unrelated Parents
 
-When two projects the active project
-inherits from each have an object at the same path, and neither inherits it
-from the other, the active project uses the one that comes later in its
-[load order](multi-repo.md#load-order), and warns when it lists the
-path (`tcw capabilities list --scope up`, for example) and in `tcw validate`.
-In [the complex example](../../examples/complex/README.md), `shop` has two parents, `company` and `payments`, that each have
-`checkout/pay`, and `shop` keeps its own object there; once that is removed,
-in a copy of the example:
+When two projects the active project inherits from each have an object at the
+same path, and neither inherits it from the other, the active project uses the
+one that comes later in its [load order](multi-repo.md#load-order), and warns
+when it lists the path (`tcw capabilities list --scope up`, for example) and in
+`tcw validate`. In [the complex example](../../examples/complex/README.md),
+`shop` has two parents, `company` and `payments`, that each have `checkout/pay`,
+and `shop` keeps its own object there; once that is removed, in a copy of the
+example:
 
 <!-- tcw-example: complex/shop -->
 
@@ -795,9 +799,11 @@ active project and its descendants) and `--scope all` (its ancestors as well),
 `show` and `--json` say each project's status. A plain listing stays one
 identifier per line and shows none of it.
 
-`show` groups the projects by status. Here, in a copy of [the complex example](../../examples/complex/README.md), `shop` inherits `checkout/pay` from
-`payments` and keeps its own object there; its child `shop-web` inherits it
-unchanged, and its child `shop-mobile` overrides its status:
+`show` groups the projects by status. Here, in a copy of
+[the complex example](../../examples/complex/README.md), `shop` inherits
+`checkout/pay` from `payments` and keeps its own object there; its child
+`shop-web` inherits it unchanged, and its child `shop-mobile` overrides its
+status:
 
 <!-- tcw-example: complex/shop -->
 

@@ -1,1 +1,1 @@
-A related project that is named but whose folder is not on this machine. A command that needs something the missing project passes down stops and says how to fetch it; the others carry on.
+A related project that is named but whose folder is not on this machine. A command that needs the project itself, or something it passes down, stops and says where TCW looked; other commands carry on.

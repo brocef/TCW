@@ -1,1 +1,1 @@
-Fetching, with `tcw project provision`, the stores a project declares and the projects of its family that are not on this machine, each from its home repository. Nothing is fetched until a person runs that command.
+Fetching, with `tcw project provision`, the stores a project declares and the projects of its family that are not on this machine, each from its home repository. Nothing is fetched until that command is run.

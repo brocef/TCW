@@ -313,14 +313,13 @@ accepts it, and it can be changed to the key by hand.
 **Adoption** makes a work item out of a ticket somebody wrote in Jira.
 
 `tcw work tickets list` prints the tickets waiting, one key per line, oldest
-first; `--json` gives each one's key, summary, status, creation time,
-reporter, web address and description. `--limit <n>` prints the first `n`
-only. By default these are the tickets of
-this Jira project at the inbox status with no `TCW Item` yet. A project can
-offer more with its own Jira query,
+first; `--json` gives each one's key, summary, status, creation time, reporter,
+web address and description. `--limit <n>` prints the first `n` only. By default
+these are the tickets of this Jira project at the inbox status with no
+`TCW Item` yet. A project can offer more with its own Jira query,
 [`work.jira.inbox-query`](../../skills/configure/references/jira.md#workjirainbox-query).
-Either way, the list holds only tickets that adopting would accept: in this
-Jira project, at the inbox or request status, and not already an item.
+Either way, the list holds only tickets that adopting would accept: in this Jira
+project, at the inbox or request status, and not already an item.
 
 `tcw work tickets adopt <KEY>` makes one an item:
 
@@ -329,16 +328,16 @@ tcw work tickets list
 tcw work tickets adopt SHOP-42      # prints shop.work/SHOP-42-refund-a-payment
 ```
 
-It fills in the ticket's `TCW Project` and `TCW Item`, writes the item's
-folder, and moves the ticket to the request status. A ticket further along
-than the request status is refused: adopting it would skip stages with no
-trace. So is any ticket, with nothing written, while a folder in the work store
-that you may not read could hold the one for it. Adopting runs the `request` stage's `post`
-hooks, as a move into `request` would, and no `pre` hooks or gates; a
-project's `post` hook, such as the
+It fills in the ticket's `TCW Project` and `TCW Item`, writes the item's folder,
+and moves the ticket to the request status. A ticket further along than the
+request status is refused: adopting it would skip stages with no trace. So is
+any ticket, with nothing written, while a folder in the work store that you may
+not read could hold the one for it. Adopting runs the `request` stage's `post`
+hooks, as a move into `request` would, and no `pre` hooks or gates; a project's
+`post` hook, such as the
 [git example](configuration.md#keeping-git-in-step-with-each-stage-change),
-therefore runs for an adopted item. Creating an item with `tcw work new` runs
-no hooks.
+therefore runs for an adopted item. Creating an item with `tcw work new` runs no
+hooks.
 
 ### Moving an item out of QA
 
@@ -377,7 +376,8 @@ A rejection's reason is the comment the implementation reads next.
 `tcw work show` prints people's display names, and its `--json` their Jira account
 IDs; see [Object Keys](cli.md#object-keys).
 
-These commands change only the project they run in, and use only its Jira settings.
+These commands change only the project they run in, and use only its Jira
+settings.
 [Changing another project's objects](multi-repo.md#changing-another-projects-objects)
 says how to change an item elsewhere, whether or not that project uses Jira.
 
@@ -392,16 +392,16 @@ it with exit code 3, `<KEY> still holds a TCW 3.x TCW Item; run 'tcw migrate'
 in this project first`. It then sets each ticket, and moves or renames the
 folder last. A rename keeps the key at the front of the folder's name.
 
-When Jira refuses an edit, or cannot be reached part way, the command stops
-with exit code 1 or 5, leaves the folder where it was, and names the tickets
-it set and those `still to be set`. A ticket whose edit was sent and never
-answered `may or may not have been set`. The message ends with `run the same
-command again to finish the move` and the command. Running it again skips each ticket that
-already names the new full identifier and finishes the rest. On success it
-prints one `<old full id> -> <new full id>` line per identifier it changed,
-as in filesystem mode
-([the work guide](work.md#moving-and-renaming-an-items-folder) describes moving and
-renaming).
+When Jira refuses an edit, or cannot be reached part way, the command stops with
+exit code 1 or 5, leaves the folder where it was, and names the tickets it set
+and those `still to be set`. A ticket whose edit was sent and never answered
+`may or may not have been set`. The message ends with
+`run the same command again to finish the move` and the command. Running it
+again skips each ticket that already names the new full identifier and finishes
+the rest. On success it prints one `<old full id> -> <new full id>` line per
+identifier it changed, as in filesystem mode
+([the work guide](work.md#moving-and-renaming-an-items-folder) describes moving
+and renaming).
 
 ### Parents and Blockers Jira Cannot Link
 
@@ -416,12 +416,12 @@ a project whose tickets are on another site, is **recorded** in the item's
 shop.work/SHOP-42-refund-a-payment's blocker app.work/2026-10-01-checkout is not a ticket on https://example.atlassian.net, so it is recorded in docs/work/SHOP-42-refund-a-payment/tcw-work-item.yaml and Jira shows no link for it
 ```
 
-**Jira does not show a recorded reference**: a person reading the ticket in
-Jira sees no parent or "blocks" link for it. TCW reads it from the folder as
-the item's parent or blocker, so `tcw work show` lists it with the item's
-other references, and `tcw validate` checks it without contacting Jira.
-Setting the parent to a ticket on this site later removes the recorded one;
-`--parent ''` removes both. The web app's create form accepts a blocker or parent in another
+**Jira does not show a recorded reference**: a person reading the ticket in Jira
+sees no parent or "blocks" link for it. TCW reads it from the folder as the
+item's parent or blocker, so `tcw work show` lists it with the item's other
+references, and `tcw validate` checks it without contacting Jira. Setting the
+parent to a ticket on this site later removes the recorded one; `--parent ''`
+removes both. The web app's create form accepts a blocker or parent in another
 project the same way, and shows the same sentence as a warning.
 
 ## Network Access
@@ -434,7 +434,7 @@ a Jira site, so Jira answers "not found" for something every site has, they
 exit with code 1 and ask you to check that `work.jira.site` names your Jira
 site; a ticket or project that does not exist is still exit code 4.
 
-A move whose Jira transition has no screen posts its note, the reason, as a separate
+When a Jira transition has no screen, TCW posts the move's reason as a separate
 comment, after the move. If the connection fails while that comment is being
 posted, TCW reads the ticket's newest comments to see whether Jira received
 it, and says nothing if it did. Otherwise the move stands and the command
@@ -464,7 +464,8 @@ edits the tickets still left, and `--dry-run` lists them and changes nothing.
 
 **Converting the tickets affects everyone who shares that Jira project**: anyone
 still using TCW 3.x stops seeing them. Convert them only when everybody upgrades
-together. The [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md#jira---no-jira-and-converting-the-tickets-last)
+together. The
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md#jira---no-jira-and-converting-the-tickets-last)
 walks through the whole move.
 
 In 3.x, a project's entry for another project could also carry a `jira` block,
@@ -481,6 +482,7 @@ item is made in the other project instead, with
   apart: TCW takes no lock in Jira. Agree who sorts the inbox, and check the
   ticket with `tcw work show` afterwards if you are unsure.
 - **Team-managed Jira projects** may have no priority field. Items then have
+  no priority, and `tcw work show` prints it empty.
 - **Transition screens.** TCW fills in only the comment on a Jira transition's
   screen; a Jira transition whose screen requires anything else cannot be used by
   TCW.

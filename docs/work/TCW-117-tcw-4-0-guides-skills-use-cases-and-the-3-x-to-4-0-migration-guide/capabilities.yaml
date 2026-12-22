@@ -2,7 +2,7 @@ changed:
     - tcw.capabilities/capabilities/browse-capabilities-by-status
     - tcw.capabilities/capabilities/detect-capability-drift
     - tcw.capabilities/cli/get-a-suggestion-for-a-mistyped-command
-    - tcw.capabilities/cli/list-connected-projects
+    - tcw.capabilities/cli/list-related-projects
     - tcw.capabilities/cli/provision-declared-stores
     - tcw.capabilities/cli/rely-on-one-output-contract
     - tcw.capabilities/cli/scaffold-the-doc-trees
