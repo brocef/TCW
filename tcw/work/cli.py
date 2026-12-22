@@ -498,15 +498,31 @@ def _show_in_scope(text: str, found, covered, active: WorkBackend
 
 
 def _path(args) -> int:
+    """A path in the work store, or an item's files. An item's paths are
+    answered from the work folder alone, so they are printed while the
+    backend cannot answer (TCW-270 rule 7)."""
+    if args.json and not args.list:
+        raise UsageError("--json needs --list: a single path is printed as it is")
     if args.slug is None:
-        if args.stage or args.next or args.handoff:
+        if args.stage or args.next or args.handoff or args.list:
             raise UsageError("name an item first")
         # The work path is the project's own: no store is opened for it, so
         # nothing the project inherits is read (TCW-109 Design 3.4).
         print(project_facts(project_root()).path)
         return codes.OK
+    if args.list and args.stage:
+        raise UsageError("--list names every file of the item; leave out the stage")
     slug, backend, _ = resolve_item(args.slug)
-    backend.read(slug.folder)
+    if not backend.is_item_folder(slug.folder):
+        backend.read(slug.folder)      # says what is wrong with the name
+    if args.list:
+        found = documents(_layout(backend), slug)
+        if args.json:
+            print_json("documents", found)
+        else:
+            for one in found:
+                print(one["path"])
+        return codes.OK
     print(_layout(backend).path(slug, args.stage, next=args.next,
                                 handoff=args.handoff))
     return codes.OK
@@ -1035,8 +1051,10 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.set_defaults(stores_written=(), func=_show)
 
     p = command(cmds, "path", help="a path in the work store",
-                prints="the path", writes="nothing",
+                prints="the path; with --list, one path per line for each of the "
+                       "item's files that exist, or --json", writes="nothing",
                 examples=["path", "path 2026-10-01-refund-a-payment",
+                          "path 2026-10-01-refund-a-payment --list --json",
                           f"path 2026-10-01-refund-a-payment {start_stage()} --next"])
     p.add_argument("slug", nargs="?",
                    help=f"{SLUG_HELP}; without one, the work store folder")
@@ -1047,6 +1065,12 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                        help="the stage's next round file")
     which.add_argument("--handoff", action="store_true",
                        help="the stage's handoff file")
+    which.add_argument("--list", action="store_true",
+                       help="every file of the item that exists, in stage order: "
+                            "documents, rounds, handoffs and capabilities.yaml")
+    p.add_argument("--json", action="store_true",
+                   help='with --list: print {"schema": 2, "documents": [...]}, each '
+                        "file's stage, kind and path")
     p.set_defaults(stores_written=(), func=_path)
 
     p = command(cmds, "edit", help="change an item's properties", prints="nothing",
