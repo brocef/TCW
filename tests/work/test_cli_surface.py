@@ -212,7 +212,7 @@ def test_new_at_the_inbox_is_refused_before_piped_input_is_read(tcw, jira_projec
     assert "--stage inbox is for a filesystem-mode project" in r.err
 
 
-def test_show_names_people_in_text_and_ids_in_json(tcw, jira_project):
+def test_show_names_people_in_text_and_keeps_ids_in_json(tcw, jira_project):
     fake = jira_project.fake
     fake.account("ada@example.test", "acct-ada", "Ada")
     bo = fake.account("bo@example.test", "acct-bo", "Bo")
@@ -226,10 +226,71 @@ def test_show_names_people_in_text_and_ids_in_json(tcw, jira_project):
     assert text.code == 0, text.err
     assert "assignee: Ada" in text.out and "- 2026-10-02T10:00:00Z Bo" in text.out
     shown = tcw(["show", key, "--json"], jira_project.root).out
-    assert "Ada" not in shown and '"Bo"' not in shown
+    assert "Ada" not in shown
     data = json.loads(shown)
     assert data["item"]["assignee"] == "acct-ada"
     assert data["comments"][0]["author"] == "acct-bo"
+    assert data["comments"][0]["author-name"] == "Bo"
+
+
+def _comment(author: dict, at: int) -> dict:
+    return {"id": str(at), "author": author,
+            "created": f"2026-10-02T10:00:0{at}.000+0000",
+            "body": {"type": "doc", "version": 1, "content": [
+                {"type": "paragraph", "content": [{"type": "text", "text": "hello"}]}]}}
+
+
+def _authors(run) -> list[tuple]:
+    """Each comment's author and author-name, oldest first."""
+    assert run.code == 0, run.err
+    comments = json.loads(run.out)["comments"]
+    assert all(list(c) == ["at", "author", "author-name", "text"] for c in comments)
+    return [(c["author"], c["author-name"]) for c in reversed(comments)]
+
+
+def test_a_comment_names_its_author_without_asking_again(tcw, jira_project):
+    fake = jira_project.fake
+    fake.account("bo@example.test", "acct-bo", "Bo")
+    key, _ = jira_project.item("A thing", "a-thing")
+    fake.tickets[key].comments.append(
+        _comment({"accountId": "acct-bo", "displayName": "Bo"}, 1))
+    assert _authors(tcw(["show", key, "--json"], jira_project.root)) == [("acct-bo", "Bo")]
+    assert fake.requests(fragment="/user?") == []
+
+
+def test_an_author_a_comment_does_not_name_is_looked_up_once(tcw, jira_project):
+    """One Jira knows, and one it has no account for, two comments each."""
+    fake = jira_project.fake
+    fake.account("bo@example.test", "acct-bo", "Bo")
+    key, _ = jira_project.item("A thing", "a-thing")
+    for at, who in enumerate(("acct-bo", "acct-gone", "acct-bo", "acct-gone")):
+        fake.tickets[key].comments.append(_comment({"accountId": who}, at))
+    assert _authors(tcw(["show", key, "--json"], jira_project.root)) == [
+        ("acct-bo", "Bo"), ("acct-gone", None)] * 2
+    assert len(fake.requests(fragment="/user?")) == 2
+
+
+def test_a_name_that_cannot_be_read_does_not_stop_show(tcw, jira_project):
+    fake = jira_project.fake
+    key, _ = jira_project.item("A thing", "a-thing")
+    fake.tickets[key].comments.append(_comment({"accountId": "acct-bo"}, 1))
+
+    def fails_for_people(method, path):
+        if "/user?" in path:
+            fake.unreachable()
+    fake.before_request(fails_for_people)
+    run = tcw(["show", key, "--json"], jira_project.root)
+    assert _authors(run) == [("acct-bo", None)]
+    assert len(fake.requests(fragment="/user?")) == 1
+    shown = json.loads(run.out)
+    assert shown["item"]["key"] == key and shown["comments"][0]["text"].strip() == "hello"
+    assert shown["documents"] == []
+
+
+def test_a_filesystem_comment_has_no_author_and_no_name(tcw, fx):
+    slug = new(tcw, fx, "A b")
+    assert tcw(["comment", slug], fx, stdin="one\n").code == 0
+    assert _authors(tcw(["show", slug, "--json"], fx)) == [(None, None)]
 
 
 def test_tickets_list_json_is_one_object(tcw, jira_project):

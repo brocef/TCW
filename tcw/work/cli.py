@@ -402,6 +402,21 @@ def _person(backend: WorkBackend, account: str | None) -> str | None:
     return user_name(backend, account) or account
 
 
+def _author_names(backend: WorkBackend, comments) -> dict[str | None, str | None]:
+    """Each comment author's display name, each person looked up at most once:
+    None for one the backend gives no name for, or whose name cannot be read
+    now, which never stops the rest from being printed."""
+    names: dict[str | None, str | None] = {}
+    for author in dict.fromkeys(c.author for c in comments):
+        names[author] = None
+        if author is not None and isinstance(backend, JiraBackend):
+            try:
+                names[author] = user_name(backend, author)
+            except Exception:
+                pass
+    return names
+
+
 def _indented(text: str) -> list[str]:
     return [f"  {line}" if line else "" for line in text.rstrip("\n").split("\n")]
 
@@ -449,8 +464,10 @@ def _show(args) -> int:
     request = backend.read_request(slug.folder)
     comments = backend.read_comments(slug.folder)
     if args.json:
+        names = _author_names(backend, comments)
         print_json(None, {"item": record, "request": request, "comments": [
-            {"at": _stamp(c.at), "author": c.author, "text": c.text}
+            {"at": _stamp(c.at), "author": c.author, "author-name": names[c.author],
+             "text": c.text}
             for c in comments], "documents": documents(_layout(backend), slug),
             **({} if covered is None else _projects(covered))})
         return codes.OK
