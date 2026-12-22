@@ -37,7 +37,7 @@ afterwards put the example back with `git checkout -- examples/` and remove
 any new files that `git status` lists.
 
 To browse a project in a web page instead, `tcw serve` run in its folder
-opens TCW's viewer.
+opens TCW's local web app.
 
 **Only tags pass down a parent link.** Of the configuration, only
 `work.tags` and `work.jira` are inherited. Stages, hooks, procedures and

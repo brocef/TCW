@@ -463,7 +463,7 @@ that need it are left out.
 | An object of the project's own that overrides nothing and is not complete                                                                           | `error`      | `<full identifier> is incomplete: it overrides nothing, and has no name or description.md; if it overrode an object that moved or was removed, complete it or remove it`                                                                                                                                                                                                        |
 | Two projects, neither inheriting from the other, with an object at one path                                                                         | `warning`    | `taxonomy <id-path>: '<first>' and '<second>' each have an object at this path, and neither inherits it from the other; '<project>' uses the one from '<second>', which comes later in its load order, and nothing from '<first>'; to choose for yourself, give '<project>' a complete object of its own at <id-path> (a name and a description), holding every field you want` |
 | An `overrides` key in a state file, the 3.x override pointer that `tcw migrate` converts                                                            | `error`      | `'overrides' was removed in TCW 4.0: an override is an object at the same path as the object it overrides; run 'tcw migrate' in this project, or move this folder to that path and delete the key`                                                                                                                                                                              |
-| An inheritance file from before TCW 2.5.0: `config.yaml` at the root of the taxonomy store, or `.config.yaml` at the root of the capabilities store | `error`      | `a project inherits taxonomy and capabilities from its parents (parents: in .tcw/tcw-config.yaml); delete this file`                                                                                                                                                                                                                                                            |
+| An inheritance file from before TCW 2.5.0: `config.yaml` at the root of the taxonomy store, or `.config.yaml` at the root of the capabilities store | `error`      | `… since TCW 2.5.0; a project inherits taxonomy and capabilities from its parents (parents: in .tcw/tcw-config.yaml); delete this file`                                                                                                                                                                                                                                                            |
 
 For that last one, name under `parents:` any project the file lists that you
 still inherit from, then delete the file. TCW never edits or deletes it, and the
@@ -499,7 +499,8 @@ is in [Checking the Jira setup](jira.md#checking-the-jira-setup).
   `blocked-by references a missing item, core.work/2026-01-01-missing`;
 - an item whose stage is ahead of its documents, such as an item at
   `implement` with nothing from `spec`, is a **warning** until the
-  item is finished (it happens when an item was forced past a stage);
+  item is finished (it happens when an item was forced past a stage, or
+  its ticket was moved by hand in Jira);
 - a reference into a project that is not on this machine is **unresolved**, and
   the finding says it `is in a project that cannot be reached from here`;
 - the latest `review` or `qa` round with no usable `verdict` and `judges` is

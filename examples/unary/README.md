@@ -37,7 +37,7 @@ else first and run them in the copy, or afterwards put the example back with
 `git checkout -- examples/` and remove any new files that `git status` lists.
 
 To browse the project in a web page instead, `tcw serve` run in
-`examples/unary/bookshelf` opens TCW's viewer.
+`examples/unary/bookshelf` opens TCW's local web app.
 
 ## What it shows
 

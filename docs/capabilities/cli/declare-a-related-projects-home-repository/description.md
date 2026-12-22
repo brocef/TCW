@@ -1,5 +1,5 @@
 As a user working in a checkout that holds only some of my related projects'
-repositories, I declare where a _connected project_ comes from, beside the
+repositories, I declare where a _related project_ comes from, beside the
 path that says where it sits on my own machine. Both are in the project's
 manifest entry, `.tcw/tcw-manifest.yaml`: the entry's `path`, and its
 `repository`, written `<url>#<branch>` (the branch optional), with a
