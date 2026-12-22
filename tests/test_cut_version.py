@@ -79,9 +79,18 @@ def test_next_version_increments():
     assert cv.next_version("0.2.2", "1.5.0") == "1.5.0"      # explicit passthrough
 
 
-def test_next_version_invalid():
+@pytest.mark.parametrize("bump", ["bogus", "04.5.0", "4.05.0", "4.5.00"])
+def test_next_version_invalid(bump):
     with pytest.raises(SystemExit):
-        cv.next_version("0.2.2", "bogus")
+        cv.next_version("0.2.2", bump)
+
+
+def test_a_cut_writes_the_line_endings_git_keeps(tmp_path):
+    """On Windows too, where git warned about each file the cut wrote."""
+    root = make_repo(tmp_path, "0.2.2")
+    cv.main(["patch"], root=root)
+    for name in (*cv.VERSION_FILES, "docs/changelogs/v0.2.3.md", "docs/release-notes/v0.2.3.md"):
+        assert b"\r" not in (root / name).read_bytes(), name
 
 
 def test_current_version_reads_and_detects_drift(tmp_path):
@@ -444,11 +453,11 @@ def test_the_pushed_tags_are_the_remotes_newest_first(tmp_path):
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     subprocess.run(["git", "-C", str(root), "tag", "v0.10.0"], check=True)
-    subprocess.run(["git", "-C", str(root), "tag", "tcw--v0.10.0"], check=True)
+    subprocess.run(["git", "-C", str(root), "tag", "tcw--v0.12.0"], check=True)
     subprocess.run(["git", "-C", str(root), "remote", "add", "origin", str(remote)],
                    check=True)
-    subprocess.run(["git", "-C", str(root), "push", "-q", "origin", "v0.9.0", "v0.10.0"],
-                   check=True)
+    subprocess.run(["git", "-C", str(root), "push", "-q", "origin", "v0.9.0", "v0.10.0",
+                    "tcw--v0.12.0"], check=True)
     subprocess.run(["git", "-C", str(root), "tag", "v0.11.0"], check=True)   # only here
     assert _load().pushed_tags(root) == ["v0.10.0", "v0.9.0"]
 

@@ -80,7 +80,8 @@ def current_version(root: Path) -> str:
 
 def next_version(current: str, bump: str) -> str:
     """Increment `current` by `bump` (patch|minor|major), or pass an explicit X.Y.Z."""
-    if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", bump):
+    # No leading zeros: `04.5.0` would be another tag for 4.5.0.
+    if re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", bump):
         return bump
     try:
         major, minor, patch = (int(x) for x in current.split("."))
@@ -110,7 +111,7 @@ def bump_files(root: Path, old: str, new: str) -> None:
         text, n = re.subn(pat, repl, p.read_text(encoding="utf-8"), count=1)
         if n != 1:
             sys.exit(f"cut_version: {rel}: expected exactly 1 match for {old}, found {n}")
-        p.write_text(text, encoding="utf-8")
+        p.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _git(root: Path, *args: str) -> None:
@@ -273,7 +274,8 @@ def combine_upcoming(root: Path, version: str) -> list[str]:
                   file=sys.stderr)
         body = combine([p.read_text(encoding="utf-8") for p in entries], order)
         dst = folder.parent / f"v{version}.md"
-        dst.write_text(f"# v{version}\n" + (f"\n{body}\n" if body else ""), encoding="utf-8")
+        dst.write_text(f"# v{version}\n" + (f"\n{body}\n" if body else ""),
+                       encoding="utf-8", newline="\n")
         written.append(str(dst.relative_to(root)))
         if entries:
             # `-f` takes a file with uncommitted edits and `--ignore-unmatch` one

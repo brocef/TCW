@@ -34,8 +34,13 @@ dependencies from TCW's marketplace, which is also called `tcw`:
 Without that line, Claude Code does not install TCW for your users, and your
 plugin does not load.
 
+To add TCW to a plugin that people have already, note that updating it installs
+the new dependency only in Claude Code 2.1.319 or later. Others install your
+plugin again.
+
 ## What your users do
 
+They need [`pipx`](https://pipx.pypa.io/), with which TCW installs its command.
 They add TCW's marketplace once, before they install your plugin. Put both lines
 in your own instructions:
 
@@ -71,10 +76,13 @@ refuses to install the second one.
   [Using TCW from an AI harness](ai-harness.md#every-skill).
 - **The `tcw` command comes later than the skills.** TCW installs it when a session
   starts, so it is missing until the user starts a new session after the install,
-  and that session needs network access. Claude Code runs the plugins' hooks for a session start at the same time:
+  and that session needs network access. **Without `pipx` it is never installed,
+  and nothing says so**; TCW's `setup` skill helps there. Claude Code runs the plugins' hooks for a session start at the same time:
   your own hook cannot count on `tcw` being there in that first session. Check
   with `command -v tcw`, and say what to do when it is missing.
-- **The command has the plugin's version.** A machine normally has one `tcw`, so a
+- **The command normally has the plugin's version.** TCW leaves alone a `tcw` it did
+  not install, such as a development checkout, and says in the session when the
+  versions differ. A machine normally has one `tcw`, so a
   range that keeps the plugin at 4.5 also keeps the command at 4.5, for everything
   the user does with TCW. That is a reason to widen your range soon after a new
   release.
@@ -85,7 +93,7 @@ refuses to install the second one.
 commit's ID, such as `4.5.0-290881e8ed1e`, and why a plugin did not load.
 
 To try your plugin with a local copy of TCW, load both for one session. The
-range is not checked then:
+range is not checked then, and Claude Code must be 2.1.242 or later:
 
 ```bash
 claude --plugin-dir /path/to/TCW --plugin-dir /path/to/your-plugin

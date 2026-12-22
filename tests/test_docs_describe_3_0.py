@@ -82,6 +82,7 @@ def test_the_scans_read_exactly_the_owned_documents():
         "docs/guide/ai-harness.md",
         "docs/guide/cli.md",
         "docs/guide/configuration.md",
+        "docs/guide/depend-on-tcw.md",
         "docs/guide/jira.md",
         "docs/guide/linking-and-validation.md",
         "docs/guide/multi-repo.md",
