@@ -140,6 +140,6 @@ own file in `docs/changelogs/upcoming/` and `docs/release-notes/upcoming/`, name
 after its work item's folder name (`<folder>.md`), so changes finished on
 separate branches never edit the same file. Before the push,
 `python scripts/cut_version.py --check` says whether CI is red on `main` and
-whether an earlier tag never reached PyPI. Pushing the tag publishes the release
-to PyPI. Details, including the one-time PyPI setup, are in
+whether an earlier tag never reached PyPI. The cut makes two tags and prints the
+command that pushes both; pushing the `v` tag publishes the release to PyPI. Details, including the one-time PyPI setup, are in
 [`docs/development/releasing.md`](docs/development/releasing.md).

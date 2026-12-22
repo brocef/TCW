@@ -140,7 +140,8 @@ reach the remote, ask the user — do not fetch and assume.
 The version number does **not** change, so the version-bearing files are not
 touched. What changes is the tag's position and the release documents' contents.
 
-1. **Delete the local tag.**
+1. **Delete the local tag.** Where the project's cut makes more than one tag for
+   a version, this step, the check above and step 6 are for every one of them.
 
     ```bash
     git tag -d v{version}
