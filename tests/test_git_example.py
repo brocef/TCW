@@ -207,9 +207,15 @@ def test_a_folder_the_search_cannot_read_commits_nothing(tmp_path):
     _lock(locked)
     before = _commits(repo)
     try:
+        # A Windows administrator's shell reads a folder it is denied, as root
+        # does elsewhere. The hook uses this shell, so it is the one to ask.
+        readable = subprocess.run(["sh", "-c", 'ls "$1"', "sh", locked.as_posix()],
+                                  capture_output=True).returncode == 0
         result = _run(repo, epic)
     finally:
         _unlock(locked)
+    if readable:
+        pytest.skip("this account's shell reads every folder")
     assert result.returncode != 0
     assert _commits(repo) == before
     assert _git(repo, "diff", "--cached", "--name-only") == ""
