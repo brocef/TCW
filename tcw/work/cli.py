@@ -337,8 +337,8 @@ def _printed(args, projects: list[tuple[str, list]]) -> list:
             kind = "" if args.all or args.stage else "unfinished "
             print_sections(sections, lambda item: item.slug, f"{kind}work item",
                            f"{kind}work items",
-                           filtered=bool(args.stage or args.tag or args.parent
-                                         or args.assignee or args.mine))
+                           filtered=bool(args.stage or args.tag or args.parent or args.mine
+                                         or args.assignee is not None))
         return [item for section in sections for item in section.rows]
     items = [item for _, items in projects for item in items]
     if not args.json:

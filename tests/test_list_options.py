@@ -52,7 +52,8 @@ def test_a_limit_keeps_the_first_rows_and_a_pipe_gets_nothing_else(tcw, one, arg
         assert ran.err == whole.err, ran
 
 
-@pytest.mark.parametrize("argv, named", zip(LISTS, NAMED), ids=map(" ".join, LISTS))
+@pytest.mark.parametrize("argv, named", list(zip(LISTS, NAMED)),
+                         ids=[" ".join(argv) for argv in LISTS])
 def test_a_terminal_is_shown_how_many_there_are(tcw, one, terminal, argv, named):  # noqa: F811
     whole = tcw(argv, one)
     rows = whole.out.splitlines()
@@ -71,6 +72,19 @@ def test_a_terminal_is_shown_how_many_there_are(tcw, one, terminal, argv, named)
 def test_the_total_says_what_it_counts(tcw, one, terminal, argv, named):  # noqa: F811
     ran = tcw(["work", "list", *argv, "--limit", "0"], one)
     assert ran.out == f"\nShowing 0 of {named}\n\n", ran
+
+
+@pytest.mark.parametrize("argv", [
+    ["work", "list", "--tag", "x"], ["work", "list", "--parent", "2026-01-01-a"],
+    ["work", "list", "--assignee", ""], ["work", "list", "--mine"],
+    ["taxonomy", "list", "--label", "k=v"], ["taxonomy", "search", "zzz", "--label", "k"],
+    ["capabilities", "list", "--status", "Missing"],
+    ["capabilities", "list", "--namespace", "none"]], ids=" ".join)
+def test_every_filter_is_named_beside_the_total(tcw, one, terminal, argv):  # noqa: F811
+    (one / ".tcw/tcw-config.local.yaml").write_text("user:\n  name: ann\n", encoding="utf-8")
+    ran = tcw([*argv, "--limit", "1"], one)
+    assert ran.code == 0 and ran.out.startswith("\nShowing 0 of 0 "), ran
+    assert ran.out.endswith(" in demo that match your search\n\n"), ran
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs a POSIX terminal")

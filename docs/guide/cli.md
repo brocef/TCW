@@ -145,9 +145,7 @@ project each object belongs to is in the identifier itself.
 `n` rows of each project the command covers. In a terminal, a line above each
 project's rows says how many there are:
 
-<!-- tcw-example: unary/bookshelf -->
-
-```console
+```text
 $ tcw work list --limit 2
 
 Showing 2 of 8 unfinished work items in bookshelf
@@ -157,7 +155,7 @@ bookshelf.work/2026-12-10-fix-renewals-counting-the-wrong-day
 ```
 
 Where the output goes anywhere else, such as a pipe, a file or `$(…)`, it holds
-the identifiers alone, and nothing says that rows were left out; the GitHub CLI
+the identifiers alone, and nothing more says that rows were left out; the GitHub CLI
 `gh` does the same. A script or an agent that gives `--limit` should not take
 the rows for the whole list. `--limit 0` prints no rows and `--limit -1` every
 row. With `--limit`, the rows of one project are printed together. `--json`

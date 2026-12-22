@@ -44,7 +44,7 @@ An item with no value for the key comes last in either direction. Items that are
 
 **D4. Limiting.** `--limit <n>` on `tcw work list`, `tcw work tickets list`, and `list` and `search` of `tcw taxonomy` and `tcw capabilities`. It keeps the first `n` rows of each project the command covers. `-1` means no limit and `0` no rows. Anything else that is not a whole number above 0 is a usage error.
 
-**D5. What is said.** As `gh` does it, which is Brian's choice of 2026-12-22 at qa. With `--limit`, when standard output is a terminal, a line above each project's rows says how many there are: `Showing <printed> of <total> unfinished work items in <project>`, with `that match your search` when a filter was given, and a blank line on each side. It is on standard output, where the rows are, so nothing can part them. Where standard output is not a terminal, and with `--json`, there are the rows alone and nothing on standard error. The first version wrote headings and notes to standard error, where they lost their place as soon as the two streams went to different readers.
+**D5. What is said.** As `gh` does it, which is Brian's choice of 2026-12-22 at qa. With `--limit`, when standard output is a terminal, a line above each project's rows says how many there are: `Showing <printed> of <total> unfinished work items in <project>`, with `that match your search` when a filter was given, and a blank line on each side. It is on standard output, where the rows are, so nothing can part them. Where standard output is not a terminal, and with `--json`, there are the rows alone and nothing more on standard error than without the option. The first version wrote headings and notes to standard error, where they lost their place as soon as the two streams went to different readers.
 
 **D6. The rows of one project come together.** `tcw taxonomy` and `tcw capabilities` under a wider scope list entries by path, whoever owns them. With `--limit`, they are grouped by the project that owns the row, in scope order, and keep today's order inside each group.
 
@@ -72,7 +72,7 @@ The checklist: nothing is written, and no format changes.
 1. Without `--sort`, `--order` or `--limit`, each listing prints what it did, on both streams.
 2. Each key gives D1's order, in both directions and by default, with items without a value last and equal ones by identifier.
 3. A child comes directly after its parent and that parent's earlier children, whatever its own value. A child whose parent is not listed is sorted alone. A circle of parents loses no item.
-4. `--limit 2` over five items prints two. In a terminal the line `Showing 2 of 5 …` is above them; in a pipe there is nothing but the two, on either stream. `0` prints none; `-1` prints all.
+4. `--limit 2` over five items prints two. In a terminal the line `Showing 2 of 5 …` is above them; in a pipe there is nothing but the two, and standard error is as without the option. `0` prints none; `-1` prints all.
 5. `--limit -2`, `--limit x`, `--sort size` and `--order asc` alone each exit 2 and print nothing on standard output.
 6. Under `--scope down`, the limit applies to each project by itself, in the work listing and in both others.
 7. `--json` with `--limit` and `--sort` holds the same rows in the same order, and `children` still counts items the limit left out.
