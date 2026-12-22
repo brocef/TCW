@@ -5,8 +5,13 @@ draw in its interface. A **pane** is the area a mod opens for its own content:
 beside the chat in Claude Code's fullscreen display mode when the terminal is
 wide enough, above the prompt otherwise.
 
-This item is a parent. Its spec settles what the six parts share and where one
+This item is a parent. Its spec settles what the parts share and where one
 part ends and the next begins. Each part gets its own spec.
+
+**Changed 2026-12-22:** C1 (TCW-269: titles, summaries and question numbers without
+a mod) left this item at the requester's word, to become part of optional,
+configurable instructions for all TCW work. The other children keep their names,
+C2 to C6, and none waits for it.
 
 ## Capability changes
 
@@ -15,7 +20,6 @@ twice. Expected in the children, under `tcw.capabilities/`:
 
 | Child | New                                                                      | Changed                                                                                                                                                      |
 | ----- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| C1    | none                                                                     | `work/run-a-lifecycle-stage`, `skills/work`                                                                                                                  |
 | C2    | `plugin/read-an-item-inside-claude-code`, `plugin/turn-the-interface-off` | `work/read-a-work-item`                                                                                                                                      |
 | C3    | `plugin/keep-open-questions-in-view`                                     | none                                                                                                                                                         |
 | C4    | `plugin/follow-work-in-progress`                                         | none                                                                                                                                                         |
@@ -55,7 +59,7 @@ interface itself (C2), and the terms "open question" (C3) and "choice" (C5).
 2. A person can find every unanswered question of a session in one place.
 3. A person can see where work in progress stands without asking.
 4. A project can change the choices TCW offers.
-5. Codex and Pi users get everything that is not display.
+5. Codex and Pi users get the choices as text, and lose nothing they have today.
 
 ## Non-goals
 
@@ -74,14 +78,13 @@ Each child depends on the ones named, recorded as blockers.
 
 | #   | Child                                    | Delivers                                                                                                                                                                                                                                                 | Depends on |
 | --- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| C1  | Clearer references and questions         | One passage in TCW's built-in stage texts, and the same rule in the `work` skill: name an item by title and ID; when asking for a decision, summarise it and name the document's path; number questions as D2 says. No mod.                               | none       |
-| C2  | The mod and its reading pane             | The mod, its off switch and its tests. A pane showing an item's title, stage, request, comments and documents. Opened by a typed command, from the pane itself, or by clicking an ID in a reply where clicks are supported. A `documents` list in `tcw work show --json`. | none       |
-| C3  | Open questions                           | The question list (D2), and items waiting for a person (D7).                                                                                                                                                                                             | C1, C2     |
+| C2  | The mod and its reading pane             | The mod, its off switch and its tests. A pane showing an item's title, stage, request, comments and documents. Opened by a typed command, by picking with the keyboard from the items mentioned recently in the chat, or by clicking an ID in a reply where clicks are supported. An item's title is drawn beside its ID in a reply, without changing the message. A `documents` list in `tcw work show --json`. | none       |
+| C3  | Open questions                           | The question list (D2), and items waiting for a person (D7).                                                                                                                                                                                             | C2         |
 | C4  | Progress tracking                        | A view of the item this session is working on (D5), its subagents, and other sessions (D4).                                                                                                                                                              | C2         |
 | C5  | Choices and actions                      | Choices defined by TCW and changed by projects (D3), printed as text everywhere and drawn by the mod.                                                                                                                                                    | C2         |
 | C6  | Browsing and completion                  | Lists of work, taxonomy and capabilities, and suggestions for stage and item arguments.                                                                                                                                                                  | C2         |
 
-C1 and C2 can be done at the same time. C3 to C6 can follow in any order; the
+C2 comes first. C3 to C6 can follow in any order; the
 requester's order is C3, C4, C5, C6.
 
 ### Shared decisions
@@ -97,8 +100,7 @@ such as 3.1.2, in one sequence for the whole session. A number is never given
 to a second question, and answering or withdrawing one leaves a gap. Each group
 has a title.
 
-- With C1 alone, agents follow this rule themselves, in every harness.
-- With C3, the mod gives out the numbers. It offers the agent tools to add
+- The mod gives out the numbers. It offers the agent tools to add
   questions to a group, and to close one as answered or withdrawn. An agent
   closing a question it answered itself says what it assumed, and the list
   shows that, so the person can overrule it.
@@ -166,7 +168,8 @@ is emptying. Codex and Pi never load it.
   trip the request wants to avoid.
 - **Question numbers kept by a new `tcw` command.** It would work in every
   harness, but Codex and Pi have nowhere to show the list, and it would add a
-  file format for data that ends with the session. C1's rule covers them.
+  file format for data that ends with the session. TCW-269 may give them the
+  numbering rule as text.
 - **Buttons that submit at once.** Quicker, but Claude Code marks such a message
   as the mod's, so it could not serve as a person's decision.
 
@@ -195,7 +198,7 @@ No child adds or changes one of the twelve backend operations.
   families do not mix unless the person asks for all sessions.
 - **S-1:** met by D1. The person at the prompt may not be the one who decides, so
   the text a button prepares never names who decided.
-- **S-2:** met by C1, D3 and D8.
+- **S-2:** met by D3 and D8.
 - **S-3:** both backends. D7 says where "waiting for a person" differs.
 - **S-4:** two worktrees of one project count as the same project in D4, and each
   entry shows its folder.
@@ -221,8 +224,7 @@ adds it.
 
 For the parent, checked once every child is complete:
 
-1. In both backends, `tcw work stage prompt` prints C1's rule for request, spec,
-   plan, implement, review and qa, and a test holds it.
+1. Withdrawn: it tested C1. The numbers of the others stay as they were.
 2. In an 80-column terminal without fullscreen display mode, using only the
    keyboard, a person can open an item by its key, read its spec, and return to
    the prompt.
@@ -251,7 +253,6 @@ A cell names the child whose tests hold the criterion against that decision.
 
 | #   | D1                                        | D2                                        | D3  | D4  | D5  | D6  | D7  | D8  |
 | --- | ----------------------------------------- | ----------------------------------------- | --- | --- | --- | --- | --- | --- |
-| 1   | n/a: stage text, no mod                   | C1                                        | n/a | n/a | n/a | n/a | n/a | n/a |
 | 2   | n/a: reading only                         | n/a                                       | n/a | n/a | n/a | C2  | C2  | n/a |
 | 3   | n/a                                       | C3                                        | n/a | n/a | n/a | n/a | n/a | n/a |
 | 4   | C2, then every later child                | n/a                                       | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -277,8 +278,9 @@ for its own criteria, with file and line.
 - **Codex may read `hooks/hooks.json`.** Assumed not, since its manifest names only
   the skills (`.codex-plugin/plugin.json`). C2 checks.
 - **Clicking an ID** is documented only for the terminal's fullscreen display mode.
-  Redrawing replies to add links could also disturb copying and long replies. If
-  it does, C2 drops it and keeps the typed command.
+  Redrawing replies to add links and titles could also disturb copying and long
+  replies. If it does, C2 drops both and keeps the typed command and the keyboard
+  picking.
 - **Space.** A pane above the prompt pushes the chat up. D6 opens it only on request.
 - **Running code.** Mods have the user's own permissions. The README says so, and
   names the setting.

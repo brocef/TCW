@@ -1,38 +1,26 @@
 # Plan — Give the TCW plugin its own interface in Claude Code
 
-TCW-267 is delivered by six child items, each with its own spec, plan, review
+TCW-267 is delivered by five child items, each with its own spec, plan, review
 and qa. This plan gives their order, the files each is expected to touch, and
 what the parent checks at the end. A child's own plan may name other files. It
 may not change a shared decision (D1 to D8 in the spec) without returning
 TCW-267 to its spec stage.
 
+**Changed 2026-12-22:** TCW-269 left this item at the requester's word, so there is
+no step 1. The other steps keep their numbers.
+
 ## Children and order
 
 | Step | Item    | Spec's name | Waits for        |
 | ---- | ------- | ----------- | ---------------- |
-| 1    | TCW-269 | C1          | nothing          |
 | 2    | TCW-270 | C2          | nothing          |
-| 3    | TCW-271 | C3          | TCW-269, TCW-270 |
+| 3    | TCW-271 | C3          | TCW-270          |
 | 4    | TCW-272 | C4          | TCW-270          |
 | 5    | TCW-273 | C5          | TCW-270          |
 | 6    | TCW-274 | C6          | TCW-270          |
 
-The waits are recorded as blockers on the items. Steps 1 and 2 share no file and
-may run at the same time. Steps 3 to 6 all add to the mod, so they run one after
-another, in this order.
-
-### Step 1. TCW-269: titles, summaries and question numbers
-
-- **Change** `tcw/work/resolve.py`: add the rule once, where a stage's text is put
-  together, beside `stage_header` and `stage_footer`. It cannot go into the files in
-  `tcw/work/prompts/`: `test_each_prompt_is_at_most_60_lines_for_each_backend`
-  caps each at 60 lines, and spec, plan, implement and review already have 60 in
-  Jira mode. Adding it once also reaches a project that replaces TCW's text.
-- **Change** `skills/work/SKILL.md`: the same rule, for work outside a stage.
-- **Test** in `tests/test_shipped_prompts.py`: the rule is printed for request,
-  spec, plan, implement, review and qa in both backends, and for a stage whose
-  text a project replaced.
-- **Done when** acceptance criterion 1 holds.
+The waits are recorded as blockers on the items. Steps 3 to 6 all add to the mod,
+so they run one after another, in this order.
 
 ### Step 2. TCW-270: the mod and its reading pane
 
@@ -90,30 +78,29 @@ The riskiest step, so it is taken in three parts, each leaving the tests passing
 
 ### Step 7. Check the whole, on TCW-267
 
-- Run all ten acceptance criteria again on the combined result, since steps 3 to 6
+- Run acceptance criteria 2 to 10 again on the combined result, since steps 3 to 6
   change one file and can break each other's work.
-- Review the combined difference of all six children as one change.
+- Review the combined difference of all five children as one change.
 - Run the QA plan posted on TCW-267.
 
 ## Documentation Sync
 
 Each child answers its own entries at the end of its implement stage. Expected:
 
-| Entry                                     | TCW-269 | TCW-270 | TCW-271 | TCW-272 | TCW-273 | TCW-274 |
-| ----------------------------------------- | ------- | ------- | ------- | ------- | ------- | ------- |
-| `README.md`                               | no      | yes     | no      | no      | no      | no      |
-| `CONTRIBUTING.md`                         | no      | yes     | no      | no      | no      | no      |
-| `docs/development/documentation.md`       | no      | no      | no      | no      | no      | no      |
-| `docs/guide/jira.md`                      | no      | no      | no      | no      | no      | no      |
-| `docs/guide/ai-harness.md`                | yes     | yes     | yes     | yes     | yes     | yes     |
-| `docs/guide/work.md`                      | no      | yes     | no      | no      | yes     | no      |
-| `docs/guide/configuration.md`             | no      | no      | no      | no      | yes     | no      |
-| `docs/release-notes/upcoming/<folder>.md` | yes     | yes     | yes     | yes     | yes     | yes     |
-| `docs/changelogs/upcoming/<folder>.md`    | yes     | yes     | yes     | yes     | yes     | yes     |
-| `examples/<setup>/README.md`              | no      | no      | no      | no      | yes     | no      |
-| `skills/work/SKILL.md`                    | yes     | no      | no      | no      | no      | no      |
-| `skills/configure/references/work.md`     | no      | no      | no      | no      | yes     | no      |
-| `docs/development/use-cases.md`           | no      | no      | no      | yes     | no      | no      |
+| Entry                                     | TCW-270 | TCW-271 | TCW-272 | TCW-273 | TCW-274 |
+| ----------------------------------------- | ------- | ------- | ------- | ------- | ------- |
+| `README.md`                               | yes     | no      | no      | no      | no      |
+| `CONTRIBUTING.md`                         | yes     | no      | no      | no      | no      |
+| `docs/development/documentation.md`       | no      | no      | no      | no      | no      |
+| `docs/guide/jira.md`                      | no      | no      | no      | no      | no      |
+| `docs/guide/ai-harness.md`                | yes     | yes     | yes     | yes     | yes     |
+| `docs/guide/work.md`                      | yes     | no      | no      | yes     | no      |
+| `docs/guide/configuration.md`             | no      | no      | no      | yes     | no      |
+| `docs/release-notes/upcoming/<folder>.md` | yes     | yes     | yes     | yes     | yes     |
+| `docs/changelogs/upcoming/<folder>.md`    | yes     | yes     | yes     | yes     | yes     |
+| `examples/<setup>/README.md`              | no      | no      | no      | yes     | no      |
+| `skills/configure/references/work.md`     | no      | no      | no      | yes     | no      |
+| `docs/development/use-cases.md`           | no      | no      | yes     | no      | no      |
 
 - `README.md` (TCW-270) says that the plugin now runs code inside Claude Code, and
   how to turn it off. `CONTRIBUTING.md` (TCW-270) says how to run the mod's tests.
@@ -135,6 +122,6 @@ What the tests cannot show, and how it is checked:
 
 ### Every acceptance criterion and its step
 
-| Criterion | 1   | 2   | 3   | 4         | 5    | 6   | 7   | 8   | 9    | 10  |
-| --------- | --- | --- | --- | --------- | ---- | --- | --- | --- | ---- | --- |
-| Step      | 1   | 2   | 3   | 2, then 7 | 2, 4 | 4   | 5   | 6   | 2, 7 | 2   |
+| Criterion | 2   | 3   | 4         | 5    | 6   | 7   | 8   | 9    | 10  |
+| --------- | --- | --- | --------- | ---- | --- | --- | --- | ---- | --- |
+| Step      | 2   | 3   | 2, then 7 | 2, 4 | 4   | 5   | 6   | 2, 7 | 2   |
