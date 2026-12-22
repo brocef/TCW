@@ -92,7 +92,7 @@ keeping them in two folders inside `.tcw/`:
 - **`.tcw/hooks/`** for the scripts TCW runs for you: the commands in a
   stage's `pre` and `post` lists, and `generate:` scripts, which print text for
   an agent. A `generate:` script is not a lifecycle hook, but it runs from the
-  same folder and under the same limits as one.
+  same folder and has the same time limit.
 
 A layout for `.tcw/prompts/` that works well, as a suggestion and not a rule,
 is `.tcw/prompts/lifecycle/` for text bound to stages (with
@@ -151,18 +151,20 @@ anything under `.tcw/prompts/` or `.tcw/hooks/`: it reads only the files your
 configuration names, so the two folders are yours.
 
 **Projects in a family.** Bindings are each project's own and are never
-inherited (see [Inherited Configuration](#inherited-configuration)). So each project keeps its own `.tcw/prompts/` and `.tcw/hooks/`, including
-each project of a monorepo (one repository holding several projects). A
-child's `file:` cannot name a file in its parent's folder, because a `file:`
-must stay inside its own project; a symlink inside the child that points at
-the parent's file is refused too, because TCW follows the link before it
-checks where the file is. Text that several projects share is either copied
-into each, or printed by a `generate:` script that reads the shared file:
-scripts are not confined to the project, so one can read it by a relative
-path such as `../../.tcw/prompts/shared.md`.
+inherited (see [Inherited Configuration](#inherited-configuration)). So each
+project keeps its own `.tcw/prompts/` and `.tcw/hooks/`, including each project
+of a monorepo (one repository holding several projects). A child's `file:`
+cannot name a file in its parent's folder, because a `file:` must stay inside
+its own project; a symlink inside the child that points at the parent's file is
+refused too, because TCW follows the link before it checks where the file is.
+Text that several projects share is either copied into each, or printed by a
+`generate:` script that reads the shared file: scripts are not confined to the
+project, so one can read it by a relative path such as
+`../../.tcw/prompts/shared.md`.
 
 **Personal files** do not belong in these two folders, which hold the team's
-committed files; [Keeping your personal files out of the repository](#keeping-your-personal-files-out-of-the-repository)
+committed files;
+[Keeping your personal files out of the repository](#keeping-your-personal-files-out-of-the-repository)
 says where they go instead.
 
 ### Format Version
@@ -189,14 +191,15 @@ by a newer TCW:
 
 Converting a file to a newer format is called **migration**; `tcw migrate`
 migrates a whole project, its files and its Jira tickets. Only the major and
-minor numbers of `tcw-version` matter: a patch release never changes a
-format. Your user-wide file (see
-[Configuration Layers](#configuration-layers)) is not a `tcw-*.yaml` file and must not hold a `tcw-version` line: every TCW on the machine reads that one file, and a
-3.x TCW refuses the line too. One there stops every command run in a project
-with exit 1 and says to remove it.
+minor numbers of `tcw-version` matter: a patch release never changes a format.
+Your user-wide file (see [Configuration Layers](#configuration-layers)) is not a
+`tcw-*.yaml` file and must not hold a `tcw-version` line: every TCW on the
+machine reads that one file, and a 3.x TCW refuses the line too. One there stops
+every command run in a project with exit 1 and says to remove it.
 
-Keys follow [one naming rule](../../skills/configure/references/work.md#tcw-version), which 3.x files may break;
-`tcw migrate` corrects those too.
+Keys follow
+[one naming rule](../../skills/configure/references/work.md#tcw-version), which
+3.x files may break; `tcw migrate` corrects those too.
 
 ## Configuration Layers
 
@@ -215,26 +218,27 @@ settings whose values win over those of the one before it:
 ### Personal Configuration
 
 **Personal configuration** is what belongs to you rather than to the team: your
-user-wide file, your personal file for a project, and the environment variables
-that override one key. These may set only the keys TCW lists as personal: your
-name, the names of the variables holding your Jira credentials, a stage's
-`prompt` and `post` lists, and procedures; the project's personal file may also
-add to its `children`. The reference has the
-[whole list](../../skills/configure/references/personal.md#who-may-set-each-key). A personal value for any other
-key is refused with an error naming the file or variable.
+user-wide file, your personal file for a project, the environment variables that
+override one key, and your personal [manifest](multi-repo.md#manifests), which
+says where projects are on your machine. The first three may set only the keys
+TCW lists as personal: your name, the names of the variables holding your Jira
+credentials, a stage's `prompt` and `post` lists, and procedures; the project's
+personal file may also add to its `children`. The reference has the
+[whole list](../../skills/configure/references/personal.md#who-may-set-each-key).
+A personal value for any other key is refused with an error naming the file or
+variable.
 
 A personal `post` list for a stage **replaces** the project's `post` hooks for
 that stage unless it holds `inherit: true`, so you can drop a hook for yourself.
 `pre` hooks are shared, so the project's checks always run.
 
-An **environment override**, a variable named `TCW_<KEY>__<PROJECT>`, sets one of
-those keys for one project, such as `TCW_USER_NAME__APP` for `user.name` in
-project `app`. `TCW_NO_PERSONAL_CONFIG=1` turns off both personal files and every
-such variable. The name rule, how values are read and how the layers merge are in
-[`personal.md`](../../skills/configure/references/personal.md), and what a 3.x project's credential variable
-names need is in the [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md).
-
-### Keeping your personal files out of the repository
+An **environment override**, a variable named `TCW_<KEY>__<PROJECT>`, sets one
+of those keys for one project, such as `TCW_USER_NAME__APP` for `user.name` in
+project `app`. `TCW_NO_PERSONAL_CONFIG=1` turns off both personal files and
+every such variable. The name rule, how values are read and how the layers merge
+are in [`personal.md`](../../skills/configure/references/personal.md), and what
+a 3.x project's credential variable names need is in the
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md).
 
 Your personal configuration may name prompt files and scripts that are yours
 alone. Here one person adds an instruction and a script to a stage, without
@@ -243,6 +247,7 @@ changing anything for the team; `inherit: true` keeps the team's own
 
 ```yaml
 # .tcw/tcw-config.local.yaml
+tcw-version: 4.0.0
 work:
     stages:
         plan:
@@ -257,6 +262,8 @@ work:
 The script lives outside the project, in your home folder: a command is not
 confined to the project, so `sh ~/bin/tcw-commit-item.sh` works from every
 checkout and worktree of it, and your copy is never committed.
+
+### Keeping your personal files out of the repository
 
 Keep your personal prompt files and scripts out of `.tcw/prompts/` and
 `.tcw/hooks/`, which hold the team's committed files (see
@@ -299,16 +306,16 @@ never inherited**: a project that keeps its items in Jira says
 its parent. Stages, hooks, procedures, documentation entries and store
 locations are never inherited either.
 
-The parents come first: TCW reads each parent's layers, farthest first, then
-the project's own five layers in the order above, so a value the project sets
-itself wins. From a parent it takes only the inherited keys: from its shared
-file, from its personal file (the Jira credential names), and from your
-user-wide file and the variables naming that parent. A child of this project
-in turn receives the inherited keys as this project's layers left them.
-Mappings merge key by key, so a child can take `work.jira.site` from its
-parent and set its own `work.jira.project`; a list or a single value set by a
-later project replaces the earlier one whole. [Effective Configuration](#effective-configuration)
-shows which project each value came from.
+The parents come first: TCW reads each parent's layers, farthest first, then the
+project's own five layers in the order above, so a value the project sets itself
+wins. From a parent it takes only the inherited keys: from its shared file, from
+its personal file (the Jira credential names), and from your user-wide file and
+the variables naming that parent. A child of this project in turn receives the
+inherited keys as this project's layers left them. Mappings merge key by key, so
+a child can take `work.jira.site` from its parent and set its own
+`work.jira.project`; a list or a single value set by a later project replaces
+the earlier one whole. [Effective Configuration](#effective-configuration) shows
+which project each value came from.
 
 Two forms change what is inherited:
 
@@ -330,8 +337,8 @@ Two forms change what is inherited:
   no value from any parent; where TCW has a default for that key, the default
   applies. `null` in a personal file is refused.
 
-In a child, `tcw work tags rm` removes only the child's own tags. A tag a parent registers is refused with exit code 3, as in
-`recipes-mobile`, the child in
+In a child, `tcw work tags rm` removes only the child's own tags. A tag a parent
+registers is refused with exit code 3, as in `recipes-mobile`, the child in
 [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
@@ -372,14 +379,14 @@ nothing printed.
 
 ### Missing Parents
 
-A parent that passes `config` may not be on this machine, for example in a
-fresh clone of a child. A command stops only when it reads a setting that
-missing parent could have given and that no later project decides; it exits
-with code 7, before it writes anything or contacts Jira, and names the key and
-the parent. Here `recipes-mobile`, the child in
+A parent that passes `config` may not be on this machine, for example in a fresh
+clone of a child. A command stops only when it reads a setting that missing
+parent could have given and that no later project decides; it exits with code 7,
+before it writes anything or contacts Jira, and names the key and the parent.
+Here `recipes-mobile`, the child in
 [the simple-inheritance example](../../examples/simple-inheritance/README.md),
-lists its tags after its parent `recipes` is moved away in a copy of the
-example ([how the samples were run](../../examples/README.md#samples-in-the-guides));
+lists its tags after its parent `recipes` is moved away in a copy of the example
+([how the samples were run](../../examples/README.md#samples-in-the-guides));
 `<clone>` stands for the folder TCW was cloned into:
 
 <!-- tcw-example: simple-inheritance/recipes-mobile -->
@@ -449,17 +456,19 @@ to find some text, or what to run. A stage's prompt, its hooks and every
 procedure are lists of bindings. Each one is a mapping that names one kind:
 
 - `blob:` is text written in place;
-- `file:` reads a text file in your project;
+- `file:` reads a text file, usually one in your project;
 - `generate:` runs a script whose output is the text;
 - `skill:` names an agent skill for the agent to use;
 - `command:` runs a shell command.
 
 [Dynamic Prompting](#dynamic-prompting) uses the kinds that give text, and
-[Lifecycle Hooks](#lifecycle-hooks) those that run something. The reference has a
-[table of what each list accepts](../../skills/configure/references/work.md#binding-kinds), and says which folder
-a `file:` path is read from.
+[Lifecycle Hooks](#lifecycle-hooks) those that run something. The reference has
+a
+[table of what each list accepts](../../skills/configure/references/work.md#binding-kinds),
+and says which folder a `file:` path is read from.
 
-Two more keys work in these lists:
+Two more keys work in these lists, except that the two
+[procedures](#procedures) named `create` do not accept `when:`:
 
 - `when:` limits a binding to work items carrying any of its `tags` and none of
   its `not-tags`.
@@ -479,8 +488,9 @@ commands to a stage, and add to what an agent is told there. That last part is
 
 ### Turning stages on and off
 
-A stage your project does not need can be turned off, and items then skip it.
-Here nothing goes through a separate plan:
+A stage your project does not need can be turned off, and items that reach it
+afterwards skip it. An item already there has to be moved on, and `tcw validate`
+names it. Here nothing goes through a separate plan:
 
 ```yaml
 work:
@@ -530,10 +540,11 @@ and their [time limit](../../skills/configure/references/work.md#hook-limits).
 ## Dynamic Prompting
 
 **Dynamic Prompting** is how a project changes what its agents are told without
-editing a skill. TCW builds the instructions an agent reads from its own text and
-yours, at the moment they are needed. TCW ships its own text for every
-stage an agent works and for every procedure, so a project that configures nothing gets those; a project
-with its own way of working adds to them, or replaces them, where it differs.
+editing a skill. TCW builds the instructions an agent reads from its own text
+and yours, at the moment they are needed. TCW ships its own text for every stage
+an agent works and for every procedure, so a project that configures nothing
+gets those; a project with its own way of working adds to them, or replaces
+them, where it differs.
 
 TCW encourages this. A rule kept in Dynamic Prompting reaches the agent at the
 stage where it applies, while one kept in a general agent guide is read at the
@@ -544,9 +555,10 @@ differs: Claude Code puts it into a skill as the skill loads, and in Codex and P
 the agent runs the command the skill names. See
 [Using TCW from an AI harness](ai-harness.md#differences-between-harnesses).
 
-Your text is a list of [bindings](#bindings). `inherit: true` stands for TCW's
-own text, so a list holding it adds to TCW's instructions, and a list without it
-replaces them.
+Your text is a list of [bindings](#bindings). In your project's file,
+`inherit: true` stands for TCW's own text, so a list holding it adds to TCW's
+instructions and a list without it replaces them. In a personal file it stands
+for the project's list, in the same way.
 
 - **Text can include the item's request**, wherever you put a pair of
   [request markers](../../skills/configure/references/work.md#the-request-in-a-prompt-tcwrequesttcwrequest).
@@ -615,7 +627,8 @@ capabilities:
 Those two do not accept `when:`, because their commands take no work item. The
 exact rules for each key are in the reference:
 [`work.procedures`](../../skills/configure/references/work.md#workprocedures),
-[`capabilities.procedures`](../../skills/configure/references/work.md#capabilitiesprocedures) and
+[`capabilities.procedures`](../../skills/configure/references/work.md#capabilitiesprocedures)
+and
 [`taxonomy.procedures`](../../skills/configure/references/work.md#taxonomyprocedures).
 
 Two procedures have no skill of their own. The
@@ -687,9 +700,9 @@ section listing what the validator rejects. Each trigger is evaluated on its
 own, so a change that touches only one of them updates only that entry's
 material.
 
-`tcw work docs` prints the entries; `--json` adds `source`, which is `config` when you
-have declared entries and `agent-guide` when you have not. In `bookshelf`, of
-[the unary example](../../examples/unary/README.md):
+`tcw work docs` prints the entries; `--json` adds `source`, which is `config`
+when you have declared entries and `agent-guide` when you have not. In
+`bookshelf`, of [the unary example](../../examples/unary/README.md):
 
 <!-- tcw-example: unary/bookshelf -->
 
@@ -721,8 +734,6 @@ entries inline, so checking the documentation is part of the stage's
 instructions rather than a convention an agent has to remember. A project that
 declares nothing gets the stages' own wording, and the `documentation-sync`
 skill reads a `## Documentation Sync` section from the agent guide instead.
-The rules are in
-[`docs-sync.md`](../../skills/configure/references/docs-sync.md).
 
 ## Keeping git in step with each stage change
 
@@ -736,13 +747,13 @@ the same under Claude Code, Codex and Pi, and with either backend.
 
 The hook is a short script. TCW's repository ships it as
 [`.tcw/hooks/commit-item-after-move.sh`](../../.tcw/hooks/commit-item-after-move.sh);
-copy it into your own repository at the same path, `.tcw/hooks/`,
-where TCW recommends keeping the scripts it runs (see
-[Keeping your own files in `.tcw/`](#keeping-your-own-files-in-tcw)). It commits whatever is in the item's folder when
-the hook runs, including a document that is only half written, so it suits a
-project that moves an item on only when the stage's work is in the folder. An
-item nested in the moved item's folder is left out: its files are committed
-when that item is moved.
+copy it into your own repository at the same path, `.tcw/hooks/`, where TCW
+recommends keeping the scripts it runs (see
+[Keeping your own files in `.tcw/`](#keeping-your-own-files-in-tcw)). It commits
+whatever is in the item's folder when the hook runs, including a document that
+is only half written, so it suits a project that moves an item on only when the
+stage's work is in the folder. An item nested in the moved item's folder is left
+out: its files are committed when that item is moved.
 
 ```sh
 #!/bin/sh
@@ -872,4 +883,4 @@ carries it.
 
 One person can also set this up for themselves alone;
 [Keeping your personal files out of the repository](#keeping-your-personal-files-out-of-the-repository)
-shows how.
+shows where the files go.

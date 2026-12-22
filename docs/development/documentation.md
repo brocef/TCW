@@ -172,6 +172,9 @@ has no term, ask whether people need a name for it. If they do, register the
 term first. If they do not, use a plain noun: a term is never registered only
 to give a section a title.
 
+The parts of a worked example, such as "The commit hook", are named in sentence
+case like the how-to they belong to.
+
 **Group related sections** under a heading that names their subject, so that the
 Contents list shows how the subject is put together. A heading with one section
 under it is usually a sign that the two should be one.

@@ -1,1 +1,1 @@
-What a project takes from its parents, and from theirs: their terms, their capabilities and their shared configuration, as far as each parent link allows. An inherited object still belongs to the project that made it, and keeps that project's full identifier.
+What a project takes from its parents, and from theirs: their terms, their capabilities, and their tags and Jira settings, as far as each parent link allows. An inherited object still belongs to the project that made it, and keeps that project's full identifier.
