@@ -24,4 +24,4 @@ Items are listed at any depth of the work store, each by its id-path.
 
 `--sort created`, `priority`, `effort` or `title` orders each project's items: by default the newest, the most urgent, the least effort and A first, and `--order asc` or `desc` chooses the direction. An item with no value for the key comes last, and a child comes after its parent. Without `--sort`, items come in the order they are kept in.
 
-`--limit <n>` prints the first `n` rows of each project the command covers, each project's together, and says on standard error how many there are, as `# <project> (2 of 5)`, and how many were left out; `0` gives the counts alone and `-1` every row. Without it, everything is printed.
+`--limit <n>` prints the first `n` rows of each project the command covers, each project's together. In a terminal, a line above each project's rows says how many there are, such as `Showing 2 of 5 unfinished work items in shop`. A pipe, a file and `--json` get the rows alone, as with `gh`. `0` prints no rows and `-1` every row. Without `--limit`, everything is printed and nothing is said.

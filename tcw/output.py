@@ -25,6 +25,30 @@ def say(line: str) -> None:
     print(line, file=sys.stderr)
 
 
+def is_terminal(stream) -> bool:
+    """Whether `stream` is a terminal a person reads.
+
+    On Windows `isatty()` is true for every character device, the null
+    device `NUL` included, so there a terminal is a console: a handle
+    `GetConsoleMode` accepts."""
+    try:
+        fd = stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        return False
+    if sys.platform != "win32":
+        return os.isatty(fd)
+    import ctypes
+    import msvcrt
+    try:
+        handle = msvcrt.get_osfhandle(fd)
+    except OSError:
+        return False
+    mode = ctypes.c_uint32()
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetConsoleMode.argtypes = (ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32))
+    return bool(kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
+
+
 def path_text(path: object) -> str:
     """`path` as text written for a person names it: with `/` between its
     parts on every system (TCW-229). On Windows that turns each `\\` into

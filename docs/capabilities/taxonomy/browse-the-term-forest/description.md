@@ -10,4 +10,4 @@ Only a folder holding `tcw-taxonomy.yaml` is a term; a folder with none groups t
 
 Under `record-layout: front-matter` a folder holding `description.md` is a term.
 
-`--limit <n>` prints the first `n` rows of each project the command covers, each project's together, and says on standard error how many there are, as `# <project> (2 of 5)`, and how many were left out; `0` gives the counts alone and `-1` every row. Without it, everything is printed.
+`--limit <n>` prints the first `n` rows of each project the command covers, each project's together. In a terminal, a line above each project's rows says how many there are, such as `Showing 2 of 5 terms in shop`. A pipe, a file and `--json` get the rows alone, as with `gh`. `0` prints no rows and `-1` every row. Without `--limit`, everything is printed and nothing is said.
