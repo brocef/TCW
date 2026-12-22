@@ -32,6 +32,7 @@ from tcw.store.base import (
 from tcw.validate import ValidationTarget
 from tcw.work.backend import Query
 from tcw.work.config import WorkConfig
+from tcw.work.files import verdicts
 from tcw.work.jira.backend import KEY
 from tcw.work.layout import Layout
 from tcw.work.model import (
@@ -460,7 +461,7 @@ def detail(request: Request):
         except Exception:
             pass
     answer["files"] = item_files.listing(ctx, slug)
-    answer["verdicts"] = item_files.verdicts(ctx, slug)
+    answer["verdicts"] = verdicts(ctx.layout, slug)
     answer["warnings"] = warnings
     if covered is not None:
         answer.update(_projects(covered))
