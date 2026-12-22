@@ -1,20 +1,36 @@
-import { atom, update } from "claude-code"
+import { atom, read, update } from "claude-code"
 import type { EngineInterface, On } from "claude-code"
 
 import { isActive } from "./project"
 import { readList } from "./tcw"
-import type { ItemList } from "./types"
+import type { ItemList, ListedItem } from "./types"
 
 const NOTHING_READ: ItemList = { items: [], readAt: null, problem: null }
 
+const items = atom({ plugin: "tcw", key: "items" } as const, NOTHING_READ, {
+    shape: "items-1",
+})
+
 /** The project's items, finished ones included, as `tcw` last listed them. */
-export const items = atom(
-    { plugin: "tcw", key: "items" } as const,
-    NOTHING_READ,
-    {
-        shape: "items-1",
-    }
-)
+export async function knownItems($: EngineInterface): Promise<ItemList> {
+    return read($, items)
+}
+
+/** The item a ticket key, a folder's name or a full identifier stands for. */
+export function itemNamed(
+    list: ItemList,
+    name: string
+): ListedItem | undefined {
+    return list.items.find(
+        (item) =>
+            item.key === name || item.id === name || folderOf(item.id) === name
+    )
+}
+
+/** An item's folder name: the last part of its full identifier. */
+export function folderOf(id: string): string {
+    return id.slice(id.lastIndexOf("/") + 1)
+}
 
 /** `tcw`, with any options of its own such as `-C <folder>`, up to its verb. */
 const TCW_WORK = String.raw`\btcw(?:\.exe)?(?:\s+-{1,2}[\w-]+(?:[ =](?:"[^"]*"|'[^']*'|[^\s-]\S*))?)*\s+work\s+`

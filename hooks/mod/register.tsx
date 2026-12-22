@@ -1,6 +1,7 @@
 import type { EngineInterface, Register } from "claude-code"
 
 import { followChanges, refreshItems } from "./items"
+import { addCommand, drawPane } from "./pane"
 import { enterProject } from "./project"
 
 /**
@@ -24,10 +25,12 @@ export const register: Register = (on, options) => {
     })
 
     followChanges(on)
+    drawPane(on)
 }
 
 async function start($: EngineInterface): Promise<void> {
     if (!(await enterProject($))) return
+    await addCommand($)
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
 }

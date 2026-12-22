@@ -1,6 +1,6 @@
 import type { EngineInterface } from "claude-code"
 
-import type { ListedItem } from "./types"
+import type { Comment, DocumentFile, ItemCopy, ListedItem } from "./types"
 
 /** What `tcw` answered, or one sentence a person can act on. */
 export type Answer<T> =
@@ -23,7 +23,79 @@ export async function readList(
     if (!answer.isAnswered) return answer
     const { items } = answer.value
     if (!Array.isArray(items)) return failed(TOO_OLD)
-    return answered(items.map(listedItem))
+    return answered(recordsOf(items).map(listedItem))
+}
+
+/** One item with its request, its comments and the documents it has. */
+export async function readItem(
+    $: EngineInterface,
+    name: string
+): Promise<Answer<Omit<ItemCopy, "readAt">>> {
+    // `--` keeps a name that starts with a dash from being taken for an option.
+    const answer = await askTcw($, ["work", "show", "--json", "--", name])
+    if (!answer.isAnswered) return answer
+    const { item, request, comments, documents } = answer.value
+    if (!isRecord(item) || !Array.isArray(documents)) return failed(TOO_OLD)
+    return answered({
+        ...listedItem(item),
+        priority: textOrNull(item.priority),
+        tags: textsOf(item.tags),
+        parent: textOrNull(item.parent),
+        children: textsOf(item.children),
+        blockedBy: textsOf(item["blocked-by"]),
+        request: textOrNull(request),
+        comments: recordsOf(comments).map(commentOf),
+        documents: recordsOf(documents).map(documentFile),
+    })
+}
+
+/** The documents an item has. Unlike `readItem`, this works without Jira. */
+export async function readDocuments(
+    $: EngineInterface,
+    name: string
+): Promise<Answer<DocumentFile[]>> {
+    const answer = await askTcw($, [
+        "work",
+        "path",
+        "--list",
+        "--json",
+        "--",
+        name,
+    ])
+    if (!answer.isAnswered) return answer
+    const { documents } = answer.value
+    if (!Array.isArray(documents)) return failed(TOO_OLD)
+    return answered(recordsOf(documents).map(documentFile))
+}
+
+/** A document's place in the item, in words: "review round 2, accepted". */
+function documentFile(entry: Json): DocumentFile {
+    const path = textOf(entry.path)
+    const file = path.slice(
+        Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1
+    )
+    const stage = textOf(entry.stage)
+    const verdict = textOrNull(entry.verdict)
+    const labels: Record<string, string> = {
+        document: stage,
+        round: `${stage} round ${String(entry.number)}`,
+        handoff: `${stage} ${file}`,
+    }
+    const label = labels[textOf(entry.kind)] ?? file
+    return { path, label: verdict === null ? label : `${label}, ${verdict}` }
+}
+
+function commentOf(entry: Json): Comment {
+    const author = textOrNull(entry.author)
+    // Jira's own ID of an account tells a reader nothing.
+    const isAccountId =
+        author !== null && /^(?:\w+:[\w-]+|[0-9a-f]{24})$/.test(author)
+    return {
+        at: textOf(entry.at),
+        author:
+            textOrNull(entry["author-name"]) ?? (isAccountId ? null : author),
+        text: textOf(entry.text),
+    }
 }
 
 function listedItem(record: Json): ListedItem {
@@ -72,9 +144,7 @@ async function askTcw(
 function parsed(text: string): Json | null {
     try {
         const value: unknown = JSON.parse(text)
-        return typeof value === "object" && value !== null
-            ? (value as Json)
-            : null
+        return isRecord(value) ? value : null
     } catch {
         return null
     }
@@ -94,4 +164,18 @@ function textOf(value: unknown): string {
 
 function textOrNull(value: unknown): string | null {
     return typeof value === "string" ? value : null
+}
+
+function isRecord(value: unknown): value is Json {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function recordsOf(value: unknown): Json[] {
+    return Array.isArray(value) ? value.filter(isRecord) : []
+}
+
+function textsOf(value: unknown): string[] {
+    return Array.isArray(value)
+        ? value.filter((one) => typeof one === "string")
+        : []
 }

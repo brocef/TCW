@@ -40,8 +40,8 @@ export const TERMINAL = {
 /**
  * Stands in for the machine beneath the mod: a session in the TCW project
  * `/w/app`, a clock, and `tcw`. A string in place of a reply is the reason `tcw`
- * could not be run. Answers the clock, each time `tcw` was started, and each list
- * of items the mod kept.
+ * could not be run. Answers the clock, each time `tcw` was started, each list of
+ * items the mod kept, and the commands it registered.
  */
 export function machine(
     on: On,
@@ -50,6 +50,7 @@ export function machine(
 ) {
     const runs: string[][] = []
     const lists: ItemList[] = []
+    const registered: Record<string, unknown>[] = []
     const clock = mock.clock(on, { now: Date.UTC(2026, 0, 5, 12, 0) })
     on("session.root", () => ({ value: root }))
     on("fs.exists", (_, e) => ({
@@ -57,6 +58,10 @@ export function machine(
     }))
     on("session.start", (_, e) => ({ cwd: e.cwd }))
     on("tool.call", () => ({ result: {} }))
+    on("command.register", (_, e) => {
+        registered.push({ ...e })
+        return { value: { command: e.name } }
+    })
     on("process.run", async (_, e) => {
         const [program, ...args] = e.argv
         if (program !== "tcw") return { deny: `unexpected program ${program}` }
@@ -83,5 +88,60 @@ export function machine(
         lists.push(e.value.value)
         return next(e)
     })
-    return { runs, clock, lists }
+    return { runs, clock, lists, registered }
+}
+
+/** What `tcw work show --json` prints for an item with everything a pane shows. */
+export const FULL_ITEM = {
+    item: record("APP-2", "Sort orders", {
+        priority: "high",
+        tags: ["cli", "work"],
+        parent: "app.work/APP-1-orders",
+        children: ["app.work/APP-4-sort-by-customer"],
+        "blocked-by": ["app.work/APP-3-number-orders"],
+    }),
+    request: "People cannot find **new** orders.",
+    comments: [
+        {
+            at: "2026-01-06T10:00:00Z",
+            author: "557058:1f-2a",
+            text: "Keep the old order.",
+        },
+        { at: "2026-01-05T10:00:00Z", author: "Ada", text: "Agreed." },
+    ],
+    documents: [
+        {
+            stage: null,
+            kind: "declaration",
+            path: "/w/app/i/capabilities.yaml",
+        },
+        { stage: "spec", kind: "document", path: "/w/app/i/spec.md" },
+        {
+            stage: "implement",
+            kind: "handoff",
+            path: "/w/app/i/implement/handoff-1.md",
+        },
+        {
+            stage: "review",
+            kind: "round",
+            number: 1,
+            path: "/w/app/i/review/round-1.md",
+        },
+        {
+            stage: "review",
+            kind: "round",
+            number: 2,
+            verdict: "accepted",
+            path: "/w/app/i/review/round-2.md",
+        },
+    ],
+}
+
+export const LISTED = {
+    items: [
+        record("APP-1", "Orders"),
+        FULL_ITEM.item,
+        record("APP-3", "Number orders", { stage: "completed" }),
+        record("APP-4", "Sort by customer"),
+    ],
 }

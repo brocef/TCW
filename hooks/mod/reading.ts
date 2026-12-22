@@ -1,0 +1,178 @@
+import { atom, read, update } from "claude-code"
+import type { EngineInterface } from "claude-code"
+
+import { itemNamed, knownItems } from "./items"
+import { readDocuments, readItem } from "./tcw"
+import type { ItemCopy, Pane, Place } from "./types"
+
+const COPIES_KEPT = 20
+
+const pane = atom(
+    { plugin: "tcw", key: "pane" } as const,
+    {
+        trail: [],
+        part: 0,
+        isReading: false,
+        problem: null,
+        copies: [],
+        document: null,
+    } as Pane,
+    { shape: "pane-1" }
+)
+
+/** What the pane shows, and what has been read for it. */
+export async function shownInPane($: EngineInterface): Promise<Pane> {
+    return read($, pane)
+}
+
+/** The place on screen. */
+export function placeOf(shown: Pane): Place | undefined {
+    return shown.trail.at(-1)
+}
+
+export function copyOf(shown: Pane, id: string): ItemCopy | undefined {
+    return shown.copies.find((copy) => copy.id === id)
+}
+
+/** Shows a place, with nothing before it to go back to. */
+export async function startAt($: EngineInterface, place: Place): Promise<void> {
+    await update($, pane, (last) => at(last, [place]))
+}
+
+/** Shows a place, from which `goBack` returns to the one on screen now. */
+export async function goTo($: EngineInterface, place: Place): Promise<void> {
+    await update($, pane, (last) => at(last, [...last.trail, place]))
+    await readPlace($)
+}
+
+/** Goes back to the place before, as it was last read. */
+export async function goBack($: EngineInterface): Promise<void> {
+    await update($, pane, (last) =>
+        last.trail.length > 1 ? at(last, last.trail.slice(0, -1)) : last
+    )
+}
+
+export async function showPart(
+    $: EngineInterface,
+    part: number
+): Promise<void> {
+    await update($, pane, (last) => ({ ...last, part }))
+}
+
+function at(last: Pane, trail: Place[]): Pane {
+    const isSameItem = trail.at(-1)?.id === placeOf(last)?.id
+    return {
+        ...last,
+        trail,
+        part: 0,
+        isReading: isSameItem && last.isReading,
+        problem: isSameItem ? last.problem : null,
+        document: null,
+    }
+}
+
+/** Reads what is on screen: the item, and the document when one is open. */
+export async function readPlace($: EngineInterface): Promise<void> {
+    const place = placeOf(await read($, pane))
+    if (place === undefined) return
+    if (place.kind === "document") return readFile($, place.path)
+    await readItemOf($, place.id)
+}
+
+/** What `r` does: reads the item again, and the document when one is open. */
+export async function readAgain($: EngineInterface): Promise<void> {
+    const place = placeOf(await read($, pane))
+    if (place === undefined) return
+    await readItemOf($, place.id)
+    if (place.kind === "document") await readFile($, place.path)
+}
+
+async function readItemOf($: EngineInterface, name: string): Promise<void> {
+    await update($, pane, (last) => ({ ...last, isReading: true }))
+    const answer = await readItem($, name)
+    const readAt = await $.clock.now()
+    if (answer.isAnswered) {
+        const copy = { ...answer.value, readAt }
+        await update($, pane, (last) => settled(last, name, copy, null))
+        return
+    }
+    // The documents do not need Jira, so they may still be there to read.
+    const documents = await readDocuments($, name)
+    const listed = itemNamed(await knownItems($), name)
+    await update($, pane, (last) => {
+        if (!documents.isAnswered)
+            return settled(last, name, undefined, answer.problem)
+        const copy = copyOf(last, name) ?? {
+            ...NOT_READ,
+            ...(listed ?? { id: name, title: name }),
+        }
+        return settled(
+            last,
+            name,
+            { ...copy, documents: documents.value },
+            answer.problem
+        )
+    })
+}
+
+const NOT_READ: ItemCopy = {
+    id: "",
+    key: null,
+    title: "",
+    stage: "",
+    priority: null,
+    tags: [],
+    parent: null,
+    children: [],
+    blockedBy: [],
+    request: null,
+    comments: [],
+    documents: [],
+    readAt: null,
+}
+
+/** The pane once an item asked for by `name` has been read, or could not be. */
+function settled(
+    last: Pane,
+    name: string,
+    copy: ItemCopy | undefined,
+    problem: string | null
+): Pane {
+    const isOnScreen = placeOf(last)?.id === name
+    return {
+        ...last,
+        // From here on the item goes by its full identifier.
+        trail: last.trail.map((place) =>
+            copy !== undefined && place.id === name
+                ? { ...place, id: copy.id }
+                : place
+        ),
+        copies:
+            copy === undefined
+                ? last.copies
+                : [
+                      ...last.copies.filter((one) => one.id !== copy.id),
+                      copy,
+                  ].slice(-COPIES_KEPT),
+        ...(isOnScreen ? { isReading: false, problem } : {}),
+    }
+}
+
+async function readFile($: EngineInterface, path: string): Promise<void> {
+    let text = ""
+    let problem: string | null = null
+    try {
+        text = await $.fs.read(path)
+    } catch (error) {
+        problem = `This document could not be read: ${error instanceof Error ? error.message : String(error)}`
+    }
+    await update($, pane, (last) => {
+        const place = placeOf(last)
+        // The person may have gone elsewhere meanwhile.
+        if (place?.kind !== "document" || place.path !== path) return last
+        return {
+            ...last,
+            document: { path, text, problem },
+        }
+    })
+}

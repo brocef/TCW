@@ -1,0 +1,391 @@
+import type { On, RenderSurface } from "claude-code"
+import type { Engine } from "claude-code/testing"
+import { describe, expect, test } from "claude-code/testing"
+
+import type { Reply } from "./testing"
+import { FULL_ITEM, LISTED, TERMINAL, json, machine } from "./testing"
+
+const DOWN: Reply = { exitCode: 5, stderr: "Jira cannot be reached\n" }
+const SPEC = "/w/app/i/spec.md"
+const FULL_ID = "app.work/APP-2-sort-orders"
+
+const props = {
+    title: "TCW",
+    isFocused: true,
+    bodyColumns: 80,
+    placement: "full",
+    scroll: { offset: 0, bodyRows: 22 },
+    view: {},
+} as const
+
+/** A session with `tcw` answering, and what the mod asked of the screen. */
+function session(
+    on: On,
+    {
+        show = () => json(FULL_ITEM),
+        files = { [SPEC]: "# The spec\n\nIts words." } as Record<
+            string,
+            string
+        >,
+        documents = json({ documents: FULL_ITEM.documents }) as Reply,
+        surfaces = ["terminal"] as RenderSurface[],
+    } = {}
+) {
+    const opened: Record<string, unknown>[] = []
+    const commands: string[] = []
+    const beneath = machine(on, (args) => {
+        if (args[1] === "list") return json(LISTED)
+        return args[1] === "show" ? show() : documents
+    })
+    on("ui.open", (_, e) => {
+        opened.push({ ...e })
+        return { value: { isPlaced: true } }
+    })
+    on("session.surfaces", () => ({ value: surfaces }))
+    on("fs.read", (_, e) => {
+        const text = files[e.path]
+        return text === undefined ? { deny: "ENOENT" } : { value: text }
+    })
+    on("command.run", (_, e) => {
+        commands.push(e.command)
+        return {}
+    })
+    const start = async ($: Engine) => {
+        await $.session.start(TERMINAL)
+        await beneath.clock.settle()
+    }
+    const run = async (
+        $: Engine,
+        args: string,
+        columns = 80,
+        isFullscreen = true
+    ) => {
+        const result = await $.command.run({
+            command: "tcw-work-item",
+            args,
+            origin: { kind: "composer" },
+            presentation: { isFullscreen, columns },
+        })
+        await beneath.clock.settle()
+        return result
+    }
+    const shows = () => beneath.runs.filter((args) => args[1] === "show")
+    return { ...beneath, opened, commands, start, run, shows }
+}
+
+async function drawn(
+    $: Engine,
+    more: Partial<Record<keyof typeof props, unknown>> = {}
+) {
+    const ui = await $.ui.mount({
+        plugin: "tcw",
+        surface: "terminal",
+        component: "Pane",
+        requestId: "tcw",
+        props: { ...props, ...more } as typeof props,
+    })
+    const words = async () =>
+        [
+            ...(await ui.findAll({ type: "Text" })),
+            ...(await ui.findAll({ type: "Button" })),
+            ...(await ui.findAll({ type: "Markdown" })),
+        ]
+            .map((one) => one.text)
+            .join("\n")
+    const pressLabel = async (label: string) => {
+        const found = (await ui.findAll({ type: "Button" })).find(
+            (one) => one.text.trim() === label
+        )
+        if (found?.key === undefined) throw new Error(`no button ${label}`)
+        await ui.press({ key: found.key })
+    }
+    return { ui, words, pressLabel }
+}
+
+describe("opening an item", () => {
+    test("shows everything the item has", async ($, on) => {
+        const { start, run } = session(on)
+        await start($)
+        await run($, "APP-2")
+        const { words } = await drawn($)
+        const all = await words()
+        for (const part of [
+            "Sort orders",
+            "APP-2 · spec · read at",
+            "Priority: high",
+            "Tags: cli, work",
+            "APP-1  Orders",
+            "APP-4  Sort by customer",
+            "APP-3  Number orders",
+            "capabilities.yaml",
+            "implement handoff-1.md",
+            "review round 1",
+            "review round 2, accepted",
+            "People cannot find **new** orders.",
+            "**2026-01-06 10:00 UTC**\n\nKeep the old order.",
+            "**2026-01-05 10:00 UTC, Ada**\n\nAgreed.",
+        ])
+            expect(all).toContain(part)
+        expect(all).not.toContain("557058")
+        expect(all).not.toContain("review round 1,")
+        expect(all).not.toContain("Ctrl+X")
+    })
+
+    test("by its key, its folder or its full identifier reads the same item", async ($, on) => {
+        const { start, run, shows } = session(on)
+        await start($)
+        for (const name of [
+            "APP-2",
+            "APP-2-sort-orders",
+            FULL_ID,
+            ` ${FULL_ID} `,
+        ])
+            await run($, name)
+        expect(shows()).toEqual(
+            Array(4).fill(["work", "show", "--json", "--", FULL_ID])
+        )
+    })
+
+    test("passes on a name that is not in the list, even one like an option", async ($, on) => {
+        const { start, run, shows } = session(on)
+        await start($)
+        await run($, "other.work/x")
+        await run($, "--help")
+        expect(shows().map((args) => args.slice(2))).toEqual([
+            ["--json", "--", "other.work/x"],
+            ["--json", "--", "--help"],
+        ])
+    })
+
+    test("takes the whole window only where a pane cannot sit beside the chat", async ($, on) => {
+        const { start, run, opened } = session(on)
+        await start($)
+        await run($, "APP-2", 80)
+        await run($, "APP-2", 109)
+        await run($, "APP-2", 110)
+        await run($, "APP-2", 200, false)
+        const full = { placement: "full", closeOnEscape: true }
+        expect(
+            opened.map(({ placement, closeOnEscape, focus }) => ({
+                placement,
+                closeOnEscape,
+                focus,
+            }))
+        ).toEqual([
+            { ...full, focus: true },
+            { ...full, focus: true },
+            { focus: true },
+            { ...full, focus: true },
+        ])
+    })
+
+    test("asks for no more than a pane in the desktop app", async ($, on) => {
+        const { start, run, opened } = session(on, { surfaces: ["desktop"] })
+        await start($)
+        await run($, "APP-2", 80, false)
+        expect(opened).toHaveLength(1)
+        expect(opened[0]).not.toHaveProperty("placement")
+    })
+
+    test("says how to reach the pane when it does not have the keyboard", async ($, on) => {
+        const { start, run } = session(on)
+        await start($)
+        await run($, "APP-2")
+        const { words } = await drawn($, { isFocused: false })
+        expect(await words()).toContain(
+            "press Ctrl+X then Tab once the prompt is empty"
+        )
+    })
+})
+
+describe("moving around", () => {
+    test("a document opens, and back returns without asking tcw again", async ($, on) => {
+        const { start, run, shows } = session(on)
+        await start($)
+        await run($, "APP-2")
+        const { ui, words, pressLabel } = await drawn($)
+        await pressLabel("spec")
+        expect(await words()).toContain("Sort orders: spec")
+        expect(await words()).toContain("# The spec\n\nIts words.")
+        await ui.press({ key: "back" })
+        expect(await words()).toContain("Priority: high")
+        expect(await ui.find({ key: "back" })).toBeUndefined()
+        expect(shows()).toHaveLength(1)
+    })
+
+    test("a parent, a child and a blocker open the same way", async ($, on) => {
+        const { start, run, shows } = session(on)
+        await start($)
+        for (const [label, id] of [
+            ["APP-1  Orders", "app.work/APP-1-orders"],
+            ["APP-4  Sort by customer", "app.work/APP-4-sort-by-customer"],
+            ["APP-3  Number orders", "app.work/APP-3-number-orders"],
+        ] as const) {
+            await run($, "APP-2")
+            const { ui, pressLabel } = await drawn($)
+            await pressLabel(label)
+            expect(shows().at(-1)?.at(-1)).toBe(id)
+            await ui.unmount()
+        }
+    })
+
+    test("only r asks tcw again, however long the pane is open", async ($, on) => {
+        const { start, run, runs, clock } = session(on)
+        await start($)
+        await run($, "APP-2")
+        const { ui } = await drawn($)
+        const before = runs.length
+        await clock.advance(60 * 60 * 1000)
+        expect(runs).toHaveLength(before)
+        await ui.press({ key: "read again" })
+        expect(runs).toHaveLength(before + 1)
+    })
+
+    test("a long document is read part by part to its last line", async ($, on) => {
+        const text = `${"Some words here.\n\n".repeat(9_600)}The last line.`
+        const { start, run } = session(on, { files: { [SPEC]: text } })
+        await start($)
+        await run($, "APP-2")
+        const { ui, words, pressLabel } = await drawn($)
+        await pressLabel("spec")
+        expect(await words()).toContain("part 1 of 2")
+        expect(await ui.find({ key: "previous" })).toBeUndefined()
+        await ui.press({ key: "next" })
+        expect(await words()).toContain("part 2 of 2")
+        expect(await words()).toContain("The last line.")
+        expect(await ui.find({ key: "next" })).toBeUndefined()
+        await ui.press({ key: "previous" })
+        expect(await words()).toContain("part 1 of 2")
+    })
+
+    test("a file that is not Markdown, and properties at the top, are shown as code", async ($, on) => {
+        const { start, run } = session(on, {
+            files: {
+                "/w/app/i/capabilities.yaml": "new:\n  - a/b",
+                "/w/app/i/review/round-2.md":
+                    "---\nverdict: accepted\n---\n# Round 2",
+            },
+        })
+        await start($)
+        await run($, "APP-2")
+        const { ui, words, pressLabel } = await drawn($)
+        await pressLabel("capabilities.yaml")
+        expect(await words()).toContain("````yaml\nnew:\n  - a/b\n````")
+        await ui.press({ key: "back" })
+        await pressLabel("review round 2, accepted")
+        expect(await words()).toContain(
+            "```yaml\nverdict: accepted\n```\n# Round 2"
+        )
+    })
+})
+
+describe("when something is wrong", () => {
+    test("without Jira the last copy stays, and its documents open", async ($, on) => {
+        let isDown = false
+        const { start, run } = session(on, {
+            show: () => (isDown ? DOWN : json(FULL_ITEM)),
+        })
+        await start($)
+        await run($, "APP-2")
+        const { ui, words, pressLabel } = await drawn($)
+        isDown = true
+        await ui.press({ key: "read again" })
+        const all = await words()
+        for (const part of [
+            "Jira cannot be reached",
+            "read at",
+            "People cannot find",
+        ])
+            expect(all).toContain(part)
+        await pressLabel("spec")
+        expect(await words()).toContain("Its words.")
+        await ui.press({ key: "back" })
+        expect(await words()).toContain("Jira cannot be reached")
+    })
+
+    test("without Jira an item never read still shows its title and documents", async ($, on) => {
+        const { start, run, runs } = session(on, { show: () => DOWN })
+        await start($)
+        await run($, "APP-2")
+        expect(runs.at(-1)).toEqual([
+            "work",
+            "path",
+            "--list",
+            "--json",
+            "--",
+            FULL_ID,
+        ])
+        const { words, pressLabel } = await drawn($)
+        const all = await words()
+        for (const part of [
+            "Sort orders",
+            "not read yet",
+            "Jira cannot be reached",
+        ])
+            expect(all).toContain(part)
+        expect(all).not.toContain("no request")
+        await pressLabel("spec")
+        expect(await words()).toContain("Its words.")
+    })
+
+    test("a tcw that prints no documents is too old, and the pane says so", async ($, on) => {
+        const { documents: _, ...older } = FULL_ITEM
+        const { start, run } = session(on, {
+            show: () => json(older),
+            documents: {
+                exitCode: 2,
+                stderr: "unrecognized arguments: --list",
+            },
+        })
+        await start($)
+        await run($, "APP-2")
+        const { words } = await drawn($)
+        expect(await words()).toContain(
+            "To update tcw, run: pipx install --force tcw-cli"
+        )
+        expect(await words()).not.toContain("unrecognized")
+    })
+
+    test("a document that is gone says so", async ($, on) => {
+        const { start, run } = session(on, { files: {} })
+        await start($)
+        await run($, "APP-2")
+        const { words, pressLabel } = await drawn($)
+        await pressLabel("spec")
+        expect(await words()).toContain("This document could not be read")
+    })
+
+    test("an answer that comes after the person went elsewhere does not replace the place", async ($, on) => {
+        let finish = () => {}
+        let isSlow = false
+        const { start, run, clock } = session(on, {
+            show: (() =>
+                isSlow
+                    ? new Promise<Reply>(
+                          (resolve) => (finish = () => resolve(DOWN))
+                      )
+                    : json(FULL_ITEM)) as () => Reply,
+        })
+        await start($)
+        await run($, "APP-2")
+        isSlow = true
+        await run($, "APP-1")
+        isSlow = false
+        await run($, "APP-2")
+        finish()
+        await clock.settle()
+        const { words } = await drawn($)
+        expect(await words()).not.toContain("Jira cannot be reached")
+        expect(await words()).toContain("Priority: high")
+    })
+})
+
+test("the command is registered in a TCW project, and runs while Claude answers", async ($, on) => {
+    const { start, registered } = session(on)
+    await start($)
+    expect(registered).toHaveLength(1)
+    expect(registered[0]).toMatchObject({
+        name: "tcw-work-item",
+        immediate: true,
+    })
+})
