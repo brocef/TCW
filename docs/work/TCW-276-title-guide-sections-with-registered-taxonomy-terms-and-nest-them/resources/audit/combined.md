@@ -3,7 +3,7 @@
 One read-only audit was made of each guide on 2026-12-22. Each report beside
 this file has a row for every heading, a proposed outline, entries to change
 and the links that would break. This file settles the points where they overlap.
-It is a proposal: the user has not yet approved it.
+The user answered its open questions the same day; see "Decided by the user".
 
 ## Top-level sections, today and proposed
 
@@ -33,12 +33,26 @@ It is a proposal: the user has not yet approved it.
   "Unavailable Projects" are therefore all kept.
 - **Object** gets one definition: a taxonomy entry, a capability or a work
   item, which TCW keeps in a store and names with a full identifier.
-- **The word "record":** "object" for all three kinds, "entry" or the exact
-  kind for terms and capabilities, "row" for JSON output.
+- **The word "record":** "object" for all three kinds, and no second word for
+  terms and capabilities as a pair. "Row" is for JSON output.
 - **Other projects' items** (jira, work) and "A parent not on this machine"
   (taxonomy-and-capabilities) go to multi-repo, although its own report, written
   first, expected nothing to move in.
 - **Into cli:** "How records mark overrides", "Names of people" and Git State.
+
+## Decided by the user
+
+1. One word, "object", for a taxonomy entry, a capability and a work item.
+   There is no different word for the first two.
+2. The new terms below are approved, with Object as the only word of its kind.
+3. Text may move between guides, and repeats may become links.
+4. The Jira guide's part for people outside engineering may keep everyday
+   titles, but as few as possible. TCW is not inherently an engineering tool:
+   anyone familiar with a product should be able to read its taxonomy and
+   capabilities. Only work items are highly technical, at least in theory.
+5. `project-registry` becomes "Related Projects".
+6. "The records gate" becomes "the ledger gate", in the tool's messages too.
+7. The 19 terms named after skills are deleted, as a work item of its own.
 
 ## New terms
 
