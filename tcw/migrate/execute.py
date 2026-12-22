@@ -634,13 +634,14 @@ def check_after(root: Path, predicts: list[tuple[str, str]], *, work: bool
 def _check_after(root: Path, predicts: list[tuple[str, str]], *, work: bool
                  ) -> tuple[list[Report], bool]:
     """`check_after`'s check, inside the command it began."""
-    from tcw.cli import _located, collect_findings
+    from tcw.cli import collect_findings
+    from tcw.findings import located
     from tcw.store.project import FsProjectRegistry
     stopped = any(KINDS["legacy"] in finding.message
                   for finding in FsProjectRegistry.open(Path(root)).check())
     out = []
     for finding in collect_findings(Path(root), work=work):
-        finding = _located(finding, Path(root))
+        finding = located(finding, Path(root))
         where = finding.where.rsplit(":", 1)[0] if finding.where.rsplit(":", 1)[-1] \
             .isdigit() else finding.where
         if any(_same_file(where, file, root) and KINDS.get(kind, "\0") in finding.message

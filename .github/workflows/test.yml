@@ -68,12 +68,14 @@ jobs:
                 # runs.
                 os: [ubuntu-latest]
                 python-version: ["3.11", "3.12", "3.14"]
-                # Windows once, on the floor: what differs there is the system
-                # (paths, processes, line ends, reading piped input), which one
-                # Python version is enough to see.
+                # Windows on both ends: Python itself changed there in 3.13,
+                # where `/x`, which names no drive, stopped being an absolute
+                # path.
                 include:
                     - os: windows-latest
                       python-version: "3.11"
+                    - os: windows-latest
+                      python-version: "3.14"
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-python@v7

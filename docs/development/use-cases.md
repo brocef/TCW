@@ -970,7 +970,7 @@ issue #89), from Git Bash and PowerShell.
 - A terminal on macOS or Linux whose locale is not UTF-8 is written in that
   locale's encoding, and a character it lacks stops the command. No item
   yet.
-- CI runs the suite on Windows, on one Python version (TCW-207), and
+- CI runs the suite on Windows, on Python 3.11 and 3.14 (TCW-207), and
   `CONTRIBUTING.md` says how to run it there by hand (TCW-238). Tests that need what Windows lacks (a POSIX permission bit,
   `SIGINT` to one child, `pgrep`) are skipped there with that reason. The
   Windows reading path

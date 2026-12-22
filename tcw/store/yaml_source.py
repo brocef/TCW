@@ -62,6 +62,11 @@ def safe_load(text: str, path: Path | str | None = None):
     return load(text, path)
 
 
+class DuplicateKey(yaml.YAMLError):
+    """A mapping holds one key twice. Only `UniqueKeyLoader` refuses it: a
+    reader with the plain loader still reads the file."""
+
+
 class UniqueKeyLoader(yaml.SafeLoader):
     """`yaml.SafeLoader` that refuses a mapping holding the same key twice,
     where PyYAML would silently keep the last. The one copy every reader of a
@@ -84,7 +89,7 @@ def _no_dup_keys(loader: yaml.SafeLoader, node: yaml.MappingNode) -> dict:
                 None, None, "a mapping key must be a single value, not a list or "
                 "mapping", key_node.start_mark) from None
         if key in mapping:
-            raise yaml.YAMLError(f"duplicate key: {key!r}")
+            raise DuplicateKey(f"duplicate key: {key!r}")
         mapping[key] = loader.construct_object(value_node, deep=True)
     return mapping
 
