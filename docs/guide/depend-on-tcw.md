@@ -77,15 +77,17 @@ refuses to install the second one.
 - **The `tcw` command comes later than the skills.** TCW installs it when a session
   starts, so it is missing until the user starts a new session after the install,
   and that session needs network access. **Without `pipx` it is never installed,
-  and nothing says so**; TCW's `setup` skill helps there. Claude Code runs the plugins' hooks for a session start at the same time:
-  your own hook cannot count on `tcw` being there in that first session. Check
-  with `command -v tcw`, and say what to do when it is missing.
-- **The command normally has the plugin's version.** TCW leaves alone a `tcw` it did
-  not install, such as a development checkout, and says in the session when the
-  versions differ. A machine normally has one `tcw`, so a
-  range that keeps the plugin at 4.5 also keeps the command at 4.5, for everything
-  the user does with TCW. That is a reason to widen your range soon after a new
-  release.
+  and nothing says so**; TCW's `setup` skill helps there.
+- **Your own session-start hook cannot count on `tcw`** in that first session:
+  Claude Code runs the plugins' hooks for one event at the same time. Check with
+  `command -v tcw`, and say what to do when it is missing.
+- **The command normally has the plugin's version.** TCW replaces a `tcw` that the
+  user installed with `pipx`, by the plugin's version. It leaves alone a
+  development checkout (`pip install -e`) and a `tcw` whose owner it cannot tell,
+  and says in the session when the versions differ.
+- **A machine normally has one `tcw`.** A range that keeps the plugin at 4.5 also
+  keeps the command at 4.5, for everything the user does with TCW. That is a
+  reason to widen your range soon after a new release.
 
 ## Checking it
 
