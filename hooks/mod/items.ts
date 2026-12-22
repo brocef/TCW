@@ -1,6 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface, On } from "claude-code"
 
+import { countMentions } from "./mentions"
 import { isActive } from "./project"
 import { readList } from "./tcw"
 import type { ItemList, ListedItem } from "./types"
@@ -46,6 +47,11 @@ export function changesItems(command: string): boolean {
 let isReading = false
 let isAskedAgain = false
 
+/** Whether a read of the list is under way, so that the one at hand is old. */
+export function isReadingItems(): boolean {
+    return isReading
+}
+
 /**
  * Reads the list again. While a read is under way, another one follows it, since
  * the one under way may have started before the change that asked for this.
@@ -70,11 +76,12 @@ async function readItems($: EngineInterface): Promise<void> {
     const answer = await readList($)
     const readAt = await $.clock.now()
     // A failed read leaves the last list, with its time, beside the problem.
-    await update($, items, (last) =>
+    const list = await update($, items, (last) =>
         answer.isAnswered
             ? { items: answer.value, readAt, problem: null }
             : { ...last, problem: answer.problem }
     )
+    await countMentions($, list)
 }
 
 /** Reads the list again after a `tcw` command in this session changed it. */

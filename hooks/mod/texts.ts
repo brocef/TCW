@@ -8,16 +8,23 @@ export function titleOf(
     place: Place,
     copy: ItemCopy | undefined
 ): string {
+    if (place.kind === "picker") return "Items mentioned in this conversation"
     const title = copy?.title ?? itemNamed(list, place.id)?.title ?? place.id
     return clean(place.kind === "document" ? `${title}: ${place.label}` : title)
 }
 
 /** The line under the title: what the item is, and when that was read. */
 export function aboutOf(
+    list: ItemList,
     place: Place,
     copy: ItemCopy | undefined,
     isReading: boolean
 ): string {
+    if (place.kind === "picker") {
+        return list.readAt === null
+            ? ""
+            : `The project's items were read at ${timeOf(list.readAt)}`
+    }
     const words =
         copy === undefined
             ? []

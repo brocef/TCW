@@ -35,6 +35,7 @@ export type ItemCopy = {
 
 /** Something the pane can show. */
 export type Place =
+    | { kind: "picker" }
     | { kind: "item"; id: string }
     | { kind: "document"; id: string; path: string; label: string }
 
@@ -55,6 +56,8 @@ declare module "claude-code" {
         tcw: {
             items: Shaped<ItemList>
             pane: Shaped<Pane>
+            /** Full identifiers, the one mentioned last at the end. */
+            mentioned: Shaped<string[]>
         }
     }
 }

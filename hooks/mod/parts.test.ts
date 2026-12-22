@@ -2,12 +2,12 @@ import { describe, expect, test } from "claude-code/testing"
 
 import { PART_LENGTH, partsOf, withClosedCode } from "./parts"
 
-/** Prose, with a code block holding blank lines and a shorter fence every fifth. */
-function longDocument(length: number): string {
+/** Prose, with a code block holding blank lines and a shorter fence after some. */
+function longDocument(length: number, codeEvery = 5): string {
     let text = "# Long\n\n"
     for (let n = 1; text.length < length - 60; n += 1) {
         text += `Paragraph ${n}. ${"Some words. ".repeat(30)}\n\n`
-        if (n % 5 === 0)
+        if (n % codeEvery === 0)
             text += `\`\`\`\`md\nblock ${n}\n\n\`\`\`\n\nstill code\n\`\`\`\`\n\n`
     }
     return `${text}The last line.`
@@ -28,7 +28,7 @@ describe("cutting a long document", () => {
     })
 
     test("every cut is right, wherever the limit falls", () => {
-        const text = longDocument(6_000)
+        const text = longDocument(6_000, 1)
         for (let length = 500; length < 1_500; length += 7) {
             const parts = partsOf(text, length)
             expect(parts.join("")).toBe(text)

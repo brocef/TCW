@@ -2,6 +2,7 @@ import type { EngineInterface, Register } from "claude-code"
 
 import { followChanges, refreshItems } from "./items"
 import { addCommand, drawPane } from "./pane"
+import { followMentions } from "./picker"
 import { enterProject } from "./project"
 
 /**
@@ -25,6 +26,7 @@ export const register: Register = (on, options) => {
     })
 
     followChanges(on)
+    followMentions(on)
     drawPane(on)
 }
 

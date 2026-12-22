@@ -1,7 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
-import { itemNamed, knownItems } from "./items"
+import { itemNamed, knownItems, refreshItems } from "./items"
 import { readDocuments, readItem } from "./tcw"
 import type { ItemCopy, Pane, Place } from "./types"
 
@@ -28,6 +28,11 @@ export async function shownInPane($: EngineInterface): Promise<Pane> {
 /** The place on screen. */
 export function placeOf(shown: Pane): Place | undefined {
     return shown.trail.at(-1)
+}
+
+/** The item a place belongs to. The picker belongs to none. */
+function idOf(place: Place | undefined): string | undefined {
+    return place === undefined || place.kind === "picker" ? undefined : place.id
 }
 
 export function copyOf(shown: Pane, id: string): ItemCopy | undefined {
@@ -60,7 +65,7 @@ export async function showPart(
 }
 
 function at(last: Pane, trail: Place[]): Pane {
-    const isSameItem = trail.at(-1)?.id === placeOf(last)?.id
+    const isSameItem = idOf(trail.at(-1)) === idOf(placeOf(last))
     return {
         ...last,
         trail,
@@ -74,15 +79,16 @@ function at(last: Pane, trail: Place[]): Pane {
 /** Reads what is on screen: the item, and the document when one is open. */
 export async function readPlace($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined) return
+    if (place === undefined || place.kind === "picker") return
     if (place.kind === "document") return readFile($, place.path)
     await readItemOf($, place.id)
 }
 
-/** What `r` does: reads the item again, and the document when one is open. */
+/** What `r` does: reads the item again, and the document when one is open. In the
+ * picker, it reads the list of items again. */
 export async function readAgain($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined) return
+    if (place === undefined || place.kind === "picker") return refreshItems($)
     await readItemOf($, place.id)
     if (place.kind === "document") await readFile($, place.path)
 }
@@ -138,12 +144,12 @@ function settled(
     copy: ItemCopy | undefined,
     problem: string | null
 ): Pane {
-    const isOnScreen = placeOf(last)?.id === name
+    const isOnScreen = idOf(placeOf(last)) === name
     return {
         ...last,
         // From here on the item goes by its full identifier.
         trail: last.trail.map((place) =>
-            copy !== undefined && place.id === name
+            copy !== undefined && idOf(place) === name
                 ? { ...place, id: copy.id }
                 : place
         ),

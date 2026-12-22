@@ -7,6 +7,7 @@ import type {
 
 import { itemNamed, knownItems } from "./items"
 import { partsOf } from "./parts"
+import { pickerOf } from "./picker"
 import { isActive } from "./project"
 import {
     copyOf,
@@ -40,7 +41,7 @@ export async function addCommand($: EngineInterface): Promise<void> {
     await $.command.register({
         name: COMMAND,
         description: "Read a TCW work item and its documents",
-        argumentHint: "<item>",
+        argumentHint: "[item]",
         immediate: true,
     })
 }
@@ -76,27 +77,33 @@ export function drawPane(on: On): void {
     on("command.run", { command: COMMAND }, async ($, e, next) => {
         if (!isActive()) return next(e)
         const name = e.args.trim()
-        if (name === "") return { text: `Name an item: /${COMMAND} <item>` }
         const id = itemNamed(await knownItems($), name)?.id ?? name
-        const problem = await openPane($, { kind: "item", id }, e.presentation)
+        const problem = await openPane(
+            $,
+            name === "" ? { kind: "picker" } : { kind: "item", id },
+            e.presentation
+        )
         return problem === undefined
             ? {}
             : { text: `The pane could not be opened: ${problem}` }
     })
 
     on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
-        const { Box, Text, Button, Markdown } = $.ui.resolve(e)
+        const { Box, Text, Button, Markdown, Select } = $.ui.resolve(e)
         const shown = await shownInPane($)
         const list = await knownItems($)
         const place = placeOf(shown)
         if (place === undefined) return <Text dimColor>Nothing to show.</Text>
-        const copy = copyOf(shown, place.id)
+        const copy =
+            place.kind === "picker" ? undefined : copyOf(shown, place.id)
         const text =
             place.kind === "document" ? documentText(shown) : itemText(copy)
         const problem =
             place.kind === "document"
                 ? (shown.document?.problem ?? null)
-                : shown.problem
+                : place.kind === "picker"
+                  ? list.problem
+                  : shown.problem
         const parts = partsOf(text)
         const part = Math.min(shown.part, parts.length - 1)
         const isFixed = e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
@@ -105,7 +112,10 @@ export function drawPane(on: On): void {
             await step
             await scrollToTop($)
         }
-        const open = (label: string, to: Place) => (
+        const open = (
+            label: string,
+            to: Exclude<Place, { kind: "picker" }>
+        ) => (
             <Button
                 key={`open ${to.kind} ${to.kind === "document" ? to.path : to.id}`}
                 plain
@@ -121,7 +131,7 @@ export function drawPane(on: On): void {
                     {titleOf(list, place, copy)}
                 </Text>
                 <Text dimColor wrap="truncate-end">
-                    {aboutOf(place, copy, shown.isReading)}
+                    {aboutOf(list, place, copy, shown.isReading)}
                 </Text>
                 {problem !== null && (
                     <Text color="warning">{clean(problem)}</Text>
@@ -203,6 +213,10 @@ export function drawPane(on: On): void {
                     ? { overflowY: "scroll" as const, paddingRight: 3 }
                     : {})}
             >
+                {place.kind === "picker" &&
+                    (await pickerOf($, { Text, Select }, list, (id) =>
+                        move(goTo($, { kind: "item", id }))
+                    ))}
                 {place.kind === "item" && copy !== undefined && part === 0 && (
                     <Box flexDirection="column" flexShrink={0}>
                         {copy.priority !== null && (
