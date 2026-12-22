@@ -9,6 +9,18 @@ agent runs the `tcw` commands and writes the documents for you.
 start the same skill the way that harness does; see
 [Differences between harnesses](#differences-between-harnesses).
 
+## Contents
+
+- [Before you start](#before-you-start)
+- [Everyday work](#everyday-work)
+    - [Plan a change](#plan-a-change)
+    - [Drive it to completion](#drive-it-to-completion)
+    - [Process the inbox](#process-the-inbox)
+    - [Pause and resume](#pause-and-resume)
+    - [Work without you](#work-without-you)
+- [Every skill](#every-skill)
+- [Differences between harnesses](#differences-between-harnesses)
+
 ## Before you start
 
 1. Install the plugin, as the [README](../../README.md#installation) says, and
