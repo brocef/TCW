@@ -164,7 +164,8 @@ A project can change what most of these do by attaching its own instructions; se
 In Claude Code the plugin can also show work items beside the conversation, or in
 its place when the window is small. It needs Claude Code 2.1.299 or newer, in the
 terminal, the desktop app or VS Code. An older version runs the rest of the plugin
-as before, without this.
+as before, without this. The sign of one is that `/tcw-work-item` is an unknown
+command; update Claude Code and start a new session.
 
 - **`/tcw-work-item <item>`** opens an item: its title, stage and properties, its
   documents, what it asks for, and its comments. Name the item in any form
@@ -192,6 +193,10 @@ Two settings of the `tcw` plugin, both on, are in Claude Code's `/config` menu:
 | Titles in replies      | replies are left as Claude wrote them; the rest remains |
 
 In a folder that belongs to no TCW project, nothing appears.
+
+When you install the plugin, Claude Code may say that two options are not yet set.
+Both have a default, so there is nothing to do. When you copy several lines of a
+reply whose IDs are links, each line starts with two extra spaces.
 
 ## Differences between harnesses
 
