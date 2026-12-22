@@ -55,7 +55,7 @@ there with `tcw -C <folder>`; the `work` skill covers it. Where a related
 project is missing, `tcw project provision` fetches it. Where it may place a
 clone is limited: when it refuses, report the refusal, do not retry, and
 offer the user the ways past it that
-[Where a clone may be placed](../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) in the TCW
+[Where a clone may be placed](../../docs/guide/multi-repo.md#clone-placement) in the TCW
 repository lists.
 
 After any change, run `tcw validate`. The document you opened says which

@@ -108,11 +108,6 @@ ALLOWED: tuple[Allowed, ...] = (
             "docs/guide/multi-repo.md",
             "tcw manifest local yaml personal to this machine and never",
             NOT_YET_SWEPT),
-    Allowed("skills/configure/references/stores.md",
-            "state file tcw taxonomy yaml or tcw capability yaml beside the record s description md",
-            "docs/guide/taxonomy-and-capabilities.md",
-            "state file tcw taxonomy yaml or tcw capability yaml beside the record s description md",
-            NOT_YET_SWEPT),
 )
 
 # Every skill's "Version check" paragraph is the same on purpose: each skill

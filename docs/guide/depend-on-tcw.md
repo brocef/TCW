@@ -11,14 +11,14 @@ Codex and Pi are covered [at the end](#codex-and-pi).
 
 ## Contents
 
-- [What you write](#what-you-write)
+- [Declaring the dependency](#declaring-the-dependency)
 - [What your users do](#what-your-users-do)
 - [Which versions to accept](#which-versions-to-accept)
 - [Using TCW from your plugin](#using-tcw-from-your-plugin)
-- [Checking it](#checking-it)
+- [Testing your plugin](#testing-your-plugin)
 - [Codex and Pi](#codex-and-pi)
 
-## What you write
+## Declaring the dependency
 
 In your plugin's `.claude-plugin/plugin.json`, name TCW and the versions you
 accept:
@@ -82,7 +82,7 @@ refuses to install the second one.
 ## Using TCW from your plugin
 
 - **Skills** have the prefix `tcw:`, as in `tcw:work`. They are listed in
-  [Using TCW from an AI harness](ai-harness.md#every-skill).
+  [Using TCW from an AI harness](ai-harness.md#skills-and-agents).
 - **The `tcw` command comes later than the skills.** TCW installs it when a session
   starts, so it is missing until the user starts a new session after the install,
   and that session needs network access. **Without `pipx` it is never installed,
@@ -98,7 +98,7 @@ refuses to install the second one.
   keeps the command at 4.5, for everything the user does with TCW. That is a
   reason to widen your range soon after a new release.
 
-## Checking it
+## Testing your plugin
 
 `claude plugin list` shows the version your range chose, followed by a part of the
 commit's ID, such as `4.5.0-290881e8ed1e`, and why a plugin did not load.

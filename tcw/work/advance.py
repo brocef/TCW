@@ -326,7 +326,7 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
         # Whatever it is: the stage is set, so the rest of the move goes on.
         code = codes.MOVED_WITH_PROBLEM
         messages.append(f"moved to {target}, but what the declared records are "
-                        f"now could not be recorded ({error}), so the records "
+                        f"now could not be recorded ({error}), so the ledger "
                         f"gate may not know whether they were changed")
     if passes_ledger_gate(item.stage, target, config.enabled):
         unknown = not_compared(layout, item.slug)

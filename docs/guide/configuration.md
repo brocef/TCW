@@ -553,7 +553,7 @@ start of a session and has to be remembered.
 TCW builds the text the same way in every AI harness. How it reaches the agent
 differs: Claude Code puts it into a skill as the skill loads, and in Codex and Pi
 the agent runs the command the skill names. See
-[Using TCW from an AI harness](ai-harness.md#differences-between-harnesses).
+[Using TCW from an AI harness](ai-harness.md#harness-differences).
 
 Your text is a list of [bindings](#bindings). In your project's file,
 `inherit: true` stands for TCW's own text, so a list holding it adds to TCW's

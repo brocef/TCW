@@ -9,7 +9,7 @@ project, how a store can live in another repository, and how
 `tcw project provision` fetches what is missing.
 
 Two kinds of fact are described here, and they behave differently.
-**Manifests, finding a project's folder, `.path` addresses, provisioning and
+**Manifests, finding a project's folder, folder addresses, provisioning and
 git worktrees are about folders on this machine**: they say where things sit
 on one computer, and can differ from one computer to the next. **Parent links,
 full identifiers, ownership, inheritance, overrides and `--scope` are what
@@ -26,26 +26,32 @@ skill's [`projects.md`](../../skills/configure/references/projects.md) and
 
 ## Contents
 
-- [A project and the active project](#a-project-and-the-active-project)
-- [Parents and children](#parents-and-children)
-    - [Parent links: `parents:`](#parent-links-parents)
-    - [Children: `children:`](#children-children)
-- [The load order](#the-load-order)
-- [Where a related project is on this machine](#where-a-related-project-is-on-this-machine)
+- [Projects and the Active Project](#projects-and-the-active-project)
+- [Project Family](#project-family)
+    - [Parent Links](#parent-links)
+    - [Child Projects](#child-projects)
+    - [Load Order](#load-order)
+- [Project Locations](#project-locations)
     - [Manifests](#manifests)
-    - [How TCW looks for a project](#how-tcw-looks-for-a-project)
-- [A related project not on this machine](#a-related-project-not-on-this-machine)
-- [Views of the whole family: `--scope`](#views-of-the-whole-family---scope)
-- [Changing another project's objects](#changing-another-projects-objects)
-- [Stores in another repository](#stores-in-another-repository)
-- [Fetching what is missing: `tcw project provision`](#fetching-what-is-missing-tcw-project-provision)
+    - [Project Lookup](#project-lookup)
+    - [Missing Projects](#missing-projects)
+- [Working across projects](#working-across-projects)
+    - [Scope](#scope)
+    - [Changing another project's objects](#changing-another-projects-objects)
+- [Store Locations](#store-locations)
+    - [Store Separation](#store-separation)
+    - [Home Repository](#home-repository)
+- [Provisioning](#provisioning)
     - [Fetching at another branch, for one run](#fetching-at-another-branch-for-one-run)
-    - [Where a clone may be placed](#where-a-clone-may-be-placed)
-    - [Folders that stopped clones leave behind](#folders-that-stopped-clones-leave-behind)
-- [Git worktrees](#git-worktrees)
-- [Moving from 3.x](#moving-from-3x)
+    - [Clone Placement](#clone-placement)
+    - [Interrupted Clones](#interrupted-clones)
+- [Git Worktrees](#git-worktrees)
+    - [Tracked and Personal Files](#tracked-and-personal-files)
+    - [Paths Outside the Repository](#paths-outside-the-repository)
+    - [Worktrees Inside Another Checkout](#worktrees-inside-another-checkout)
+- [Migration from 3.x](#migration-from-3x)
 
-## A project and the active project
+## Projects and the Active Project
 
 A **project** is a folder holding `.tcw/tcw-config.yaml`. That file gives the
 project its **ID**, written once by `tcw project new --id <id>`: lower-case
@@ -55,19 +61,26 @@ that refers to a project uses its ID, such as a full identifier
 owns it; the [linking guide](linking-and-validation.md) gives every form) or
 a parent link. A folder path only says where a project is on one machine.
 
-The **active project** is the one a command runs as: the nearest folder
-holding `.tcw/tcw-config.yaml`, starting from the current folder and going up
-through the folders enclosing it. `tcw -C <folder>`, written before the
-command, makes another folder the starting point (below, under "Changing
-another project's objects").
+The **active project** is the one a command runs as: the nearest folder holding
+`.tcw/tcw-config.yaml`, starting from the current folder and going up through
+the folders enclosing it. `tcw -C <folder>`, written before the command, makes
+another folder the starting point (see
+[Changing another project's objects](#changing-another-projects-objects)).
 
-## Parents and children
+## Project Family
 
-### Parent links: `parents:`
+A **project family** is a project together with its ancestors and its
+descendants. An **ancestor** is a parent, a parent's parent, and so on; a
+**descendant** is a child, a child's child, and so on. Another child of the same
+parent, a **sibling**, is never part of the family. The family is as far as a
+listing can reach from one project, and it is what
+[`tcw project provision`](#provisioning) fetches.
+
+### Parent Links
 
 A project names the projects it builds on as its **parents**, under
-`parents:` in its `.tcw/tcw-config.yaml`, in order. Each parent is an ID, or
-a mapping with `id` and `inherit`:
+`parents:` in its `.tcw/tcw-config.yaml`, in order. Each entry there is a
+**parent link**, written as an ID, or as a mapping with `id` and `inherit`:
 
 ```yaml
 # app/.tcw/tcw-config.yaml
@@ -79,17 +92,18 @@ parents:
       inherit: [taxonomy, capabilities]
 ```
 
-`inherit` says what that parent passes down: `all` (the default when it is
-left out), `none`, or a list drawn from `taxonomy`, `capabilities` and
-`config`. A parent's own parents pass down too, through every level, without
-being listed again; an ancestor is a parent, a parent's parent, and so on.
-What each axis passes is described where it is used:
-[Taxonomy and Capabilities](taxonomy-and-capabilities.md) for the taxonomy
-and capability entries a project inherits and overrides, and
-[the configuration guide](configuration.md) for `config`, which passes
-`work.tags` and `work.jira` but never `work.backend`. A parent with
-`inherit: none` passes nothing, and is still part of the project's family,
-for example a planning workspace whose items the project's items name as
+`inherit` says what that parent passes down: `all` (the default when it is left
+out), `none`, or a list drawn from `taxonomy`, `capabilities` and `config`. A
+parent's own parents pass down too, through every level, without being listed
+again. What a project takes this way is its
+[inheritance](taxonomy-and-capabilities.md#inheritance), described where it is
+used:
+[Taxonomy and Capabilities](taxonomy-and-capabilities.md#inheritance-and-overrides)
+for the terms and capabilities a project inherits and overrides, and
+[the configuration guide](configuration.md#inherited-configuration) for
+`config`, which passes `work.tags` and `work.jira` but never `work.backend`. A
+parent with `inherit: none` passes nothing, and is still part of the project's
+family, for example a planning workspace whose items the project's items name as
 their parents. When the orders of parents disagree, TCW leaves such links out
 before it reports a conflict.
 
@@ -98,15 +112,14 @@ projects read is named as a parent by each of them, and its own files say
 nothing about them. No command changes the list: edit the file, then run
 `tcw validate`.
 
-### Children: `children:`
+### Child Projects
 
-A project may also list its **children**, the projects that name it as a
-parent, under `children:`, so that commands run in it can reach them (for
-`--scope down`, below). They are listed by ID in the shared
+A project may also list its **children**, the projects that name it as a parent,
+under `children:`, so that commands run in it can reach them, as a list with
+[`--scope down`](#scope) does. They are listed by ID in the shared
 `.tcw/tcw-config.yaml`, in the personal `.tcw/tcw-config.local.yaml` (one
-person's own list, never committed; `tcw project new` writes a
-`.tcw/.gitignore` that leaves it out), or in both, and the two lists are
-combined:
+person's own list, never committed; `tcw project new` writes a `.tcw/.gitignore`
+that leaves it out), or in both, and the two lists are combined:
 
 ```yaml
 # workspace/.tcw/tcw-config.yaml
@@ -143,7 +156,7 @@ personal file.
 project's, one per line; `--json` adds each one's relation, whether it is on
 this machine, its folder and how TCW found it.
 
-## The load order
+### Load Order
 
 Where several of a project's ancestors have something at the same place, such
 as a taxonomy term at one path or a setting under one key, TCW reads them in
@@ -205,7 +218,7 @@ A loop in parent links, a project that is its own ancestor, is an error that
 every command reading the family reports (exit code 1), such as
 `loop in parents: workspace -> app -> workspace`.
 
-## Where a related project is on this machine
+## Project Locations
 
 This section is about folders on this machine. A parent link names a project
 by its ID only; TCW then has to find that project's folder here.
@@ -255,9 +268,10 @@ all, and `tcw validate` names the problem:
 error: .tcw/tcw-manifest.yaml: projects.inner: path '/abs/inner' must be relative to this project's root: this file is shared by every machine; an absolute path or one starting with '~' goes in .tcw/tcw-manifest.local.yaml
 ```
 
-### How TCW looks for a project
+### Project Lookup
 
-TCW looks a project up from the project whose file names it, and takes the
+**Project lookup** is how TCW finds a project's folder on this machine from its
+ID. The lookup starts from the project whose file names that ID, and takes the
 first answer of these:
 
 1. **`TCW_PROJECT_<ID>`**, an environment variable naming the project's
@@ -270,8 +284,8 @@ first answer of these:
    reverse of its load order, and then those of the projects below it.
    **The entry decides**, whatever is on disk: when the folder it gives is empty,
    or holds only `.git` (what a clone that stopped leaves behind), the
-   project counts as not on this machine, and TCW does not go on looking
-   elsewhere.
+   project counts as [missing](#missing-projects), and TCW does not go on
+   looking elsewhere.
 3. **A search, with no entry:** the folders next to the naming project's
    folder, then each folder enclosing it, up to the top of the disk. The
    search never looks inside a folder it tests, so a project below another
@@ -331,19 +345,20 @@ it before the project whose manifest places it, the two are still reported.
 `tcw project list --json` says, for each related project, whether it was
 found by a manifest (and which one), by `TCW_PROJECT_<ID>`, or by the search.
 
-## A related project not on this machine
+### Missing Projects
 
-A related project may be named and simply not be here: a fresh clone, or a
-machine that has only some of the repositories. A parent kept in another
-repository is the common case. What still works depends on what the command
-needs:
+A **missing project** is a related project that is named but whose folder is not
+on this machine, as in a fresh clone, or on a machine that has only some of the
+repositories. The common case is a parent kept in another repository. What still
+works depends on what the command needs:
 
 - **Everything that needs only the active project works.** For a project with
   the filesystem backend (work items kept as files), listing, creating,
   editing and moving its own work items all work without the missing parent.
-- **A listing of the active project's own taxonomy or capabilities**, under
-  the default scope, shows only the project's own entries, warns, and exits 0.
-  Here `recipes-mobile`, of
+- **A listing of the active project's own taxonomy or capabilities**, under the
+  default scope, shows only the project's own declarations, warns, and exits 0.
+  `show` of an override does the same, with the line
+  `partial: inherited content could not be read`. Here `recipes-mobile`, of
   [the simple-inheritance example](../../examples/simple-inheritance/README.md),
   is run after its parent `recipes` is moved away in a copy of the example:
 
@@ -360,12 +375,14 @@ needs:
 - **A command that needs what the missing project passes down exits 7**: a
   taxonomy or capabilities command with `--scope up`, `down` or `all`, which
   needs what the project inherits (`--scope down --project <id>` still lists one
-  project below it), and a command that needs a setting the project inherits
-  through `config`. The commands that read or register tags
-  (`tcw work tags list`, `tcw work tags add`, `tcw work tags rm`, and
-  `--tag` on `tcw work new` and `tcw work edit`) exit 7 when a parent that passes `config` is missing,
-  since that parent may hold `work.tags`, as in the same copy of `recipes-mobile`
-  from [the simple-inheritance example](../../examples/simple-inheritance/README.md):
+  project below it); `tcw taxonomy set` and `tcw capabilities set` at a path
+  that may be inherited, `tcw capabilities reset` and `tcw capabilities drift`;
+  and a command that needs a setting the project inherits through `config`. The
+  commands that read or register tags (`tcw work tags list`,
+  `tcw work tags add`, `tcw work tags rm`, and `--tag` on `tcw work new` and
+  `tcw work edit`) exit 7 when a parent that passes `config` is missing, since
+  that parent may hold `work.tags`, as in the same copy of `recipes-mobile` from
+  [the simple-inheritance example](../../examples/simple-inheritance/README.md):
 
     <!-- tcw-example: simple-inheritance/recipes-mobile -->
 
@@ -382,65 +399,58 @@ needs:
 
 - **A command that names the missing project itself exits 5**: reading one of
   its objects by full identifier, `tcw project path <id>`, and
-  a command run with `tcw -C tcw://<id>.path/`.
+  a command run with `tcw -C tcw://<id>.path/`. An ID that no related project, no
+  manifest and no nearby folder has is a different mistake, and exits 1:
+  `no project with ID '<id>' is known or found near this one; check the spelling`.
 - **`tcw validate`** reports what it could not check as **unresolved**, which
   is neither a warning nor an error, keeps checking everything else, and
   exits 0. It says what the missing project's absence leaves unchecked, such
   as `could not check what it passes down to 'app' or the projects above it`,
   and, for an item whose parent or blocker is in that project,
   `parent workspace.work/2026-10-15-plan-billing is in a project that cannot be reached from here`.
-- **A family view** (below) leaves out any other covered project that cannot
-  be read, such as a listed child that is not here, or a missing ancestor in
-  a work listing, prints one warning line for it, and exits 0. Each `show`
-  says what that leaves out:
-
-    ```text
-    warning: '<id>' is unavailable, so its status is not shown: <reason>
-    warning: '<id>' is unavailable, so its items are not counted in children and blocks: <reason>
-    warning: '<id>' is unavailable, so its taxonomy entries are not included: <reason>
-    ```
-
-    The first is from `tcw capabilities show`, the second from
-    `tcw work show`, the third from `tcw taxonomy show`. The listings say
-    `so its work items are not listed`, `so its capabilities are not listed`
-    and `so its taxonomy entries are not listed`.
+- **A command that covers several projects**, with a wider [scope](#scope),
+  leaves out a covered project it cannot read when it does not need it, prints
+  one warning line for it, and exits 0.
+  [Unavailable Projects](cli.md#unavailable-projects) says when, and what each
+  warning says.
 
 Each message says where TCW looked. When the manifest entry that decides where
-the project is (step 2 of [How TCW looks for a project](#how-tcw-looks-for-a-project))
+the project is (step 2 of [Project Lookup](#project-lookup))
 gives a `repository`, the message ends by naming the `tcw project provision` command
 that fetches the project.
 
-## Views of the whole family: `--scope`
+## Working across projects
 
-A command normally covers only the active project's own objects. Eight
-commands, the `list`, `show` and `search` commands of the three axes (there is
-no search command for work items), take `--scope` to cover more: `up` adds
-the project's ancestors, `down` its descendants (its children and their
-children), `all` both, and `own`, the default, only the project itself. A
-scope never covers a sibling. `--project <id>` keeps one covered project's own
-objects. So
+A command can read the objects of other projects from here, but it changes only
+those of the project it runs as.
+
+### Scope
+
+A command normally covers only the active project's own objects. The **scope**
+of a command is which projects it covers. Eight commands, the `list`, `show` and
+`search` commands of the three axes (there is no search command for work items),
+take `--scope` to cover more: `up` adds the project's ancestors, `down` its
+descendants (its children and their children), `all` both, and `own`, the
+default, only the project itself. A scope never covers a sibling.
+`--project <id>` keeps one covered project's own objects. So
 `tcw work list --scope down`, run in `workspace`, lists the work items of
-`workspace` and of every project below it, and `tcw capabilities show
-billing/refund --scope down` shows the status each covered project gives that
-capability. [The command line guide](cli.md), in "Which projects a command
-covers", describes both options in full.
+`workspace` and of every project below it, and
+`tcw capabilities show billing/refund --scope down` shows the status each
+covered project gives that capability. The command line guide's
+[Scope](cli.md#scope) describes both options in full. How a term's labels are
+shown and filtered when several covered projects set them is in
+[Labels](taxonomy-and-capabilities.md#labels).
 
-`tcw taxonomy list --scope down --json`, run in the top project, is the whole
-family's taxonomy in one document. Where a child relabels an entry it inherits,
-the row carries `labels-by-project`: each project's labels for that entry, as
-that project sees them. `--label audience=public` then keeps the row when the
-entry shown, or any one project's entry in it, is labelled public, so a
-child's own labelling is never hidden by its parent's.
+### Changing another project's objects
 
-## Changing another project's objects
-
-**A command creates, changes or deletes objects only in the project that owns
-them**, the project it runs as. An object's full identifier says which project
-owns it. An inherited object is never changed from below, and a child's
-object never from above. Asked to change another project's object, a command
-refuses with exit code 3 and names the folder to run it in. Here, in
-`shop-web` of [the complex example](../../examples/complex/README.md), an item
-of its parent `shop` is named; nothing is written:
+The project an object belongs to is its **owning project**, named at the start
+of the object's full identifier. **A command creates, changes or deletes objects
+only when it runs as the project that owns them.** An inherited object is never
+changed from below, and a child's object never from above. Asked to change
+another project's object, a command refuses with exit code 3 and names the
+folder to run it in. Here, in `shop-web` of
+[the complex example](../../examples/complex/README.md), an item of its parent
+`shop` is named; nothing is written:
 
 <!-- tcw-example: complex/shop-web -->
 
@@ -450,14 +460,20 @@ tcw work edit: shop.work/2026-12-10-launch-the-new-storefront belongs to project
 ```
 
 To change it, run the command as the owning project. `tcw project path <id>`
-prints that project's folder, and `tcw -C <folder>`, given straight after
-`tcw`, runs any command as if `tcw` had been started there, with that
-project's own configuration, personal settings, checks and hooks. The folder
-can also be given as a folder address, which TCW finds the way it finds any
-related project. Run from `shop-web`, in a copy of
-[the complex example](../../examples/complex/README.md), the
-first command changes `shop`'s item and the second creates an item in
-`shop-mobile` whose parent is that item:
+prints that project's folder, and `tcw -C <folder>`, given straight after `tcw`,
+runs any command as if `tcw` had been started there, with that project's own
+configuration, personal settings, checks and hooks. In a project that keeps its
+work items in Jira, that means its own Jira settings, never this one's. The
+folder can also be given as a folder address, which TCW finds the way it finds
+any related project. Either way, the project has to be on this machine, as it
+does for reading its objects. Reading does not need `-C`: `tcw work show` and
+the other `show` commands take another project's full identifier from here, and
+a listing takes [`--scope`](#scope).
+
+Run from `shop-web`, in a copy of
+[the complex example](../../examples/complex/README.md), the first command
+changes `shop`'s item and the second creates an item in `shop-mobile` whose
+parent is that item:
 
 <!-- tcw-example: complex/shop-web -->
 
@@ -472,19 +488,20 @@ wrote docs/work/2026-12-11-show-the-order-total/request/request.md
 shop-mobile.work/2026-12-11-show-the-order-total
 ```
 
-Overriding an inherited taxonomy entry or capability is allowed, since the
+Overriding an inherited term or capability is allowed, since the
 override is a new object that the active project owns
-([Taxonomy and Capabilities](taxonomy-and-capabilities.md) explains it).
+([Overrides](taxonomy-and-capabilities.md#overrides) explains it).
 
-**The one stated exception is a blocker in another project.** An item may
-name an item in another project as its blocker
+**The one stated exception is a blocker in another project.** An item may name
+an item in another project as its blocker
 (`tcw work edit <item> --blocked-by <full id>`), and likewise as its parent
-(`--parent`). The link is written in the naming item's own record, so the
-other project's item is not changed; `tcw work show` of that item, under a
-scope that covers both, lists the naming item under `blocks` or `children`.
-[The Jira guide](jira.md) says how such a link appears in Jira.
+(`--parent`). The link is kept with the naming item, so the other project's item
+is not changed; `tcw work show` of that item, under a scope that covers both,
+lists the naming item under `blocks` or `children`.
+[The Jira guide](jira.md#parents-and-blockers-jira-cannot-link) says how such a
+link appears in Jira.
 
-## Stores in another repository
+## Store Locations
 
 Each of the three stores, taxonomy, capabilities and work, is a folder:
 `docs/<component>/` unless `.tcw/tcw-config.yaml` says otherwise, under
@@ -505,12 +522,12 @@ A store location is one of two things:
 
 - **a path relative to the project's folder**, such as
   `../workspace/docs/app/work`;
-- **a `.path` address**, a folder named through a project's ID:
-  `tcw://<id>.path/<folder>` is a folder inside that project's folder, and
-  `tcw://<id>.<axis>.path/<folder>` a folder inside that project's own store
-  for that axis. TCW finds the named project the way it finds any related
-  project, so the address keeps working when the folders are laid out
-  differently on another machine.
+- **a [folder address](linking-and-validation.md#folder-addresses)**, a folder
+  named through a project's ID: `tcw://<id>.path/<folder>` is a folder inside
+  that project's folder, and `tcw://<id>.<axis>.path/<folder>` a folder inside
+  that project's own store for that axis. TCW finds the named project the way it
+  finds any related project, so the address keeps working when the folders are
+  laid out differently on another machine.
 
 An absolute path, or one starting with `~`, is refused in the shared
 `.tcw/tcw-config.yaml`, since every machine reads that file; a folder that
@@ -520,6 +537,8 @@ sits elsewhere on one machine is placed by an entry in
 ```text
 tcw work path: .tcw/tcw-config.yaml: work.path: must be a path relative to the project, or a tcw:// .path address such as tcw://<project>.path/<folder>; a folder that sits elsewhere on this machine is placed by an entry in .tcw/tcw-manifest.local.yaml
 ```
+
+### Store Separation
 
 **Stores never nest or share a folder,** within one project or across
 related projects (a project's taxonomy store inside its own work store is
@@ -531,7 +550,7 @@ error: .tcw/tcw-config.yaml: the work store of project 'app' (/home/me/src/works
 
 Every command, and every save in `tcw serve`, that would write to or delete
 from such a store is refused before it changes anything (exit code 3; `409` on
-the web), in either project, so a record is never written into another
+the web), in either project, so an object is never written into another
 project's folder by mistake. Commands that only read still run. The refusal
 puts the active project's store first and says where the setting to change is:
 
@@ -550,8 +569,12 @@ folder in `core`'s work store while `core`'s names one in `app`'s; every
 command that opens the store refuses it (exit code 1), naming the loop:
 `work.path: store locations loop: app work -> core work -> app work`.
 
-A store can also say where to get it when it is not here, in a `repository`
-block beside its `path`, in `.tcw/tcw-config.yaml`. The block stays on the
+### Home Repository
+
+The repository a store or a project is fetched from is its **home repository**. A
+project's is given by its [manifest](#manifests) entry. A store's is given by a
+`repository` block beside its `path`, in `.tcw/tcw-config.yaml`, so that a
+machine that does not have the store can get it. The block stays on the
 store: it is not a manifest entry, and it holds `url` (required), `ref`,
 `path` (the store's folder inside that repository) and `checkout` (where to
 put the copy; by default a folder in TCW's cache):
@@ -572,29 +595,31 @@ stops (exit code 1) and names the command that fetches it,
 `tcw work path`, `tcw taxonomy path` and `tcw capabilities path` print where
 each store is.
 
-Keeping a store in another repository up to date is the project's job: TCW
-never changes git state, so it never pulls or pushes a store. The
-[configuration guide](configuration.md)'s example of keeping git in step with
-each stage change shows one way: its prompt text asks the agent to pull the
-work store's repository too, before starting each stage, and its `post` hook
-commits an item's folder in whichever repository holds it.
+Keeping a store in another repository up to date is the project's job: TCW never
+changes git state, so it never pulls or pushes a store. The configuration
+guide's example of
+[keeping git in step with each stage change](configuration.md#keeping-git-in-step-with-each-stage-change)
+shows one way: its prompt text asks the agent to pull the work store's
+repository too, before starting each stage, and its `post` hook commits an
+item's folder in whichever repository holds it.
 
-## Fetching what is missing: `tcw project provision`
+## Provisioning
 
-`tcw project provision` fetches what the active project needs and does not
-have here: each store with a `repository` block, and each project of its
-family that is not on this machine and whose manifest entry, the one that
-decides where it is, gives a `repository`. It works in rounds: after each round it reads the family again,
-so a project a fetched project names is fetched in the next round. A project
-no manifest gives a repository for is reported and skipped; once a fetch
-brings the manifest that places it, running the command again fetches it.
+**Provisioning** is fetching, with `tcw project provision`, what the active
+project needs and does not have here: each store with a `repository` block, and
+each project of its family that is not on this machine and whose manifest entry,
+the one that decides where it is, gives a `repository`. It works in rounds:
+after each round it reads the family again, so a project a fetched project names
+is fetched in the next round. A project no manifest gives a repository for is
+reported and skipped; once a fetch brings the manifest that places it, running
+the command again fetches it.
 
 - `tcw project provision <id>` fetches only that project and the projects it
   inherits from, and no store;
 - `--component <axis>` fetches only that store, and no project;
 - `--branch <id>=<branch>` and `--try-branch <branch>` fetch projects at another
-  branch than their manifest entries name
-  ([below](#fetching-at-another-branch-for-one-run));
+  branch than their manifest entries name (see
+  [Fetching at another branch, for one run](#fetching-at-another-branch-for-one-run));
 - `--dry-run` prints the plan and contacts nothing.
 
 It **clones what is missing and never updates what is already here**, so
@@ -623,7 +648,7 @@ known hosts.
 
 ### Fetching at another branch, for one run
 
-A change can span two repositories: `lib` gains a taxonomy term on its branch
+A change can span two repositories: `lib` gains a term on its branch
 `feat/new-term`, and `app`, which inherits from `lib`, uses the term on a
 branch of its own. Until `lib`'s branch is merged, a check of `app` against
 `lib`'s main branch reports the term as missing. Two options say which branch
@@ -663,7 +688,7 @@ run that fetched some projects and failed others, leave out `--branch` for the
 ones it fetched.
 `--try-branch` leaves such projects as they are and lists them.
 
-### Where a clone may be placed
+### Clone Placement
 
 A manifest fetched from someone else's repository could otherwise place a
 clone anywhere on your disk, so TCW limits where each manifest may place one.
@@ -675,8 +700,8 @@ anything:
   `tcw project provision` runs in may place a clone anywhere, and the folders
   above it are made when they are missing.
 - **Any other manifest may place a clone only in a folder directly inside
-  the folder holding its owner's repository.** The owner is the project
-  whose `.tcw/` holds the manifest. If `workspace` is a repository at
+  the folder holding its project's repository.** The manifest's project is the
+  one whose `.tcw/` holds the manifest. If `workspace` is a repository at
   `/home/me/src/workspace`, its manifest may place a clone at
   `/home/me/src/<name>`, such as `../core`, and nowhere else: not deeper
   (`../vendor/core`), not higher (`../../core`), not at an absolute path, and
@@ -699,24 +724,24 @@ anything:
     tcw project provision: core: /home/me/workspace/.tcw/tcw-manifest.yaml places it at /home/me/core; '/home/me/workspace' sits in /home/me, which is the home folder, a folder above it, or inside a hidden folder below it, so a manifest that is not this project's own may not place a clone there; …
     ```
 
-- **A manifest whose owner has a `.git` that git cannot read** is refused
+- **A manifest whose project has a `.git` that git cannot read** is refused
   until that is fixed, or until the way out below is taken, since the folder
   holding its repository is not known:
   `but git could not say which repository holds '<folder>' (<git's reason>), so the folder a manifest that is not this project's own may use is not known`.
 - **Inside a git submodule**, a repository kept inside another one, the
-  submodule is the owner's repository: a manifest in it may place a clone
+  submodule is that project's repository: a manifest in it may place a clone
   beside the submodule, inside the enclosing repository.
-- **In a linked git worktree** (below), the active project's repository folder
-  is its main checkout, so a clone goes beside the main checkout rather than
-  beside the worktree.
+- **In a linked [git worktree](#git-worktrees)**, the active project's
+  repository folder is its main checkout, so a clone goes beside the main
+  checkout rather than beside the worktree.
 
 **The way out** is either of two, and each refusal names the ones that apply:
 
-- run the command as the owning project, which makes its manifests the active
+- run the command as the manifest's project, which makes its manifests the active
   project's own and so trusted: `tcw -C <folder> project provision <id>`,
-  where `<folder>` is the owner's folder; or
+  where `<folder>` is that project's folder; or
 - add an entry for the project to a manifest read before the refusing one:
-  the active project's own manifests, or the owner's
+  the active project's own manifests, or, in the manifest's project,
   `.tcw/tcw-manifest.local.yaml`, then run the command as that project. **The
   entry needs a `repository` as well as a `path`**: an entry with a path
   alone says where the project is but not where to fetch it from, so the
@@ -725,7 +750,7 @@ anything:
   and fetches nothing (exit code 5 for `tcw project provision <id>`, 0
   without an ID).
 
-### Folders that stopped clones leave behind
+### Interrupted Clones
 
 - **A folder holding only `.git` is refused.** It is what a clone or a
   submodule update leaves when it stopped before checking out a file. TCW
@@ -741,12 +766,14 @@ anything:
   fails; a run that was stopped part way, such as by closing the terminal,
   can leave one behind. Nothing reads it, and it is safe to delete.
 
-## Git worktrees
+## Git Worktrees
 
 A **linked git worktree** is a second working folder of the same repository,
 made with `git worktree add`, often to work on a branch while the main
 checkout stays on another. A project opened from a linked worktree is read
-this way:
+as described here.
+
+### Tracked and Personal Files
 
 - **Tracked files come from the worktree**: `.tcw/tcw-config.yaml`, the
   shared manifest and the stores inside the repository are the worktree's
@@ -758,54 +785,63 @@ this way:
   does not have them. An error that says to add an entry names the personal
   manifest that is read. Creating one in the worktree instead would hide the
   main checkout's, with every entry in it.
-- **A path that leads out of the repository is read from the main
-  checkout**: a manifest entry such as `../core`, a store location outside the
-  repository, and the search's folders next to the project and enclosing it.
-  So paths written for the main checkout keep working from a worktree kept
-  anywhere, and a clone `tcw project provision` makes goes beside the main
-  checkout. A path that stays inside the repository is read inside the
-  worktree.
-- **Except where the path, read as written, lands in another checkout**: a
-  manifest entry or a store location that leads out of the repository is
-  read where it is written when it lands on a project or folder inside a
-  checkout, main or linked, of another repository, and of the repository the
-  entry or the store's `repository` names when it names one. So worktrees
-  made one inside another, such as a child repository's worktree placed
-  inside its workspace's worktree, read each other, not the folders they
-  were made from. A project counts there whatever its version, as does one
-  in the worktree itself that a path into the main checkout stands for: a
-  3.x copy on the worktree's side is the one reported as needing
-  `tcw migrate`, never the main checkout's copy on another branch. The search does the same: from a worktree whose folder
-  lies inside another repository's checkout, it looks next to and above the
-  worktree itself first, and next to and above the main checkout only when
-  that finds nothing, so a worktree kept in a workspace repository's
-  `.worktrees/` folder still finds the projects beside its main checkout.
-  When the checkout holding the worktree is itself a linked worktree, and
-  the worktree's own main checkout lies inside that checkout's main
-  checkout, the worktree is part of a copy made of worktrees one inside
-  another, and the
-  search looks only from the worktree: a project the copy does not have is
-  not found, rather than read, and perhaps changed, in the folders the copy
-  was made from.
-  Which worktree counts is the one the command runs from:
-  the search for a project a related project names, made from that related
-  project's folder, follows the rules above only when the command runs
-  inside a linked worktree, whatever the related project's own checkout is.
-  One rule holds wherever the command runs, inside a linked worktree or
-  outside every one: when the search looks from where a folder is, rather
-  than from a main checkout, and that folder lies inside a linked worktree
-  kept inside its own main checkout, as Claude Code keeps its worktrees at
-  `.claude/worktrees/<name>`, it does not climb into that main checkout, nor
-  into the folders between the two that belong to the main checkout's
-  repository: it goes on above that main checkout, and a separate
-  repository kept between them is still looked in. This holds for a project
-  kept anywhere inside such a worktree, however deep, whichever project's
-  search it is.
-  `tcw migrate` predicts the search the same way.
 
-## Moving from 3.x
+### Paths Outside the Repository
 
-In 3.x, related projects were connected under a `projects:` key in the
+**A path that leads out of the repository is read from the main
+checkout**: a manifest entry such as `../core`, a store location outside the
+repository, and the search's folders next to the project and enclosing it.
+So paths written for the main checkout keep working from a worktree kept
+anywhere, and a clone `tcw project provision` makes goes beside the main
+checkout. A path that stays inside the repository is read inside the
+worktree.
+
+### Worktrees Inside Another Checkout
+
+There is one exception to reading such a path from the main checkout: **where
+the path, read as written, lands in another checkout**. A
+manifest entry or a store location that leads out of the repository is
+read where it is written when it lands on a project or folder inside a
+checkout, main or linked, of another repository, and of the repository the
+entry or the store's `repository` names when it names one. So worktrees
+made one inside another, such as a child repository's worktree placed
+inside its workspace's worktree, read each other, not the folders they
+were made from. A project counts there whatever its version, as does one
+in the worktree itself that a path into the main checkout stands for: a
+3.x copy on the worktree's side is the one reported as needing
+`tcw migrate`, never the main checkout's copy on another branch.
+
+The search does the same: from a worktree whose folder lies inside another
+repository's checkout, it looks next to and above the worktree itself first, and
+next to and above the main checkout only when that finds nothing, so a worktree
+kept in a workspace repository's `.worktrees/` folder still finds the projects
+beside its main checkout.
+
+When the checkout holding the worktree is itself a linked worktree, and the
+worktree's own main checkout lies inside that checkout's main checkout, the
+worktree is part of a copy made of worktrees one inside another, and the search
+looks only from the worktree: a project the copy does not have is not found,
+rather than read, and perhaps changed, in the folders the copy was made from.
+
+Which worktree counts is the one the command runs from:
+the search for a project a related project names, made from that related
+project's folder, follows the rules above only when the command runs
+inside a linked worktree, whatever the related project's own checkout is.
+
+One rule holds wherever the command runs, inside a linked worktree or outside
+every one: when the search looks from where a folder is, rather than from a main
+checkout, and that folder lies inside a linked worktree kept inside its own main
+checkout, as Claude Code keeps its worktrees at `.claude/worktrees/<name>`, it
+does not climb into that main checkout, nor into the folders between the two
+that belong to the main checkout's repository: it goes on above that main
+checkout, and a separate repository kept between them is still looked in. This
+holds for a project kept anywhere inside such a worktree, however deep,
+whichever project's search it is. `tcw migrate` predicts the search the same
+way.
+
+## Migration from 3.x
+
+In 3.x, related projects were listed under a `projects:` key in the
 project's configuration file, with paths, as parent, children or `upstream`
 entries; taxonomy and capabilities were inherited through `extends`; and an
 item could be filed into another project's inbox from here. In 4.0, parent

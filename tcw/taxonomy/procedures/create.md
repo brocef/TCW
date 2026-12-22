@@ -19,4 +19,4 @@ replace it under `taxonomy.procedures.create`.
   another object by its address, `[text](tcw://<project-id>.taxonomy/<path>)`
   (or `.capabilities` and `.work` in place of `.taxonomy`), in this project or
   in any other project TCW can find. `tcw validate` resolves those links and
-  the `tcw serve` viewer makes them clickable.
+  the local web app makes them clickable.

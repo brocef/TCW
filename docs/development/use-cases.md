@@ -82,7 +82,7 @@ Each case is marked:
     - [S-10 Things TCW does not own that sit inside a project](#s-10-things-tcw-does-not-own-that-sit-inside-a-project)
     - [S-11 Version control](#s-11-version-control)
     - [S-12 Operating system](#s-12-operating-system)
-    - [S-13 Records without the work system](#s-13-records-without-the-work-system)
+    - [S-13 Taxonomy and capabilities without the work system](#s-13-taxonomy-and-capabilities-without-the-work-system)
 - [The checklist](#the-checklist)
 - [Adding a case](#adding-a-case)
 
@@ -689,7 +689,7 @@ together).
 - Two people moving the same item at once: the second move must notice the
   item has moved, not overwrite it. A Jira transition that is not available
   any more fails cleanly, listing what Jira offered.
-- Two people editing the same record through the web viewer: a save must name
+- Two people editing the same object through the web app: a save must name
   the revision it was edited from, and a stale save is refused (3.0.0 release
   notes).
 - Item folders are named by ticket key, or by date plus title words, so two
@@ -830,7 +830,7 @@ plugin updated while the CLI on the PATH stayed old.
 
 - A dependency folder (`node_modules`, `vendor`, a virtual environment) can
   contain another package's `.tcw/tcw-config.yaml`, if that package itself
-  uses TCW. The current project is the nearest `.tcw/tcw-config.yaml` above
+  uses TCW. The active project is the nearest `.tcw/tcw-config.yaml` above
   the current directory, so a command run from inside it would treat that
   package as the project. The search never looks inside a project, so a
   dependency's own `.tcw/` is never taken for a project, a parent or a child
@@ -980,11 +980,11 @@ issue #89), from Git Bash and PowerShell.
   is tested by simulation on macOS and Linux; its tests that use the real
   `PeekNamedPipe` run only on Windows.
 
-### S-13 Records without the work system
+### S-13 Taxonomy and capabilities without the work system
 
 **Seen.** A team adopts the taxonomy and the capabilities and keeps its work in
-its own tracker (GitHub issue #88). Its developers change the records in the
-same change as the code.
+its own tracker (GitHub issue #88). Its developers change the terms and
+capabilities in the same change as the code.
 
 **Requirements**
 
@@ -997,7 +997,7 @@ same change as the code.
 
 **Known gaps**
 
-- Nothing checks by itself that the records follow the code. A person has to
+- Nothing checks by itself that the terms and capabilities follow the code. A person has to
   start the skill, with `check` before a review.
 
 ## The checklist

@@ -203,7 +203,7 @@ fetches at another version than the entry names, for that run only
 ([the guide says how](../../../docs/guide/multi-repo.md#fetching-at-another-branch-for-one-run)). Where it may place a
 clone is limited: when it refuses, report the refusal, do not retry, and
 offer the user the ways past it that
-[Where a clone may be placed](../../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) lists.
+[Where a clone may be placed](../../../docs/guide/multi-repo.md#clone-placement) lists.
 
 ## A project moved over from 3.x
 
