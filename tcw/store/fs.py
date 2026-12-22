@@ -4962,22 +4962,51 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
     return None
 
 
-def _switch_clone(clone: Path, branch: str, project_id: str) -> bool:
-    """Put a clone just made, and not yet in its place, on `branch`; False
-    when the repository it came from has no branch of exactly that name."""
-    def git(*argv):
-        return _git(["git", "-C", str(clone), *argv], capture_output=True, text=True,
-                    encoding="utf-8", errors="replace")
+def _check_out_branch(clone: Path, project_id: str, url: str, wanted: str,
+                      named: str | None, must: bool, env: dict) -> None:
+    """Fill a clone made with `--no-checkout` from branch `wanted` when the
+    repository has it. When it has not, raise `FetchRefused` with `must`, and
+    use `named` otherwise, the branch or tag its manifest entry gives, or the
+    repository's default for None (TCW-189 Design 4).
 
-    remote = git("remote").stdout.strip()          # `origin`, unless the user renamed it
-    start = f"refs/remotes/{remote}/{branch}"
-    if git("show-ref", "--verify", "--quiet", start).returncode != 0:
-        return False
-    done = git("checkout", "--quiet", "-B", branch, "--track", start)
-    if done.returncode != 0:
-        raise FetchRefused(f"{project_id}: could not switch its clone to branch '{branch}': "
-                           f"{_git_reason(done) or f'exit {done.returncode}'}")
-    return True
+    Both are looked up in the clone, which holds every branch, and files are
+    written once: nothing on a branch that is not used can stop the run.
+    `env` is the clone's, since a filter may contact the server again."""
+    def git(*argv) -> str:
+        done = _git(["git", "-C", str(clone), *argv], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", env=env)
+        if done.returncode != 0:
+            raise FetchRefused(f"{project_id}: could not check out its clone of {url}: "
+                               f"{_git_reason(done) or f'exit {done.returncode}'}")
+        return done.stdout
+
+    # From the clone's own settings: `git remote` also lists a remote that only
+    # the user's settings for every repository name.
+    key = git("config", "--local", "--name-only", "--get-regexp",
+              r"^remote\..*\.fetch$").splitlines()[0]
+    remote = f"refs/remotes/{key.removeprefix('remote.').removesuffix('.fetch')}/"
+    # Compared as text: a file system may take `head` for `HEAD`, which every
+    # clone has and which is no branch.
+    refs = set(git("for-each-ref", "--format=%(refname)", remote, "refs/tags/").splitlines())
+    refs.discard(f"{remote}HEAD")
+    if remote + wanted in refs:
+        branch = wanted
+    elif must:
+        raise FetchRefused(f"{project_id}: {url} has no branch '{wanted}'; nothing was "
+                           f"fetched for it")
+    elif named is None:
+        git("checkout", "--quiet", "--force")
+        return
+    elif remote + named in refs:
+        branch = named
+    elif f"refs/tags/{named}" in refs:
+        git("checkout", "--quiet", "--force", "--detach", f"refs/tags/{named}")
+        return
+    else:
+        raise FetchRefused(f"{project_id}: {url} has no branch '{wanted}', and no branch or "
+                           f"tag '{named}', which its manifest entry names; nothing was "
+                           f"fetched for it")
+    git("checkout", "--quiet", "--force", "-B", branch, "--track", remote + branch)
 
 
 def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str,
@@ -4999,10 +5028,9 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
     `recheck()` resolves the entry's path again just before the move;
     `written` is that path as the manifest `file` gives it, for messages.
 
-    With `switch_to`, the clone is put on that branch when the repository has
-    it (TCW-189); when it has not, the clone is refused with `must_switch`, and
-    stays at `branch` without. Looked up in the clone, which holds every
-    branch, so that nothing but the clone itself contacts the repository."""
+    With `switch_to`, the clone is at that branch when the repository has it
+    (TCW-189); when it has not, the clone is refused with `must_switch`, and is
+    at `branch` without (`_check_out_branch`)."""
     target = Path(target)
     parent = target.parent
     made: list[Path] = []
@@ -5047,17 +5075,17 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
             raise FetchRefused(f"{project_id}: could not make a staging folder in {path_text(parent)}: "
                                f"five names in a row were already taken")
         clone = parent / staging / target.name
-        argv = ["git", "clone", "--quiet", *(["--branch", branch] if branch else []),
-                "--", url, str(clone)]
+        env = _no_prompt_env()
+        chosen_later = ["--no-checkout"] if switch_to is not None else \
+            ["--branch", branch] if branch else []
+        argv = ["git", "clone", "--quiet", *chosen_later, "--", url, str(clone)]
         done = _git(argv, capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", env=_no_prompt_env())
+                    errors="replace", env=env)
         if done.returncode != 0:
             raise FetchRefused(f"{project_id}: git clone of {url} failed: "
                                f"{_git_reason(done) or f'exit {done.returncode}'}")
-        if switch_to is not None and not _switch_clone(clone, switch_to, project_id) \
-                and must_switch:
-            raise FetchRefused(f"{project_id}: {url} has no branch '{switch_to}'; nothing "
-                               f"was fetched for it")
+        if switch_to is not None:
+            _check_out_branch(clone, project_id, url, switch_to, branch, must_switch, env)
         problem = _clone_problem(clone, url, project_id, subfolder, kept or {}, group,
                                  target)
         if problem is not None:

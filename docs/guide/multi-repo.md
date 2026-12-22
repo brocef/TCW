@@ -627,7 +627,7 @@ empty otherwise:
 ```yaml
 - run: tcw project provision "--try-branch=$BRANCH"
   env:
-    BRANCH: ${{ github.head_ref }}
+      BRANCH: ${{ github.head_ref }}
 - run: tcw validate
 ```
 

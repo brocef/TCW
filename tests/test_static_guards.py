@@ -46,7 +46,7 @@ EXEMPT = {
     ("provision.py", "repository_top"),     # why git could not name a repository
     ("provision.py", "_bound_problem"),     # 7.8: "git could not say which repository"
     ("provision.py", "_folder_problem"),    # 7.6: "holds only .git … with git"
-    ("store/fs.py", "_switch_clone"),       # why the branch asked for cannot be had
+    ("store/fs.py", "_check_out_branch"),       # why the branch asked for cannot be had
     ("store/fs.py", "fetch_project"),       # git's failure text, through `_git_reason`
     # TCW-189: the person names a branch to fetch a project at, so what is said
     # about it names the branch, and why git could not give it.

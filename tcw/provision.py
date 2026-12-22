@@ -716,7 +716,8 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
                 continue
             run.fetched += 1
             fetched_here.append(p)
-            at = f", at {_branch_of(p.target) or p.branch}" if try_branch is not None else ""
+            at = f", at {_branch_of(p.target) or p.branch or 'its default'}" \
+                if try_branch is not None else ""
             run.say(f"{p.id}: fetched into {path_text(p.target)}{at}")
             problem = registry.link_problem(p.id)
             if problem:

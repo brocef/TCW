@@ -3,6 +3,9 @@ is a bare repository in the test's own folder."""
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pytest
 
 from tcw.output import path_text
@@ -290,3 +293,96 @@ def test_a_tag_of_the_same_name(tmp_path):
     write_manifest(web, {"one": {**entry, "repository": f"{remote}#v1"}})
     done = provision(web, "--branch", "two=main")
     assert done.code == 1 and "which is at no branch" in done.err, done
+
+
+@pytest.fixture
+def own_settings(tmp_path, monkeypatch):
+    """Writes the user's git settings for every repository."""
+    path = tmp_path / "own.gitconfig"
+
+    def write(text: str) -> None:
+        path.write_text(text)
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(path))
+    return write
+
+
+@pytest.mark.parametrize("text", [
+    '[remote "upstream"]\n\tprune = true\n',
+    '[remote "a"]\n\tfetch = +refs/heads/*:refs/remotes/a/*\n',
+    "[clone]\n\tdefaultRemoteName = team/hub\n"])
+def test_the_remotes_the_user_names_for_every_repository(lib, tmp_path, own_settings, text):
+    app, _ = lib
+    own_settings(text)
+    for argv in (["--try-branch", "feat/x"], ["--branch", "lib=feat/x"]):
+        done = provision(app, *argv)
+        assert done.code == 0, done
+        assert head(tmp_path / "lib") == "feat/x"
+        remove_tree(tmp_path / "lib")
+
+
+def test_a_manifest_that_names_a_branch_that_is_gone(lib, tmp_path):
+    app, remote = lib
+    write_manifest(app, {"lib": {"path": "../lib", "repository": f"{remote}#gone"}})
+    done = provision(app, "--try-branch", "nosuch")
+    assert done.code == 1 and "no branch or tag 'gone'" in done.err, done
+    assert not (tmp_path / "lib").exists() and staging_left(tmp_path) == []
+    done = provision(app, "--try-branch", "feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"
+
+
+@pytest.mark.parametrize("entry,commit", [("#v1", "v1"), ("", "main")])
+def test_what_the_manifest_names_when_there_is_no_such_branch(lib, tmp_path, entry, commit):
+    app, remote = lib
+    real_git(remote, "tag", "v1", "feat/x")
+    write_manifest(app, {"lib": {"path": "../lib", "repository": f"{remote}{entry}"}})
+    done = provision(app, "--try-branch", "nosuch")
+    assert done.code == 0, done
+    assert real_git(tmp_path / "lib", "rev-parse", "HEAD") == \
+        real_git(remote, "rev-parse", f"{commit}^{{commit}}")
+    assert real_git(tmp_path / "lib", "status", "--porcelain") == ""
+
+
+def test_a_repository_whose_default_is_no_branch(lib, tmp_path):
+    app, remote = lib
+    write_manifest(app, {"lib": {"path": "../lib", "repository": str(remote)}})
+    commit = real_git(tmp_path / "remote-work/lib", "commit-tree", "-m", "x", "main^{tree}")
+    real_git(tmp_path / "remote-work/lib", "push", "-q", str(remote), f"{commit.strip()}:refs/tags/t")
+    (remote / "HEAD").write_text(commit)
+    done = provision(app, "--try-branch", "nosuch")
+    assert done.code == 0, done
+    assert "at its default" in done.err and "None" not in done.err
+
+
+@pytest.mark.parametrize("name", ["HEAD", "head"])
+def test_head_is_no_branch(lib, tmp_path, name):
+    app, _ = lib
+    done = provision(app, "--branch", f"lib={name}")
+    assert done.code == 1 and f"has no branch '{name}'" in done.err, done
+    assert provision(app, "--try-branch", name).code == 0
+    assert head(tmp_path / "lib") == "main"
+
+
+def test_files_are_written_once_and_nothing_asks(lib, tmp_path, own_settings):
+    """A filter runs for the branch used alone, with git's prompts off, as in
+    any clone: one that fetches files would contact the server."""
+    app, _ = lib
+    work = tmp_path / "remote-work/lib"
+    seen = tmp_path / "seen.txt"
+    script = tmp_path / "filter.py"
+    script.write_text("import os, sys\n"
+                      f"open({str(seen)!r}, 'a').write("
+                      "sys.argv[1] + ' ' + os.environ.get('GIT_TERMINAL_PROMPT', 'unset') + '\\n')\n"
+                      "sys.stdout.buffer.write(sys.stdin.buffer.read())\n")
+    for branch, name in (("main", "on-main.big"), ("feat/x", "on-x.big")):
+        real_git(work, "checkout", "-q", branch)
+        (work / ".gitattributes").write_text("*.big filter=big\n")
+        (work / name).write_text("big\n")
+        real_git(work, "add", "-A")
+        real_git(work, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name)
+        real_git(work, "push", "-q", str(tmp_path / "remotes/lib.git"), branch)
+    program = f"{Path(sys.executable).as_posix()}"
+    own_settings('[filter "big"]\n\trequired = true\n'
+                 f"\tsmudge = '{program}' '{script.as_posix()}' %f\n")
+    assert provision(app, "--branch", "lib=feat/x").code == 0
+    assert seen.read_text().splitlines() == ["on-x.big 0"]
