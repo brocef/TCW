@@ -186,7 +186,11 @@ def test_a_hanging_cli_is_abandoned_silently(tmp_path, ignores_term):
     for pid in left:
         _kill(pid)
     _assert_silent(r)
-    assert elapsed < 5, f"the check waited {elapsed:.1f}s on a hanging tcw"
+    # The script gives up after 4 seconds at most. Windows starts each program
+    # it uses slowly: up to 4.5 s in all was measured on a 16-core machine, and
+    # CI's have 4. The stub would take 37.
+    limit = 15 if sys.platform == "win32" else 5
+    assert elapsed < limit, f"the check waited {elapsed:.1f}s on a hanging tcw"
     assert not left, f"the abandoned tcw is still running: {left}"
 
 
@@ -218,7 +222,8 @@ def test_a_child_left_holding_the_output_does_not_delay_the_warning(tmp_path):
     for pid in left:
         _kill(pid)
     _assert_warns(r, "2.5.0", "2.4.0", "newer")
-    assert elapsed < 4, f"the check waited {elapsed:.1f}s on tcw's leftover child"
+    limit = 15 if sys.platform == "win32" else 4        # as above
+    assert elapsed < limit, f"the check waited {elapsed:.1f}s on tcw's leftover child"
     assert not left, f"tcw's leftover child is still running: {left}"
 
 
