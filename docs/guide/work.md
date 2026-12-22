@@ -514,7 +514,11 @@ wrote docs/work/2026-12-10-search-by-author/tcw-work-item.yaml
 - **Blocking.** `--blocked-by <item>` says an item must wait for another;
   `--unblocked-by` takes one off. The reference is always written on the
   blocked item, by `tcw work new` or `tcw work edit` run on that item;
-  `tcw work show` of the other item lists it under `blocks`.
+  `tcw work show` of the other item lists it under `blocks`. The other item may
+  be in another project, even one that keeps its work in Jira and whose Jira
+  settings come from a project that is not on this machine: its folder is
+  enough. A project that keeps its own work in Jira needs those settings, and
+  stops with exit code 7 without them.
 - **Parents.** `--parent <item>` puts an item under another. An item with
   children is an **epic**; `tcw work show` lists its children (with
   `--scope down`, also those in this project's child projects), and

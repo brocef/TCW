@@ -643,6 +643,11 @@ work: pass
 1 error, 0 warnings, 0 unresolved
 ```
 
+`show` still prints such a record, and gives the same sentence as a warning.
+Where the record declares no name, it says `name: (none declared)`. `--json`
+lists what is missing under `missing`, and there `name` is one made from the
+path.
+
 ### Two unrelated parents at one path
 
 When two projects the active project
