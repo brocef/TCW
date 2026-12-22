@@ -34,11 +34,12 @@ def test_a_server_started_elsewhere_says_where_paths_are_from(records_root, star
     try:
         first = run.stdout.readline()
         assert first.startswith("http://127.0.0.1:"), first
-        if said:
-            line = run.stderr.readline()
-            assert line.startswith("serving ") and \
-                line.endswith("/r; paths are shown from there\n"), line
     finally:
         run.kill()
         out, err = run.communicate(timeout=30)
-    assert out == "" and (said or "paths are shown" not in err), (out, err)
+    assert out == "", (out, err)
+    # The line comes before the address, so it is there once the address is.
+    lines = [line for line in err.splitlines() if "paths are shown" in line]
+    assert len(lines) == said, err
+    assert all(line.startswith("serving ") and line.endswith("/r; paths are shown from there")
+               for line in lines), err
