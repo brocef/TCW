@@ -24,7 +24,7 @@ The command has to know that the blocker exists, and `existing_item` (`tcw/work/
 
 **D1.** For a full identifier of another project, `existing_item` asks `item_folders`, as `tcw validate` does. For a project that keeps its work in Jira that is a look at its folders, and for one that keeps it in files it is its backend, as today.
 
-**D2.** This holds for each reference a command is about to store: `--blocked-by` and `--parent`, of `new` and of `edit`. It holds too for `tcw work list --parent`, the function's other caller, which only reads.
+**D2.** This holds for each reference a command is about to store: `--blocked-by` and `--parent`, of `new` and of `edit`. It holds too for `tcw work list --parent`, the function's other caller, which only reads. `--unblocked-by` opens no project at all for a full identifier, as in the web app, so a reference that can be added can be removed (added at review).
 
 **D3.** `existing_item` no longer returns a backend. Neither of its callers uses it.
 

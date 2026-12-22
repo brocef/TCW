@@ -32,7 +32,7 @@ Six of the first group also show a fault in TCW. A 3.x project's configuration w
 
 ## Design
 
-**D1. The job.** The `pytest` job's matrix gains `windows-latest` with Python 3.11, the oldest version TCW supports, and runs `scripts/run_tests.py` as the others do. The release workflow calls this file, so a Windows failure stops a release.
+**D1. The job.** The `pytest` job's matrix gains `windows-latest` with Python 3.11, the oldest version TCW supports, and 3.14, the newest, and runs `scripts/run_tests.py` as the others do. The release workflow calls this file, so a Windows failure stops a release. (3.14 was added at implement: from 3.13, Python on Windows no longer calls `/x` an absolute path, and one version did not show it.)
 
 **D2. A time limit.** Each job ends after 60 minutes, so that a test that hangs on Windows does not hold a release for GitHub's six hours. If the Windows job regularly takes more than about 20 minutes, it is split in two; the first runs decide.
 
