@@ -1,1 +1,4 @@
+# Text is checked out with \n on every system. Git for Windows otherwise writes
+# \r\n, and tests compare bytes.
+* text=auto eol=lf
 tcw/serve/dist/client/assets/* -diff

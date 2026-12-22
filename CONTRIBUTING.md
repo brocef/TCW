@@ -50,8 +50,8 @@ repository's board.
 
 ### On Windows
 
-The Python suite passes on Windows. CI does not run it there yet, so a run on
-your own machine is the check that a change works on Windows. It needs:
+CI runs the Python suite on Windows as well as on Linux. To run it on your own
+Windows machine you need:
 
 - **Git for Windows, with `git` on `PATH`.** The tests run the plugin's scripts
   with Git's `bash`, found through `git --exec-path`, because a bare `bash` on
@@ -66,12 +66,15 @@ your own machine is the check that a change works on Windows. It needs:
   the Microsoft Store's or an older install, and pip then refuses this project.
   Give a newer Python's full path in its place. The environment's programs are
   in `.venv\Scripts\`, not `.venv/bin/`.
-- **Several processes.** Run `python scripts\run_tests.py`. It has not been
-  tried on Windows yet. What has is `pytest-xdist`, which the dev extras leave
-  out: `pip install pytest-xdist`, then `pytest -n auto`. A full run takes
-  several minutes that way, and much longer without.
+- **Several processes.** Run `python scripts\run_tests.py`. A full run took
+  about eight minutes on a machine with 16 logical processors.
 
-About 200 tests are skipped on Windows, each with its reason, such as a POSIX
+A test compares a path in TCW's own text with `/` between its parts, such as
+`path.as_posix()`, and one that compares bytes writes its files with
+`newline="\n"`. Files in the repository are checked out with `\n` everywhere
+(`.gitattributes`).
+
+About 400 tests are skipped on Windows, each with its reason, such as a POSIX
 permission bit, `SIGINT` sent to one child process, or `pgrep`. A skip is not a
 failure: `pytest -rs` lists them.
 

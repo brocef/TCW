@@ -439,6 +439,10 @@ def test_filesystem_mode_usage_errors(fx):
 # -- AC 26: a late failure still names what it made -------------------------------
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason=(
+    "a read-only folder does not refuse writes into it on Windows, so chmod cannot make "
+    "the stop; tests/work/test_move.py::test_every_stop_of_a_rename_is_finished_by_"
+    "running_again makes it portably"))
 def test_a_rename_that_stops_prints_nothing_and_says_how_to_finish(fx):
     # The folder moves last (TCW-114 Design 5.8), so a stop leaves the item
     # where it was: nothing is printed on stdout, and the message says to run
