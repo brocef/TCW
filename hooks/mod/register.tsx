@@ -4,6 +4,7 @@ import { followChanges, refreshItems } from "./items"
 import { addCommand, drawPane } from "./pane"
 import { followMentions } from "./picker"
 import { enterProject } from "./project"
+import { forgetReads } from "./reading"
 import { drawTitles } from "./replies"
 import { learnTerminal } from "./terminals"
 
@@ -37,6 +38,7 @@ async function start($: EngineInterface): Promise<void> {
     if (!(await enterProject($))) return
     await addCommand($)
     await learnTerminal($)
+    await forgetReads($)
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
 }

@@ -1,7 +1,12 @@
 import type { Elements, EngineInterface, On, RenderElement } from "claude-code"
 
 import { isReadingItems, knownItems } from "./items"
-import { countMentions, mentionedItems, noteText } from "./mentions"
+import {
+    countMentions,
+    forgetTexts,
+    mentionedItems,
+    noteText,
+} from "./mentions"
 import { isActive } from "./project"
 import { nameOf } from "./texts"
 import type { ItemList } from "./types"
@@ -34,6 +39,11 @@ export function followMentions(on: On): void {
             // During a read of the list, what was noted is counted at its end.
             if (!isReadingItems()) await countMentions($, await knownItems($))
         }
+        return next(e)
+    })
+    // `/clear`, for one, ends a conversation and not the program.
+    on("session.end", (_, e, next) => {
+        forgetTexts()
         return next(e)
     })
 }

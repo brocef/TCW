@@ -117,7 +117,31 @@ const CASES: [string, string, string[]][] = [
         ["TCW-27"],
     ],
     ["brackets that are no link", "[TCW-270]", ["TCW-270"]],
-    ["an HTML code element", "<code>TCW-270</code> TCW-27", ["TCW-27"]],
+    [
+        "an HTML code element",
+        "<code>TCW-270</code> TCW-27",
+        ["TCW-270 code", "TCW-27"],
+    ],
+    [
+        "a web address straight after another character",
+        "+https://x.example/TCW-27 -https://x.example?a=TCW-27 ...https://x.example/TCW-27 1https://x.example/TCW-27 TCW-270",
+        ["TCW-270"],
+    ],
+    [
+        "a line that only looks like a link's address",
+        "[TCW-27]: Fix the order\n\n[TCW-27] and TCW-270",
+        ["TCW-27", "TCW-27", "TCW-270"],
+    ],
+    [
+        "a link whose address is in a quote, or without a space",
+        "[TCW-27] [TCW-270]\n\n> [TCW-27]: https://x.example\n\n[TCW-270]:https://x.example",
+        [],
+    ],
+    [
+        "a link's address within code",
+        "[TCW-27]\n\n```\n[TCW-27]: https://x.example\n```",
+        ["TCW-27", "TCW-27 code"],
+    ],
     [
         "a paragraph over two lines",
         "a `b\nc` TCW-27\nTCW-270",
@@ -155,4 +179,11 @@ test("a long unbroken run is read quickly", () => {
     const before = Date.now()
     expect(mentionsIn(`${"a1".repeat(50_000)} TCW-27`, ITEMS)).toHaveLength(1)
     expect(Date.now() - before).toBeLessThan(500)
+})
+
+test("many tags that are not closed are read quickly", () => {
+    const before = Date.now()
+    for (const tag of ["a", "code", "pre", "kbd"])
+        mentionsIn(`<${tag} `.repeat(10_000), ITEMS)
+    expect(Date.now() - before).toBeLessThan(1000)
 })

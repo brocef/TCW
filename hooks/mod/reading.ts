@@ -93,9 +93,22 @@ export async function readAgain($: EngineInterface): Promise<void> {
     if (place.kind === "document") await readFile($, place.path)
 }
 
+/** The last read asked for of each item, by the name it was asked for by. */
+const lastReads = new Map<string, symbol>()
+
+/** Says that nothing is being read. A read does not outlive a reload of the mod. */
+export async function forgetReads($: EngineInterface): Promise<void> {
+    await update($, pane, (last) => ({ ...last, isReading: false }))
+}
+
 async function readItemOf($: EngineInterface, name: string): Promise<void> {
+    const thisRead = Symbol(name)
+    lastReads.set(name, thisRead)
+    // An answer that comes after a later read was asked for says nothing new.
+    const isOverdue = () => lastReads.get(name) !== thisRead
     await update($, pane, (last) => ({ ...last, isReading: true }))
     const answer = await readItem($, name)
+    if (isOverdue()) return
     const readAt = await $.clock.now()
     if (answer.isAnswered) {
         const copy = { ...answer.value, readAt }
@@ -105,6 +118,7 @@ async function readItemOf($: EngineInterface, name: string): Promise<void> {
     // The documents do not need Jira, so they may still be there to read.
     const documents = await readDocuments($, name)
     const listed = itemNamed(await knownItems($), name)
+    if (isOverdue()) return
     await update($, pane, (last) => {
         if (!documents.isAnswered)
             return settled(last, name, undefined, answer.problem)

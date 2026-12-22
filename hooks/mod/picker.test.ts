@@ -221,3 +221,24 @@ describe("the picker", () => {
         expect(writes[0]?.lasts).toBe("transcript")
     })
 })
+
+test("what was said before /clear is not listed after it", async ($, on) => {
+    let finish = () => {}
+    const slow = new Promise<void>((resolve) => (finish = resolve))
+    const { start, say, pick, clock } = session(on, async () => {
+        await slow
+        return LIST
+    })
+    on("session.end", (_, e) => ({ sessionId: e.sessionId }))
+    await start($)
+    await say($, "APP-1 comes first.")
+    await $.session.end({
+        reason: "clear",
+        sessionId: "s",
+        resume: "s",
+    } as never)
+    await say($, "APP-2 comes next.")
+    finish()
+    await clock.settle()
+    expect((await pick($)).keys).toEqual(["APP-2"])
+})

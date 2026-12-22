@@ -15,7 +15,9 @@ export type Mention = {
 type Stretch = { kind: "words" | "code" | "other"; start: number; end: number }
 
 const FENCE = /^ {0,3}(?:> ?)*(`{3,}|~{3,})/
-const LINK_ADDRESS_LINE = /^ {0,3}\[[^\]]+\]:\s/
+/** `[words]: address`, with at most a title in quotation marks after it. */
+const LINK_ADDRESS_LINE =
+    /^ {0,3}(?:> ?)*\[([^[\]\n]+)\]:[ \t]*(?:<[^<>\n]*>|\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?\s*$/
 
 /**
  * What stands in the way of a mention within a line of text, in the order tried:
@@ -27,9 +29,11 @@ const NOT_WORDS = new RegExp(
         String.raw`\\[^\w\s]`,
         String.raw`(?<code>(?<!\`)(?<ticks>\`+)(?!\`)[\s\S]*?(?<!\`)\k<ticks>(?!\`))`,
         String.raw`!?\[(?:[^\[\]\\]|\\.|\[[^\[\]]*\])*\](?:\((?:[^()\\]|\\.|\([^()]*\))*\)|\[[^\]]*\])`,
-        String.raw`<(?<tag>a|code|pre|kbd)\b[\s\S]*?<\/\k<tag>>`,
+        String.raw`<a\b[\s\S]*?<\/a>`,
+        // One by one, since a pattern for any of them is slow when none is closed.
+        String.raw`(?<html><code\b[\s\S]*?<\/code>|<pre\b[\s\S]*?<\/pre>|<kbd\b[\s\S]*?<\/kbd>)`,
         String.raw`<[^\s>][^>]*>`,
-        String.raw`(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>]*`,
+        String.raw`(?:[a-z][a-z0-9+.-]{0,30}:\/\/|www\.)[^\s<>]*`,
     ].join("|"),
     "gi"
 )
@@ -48,8 +52,9 @@ export function mentionsIn(
 ): Mention[] {
     const byName = namesOf(items)
     const found: Mention[] = []
-    const links = linksByLabel(text)
-    for (const { kind, start, end } of stretchesOf(text)) {
+    const { stretches, labels } = stretchesOf(text)
+    const links = linksByLabel(text, labels)
+    for (const { kind, start, end } of stretches) {
         if (kind === "other") continue
         for (const run of text.slice(start, end).matchAll(RUN)) {
             // Marks of emphasis and the end of a sentence are not of the name.
@@ -73,18 +78,16 @@ export function mentionsIn(
 }
 
 /** Links written as `[words]` alone, whose address stands on a line of its own. */
-function linksByLabel(text: string): { start: number; end: number }[] {
-    const labels = new Set(
-        [...text.matchAll(/^ {0,3}(\[[^[\]\n]+\]):\s/gm)].map(([, label]) =>
-            label?.toLowerCase()
-        )
-    )
+function linksByLabel(
+    text: string,
+    labels: ReadonlySet<string>
+): { start: number; end: number }[] {
     if (labels.size === 0) return []
-    return [...text.matchAll(/\[[^[\]\n]+\]/g)]
-        .filter(([label]) => labels.has(label.toLowerCase()))
-        .map(({ 0: label, index }) => ({
+    return [...text.matchAll(/\[([^[\]\n]+)\]/g)]
+        .filter(([, label = ""]) => labels.has(label.toLowerCase()))
+        .map(({ 0: link, index }) => ({
             start: index,
-            end: index + label.length,
+            end: index + link.length,
         }))
 }
 
@@ -99,8 +102,13 @@ function namesOf(items: readonly ListedItem[]): Map<string, ListedItem> {
     return names
 }
 
-function stretchesOf(text: string): Stretch[] {
+/** The stretches of a text, and the words of the links it gives an address for. */
+function stretchesOf(text: string): {
+    stretches: Stretch[]
+    labels: Set<string>
+} {
     const found: Stretch[] = []
+    const labels = new Set<string>()
     let fence: string | null = null
     let paragraph: number | null = null
     let isAfterBlank = true
@@ -132,6 +140,7 @@ function stretchesOf(text: string): Stretch[] {
             at = end
             continue
         } else if (LINK_ADDRESS_LINE.test(line)) {
+            labels.add(LINK_ADDRESS_LINE.exec(line)?.[1]?.toLowerCase() ?? "")
             endParagraph(at)
         } else {
             paragraph ??= at
@@ -142,7 +151,8 @@ function stretchesOf(text: string): Stretch[] {
         at = end
     }
     endParagraph(at)
-    return found.sort((one, other) => one.start - other.start)
+    const stretches = found.sort((one, other) => one.start - other.start)
+    return { stretches, labels }
 }
 
 function stretchesIn(text: string, start: number, end: number): Stretch[] {
@@ -153,7 +163,10 @@ function stretchesIn(text: string, start: number, end: number): Stretch[] {
         const to = from + match[0].length
         found.push({ kind: "words", start: at, end: from })
         found.push({
-            kind: match.groups?.code === undefined ? "other" : "code",
+            kind:
+                (match.groups?.code ?? match.groups?.html) === undefined
+                    ? "other"
+                    : "code",
             start: from,
             end: to,
         })
@@ -180,6 +193,11 @@ let waiting: string[] = []
 /** Keeps a text of the conversation until `countMentions` looks for items in it. */
 export function noteText(text: string): void {
     waiting = [...waiting, text].slice(-200)
+}
+
+/** Forgets the texts noted, when the conversation they belong to has ended. */
+export function forgetTexts(): void {
+    waiting = []
 }
 
 /** Counts the items named in the texts noted since the last time. */

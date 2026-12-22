@@ -22,7 +22,7 @@ const props = {
 function session(
     on: On,
     {
-        show = () => json(FULL_ITEM),
+        show = (): Reply | Promise<Reply> => json(FULL_ITEM),
         files = { [SPEC]: "# The spec\n\nIts words." } as Record<
             string,
             string
@@ -260,6 +260,57 @@ describe("moving around", () => {
         expect(runs).toHaveLength(before)
         await ui.press({ key: "read again" })
         expect(runs).toHaveLength(before + 1)
+    })
+
+    test("of two reads of an item, the one asked for last is shown", async ($, on) => {
+        const answers: ((reply: Reply) => void)[] = []
+        const { start, run, clock } = session(on, {
+            show: () => new Promise<Reply>((done) => answers.push(done)),
+        })
+        await start($)
+        await run($, "APP-2")
+        const { ui, words } = await drawn($)
+        // Not waited for: it ends when its answer comes.
+        void ui.press({ key: "read again" })
+        await clock.settle()
+        expect(answers).toHaveLength(2)
+        answers[1]?.(json({ ...FULL_ITEM, request: "The newer text." }))
+        await clock.settle()
+        answers[0]?.(DOWN)
+        await clock.settle()
+        expect(await words()).toContain("The newer text.")
+        expect(await words()).not.toContain("Jira cannot be reached")
+    })
+
+    test("a read cut off by a reload of the mod is no longer said to go on", async ($, on) => {
+        // What was kept when the mod stopped, until the new one keeps its own.
+        const kept = {
+            trail: [{ kind: "item", id: FULL_ID }],
+            part: 0,
+            isReading: true,
+            problem: null,
+            copies: [],
+            document: null,
+        }
+        const saved: { isReading: boolean }[] = []
+        const { start } = session(on)
+        on("state.get", { plugin: "tcw", key: "pane" }, (_, e, next) =>
+            saved.length > 0
+                ? next(e)
+                : {
+                      value: {
+                          value: { shape: "pane-1", value: kept },
+                          version: 0,
+                      },
+                  }
+        )
+        on("state.set", { plugin: "tcw", key: "pane" }, (_, e, next) => {
+            saved.push(e.value.value)
+            return next(e)
+        })
+        await start($)
+        expect(saved.map((one) => one.isReading)).toEqual([false])
+        expect(saved[0]).toEqual({ ...kept, isReading: false })
     })
 
     test("a long document is read part by part to its last line", async ($, on) => {
