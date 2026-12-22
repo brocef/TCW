@@ -19,7 +19,7 @@ const LINK_ADDRESS_LINE = /^ {0,3}\[[^\]]+\]:\s/
 
 /**
  * What stands in the way of a mention within a line of text, in the order tried:
- * an escaped character, code, a link or an image, an HTML link or tag or an
+ * an escaped character, code, a link or an image, an HTML link, code or tag or an
  * address in angle brackets, a web address. Whatever is between them is words.
  */
 const NOT_WORDS = new RegExp(
@@ -27,9 +27,9 @@ const NOT_WORDS = new RegExp(
         String.raw`\\[^\w\s]`,
         String.raw`(?<code>(?<!\`)(?<ticks>\`+)(?!\`)[\s\S]*?(?<!\`)\k<ticks>(?!\`))`,
         String.raw`!?\[(?:[^\[\]\\]|\\.|\[[^\[\]]*\])*\](?:\((?:[^()\\]|\\.|\([^()]*\))*\)|\[[^\]]*\])`,
-        String.raw`<a\b[\s\S]*?<\/a>`,
+        String.raw`<(?<tag>a|code|pre|kbd)\b[\s\S]*?<\/\k<tag>>`,
         String.raw`<[^\s>][^>]*>`,
-        String.raw`(?:[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>]*`,
+        String.raw`(?:(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/|www\.)[^\s<>]*`,
     ].join("|"),
     "gi"
 )
@@ -48,6 +48,7 @@ export function mentionsIn(
 ): Mention[] {
     const byName = namesOf(items)
     const found: Mention[] = []
+    const links = linksByLabel(text)
     for (const { kind, start, end } of stretchesOf(text)) {
         if (kind === "other") continue
         for (const run of text.slice(start, end).matchAll(RUN)) {
@@ -58,6 +59,8 @@ export function mentionsIn(
             const item = byName.get(name)
             if (item === undefined) continue
             const from = start + run.index + at
+            if (links.some((link) => link.start < from && from < link.end))
+                continue
             found.push({
                 item,
                 start: from,
@@ -67,6 +70,22 @@ export function mentionsIn(
         }
     }
     return found
+}
+
+/** Links written as `[words]` alone, whose address stands on a line of its own. */
+function linksByLabel(text: string): { start: number; end: number }[] {
+    const labels = new Set(
+        [...text.matchAll(/^ {0,3}(\[[^[\]\n]+\]):\s/gm)].map(([, label]) =>
+            label?.toLowerCase()
+        )
+    )
+    if (labels.size === 0) return []
+    return [...text.matchAll(/\[[^[\]\n]+\]/g)]
+        .filter(([label]) => labels.has(label.toLowerCase()))
+        .map(({ 0: label, index }) => ({
+            start: index,
+            end: index + label.length,
+        }))
 }
 
 /** Every name of every item: its key, its folder's name and its full identifier. */

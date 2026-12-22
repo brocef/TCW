@@ -112,6 +112,13 @@ const CASES: [string, string, string[]][] = [
     ],
     ["a list item's second paragraph", "1. a\n\n    TCW-27", ["TCW-27"]],
     [
+        "a link whose address stands on a later line",
+        "[TCW-270] and [see TCW-27 here], TCW-27\n\n[tcw-270]: https://x.example\n[see TCW-27 here]: https://x.example",
+        ["TCW-27"],
+    ],
+    ["brackets that are no link", "[TCW-270]", ["TCW-270"]],
+    ["an HTML code element", "<code>TCW-270</code> TCW-27", ["TCW-27"]],
+    [
         "a paragraph over two lines",
         "a `b\nc` TCW-27\nTCW-270",
         ["TCW-27", "TCW-270"],
@@ -141,5 +148,11 @@ test("a long text is read quickly", () => {
         )
     const before = Date.now()
     expect(mentionsIn(text, ITEMS).length).toBeGreaterThan(0)
+    expect(Date.now() - before).toBeLessThan(500)
+})
+
+test("a long unbroken run is read quickly", () => {
+    const before = Date.now()
+    expect(mentionsIn(`${"a1".repeat(50_000)} TCW-27`, ITEMS)).toHaveLength(1)
     expect(Date.now() - before).toBeLessThan(500)
 })

@@ -279,17 +279,17 @@ describe("moving around", () => {
         expect(await words()).toContain("part 1 of 2")
     })
 
-    test("lines wrapped by hand are joined in a document, a request and a comment", async ($, on) => {
+    test("lines wrapped by hand are joined in a document alone", async ($, on) => {
         const { start, run } = session(on, {
             show: () =>
                 json({
                     ...FULL_ITEM,
-                    request: "The request\r\nis wrapped.",
+                    request: "Add a box\r\nRemove the menu",
                     comments: [
                         {
                             at: "2026-01-06T10:00:00Z",
                             author: "Ada",
-                            text: "A comment\nis too.",
+                            text: "First\nSecond",
                         },
                     ],
                 }),
@@ -301,8 +301,8 @@ describe("moving around", () => {
         await run($, "APP-2")
         const { words, pressLabel } = await drawn($)
         const item = await words()
-        expect(item).toContain("The request is wrapped.")
-        expect(item).toContain("Ada**\n\nA comment is too.")
+        expect(item).toContain("Add a box\nRemove the menu")
+        expect(item).toContain("Ada**\n\nFirst\nSecond")
         await pressLabel("spec")
         const spec = await words()
         expect(spec).toContain("a: 1\nb: 2")

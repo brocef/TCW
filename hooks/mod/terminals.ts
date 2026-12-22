@@ -3,7 +3,8 @@ import type { EngineInterface } from "claude-code"
 /**
  * The terminals in which Claude Code's own drawing shows a link as its words
  * alone, by the name each gives itself. In any other, a link would print its whole
- * address. Each was seen to work in Claude Code 2.1.356.
+ * address. Seen in Claude Code 2.1.356 with each one's environment variables set, not
+ * in the programs themselves.
  */
 const SHOWING_LINKS = new Set(["iTerm.app", "ghostty", "WezTerm", "vscode"])
 

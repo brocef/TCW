@@ -519,7 +519,8 @@ warning: 'recipes-mobile' inherits its capabilities from project 'recipes', whic
 ### What a work item's record adds
 
 A work item's record also carries `parent`, `blocked-by`, `blocks` and
-`children` as full identifiers, and `path`, the item's folder on this machine.
+`children` as full identifiers, `path`, the item's folder on this machine, and
+`key`, its ticket key when the project keeps its items in Jira, else `null`.
 
 ## Standard error carries everything said to a person
 

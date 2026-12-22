@@ -55,9 +55,13 @@ function timeOf(at: number): string {
     })
 }
 
-/** What a person wrote, so that it can stand above other text. */
+/**
+ * What a person wrote, so that it can stand above other text. Its lines are left
+ * as they are: text typed in Jira comes without the marks of its lists, tables and
+ * code, so nothing says which lines belong together.
+ */
 function words(text: string): string {
-    return withClosedCode(withJoinedLines(clean(text)))
+    return withClosedCode(clean(text))
 }
 
 /** The request and the comments, as one Markdown text. */

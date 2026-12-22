@@ -372,8 +372,9 @@ standard output becomes the text. It gets:
     `item` is the item's record, as `tcw work show --json` prints it under `item`
     (`full-id`, `owner`, `title`, `stage`, `created`, `priority`, `effort`,
     `complexity`, `tags`, `assignee`, `parent`, `blocked-by`, `blocks`,
-    `children`, `path`, `untracked`), or `null` with no item. `full-id` is the
-    item's full identifier, and `owner` the ID of the project that owns it;
+    `children`, `path`, `untracked`, `key`), or `null` with no item. `key` is the
+    item's ticket key in Jira mode, and `null` otherwise. `full-id` is the item's
+    full identifier, and `owner` the ID of the project that owns it;
     `parent`, `blocked-by`, `blocks` and `children` hold full identifiers too.
     `request` is the item's request, cut to 64 KiB, in which case
     `body_truncated` is `true`, or `null`. `axis` is the same as

@@ -159,3 +159,13 @@ test("which commands change the list", () => {
     ])
         expect(changesItems(command), command).toBe(false)
 })
+
+test("a command with many options is judged quickly", () => {
+    const before = Date.now()
+    expect(
+        changesItems(
+            `run --name tcw${" --an-option value".repeat(25)} && git work new`
+        )
+    ).toBe(false)
+    expect(Date.now() - before).toBeLessThan(500)
+})

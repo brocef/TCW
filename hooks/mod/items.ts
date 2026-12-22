@@ -35,7 +35,7 @@ export function folderOf(id: string): string {
 }
 
 /** `tcw`, with any options of its own such as `-C <folder>`, up to its verb. */
-const TCW_WORK = String.raw`\btcw(?:\.exe)?(?:\s+-{1,2}[\w-]+(?:[ =](?:"[^"]*"|'[^']*'|[^\s-]\S*))?)*\s+work\s+`
+const TCW_WORK = String.raw`\btcw(?:\.exe)?(?:\s+--?\w[\w-]*(?:[ =](?:"[^"]*"|'[^']*'|[^\s-]\S*))?)*\s+work\s+`
 const CHANGES_ITEMS = new RegExp(
     `${TCW_WORK}(?:new|edit|advance|discard|move|rename|tickets\\s+adopt)(?![\\w-])`
 )
