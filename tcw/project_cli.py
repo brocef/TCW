@@ -109,7 +109,8 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         writes="a clone of each missing store and project, where its manifest entry "
                "places it",
         examples=["project provision", "project provision core --dry-run",
-                  "project provision --component work"])
+                  "project provision --component work",
+                  "project provision --branch core=feat/new-term"])
     p_provision.add_argument(
         "id", nargs="?", help="only this project and the projects it inherits from "
         "(its load order), and no store")
@@ -117,6 +118,14 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         "--component", action="append", choices=list(PROVISION_COMPONENTS),
         help="only this axis's store, and no project; repeat for more "
              "(default: every declared one)")
+    p_provision.add_argument(
+        "--branch", action="append", metavar="ID=BRANCH",
+        help="clone this project at this branch, not the one its manifest entry "
+             "names; repeat for more. Refused for a project already on this machine")
+    p_provision.add_argument(
+        "--try-branch", metavar="BRANCH",
+        help="clone every project at this branch where its repository has it, and at "
+             "its manifest entry's otherwise; an empty value is as if not given")
     p_provision.add_argument("--dry-run", action="store_true",
                              help="print the plan; contact nothing")
     p_provision.set_defaults(own_config=True, stores_written=(), func=_cmd_provision)

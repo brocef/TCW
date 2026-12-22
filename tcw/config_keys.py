@@ -8,10 +8,11 @@ TCW-106's naming rule (lower-case letters and digits joined by single
 hyphens), so `__` splits the two parts and no name stands for two keys.
 
 `known_keys` is the table of every key reachable through mappings in
-`.tcw/tcw-config.yaml`, with the kind of value each takes. It has two uses
-only: decoding a variable's key part, and, for `work.tags` and `work.jira`,
-deciding which keys a missing parent leaves undecided. Nothing reports a key
-of a file because the table lacks it.
+`.tcw/tcw-config.yaml`, with the kind of value each takes. It has three uses:
+decoding a variable's key part, and, for `work.tags` and `work.jira`,
+deciding which keys a missing parent leaves undecided; and `unknown_keys`,
+which `tcw validate` warns about (TCW-146). No other command says a word
+about a key the table lacks.
 
 Pure functions; the constants are imported lazily, as `built_in_values`
 does, since `tcw.work.config` imports `tcw.config`.
@@ -21,9 +22,12 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from difflib import get_close_matches
 from typing import Any, Mapping
 
 import yaml
+
+from tcw.project_files import follows_naming_rule
 
 KeyPath = tuple
 
@@ -263,3 +267,38 @@ def _credential_problems(name: str, mapping: dict) -> list[str]:
             f"a digit (the value is not shown)"
             for key, value in credentials.items()
             if not isinstance(value, str) or not VARIABLE.match(value)]
+
+
+#: The sections whose own keys `unknown_keys` checks. `work:` reports its keys
+#: as errors, and `user:` is refused whole in a shared file.
+_CHECKED_SECTIONS = ("taxonomy", "capabilities")
+#: Known, and an error in a shared file, so never offered as one to write there.
+_PERSONAL = {("user",)}
+
+
+def unknown_keys(mapping: Mapping) -> list[tuple[KeyPath, str]]:
+    """Each key of a shared `.tcw/tcw-config.yaml` that TCW does not know, at
+    the top level and directly under `taxonomy` and `capabilities`, with what
+    to say about it (TCW-146). A key that already has an error is left out: one
+    against the naming rule, one TCW removed, and a personal one."""
+    from tcw.store.base import REMOVED_LINK_KEYS
+    skipped = {"tcw-version", *REMOVED_LINK_KEYS, *(path[0] for path in _PERSONAL)}
+    found: list[tuple[KeyPath, str]] = []
+
+    def look(values: Mapping, at: KeyPath) -> None:
+        known = sorted(path[-1] for path in known_keys()
+                       if len(path) == len(at) + 1 and path[:-1] == at
+                       and path not in _PERSONAL)
+        for key in values:
+            if key in known or not follows_naming_rule(key) or (not at and key in skipped):
+                continue
+            near = get_close_matches(key, known, n=1)
+            found.append(((*at, key), "TCW does not know this key, so it is ignored; " + (
+                f"did you mean '{near[0]}'?" if near
+                else f"the known ones are {', '.join(known)}")))
+
+    look(mapping, ())
+    for section in _CHECKED_SECTIONS:
+        if isinstance(mapping.get(section), Mapping):
+            look(mapping[section], (section,))
+    return found

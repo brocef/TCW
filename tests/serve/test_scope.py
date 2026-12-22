@@ -79,7 +79,7 @@ def test_a_project_no_scope_covers_is_refused_with_the_clis_message(family, shar
     answer = shared.get("/api/work?scope=down&project=nosuch")
     assert answer.status == 400 and answer.json["code"] == "usage"
     cli = family.run("shared", "work", "list", "--scope", "down", "--project", "nosuch")
-    assert cli.code == 2
+    assert cli.code == 1
     assert answer.json["error"] in cli.err
 
 

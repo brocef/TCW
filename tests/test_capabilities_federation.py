@@ -390,6 +390,19 @@ def _two_parents(tmp_path):
     return child, str(shown), f"{other}.capabilities/a/thing"
 
 
+def test_an_object_that_settles_a_clash_is_an_override(tmp_path):
+    """A field it leaves out comes from the parent the view would show, and
+    `null` clears it (TCW-134: decided to stay, and written in the guide)."""
+    child, shown, other = _two_parents(tmp_path)
+    write_cap(tmp_path / shown.split(".")[0], "a/thing", Status="Partial", Gaps="theirs")
+    write_cap(tmp_path / other.split(".")[0], "a/thing", Status="Supported", Roles="roles/x")
+    write_cap(child, "a/thing", Status="Partial")
+    assert store(child).get_view("a/thing").fields["Gaps"] == "theirs"
+    assert "Roles" not in store(child).get_view("a/thing").fields
+    write_cap(child, "a/thing", Status="Supported", Gaps=None)
+    assert "Gaps" not in store(child).get_view("a/thing").fields
+
+
 def test_set_of_the_parent_the_view_does_not_show_is_refused(tmp_path):
     """Two parents declaring one path: the view shows one of them (TCW-112
     Design 2.5), and the other is not in the path's chain, so it cannot be

@@ -7,8 +7,8 @@ import pytest
 import yaml
 
 from tcw import scope as scope_module
-from tcw.errors import (ConfigError, InheritedUnavailable, NotFound, Unreachable,
-                        UsageError)
+from tcw.errors import (ConfigError, InheritedUnavailable, NotFound, UnknownProject,
+                        Unreachable, UsageError)
 from tcw.locate import Locator
 from tcw.scope import UNAVAILABLE, cover
 from tcw.store.base import (StoreDeclarationError, StoreLocationUnusable,
@@ -74,14 +74,25 @@ def test_a_sibling_is_neither_ancestor_nor_descendant(family, opened):
 
 def test_a_project_id_no_project_has_says_so(family, opened):
     # An ID no project has is not "neither an ancestor nor a descendant":
-    # the refusal says that no such project exists (exit 2 still).
-    with pytest.raises(UsageError) as raised:
+    # the refusal says that no such project exists, with exit code 1 as
+    # everywhere else (TCW-148).
+    with pytest.raises(UnknownProject) as raised:
         cover(family["shared"], "all", "nosuch")
     assert str(raised.value) == (
         "--project nosuch: 'nosuch' is not covered by --scope all in 'shared', "
         "which covers docs, shared, desktop, server, mobile; no project with ID "
         "'nosuch' is known or found near this one; check the spelling")
     assert opened == []
+
+
+@pytest.mark.parametrize("command", [
+    ["work", "list"], ["work", "show", "x"], ["taxonomy", "list"], ["taxonomy", "show", "x"],
+    ["taxonomy", "search", "x"], ["capabilities", "list"], ["capabilities", "show", "x"],
+    ["capabilities", "search", "x"]])
+def test_the_exit_code_of_a_project_not_covered(family, command):
+    for name, code in (("nosuch", 1), ("other", 2), ("Bad_Id", 2)):
+        done = family.run("shared", *command, "--project", name)
+        assert done.code == code, (name, done)
 
 
 def test_a_project_that_is_no_project_id_is_refused(family, opened):

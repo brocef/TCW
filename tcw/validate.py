@@ -852,6 +852,7 @@ def config_findings(project_root: Path) -> list[Finding]:
         findings.append(Finding("warning", LOCAL_FILE, TRACKED_PERSONAL_FILE))
     if personal_file_tracked(project_root, LOCAL_MANIFEST):         # TCW-107 1.9
         findings.append(Finding("warning", LOCAL_MANIFEST, TRACKED_PERSONAL_FILE))
+    findings += _unknown_key_findings(project_root)
     findings += _layout_version_findings(project_root)
     from tcw.migrate.progress import PROGRESS
     if (project_root / PROGRESS).is_file():
@@ -862,6 +863,18 @@ def config_findings(project_root: Path) -> list[Finding]:
     elif legacy_config(project_root):
         findings.append(Finding("warning", LEGACY_SENTINEL, LEFTOVER_LEGACY_FILE))
     return findings
+
+
+def _unknown_key_findings(project_root: Path) -> list[Finding]:
+    """A warning for each key of the shared file TCW does not know (TCW-146).
+    None for a file that cannot be read, which is reported as that."""
+    from tcw.config import _read, dotted
+    from tcw.config_keys import unknown_keys
+    mapping, _ = _read(project_root / SENTINEL, True, None)
+    if not isinstance(mapping, dict):
+        return []
+    return [Finding("warning", SENTINEL, f"{dotted(path)}: {message}")
+            for path, message in unknown_keys(mapping)]
 
 
 def _unfinished_migration(project_root: Path) -> str:

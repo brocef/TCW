@@ -74,6 +74,8 @@ class Planned:
     bound: Path | None = None
     comes_with: str | None = None      # the project whose clone brings it (7.7)
     group: frozenset = frozenset()
+    branch: str | None = None          # the branch the clone is made at
+    chosen: bool = False               # by `--branch`, not by its entry (TCW-189)
 
 
 @dataclass
@@ -87,6 +89,9 @@ class _Run:
     kept: dict = field(default_factory=dict)       # id -> (folder, asked_by)
     cloned: dict = field(default_factory=dict)     # id -> resolved repository folder
     attempted: set = field(default_factory=set)
+    branches: dict = field(default_factory=dict)   # id -> the `--branch` for it
+    try_branch: str | None = None                  # `--try-branch`
+    used: dict = field(default_factory=dict)       # resolved repository folder -> branch
 
     def say(self, line: str) -> None:
         print(line, file=self.out)
@@ -339,8 +344,18 @@ def _group_round(planned: list[Planned], run: _Run) -> list[Planned]:
             continue
         ids = frozenset(m.id for m in members)
         first = members[0]
+        asked = {m.id: run.branches[m.id] for m in members if m.id in run.branches}
+        if len(set(asked.values())) > 1:
+            options = ", ".join(f"--branch {pid}={branch}" for pid, branch in asked.items())
+            for m in members:
+                run.refuse(f"{m.id}: one clone in {path_text(m.target)} serves "
+                           f"{', '.join(sorted(ids))}, and it can be at one branch only: "
+                           f"{options}; none is fetched")
+            continue
         for m in members:
             m.group = ids
+            m.chosen = bool(asked)
+            m.branch = next(iter(asked.values())) if asked else m.placement.entry.branch
             m.comes_with = None if m is first else first.id
         kept += members
     order = {p.id: i for i, p in enumerate(planned)}
@@ -349,7 +364,7 @@ def _group_round(planned: list[Planned], run: _Run) -> list[Planned]:
 
 def _line(planned: Planned) -> str:
     entry = planned.placement.entry
-    at = f" at {entry.branch}" if entry.branch else ""
+    at = f" at {planned.branch}" if planned.branch else ""
     return f"→ {planned.id}: {entry.url}{at} → {path_text(planned.target)}"
 
 
@@ -466,6 +481,96 @@ def _changed_answer(registry, run: _Run) -> str | None:
     return None
 
 
+class CannotAsk(Exception):
+    """A repository could not be asked for its branches. Never read as "it has
+    no such branch" (TCW-189 Design 2)."""
+
+
+def has_branch(url: str, branch: str) -> bool:
+    """Whether the repository at `url` has a branch of exactly this name."""
+    from tcw.store.fs import _git, _git_reason, _no_prompt_env
+    name = f"refs/heads/{branch}"
+    try:
+        done = _git(["git", "ls-remote", "--heads", "--", url, name], capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", env=_no_prompt_env())
+    except FileNotFoundError:
+        raise CannotAsk("git is not installed") from None
+    if done.returncode != 0:
+        raise CannotAsk(_git_reason(done) or f"git exited {done.returncode}")
+    # git reads the name as a pattern, which may match others.
+    return any(line.partition("\t")[2] == name for line in done.stdout.splitlines())
+
+
+def _folder_here(registry, project_id: str, root: Path) -> Path | None:
+    """The folder of `project_id` on this machine, or None: not here, or
+    nothing this machine holds names it yet."""
+    known = registry.placement(project_id)
+    if known is not None and known.folder is not None:
+        return known.folder
+    try:
+        return registry.project_folder(project_id, root)
+    except (Unreachable, ProjectGraphError):
+        return None
+
+
+def refuse_present(root: Path, branches: dict, *, prefix: str, out=None) -> int:
+    """How many projects of `branches` are on this machine already, each
+    refused: TCW does not switch a checkout, and going on would leave the
+    commands that follow reading another branch than the one asked for
+    (TCW-189 Design 6). Asked before anything is fetched."""
+    from tcw.store.project import FsProjectRegistry
+    registry = FsProjectRegistry.open(Path(root))
+    registry.unreachable()                         # the walk, which records the answers
+    refused = 0
+    for project_id, branch in branches.items():
+        folder = _folder_here(registry, project_id, Path(root))
+        if folder is not None:
+            print(f"{prefix}: --branch {project_id}={branch}: '{project_id}' is already on "
+                  f"this machine at {path_text(folder)}, and TCW does not switch it; switch "
+                  f"it with git, or remove it and run this again", file=out or sys.stderr)
+            refused += 1
+    return refused
+
+
+def _left_as_they_are(registry, run: _Run) -> None:
+    """The line for `--try-branch` about the projects it does not touch: those
+    here already, but not the ones in the active project's own repository."""
+    here = repository_top(run.root)
+    names = []
+    for member in registry.scope_members("all"):
+        folder = _folder_here(registry, member.id, run.root) if member.id != \
+            registry.current.id else None
+        try:
+            if folder is not None and (here is None or repository_top(folder) != here):
+                names.append(member.id)
+        except RepositoryUnknown:
+            names.append(member.id)
+    if names:
+        run.say(f"already on this machine, and left at the branch they are on: "
+                f"{', '.join(names)}")
+
+
+def _unanswered(registry, run: _Run) -> None:
+    """Refuse each `--branch` this run did not act on (TCW-189 Design 7). One
+    refused already, and one whose project came with a clone at that very
+    branch, are answered."""
+    for project_id, branch in run.branches.items():
+        if project_id in run.attempted:
+            continue
+        folder = _folder_here(registry, project_id, run.root)
+        top = next((t for t in run.used if folder is not None
+                    and _below_folder(folder, t) is not None), None)
+        if top is None:
+            run.refuse(f"--branch {project_id}={branch}: this run came to no project "
+                       f"'{project_id}' to fetch; check the spelling, and that what "
+                       f"this command fetches includes it")
+        elif run.used[top] != branch:
+            at = f"branch '{run.used[top]}'" if run.used[top] else "its default branch"
+            run.refuse(f"--branch {project_id}={branch}: '{project_id}' came with the clone "
+                       f"in {path_text(top)}, which is at {at}; give --branch for the "
+                       f"project that clone was made for")
+
+
 def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
     """Checks (2) to (4) again on folders resolved again, then the clone."""
     from tcw.store.fs import FetchRefused, fetch_project
@@ -478,7 +583,24 @@ def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
         run.refuse(problem)
         return False
     entry = planned.placement.entry
-    run.say(_line(planned))
+    try:
+        if planned.chosen:
+            run.say(_line(planned))
+            if not has_branch(entry.url, planned.branch):
+                run.refuse(f"{planned.id}: {entry.url} has no branch '{planned.branch}'; "
+                           f"nothing was fetched for it")
+                return False
+        else:
+            if run.try_branch is not None:
+                run.say(f"→ {planned.id}: asking {entry.url} for a branch "
+                        f"'{run.try_branch}'")
+                if has_branch(entry.url, run.try_branch):
+                    planned.branch = run.try_branch
+            run.say(_line(planned))
+    except CannotAsk as error:
+        run.refuse(f"{planned.id}: could not ask {entry.url} for its branches: {error}; "
+                   f"nothing was fetched for it")
+        return False
 
     def recheck() -> Path:
         _, target, _, _ = _bound_problem(planned.placement, run.root, run.cloned, run.home)
@@ -486,7 +608,7 @@ def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
             planned.placement.repository_path))
 
     try:
-        fetch_project(entry.url, entry.branch, planned.target, project_id=planned.id,
+        fetch_project(entry.url, planned.branch, planned.target, project_id=planned.id,
                       subfolder=entry.subfolder, trusted=planned.trusted,
                       bound=planned.bound,
                       kept={k: v[0] for k, v in run.kept.items()}, group=planned.group,
@@ -496,18 +618,22 @@ def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
         run.refuse(str(refused))
         return False
     run.cloned[planned.id] = planned.target
+    run.used[planned.target] = planned.branch
     return True
 
 
 def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bool = False,
                        prefix: str = "tcw project provision", stores: tuple = (0, 0),
-                       home: Path | None = None, out=None) -> int:
+                       home: Path | None = None, out=None, branches: dict | None = None,
+                       try_branch: str | None = None) -> int:
     """The projects pass; returns the command's exit code (Design 7.13).
     `stores` is the stores pass's `(fetched, failed)`, counted in the last
-    line. The registry must have been checked valid (Design 7.14)."""
+    line. The registry must have been checked valid (Design 7.14), and no
+    project of `branches` be on this machine (`refuse_present`)."""
     from tcw.store.project import FsProjectRegistry, forget_registries, personal_manifest
     run = _Run(Path(root), prefix, Path(home) if home is not None else Path.home(),
-               out=out or sys.stderr, fetched=stores[0], failed=stores[1])
+               out=out or sys.stderr, fetched=stores[0], failed=stores[1],
+               branches=branches or {}, try_branch=try_branch)
     registry = FsProjectRegistry.open(run.root)
     active = registry.current.id
     if project_id is not None:
@@ -524,6 +650,8 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
             return codes.ERROR
         if folder is not None:
             run.say(f"{project_id}: already on this machine at {path_text(folder)}")
+    if try_branch is not None:
+        _left_as_they_are(registry, run)
     first = True
     missing_for_want: set[str] = set()
     while True:
@@ -540,7 +668,8 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
         for pid in ids:
             placement = _placement(registry, pid, project_id, run.root)
             if placement is None or placement.entry is None or placement.entry.url is None:
-                run.say(_unfetchable(registry, pid))
+                # A branch was asked for, so going on without it is no success.
+                (run.refuse if pid in run.branches else run.say)(_unfetchable(registry, pid))
                 missing_for_want.add(pid)
                 continue
             problem, ok = _check(placement, run)
@@ -554,7 +683,12 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
                 if p.comes_with is not None:
                     run.say(f"{p.id}: would come with the clone for '{p.comes_with}'")
                     continue
-                run.say(_line(p))
+                if try_branch is not None and not p.chosen:
+                    run.say(f"→ {p.id}: {p.placement.entry.url} at {try_branch} if the "
+                            f"repository has it, else at {p.branch or 'its default branch'} "
+                            f"→ {path_text(p.target)}")
+                else:
+                    run.say(_line(p))
                 run.say(f"{p.id}: would fetch into {path_text(p.target)}")
                 run.say(f"{p.id}: any projects it names cannot be listed until it is fetched")
             break
@@ -603,6 +737,8 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
                           if holders else "correct it"))
             break
         _keep(registry, run)
+    if not dry_run:
+        _unanswered(registry, run)
     if run.failed:
         run.say(f"fetched {run.fetched}, failed {run.failed}; what was fetched stays, and "
                 f"running the command again fetches the rest")

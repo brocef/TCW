@@ -95,6 +95,29 @@ def _unknown(raw: dict, known: tuple[str, ...], where: KeyPath,
         problems.add((*where, key), f"unknown key; expected one of {', '.join(known)}")
 
 
+def name_problems(raw: Any) -> list[ConfigProblem]:
+    """What is wrong with a `work.jira` whoever reads it: a block that is not
+    a mapping, and a key TCW does not know. For a project that holds the
+    settings only for the projects inheriting from it (TCW-145), where a key
+    that is missing may be set by one of them."""
+    where = ("work", "jira")
+    problems = _Problems()
+    if raw is None:
+        return problems
+    block = _mapping(raw, where, problems)
+    if block is None:
+        return problems
+    _unknown(block, KEYS, where, problems)
+    for key, known in (("credentials", CREDENTIAL_KEYS), ("fields", FIELD_KEYS),
+                       ("priorities", PRIORITIES)):
+        if block.get(key) is None:
+            continue
+        inner = _mapping(block[key], (*where, key), problems)
+        if inner is not None:
+            _unknown(inner, known, (*where, key), problems)
+    return problems
+
+
 def _missing(raw: dict, required: tuple[str, ...], where: KeyPath,
              problems: _Problems) -> bool:
     absent = [k for k in required if k not in raw]

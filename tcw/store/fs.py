@@ -63,7 +63,7 @@ from tcw.store.base import (
     incomplete, is_slug, missing_parts, slugify, StaleRevision,
     parse_repository_declaration, ProvisionResult, RepositoryDeclaration,
     StoreDeclarationError, StoreLocationUnusable, StoreNotProvisioned,
-    CAP_STATUS_REQUIRES, status_requirement_problems,
+    CAP_STATUS_REQUIRES, DELEGATED, delegated_problems, status_requirement_problems,
     StoreProvisioner, TaxonomyStore, Term, TermDetail, text_matches,
 )
 from tcw.store import config_edit
@@ -3453,6 +3453,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 hint = "<capability>" if field == "Blocked by" else "<what is missing>"
                 raise UsageError(f"{problem}: give it with --field '{field}={hint}'; "
                                  f"nothing was written")
+            for _, problem in delegated_problems(meta):
+                raise UsageError(f"{problem}; nothing was written")
         # Said once every refusal has passed, so it never names a folder that
         # is not made; a path inside the parent's is nested, whoever holds it.
         if parent_cap is not None and not flat and report is not None \
@@ -3810,6 +3812,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             if selected is None:
                 return [Finding("error", self._where(self.root),
                                 f"no such capability: {identifier}")]
+            path_asked = path
             paths = [path] if own else []
             if own:
                 problems += self._shape_findings(path)
@@ -3876,6 +3879,9 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             declared=declared_parents)
         if identifier is None and view is not None:
             problems += [self._store_finding(w, "warning") for w in self.view_warnings()]
+        if view is not None:
+            problems += self._unset_findings(
+                view, view.paths() if identifier is None else [path_asked])
         return problems
 
     def _field_findings(self, path: str, f: dict, *, combined: bool) -> list[Finding]:
@@ -3905,6 +3911,32 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if combined:
             for problem in status_requirement_problems(f):
                 found(problem)
+            for key, problem in delegated_problems(f):
+                found(f"{problem}; clear it with --field '{key}='")
+        return out
+
+    def _unset_findings(self, view, id_paths) -> list[Finding]:
+        """A warning for each capability another project left to this one: its
+        status here is `Delegated`, and this project did not write that
+        itself (TCW-188 Design 3, 4). Asked of the view, since a project that
+        set nothing has no record of its own to check."""
+        out = []
+        for path in sorted(id_paths):
+            try:
+                found = view.combined(path)
+            except (StateFileProblem, yaml.YAMLError):
+                continue                  # reported by the checks of that file
+            if found is None or found.fields.get("Status") != DELEGATED:
+                continue
+            by = found.declared_by.get("Status")
+            if by == self.project_id:
+                continue
+            out.append(Finding(
+                "warning", self._where(path),
+                f"its status is {DELEGATED} by '{by}', and '{self.project_id}' has "
+                f"not set its own: set one with tcw capabilities set {path} --status "
+                f"<status>, or set {DELEGATED} to leave it to the projects that "
+                f"inherit from '{self.project_id}'"))
         return out
 
     def _validation_resources(self, identifier: str) -> list[Path]:

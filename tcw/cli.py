@@ -107,7 +107,8 @@ def run_init(components: list[str], project_id: str | None = None,
 
 def run_provision(components: list[str], *, dry_run: bool = False,
                   prefix: str = "tcw project provision", project_id: str | None = None,
-                  projects: bool = True) -> int:
+                  projects: bool = True,
+                  branches: dict | None = None, try_branch: str | None = None) -> int:
     """Make this project's declared component stores usable here.
 
     The only command in `tcw` that clones a repository, and it does so only
@@ -170,9 +171,15 @@ def run_provision(components: list[str], *, dry_run: bool = False,
         except ValueError as error:
             print(f"{prefix}: {error}", file=sys.stderr)
             return 1
+    if branches:
+        # Before the stores are fetched: a refused command fetches nothing.
+        from tcw.provision import refuse_present
+        if refuse_present(project_root, branches, prefix=prefix):
+            return 1
     if project_id is not None:
         from tcw.provision import provision_projects
-        return provision_projects(project_root, project_id, dry_run=dry_run, prefix=prefix)
+        return provision_projects(project_root, project_id, dry_run=dry_run, prefix=prefix,
+                                  branches=branches, try_branch=try_branch)
 
     declared: list[tuple[str, object]] = []
     problems: list[str] = []
@@ -226,13 +233,15 @@ def run_provision(components: list[str], *, dry_run: bool = False,
         return 1 if failed else 0
     from tcw.provision import provision_projects
     return provision_projects(project_root, dry_run=dry_run, prefix=prefix,
-                              stores=(fetched, failed))
+                              stores=(fetched, failed), branches=branches,
+                              try_branch=try_branch)
 
 
 def _cmd_provision(args: argparse.Namespace) -> int:
     # The error lines name the command as it was typed (TCW-115 plan, choice 23).
     from tcw.errors import UsageError
     from tcw.project_files import validate_project_id
+    branches, try_branch = _branch_options(args)
     project_id = getattr(args, "id", None)
     if project_id is not None:
         if args.component:
@@ -243,10 +252,40 @@ def _cmd_provision(args: argparse.Namespace) -> int:
         except ValueError as error:
             raise UsageError(str(error)) from None
         return run_provision([], dry_run=args.dry_run, prefix=args._command,
-                             project_id=project_id)
+                             project_id=project_id, branches=branches,
+                             try_branch=try_branch)
     return run_provision(args.component or list(PROVISION_COMPONENTS),
                          dry_run=args.dry_run, prefix=args._command,
-                         projects=not args.component)
+                         projects=not args.component, branches=branches,
+                         try_branch=try_branch)
+
+
+def _branch_options(args: argparse.Namespace) -> tuple[dict[str, str], str | None]:
+    """`--branch` as `{project ID: branch}`, and `--try-branch`, None when it
+    is empty: a CI variable that names a pull request's branch is empty
+    outside one (TCW-189 Design 2, 8)."""
+    from tcw.errors import UsageError
+    from tcw.project_files import validate_project_id
+    if args.component and (args.branch or args.try_branch is not None):
+        raise UsageError("--branch and --try-branch are for projects, and --component "
+                         "fetches none")
+    branches: dict[str, str] = {}
+    for text in args.branch or ():
+        project_id, equals, branch = text.partition("=")
+        if not equals or not branch:
+            raise UsageError(f"--branch {text}: write it as <project ID>=<branch>")
+        try:
+            validate_project_id(project_id)
+        except ValueError as error:
+            raise UsageError(f"--branch {text}: {error}") from None
+        if branches.setdefault(project_id, branch) != branch:
+            raise UsageError(f"--branch names two branches for '{project_id}': "
+                             f"'{branches[project_id]}' and '{branch}'")
+    for option, branch in [*(("--branch", b) for b in branches.values()),
+                           ("--try-branch", args.try_branch or "")]:
+        if branch.startswith("-"):
+            raise UsageError(f"{option}: '{branch}' cannot be a branch: it starts with '-'")
+    return branches, args.try_branch or None
 
 
 def _cmd_init(args: argparse.Namespace) -> int:

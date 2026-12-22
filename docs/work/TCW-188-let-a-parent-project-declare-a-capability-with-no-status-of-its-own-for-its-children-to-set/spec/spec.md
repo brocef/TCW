@@ -51,7 +51,7 @@ No new operation. A status is a value in a record, and the warning reads the com
 4. Three levels: the middle project writes `Delegated`. It gets no warning; the lowest gets one that names the middle one.
 5. `Delegated` with `Gaps` is an error in `validate`, also when `Gaps` is inherited, and is refused by `add` with exit code 2.
 6. `tcw capabilities drift` in the child lists the capability until it has a status there.
-7. `tcw validate <path>` for one inherited capability gives the same warning.
+7. The check of one capability, which the web app runs after a save, gives the same warning for an inherited one.
 8. The web app's status field offers `Delegated`.
 
 ### Coverage
