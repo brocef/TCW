@@ -1,4 +1,5 @@
 import { folderOf, itemNamed } from "./items"
+import { withJoinedLines } from "./lines"
 import { withClosedCode } from "./parts"
 import type { ItemCopy, ItemList, Pane, Place } from "./types"
 
@@ -54,19 +55,24 @@ function timeOf(at: number): string {
     })
 }
 
+/** What a person wrote, so that it can stand above other text. */
+function words(text: string): string {
+    return withClosedCode(withJoinedLines(clean(text)))
+}
+
 /** The request and the comments, as one Markdown text. */
 export function itemText(copy: ItemCopy | undefined): string {
     if (copy === undefined || copy.readAt === null) return ""
     const comments = copy.comments.map(({ at, author, text }) =>
         [
             `**${[at.replace("T", " ").replace(/:\d\dZ$/, " UTC"), author].filter(Boolean).join(", ")}**`,
-            withClosedCode(text),
+            words(text),
         ].join("\n\n")
     )
     return clean(
         [
             "## Request",
-            withClosedCode(copy.request ?? "This item has no request."),
+            words(copy.request ?? "This item has no request."),
             comments.length > 0 ? "## Comments" : "This item has no comments.",
             ...comments,
         ].join("\n\n")
@@ -79,7 +85,9 @@ export function documentText({ document }: Pane): string {
     const text = clean(document.text)
     if (!/\.md$/i.test(document.path)) return `\`\`\`\`yaml\n${text}\n\`\`\`\``
     // Properties at the top of a file would be drawn as a heading.
-    return text.replace(/^---\n([\s\S]*?)\n---\n/, "```yaml\n$1\n```\n")
+    return withJoinedLines(
+        text.replace(/^---\n([\s\S]*?)\n---\n/, "```yaml\n$1\n```\n")
+    )
 }
 
 /** Without the control characters Claude Code refuses to draw. */

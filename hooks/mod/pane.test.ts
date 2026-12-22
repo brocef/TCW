@@ -279,6 +279,36 @@ describe("moving around", () => {
         expect(await words()).toContain("part 1 of 2")
     })
 
+    test("lines wrapped by hand are joined in a document, a request and a comment", async ($, on) => {
+        const { start, run } = session(on, {
+            show: () =>
+                json({
+                    ...FULL_ITEM,
+                    request: "The request\r\nis wrapped.",
+                    comments: [
+                        {
+                            at: "2026-01-06T10:00:00Z",
+                            author: "Ada",
+                            text: "A comment\nis too.",
+                        },
+                    ],
+                }),
+            files: {
+                [SPEC]: "---\na: 1\nb: 2\n---\nThe spec\nis wrapped.\n",
+            },
+        })
+        await start($)
+        await run($, "APP-2")
+        const { words, pressLabel } = await drawn($)
+        const item = await words()
+        expect(item).toContain("The request is wrapped.")
+        expect(item).toContain("Ada**\n\nA comment is too.")
+        await pressLabel("spec")
+        const spec = await words()
+        expect(spec).toContain("a: 1\nb: 2")
+        expect(spec).toContain("The spec is wrapped.")
+    })
+
     test("a file that is not Markdown, and properties at the top, are shown as code", async ($, on) => {
         const { start, run } = session(on, {
             files: {
