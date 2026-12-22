@@ -21,6 +21,7 @@ from typing import Any, Callable
 from tcw.errors import BackendError, InheritedUnavailable, NotFound, UsageError
 from tcw.ids import FullId, identity, inherited_keys, parent_text, sort_input
 from tcw.labels import Filter, matches, row_matches
+from tcw.limit import by_owner, cut, print_sections
 from tcw.output import own_only_line
 from tcw.scope import UNAVAILABLE, Covered, not_its_project
 from tcw.store.base import (UNAVAILABILITY_ERRORS, ProjectView, ScopeObject, ScopeRow,
@@ -514,10 +515,12 @@ def list_document(covered: Covered, axis: str, read: TreeRead,
             **({} if projects is None else {"projects": projects})}
 
 
-def print_rows(covered: Covered, axis: str, as_json: bool, **filters) -> int:
+def print_rows(covered: Covered, axis: str, as_json: bool, *, limit: int | None = None,
+               **filters) -> int:
     """A `list` or `search` over `covered`: the warnings, then one full
     identifier per line, or the `--json` document; the exit code is the
-    active project's, as today (`left_out`)."""
+    active project's, as today (`left_out`). With `limit`, the rows of each
+    project come together, the first ones of each (TCW-50)."""
     from tcw.output import left_out, print_json, say
     read = listing(covered, axis, **filters)
     covered.warn(LEFT_OUT[axis][0], say)
@@ -525,7 +528,16 @@ def print_rows(covered: Covered, axis: str, as_json: bool, **filters) -> int:
         for warning in read.store.view_warnings(
                 {r.obj.full_id.id_path for r in read.rows}):
             say(f"warning: {warning}")
-    if as_json:
+    if limit is not None:
+        gone = covered.unavailable()
+        sections = cut(by_owner(read.rows, [m.id for m in covered.wanted()
+                                            if m.id not in gone],
+                                lambda row: row.obj.owner), limit)
+        print_sections(sections, None if as_json else lambda row: row.obj.full_id)
+        read.rows = [row for section in sections for row in section.rows]
+        if as_json:
+            print_json(None, list_document(covered, axis, read))
+    elif as_json:
         print_json(None, list_document(covered, axis, read))
     else:
         for row in read.rows:

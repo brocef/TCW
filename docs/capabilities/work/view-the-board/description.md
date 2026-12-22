@@ -21,3 +21,7 @@ how many were, names their keys, and names tcw migrate.
 Items are listed at any depth of the work store, each by its id-path.
 
 `--scope` chooses which projects the board covers ([Choose which projects a list or show command covers](tcw://tcw.capabilities/cli/choose-which-projects-a-list-or-show-command-covers)): `own`, the default, is my project alone; `up` adds each ancestor's own items, `down` each descendant's, and `all` both, each project with its own items, in scope order. `--project <id>` keeps one covered project's items. `--parent <item>` finds an epic's parts filed in any covered project, and `children` and `blocks` in each record are computed across the scope. A project the scope covers that is not on this machine, or cannot be read, is named on standard error as `warning: '<id>' is unavailable, so …`, with its reason, and in the `--json` document's `projects`; the command still exits 0.
+
+`--sort created`, `priority`, `effort` or `title` orders each project's items: by default the newest, the most urgent, the least effort and A first, and `--order asc` or `desc` chooses the direction. An item with no value for the key comes last, and a child comes after its parent. Without `--sort`, items come in the order they are kept in.
+
+`--limit <n>` prints the first `n` rows of each project the command covers, each project's together, and says on standard error how many there are, as `# <project> (2 of 5)`, and how many were left out; `0` gives the counts alone and `-1` every row. Without it, everything is printed.
