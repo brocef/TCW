@@ -8,6 +8,13 @@ After each step, run together: the tests that read the guides, skills and
 ledgers, `tcw validate`, and `pnpm prettify:check`. The full suite runs at the
 end of each part.
 
+**The gate.** Move the item to `implement`, and commit the start file that
+writes, before step 3. Every rename command also rewrites this item's own
+`capabilities.yaml`: after steps 3 and 6, put the old identifiers back under
+`removed:`. Then run the gate with the worktree's `tcw`
+(`tcw work advance TCW-276 --dry-run`) and read what it names. After step 7 the
+item is moved by hand, so the gate is run this way before each hand move.
+
 ## Part A: the model guide
 
 1. **Contents test.** Create `tests/test_guide_contents.py`: for each file in
@@ -25,12 +32,15 @@ end of each part.
    point `work/configure-procedures`, `work/run-a-procedure`,
    `work/run-a-lifecycle-stage`, `work/configure-the-work-lifecycle` and
    `work/declare-which-documents-track-which-changes` at them, and rename
-   `work/read-the-documentation-gate-for-a-change`. Use the definitions in the
+   `work/read-the-documentation-gate-for-a-change`, its display name and the
+   text of links to it included. Use the definitions in the
    reports, following `tcw taxonomy procedure create` and
    `tcw capabilities procedure create`. Proof: `tcw validate`.
 4. **`docs/guide/configuration.md`**, by its report, with "Turning stages on
    and off" as the title for stages. In the same step:
     - correct the sentence on the output limit, and state no default values;
+    - bring in inherited tags, and the refused `tags rm` sample, from the work
+      guide, so this guide is complete when the user reads it;
     - before cutting a hook detail, find it in
       `skills/configure/references/work.md`, and add it there if it is missing;
     - update the links listed in part 6 of the report, in the guides,
@@ -51,19 +61,23 @@ end of each part.
 
 6. **The rest of the terms and capabilities** in `capabilities.yaml`. Use
    `tcw taxonomy rename` and `move`, and `tcw capabilities rename`, for renames,
-   so that references follow. Rename each test's mention, such as the one in
-   `tests/test_ledger_3_0.py:25`. Proof: `tcw validate`; every declared object
+   so that references follow, then edit each display name, description
+   and link text by hand. Update `tests/test_ledger_3_0.py:25` and `:48`, and
+   the reason at `tests/doc_vocabulary.py:42`. Proof: `tcw validate`; every declared object
    exists, or is gone if it was removed.
 7. **The gate's name.** `tcw/work/model.py`: the constant's value becomes
    `ledger`, and the names in `tcw/work/model.py`, `tcw/work/gates.py`,
-   `tcw/work/advance.py` and `tcw/validate.py` follow. Change
+   `tcw/work/advance.py` and `tcw/validate.py` follow, except
+   `records_problems` and `RecordsReader`, which name what is read, not the gate. Change
    `tests/work/test_advance.py`, `tests/work/test_gates.py`,
    `tests/work/test_stage_table.py` and `tests/test_examples.py` first, and see
-   them fail. Then `skills/capabilities/SKILL.md`, `examples/unary/README.md`,
+   them fail. Then `skills/capabilities/SKILL.md`,
+   `skills/configure/references/work.md`, `examples/unary/README.md`,
    `.tcw/prompts/lifecycle/review.md`, `evals/seed_fixture.py`,
    `evals/evals.json`, and the guides. Proof: criterion 6.
 8. **`docs/guide/multi-repo.md`**, with what comes in from the work, Jira and
-   taxonomy guides.
+   taxonomy guides, and `ALLOWED` in `tests/test_one_owner_per_fact.py` if the
+   manifest paragraph changes.
 9. **`docs/guide/cli.md`**, with "Git State", how overrides are marked, and the
    names of people. `tests/test_cli_guide.py:12` takes the new heading.
 10. **`docs/guide/taxonomy-and-capabilities.md`**, with `ALLOWED` in
@@ -79,8 +93,10 @@ end of each part.
     since TCW-270 changes it too.
 
 Each of steps 8 to 14 also updates every link in part 6 of its report. A text
-that moves is added to its new home before it is cut. Guides that receive text
-come before those that give it, so nothing is missing in between. Proof for
+that moves is added to its new home before it is cut. Where a guide
+finished earlier receives text, it is opened again for it. Links are found by
+searching for the heading, since the line numbers in the reports go out of date.
+Before steps 9, 11, 13 and 14, merge `main` in, for TCW-270. Proof for
 each: the contents and link tests, and a search for `record` in that guide
 (criterion 4).
 
@@ -102,7 +118,9 @@ each: the contents and link tests, and a search for `record` in that guide
 21. `docs/release-notes/upcoming/` and `docs/changelogs/upcoming/`: one file
     each, named by this item's folder. The notes say that guide sections were
     renamed, so old links may not reach them, and that `records gate:` is now
-    `ledger gate:`.
+    `ledger gate:`. As 4.5.0 is cut but not
+    published, both are then folded into its files, and
+    `docs/changelogs/v4.5.0.md` takes the gate's new name.
 
 ## Verification
 

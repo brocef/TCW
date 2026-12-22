@@ -34,6 +34,39 @@ changed:
     - tcw.capabilities/web/editing
     - tcw.capabilities/web/choose-a-theme
     - tcw.capabilities/web/pick-references-and-known-values-from-suggestions
+    - tcw.capabilities/capabilities/add-a-capability
+    - tcw.capabilities/capabilities/browse-capabilities-by-status
+    - tcw.capabilities/capabilities/configure-writing-instructions
+    - tcw.capabilities/capabilities/read-a-capability
+    - tcw.capabilities/capabilities/read-the-writing-instructions
+    - tcw.capabilities/capabilities/remove-a-capability
+    - tcw.capabilities/capabilities/search-capabilities
+    - tcw.capabilities/capabilities/see-each-projects-status-for-a-capability
+    - tcw.capabilities/capabilities/set-a-capabilitys-status
+    - tcw.capabilities/capabilities/validate-capabilities
+    - tcw.capabilities/cli/change-objects-only-in-the-project-that-owns-them
+    - tcw.capabilities/cli/name-any-tcw-object-by-its-full-identifier
+    - tcw.capabilities/cli/read-a-file-by-the-format-version-it-records
+    - tcw.capabilities/cli/run-a-command-as-if-started-in-another-folder
+    - tcw.capabilities/cli/scaffold-the-doc-trees
+    - tcw.capabilities/cli/see-how-a-project-is-assembled
+    - tcw.capabilities/skills/capabilities
+    - tcw.capabilities/skills/capabilities-create
+    - tcw.capabilities/skills/extras-sync-records
+    - tcw.capabilities/taxonomy/browse-the-term-forest
+    - tcw.capabilities/taxonomy/change-a-terms-parent
+    - tcw.capabilities/taxonomy/override-an-inherited-term
+    - tcw.capabilities/taxonomy/read-a-term
+    - tcw.capabilities/taxonomy/remove-a-local-term
+    - tcw.capabilities/taxonomy/search-terms
+    - tcw.capabilities/work/advance-a-work-item
+    - tcw.capabilities/work/decompose-a-work-item-into-children
+    - tcw.capabilities/work/discard-a-work-item
+    - tcw.capabilities/work/keep-work-items-in-jira
+    - tcw.capabilities/work/move-a-work-item
+    - tcw.capabilities/work/read-a-work-item
+    - tcw.capabilities/work/rename-a-work-item
+    - tcw.capabilities/work/view-the-board
 removed:
     - tcw.capabilities/work/read-the-documentation-gate-for-a-change
     - tcw.capabilities/work/declare-capability-changes-in-a-child-projects-ledger
@@ -86,6 +119,8 @@ taxonomy:
         - tcw.taxonomy/work-item/transition
         - tcw.taxonomy/work-item/round
         - tcw.taxonomy/work-item/comment
+        - tcw.taxonomy/format-version
+        - tcw.taxonomy/label
     removed:
         - tcw.taxonomy/record-layout
         - tcw.taxonomy/project-registry

@@ -16,6 +16,8 @@ No user gains or loses an ability. `capabilities.yaml` declares the changes:
   says "child project" for any other project.
 - **Corrected descriptions and links:** the reasons are in the audit of the
   guide each one came from.
+- **Reworded only (35):** entries that call an object a "record", or use
+  another retired word.
 
 ## Problem
 
@@ -88,11 +90,17 @@ No user gains or loses an ability. `capabilities.yaml` declares the changes:
    `docs/development/documentation.md`. Text is cut only where the document
    that owns the fact already states it; otherwise it moves there first.
 7. **Links.** Every link in the repository to a changed heading is updated,
-   except under `docs/work/`, which is history.
+   except under `docs/work/`, which is history. The one exception is what
+   TCW's own rename commands rewrite there: the full identifiers in other
+   items' `capabilities.yaml`.
 8. **The gate's name.** "Records gate" becomes "ledger gate" in what `tcw`
    prints (`tcw/work/advance.py:216` builds it from the constant at
    `tcw/work/model.py:331`), the skills, the guides, this repository's prompts
-   and the evals. Upgrade guides and old changelogs keep the old name.
+   and the evals. Its other names, "the records check"
+   (`skills/configure/references/work.md:284`) and "the capability-records gate"
+   (`docs/capabilities/work/discard-a-work-item`), change too, and so does
+   `docs/changelogs/v4.5.0.md`, since 4.5.0 is not published. Upgrade guides and
+   the changelogs of published versions keep the old name.
 9. **Order.** First the rule, the terms `configuration.md` needs, and
    `configuration.md` itself; then the user reviews it. The other nine guides
    follow.
@@ -101,7 +109,9 @@ No user gains or loses an ability. `capabilities.yaml` declares the changes:
 
 No new operation, and none changes. The gate keeps its behavior; only its
 printed name changes. Terms and capabilities are renamed with the existing
-`tcw taxonomy rename`, `move` and `tcw capabilities rename`.
+`tcw taxonomy rename`, `move` and `tcw capabilities rename`. Those change the
+path only; the display name, the description and the text of links to it are
+edited by hand.
 
 ## Use cases
 
@@ -111,7 +121,7 @@ printed name changes. Terms and capabilities are renamed with the existing
 - **S-3, backend:** the gate runs, and is named, the same way for files and
   Jira.
 - **S-9, upgrades:** a script that matches the text `records gate:` stops
-  matching. Exit codes, which scripts are told to use, do not change. No file
+  matching. Comments already saved by a forced move keep the old name. Exit codes, which scripts are told to use, do not change. No file
   format or key changes.
 - **S-13, records without the work system:** its title and text use the word
   "record" and are brought into line.
@@ -129,7 +139,10 @@ S-2; 8, a single project pays nothing; 9, see S-9; 10, no setup is claimed.
 2. A test fails when a guide's Contents list differs from its headings in text,
    order, level or link. Removing a line, or renaming a heading, makes it fail.
 3. Every new, renamed and corrected object in `capabilities.yaml` is in the
-   ledgers, and `tcw validate` reports no errors.
+   ledgers with a display name that matches its path, `tcw validate` reports no
+   errors, and the ledger gate, run by the worktree's own `tcw`, accepts this
+   item. Each `changed` object is also compared by eye with the change its audit
+   asks for, because a rename elsewhere can alter it and satisfy the gate.
 4. In `docs/guide/`, `docs/taxonomy/` and `docs/capabilities/`, a search for
    `record` as a whole word finds only the verb, a name under Non-goals, quoted
    output, or a meaning that is not an object. The implement round lists what
@@ -137,10 +150,12 @@ S-2; 8, a single project pays nothing; 9, see S-9; 10, no setup is claimed.
 5. `docs/development/documentation.md` states design rules 1, 2 and 4, and its
    links to guide headings resolve.
 6. A move the gate refuses prints `ledger gate:`, and a search for
-   `records gate` in the files named in design 8 finds nothing.
+   `records gate`, `records check` or `capability-records` in the files named in
+   design 8 finds nothing.
 7. Each wrong statement listed in `combined.md` is corrected.
 8. Every fact cut from a guide is found in the document that owns it. The
-   review checks this against the difference, section by section.
+   implement round has a table of each passage cut and where the fact now is;
+   the reviewer checks every row.
 9. The full test suite passes.
 
 ### Coverage
@@ -164,7 +179,8 @@ S-2; 8, a single project pays nothing; 9, see S-9; 10, no setup is claimed.
   stay the same.
 - **Two names for one thing remain:** "Metadata Layout" and the
   `record-layout` key. The section and the term both name the key.
-- **Another session works in this checkout** and TCW-270 changes the AI harness
-  guide. Work happens in a worktree, and that guide is done late.
+- **Another session works in this checkout** and TCW-270 changes the AI
+  harness, work, command line and Jira guides. Work happens in a worktree, and
+  `main` is merged into it before each of those guides is started.
 - **4.5.0 is open,** so this work joins it, and the full suite must run again
   before its tags move.

@@ -38,7 +38,9 @@ The user answered its open questions the same day; see "Decided by the user".
 - **Other projects' items** (jira, work) and "A parent not on this machine"
   (taxonomy-and-capabilities) go to multi-repo, although its own report, written
   first, expected nothing to move in.
-- **Into cli:** "How records mark overrides", "Names of people" and Git State.
+- **Into cli:** "How records mark overrides", "Names of people" and "Git State", as a `###` under "Commands".
+- **How each harness delivers composed text** is explained in the AI harness
+  guide; the configuration guide keeps one sentence and a link.
 
 ## Decided by the user
 
@@ -77,3 +79,12 @@ Checked against the repository when the reports were combined:
 - The configuration guide says a script over the output limit "contributes
   nothing"; the whole prompt fails.
 - `parent-link` is misleading about creating work in a child project.
+- `load-order` and `cli/read-ancestors-in-one-load-order` leave out that
+  `tcw project info` prints the warning too.
+- `override` leaves out that labels combine key by key.
+- `work-item/comment` and `work/comment-on-a-work-item` say only a forced move
+  or a discard saves its reason; any move given a reason does.
+- The work guide says one command changes a stage, then names two.
+- The linking guide says the namespace is the store an object is in; it is the
+  kind of object, which tells you the store.
+- Anything else a report calls wrong in its sections 4 and 5.
