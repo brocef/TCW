@@ -17,6 +17,8 @@ A project ID that no project has gives exit code 1 in `tcw work show nosuch.work
 - A project that exists and that the scope does not cover: the command was asked for something that cannot be asked, and stays 2.
 - A value that is not a project ID at all, such as `Bad_Id`: stays 2.
 - The wording of the messages.
+- `tcw work show nosuch.work/x --project other`: the two name different projects, which is a mistake in the command whether or not either exists, and nothing is looked up. It stays 2.
+- A write that names an object of another project, such as `tcw capabilities set nosuch.capabilities/x`: a command changes only its own project's objects, so it is refused with 3 before any project is looked for.
 
 ## Design
 

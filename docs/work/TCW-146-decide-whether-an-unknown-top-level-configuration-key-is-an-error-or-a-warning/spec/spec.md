@@ -20,7 +20,7 @@ In a copy of an example project, `taxonmy:` with a `path:` under it, added to `.
 
 ## Design
 
-1. `tcw validate` reads the project's own files, `.tcw/tcw-config.yaml` and `.tcw/tcw-config.local.yaml`, and the user-wide file, as the configuration reader already does, and warns for each key that `known_keys()` (`tcw/config_keys.py`) does not hold: `<key>: TCW does not know this key, so it is ignored; the known ones are …`. The finding names the file.
+1. `tcw validate` warns for each key of `.tcw/tcw-config.yaml` that `known_keys()` (`tcw/config_keys.py`) does not hold: `<key>: TCW does not know this key, so it is ignored; the known ones are …`. The finding names the file. The personal file and the user-wide file need no such check: what they may set is a fixed list, and anything else in them is already an error (`_allowed`, `tcw/config.py:611`).
 2. A key that breaks the naming rule is already an error and gets no second finding.
 3. A key TCW removed and refuses (`projects`, `connected-projects`) keeps its own error, and gets no warning.
 4. A key one edit away from a known one is named: `did you mean 'taxonomy'?`.
@@ -36,7 +36,7 @@ S-9 (projects on different versions of TCW): a key a newer TCW added gives a war
 ## Acceptance criteria
 
 1. `taxonmy:` in the shared file: one warning naming the file, the key and `taxonomy`; exit code 0.
-2. The same in the personal file and in the user-wide file names that file.
+2. The same key in the personal file is still the error it is today, and is said once.
 3. `taxonomy.pth` is reported; `taxonomy.path` is not.
 4. Every key of `known_keys()` and `tcw-version` gives no warning.
 5. A key against the naming rule, or a removed one, gives its error and no warning.
@@ -47,7 +47,7 @@ S-9 (projects on different versions of TCW): a key a newer TCW added gives a war
 | #   | 1 the check | 2 naming rule | 3 removed keys | 4 the suggestion |
 | --- | ----------- | ------------- | -------------- | ---------------- |
 | 1   | `test_an_unknown_key_is_a_warning` | n/a (a valid name) | n/a (never a key) | the same test |
-| 2   | `test_the_file_that_holds_it_is_named` | n/a | n/a | n/a |
+| 2   | `test_the_personal_file_keeps_its_error` | n/a | n/a | n/a |
 | 3   | `test_a_key_of_a_section` | n/a | n/a | the same test |
 | 4   | `test_every_known_key_is_silent` | n/a | n/a | n/a |
 | 5   | n/a | `test_a_key_with_an_error_gets_no_warning` | the same test | n/a |

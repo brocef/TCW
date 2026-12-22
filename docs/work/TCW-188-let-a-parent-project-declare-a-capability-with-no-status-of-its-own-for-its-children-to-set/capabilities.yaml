@@ -1,0 +1,11 @@
+new: []
+changed:
+    - tcw.capabilities/capabilities/set-a-capabilitys-status
+    - tcw.capabilities/capabilities/add-a-capability
+    - tcw.capabilities/capabilities/validate-capabilities
+removed: []
+taxonomy:
+    new: []
+    changed:
+        - tcw.taxonomy/capability/status
+    removed: []
