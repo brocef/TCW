@@ -32,10 +32,15 @@ import type { Place } from "./types"
 
 const PANE = "tcw"
 const COMMAND = "tcw-work-item"
+/** Escape then closes the pane: it covers the chat. */
+const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
 /** From this width Claude Code seats a pane beside the chat. */
 const COLUMNS_FOR_A_DOCK = 110
 /** With fewer rows than this, the top of the pane scrolls away with the rest. */
 const ROWS_FOR_A_FIXED_TOP = 14
+
+/** Where the pane was when it was last drawn. */
+let seat = ""
 
 export async function addCommand($: EngineInterface): Promise<void> {
     await $.command.register({
@@ -58,15 +63,18 @@ export async function openPane(
 ): Promise<string | undefined> {
     // The desktop app and VS Code have room of their own for a pane.
     const isTerminal = (await $.session.surfaces())[0] === "terminal"
+    const isBesideNow =
+        seat === "dock" && (await $.ui.panes()).some((one) => one.id === PANE)
     const isBeside =
         !isTerminal ||
+        isBesideNow ||
         (screen.isFullscreen && screen.columns >= COLUMNS_FOR_A_DOCK)
     await startAt($, place)
     const opened = await $.ui.open({
         id: PANE,
         title: "TCW",
         focus: true,
-        ...(isBeside ? {} : { placement: "full", closeOnEscape: true }),
+        ...(isBeside ? {} : WHOLE_WINDOW),
     })
     // Not waited for: the pane says that it is reading.
     void readPlace($)
@@ -90,6 +98,7 @@ export function drawPane(on: On): void {
 
     on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
         const { Box, Text, Button, Markdown, Select } = $.ui.resolve(e)
+        seat = e.props.placement
         const shown = await shownInPane($)
         const list = await knownItems($)
         const place = placeOf(shown)
@@ -104,6 +113,11 @@ export function drawPane(on: On): void {
                 : place.kind === "picker"
                   ? list.problem
                   : shown.problem
+        // Claude Code refuses the whole window while the prompt holds text.
+        const canGrow =
+            e.props.placement === "inline" &&
+            e.props.isFocused &&
+            e.viewport?.isFullscreen === true
         const parts = partsOf(text)
         const part = Math.min(shown.part, parts.length - 1)
         const isFixed = e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
@@ -161,6 +175,23 @@ export function drawPane(on: On): void {
                     >
                         read again
                     </Button>
+                    {canGrow && (
+                        <Button
+                            key="whole window"
+                            plain
+                            hotkey="w"
+                            onPress={() =>
+                                $.ui.open({
+                                    id: PANE,
+                                    title: "TCW",
+                                    focus: true,
+                                    ...WHOLE_WINDOW,
+                                })
+                            }
+                        >
+                            whole window
+                        </Button>
+                    )}
                     {part + 1 < parts.length && (
                         <Button
                             key="next"

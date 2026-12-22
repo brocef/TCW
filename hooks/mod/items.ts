@@ -3,7 +3,8 @@ import type { EngineInterface, On } from "claude-code"
 
 import { countMentions } from "./mentions"
 import { isActive } from "./project"
-import { readList } from "./tcw"
+import { readList, readSite } from "./tcw"
+import { showsLinks } from "./terminals"
 import type { ItemList, ListedItem } from "./types"
 
 const NOTHING_READ: ItemList = { items: [], readAt: null, problem: null }
@@ -44,6 +45,8 @@ export function changesItems(command: string): boolean {
     return CHANGES_ITEMS.test(command)
 }
 
+/** The address of the project's Jira site; undefined until it is asked for. */
+let site: string | null | undefined
 let isReading = false
 let isAskedAgain = false
 
@@ -73,7 +76,9 @@ export async function refreshItems($: EngineInterface): Promise<void> {
 }
 
 async function readItems($: EngineInterface): Promise<void> {
-    const answer = await readList($)
+    // The site is asked for once, and only when links will be drawn.
+    if (site === undefined && showsLinks()) site = await readSite($)
+    const answer = await readList($, site ?? null)
     const readAt = await $.clock.now()
     // A failed read leaves the last list, with its time, beside the problem.
     const list = await update($, items, (last) =>

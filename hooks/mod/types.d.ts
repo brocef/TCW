@@ -3,6 +3,8 @@ export type ListedItem = {
     key: string | null
     title: string
     stage: string
+    /** Where a link to it leads: its ticket, or its folder in this checkout. */
+    address: string | null
 }
 
 export type ItemList = {

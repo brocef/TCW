@@ -15,15 +15,48 @@ const SLOW = `tcw did not answer within ${TIME_LIMIT_SECONDS} seconds.`
 
 type Json = Record<string, unknown>
 
-/** Every item of the project, finished ones included. */
+/**
+ * Every item of the project, finished ones included. `site` is the address of the
+ * Jira site its tickets are on, when it is known.
+ */
 export async function readList(
-    $: EngineInterface
+    $: EngineInterface,
+    site: string | null
 ): Promise<Answer<ListedItem[]>> {
     const answer = await askTcw($, ["work", "list", "--all", "--json"])
     if (!answer.isAnswered) return answer
     const { items } = answer.value
     if (!Array.isArray(items)) return failed(TOO_OLD)
-    return answered(recordsOf(items).map(listedItem))
+    return answered(
+        recordsOf(items).map((record) => {
+            const item = listedItem(record)
+            return {
+                ...item,
+                address: addressOf(item.key, site, textOf(record.path)),
+            }
+        })
+    )
+}
+
+function addressOf(
+    key: string | null,
+    site: string | null,
+    path: string
+): string | null {
+    if (key !== null) return site === null ? null : `${site}/browse/${key}`
+    if (path === "") return null
+    // `C:\a` becomes `file:///C:/a`.
+    const folder = path.replace(/\\/g, "/").replace(/^(?!\/)/, "/")
+    return `file://${encodeURI(folder)}`
+}
+
+/** The address of the project's Jira site, or null when it has none. */
+export async function readSite($: EngineInterface): Promise<string | null> {
+    const done = await runTcw($, ["project", "config"])
+    if (!done.isAnswered) return null
+    // The one line needed of the YAML that `tcw` prints.
+    const site = /^ +site: *["']?(https?:\/\/[^\s"']+)/m.exec(done.value)?.[1]
+    return site?.replace(/\/+$/, "") ?? null
 }
 
 /** One item with its request, its comments and the documents it has. */
@@ -104,17 +137,29 @@ function listedItem(record: Json): ListedItem {
         key: textOrNull(record.key),
         title: textOf(record.title),
         stage: textOf(record.stage),
+        address: null,
     }
 }
 
-/**
- * Runs `tcw` with these arguments, without a shell, and reads the JSON object it
- * prints. A failure of any kind becomes a sentence, never an error.
- */
+/** Runs `tcw` and reads the JSON object it prints. */
 async function askTcw(
     $: EngineInterface,
     args: string[]
 ): Promise<Answer<Json>> {
+    const done = await runTcw($, args)
+    if (!done.isAnswered) return done
+    const value = parsed(done.value)
+    return value === null ? failed(TOO_OLD) : answered(value)
+}
+
+/**
+ * Runs `tcw` with these arguments, without a shell. A failure of any kind becomes a
+ * sentence, never an error.
+ */
+async function runTcw(
+    $: EngineInterface,
+    args: string[]
+): Promise<Answer<string>> {
     let done
     try {
         done = await $.process.run(["tcw", ...args], {
@@ -137,8 +182,7 @@ async function askTcw(
     }
     if (done.isStdoutTruncated)
         return failed("tcw printed more than Claude Code can read at once.")
-    const value = parsed(done.stdout)
-    return value === null ? failed(TOO_OLD) : answered(value)
+    return answered(done.stdout)
 }
 
 function parsed(text: string): Json | null {

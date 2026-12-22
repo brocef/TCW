@@ -8,6 +8,7 @@ const item = (id: string, key: string | null): ListedItem => ({
     key,
     title: `Title of ${id}`,
     stage: "spec",
+    address: null,
 })
 const PARENT = "app.work/TCW-27-parent"
 const NESTED = `${PARENT}/TCW-270-nested-item`

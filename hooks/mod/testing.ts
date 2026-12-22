@@ -46,12 +46,17 @@ export const TERMINAL = {
 export function machine(
     on: On,
     tcw: (args: string[]) => Reply | string | Promise<Reply | string>,
-    root = "/w/app"
+    root = "/w/app",
+    env: Record<string, string> = {}
 ) {
     const runs: string[][] = []
     const lists: ItemList[] = []
     const registered: Record<string, unknown>[] = []
     const clock = mock.clock(on, { now: Date.UTC(2026, 0, 5, 12, 0) })
+    mock.env(on, env)
+    on("session.info", () => ({
+        value: { transcriptPath: "/t.jsonl", platform: "macos" },
+    }))
     on("session.root", () => ({ value: root }))
     on("fs.exists", (_, e) => ({
         value: e.path === "/w/app/.tcw/tcw-config.yaml",

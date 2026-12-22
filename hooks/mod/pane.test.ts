@@ -80,6 +80,7 @@ async function drawn(
     const ui = await $.ui.mount({
         plugin: "tcw",
         surface: "terminal",
+        viewport: { columns: 80, rows: 24, isFullscreen: true },
         component: "Pane",
         requestId: "tcw",
         props: { ...props, ...more } as typeof props,
@@ -387,5 +388,39 @@ test("the command is registered in a TCW project, and runs while Claude answers"
     expect(registered[0]).toMatchObject({
         name: "tcw-work-item",
         immediate: true,
+    })
+})
+
+describe("the size of the pane", () => {
+    test("stays beside the chat when another item is opened there", async ($, on) => {
+        const { start, run, opened } = session(on)
+        on("ui.panes", () => ({ value: [{ id: "tcw" }] }) as never)
+        await start($)
+        await run($, "APP-2", 160)
+        await drawn($, { placement: "dock" })
+        // Beside the pane, the chat a link is clicked in is narrower.
+        await run($, "APP-1", 90)
+        expect(opened.map((one) => one.placement)).toEqual([
+            undefined,
+            undefined,
+        ])
+    })
+
+    test("can be made the whole window once it has the keyboard", async ($, on) => {
+        const { start, run, opened } = session(on)
+        await start($)
+        await run($, "APP-2")
+        const unreached = await drawn($, {
+            placement: "inline",
+            isFocused: false,
+        })
+        expect(await unreached.words()).not.toContain("whole window")
+        await unreached.ui.unmount()
+        const { pressLabel } = await drawn($, { placement: "inline" })
+        await pressLabel("whole window")
+        expect(opened.at(-1)).toMatchObject({
+            placement: "full",
+            closeOnEscape: true,
+        })
     })
 })

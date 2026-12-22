@@ -2,7 +2,7 @@ import type { On } from "claude-code"
 import { describe, expect, mock, test } from "claude-code/testing"
 
 /** A machine holding these files, a session in `root`, and what the mod looked at. */
-function machine(on: On, root: string, files: string[]) {
+function machine(on: On, root: string, files: string[], saysSystem = true) {
     const looked: string[] = []
     // The commands the mod registered, and the programs it started.
     const did: string[] = []
@@ -15,6 +15,12 @@ function machine(on: On, root: string, files: string[]) {
         did.push(`/${e.name}`)
         return { value: { command: e.name } }
     })
+    mock.env(on, {})
+    on("session.info", () =>
+        saysSystem
+            ? { value: { transcriptPath: "/t.jsonl" } }
+            : { deny: "there is no such call" }
+    )
     on("session.root", () => ({ value: root }))
     on("fs.exists", (_, e) => {
         looked.push(e.path)
@@ -61,6 +67,16 @@ describe("in a TCW project the mod starts", () => {
         expect(looked).toHaveLength(1)
         expect(did).toEqual(STARTED)
     })
+})
+
+test("in a Claude Code that does not say which system it runs on, the mod starts all the same", async ($, on) => {
+    on("session.info", { plugin: "tcw" } as never, () => ({
+        deny: "no such call",
+    }))
+    const { did, clock } = machine(on, "/w/app", PROJECT, false)
+    await $.session.start(TERMINAL)
+    await clock.settle()
+    expect(did).toEqual(STARTED)
 })
 
 describe("the mod registers no command and starts no program", () => {
