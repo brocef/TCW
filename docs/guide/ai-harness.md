@@ -191,15 +191,17 @@ command; update Claude Code and start a new session.
 - **`/tcw-work-item <item>`** opens an item: its title, stage and properties, its
   documents, what it asks for, and its comments. Name the item in any form
   `tcw work show` accepts. It works while Claude is answering.
-- **`/tcw-work-item`** alone lists the items mentioned in the conversation, the
+- **`/tcw-work-item`** alone lists the last 20 items mentioned in the conversation, the
   latest first, finished ones included. Choose one with the arrow keys and Enter.
 - **Titles in replies.** The first time a block of Claude's reply names an item, its
-  title follows the ID. In iTerm2, Ghostty, Kitty, WezTerm and VS Code's terminal the
-  ID is also a link that opens the item.
+  title follows the ID. In Claude Code's fullscreen display mode, in iTerm2, Ghostty,
+  Kitty, WezTerm and VS Code's terminal, the ID is also a link that opens the item.
+  The oldest versions, 2.1.299 among them, show the titles without links.
 
 Everything works from the keyboard, and the keys are shown at the top: Tab and Enter
 open a document or a related item, `b` goes back, `r` reads the item again, and
-Escape returns to the prompt. If the prompt already held text when the item opened,
+Escape returns to the prompt. `n` and `p` turn the parts of a very long document, and
+`w` gives a small view the whole window. If the prompt already held text when the item opened,
 empty it and press Ctrl+X, then Tab, to move to the item. Your text is never changed.
 
 What is shown is as fresh as the time beside it. Nothing is read on a timer, so press

@@ -2,6 +2,6 @@ As a user working in Claude Code 2.1.299 or newer with the TCW plugin installed,
 
 `/tcw-work-item` alone lists up to 20 items mentioned in the conversation, finished ones included, the latest first, and I choose one with the arrow keys.
 
-In Claude's replies, the first mention of an item in each block of text is followed by its title. In a terminal known to show links, an ID is also a link that opens the pane. Text in code, existing links, web addresses and file paths are left as written, and so is the message itself, which only looks different on my screen.
+In Claude's replies, the first mention of an item in each block of text is followed by its title. In fullscreen display mode, in a terminal known to show links, an ID is also a link that opens the pane. Text in code, existing links, web addresses and file paths are left as written, and so is the message itself, which only looks different on my screen.
 
 What I see was read at the time shown. Nothing is read on a timer; `r` reads it again. When the item cannot be read, the pane shows `tcw`'s own message, and its documents still open. The interface only reads: it changes no item and never sends a prompt or alters what I am typing. The same text is available in any harness from [`tcw work show`](tcw://tcw.capabilities/work/read-a-work-item).
