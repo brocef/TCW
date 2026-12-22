@@ -21,7 +21,7 @@ The plan had one Windows job, on 3.11. The Windows computer's run on 3.14 showed
 After the review and the merge, one Windows job on `main` failed (run 51094833251), and showed two more faults, both corrected:
 
 - `scripts/run_tests.py` stopped with an error of its own when a failure's output held a character that the console cannot show, so the log did not name the test. It prints such a character escaped now, and a test holds that.
-- The failing test is, from the evidence left in the log, `test_a_hanging_cli_is_abandoned_silently` in `tests/test_check_versions.py`. The Windows computer worked that out from the position in the runner's error; it did not see the test fail by itself in four runs. The test allows 5 seconds for something that takes up to 4.5 on Windows. It allows 15 there now, and so does the test beside it. On macOS and Linux nothing changes.
+- The failing test was `test_a_hanging_cli_is_abandoned_silently` in `tests/test_check_versions.py`. The Windows computer worked that out from the position in the runner's error, and the next run (51101804316) named it, with 5.5 and 7.0 seconds against a limit of 5. It allows 15 there now, and so does the test beside it. On macOS and Linux nothing changes.
 
 ## Records
 
