@@ -113,7 +113,7 @@ def test_stores_that_overlap_skip_the_rest(tcw, tmp_path):  # noqa: F811
 
 def test_a_yaml_problem_skips_the_two_ledgers(tcw, tmp_path):  # noqa: F811
     root = full(tmp_path)
-    (store(root, "taxonomy") / "till" / "sample.yaml").write_text("a: [unclosed\n")
+    (store(root, "taxonomy") / "till" / "tcw-taxonomy.yaml").write_text("a: [unclosed\n")
     ran = tcw(["validate"], root)
     said = closing(ran)
     assert said["files"] == "fail (1 error)" and said["work"] == "pass", ran

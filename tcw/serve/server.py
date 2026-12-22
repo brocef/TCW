@@ -25,7 +25,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, unquote, urlparse
 
 from tcw.config import command_span
-from tcw.output import path_text, showing_from
+from tcw.output import showing_from
 from tcw.ownership import clearance, refuse_shared_store
 from tcw.errors import (BackendError, InheritedUnavailable, NotFound, Refused, TcwError,
                         Unreachable, UsageError)
@@ -479,9 +479,6 @@ def serve(project_root: Path, port: int = DEFAULT_PORT, open_browser: bool = Tru
         stack.callback(httpd.server_close)
         url = f"http://{HOST}:{httpd.server_port}/"
         print(url, flush=True)
-        if Path.cwd() != project_root.resolve():
-            print(f"serving {path_text(project_root)}; paths are shown from there",
-                  file=sys.stderr)
         if open_browser:
             threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
         in_main = threading.current_thread() is threading.main_thread()

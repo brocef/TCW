@@ -32,7 +32,7 @@ from tcw.store.project import FsProjectRegistry
 import yaml
 from tcw.taxonomy import cli as taxonomy_cli
 from tcw.work import cli as work_cli
-from tcw.output import path_text
+from tcw.output import path_text, say, shown
 
 
 # Every component the provisioning verb can serve. This was narrowed to `work`
@@ -472,6 +472,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     # here (TCW-72 Design 2.3).
     from tcw import config as layered
     layered.end_command()
+    if shown(project_root) != ".":
+        say(f"serving {path_text(project_root)}; paths are shown from there")
     return serve(project_root, port=args.port, open_browser=not args.no_open)
 
 

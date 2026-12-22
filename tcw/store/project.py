@@ -623,7 +623,7 @@ def _config_of(common: Path) -> tuple[tuple[str, ...], tuple[tuple[str, str], ..
     request (TCW-168). Outside both it is read each time."""
     from tcw.config import command_state
     state = command_state()
-    kept = {} if state is None else state.setdefault("git configs", {})
+    kept = {} if state is None else state.setdefault("checkout configs", {})
     if common not in kept:
         entries = _config_entries(common / "config")
         kept[common] = (tuple(_remote_urls(entries)), tuple(_insteadof_rules(entries)))
