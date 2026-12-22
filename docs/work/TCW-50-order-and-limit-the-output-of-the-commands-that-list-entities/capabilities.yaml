@@ -6,4 +6,5 @@ changed:
     - tcw.capabilities/taxonomy/search-terms
     - tcw.capabilities/capabilities/browse-capabilities-by-status
     - tcw.capabilities/capabilities/search-capabilities
+    - tcw.capabilities/cli/rely-on-one-output-contract
 removed: []
