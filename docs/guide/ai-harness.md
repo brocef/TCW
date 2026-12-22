@@ -184,7 +184,7 @@ What is shown is as fresh as the time beside it. Nothing is read on a timer, so 
 `r` to see a change made elsewhere. When Jira cannot be reached, the item's documents
 still open.
 
-Two settings, both on, are among the `tcw` plugin's options in `/plugin`:
+Two settings of the `tcw` plugin, both on, are in Claude Code's `/config` menu:
 
 | Setting                | Off                                                     |
 | ---------------------- | ------------------------------------------------------- |
