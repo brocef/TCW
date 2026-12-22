@@ -26,17 +26,14 @@ so they run one after another, in this order.
 
 The riskiest step, so it is taken in three parts, each leaving the tests passing:
 
-1. **Check an older Claude Code before writing the mod.** Install a throwaway
-   plugin, whose hook file holds a shell hook and a mod, in a Claude Code older
-   than 2.1.287, with its own configuration folder. If the shell hook does not
-   run, stop and return TCW-267 to spec: D8 is wrong, and the mod may need a
-   plugin of its own.
+1. **Check other hosts before writing the mod.** Done on 2026-12-22, and recorded in
+   TCW-270's spec. Older Claude Code versions are not affected. Codex rejects
+   `hooks/hooks.json` if it names a mod, so D8 now gives the mod its own file.
 2. **Change** `tcw/work/record.py`, `tcw/work/layout.py` and `tcw/work/cli.py`: the
    `documents` list in `tcw work show --json`, with tests in both backends, and
    with a store in a second repository.
 3. **Create** `hooks/mod/register.tsx`, its tests beside it, and the declarations of
-   the values it keeps. **Change** `hooks/hooks.json` to name it, and
-   `.claude-plugin/plugin.json` to add the setting that turns it off. **Change**
+   the values it keeps. **Create** `hooks/claude-code.json` to name it. **Change** `.claude-plugin/plugin.json` to point to that file and to add the setting that turns it off. **Change**
    `tests/test_plugin_manifests.py` to hold that both shell hooks are still there,
    that the mod's source holds no `$.prompt.submit`, `$.session.send` or
    `--dry-run`, and that `package.json` lists nothing new under `dependencies`.
@@ -113,7 +110,7 @@ What the tests cannot show, and how it is checked:
 - **How the mod looks and responds to keys:** run it in a terminal at 80 columns
   and at full width, with and without fullscreen display mode, and in the desktop
   app. Put the screenshots in the implement round.
-- **The older Claude Code** (step 2, part 1): by hand, with the version recorded.
+- **Older Claude Code versions and Codex:** by hand, with the versions recorded.
 - **The mod's own tests:** `claude plugin test` needs Claude Code, which CI does not
   install. TCW-270 decides whether CI should. Until then they are run by hand, and
   the implement round gives their output.

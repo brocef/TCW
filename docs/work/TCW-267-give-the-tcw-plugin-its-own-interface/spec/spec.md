@@ -155,10 +155,15 @@ follow:
   backend keeps (request and qa in Jira). On the filesystem, whether a person
   decides qa is written only in a project's prose, so those items are not listed.
 
-**D8. Packaging.** The mod is one more entry in the plugin's `hooks/hooks.json`,
-beside the two hooks there now. It ships as source and needs no installed
-packages, so it adds nothing to `dependencies` in `package.json`, which TCW-266
-is emptying. Codex and Pi never load it.
+**D8. Packaging.** The mod is named in a hook file of its own,
+`hooks/claude-code.json`, which also holds an empty `hooks` entry. Only
+`.claude-plugin/plugin.json` points to that file. `hooks/hooks.json` keeps the two
+shell hooks and never names the mod. The mod ships as source and needs no
+installed packages, so it adds nothing to `dependencies` in `package.json`.
+
+_Corrected 2026-12-22._ This first said that the mod goes in `hooks/hooks.json`, and
+that Codex never loads it. Codex 0.179 does read that file, and rejects all of it
+over the mod's entry. TCW-270's spec records the tests.
 
 ### Alternatives considered
 
@@ -270,13 +275,9 @@ for its own criteria, with file and line.
 
 - **Mods are new, and the interface may change.** Keep all calls to it in the mod,
   and run Claude Code's plugin tests before each release.
-- **An older Claude Code may refuse the whole `hooks.json`**, which would stop the
-  CLI from being installed. Not checked. Criterion 10 is C2's first step.
 - **Agents may still ask in ordinary prose**, and such a question is not listed.
   The author of a similar mod, CC-Docket, reports this. C3 measures how often
   before it is called done.
-- **Codex may read `hooks/hooks.json`.** Assumed not, since its manifest names only
-  the skills (`.codex-plugin/plugin.json`). C2 checks.
 - **Clicking an ID** is documented only for the terminal's fullscreen display mode.
   Redrawing replies to add links and titles could also disturb copying and long
   replies. If it does, C2 drops both and keeps the typed command and the keyboard
