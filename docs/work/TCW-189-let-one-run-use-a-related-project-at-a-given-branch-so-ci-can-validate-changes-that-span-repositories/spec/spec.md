@@ -23,9 +23,9 @@ A child project's change that needs an unmerged change of its parent cannot be v
 ## Design
 
 1. `tcw project provision --branch <id>=<branch>`, repeatable: project `<id>` is cloned at `<branch>` in place of the branch its manifest entry names. The address and the folder still come from the entry. When the repository has no such branch, that project is refused and nothing is cloned for it.
-2. `--try-branch <branch>`: every project this run fetches is cloned at `<branch>` when its repository has a branch of that name, and at the manifest's otherwise. A repository that cannot be asked is a failure, never "it has none". An empty value counts as not given, since a CI variable such as GitHub's `GITHUB_HEAD_REF` is empty outside a pull request.
+2. `--try-branch <branch>`: every project this run fetches is cloned at `<branch>` when its repository has a branch of that name, and at the manifest's otherwise. A repository that cannot be reached is a failure, never "it has none". An empty value counts as not given, since a CI variable such as GitHub's `GITHUB_HEAD_REF` is empty outside a pull request.
 3. `--branch` wins over `--try-branch` for the project it names.
-4. Whether the repository has the branch is asked of it with `git ls-remote --heads`, without a prompt, after the line that says which repository is contacted. The line for each clone names the branch that is used. It is asked from an empty folder, so that the settings of the repository the command runs in play no part, as they play none in the clone (added after the review of 2026-12-22).
+4. Whether the repository has the branch is read from the clone, which brings every branch, before the clone is put in its place. So the repository is contacted once, as for any clone, and with the same settings of git. For `--try-branch` the line before the clone gives the condition, and the line after it the branch. (The first two versions asked with `git ls-remote` beforehand. The reviews of 2026-12-22 showed that git reads other settings then than for a clone, which could ask the wrong repository or send it a token.)
 5. Projects that share one clone share its branch. A `--branch` for one of them is the branch of the clone; two that differ refuse them all, naming both options.
 6. A project named by `--branch` that is on this machine when the run starts is refused with exit code 1, before anything is fetched, stores included: `'<id>' is already on this machine at <folder>, and TCW does not switch it; switch it with git, or remove it and run this again`. Going on would validate against the wrong branch without a word, which is the fault being fixed. `--try-branch` passes such a project over with one line.
 7. A project named by `--branch` that the run never came to is a failure at the end, naming it.
@@ -70,7 +70,7 @@ All in `tests/test_provision_branch.py`.
 | 2   | 1, 4 | `test_a_branch_the_repository_has_not` |
 | 3   | 2, 4 | `test_a_branch_where_there_is_one` |
 | 4   | 2    | `test_an_empty_branch_to_try_is_none` |
-| 5   | 2    | `test_a_repository_that_cannot_be_asked` |
+| 5   | 2    | `test_a_repository_that_cannot_be_reached` |
 | 6   | 6    | `test_a_project_that_is_here_is_not_switched` |
 | 7   | 3, 5 | `test_projects_that_share_a_clone` |
 | 8   | 7    | `test_a_project_found_on_the_way` |

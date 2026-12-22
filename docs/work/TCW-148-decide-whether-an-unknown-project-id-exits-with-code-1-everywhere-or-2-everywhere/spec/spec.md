@@ -44,8 +44,8 @@ UC-3, UC-4 and S-6 (a family of projects, scripts that read exit codes): one cod
 
 | #   | 1 `cover` | 2 the web app |
 | --- | --------- | ------------- |
-| 1   | `test_a_project_no_project_has_exits_1` | n/a (`tcw/serve/records.py:65`, the CLI does not pass there) |
-| 2   | `test_a_project_outside_the_scope_exits_2` | n/a, as above |
+| 1   | `test_a_project_id_no_project_has_says_so` | n/a (`tcw/serve/records.py:65`, the CLI does not pass there) |
+| 2   | `test_the_exit_code_of_a_project_not_covered` | n/a, as above |
 | 3   | n/a (`tcw/serve/records.py:74` catches it) | `test_a_project_no_scope_covers_is_refused_with_the_clis_message` |
 
 ## Risks

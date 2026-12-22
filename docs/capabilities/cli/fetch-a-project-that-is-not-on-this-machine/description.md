@@ -69,8 +69,8 @@ entry names, and fails when the repository has no such branch.
 `--try-branch <branch>` clones every project this run fetches at that branch
 where its repository has it, and at its entry's otherwise, so one CI step
 serves a change in one repository and a change that spans several; an empty
-value is as if it was not given, and a repository that cannot be asked is a
+value is as if it was not given, and a repository that cannot be reached is a
 failure. `--branch` wins for the project it names. Projects that share a clone
 share its branch. A project named by `--branch` that is on this machine already
 is refused with exit 1 before anything is fetched, since TCW never switches a
-checkout, and so is one the run never came to.
+checkout. One the run never came to fails it at the end.

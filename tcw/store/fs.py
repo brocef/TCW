@@ -4962,11 +4962,30 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
     return None
 
 
+def _switch_clone(clone: Path, branch: str, project_id: str) -> bool:
+    """Put a clone just made, and not yet in its place, on `branch`; False
+    when the repository it came from has no branch of exactly that name."""
+    def git(*argv):
+        return _git(["git", "-C", str(clone), *argv], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace")
+
+    remote = git("remote").stdout.strip()          # `origin`, unless the user renamed it
+    start = f"refs/remotes/{remote}/{branch}"
+    if git("show-ref", "--verify", "--quiet", start).returncode != 0:
+        return False
+    done = git("checkout", "--quiet", "-B", branch, "--track", start)
+    if done.returncode != 0:
+        raise FetchRefused(f"{project_id}: could not switch its clone to branch '{branch}': "
+                           f"{_git_reason(done) or f'exit {done.returncode}'}")
+    return True
+
+
 def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str,
                   subfolder: str | None = None, trusted: bool = True,
                   bound: Path | None = None, kept: dict | None = None,
                   group: frozenset = frozenset(), recheck=None, written: str | None = None,
-                  file=None, warn=print) -> None:
+                  file=None, warn=print, switch_to: str | None = None,
+                  must_switch: bool = False) -> None:
     """Clone `url` (at `branch`) into `target`, the resolved repository folder
     of project `project_id`'s deciding entry, or raise `FetchRefused` having
     left nothing behind (TCW-115 Design 7.9, 7.10; plan choice 9).
@@ -4978,7 +4997,12 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
     be `bound`. `kept` maps the IDs this run keeps answers for to their
     folders, and `group` holds the projects this one clone is made for.
     `recheck()` resolves the entry's path again just before the move;
-    `written` is that path as the manifest `file` gives it, for messages."""
+    `written` is that path as the manifest `file` gives it, for messages.
+
+    With `switch_to`, the clone is put on that branch when the repository has
+    it (TCW-189); when it has not, the clone is refused with `must_switch`, and
+    stays at `branch` without. Looked up in the clone, which holds every
+    branch, so that nothing but the clone itself contacts the repository."""
     target = Path(target)
     parent = target.parent
     made: list[Path] = []
@@ -5030,6 +5054,10 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
         if done.returncode != 0:
             raise FetchRefused(f"{project_id}: git clone of {url} failed: "
                                f"{_git_reason(done) or f'exit {done.returncode}'}")
+        if switch_to is not None and not _switch_clone(clone, switch_to, project_id) \
+                and must_switch:
+            raise FetchRefused(f"{project_id}: {url} has no branch '{switch_to}'; nothing "
+                               f"was fetched for it")
         problem = _clone_problem(clone, url, project_id, subfolder, kept or {}, group,
                                  target)
         if problem is not None:

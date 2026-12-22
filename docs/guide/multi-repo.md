@@ -612,7 +612,8 @@ to fetch, without changing a manifest:
   that branch. When its repository has no such branch, the project is refused.
 - `--try-branch <branch>` clones every project this run fetches at that branch
   where its repository has one of that name, and at its manifest entry's
-  otherwise. When a repository cannot be asked, that project is refused. An
+  otherwise. A repository that cannot be reached is refused, as always, and
+  the line for each clone says which branch it is at. An
   empty value counts as not given.
 
 `--branch` wins for the project it names, and projects that share one clone

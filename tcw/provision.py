@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -368,6 +367,14 @@ def _line(planned: Planned) -> str:
     return f"→ {planned.id}: {entry.url}{at} → {path_text(planned.target)}"
 
 
+def _try_line(planned: Planned, run: _Run) -> str:
+    """`_line` for a clone `--try-branch` decides: which branch it is known
+    only once the clone is made."""
+    return (f"→ {planned.id}: {planned.placement.entry.url} at {run.try_branch} if the "
+            f"repository has it, else at {planned.branch or 'its default'} → "
+            f"{path_text(planned.target)}")
+
+
 def _round_ids(registry, project_id: str | None, run: _Run) -> list[str]:
     """Plan choice 6: no argument, the family's projects not here; `<id>`,
     `<id>` itself while it is not here, then its load order's missing ones."""
@@ -481,35 +488,6 @@ def _changed_answer(registry, run: _Run) -> str | None:
     return None
 
 
-class CannotAsk(Exception):
-    """A repository could not be asked for its branches. Never read as "it has
-    no such branch" (TCW-189 Design 2)."""
-
-
-def has_branch(url: str, branch: str) -> bool:
-    """Whether the repository at `url` has a branch of exactly this name.
-
-    Asked from an empty folder, as `git clone` asks: in a repository, `git
-    ls-remote` obeys that repository's own settings, and a clone does not. One
-    of them may send the question to another address, or give this
-    repository's access token to the one asked."""
-    from tcw.store.fs import _git, _git_reason, _no_prompt_env
-    name = f"refs/heads/{branch}"
-    if os.path.exists(url):
-        url = os.path.abspath(url)             # as a clone reads a relative one
-    try:
-        with tempfile.TemporaryDirectory() as nowhere:
-            done = _git(["git", "ls-remote", "--heads", "--", url, name],
-                        capture_output=True, text=True, encoding="utf-8",
-                        errors="replace", env=_no_prompt_env(), cwd=nowhere)
-    except FileNotFoundError:
-        raise CannotAsk("git is not installed") from None
-    if done.returncode != 0:
-        raise CannotAsk(_git_reason(done) or f"git exited {done.returncode}")
-    # git reads the name as a pattern, which may match others.
-    return any(line.partition("\t")[2] == name for line in done.stdout.splitlines())
-
-
 def _folder_here(registry, project_id: str, root: Path) -> Path | None:
     """The folder of `project_id` on this machine, or None: not here, or
     nothing this machine holds names it yet."""
@@ -566,9 +544,11 @@ def _branch_of(folder: Path) -> str | None:
     """The branch the clone at `folder` is on, read from the clone, since one
     made at a repository's default branch was given no name."""
     from tcw.store.fs import _git
-    done = _git(["git", "-C", str(folder), "symbolic-ref", "--short", "HEAD"],
+    # The whole name: the short one gains a `heads/` where a tag has it too.
+    done = _git(["git", "-C", str(folder), "symbolic-ref", "HEAD"],
                 capture_output=True, text=True, encoding="utf-8", errors="replace")
-    return done.stdout.strip() or None if done.returncode == 0 else None
+    name = done.stdout.strip()
+    return name.removeprefix("refs/heads/") if done.returncode == 0 and name else None
 
 
 def _not_met_yet(run: _Run) -> None:
@@ -605,8 +585,9 @@ def _unanswered(registry, run: _Run) -> None:
                        f"'{project_id}' to fetch; check the spelling, and that what "
                        f"this command fetches includes it")
         elif (at := _branch_of(top)) != branch:
+            where = f"at '{at}'" if at else "at no branch"
             run.refuse(f"--branch {project_id}={branch}: '{project_id}' came with the clone "
-                       f"in {path_text(top)}, which is at '{at}'; give --branch for the "
+                       f"in {path_text(top)}, which is {where}; give --branch for the "
                        f"project that clone was made for")
 
 
@@ -622,24 +603,8 @@ def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
         run.refuse(problem)
         return False
     entry = planned.placement.entry
-    try:
-        if planned.chosen:
-            run.say(_line(planned))
-            if not has_branch(entry.url, planned.branch):
-                run.refuse(f"{planned.id}: {entry.url} has no branch '{planned.branch}'; "
-                           f"nothing was fetched for it")
-                return False
-        else:
-            if run.try_branch is not None:
-                run.say(f"→ {planned.id}: asking {entry.url} for a branch "
-                        f"'{run.try_branch}'")
-                if has_branch(entry.url, run.try_branch):
-                    planned.branch = run.try_branch
-            run.say(_line(planned))
-    except CannotAsk as error:
-        run.refuse(f"{planned.id}: could not ask {entry.url} for its branches: {error}; "
-                   f"nothing was fetched for it")
-        return False
+    run.say(_try_line(planned, run) if run.try_branch is not None and not planned.chosen
+            else _line(planned))
 
     def recheck() -> Path:
         _, target, _, _ = _bound_problem(planned.placement, run.root, run.cloned, run.home)
@@ -647,11 +612,13 @@ def _fetch(planned: Planned, registry_root: Path, run: _Run) -> bool:
             planned.placement.repository_path))
 
     try:
-        fetch_project(entry.url, planned.branch, planned.target, project_id=planned.id,
+        fetch_project(entry.url, None if planned.chosen else planned.branch, planned.target, project_id=planned.id,
                       subfolder=entry.subfolder, trusted=planned.trusted,
                       bound=planned.bound,
                       kept={k: v[0] for k, v in run.kept.items()}, group=planned.group,
                       recheck=recheck, written=entry.path, file=entry.file,
+                      switch_to=planned.branch if planned.chosen else run.try_branch,
+                      must_switch=planned.chosen,
                       warn=lambda line: run.say(f"{run.prefix}: warning: {line}"))
     except FetchRefused as refused:
         run.refuse(str(refused))
@@ -722,9 +689,7 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
                     run.say(f"{p.id}: would come with the clone for '{p.comes_with}'")
                     continue
                 if try_branch is not None and not p.chosen:
-                    run.say(f"→ {p.id}: {p.placement.entry.url} at {try_branch} if the "
-                            f"repository has it, else at {p.branch or 'its default'} "
-                            f"→ {path_text(p.target)}")
+                    run.say(_try_line(p, run))
                 else:
                     run.say(_line(p))
                 run.say(f"{p.id}: would fetch into {path_text(p.target)}")
@@ -751,7 +716,8 @@ def provision_projects(root: Path, project_id: str | None = None, *, dry_run: bo
                 continue
             run.fetched += 1
             fetched_here.append(p)
-            run.say(f"{p.id}: fetched into {path_text(p.target)}")
+            at = f", at {_branch_of(p.target) or p.branch}" if try_branch is not None else ""
+            run.say(f"{p.id}: fetched into {path_text(p.target)}{at}")
             problem = registry.link_problem(p.id)
             if problem:
                 run.say(f"{prefix}: warning: {p.id}: its parent links cannot be read, so "

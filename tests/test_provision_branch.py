@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from tcw.output import path_text
+from tests.projectfiles import write_manifest
 from tests.provision_support import (make_remote, project_files, real_git,
                                      stand_in_git, version_line)  # noqa: F401
 from tests.removal import remove_tree
@@ -83,6 +84,8 @@ def test_a_branch_where_there_is_one(lib, tmp_path):
         "other": {"path": "../other", "repository": f"{other}#main"}})
     done = provision(web, "--try-branch", "feat/x")
     assert done.code == 0, done
+    assert f"lib: fetched into {path_text(tmp_path / 'lib')}, at feat/x" in done.err
+    assert f"other: fetched into {path_text(tmp_path / 'other')}, at main" in done.err
     assert head(tmp_path / "lib") == "feat/x"
     assert head(tmp_path / "other") == "main"
 
@@ -91,16 +94,16 @@ def test_an_empty_branch_to_try_is_none(lib, tmp_path):
     app, _ = lib
     done = provision(app, "--try-branch", "")
     assert done.code == 0, done
-    assert "asking" not in done.err
+    assert "if the repository has it" not in done.err
     assert head(tmp_path / "lib") == "main"
 
 
-def test_a_repository_that_cannot_be_asked(lib, tmp_path):
+def test_a_repository_that_cannot_be_reached(lib, tmp_path):
     app, remote = lib
     remote.rename(remote.with_name("gone.git"))
     done = provision(app, "--try-branch", "feat/x")
     assert done.code == 1, done
-    assert "could not ask" in done.err and "nothing was fetched for it" in done.err
+    assert "git clone of" in done.err and "failed" in done.err
     assert not (tmp_path / "lib").exists()
 
 
@@ -245,3 +248,45 @@ def test_a_dry_run_names_a_project_it_does_not_know(lib, stand_in_git):
     done = provision(app, "--dry-run", "--branch", "libb=feat/x")
     assert done.code == 0, done
     assert "libb: not among the projects to fetch now" in done.err
+
+
+def test_the_users_own_settings_for_a_folder_hold(lib, tmp_path, monkeypatch):
+    # As in every clone: people choose a key or an address by folder.
+    app, remote = lib
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "work.config").write_text(f'[url "{remote.as_posix()}"]\n\tinsteadOf = work:lib\n')
+    (home / ".gitconfig").write_text(
+        f'[includeIf "gitdir/i:{tmp_path.resolve().as_posix()}/"]\n\tpath = work.config\n')
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(home / ".gitconfig"))
+    write_manifest(app, {"lib": {"path": "../lib", "repository": "work:lib#main"}})
+    done = provision(app, "--try-branch", "feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"
+
+
+def test_an_address_without_its_ending(lib, tmp_path):
+    app, remote = lib
+    address = f"../{remote.relative_to(tmp_path).with_suffix('').as_posix()}"
+    write_manifest(app, {"lib": {"path": "../lib", "repository": f"{address}#main"}})
+    done = provision(app, "--branch", "lib=feat/x")
+    assert done.code == 0, done
+    assert head(tmp_path / "lib") == "feat/x"
+
+
+def test_a_tag_of_the_same_name(tmp_path):
+    remote = make_remote(tmp_path, "pair", {
+        **project_files("one", at="one", parents=["two"]), **project_files("two", at="two")})
+    branch_with(tmp_path, "pair", "feat/x", {"note": "x"})
+    real_git(remote, "tag", "feat/x", "main")
+    real_git(remote, "tag", "v1", "main")
+    entry = {"path": "../pair/one", "subfolder": "one"}
+    web = app_project(tmp_path, name="web", parents=["one"],
+                      manifest={"one": {**entry, "repository": str(remote)}})
+    done = provision(web, "--branch", "one=feat/x", "--branch", "two=feat/x")
+    assert done.code == 0, done
+    assert (tmp_path / "pair/note").exists(), "the branch, not the tag"
+    remove_tree(tmp_path / "pair")
+    write_manifest(web, {"one": {**entry, "repository": f"{remote}#v1"}})
+    done = provision(web, "--branch", "two=main")
+    assert done.code == 1 and "which is at no branch" in done.err, done
