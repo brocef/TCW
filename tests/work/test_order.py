@@ -34,7 +34,7 @@ SETS = {
                 # The same moment as `a`, written in another time zone; then a later one.
                 item("b", created=datetime(2026, 1, 2, 5, tzinfo=timezone(timedelta(hours=5)))),
                 item("c", created=datetime(2026, 1, 2, 0, 1, tzinfo=timezone.utc)),
-                item("d", created=date(2025, 12, 31))],
+                item("d", created=date(2025, 12, 31)), item("e", created=None)],
 }
 
 
@@ -42,7 +42,7 @@ SETS = {
     ("priority", "a d b e c f", "b e d a c f"),
     ("effort", "b e d a c", "a d b e c"),
     ("title", "b c a", "a b c"),
-    ("created", "d a b c", "c a b d")])
+    ("created", "d a b c e", "c a b d e")])
 def test_each_key_in_both_directions(key, up, down):
     items = SETS[key]
     assert names(items, key, "asc") == names(items[::-1], key, "asc") == up

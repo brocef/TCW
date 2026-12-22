@@ -7,6 +7,7 @@ check, whose findings come back as `warnings` and never undo the save.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, is_dataclass
 from http import HTTPStatus
 from pathlib import Path
@@ -131,7 +132,9 @@ def finding_record(finding: Finding, root: Path) -> dict[str, str]:
     finding = located(finding, root)
     message = finding.message
     for folder in (root, root.resolve()):
-        message = message.replace(path_text(folder) + "/", "")
+        # Only where the path starts: a longer one, or an address that has the
+        # same text in the middle, is left as it is.
+        message = re.sub(rf"(?<![\w./:-]){re.escape(path_text(folder))}/", "", message)
     return {"severity": finding.severity, "where": finding.where, "message": message}
 
 

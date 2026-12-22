@@ -67,3 +67,18 @@ def test_a_server_started_elsewhere_says_where_paths_are_from(records_root, star
     assert len(lines) == said, err
     assert all(line.startswith("serving ") and line.endswith("/r; paths are shown from there")
                for line in lines), err
+
+
+@pytest.mark.parametrize("said, shown", [
+    ('in "{root}/docs/a.yaml", line 1', 'in "docs/a.yaml", line 1'),
+    ("{root}/docs/a.yaml: wrong", "docs/a.yaml: wrong"),
+    ("https://example.org{root}/docs/a", "https://example.org{root}/docs/a"),
+    ("/mnt{root}/docs/a", "/mnt{root}/docs/a"), ("{root}-old/a", "{root}-old/a")])
+def test_only_a_path_of_the_project_is_shortened(said, shown):
+    from pathlib import Path
+    from tcw.findings import Finding
+    from tcw.output import path_text
+    from tcw.serve.records import finding_record
+    root = Path("/srv/project")
+    made = finding_record(Finding("error", "x", said.format(root=path_text(root))), root)
+    assert made["message"] == shown.format(root=path_text(root))

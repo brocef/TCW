@@ -157,8 +157,8 @@ and 6 additional rows
 
 Only the identifiers are on standard output. `--limit 0` gives the counts alone
 and `--limit -1` every row. With `--limit`, the rows of one project are printed
-together. `--json` holds the same rows. Without the option every row is printed
-and nothing is said about how many.
+together. `--json` holds the same rows. Without the option every row is
+printed, with no heading and no note.
 
 ## Which projects a command covers: `--scope` and `--project`
 

@@ -108,7 +108,7 @@ def test_each_file_is_in_one_group(suite, most):
 
 def test_ci_runs_this_script():
     workflow = Path(run_tests.__file__).parents[1] / ".github/workflows/test.yml"
-    assert "- run: python scripts/run_tests.py\n" in workflow.read_text(encoding="utf-8")
+    assert "- run: python scripts/run_tests.py --share $" in workflow.read_text(encoding="utf-8")
 
 
 def test_the_shares_hold_every_file_once(suite, capsys):

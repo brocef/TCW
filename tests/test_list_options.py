@@ -81,6 +81,11 @@ def test_a_wrong_sort_is_a_usage_error(tcw, one, argv, said):  # noqa: F811
     assert (ran.code, ran.out) == (2, "") and said in ran.err, ran
 
 
+def test_json_keeps_the_sorted_order_of_several_rows(tcw, one):  # noqa: F811
+    ran = tcw(["work", "list", "--sort", "priority", "--limit", "3", "--json"], one)
+    assert [row["full-id"][-1] for row in json.loads(ran.out)["items"]] == list("bdc"), ran
+
+
 def test_children_left_out_are_still_counted(tcw, one):  # noqa: F811
     item(one, "2026-01-01-z", parent="demo.work/2026-01-01-b", priority="lowest")
     ran = tcw(["work", "list", "--sort", "priority", "--limit", "1", "--json"], one)
