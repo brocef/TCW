@@ -39,6 +39,30 @@ const COLUMNS_FOR_A_DOCK = 110
 /** With fewer rows than this, the top of the pane scrolls away with the rest. */
 const ROWS_FOR_A_FIXED_TOP = 14
 
+/**
+ * The first Claude Code in which a part of a pane can scroll by itself. An older one
+ * draws nothing of a pane that asks for it.
+ */
+const SCROLLS_A_PART_SINCE = "2.1.337"
+/** The first in which a pane can take the whole window. In an older one it stays. */
+const FILLS_THE_WINDOW_SINCE = "2.1.334"
+
+/** The Claude Code this is, or "0": one that cannot say its version is an old one. */
+let version = "0"
+
+/** Learns which Claude Code this is, since an older one draws less of a pane. */
+export async function learnVersion($: EngineInterface): Promise<void> {
+    try {
+        version = (await $.session.version()).base ?? "0"
+    } catch {
+        version = "0"
+    }
+}
+
+function isSince(first: string): boolean {
+    return version.localeCompare(first, "en", { numeric: true }) >= 0
+}
+
 /** Where the pane was when it was last drawn. */
 let seat = ""
 
@@ -116,12 +140,15 @@ export function drawPane(on: On): void {
                   : shown.problem
         // Claude Code refuses the whole window while the prompt holds text.
         const canGrow =
+            isSince(FILLS_THE_WINDOW_SINCE) &&
             e.props.placement === "inline" &&
             e.props.isFocused &&
             e.viewport?.isFullscreen === true
         const parts = partsOf(text)
         const part = Math.min(shown.part, parts.length - 1)
-        const isFixed = e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
+        const isFixed =
+            isSince(SCROLLS_A_PART_SINCE) &&
+            e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
 
         const move = async (step: Promise<void>) => {
             await step

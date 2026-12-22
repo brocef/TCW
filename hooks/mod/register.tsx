@@ -1,7 +1,7 @@
 import type { EngineInterface, Register } from "claude-code"
 
 import { followChanges, refreshItems } from "./items"
-import { addCommand, drawPane } from "./pane"
+import { addCommand, drawPane, learnVersion } from "./pane"
 import { followMentions } from "./picker"
 import { enterProject } from "./project"
 import { forgetReads } from "./reading"
@@ -38,6 +38,7 @@ async function start($: EngineInterface): Promise<void> {
     if (!(await enterProject($))) return
     await addCommand($)
     await learnTerminal($)
+    await learnVersion($)
     await forgetReads($)
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)

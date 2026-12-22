@@ -103,6 +103,53 @@ async function drawn(
     return { ui, words, pressLabel }
 }
 
+/** Has the session run in this Claude Code; null for one that cannot say. */
+function inVersion(on: On, version: string | null) {
+    on("session.version", () =>
+        version === null
+            ? { deny: "there is no such call" }
+            : { value: { version, base: version } }
+    )
+}
+
+test("the whole window is not offered in 2.1.333, where the key would do nothing", async ($, on) => {
+    const { start, run } = session(on)
+    inVersion(on, "2.1.333")
+    await start($)
+    await run($, "APP-2")
+    const { words } = await drawn($, { placement: "inline" })
+    expect(await words()).not.toContain("whole window")
+})
+
+describe("the top of the pane stays in place while the rest scrolls", () => {
+    const scrolling = async ($: Engine, on: On, version: string | null) => {
+        const { start, run } = session(on)
+        inVersion(on, version)
+        await start($)
+        await run($, "APP-2")
+        const { ui, words } = await drawn($)
+        expect(await words()).toContain("Priority: high")
+        const boxes = await ui.findAll({ type: "Box" })
+        return boxes.filter((box) => box.props.overflowY === "scroll").length
+    }
+
+    test("from 2.1.337 on", async ($, on) => {
+        expect(await scrolling($, on, "2.1.337")).toBe(1)
+    })
+
+    test("in a later version, whatever its number of digits", async ($, on) => {
+        expect(await scrolling($, on, "2.1.1000")).toBe(1)
+    })
+
+    test("not in 2.1.336, which would draw nothing", async ($, on) => {
+        expect(await scrolling($, on, "2.1.336")).toBe(0)
+    })
+
+    test("not in one that cannot say its version", async ($, on) => {
+        expect(await scrolling($, on, null)).toBe(0)
+    })
+})
+
 describe("opening an item", () => {
     test("shows everything the item has", async ($, on) => {
         const { start, run } = session(on)
@@ -509,6 +556,7 @@ describe("the size of the pane", () => {
 
     test("can be made the whole window once it has the keyboard", async ($, on) => {
         const { start, run, opened } = session(on)
+        inVersion(on, "2.1.334")
         await start($)
         await run($, "APP-2")
         const unreached = await drawn($, {

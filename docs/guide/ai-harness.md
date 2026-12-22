@@ -204,6 +204,10 @@ Escape returns to the prompt. `n` and `p` turn the parts of a very long document
 `w` gives a small view the whole window. If the prompt already held text when the item opened,
 empty it and press Ctrl+X, then Tab, to move to the item. Your text is never changed.
 
+Before Claude Code 2.1.334 an item cannot take the whole window, so in a narrow terminal
+it stays in a small box above the prompt and `w` is not offered. Before 2.1.337 the title
+and the keys scroll away with the rest.
+
 What is shown is as fresh as the time beside it. Nothing is read on a timer, so press
 `r` to see a change made elsewhere. When Jira cannot be reached, the item's documents
 still open.

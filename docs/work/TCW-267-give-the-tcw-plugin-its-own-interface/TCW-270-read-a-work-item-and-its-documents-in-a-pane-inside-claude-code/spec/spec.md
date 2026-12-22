@@ -298,3 +298,7 @@ Building it showed that the mod needs Claude Code 2.1.299 or newer. Versions 2.1
 2.1.296 refuse a mod that passes `$` to a function in another file, and an installed
 plugin then says nothing in the chat. Joining the mod into one file would load there. It
 was turned down: it would serve 11 published versions, whose hooks and skills work anyway.
+
+Two more limits of older versions were found by running them. A pane that asks for a part
+which scrolls by itself is drawn empty before 2.1.337, and a pane cannot take the whole window
+before 2.1.334. The mod asks Claude Code for its version, and asks for neither in an older one.
