@@ -30,6 +30,7 @@ def item_record(item: Item, items: Iterable[Item], layout: Layout) -> dict[str, 
     items = list(items)
     return {
         **identity(item.slug),
+        "key": item.key,
         "title": item.title,
         "stage": item.stage,
         "created": item.created.isoformat(),

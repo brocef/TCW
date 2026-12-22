@@ -84,6 +84,7 @@ test("a fallback row becomes a record that says it was not read", () => {
             {
                 "full-id": "p.work/2026-01-01-x",
                 owner: "p",
+                key: "P-1",
                 path: "/w/2026-01-01-x",
             },
         ],
@@ -93,6 +94,7 @@ test("a fallback row becomes a record that says it was not read", () => {
     })
     expect(rows[0]).toMatchObject({
         "full-id": "p.work/2026-01-01-x",
+        key: "P-1",
         title: "2026-01-01-x",
         stage: null,
         unread: true,

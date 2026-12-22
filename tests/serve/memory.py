@@ -19,7 +19,7 @@ import yaml
 
 from tcw.serve.services import Services
 from tcw.work.backend import Comment
-from tcw.work.jira.backend import EXTERNAL_STAGES
+from tcw.work.jira.backend import EXTERNAL_STAGES, folder_key
 from tcw.work.model import DEFAULT_PRIORITY, Item, Slug, start_stage
 from tcw.work.open import work_path
 from tests.work.jira.conftest import jira_config
@@ -45,6 +45,8 @@ class RecordingBackend(MemoryBackend):
                          inbox_items=inbox_items, user=ME)
         self.fail: dict[str, Exception] = {}
 
+    key_of = staticmethod(folder_key)
+
     def __getattribute__(self, name: str):
         value = super().__getattribute__(name)
         if name in READS:
@@ -68,7 +70,8 @@ class RecordingBackend(MemoryBackend):
             slug=Slug(self.project, folder), title=title,
             stage=stage or start_stage(), created=date(2026, 10, 1),
             priority=DEFAULT_PRIORITY, effort=None, complexity=None, tags=(),
-            assignee=None, parent=None, blocked_by=(), untracked=())
+            assignee=None, parent=None, blocked_by=(), untracked=(),
+            key=self.key_of(folder))
         values.update(props)
         item = Item(**values)
         self.items[folder] = item

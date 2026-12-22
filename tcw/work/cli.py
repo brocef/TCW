@@ -28,6 +28,7 @@ from tcw.stdin import read_piped_stdin
 from tcw.limit import cut, limit_option, print_sections
 from tcw.work.advance import advance as advance_item, discard as discard_item
 from tcw.work.backend import Query, WorkBackend, folder_disagreement
+from tcw.work.files import documents
 from tcw.work.jira.backend import KEY, JiraBackend
 from tcw.work.jira.tickets import adopt, inbox, user_name
 from tcw.work.gates import project_reader
@@ -401,6 +402,21 @@ def _person(backend: WorkBackend, account: str | None) -> str | None:
     return user_name(backend, account) or account
 
 
+def _author_names(backend: WorkBackend, comments) -> dict[str | None, str | None]:
+    """Each comment author's display name, each person looked up at most once:
+    None for one the backend gives no name for, or whose name cannot be read
+    now, which never stops the rest from being printed."""
+    names: dict[str | None, str | None] = {}
+    for author in dict.fromkeys(c.author for c in comments):
+        names[author] = None
+        if author is not None and isinstance(backend, JiraBackend):
+            try:
+                names[author] = user_name(backend, author)
+            except Exception:
+                pass
+    return names
+
+
 def _indented(text: str) -> list[str]:
     return [f"  {line}" if line else "" for line in text.rstrip("\n").split("\n")]
 
@@ -448,13 +464,18 @@ def _show(args) -> int:
     request = backend.read_request(slug.folder)
     comments = backend.read_comments(slug.folder)
     if args.json:
+        names = _author_names(backend, comments)
         print_json(None, {"item": record, "request": request, "comments": [
-            {"at": _stamp(c.at), "author": c.author, "text": c.text}
-            for c in comments], **({} if covered is None else _projects(covered))})
+            {"at": _stamp(c.at), "author": c.author, "author-name": names[c.author],
+             "text": c.text}
+            for c in comments], "documents": documents(_layout(backend), slug),
+            **({} if covered is None else _projects(covered))})
         return codes.OK
     lines = []
     for key, value in record.items():
         if key == "untracked" and not value:
+            continue
+        if key == "key":               # for programs; in `--json` alone
             continue
         if key == "assignee":
             value = _person(backend, value)
@@ -496,15 +517,31 @@ def _show_in_scope(text: str, found, covered, active: WorkBackend
 
 
 def _path(args) -> int:
+    """A path in the work store, or an item's files. An item's paths are
+    answered from the work folder alone, so they are printed while the
+    backend cannot answer (TCW-270 rule 7)."""
+    if args.json and not args.list:
+        raise UsageError("--json needs --list: a single path is printed as it is")
     if args.slug is None:
-        if args.stage or args.next or args.handoff:
+        if args.stage or args.next or args.handoff or args.list:
             raise UsageError("name an item first")
         # The work path is the project's own: no store is opened for it, so
         # nothing the project inherits is read (TCW-109 Design 3.4).
         print(project_facts(project_root()).path)
         return codes.OK
+    if args.list and args.stage:
+        raise UsageError("--list names every file of the item; leave out the stage")
     slug, backend, _ = resolve_item(args.slug)
-    backend.read(slug.folder)
+    if not backend.is_item_folder(slug.folder):
+        backend.read(slug.folder)      # says what is wrong with the name
+    if args.list:
+        found = documents(_layout(backend), slug)
+        if args.json:
+            print_json("documents", found)
+        else:
+            for one in found:
+                print(one["path"])
+        return codes.OK
     print(_layout(backend).path(slug, args.stage, next=args.next,
                                 handoff=args.handoff))
     return codes.OK
@@ -1027,13 +1064,16 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("slug", help=SLUG_HELP)
     scope_options(p)
     p.add_argument("--json", action="store_true",
-                   help="print one JSON object: the item, what it asks for, and "
-                        "its comments, and \"projects\" when the scope is not own")
+                   help="print one JSON object: the item, what it asks for, its "
+                        "comments and its documents (each file's stage, kind and "
+                        "path), and \"projects\" when the scope is not own")
     p.set_defaults(stores_written=(), func=_show)
 
     p = command(cmds, "path", help="a path in the work store",
-                prints="the path", writes="nothing",
+                prints="the path; with --list, one path per line for each of the "
+                       "item's files that exist, or --json", writes="nothing",
                 examples=["path", "path 2026-10-01-refund-a-payment",
+                          "path 2026-10-01-refund-a-payment --list --json",
                           f"path 2026-10-01-refund-a-payment {start_stage()} --next"])
     p.add_argument("slug", nargs="?",
                    help=f"{SLUG_HELP}; without one, the work store folder")
@@ -1044,6 +1084,12 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
                        help="the stage's next round file")
     which.add_argument("--handoff", action="store_true",
                        help="the stage's handoff file")
+    which.add_argument("--list", action="store_true",
+                       help="every file of the item that exists, in stage order: "
+                            "documents, rounds, handoffs and capabilities.yaml")
+    p.add_argument("--json", action="store_true",
+                   help='with --list: print {"schema": 2, "documents": [...]}, each '
+                        "file's stage, kind and path")
     p.set_defaults(stores_written=(), func=_path)
 
     p = command(cmds, "edit", help="change an item's properties", prints="nothing",

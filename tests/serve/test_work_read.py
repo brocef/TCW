@@ -270,7 +270,9 @@ def test_jira_mode_degrades_when_the_backend_cannot_answer(jira, failure):
     assert board["unavailable"] == str(failure)
     assert sorted(r["full-id"] for r in board["items"]) == \
         ["tcw.work/TCW-1-first", "tcw.work/TCW-2-second"]
-    assert all(set(r) == {"full-id", "owner", "path"} for r in board["items"])
+    assert all(set(r) == {"full-id", "owner", "key", "path"} for r in board["items"])
+    assert {r["full-id"]: r["key"] for r in board["items"]} == {
+        "tcw.work/TCW-1-first": "TCW-1", "tcw.work/TCW-2-second": "TCW-2"}
     found = ok(jira.served.get("/api/work/TCW-1-first"))
     for part in ("item", "requestText", "comments"):
         assert found[part] == {"unavailable": str(failure)}, part

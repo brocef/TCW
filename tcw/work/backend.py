@@ -74,6 +74,13 @@ class WorkBackend(Protocol):
     external_stages: frozenset[str]  # stages whose record the backend keeps
     inbox_items: bool  # may an item sit at the inbox stage
 
+    @staticmethod
+    def key_of(id_path: str) -> str | None:
+        """The key an item at `id_path` has (`Item.key`), or None. Like the
+        facts above, fixed by the kind of backend and not an operation: it
+        reads nothing but the text given, so it answers for an item the
+        backend cannot give."""
+
     @writes
     def create(self, title: str, props: Changes, *, stage: str,
                request: str | None, nest: bool = False) -> Item:
