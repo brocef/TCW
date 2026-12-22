@@ -15,6 +15,31 @@ identifiers are written, and the other forms a command accepts, are in
 [Linking and validation](linking-and-validation.md) and
 [the command line](cli.md).
 
+## Contents
+
+- [Who owns what](#who-owns-what)
+- [For people outside engineering](#for-people-outside-engineering)
+    - [Writing a ticket](#writing-a-ticket)
+    - [Following progress](#following-progress)
+    - [Accepting or rejecting the work](#accepting-or-rejecting-the-work)
+    - [A ticket that will not be worked on](#a-ticket-that-will-not-be-worked-on)
+    - [What the request missed](#what-the-request-missed)
+- [Setting up](#setting-up)
+    - [Settings a parent passes down](#settings-a-parent-passes-down)
+- [Stages and statuses](#stages-and-statuses)
+- [Checking the workflow](#checking-the-workflow)
+- [Adopting tickets](#adopting-tickets)
+- [QA on the ticket](#qa-on-the-ticket)
+- [What each command changes on a ticket](#what-each-command-changes-on-a-ticket)
+    - [Moving and renaming an item](#moving-and-renaming-an-item)
+- [Parents and blockers Jira cannot link](#parents-and-blockers-jira-cannot-link)
+- [Working on another project's items](#working-on-another-projects-items)
+- [Several projects in one Jira project](#several-projects-in-one-jira-project)
+- [Tickets that still hold a TCW 3.x value](#tickets-that-still-hold-a-tcw-3x-value)
+- [What needs the network](#what-needs-the-network)
+- [Names of people](#names-of-people)
+- [Limits](#limits)
+
 ## Who owns what
 
 Each fact about an item has one home, and nothing is copied between the two:

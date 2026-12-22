@@ -9,6 +9,15 @@ this guide says what is particular to TCW.
 
 Codex and Pi are covered [at the end](#codex-and-pi).
 
+## Contents
+
+- [What you write](#what-you-write)
+- [What your users do](#what-your-users-do)
+- [Which versions to accept](#which-versions-to-accept)
+- [Using TCW from your plugin](#using-tcw-from-your-plugin)
+- [Checking it](#checking-it)
+- [Codex and Pi](#codex-and-pi)
+
 ## What you write
 
 In your plugin's `.claude-plugin/plugin.json`, name TCW and the versions you

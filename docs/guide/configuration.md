@@ -26,6 +26,25 @@ See also [The Work component](work.md) and [Related projects](multi-repo.md).
 After any change, run `tcw validate`; `tcw project config --origin` prints the
 configuration commands actually use, and where each value came from.
 
+## Contents
+
+- [The `.tcw/` folder](#the-tcw-folder)
+    - [Your own files in `.tcw/`](#your-own-files-in-tcw)
+- [Every file says its format: `tcw-version`](#every-file-says-its-format-tcw-version)
+- [Layers: the project's file and your own](#layers-the-projects-file-and-your-own)
+- [What a project takes from its parents](#what-a-project-takes-from-its-parents)
+- [When a parent is not on this machine](#when-a-parent-is-not-on-this-machine)
+- [Whose problem a mistake is](#whose-problem-a-mistake-is)
+- [Stages and their bindings](#stages-and-their-bindings)
+- [How hooks run](#how-hooks-run)
+- [Declaring which documents track which changes](#declaring-which-documents-track-which-changes)
+- [Example: keeping git in step with each stage change (something your project adds)](#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)
+    - [The commit hook](#the-commit-hook)
+    - [The configuration](#the-configuration)
+    - [Pushing, if you want it](#pushing-if-you-want-it)
+    - [What the example does not do](#what-the-example-does-not-do)
+    - [Keeping it to yourself](#keeping-it-to-yourself)
+
 ## The `.tcw/` folder
 
 A **project** is a folder holding `.tcw/tcw-config.yaml`; that folder is the

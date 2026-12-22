@@ -4,6 +4,24 @@ How TCW names each object it keeps, how one object's text points at another
 with a `tcw://` link, and the single command that checks a whole project,
 `tcw validate`.
 
+## Contents
+
+- [Full identifiers](#full-identifiers)
+- [`tcw://` addresses](#tcw-addresses)
+    - [An object's address](#an-objects-address)
+    - [A folder's address](#a-folders-address)
+    - [The rules both kinds share](#the-rules-both-kinds-share)
+    - [Linking one object to another](#linking-one-object-to-another)
+    - [Links written for TCW 3.x](#links-written-for-tcw-3x)
+- [`tcw validate`: one check of the whole project](#tcw-validate-one-check-of-the-whole-project)
+    - [What it prints](#what-it-prints)
+    - [A link that is known to lead nowhere](#a-link-that-is-known-to-lead-nowhere)
+    - [When a problem stops the run](#when-a-problem-stops-the-run)
+    - [What it checks](#what-it-checks)
+    - [The findings of a TCW 4 project](#the-findings-of-a-tcw-4-project)
+    - [A record of the wrong shape](#a-record-of-the-wrong-shape)
+    - [A leftover inheritance file from before 2.5.0](#a-leftover-inheritance-file-from-before-250)
+
 ## Full identifiers
 
 Every object TCW keeps, a taxonomy entry, a capability or a work item, has one
