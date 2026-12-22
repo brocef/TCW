@@ -328,7 +328,7 @@ FLOW, TERMINAL, SIDE = "flow", "terminal", "side"
 # `artifact`: one revised document, numbered rounds, or no files at all.
 DOCUMENT, ROUNDS, NO_ARTIFACT = "document", "rounds", "none"
 # Built-in gate names, as the `gates` column and `gates_for` give them.
-RECORDS_GATE, COMPLETION_GATE = "records", "completion"
+LEDGER_GATE, COMPLETION_GATE = "ledger", "completion"
 
 
 @dataclass(frozen=True)
@@ -445,19 +445,19 @@ def implementation_stage(enabled: frozenset[str]) -> str:
             and s.artifact == ROUNDS and not s.verdict][-1]
 
 
-def records_gate_stage(enabled: frozenset[str]) -> str:
-    """The stage after the implementation. The line the records gate guards
-    lies just before it (`passes_records_gate`)."""
+def ledger_gate_stage(enabled: frozenset[str]) -> str:
+    """The stage after the implementation. The line the ledger gate guards
+    lies just before it (`passes_ledger_gate`)."""
     return next_stage(implementation_stage(enabled), enabled)
 
 
-def passes_records_gate(current: str | None, target: str,
+def passes_ledger_gate(current: str | None, target: str,
                         enabled: frozenset[str]) -> bool:
-    """Whether a move from `current` to `target` is one the records gate
+    """Whether a move from `current` to `target` is one the ledger gate
     checks (TCW-255): any move into the stage after the implementation, and
     one to a later stage from before that line. An item with no stage, or a
     discarded one, may never have been checked, so it counts as before it."""
-    line = position(records_gate_stage(enabled))
+    line = position(ledger_gate_stage(enabled))
     if stage(target).discard or position(target) < line:
         return False
     return position(target) == line or current is None \
@@ -468,8 +468,8 @@ def gates_for(current: str | None, target: str,
               enabled: frozenset[str]) -> tuple[str, ...]:
     """The built-in gates of a move from `current` to `target`."""
     gates = stage(target).gates
-    if passes_records_gate(current, target, enabled):
-        gates += (RECORDS_GATE,)
+    if passes_ledger_gate(current, target, enabled):
+        gates += (LEDGER_GATE,)
     return gates
 
 

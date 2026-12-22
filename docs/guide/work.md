@@ -157,7 +157,7 @@ The columns mean:
   project turns it off.
 
 `completed` has a built-in check, the completion gate, and the stage after
-`implement` has another, the records gate; both are described under
+`implement` has another, the ledger gate; both are described under
 [Built-in gates](#built-in-gates). A rejected verdict in `review` or `qa`
 sends the item back to `implement`.
 
@@ -295,14 +295,14 @@ taxonomy:
 ```
 
 The records themselves are changed during `implement`, in the same change as
-the code. The records gate checks them when the item moves past
+the code. The ledger gate checks them when the item moves past
 `implement`. How the chain runs from a request to the records is in
 [Taxonomy and Capabilities](taxonomy-and-capabilities.md).
 
 When an item with a `capabilities.yaml` first moves into `implement`, TCW
 writes `capabilities-start.yaml` beside it: what each record listed as
 `changed` was at that moment, as a short code made from its content. The
-records gate compares the records with it. Only TCW writes this file. Commit
+ledger gate compares the records with it. Only TCW writes this file. Commit
 it with the item's folder, and do not edit it. An item that goes back from
 `implement` or a later stage, or is discarded there, and has neither this file
 nor an implementation round gets an empty one, also when it has no
@@ -405,7 +405,7 @@ like any other, with `--to` naming the stage to go back to and a `--reason`.
 A **gate** is a check that must pass before an item moves into a stage. TCW
 has two of its own:
 
-- **The records gate** runs on any move into the stage after `implement`
+- **The ledger gate** runs on any move into the stage after `implement`
   (`review`, or whichever stage comes next in your project), whichever stage
   the item comes from, and on a move that goes past that stage from
   `implement` or before, or from `discarded`. It checks the item's

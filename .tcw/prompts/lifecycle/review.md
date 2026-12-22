@@ -4,7 +4,7 @@
 # Review rules for this repository
 
 _Applies at `review`. The built-in completion gate already requires an
-accepted, current review verdict, and the records gate already checks the
+accepted, current review verdict, and the ledger gate already checks the
 capability records. What neither can check is below._
 
 ## Before writing an accepted verdict

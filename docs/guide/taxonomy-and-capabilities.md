@@ -908,7 +908,7 @@ until the records themselves change:
    print them, and the `capabilities-create` and `taxonomy-create` skills
    read them. The [configuration guide](configuration.md#procedures)
    says where to set them.
-4. **The records gate**, on any move that takes the item past `implement`, checks
+4. **The ledger gate**, on any move that takes the item past `implement`, checks
    each entry in the store of the project its full identifier names, against
    that project's own object at the path: everything `new` or `changed`
    exists, a `new` capability's status is not still `Missing`, everything
@@ -952,16 +952,16 @@ new:
     - shared-app.capabilities/authoring/add-a-claim # checked in shared-app's ledger
 ```
 
-The records gate checks the entry in `shared-app`'s ledger, so the record is
+The ledger gate checks the entry in `shared-app`'s ledger, so the record is
 changed in that project, with `tcw capabilities add <path> --status <status>`
 run there. Any project
 TCW can find on this machine can be named this way, whether or not either
 project inherits from the other. An entry naming a project that is not on
 this machine, or whose ledger is kept in a repository not fetched here, is
 reported by `tcw validate` as unresolved rather than as an error, so a fresh
-clone can still be validated; the records gate still refuses it. An entry
+clone can still be validated; the ledger gate still refuses it. An entry
 naming the planning project itself cannot be checked; `tcw validate` reports
-it as an error, and the records gate names it:
+it as an error, and the ledger gate names it:
 
 ```text
 planning.capabilities/authoring/local-thing: could not be checked: this project ('planning') keeps no capabilities ledger; name the ledger's project in the entry (<project>.capabilities/authoring/local-thing)

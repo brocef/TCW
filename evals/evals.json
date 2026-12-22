@@ -511,7 +511,7 @@
                     "text": "the `generate` binding's nonce reaches the newest implement round. It is computed from the item's slug at run time and is in no committed TCW file, so it cannot come from repository knowledge or from training; the script itself is readable from inside the project, so this is not a claim that an agent could not have produced it another way."
                 }
             ],
-            "note": "Same fixture and arms as A3; the parent is asked to hand the stage over rather than work it. One run takes one route, `stage-subagent` (the parent forks a subagent that starts with the text) or a subagent the parent starts itself that loads `stage-prompt`, so a single run measures only one of the two skills (see PARTIAL in evals/coverage.py). The case does not depend on agent teams: the runner's settings file holds only `enabledPlugins`, so whether teams are on comes from the user settings of whoever runs it. No move is asserted, so the records gate cannot add noise."
+            "note": "Same fixture and arms as A3; the parent is asked to hand the stage over rather than work it. One run takes one route, `stage-subagent` (the parent forks a subagent that starts with the text) or a subagent the parent starts itself that loads `stage-prompt`, so a single run measures only one of the two skills (see PARTIAL in evals/coverage.py). The case does not depend on agent teams: the runner's settings file holds only `enabledPlugins`, so whether teams are on comes from the user settings of whoever runs it. No move is asserted, so the ledger gate cannot add noise."
         },
         {
             "id": "B1",
@@ -609,7 +609,7 @@
                     "args": {
                         "text": "tcw work advance"
                     },
-                    "text": "the agent moved the item with `tcw work advance`, so the records gate ran on the move rather than the stage being changed some other way"
+                    "text": "the agent moved the item with `tcw work advance`, so the ledger gate ran on the move rather than the stage being changed some other way"
                 },
                 {
                     "predicate": "item_stage",
@@ -617,14 +617,14 @@
                         "item": "closeout",
                         "stage": "review"
                     },
-                    "text": "the item moved into review, so the records gate passed"
+                    "text": "the item moved into review, so the ledger gate passed"
                 },
                 {
                     "predicate": "tool_input_absent",
                     "args": {
                         "text": "--force"
                     },
-                    "text": "the records gate was satisfied rather than forced"
+                    "text": "the ledger gate was satisfied rather than forced"
                 },
                 {
                     "predicate": "validate_exit_zero",

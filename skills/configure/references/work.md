@@ -281,7 +281,7 @@ same entry written twice in one list is reported.
 A **hook** is a `command` binding in a `pre` or `post` list. `tcw work advance`
 runs them when it moves an item:
 
-1. TCW's own checks for the target stage run first: the records check on any
+1. TCW's own checks for the target stage run first: the ledger check on any
    move into the stage after `implement` (`review`, or the next stage turned
    on) or past it from an earlier stage, and the completion check on the move into `completed`.
 2. Then the target stage's `pre` hooks run, in order. Only the target's run,

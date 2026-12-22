@@ -374,7 +374,7 @@ stops after the configuration findings and that problem.
   project, the repository its ledger is kept in, a project that ledger
   inherits from, or the repository that project's ledger is kept in. `tcw validate --remote` reports these the same way in a
   Jira-mode project. A change not
-  made yet is not reported; the records gate, the check TCW itself runs before
+  made yet is not reported; the ledger gate, the check TCW itself runs before
   an item moves past `implement`
   ([the work guide](work.md#built-in-gates)), checks those then, and it
   refuses an entry it could not check whether or not `tcw validate` called

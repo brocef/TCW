@@ -96,7 +96,7 @@ def test_with_review_and_qa_disabled_implement_moves_to_completed(tmp_path):
     w = World(tmp_path, stages(review={"enabled": False}, qa={"enabled": False}))
     slug = w.item("implement")
     w.declare(slug, "new: [x/y]\n")
-    refused(w.advance(slug), "x/y")              # the records gate ran on it
+    refused(w.advance(slug), "x/y")              # the ledger gate ran on it
     w.reader.capabilities["x/y"] = Present("Supported")
     outcome = w.advance(slug)
     assert (outcome.code, outcome.stage) == (codes.OK, "completed")
@@ -372,7 +372,7 @@ def test_forced_hooks_see_the_reason(tmp_path):
     assert outcome.overridden == ()
 
 
-def test_the_records_gate_refuses_a_move_into_review(world):
+def test_the_ledger_gate_refuses_a_move_into_review(world):
     slug = world.item("implement")
     world.declare(slug, "new: [x/y]\n")
     refused(world.advance(slug), "x/y")
@@ -728,7 +728,7 @@ def test_tcw5_a_term_that_is_gone_is_refused_once(changing):
 
 @pytest.mark.parametrize("start", ["plan", "implement", None])
 @pytest.mark.parametrize("to", ["qa", "completed"])
-def test_tcw255_a_forced_move_past_the_next_stage_names_the_records_gate(changing, start,
+def test_tcw255_a_forced_move_past_the_next_stage_names_the_ledger_gate(changing, start,
                                                                          to):
     w, slug = changing
     del w.reader.capabilities[CAP[1]]
@@ -736,20 +736,20 @@ def test_tcw255_a_forced_move_past_the_next_stage_names_the_records_gate(changin
     dry = w.advance(slug, to=to, force=True, reason="why not", dry_run=True)
     outcome = w.advance(slug, to=to, force=True, reason="why not")
     assert outcome.stage == to
-    [said] = [o for o in outcome.overridden if o.startswith("records gate")]
+    [said] = [o for o in outcome.overridden if o.startswith("ledger gate")]
     assert CAP[1] in said and said in dry.overridden
     assert any(said in str(call) for call in w.moves()), w.moves()
 
 
 @pytest.mark.parametrize("to", ["qa", "completed"])
-def test_tcw255_a_discarded_item_does_not_pass_the_records_gate_unseen(changing, to):
+def test_tcw255_a_discarded_item_does_not_pass_the_ledger_gate_unseen(changing, to):
     w, slug = changing
     for judged in ("review", "qa"):     # so the completion gate passes
         w.round(slug, judged, 1, verdict("accepted", 0))
     del w.reader.capabilities[CAP[1]]
     w.backend.set_reported_stage(slug.folder, "discarded")
     for dry in (True, False):
-        refused(w.advance(slug, to=to, reason="again", dry_run=dry), "records gate",
+        refused(w.advance(slug, to=to, reason="again", dry_run=dry), "ledger gate",
                 CAP[1])
     assert w.stage(slug) == "discarded"
 

@@ -159,14 +159,14 @@ def test_a_filesystem_item_naming_a_jira_item_stays_offline(offline, tmp_path, m
 def test_one_item_without_its_item_contacts_nothing(offline, monkeypatch):
     """TCW-73 AC 24: with no `Item`, the stage- and link-dependent checks are
     skipped, and nothing is asked of Jira (`offline` fails on any request).
-    The declaration is well formed, so only the records check, which needs
+    The declaration is well formed, so only the ledger check, which needs
     the stage, could report it."""
     from tcw.findings import Finding
     from tcw.validate import ValidationTarget, validate as validate_one
     from tcw.work import gates
 
     def never(*args, **kwargs):
-        raise AssertionError("the records check ran without the item")
+        raise AssertionError("the ledger check ran without the item")
     monkeypatch.setattr(gates, "records_problems", never)
     _, name = offline.item("At spec", "spec")
     (offline.work / name / "capabilities.yaml").write_text("changed: [tcw.capabilities/auth/login]\n")
@@ -250,7 +250,7 @@ def test_a_qa_round_is_only_ignored(offline, monkeypatch, capsys):
 
 def test_one_finished_item_given_its_item_still_reports_a_malformed_declaration(offline):
     """Pre-freeze clean-up, final fixes: with the item given and its stage
-    terminal, the records check does not run, but the file is still parsed
+    terminal, the ledger check does not run, but the file is still parsed
     offline, as a full `tcw validate` parses it whatever the stage, and
     nothing is asked of Jira."""
     from datetime import date

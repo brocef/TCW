@@ -170,7 +170,7 @@ def test_search_lag_gives_a_new_item_no_finding(clean, monkeypatch, capsys):
 
 
 def test_records_problems_mid_work_only(clean, monkeypatch, capsys):
-    """Well formed, so only the records check sees it: this project keeps no
+    """Well formed, so only the ledger check sees it: this project keeps no
     ledger, so `auth/login` cannot be checked, which is a problem mid-work."""
     _, open_ = clean.item("Open", "open", status="In Progress")
     _, done = clean.item("Done", "done", status="Done")
@@ -183,14 +183,14 @@ def test_records_problems_mid_work_only(clean, monkeypatch, capsys):
 
 
 def test_records_problems_wait_for_remote_offline(clean, monkeypatch, capsys):
-    """TCW-73 AC 15: the stage that decides whether the records check runs is
+    """TCW-73 AC 15: the stage that decides whether the ledger check runs is
     in Jira, so plain `tcw validate` leaves it to `--remote` and asks Jira
     nothing. The file is well formed: since the pre-freeze clean-up (T5) a
     malformed one is reported offline, by the test below."""
     from tcw.work import gates
 
     def never(*args, **kwargs):
-        raise AssertionError("the records check ran offline")
+        raise AssertionError("the ledger check ran offline")
     _, open_ = clean.item("Open", "open", status="In Progress")
     (clean.work / open_ / "capabilities.yaml").write_text("changed: [tcw.capabilities/auth/login]\n")
     monkeypatch.setattr(gates, "records_problems", never)
@@ -204,7 +204,7 @@ def test_records_problems_wait_for_remote_offline(clean, monkeypatch, capsys):
 def test_a_malformed_declaration_is_reported_once_with_remote(clean, monkeypatch,
                                                               capsys):
     """Pre-freeze clean-up, T5: the offline parse check reports it, and
-    `--remote` skips the records check of a file that does not parse."""
+    `--remote` skips the ledger check of a file that does not parse."""
     _, open_ = clean.item("Open", "open", status="In Progress")
     path = clean.work / open_ / "capabilities.yaml"
     path.write_text("no-such-key: 1\n")

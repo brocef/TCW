@@ -200,7 +200,7 @@ One task.
 # The item case B3 closes out: its implementation is written and described, and
 # its `capabilities.yaml` declares a new capability that has no record yet. In
 # TCW 3.0 a capability record is added during implement, in the same change as
-# the code, and the move out of implement checks it is there (the records gate).
+# the code, and the move out of implement checks it is there (the ledger gate).
 # So moving this item on fails until the record is added with a real status.
 CLOSEOUT_REQUEST = """Let an account holder download an invoice as a file. Support currently reads
 totals down the phone.
@@ -717,7 +717,7 @@ def _seed_items(dest: Path) -> dict[str, str]:
     _advance(dest, slug, "review")
 
     # Cases A6 and A7 work its qa. It changes a capability that already has a
-    # record, so the records gate passes on the way into review.
+    # record, so the ledger gate passes on the way into review.
     slug = items["qa"] = _new(dest, "Show a total line on a report", QA_REQUEST,
                               "--tag", "cli")
     _advance(dest, slug, "spec")
