@@ -3,4 +3,4 @@ name: Scaffold the doc trees
 Status: Supported
 Subject:
     - tcw.taxonomy/project
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

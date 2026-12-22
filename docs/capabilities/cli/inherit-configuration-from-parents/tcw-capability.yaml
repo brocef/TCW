@@ -4,4 +4,4 @@ Status: Supported
 Subject:
     - tcw.taxonomy/config-layer
     - tcw.taxonomy/parent-link
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

@@ -1,4 +1,7 @@
 tcw-version: 4.0.0
 name: Transition
 parent: tcw.taxonomy/work-item
-relatesTo: []
+relatesTo:
+    - tcw.taxonomy/work-item/lifecycle-stage
+    - tcw.taxonomy/work-item/gate
+    - tcw.taxonomy/work-item/lifecycle-hook

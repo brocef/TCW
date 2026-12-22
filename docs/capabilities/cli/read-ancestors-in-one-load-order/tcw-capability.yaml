@@ -5,4 +5,4 @@ Subject:
     - tcw.taxonomy/project
     - tcw.taxonomy/load-order
     - tcw.taxonomy/parent-link
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

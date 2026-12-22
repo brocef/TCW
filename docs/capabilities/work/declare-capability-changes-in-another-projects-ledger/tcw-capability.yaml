@@ -1,0 +1,9 @@
+tcw-version: 4.0.0
+name: Declare capability changes in another project's ledger
+Status: Supported
+Subject:
+    - tcw.taxonomy/work-item
+    - tcw.taxonomy/project
+    - tcw.taxonomy/capability
+    - tcw.taxonomy/ledger
+Feature: tcw.taxonomy/related-projects

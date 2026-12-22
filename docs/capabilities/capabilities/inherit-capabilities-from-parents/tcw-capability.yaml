@@ -1,0 +1,7 @@
+tcw-version: 4.0.0
+name: Inherit capabilities from parents
+Status: Supported
+Feature: tcw.taxonomy/related-projects
+Subject:
+    - tcw.taxonomy/inheritance
+    - tcw.taxonomy/capability

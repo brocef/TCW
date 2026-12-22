@@ -4,4 +4,4 @@ Status: Supported
 Subject:
     - tcw.taxonomy/full-identifier
     - tcw.taxonomy/tcw-address
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

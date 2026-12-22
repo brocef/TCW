@@ -3,3 +3,4 @@ name: Bootstrap the CLI
 Status: Supported
 Subject:
     - tcw.taxonomy/cli
+    - tcw.taxonomy/ai-harness

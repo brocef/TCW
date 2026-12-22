@@ -1,0 +1,10 @@
+tcw-version: 4.0.0
+name: Provisioning
+kind: Feature
+relatesTo:
+    - tcw.taxonomy/related-projects
+vocabulary:
+    - tcw.taxonomy/store
+    - tcw.taxonomy/project
+    - tcw.taxonomy/home-repository
+    - tcw.taxonomy/project-family

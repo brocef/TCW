@@ -1,0 +1,7 @@
+tcw-version: 4.0.0
+name: Convert terms and capabilities between layouts
+Status: Supported
+Subject:
+    - tcw.taxonomy/metadata-layout
+    - tcw.taxonomy/format-version
+Feature: tcw.taxonomy/related-projects

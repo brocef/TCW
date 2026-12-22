@@ -1,0 +1,16 @@
+tcw-version: 4.0.0
+name: Related Projects
+kind: Feature
+relatesTo:
+    - tcw.taxonomy/project-family
+    - tcw.taxonomy/provisioning
+    - tcw.taxonomy/inheritance
+vocabulary:
+    - tcw.taxonomy/project
+    - tcw.taxonomy/project/missing-project
+    - tcw.taxonomy/project-lookup
+    - tcw.taxonomy/namespace
+    - tcw.taxonomy/reference
+    - tcw.taxonomy/parent-link
+    - tcw.taxonomy/load-order
+    - tcw.taxonomy/manifest

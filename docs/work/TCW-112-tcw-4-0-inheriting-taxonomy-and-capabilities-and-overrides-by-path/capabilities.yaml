@@ -1,8 +1,8 @@
 new:
     - tcw.capabilities/taxonomy/override-an-inherited-term
 changed:
-    - tcw.capabilities/taxonomy/federate-shared-vocabulary
-    - tcw.capabilities/capabilities/federate
+    - tcw.capabilities/taxonomy/inherit-taxonomy-from-parents
+    - tcw.capabilities/capabilities/inherit-capabilities-from-parents
     - tcw.capabilities/capabilities/override-inherited
     - tcw.capabilities/capabilities/set-a-capabilitys-status
     - tcw.capabilities/capabilities/reset-an-override
@@ -22,7 +22,7 @@ changed:
     - tcw.capabilities/capabilities/detect-capability-drift
     - tcw.capabilities/capabilities/configure-the-capabilities-store-location
     - tcw.capabilities/cli/reference-a-tcw-object
-    - tcw.capabilities/work/declare-capability-changes-in-a-child-projects-ledger
+    - tcw.capabilities/work/declare-capability-changes-in-another-projects-ledger
     - tcw.capabilities/web/editing
 taxonomy:
     new:

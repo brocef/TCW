@@ -6,15 +6,14 @@ owning project is not on this machine. The rule has one answer whatever the
 projects' relation: a parent's object, a child's and an unconnected project's
 are refused alike.
 
-A reference to another project's object is still allowed, because it belongs
-to the record that holds it: an item of mine may name a parent or a blocker in
+A reference to another project's object is still allowed, because it belongs to the object that holds it: an item of mine may name a parent or a blocker in
 any project TCW can locate, and a document of mine may link to anything.
 Overriding an inherited capability is allowed too, since the override is my
 project's own capability at the same path
 ([Override an inherited capability](tcw://tcw.capabilities/capabilities/override-inherited)).
 
 The same holds when two projects' stores are one folder, or one lies inside
-the other, so that a record written in one would be the other's too: every
+the other, so that an object written in one would be the other's too: every
 command and web route that would write to or delete from such a store is
 refused before it changes anything (exit 3, and on the web `409`). The refusal
 names both projects, both stores and the folder, and says which project's

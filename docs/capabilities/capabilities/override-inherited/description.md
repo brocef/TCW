@@ -10,7 +10,7 @@ original's; a list field such as `Subject`, `prependedDocs` or `appendedDocs`
 is replaced whole. The body is composed as `prependedDocs` (the override's
 list, or else the original's), then the override's `description.md` when it
 has text, or else the original's description, then `appendedDocs` (likewise).
-`show` prints an `overrides:` line, and each record carries `overrides`, the
+`show` prints an `overrides:` line, and each JSON row carries `overrides`, the
 full identifier of the capability overridden. The project the capability is
 inherited from is never modified. `tcw capabilities add` at an inherited path
 is refused and names `tcw capabilities set`, since it would write a full copy.

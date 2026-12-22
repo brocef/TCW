@@ -1,6 +1,6 @@
 new:
-    - tcw.capabilities/cli/keep-a-records-fields-as-front-matter
-    - tcw.capabilities/cli/convert-records-between-layouts
+    - tcw.capabilities/cli/keep-an-objects-fields-as-front-matter
+    - tcw.capabilities/cli/convert-objects-between-layouts
 changed:
     - tcw.capabilities/cli/read-a-file-by-the-format-version-it-records
     - tcw.capabilities/cli/group-objects-in-organising-folders
@@ -17,7 +17,7 @@ changed:
     - tcw.capabilities/taxonomy/validate-the-taxonomy
 taxonomy:
     new:
-        - tcw.taxonomy/record-layout
+        - tcw.taxonomy/metadata-layout
     changed:
         - tcw.taxonomy/state-file
         - tcw.taxonomy/object-folder

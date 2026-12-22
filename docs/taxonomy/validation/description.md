@@ -1,0 +1,1 @@
+Checking a whole project with `tcw validate`: its configuration, related projects, stores, files, links, terms, capabilities and work items. Each of these checks passes, fails or is skipped, and reports what it finds.

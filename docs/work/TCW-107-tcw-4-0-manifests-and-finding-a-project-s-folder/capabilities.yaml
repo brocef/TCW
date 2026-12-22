@@ -18,5 +18,5 @@ taxonomy:
         - tcw.taxonomy/manifest
     changed:
         - tcw.taxonomy/project
-        - tcw.taxonomy/project-registry
+        - tcw.taxonomy/related-projects
         - tcw.taxonomy/personal-configuration

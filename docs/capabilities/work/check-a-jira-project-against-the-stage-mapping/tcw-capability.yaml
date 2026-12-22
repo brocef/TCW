@@ -3,4 +3,5 @@ name: Check a Jira project against the stage mapping
 Status: Supported
 Subject:
     - tcw.taxonomy/work-item
+    - tcw.taxonomy/stage-mapping
 Feature: tcw.taxonomy/jira-work-backend

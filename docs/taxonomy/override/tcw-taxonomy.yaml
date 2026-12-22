@@ -6,3 +6,4 @@ relatesTo:
     - tcw.taxonomy/capability
     - tcw.taxonomy/load-order
     - tcw.taxonomy/full-identifier
+    - tcw.taxonomy/inheritance

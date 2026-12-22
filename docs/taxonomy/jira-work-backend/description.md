@@ -1,1 +1,1 @@
-Jira as the one home of a work item's status, request and comments: a project with `work.backend: jira` keeps each item as a Jira ticket, maps each stage to one Jira status, and keeps only the technical record in the repository, in one folder per ticket.
+Keeping a project's work items in Jira: each item is a Jira ticket, which holds its status, request and comments, and a [stage mapping](tcw://tcw.taxonomy/stage-mapping) says which status stands for which stage. The item's other documents stay in the repository, in one folder per ticket.

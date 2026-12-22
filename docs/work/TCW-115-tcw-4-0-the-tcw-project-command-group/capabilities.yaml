@@ -24,4 +24,4 @@ changed:
 taxonomy:
     changed:
         - tcw.taxonomy/cli
-        - tcw.taxonomy/project-registry
+        - tcw.taxonomy/related-projects

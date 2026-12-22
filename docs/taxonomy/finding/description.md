@@ -1,0 +1,1 @@
+One problem that a TCW check reports, on one line: how serious it is, where it is, and what is wrong. A finding is an error, a warning, or unresolved, which means the check could not be made because what it needs is not on this machine.

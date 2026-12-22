@@ -3,4 +3,5 @@ name: Adopt a Jira ticket
 Status: Supported
 Subject:
     - tcw.taxonomy/work-item
+    - tcw.taxonomy/adoption
 Feature: tcw.taxonomy/jira-work-backend

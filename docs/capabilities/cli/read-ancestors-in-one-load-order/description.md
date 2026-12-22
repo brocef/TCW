@@ -7,7 +7,7 @@ keep every project's own order, TCW leaves out the links that pass nothing
 nothing. When there is still no order, it uses the depth-first order and
 warns, naming the project where the orders disagree; the warning is a
 `tcw validate` warning at `.tcw/tcw-config.yaml` and the `load-order-warning`
-of `tcw project list --json`, and no other command prints it. A loop of
+of `tcw project list --json`, and `tcw project info` prints it too. A loop of
 parents is an error that stops every command.
 
 An ancestor that is not on this machine, or whose parents cannot be read,

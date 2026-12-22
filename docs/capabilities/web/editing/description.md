@@ -41,8 +41,7 @@ folder: a file path that leads outside it, through a stage folder or a
 `capabilities.yaml` that is a link to somewhere else, is refused as not one of
 the item's files, and nothing outside is read or written. A value
 that names nothing is refused before anything is written: with the command
-line's own message where the operation refuses it, and with the viewer's
-message, naming the field, where only the viewer does. A document saved with a link that does not resolve, or a
+line's own message where the operation refuses it, and with the app's message, naming the field, where only the app does. A document saved with a link that does not resolve, or a
 round with no verdict, is saved and comes back with a warning.
 
 The web app never moves an item from one stage to another, and never changes

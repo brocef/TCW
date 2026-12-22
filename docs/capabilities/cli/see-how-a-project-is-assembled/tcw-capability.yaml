@@ -6,4 +6,4 @@ Subject:
 - tcw.taxonomy/parent-link
 - tcw.taxonomy/load-order
 - tcw.taxonomy/override
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

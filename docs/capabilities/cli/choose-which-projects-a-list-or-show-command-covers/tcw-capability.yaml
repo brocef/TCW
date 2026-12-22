@@ -1,3 +1,5 @@
 tcw-version: 4.0.0
 name: Choose which projects a list or show command covers
 Status: Supported
+Subject:
+    - tcw.taxonomy/scope

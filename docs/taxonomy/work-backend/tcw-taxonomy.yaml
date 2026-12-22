@@ -1,0 +1,6 @@
+tcw-version: 4.5.0
+name: Work Backend
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/work-item
+    - tcw.taxonomy/jira-work-backend

@@ -1,0 +1,7 @@
+tcw-version: 4.0.0
+name: Keep an object's fields as front matter
+Status: Supported
+Subject:
+    - tcw.taxonomy/metadata-layout
+    - tcw.taxonomy/state-file
+Feature: tcw.taxonomy/related-projects

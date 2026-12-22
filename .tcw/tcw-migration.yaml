@@ -5,7 +5,7 @@ capability-ids:
   cap-851dbc: capabilities/configure-the-capabilities-store-location
   cap-72508e: capabilities/declare-the-capabilities-stores-home-repository
   cap-c38e6d: capabilities/detect-capability-drift
-  cap-7b8d42: capabilities/federate
+  cap-7b8d42: capabilities/inherit-capabilities-from-parents
   cap-9e644f: capabilities/override-inherited
   cap-878bae: capabilities/read-a-capability
   cap-6a0965: capabilities/remove-a-capability
@@ -70,7 +70,7 @@ capability-ids:
   cap-e9a42c: taxonomy/browse-the-term-forest
   cap-d83532: taxonomy/configure-the-taxonomy-store-location
   cap-d351a8: taxonomy/declare-the-taxonomy-stores-home-repository
-  cap-24da21: taxonomy/federate-shared-vocabulary
+  cap-24da21: taxonomy/inherit-taxonomy-from-parents
   cap-3d20b4: taxonomy/override-an-inherited-term
   cap-a12a70: taxonomy/read-a-term
   cap-b337dd: taxonomy/remove-a-local-term
@@ -89,7 +89,7 @@ capability-ids:
   cap-9e58e7: work/configure-procedures
   cap-b9711e: work/configure-the-work-lifecycle
   cap-46e036: work/configure-the-work-store-location
-  cap-6173d6: work/declare-capability-changes-in-a-child-projects-ledger
+  cap-6173d6: work/declare-capability-changes-in-another-projects-ledger
   cap-8b206f: work/declare-the-work-stores-home-repository
   cap-28f9bc: work/declare-which-documents-track-which-changes
   cap-33852a: work/decompose-a-work-item-into-children

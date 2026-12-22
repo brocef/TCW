@@ -1,0 +1,1 @@
+A project together with its ancestors and its descendants, but never its siblings (other children of the same parent). It is as far as a list can reach from one project, and what `tcw project provision` fetches.

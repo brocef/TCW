@@ -4,3 +4,4 @@ kind: Vocabulary
 relatesTo:
     - tcw.taxonomy/parent-link
     - tcw.taxonomy/load-order
+    - tcw.taxonomy/project-family

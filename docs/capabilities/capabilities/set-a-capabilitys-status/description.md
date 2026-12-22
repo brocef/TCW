@@ -16,7 +16,7 @@ parent later gains a capability at that path.
 The fields I can set are `Status`, `Priority`, `Lifecycle`, `Superseded by`,
 `Subject`, `Feature`, `Roles`, `When`, `Gaps` and `Blocked by`. Any other field
 name is a usage error (exit 2) — including `Planning doc` and `Tracker`, which
-3.0 retired. A record that still carries one of them can be read, and a write of
+3.0 retired. A capability that still carries one of them can be read, and a write of
 other fields leaves it in place, but `tcw validate` reports it as an error until
 it is removed.
 

@@ -27,7 +27,7 @@ capability the path shows again. When the inherited capabilities cannot be
 read, that line is left out and the removal still happens.
 
 When a work item deletes a capability, I list its path under `removed:` in the
-item's `capabilities.yaml`. That record is what the work gates check: moving the
+item's `capabilities.yaml`. That declaration is what the work gates check: moving the
 item on from implementation is refused while that path still resolves (see
 [Advance a work item](tcw://tcw.capabilities/work/advance-a-work-item)), and removing the
 capability is my own step, not something completing the item does for me.
@@ -36,4 +36,4 @@ A removal is refused while anything it would delete holds a state file, or a TCW
 
 It is refused as well while a folder it would delete may not be read by me, hidden folders and `resources/` included, since the removal would stop there half done.
 
-Under `record-layout: front-matter` every `description.md` below the folder, outside a `resources/` folder, counts as a state file, even one whose front matter is missing or does not parse, since each makes its folder a record. Under `state-file`, a `description.md` below the folder whose front matter holds `tcw-version`, a record kept in the other layout, counts the same.
+Under `record-layout: front-matter` every `description.md` below the folder, outside a `resources/` folder, counts as a state file, even one whose front matter is missing or does not parse, since each makes its folder an object. Under `state-file`, a `description.md` below the folder whose front matter holds `tcw-version`, a capability kept in the other layout, counts the same.

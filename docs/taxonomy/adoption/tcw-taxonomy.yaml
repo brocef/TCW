@@ -1,0 +1,7 @@
+tcw-version: 4.5.0
+name: Adoption
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/work-item
+    - tcw.taxonomy/work-inbox
+    - tcw.taxonomy/jira-work-backend

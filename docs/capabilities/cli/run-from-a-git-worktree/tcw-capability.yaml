@@ -1,6 +1,6 @@
 tcw-version: 4.0.0
 name: Run TCW from inside a git worktree
 Status: Supported
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects
 Subject:
 - tcw.taxonomy/project

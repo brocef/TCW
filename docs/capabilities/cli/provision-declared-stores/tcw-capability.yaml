@@ -1,8 +1,8 @@
 tcw-version: 4.0.0
-name: Provision the declared work store
+name: Provision the declared stores
 Status: Supported
-Feature: tcw.taxonomy/provisioned-component-stores
+Feature: tcw.taxonomy/provisioning
 Subject:
 - tcw.taxonomy/store
-- tcw.taxonomy/store/home-repository
+- tcw.taxonomy/home-repository
 - tcw.taxonomy/cli

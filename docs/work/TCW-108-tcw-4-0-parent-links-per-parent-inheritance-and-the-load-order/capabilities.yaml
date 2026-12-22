@@ -10,8 +10,8 @@ changed:
     - tcw.capabilities/cli/override-the-team-configuration-for-myself
     - tcw.capabilities/cli/declare-a-connected-projects-home-repository
     - tcw.capabilities/cli/reference-a-tcw-object
-    - tcw.capabilities/taxonomy/federate-shared-vocabulary
-    - tcw.capabilities/capabilities/federate
+    - tcw.capabilities/taxonomy/inherit-taxonomy-from-parents
+    - tcw.capabilities/capabilities/inherit-capabilities-from-parents
     - tcw.capabilities/work/delegate-a-work-item-to-another-project
     - tcw.capabilities/web/editing
 removed:
@@ -22,7 +22,7 @@ taxonomy:
         - tcw.taxonomy/load-order
     changed:
         - tcw.taxonomy/project
-        - tcw.taxonomy/project-registry
+        - tcw.taxonomy/related-projects
         - tcw.taxonomy/personal-configuration
     removed:
         - tcw.taxonomy/upstream-project

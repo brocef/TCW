@@ -1,0 +1,1 @@
+What every `tcw` command promises whoever runs it, a person or a script: its result alone on standard output, everything said to a person on standard error, one versioned shape for `--json`, and one set of exit codes.

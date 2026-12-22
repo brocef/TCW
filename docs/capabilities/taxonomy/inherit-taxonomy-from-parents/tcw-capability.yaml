@@ -1,0 +1,11 @@
+tcw-version: 4.0.0
+name: Inherit taxonomy from parents
+Status: Partial
+Priority: P2
+Gaps:
+    remote git/URL sources and version-pinning remain deferred; local registered-project
+    inheritance is transitive.
+Subject:
+    - tcw.taxonomy/inheritance
+    - tcw.taxonomy/term
+Feature: tcw.taxonomy/related-projects
