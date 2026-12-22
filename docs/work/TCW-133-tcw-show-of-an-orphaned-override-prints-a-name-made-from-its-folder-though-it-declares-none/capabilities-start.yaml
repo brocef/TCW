@@ -1,0 +1,4 @@
+schema: 1
+revisions:
+  tcw.capabilities/capabilities/read-a-capability: 3bca8c828c413732
+  tcw.capabilities/taxonomy/read-a-term: 7610130e9b76feac
