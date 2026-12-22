@@ -1,0 +1,5 @@
+new: []
+changed:
+    - tcw.capabilities/capabilities/read-a-capability
+    - tcw.capabilities/taxonomy/read-a-term
+removed: []

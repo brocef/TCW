@@ -1,0 +1,4 @@
+new: []
+changed:
+    - tcw.capabilities/cli/override-the-team-configuration-for-myself
+removed: []
