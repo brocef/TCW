@@ -127,7 +127,7 @@ def demo(tmp_path):
     (root / "docs/work/2026-10-22-r/capabilities.yaml").write_text(
         "changed:\n- demo.capabilities/roles/admin\n"
         "taxonomy:\n  changed: [demo.taxonomy/invoice]\n"
-        "notes: demo.capabilities/roles/admin\n")
+        "notes: demo.capabilities/roles/admin\n", newline="\n")
     spec = root / "docs/work/2026-10-22-r/spec/spec.md"
     spec.parent.mkdir(parents=True)
     spec.write_text(f"See [the old one](tcw://demo.work/{OLD}) now.\n"
@@ -137,9 +137,9 @@ def demo(tmp_path):
                     f"[y](tcw://demo.work/{OLD})\n"
                     "```\n"
                     f"Prose names demo.work/{OLD} plainly.\n"
-                    f"Another epic's part is other-epic/{OLD}x.\n")
+                    f"Another epic's part is other-epic/{OLD}x.\n", newline="\n")
     (root / "docs/capabilities/cli/y/description.md").write_text(
-        "Uses [invoices](tcw://demo.taxonomy/invoice).\n")
+        "Uses [invoices](tcw://demo.taxonomy/invoice).\n", newline="\n")
     return root
 
 

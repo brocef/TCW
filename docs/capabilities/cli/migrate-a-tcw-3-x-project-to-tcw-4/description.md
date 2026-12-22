@@ -30,3 +30,5 @@ run still refuses and writes nothing, and it says how to finish without
 losing the change; it never advises restoring the project or deleting the
 progress record until the person has copied the whole project folder
 outside it.
+
+Where the 3.x file gives a related project's folder with `\`, as Windows writes it, and I run `tcw migrate` on Windows, the file the project shares gives it with `/`, so it holds on macOS and Linux too.

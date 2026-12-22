@@ -795,6 +795,10 @@ def _plan_entry(root: Path, item: Located, out: ManifestPlan, earlier: list) -> 
                 f"'tcw project provision' will fetch it into {path_text(target)}"))
     if "path" not in shared and "path" not in personal:
         return
+    if "path" in shared:
+        # Everyone who shares the project reads this file, so a folder that a
+        # 3.x file gives as Windows writes it (`..\far`) has `/` here.
+        shared["path"] = path_text(shared["path"])
     if shared:
         out.shared.setdefault(pid, shared)
     if personal:

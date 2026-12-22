@@ -74,4 +74,4 @@ def test_a_list_still_stops_and_names_the_broken_file(shop, tcw):
     assert listed(tcw(shop, "capabilities", "list"))
     file = break_state(shop, "capabilities", "two")
     ran = tcw(shop, "capabilities", "list")
-    assert ran.code == 1 and str(file.relative_to(shop)) in ran.err, ran
+    assert ran.code == 1 and file.relative_to(shop).as_posix() in ran.err, ran

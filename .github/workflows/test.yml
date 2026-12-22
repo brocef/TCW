@@ -50,20 +50,29 @@ jobs:
             github.event_name != 'pull_request'
             || github.event.pull_request.user.login == 'dependabot[bot]'
             || contains(github.event.pull_request.labels.*.name, 'run-ci')
-        runs-on: ubuntu-latest
+        runs-on: ${{ matrix.os }}
+        # Longer than any job has taken. A test that hangs ends here, not after
+        # GitHub's own six hours.
+        timeout-minutes: 60
         strategy:
-            # Both legs always report. A failure on 3.13 that hides whether 3.11
-            # also broke costs a second push to find out.
+            # Every job always reports. A failure on one that hides whether the
+            # others also broke costs a second push to find out.
             fail-fast: false
             matrix:
-                # The `requires-python` floor, and the version the maintainer
-                # actually develops on (3.14). 3.12 and 3.13 are omitted
-                # deliberately: a leg takes minutes that are paid for, and
-                # floor + ceiling catches both back- and forward-compat
-                # breakage. Keep the ceiling at or above the local interpreter —
-                # a matrix that tops out below it tests a configuration nobody
+                # The `requires-python` floor, the version the maintainer
+                # develops on (3.14), and one between them: argparse words some
+                # of its messages differently on 3.12 and 3.13 than on either
+                # end. Keep the ceiling at or above the local interpreter: a
+                # matrix that tops out below it tests a configuration nobody
                 # runs.
-                python-version: ["3.11", "3.14"]
+                os: [ubuntu-latest]
+                python-version: ["3.11", "3.12", "3.14"]
+                # Windows once, on the floor: what differs there is the system
+                # (paths, processes, line ends, reading piped input), which one
+                # Python version is enough to see.
+                include:
+                    - os: windows-latest
+                      python-version: "3.11"
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-python@v7
