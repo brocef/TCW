@@ -145,3 +145,15 @@ def test_ci_runs_every_share():
     for shares in held.values():
         of = len(shares)
         assert sorted(shares) == [f"{k}/{of}" for k in range(1, of + 1)], held
+
+
+def test_a_failure_is_named_on_a_console_that_lacks_a_character(suite, monkeypatch):
+    import io
+    (suite / "tests/test_three.py").write_text(
+        "def test_e():\n    assert '\\ufffd\\u2192' == ''\n", encoding="utf-8")
+    held = io.BytesIO()
+    monkeypatch.setattr("sys.stdout", io.TextIOWrapper(held, encoding="cp1252"))
+    assert run_tests.main([]) == 1
+    run_tests.sys.stdout.flush()
+    said = held.getvalue().decode("cp1252")
+    assert "FAILED tests/test_three.py::test_e" in said and "1 failed" in said, said

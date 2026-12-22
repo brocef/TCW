@@ -122,6 +122,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--times", action="store_true",
                         help="print how long each process took, with its files")
     args = parser.parse_args(argv)
+    # A failure's output may hold a character this console cannot show, as on
+    # GitHub's Windows machines (cp1252). It is printed escaped: stopping there
+    # would hide which test failed.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     if args.jobs < 1:
         parser.error("--jobs takes 1 or more")
     pytest, files = pytest_command(), share_of(files_under(args.paths), args.share)
