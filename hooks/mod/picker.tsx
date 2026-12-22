@@ -1,6 +1,6 @@
 import type { Elements, EngineInterface, On, RenderElement } from "claude-code"
 
-import { isReadingItems, knownItems } from "./items"
+import { isReadingItems, knownItems, readItemsIfNone } from "./items"
 import {
     countMentions,
     forgetTexts,
@@ -23,6 +23,7 @@ const SPEAKERS = ["composer", "bridge", "sdk", "model"]
 export function followMentions(on: On): void {
     on("session.append", { door: SAID }, async ($, e, next) => {
         const { message, origin, agentId, door } = e
+        if (isActive()) await readItemsIfNone($)
         if (
             isActive() &&
             agentId === undefined &&

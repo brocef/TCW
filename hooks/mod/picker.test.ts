@@ -222,6 +222,58 @@ describe("the picker", () => {
     })
 })
 
+describe("after /clear, which leaves the mod without its list", () => {
+    /** Empties the list, as Claude Code does for a new conversation. */
+    const emptied = (on: On) => {
+        const LIST_KEPT = { plugin: "tcw", key: "items" } as const
+        let isEmpty = false
+        on("state.get", LIST_KEPT, async (_, e, next) => {
+            const read = await next(e)
+            return isEmpty && read.deny === undefined
+                ? { value: { ...read.value, value: undefined } }
+                : read
+        })
+        on("state.set", LIST_KEPT, (_, e, next) => {
+            isEmpty = false
+            return next(e)
+        })
+        return () => (isEmpty = true)
+    }
+
+    test("the next message has it read again, once", async ($, on) => {
+        const { start, say, runs } = session(on)
+        const empty = emptied(on)
+        await start($)
+        await say($, "Hello")
+        expect(runs).toHaveLength(1)
+        empty()
+        await say($, "Hello again", { door: "prompt" })
+        await say($, "APP-1 is next.")
+        expect(runs).toHaveLength(2)
+    })
+
+    test("the command has it read again", async ($, on) => {
+        const { start, pick, runs, clock } = session(on)
+        const empty = emptied(on)
+        await start($)
+        empty()
+        await pick($)
+        await clock.settle()
+        expect(runs).toHaveLength(2)
+    })
+
+    test("a list that could not be read is not asked for at each message", async ($, on) => {
+        const { start, say, runs } = session(on, () => ({
+            exitCode: 5,
+            stderr: "Jira cannot be reached",
+        }))
+        await start($)
+        await say($, "One")
+        await say($, "Two")
+        expect(runs).toHaveLength(1)
+    })
+})
+
 test("what was said before /clear is not listed after it", async ($, on) => {
     let finish = () => {}
     const slow = new Promise<void>((resolve) => (finish = resolve))

@@ -5,7 +5,7 @@ import type {
     RenderElement,
 } from "claude-code"
 
-import { itemNamed, knownItems } from "./items"
+import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
 import { isActive } from "./project"
@@ -84,6 +84,7 @@ export async function openPane(
 export function drawPane(on: On): void {
     on("command.run", { command: COMMAND }, async ($, e, next) => {
         if (!isActive()) return next(e)
+        await readItemsIfNone($)
         const name = e.args.trim()
         const id = itemNamed(await knownItems($), name)?.id ?? name
         const problem = await openPane(

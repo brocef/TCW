@@ -75,6 +75,19 @@ export async function refreshItems($: EngineInterface): Promise<void> {
     }
 }
 
+/**
+ * Reads the list when this conversation has none. After `/clear` and `/resume` the
+ * conversation starts without what the mod kept, and Claude Code raises no
+ * `session.start` for it. The event it does raise, `session.load`, is unknown to
+ * 2.1.299, which would refuse the whole mod for naming it. A read that failed is
+ * not tried again here: `r` in the pane does that.
+ */
+export async function readItemsIfNone($: EngineInterface): Promise<void> {
+    const { readAt, problem } = await knownItems($)
+    if (isReading || readAt !== null || problem !== null) return
+    void refreshItems($)
+}
+
 async function readItems($: EngineInterface): Promise<void> {
     // The site is asked for once, and only when links will be drawn.
     if (site === undefined && showsLinks()) site = await readSite($)

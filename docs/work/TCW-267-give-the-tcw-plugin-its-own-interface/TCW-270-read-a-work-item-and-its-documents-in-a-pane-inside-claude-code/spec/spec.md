@@ -92,6 +92,8 @@ followed by its title in italics, in brackets.
   as a word of its own. The longest match wins, so a nested item is not taken for its
   parent, and `TCW-27` is not found in `TCW-270`. Mentions inside code, an existing link,
   a web address or a file path are left alone. The picker does count those in code.
+  One exception: an ID in a code block without a fence, indented under a list item, gets a
+  title, since only the exact indentation rules of Markdown tell it from the item's text.
 - **Known** means in the list from rule 8, so `UTF-8` is never marked.
 - A mention is also a link that opens the pane, in fullscreen display mode and in a
   terminal that Claude Code's drawing shows links in. Elsewhere a link would print its
@@ -121,7 +123,8 @@ file reached through a link that leads outside the item's folder.
 
 **8. When it asks.** The list of items, finished ones included, is read once in the
 background when the session starts, and again after a `tcw` command in the session that
-creates, edits, moves, renames or discards an item. An item is read when it is opened, or
+creates, edits, moves, renames or discards an item. It is also read again after `/clear` or
+`/resume`, since the new conversation starts without it. An item is read when it is opened, or
 when the person presses `r`. There is no timer. A change made elsewhere, such as in Jira
 itself, shows after `r` or in the next session. A list or an item shows when it was read.
 
