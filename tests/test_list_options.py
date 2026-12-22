@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from tests.objectcli import item, obj, project, tcw  # noqa: F401  (a fixture)
-from tests.projectfiles import write_manifest
+from tests.projectfiles import write_local_config, write_manifest
 from tests.test_inherited_config import made
 
 FIVE = "abcde"
@@ -80,8 +80,9 @@ def test_the_total_says_what_it_counts(tcw, one, terminal, argv, named):  # noqa
     ["taxonomy", "list", "--label", "k=v"], ["taxonomy", "search", "zzz", "--label", "k"],
     ["capabilities", "list", "--status", "Missing"],
     ["capabilities", "list", "--namespace", "none"]], ids=" ".join)
-def test_every_filter_is_named_beside_the_total(tcw, one, terminal, argv):  # noqa: F811
-    (one / ".tcw/tcw-config.local.yaml").write_text("user:\n  name: ann\n", encoding="utf-8")
+def test_every_filter_is_named_beside_the_total(tcw, one, terminal, monkeypatch, argv):  # noqa: F811
+    monkeypatch.delenv("TCW_NO_PERSONAL_CONFIG")        # `--mine` needs a name
+    write_local_config(one, "user:\n  name: ann\n")
     ran = tcw([*argv, "--limit", "1"], one)
     assert ran.code == 0 and ran.out.startswith("\nShowing 0 of 0 "), ran
     assert ran.out.endswith(" in demo that match your search\n\n"), ran
