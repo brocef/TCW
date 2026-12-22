@@ -249,8 +249,8 @@ For the parent, checked once every child is complete:
    title.
 9. With the setting off, outside a TCW project, and under `claude -p`, the mod
    draws nothing, registers no tool, and starts no `tcw` process.
-10. On a Claude Code older than 2.1.299, the first version whose terminal runs
-    mods, the plugin still loads, and both existing hooks still run.
+10. On a Claude Code older than 2.1.299, the first version that loads this
+    mod, the plugin still loads, and both existing hooks still run.
 
 ### Coverage
 
