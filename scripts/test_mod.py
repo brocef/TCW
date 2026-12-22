@@ -10,13 +10,15 @@ include the web app's. There it runs:
 
 1. `claude plugin validate`, which reads the manifest and the mod as Claude Code
    does, and lists every call the mod makes to Claude Code. The run fails when
-   that list holds a call that would write or send a message for the person.
+   that list holds a call that would write or send a message for the person, or
+   when the mod's code has a type error, which Claude Code only warns about.
 2. `claude plugin test`, which runs the mod's own tests.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +32,8 @@ COPIED = (".claude-plugin", "hooks", "skills", "LICENSE")
 REFUSED = ("$.prompt.submit", "$.prompt.fill", "$.session.send")
 #: How `claude plugin validate` starts the list of calls a mod makes.
 CALLS = "register.tsx calls:"
+#: A type error in the mod's code, as `claude plugin validate` prints it.
+TYPE_ERROR = re.compile(r"\S.*\berror TS\d+:.*")
 
 
 def problem_with(report: str) -> str | None:
@@ -40,6 +44,9 @@ def problem_with(report: str) -> str | None:
     made = [call for call in REFUSED if call in report]
     if made:
         return f"the mod may not speak for the person, and calls {', '.join(made)}"
+    errors = [found.strip("❯ ") for found in TYPE_ERROR.findall(report)]
+    if errors:
+        return "\n  ".join(["the mod's code has type errors:", *errors])
     return None
 
 
