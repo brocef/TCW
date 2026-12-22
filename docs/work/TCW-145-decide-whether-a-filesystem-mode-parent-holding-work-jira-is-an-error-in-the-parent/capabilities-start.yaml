@@ -1,0 +1,4 @@
+schema: 1
+revisions:
+  tcw.capabilities/cli/inherit-configuration-from-parents: 2b342e92308d9281
+  tcw.capabilities/work/keep-work-items-in-jira: 5d4927e67162b00b
