@@ -159,7 +159,7 @@ copy is made, a command that needs the store stops with exit code 1 and names
 that command. Keeping a copy up to date is the
 project's own job: TCW never changes the copy once it exists. The
 configuration guide's
-[example](../../../docs/guide/configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)
+[example](../../../docs/guide/configuration.md#keeping-git-in-step-with-each-stage-change)
 shows one way, with an instruction in each stage's prompt.
 
 ### `taxonomy.repository`

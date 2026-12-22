@@ -139,8 +139,8 @@ that log out of git. The folder also holds `plan-context.sh`, the
 
 None of these scripts runs git. These examples sit inside the TCW repository, so a
 hook that committed would write to TCW's own history. For a hook that
-commits each item after it moves, see "Example: keeping git in step with each
-stage change" in `docs/guide/configuration.md`.
+commits each item after it moves, see "Keeping git in step with each stage
+change" in `docs/guide/configuration.md`.
 
 "Fix renewals counting the wrong day" is at `spec`, and its spec has no
 acceptance criteria. Asking whether it may move shows the refusal, and

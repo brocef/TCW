@@ -27,7 +27,7 @@ work:
 
 Shared: personal configuration cannot set it.
 
-A list of entries. Three required keys per entry, all non-empty strings. `path` need not exist yet — an entry naming a file the project intends to create is correct, and a placeholder like `skills/<component>/SKILL.md` is legal. `trigger` may be any project-defined name; only whitespace in it is rejected.
+A list of entries. Three required keys per entry, all non-empty strings. `path` is relative to the project and stays inside it: an absolute path, or one that leaves the project, is reported. It need not exist yet — an entry naming a file the project intends to create is correct, and a placeholder like `skills/<component>/SKILL.md` is legal. `trigger` may be any project-defined name; only whitespace in it is rejected.
 
 The same `path` may appear in **several entries with different triggers** — an entry is identified by the `(path, trigger)` pair, not by the file alone. That is how a file large enough for its sections to answer to different changes is declared: one `README.md` entry under `Public-CLI-API`, another under `Validation-Rules`. Only two entries agreeing on _both_ path and trigger are rejected as duplicates.
 

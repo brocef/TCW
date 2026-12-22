@@ -171,14 +171,15 @@ starts them when they help; you can also ask for one by name.
 
 ## Giving skills your own instructions
 
-Several of these skills read part of their instructions from your project's
-configuration when they start. You can add your team's rules to TCW's text, or
-replace it, without editing a skill: for example, what a spec must cover, how a
-new work item is filed, or how a capability is worded.
+TCW builds many of the instructions its skills give an agent from its own text
+and your project's, at the moment they are needed. This is called
+[Dynamic Prompting](configuration.md#dynamic-prompting). With it you can add your
+team's rules to TCW's text, or replace it, without editing a skill: for example,
+what a spec must cover, how a new work item is filed, or how a capability is
+worded.
 
-The configuration guide
-[lists the skills that support this](configuration.md#skills-that-read-your-projects-instructions),
-with the setting for each and TCW's default text.
+[Configurable Skills](configuration.md#configurable-skills) lists the skills that
+support this, with the setting for each and TCW's default text.
 
 ## Differences between harnesses
 
@@ -195,8 +196,10 @@ the same. What differs is how much happens by itself:
 | The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
-Claude Code calls the third row **dynamic context injection**: a command's output
-becomes part of the skill before the agent reads it. Only Claude Code does this.
+The third row is how each harness delivers the text that
+[Dynamic Prompting](configuration.md#dynamic-prompting) builds. Claude Code calls
+its way **dynamic context injection**: a command's output becomes part of the
+skill before the agent reads it. Only Claude Code does this.
 It is how the `stage-prompt` skill delivers a stage's whole text; elsewhere the
 agent runs `tcw work stage prompt` and reads all of its output.
 

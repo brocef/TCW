@@ -805,6 +805,10 @@ commands works in 4.0.
 | `overrides: core/cap-1a2b3c` in a capability's state file | no pointer: an override is an object at the same path as the one it overrides, holding only what it changes          |
 | `cap-1a2b3c`, a capability's id                           | none: a capability is named by its path; the old ids are kept in `.tcw/tcw-migration.yaml`                           |
 
+A `tcw-config.yaml` at a folder's root that names no `id` belongs to some other
+tool. TCW's commands do not take the folder for a 3.x project, and `tcw migrate`,
+run there on purpose, refuses it.
+
 In a project whose work is kept in Jira, an `item.yaml` line
 `ticket: <site>/browse/<KEY>`, where `<site>` is the project's
 `work.jira.site` and `<KEY>` the key the folder's name starts with, is

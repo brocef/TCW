@@ -121,7 +121,7 @@ def test_the_configuration_guide_lists_every_skill_a_project_can_configure():
     """The guide's table has one row per `dynamic_skill: true` skill, and the
     section links TCW's default text for every stage and procedure."""
     section = GUIDE.read_text(encoding="utf-8").split(
-        "\n## Skills that read your project's instructions\n")[1].split("\n## ")[0]
+        "\n## Dynamic Prompting\n")[1].split("\n## ")[0]
     listed = re.findall(r"^\|\s*\[`([^`]+)`\]\(\.\./\.\./skills/", section, re.M)
     dynamic = [p.parent.name for p in SKILLS if front_matter(p)["dynamic_skill"]]
     assert sorted(listed) == sorted(dynamic)

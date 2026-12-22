@@ -331,7 +331,7 @@ trace. So is any ticket, with nothing written, while a folder in the work store
 that you may not read could hold the one for it. Adopting runs the `request` stage's `post`
 hooks, as a move into `request` would, and no `pre` hooks or gates; a
 project's `post` hook, such as the
-[git example](configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds),
+[git example](configuration.md#keeping-git-in-step-with-each-stage-change),
 therefore runs for an adopted item. Creating an item with `tcw work new` runs
 no hooks.
 

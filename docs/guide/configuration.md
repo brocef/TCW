@@ -28,25 +28,35 @@ configuration commands actually use, and where each value came from.
 
 ## Contents
 
-- [The `.tcw/` folder](#the-tcw-folder)
-    - [Your own files in `.tcw/`](#your-own-files-in-tcw)
-- [Every file says its format: `tcw-version`](#every-file-says-its-format-tcw-version)
-- [Layers: the project's file and your own](#layers-the-projects-file-and-your-own)
-- [What a project takes from its parents](#what-a-project-takes-from-its-parents)
-- [When a parent is not on this machine](#when-a-parent-is-not-on-this-machine)
-- [Whose problem a mistake is](#whose-problem-a-mistake-is)
-- [Stages and their bindings](#stages-and-their-bindings)
-- [Skills that read your project's instructions](#skills-that-read-your-projects-instructions)
-- [How hooks run](#how-hooks-run)
-- [Declaring which documents track which changes](#declaring-which-documents-track-which-changes)
-- [Example: keeping git in step with each stage change (something your project adds)](#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)
+- [Configuration Files](#configuration-files)
+    - [The `.tcw/` Folder](#the-tcw-folder)
+    - [Keeping your own files in `.tcw/`](#keeping-your-own-files-in-tcw)
+    - [Format Version](#format-version)
+- [Configuration Layers](#configuration-layers)
+    - [Personal Configuration](#personal-configuration)
+    - [Keeping your personal files out of the repository](#keeping-your-personal-files-out-of-the-repository)
+    - [Inherited Configuration](#inherited-configuration)
+    - [Effective Configuration](#effective-configuration)
+    - [Missing Parents](#missing-parents)
+    - [Configuration Errors](#configuration-errors)
+- [Bindings](#bindings)
+- [Work Lifecycle](#work-lifecycle)
+    - [Turning stages on and off](#turning-stages-on-and-off)
+    - [Lifecycle Hooks](#lifecycle-hooks)
+- [Dynamic Prompting](#dynamic-prompting)
+    - [Stage Prompts](#stage-prompts)
+    - [Procedures](#procedures)
+    - [Configurable Skills](#configurable-skills)
+- [Documentation Entries](#documentation-entries)
+- [Keeping git in step with each stage change](#keeping-git-in-step-with-each-stage-change)
     - [The commit hook](#the-commit-hook)
-    - [The configuration](#the-configuration)
-    - [Pushing, if you want it](#pushing-if-you-want-it)
-    - [What the example does not do](#what-the-example-does-not-do)
-    - [Keeping it to yourself](#keeping-it-to-yourself)
+    - [The stage configuration](#the-stage-configuration)
+    - [Pushing after each move](#pushing-after-each-move)
+    - [Limits of the example](#limits-of-the-example)
 
-## The `.tcw/` folder
+## Configuration Files
+
+### The `.tcw/` Folder
 
 A **project** is a folder holding `.tcw/tcw-config.yaml`; that folder is the
 project's root. The place is fixed: no setting moves
@@ -56,47 +66,33 @@ root, not from `.tcw/`. `tcw project new` creates the folder. It can hold:
 - `.tcw/tcw-config.yaml`, the project's shared file, committed with the
   project, which everyone working on it reads;
 - `.tcw/tcw-config.local.yaml`, your **personal file** for this project,
-  holding settings that are yours alone (see [Layers](#layers-the-projects-file-and-your-own));
+  holding settings that are yours alone (see [Configuration Layers](#configuration-layers));
 - `.tcw/tcw-manifest.yaml` and `.tcw/tcw-manifest.local.yaml`, which say
   where other projects are on this machine, shared and personal. They are
   described in [Related projects](multi-repo.md);
 - `.tcw/.gitignore`, which `tcw project new` writes so that the two personal
   files, `/tcw-config.local.yaml` and `/tcw-manifest.local.yaml`, are never
-  committed.
+  committed;
 - your project's own prompt files and hook scripts, if you keep them here
-  as [recommended below](#your-own-files-in-tcw).
+  as [recommended below](#keeping-your-own-files-in-tcw).
 
-A 3.x project keeps its configuration in a `tcw-config.yaml` at its root,
-naming the project's `id`, and has no `.tcw/tcw-config.yaml` (a `.tcw/`
-folder may already hold the progress record of a `tcw migrate` run that
-stopped). TCW 4.0 refuses to work
-in such a project, naming `tcw migrate`, which converts the project in place:
+A project made by TCW 3.x keeps its configuration in a `tcw-config.yaml` at its
+root instead, and TCW 4 refuses to work in it until it is converted; the
+[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) says how.
 
-```text
-tcw work list: <folder> is a TCW 3.x project (tcw-config.yaml at its root, no .tcw/tcw-config.yaml); run 'tcw migrate' in it to move it to TCW 4
-```
+### Keeping your own files in `.tcw/`
 
-A root `tcw-config.yaml` that names no `id` belongs to some other tool, not
-to TCW: TCW's commands do not take it for a 3.x project, and only
-`tcw migrate`, run in that folder on purpose, reads it (and refuses, saying it
-has no `id`).
-
-The [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md) explains what
-`tcw migrate` changes and how to run it.
-
-### Your own files in `.tcw/`
-
-Your configuration can name files of your own: text that a `file:` binding
-adds to a stage's instructions or to a procedure, and scripts that TCW runs
-(see [Stages and their bindings](#stages-and-their-bindings)). TCW recommends
+Your configuration can name files of your own: text that a `file:`
+[binding](#bindings) adds to an agent's instructions, and scripts that TCW
+runs. TCW recommends
 keeping them in two folders inside `.tcw/`:
 
 - **`.tcw/prompts/`** for the text files you bind with `file:`: extra stage
   instructions, procedure text, and outlines (templates) for documents.
 - **`.tcw/hooks/`** for the scripts TCW runs for you: the commands in a
-  stage's `pre` and `post` lists, and `generate:` scripts. TCW already treats
-  a `generate:` script as a hook: it receives the `TCW_HOOK_*` variables and
-  the `work.hooks` limits apply to it (see [How hooks run](#how-hooks-run)).
+  stage's `pre` and `post` lists, and `generate:` scripts, which print text for
+  an agent. A `generate:` script is not a lifecycle hook, but it runs from the
+  same folder and under the same limits as one.
 
 A layout for `.tcw/prompts/` that works well, as a suggestion and not a rule,
 is `.tcw/prompts/lifecycle/` for text bound to stages (with
@@ -154,10 +150,8 @@ them when you add the first file. TCW itself never creates, reads or lists
 anything under `.tcw/prompts/` or `.tcw/hooks/`: it reads only the files your
 configuration names, so the two folders are yours.
 
-**Projects in a family.** Stage and procedure bindings are each project's
-own; they never cross a parent link (see
-[What a project takes from its parents](#what-a-project-takes-from-its-parents)).
-So each project keeps its own `.tcw/prompts/` and `.tcw/hooks/`, including
+**Projects in a family.** Bindings are each project's own and are never
+inherited (see [Inherited Configuration](#inherited-configuration)). So each project keeps its own `.tcw/prompts/` and `.tcw/hooks/`, including
 each project of a monorepo (one repository holding several projects). A
 child's `file:` cannot name a file in its parent's folder, because a `file:`
 must stay inside its own project; a symlink inside the child that points at
@@ -168,14 +162,14 @@ scripts are not confined to the project, so one can read it by a relative
 path such as `../../.tcw/prompts/shared.md`.
 
 **Personal files** do not belong in these two folders, which hold the team's
-committed files; [Keeping it to yourself](#keeping-it-to-yourself) says where
-they go instead.
+committed files; [Keeping your personal files out of the repository](#keeping-your-personal-files-out-of-the-repository)
+says where they go instead.
 
-## Every file says its format: `tcw-version`
+### Format Version
 
 Every `tcw-*.yaml` file TCW writes starts with a `tcw-version` line: the
-shared and personal files, the manifests, and the file each object keeps in
-its folder, such as a work item's `tcw-work-item.yaml`. It names the version
+shared and personal files, the manifests, and the state file each object keeps
+in its folder, such as a work item's `tcw-work-item.yaml`. It names the version
 of TCW that created the file or last converted it, so a reader knows which
 format the file follows:
 
@@ -196,21 +190,18 @@ by a newer TCW:
 Converting a file to a newer format is called **migration**; `tcw migrate`
 migrates a whole project, its files and its Jira tickets. Only the major and
 minor numbers of `tcw-version` matter: a patch release never changes a
-format. Your user-wide file (below) is not a `tcw-*.yaml` file and must not
-hold a `tcw-version` line: every TCW on the machine reads that one file, and a
+format. Your user-wide file (see
+[Configuration Layers](#configuration-layers)) is not a `tcw-*.yaml` file and must not hold a `tcw-version` line: every TCW on the machine reads that one file, and a
 3.x TCW refuses the line too. One there stops every command run in a project
 with exit 1 and says to remove it.
 
-Every key follows one naming rule: lowercase letters and digits joined by
-single hyphens, and a key that breaks it is refused, naming the file and the
-key. So a binding's condition is written `not-tags`. A 3.x file writes it
-`not_tags`, which 4.0 refuses with `write 'not-tags'` and `tcw migrate`
-renames.
+Keys follow [one naming rule](../../skills/configure/references/work.md#tcw-version), which 3.x files may break;
+`tcw migrate` corrects those too.
 
-## Layers: the project's file and your own
+## Configuration Layers
 
 A command reads its project's configuration in **layers**, each a source of
-settings that overrides the one before it:
+settings whose values win over those of the one before it:
 
 1. TCW's own defaults (shown as `built-in`);
 2. the project's shared file, `.tcw/tcw-config.yaml`;
@@ -218,35 +209,81 @@ settings that overrides the one before it:
    `$XDG_CONFIG_HOME/tcw/config.yaml` when that variable holds an absolute
    path, and otherwise `~/.config/tcw/config.yaml`;
 4. your personal file for this project, `.tcw/tcw-config.local.yaml`;
-5. environment variables that override one key of one project (below).
+5. environment variables that override one key of one project (see
+   [Personal Configuration](#personal-configuration)).
 
-Your files and the variables may set only a few keys: your name, the names of
-the variables holding your Jira credentials, a stage's `prompt` and `post`
-lists, and procedures; the project's personal file may also add to its
-`children`. That set is the **allowed list**, and a personal value for any
-other key is refused with an error naming the file or variable. A personal `post` list for
-a stage **replaces** the project's `post` hooks for that stage unless it holds
-`inherit: true`, so you can drop a hook for yourself; `pre` hooks are shared,
-so the project's checks always run. The merge rules and the full table of the
-allowed list are in
-[`personal.md`](../../skills/configure/references/personal.md).
+### Personal Configuration
 
-**Environment overrides.** A variable named `TCW_<KEY>__<PROJECT>` sets one
-key of the allowed list for one project, such as `TCW_USER_NAME__APP` for
-`user.name` in project `app`, and `TCW_NO_PERSONAL_CONFIG=1` turns off both
-personal files and every such variable; the name rule, how values are read,
-and the examples are in
-[`personal.md`](../../skills/configure/references/personal.md), and what a
-3.x project's credential variable names need is in the
-[migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md).
+**Personal configuration** is what belongs to you rather than to the team: your
+user-wide file, your personal file for a project, and the environment variables
+that override one key. These may set only the keys TCW lists as personal: your
+name, the names of the variables holding your Jira credentials, a stage's
+`prompt` and `post` lists, and procedures; the project's personal file may also
+add to its `children`. The reference has the
+[whole list](../../skills/configure/references/personal.md#who-may-set-each-key). A personal value for any other
+key is refused with an error naming the file or variable.
 
-## What a project takes from its parents
+A personal `post` list for a stage **replaces** the project's `post` hooks for
+that stage unless it holds `inherit: true`, so you can drop a hook for yourself.
+`pre` hooks are shared, so the project's checks always run.
 
-A **parent link** is an entry in a project's `parents:` list naming another
-project it takes things from; the project is that parent's **child**. Each
-link's `inherit` says what it passes: `taxonomy`, `capabilities`, `config`,
-any list of them, `all` (the default) or `none`. Parent links, children and
-how TCW finds a parent on this machine are described in
+An **environment override**, a variable named `TCW_<KEY>__<PROJECT>`, sets one of
+those keys for one project, such as `TCW_USER_NAME__APP` for `user.name` in
+project `app`. `TCW_NO_PERSONAL_CONFIG=1` turns off both personal files and every
+such variable. The name rule, how values are read and how the layers merge are in
+[`personal.md`](../../skills/configure/references/personal.md), and what a 3.x project's credential variable
+names need is in the [migration guide](../upgrading/migration-guide-3.X-to-4.0.0.md).
+
+### Keeping your personal files out of the repository
+
+Your personal configuration may name prompt files and scripts that are yours
+alone. Here one person adds an instruction and a script to a stage, without
+changing anything for the team; `inherit: true` keeps the team's own
+[bindings](#bindings):
+
+```yaml
+# .tcw/tcw-config.local.yaml
+work:
+    stages:
+        plan:
+            prompt:
+                - blob: Before you start, run `git pull --ff-only`.
+                - inherit: true
+            post:
+                - inherit: true
+                - command: sh ~/bin/tcw-commit-item.sh
+```
+
+The script lives outside the project, in your home folder: a command is not
+confined to the project, so `sh ~/bin/tcw-commit-item.sh` works from every
+checkout and worktree of it, and your copy is never committed.
+
+Keep your personal prompt files and scripts out of `.tcw/prompts/` and
+`.tcw/hooks/`, which hold the team's committed files (see
+[Keeping your own files in `.tcw/`](#keeping-your-own-files-in-tcw)):
+
+- **If a personal file must sit inside the project**, list it in
+  `.git/info/exclude` rather than in `.tcw/.gitignore`. `.git/info/exclude`
+  is git's own list of files to ignore in this copy of the repository: it is
+  never committed, and every linked worktree of the repository shares it.
+  `.tcw/.gitignore` is committed, so a line there would put your file's name
+  into the team's file.
+- **A linked git worktree** that has no personal file of its own uses the
+  main checkout's, but reads that file's `file:` paths and runs its commands
+  from the worktree. A file that is not committed must therefore exist in the
+  worktree too.
+- **Text that applies to every project you work in** goes in your user-wide
+  file: a `file:` there is read from that file's own folder, so the text can
+  sit beside it.
+
+### Inherited Configuration
+
+A project **inherits** configuration from its parents, the projects named in
+its `parents:` list; the project is each parent's **child**. Each of those
+parent links says in its
+[`inherit`](../../skills/configure/references/projects.md#parents) what it
+passes down, and only a link that passes `config` passes configuration. Parent
+links, children and how TCW finds a parent on this machine are described in
 [Related projects](multi-repo.md).
 
 A link that passes `config` passes exactly these **inherited keys**:
@@ -260,7 +297,7 @@ Everything else is each project's own. In particular **`work.backend` is
 never inherited**: a project that keeps its items in Jira says
 `work.backend: jira` in its own file, and takes the rest of `work.jira` from
 its parent. Stages, hooks, procedures, documentation entries and store
-locations never cross a parent link either.
+locations are never inherited either.
 
 The parents come first: TCW reads each parent's layers, farthest first, then
 the project's own five layers in the order above, so a value the project sets
@@ -270,30 +307,8 @@ user-wide file and the variables naming that parent. A child of this project
 in turn receives the inherited keys as this project's layers left them.
 Mappings merge key by key, so a child can take `work.jira.site` from its
 parent and set its own `work.jira.project`; a list or a single value set by a
-later project replaces the earlier one whole. `tcw project config --origin`
-shows which project each value came from:
-
-```text
-work:
-  backend: jira  # app, project .tcw/tcw-config.yaml
-  tags:
-    - security  # lib, project <parent folder>/lib/.tcw/tcw-config.yaml
-  jira:
-    site: "https://example.atlassian.net"  # lib, project <parent folder>/lib/.tcw/tcw-config.yaml
-    project: APP  # app, project .tcw/tcw-config.yaml
-```
-
-Each comment has one shape: the project that declared the value, then the
-layer (`project`, `user` or `local`) and its file, as in
-`# app, local .tcw/tcw-config.local.yaml`; or the project and the variable,
-as in `# app, environment TCW_USER_NAME__APP`; or `# built-in`, followed by
-TCW's own file for a built-in text. A file inside the project is named from
-its root, and one outside it by its whole path. After the values, a
-`# skipped:` or `# refused:` line names each personal value that was not
-used, and why. With `--origin` the command prints even when one of the
-project's own files has a problem, so you can find the line to fix, and still
-exits 1. A setting a parent cannot give, because it is missing or broken
-(below), stops it with nothing printed.
+later project replaces the earlier one whole. [Effective Configuration](#effective-configuration)
+shows which project each value came from.
 
 Two forms change what is inherited:
 
@@ -315,7 +330,47 @@ Two forms change what is inherited:
   no value from any parent; where TCW has a default for that key, the default
   applies. `null` in a personal file is refused.
 
-## When a parent is not on this machine
+In a child, `tcw work tags rm` removes only the child's own tags. A tag a parent registers is refused with exit code 3, as in
+`recipes-mobile`, the child in
+[the simple-inheritance example](../../examples/simple-inheritance/README.md):
+
+<!-- tcw-example: simple-inheritance/recipes-mobile -->
+
+```console
+$ tcw work tags rm bug
+tcw work tags rm: tag 'bug' is inherited from 'recipes'; to drop it, list this project's tags under work.tags in .tcw/tcw-config.yaml without an 'inherit: true' entry
+```
+
+### Effective Configuration
+
+The **effective configuration** is what every command uses once all the layers
+are read. `tcw project config` prints it, and `--origin` adds where each value
+came from. Here `app` inherits from `lib`:
+
+```text
+work:
+  backend: jira  # app, project .tcw/tcw-config.yaml
+  tags:
+    - security  # lib, project <parent folder>/lib/.tcw/tcw-config.yaml
+  jira:
+    site: "https://example.atlassian.net"  # lib, project <parent folder>/lib/.tcw/tcw-config.yaml
+    project: APP  # app, project .tcw/tcw-config.yaml
+```
+
+Each comment has one shape: the project that declared the value, then the
+layer (`project`, `user` or `local`) and its file, as in
+`# app, local .tcw/tcw-config.local.yaml`; or the project and the variable,
+as in `# app, environment TCW_USER_NAME__APP`; or `# built-in`, followed by
+TCW's own file for a built-in text. A file inside the project is named from
+its root, and one outside it by its whole path. After the values, a
+`# skipped:` or `# refused:` line names each personal value that was not
+used, and why. With `--origin` the command prints even when one of the
+project's own files has a problem, so you can find the line to fix, and still
+exits 1. A setting a parent cannot give, because it is
+[missing](#missing-parents) or [broken](#configuration-errors), stops it with
+nothing printed.
+
+### Missing Parents
 
 A parent that passes `config` may not be on this machine, for example in a
 fresh clone of a child. A command stops only when it reads a setting that
@@ -367,7 +422,7 @@ because they read nothing it could give: `tcw work path`, `tcw work lifecycle`,
 item. `tcw validate` never stops on it either: it reports the parent as
 unresolved and exits 0.
 
-## Whose problem a mistake is
+### Configuration Errors
 
 A mistake is reported to whoever can fix it:
 
@@ -387,18 +442,131 @@ A mistake is reported to whoever can fix it:
 - **In a child's file that cannot be read**, it is an error in the project
   that lists that child under `children:`.
 
-## Stages and their bindings
+## Bindings
 
-Every work item moves through the same table of stages (`tcw work lifecycle`
-prints it). Under `work.stages.<stage>`, a project can turn optional stages
-off and attach three lists to a stage:
+A **binding** is one entry in a list in your configuration that tells TCW where
+to find some text, or what to run. A stage's prompt, its hooks and every
+procedure are lists of bindings. Each one is a mapping that names one kind:
 
-- `prompt`: the text `tcw work stage prompt <stage>` prints, the instructions
-  an agent reads before working the stage;
-- `pre`: checks that must pass before an item moves into the stage;
-- `post`: what runs after an item has moved into the stage.
+- `blob:` is text written in place;
+- `file:` reads a text file in your project;
+- `generate:` runs a script whose output is the text;
+- `skill:` names an agent skill for the agent to use;
+- `command:` runs a shell command.
 
-Each entry of those lists is a **binding**, a mapping naming one kind:
+[Dynamic Prompting](#dynamic-prompting) uses the kinds that give text, and
+[Lifecycle Hooks](#lifecycle-hooks) those that run something. The reference has a
+[table of what each list accepts](../../skills/configure/references/work.md#binding-kinds), and says which folder
+a `file:` path is read from.
+
+Two more keys work in these lists:
+
+- `when:` limits a binding to work items carrying any of its `tags` and none of
+  its `not-tags`.
+- `inherit: true`, an entry of its own, keeps the list from the
+  [layer](#configuration-layers) below at that position. Without it, your list
+  **replaces** that one.
+
+Bindings are each project's own: a child never inherits them.
+
+## Work Lifecycle
+
+Every work item moves through the same table of stages, described in
+[the work guide](work.md); `tcw work lifecycle` prints it for your project. Under
+`work.stages.<stage>` a project can turn some stages off, attach checks and
+commands to a stage, and add to what an agent is told there. That last part is
+[Dynamic Prompting](#dynamic-prompting).
+
+### Turning stages on and off
+
+A stage your project does not need can be turned off, and items then skip it.
+Here nothing goes through a separate plan:
+
+```yaml
+work:
+    stages:
+        plan:
+            enabled: false
+```
+
+Only some stages are optional; the reference
+[lists them](../../skills/configure/references/work.md#workstagesenabled).
+
+### Lifecycle Hooks
+
+A **lifecycle hook** is something TCW acts on when a work item moves into a
+stage, listed as [bindings](#bindings) in one of two lists:
+
+- `pre` holds checks that must pass before the item moves in. A check that fails
+  refuses the move, unless the move is forced with a reason.
+- `post` holds what happens after the item has moved in. A failure there never
+  undoes the move.
+
+```yaml
+work:
+    stages:
+        implement:
+            pre:
+                - command: test -f docs/plan-approved
+        completed:
+            post:
+                - command: sh .tcw/hooks/notify-team.sh
+                - skill: release-notes
+```
+
+TCW runs each `command:` itself. A `skill:` in a `post` list is named for the
+agent to run, never run by TCW, and one in a `pre` list is refused: a check that
+is only reported would always pass.
+
+**Write `pre` hooks so that running twice does no harm.** Asking whether a move
+would be allowed, with `--dry-run`, runs them too. A move they allowed can also
+still be refused afterwards, by Jira for example, and tried again.
+
+A hook is told which item is moving, between which stages, and in which project,
+and it is stopped if it runs too long. The reference has the
+[order hooks run in, their folder and shell, on Windows too, and every variable they receive](../../skills/configure/references/work.md#how-hooks-run),
+and their [time limit](../../skills/configure/references/work.md#hook-limits).
+
+## Dynamic Prompting
+
+**Dynamic Prompting** is how a project changes what its agents are told without
+editing a skill. TCW builds the instructions an agent reads from its own text and
+yours, at the moment they are needed. TCW ships its own text for every
+stage an agent works and for every procedure, so a project that configures nothing gets those; a project
+with its own way of working adds to them, or replaces them, where it differs.
+
+TCW encourages this. A rule kept in Dynamic Prompting reaches the agent at the
+stage where it applies, while one kept in a general agent guide is read at the
+start of a session and has to be remembered.
+
+TCW builds the text the same way in every AI harness. How it reaches the agent
+differs: Claude Code puts it into a skill as the skill loads, and in Codex and Pi
+the agent runs the command the skill names. See
+[Using TCW from an AI harness](ai-harness.md#differences-between-harnesses).
+
+Your text is a list of [bindings](#bindings). `inherit: true` stands for TCW's
+own text, so a list holding it adds to TCW's instructions, and a list without it
+replaces them.
+
+- **Text can include the item's request**, wherever you put a pair of
+  [request markers](../../skills/configure/references/work.md#the-request-in-a-prompt-tcwrequesttcwrequest).
+- **A `generate:` script can decide what to say.** It is
+  [given the item and its request](../../skills/configure/references/work.md#what-a-generate-binding-gets). When
+  it fails, runs too long or prints too much
+  ([the limits](../../skills/configure/references/work.md#hook-limits)), the whole prompt fails with a message
+  naming the script, so an agent never works from half its instructions.
+- **To see what an agent will read,** run the command its skill runs:
+  `tcw work stage prompt <stage> [<item>]`, `tcw work procedure <id>`,
+  `tcw capabilities procedure create` or `tcw taxonomy procedure create`. With
+  `--no-exec`, each lists the bindings that would be used instead.
+
+Some of the texts linked below hold paragraphs for both places work can be kept, the
+filesystem and Jira. An agent gets only the ones for your project's backend.
+
+### Stage Prompts
+
+A **stage prompt** is what an agent reads before working a stage. This one adds
+three things to TCW's own text for `spec`, one of them for bugs only:
 
 ```yaml
 work:
@@ -410,57 +578,9 @@ work:
                 - file: .tcw/prompts/lifecycle/spec-for-bugs.md
                   when: { tags: [bug] }
                 - generate: sh .tcw/hooks/spec-notes.sh
-        implement:
-            pre:
-                - command: test -f docs/plan-approved
-        completed:
-            post:
-                - command: sh .tcw/hooks/notify-team.sh
-                - skill: release-notes
 ```
 
-- `blob:` is text written in place; `file:` reads a file, relative to the
-  project's root when the declaring file is in `.tcw/`, and otherwise to the
-  folder of the file that declares it; `generate:` runs a script whose output
-  is the text; `skill:` names an agent skill; `command:` runs a shell command,
-  in a `pre` or `post` list only. Which kinds each list accepts is a table in
-  [`work.md`](../../skills/configure/references/work.md#binding-kinds).
-- `when:` limits a binding to items carrying any of its `tags` and none of its
-  `not-tags`.
-- `inherit: true` keeps the list from the layer below at that position. In
-  `.tcw/tcw-config.yaml` that is TCW's own text for the stage, so a `prompt`
-  list without it **replaces** TCW's instructions instead of adding to them.
-  These lists are each project's own: a parent's stages never reach its
-  children.
-
-A `skill:` in a `post` list is reported for the agent to run, never run by
-TCW. A `skill:` in a `pre` list is refused: a check that is only reported would
-always pass.
-
-## Skills that read your project's instructions
-
-Some of TCW's skills hold only part of their instructions. The rest is text
-`tcw` composes from your configuration when the skill starts, so you can change
-what the skill does without editing the skill. Claude Code puts that text into
-the skill as it loads, which it calls **dynamic context injection**; in Codex
-and Pi the agent runs the command the skill names and reads the same text.
-
-These are the skills that read it, and TCW's own text for each, which is what
-they read until you configure something:
-
-| Skill                                                                    | What your text changes                                              | Key to set                           | TCW's default text                                                      |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
-| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                     | how an agent works one stage                                        | `work.stages.<stage>.prompt`         | one per stage, listed below                                             |
-| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                 | the same text, when a subagent works the stage                      | `work.stages.<stage>.prompt`         | one per stage, listed below                                             |
-| [`work-create`](../../skills/work-create/SKILL.md)                       | how an idea becomes a work item                                     | `work.procedures.create-work`        | [`create-work`](../../tcw/work/procedures/create-work.md)               |
-| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)       | how work is stopped, and what is saved for resuming it              | `work.procedures.pause-work`         | [`pause-work`](../../tcw/work/procedures/pause-work.md)                 |
-| [`documentation-sync`](../../skills/documentation-sync/SKILL.md)         | how the documents a change must update are decided                  | `work.procedures.documentation-sync` | [`documentation-sync`](../../tcw/work/procedures/documentation-sync.md) |
-| [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) | who advises the agent, and what it does where a person would decide | `work.procedures.unattended-work`    | [`unattended-work`](../../tcw/work/procedures/unattended-work.md)       |
-| [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | how GitHub issues are sorted and answered                           | `work.procedures.triage-issues`      | [`triage-issues`](../../tcw/work/procedures/triage-issues.md)           |
-| [`capabilities-create`](../../skills/capabilities-create/SKILL.md)       | how a capability record is worded                                   | `capabilities.procedures.create`     | [`create`](../../tcw/capabilities/procedures/create.md)                 |
-| [`taxonomy-create`](../../skills/taxonomy-create/SKILL.md)               | how a taxonomy term is worded                                       | `taxonomy.procedures.create`         | [`create`](../../tcw/taxonomy/procedures/create.md)                     |
-
-The default text of each stage: [`inbox`](../../tcw/work/prompts/inbox.md),
+TCW's default text for each stage: [`inbox`](../../tcw/work/prompts/inbox.md),
 [`request`](../../tcw/work/prompts/request.md),
 [`spec`](../../tcw/work/prompts/spec.md),
 [`plan`](../../tcw/work/prompts/plan.md),
@@ -469,15 +589,15 @@ The default text of each stage: [`inbox`](../../tcw/work/prompts/inbox.md),
 [`qa`](../../tcw/work/prompts/qa.md)
 and [`postmortem`](../../tcw/work/prompts/postmortem.md).
 
-Some of these files hold paragraphs for both places work can be kept, the
-filesystem and Jira. An agent gets only the ones for your project's backend.
+### Procedures
 
-`work.stages.<stage>.prompt` is described under
-[Stages and their bindings](#stages-and-their-bindings). The other keys name
-**procedures**: TCW's instructions that are not stages. Each takes a list of the
-same text bindings, composed the same way, so `inherit: true` adds your text to
-TCW's and a list without it replaces TCW's. The two `create` procedures do not
-accept `when:`, because their commands take no work item:
+A **procedure** is one of TCW's named sets of instructions that is not a stage,
+such as how an idea becomes a work item. A project can add to a procedure or
+replace it, but cannot add procedures of its own.
+
+Procedures for work items go under `work.procedures`, named by their id. The two
+for wording a capability and a taxonomy term go under `capabilities.procedures`
+and `taxonomy.procedures`, where the only id is `create`:
 
 ```yaml
 work:
@@ -492,86 +612,49 @@ capabilities:
             - file: .tcw/prompts/procedures/create-capability.md
 ```
 
-To see the text a skill will read, run the command it runs:
-`tcw work stage prompt <stage> [<item>]`, `tcw work procedure <id>`,
-`tcw capabilities procedure create` or `tcw taxonomy procedure create`. With
-`--no-exec`, each lists the bindings that would be used instead.
-
-- **Some rules stay TCW's.** Most of these skills also hold rules your text
-  cannot turn off, such as asking you before anything is posted to a GitHub issue.
-- **Skills without a row can still follow your text.** The
-  [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md),
-  [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md) and
-  [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md)
-  skills work through the stages, so they follow your stage instructions. The
-  [`work`](../../skills/work/SKILL.md) skill reads two more procedures when
-  you ask for what they cover: [`search`](../../tcw/work/procedures/search.md), for
-  a question about the board, and
-  [`audit-backlog`](../../tcw/work/procedures/audit-backlog.md), for a review of the
-  unfinished items.
-- **They are each project's own.** Like a stage's bindings, a procedure's text
-  never reaches a child project.
-
-The exact rules for each key are in the reference:
+Those two do not accept `when:`, because their commands take no work item. The
+exact rules for each key are in the reference:
 [`work.procedures`](../../skills/configure/references/work.md#workprocedures),
-[`capabilities.procedures`](../../skills/configure/references/work.md#capabilitiesprocedures)
-and
+[`capabilities.procedures`](../../skills/configure/references/work.md#capabilitiesprocedures) and
 [`taxonomy.procedures`](../../skills/configure/references/work.md#taxonomyprocedures).
 
-## How hooks run
+Two procedures have no skill of their own. The
+[`work`](../../skills/work/SKILL.md) skill reads them when you ask for what they
+cover: [`search`](../../tcw/work/procedures/search.md), for a question about the
+board, and [`audit-backlog`](../../tcw/work/procedures/audit-backlog.md), for a
+review of the unfinished items.
 
-A **hook** is a `command` binding in a `pre` or `post` list.
-`tcw work advance` runs them when it moves an item:
+### Configurable Skills
 
-- **`pre` hooks run only for the target stage**, after TCW's own checks for
-  that stage, in the order written.
-- **A failing `pre` hook refuses the move** (exit code 3), unless the move is
-  forced with `--force` and `--reason`, which runs every check, moves anyway,
-  and records what failed in the trace comment.
-- **`pre` hooks may run again for the same move.** `--dry-run` runs them, and
-  in Jira mode the Jira workflow can refuse a move after they ran, so the next
-  attempt runs them again. Write them so that running twice does no harm.
-- **`post` hooks run after the move.** A failure keeps the move, stops the
-  remaining `post` hooks, names the file that declared the failed one, and
-  makes `advance` exit with code 6.
-- **They run from the project's root folder**, through the shell, with no
-  input; what they print goes to TCW's standard error. The shell is `sh`:
-  `/bin/sh` on macOS and Linux, and on Windows the `sh` that Git for Windows
-  installs (cmd only where there is none, and TCW then prints a warning that
-  says so), so one hook works on all three.
-  Under Git's `sh` on Windows, `$PWD` reads `/c/…` or `C:/…`, while the
-  `TCW_*` variables hold `C:\…`; each form works there. Write a Windows path
-  in a hook with `/`: a `\\` reaches a program as `\`.
-- **They get these environment variables:** `TCW_SLUG` (the item's **full
-  identifier**, its project, component and folder, such as
-  `app.work/2026-10-24-add-login`; "slug" is a nickname for the full
-  identifier), `TCW_STAGE` (the stage being moved into),
-  `TCW_FROM_STAGE`, `TCW_ITEM_PATH` (the item's folder), `TCW_PROJECT_ROOT`,
-  `TCW_CONFIG_DIR` (the folder a `file:` binding in the declaring file is read
-  from, so the project's root for a file in `.tcw/`), and, on a
-  forced move, `TCW_FORCED` and `TCW_REASON`.
-- **A `generate:` script gets the same variables**, except that `TCW_STAGE`
-  is the stage whose prompt is being composed and `TCW_FROM_STAGE`,
-  `TCW_FORCED` and `TCW_REASON` are absent, plus `TCW_HOOK_ROLE`,
-  `TCW_HOOK_KIND`, `TCW_HOOK_ID` and `TCW_HOOK_PHASE`. On standard input it
-  reads one JSON object, `{"schema": 2, "item": …, "request": …, "hook": {…}}`.
-- **Text can carry the item's request.** The pair
-  `{{tcw:request}}…{{/tcw:request}}` in any prompt text is replaced by the
-  item's request, or by the text between the markers when there is none.
-- **Each has limits:** a hook or script that runs longer than
-  `work.hooks.timeout` (300 seconds by default) is stopped and fails, and a
-  script that prints more than `work.hooks.output-cap` (64 KiB by default)
-  contributes nothing. A `generate:` script, and anything it started, is
-  also stopped when `tcw` is stopped by Ctrl-C or SIGTERM while waiting on
-  it.
+These skills read text you can change. The last column is what each reads until
+you configure something:
 
-The full rules, with every variable and the stdin object, are in
-[`work.md`](../../skills/configure/references/work.md#how-hooks-run).
+| Skill                                                                    | What your text changes                                              | Key to set                           | TCW's default text                                                      |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                     | how an agent works one stage                                        | `work.stages.<stage>.prompt`         | one per stage, [listed above](#stage-prompts)                           |
+| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                 | the same text, when a subagent works the stage                      | `work.stages.<stage>.prompt`         | one per stage, [listed above](#stage-prompts)                           |
+| [`work-create`](../../skills/work-create/SKILL.md)                       | how an idea becomes a work item                                     | `work.procedures.create-work`        | [`create-work`](../../tcw/work/procedures/create-work.md)               |
+| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)       | how work is stopped, and what is saved for resuming it              | `work.procedures.pause-work`         | [`pause-work`](../../tcw/work/procedures/pause-work.md)                 |
+| [`documentation-sync`](../../skills/documentation-sync/SKILL.md)         | how the documents a change must update are decided                  | `work.procedures.documentation-sync` | [`documentation-sync`](../../tcw/work/procedures/documentation-sync.md) |
+| [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) | who advises the agent, and what it does where a person would decide | `work.procedures.unattended-work`    | [`unattended-work`](../../tcw/work/procedures/unattended-work.md)       |
+| [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | how GitHub issues are sorted and answered                           | `work.procedures.triage-issues`      | [`triage-issues`](../../tcw/work/procedures/triage-issues.md)           |
+| [`capabilities-create`](../../skills/capabilities-create/SKILL.md)       | how a capability is worded                                          | `capabilities.procedures.create`     | [`create`](../../tcw/capabilities/procedures/create.md)                 |
+| [`taxonomy-create`](../../skills/taxonomy-create/SKILL.md)               | how a taxonomy term is worded                                       | `taxonomy.procedures.create`         | [`create`](../../tcw/taxonomy/procedures/create.md)                     |
 
-## Declaring which documents track which changes
+The [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md),
+[`commands-plan-work`](../../skills/commands-plan-work/SKILL.md) and
+[`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md)
+skills have no row, but they work through the stages, so they follow your stage
+prompts.
 
-A project can list the documents that must move with its code, so the
-lifecycle puts them in front of the agent instead of hoping it goes looking:
+Most of these skills also hold rules your text cannot turn off, such as asking
+you before anything is posted to a GitHub issue.
+
+## Documentation Entries
+
+A **documentation entry** names a document that must change along with a kind of
+change to the project. A project lists its entries, so that an agent is shown
+them at the right stage instead of having to remember to look:
 
 ```yaml
 # .tcw/tcw-config.yaml
@@ -590,14 +673,11 @@ work:
               full identifier, whose `/` would make a path.
 ```
 
-Three keys per entry, all required. `tcw validate` checks their shape: a blank
-field, an absolute path, a path that leaves the project, whitespace inside a
-trigger, and the same path declared twice under the _same_ trigger. It
-deliberately does **not** check that `path` exists (an entry routinely names a
-file you intend to create, or a pattern such as
-`docs/changelogs/upcoming/<folder>.md`, where each change adds its own file
-named after its work item's folder) or that `trigger` is one of the common
-names (the names are yours to extend).
+Each entry gives the document's `path`, the `trigger` that says which kind of
+change it answers to, and a `description` of what to write there. A project may
+name triggers of its own, and an entry may name a file that does not exist yet.
+The reference has the
+[exact rules](../../skills/configure/references/docs-sync.md#workdocumentation).
 
 One file may appear in several entries as long as their triggers differ, which
 is how a large document whose sections answer to different changes is
@@ -607,7 +687,7 @@ section listing what the validator rejects. Each trigger is evaluated on its
 own, so a change that touches only one of them updates only that entry's
 material.
 
-`tcw work docs` prints them; `--json` adds `source`, which is `config` when you
+`tcw work docs` prints the entries; `--json` adds `source`, which is `config` when you
 have declared entries and `agent-guide` when you have not. In `bookshelf`, of
 [the unary example](../../examples/unary/README.md):
 
@@ -644,11 +724,12 @@ skill reads a `## Documentation Sync` section from the agent guide instead.
 The rules are in
 [`docs-sync.md`](../../skills/configure/references/docs-sync.md).
 
-## Example: keeping git in step with each stage change (something your project adds)
+## Keeping git in step with each stage change
 
 TCW never changes git state: it writes an item's files and leaves recording
 them to you. This example is one way a project can keep git in step with its
-work items, using only a stage's `prompt` text and a `post` hook. It behaves
+work items, using only a [stage prompt](#stage-prompts) and a `post`
+[lifecycle hook](#lifecycle-hooks). It behaves
 the same under Claude Code, Codex and Pi, and with either backend.
 
 ### The commit hook
@@ -657,7 +738,7 @@ The hook is a short script. TCW's repository ships it as
 [`.tcw/hooks/commit-item-after-move.sh`](../../.tcw/hooks/commit-item-after-move.sh);
 copy it into your own repository at the same path, `.tcw/hooks/`,
 where TCW recommends keeping the scripts it runs (see
-[Your own files in `.tcw/`](#your-own-files-in-tcw)). It commits whatever is in the item's folder when
+[Keeping your own files in `.tcw/`](#keeping-your-own-files-in-tcw)). It commits whatever is in the item's folder when
 the hook runs, including a document that is only half written, so it suits a
 project that moves an item on only when the stage's work is in the folder. An
 item nested in the moved item's folder is left out: its files are committed
@@ -708,7 +789,7 @@ git commit --quiet -m "Move $TCW_SLUG to $TCW_STAGE" -- "$@"
   the usual case in Jira mode, where a move changes the ticket rather than a
   file.
 
-### The configuration
+### The stage configuration
 
 Pulling is **prompt text**, an instruction to the agent rather than a hook, so
 a failed pull never blocks a move. The instruction pulls the project's own
@@ -756,7 +837,7 @@ work:
   this instruction, when an agent starts a stage. Nothing refreshes it between
   stages, and `tcw project provision` never updates a copy that already exists.
 
-### Pushing, if you want it
+### Pushing after each move
 
 Pushing is an optional second `post` entry:
 
@@ -770,7 +851,7 @@ A failed push, for example when you are offline, makes `tcw work advance` exit
 with code 6: the item has moved, the commit is local, and your next push
 carries it.
 
-### What the example does not do
+### Limits of the example
 
 - **It does not commit a new item when it is created.** Creating an item is
   not a move, so `tcw work new` runs no hooks,
@@ -789,48 +870,6 @@ carries it.
   every commit can fail the commit. That is a failed `post` hook: `advance`
   exits with code 6, and the move stands.
 
-### Keeping it to yourself
-
-`prompt` and `post` may be set in personal configuration, so one person can
-put the same bindings in `.tcw/tcw-config.local.yaml` without changing
-anything for the team. A personal `post` list replaces the team's `post` list for that
-stage, so write `- inherit: true` in it to keep the team's hooks as well; `pre`
-hooks cannot be changed personally:
-
-```yaml
-# .tcw/tcw-config.local.yaml
-work:
-    stages:
-        plan:
-            prompt:
-                - blob: Before you start, run `git pull --ff-only`.
-                - inherit: true
-            post:
-                - inherit: true
-                - command: sh ~/bin/tcw-commit-item.sh
-```
-
-The script lives outside the project, in your home folder: a command is not
-confined to the project, so `sh ~/bin/tcw-commit-item.sh` works from every
-checkout and worktree of it, and your copy is never committed.
-
-Keep your personal prompt files and scripts out of `.tcw/prompts/` and
-`.tcw/hooks/`, which hold the team's committed files (see
-[Your own files in `.tcw/`](#your-own-files-in-tcw)):
-
-- **If a personal file must sit inside the project**, list it in
-  `.git/info/exclude` rather than in `.tcw/.gitignore`. `.git/info/exclude`
-  is git's own list of files to ignore in this copy of the repository: it is
-  never committed, and every linked worktree of the repository shares it.
-  `.tcw/.gitignore` is committed, so a line there would put your file's name
-  into the team's file.
-- **A linked git worktree** that has no personal file of its own uses the
-  main checkout's, but reads that file's `file:` paths and runs its commands
-  from the worktree. A file that is not committed must therefore exist in the
-  worktree too.
-- **Text that applies to every project you work in** goes in your user-wide
-  file: a `file:` there is read from that file's own folder, so the text can
-  sit beside it.
-
-[`personal.md`](../../skills/configure/references/personal.md) has the rules
-for personal files.
+One person can also set this up for themselves alone;
+[Keeping your personal files out of the repository](#keeping-your-personal-files-out-of-the-repository)
+shows how.

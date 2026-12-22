@@ -242,7 +242,7 @@ the file that declares it" is the project's folder, not `.tcw/`, so
 `file: .tcw/prompts/lifecycle/planning-rules.md` names a file from the
 project's root. TCW recommends keeping the files a project binds in
 `.tcw/prompts/` and the scripts it runs in `.tcw/hooks/`; the guide's
-[Your own files in `.tcw/`](../../../docs/guide/configuration.md#your-own-files-in-tcw)
+[Keeping your own files in `.tcw/`](../../../docs/guide/configuration.md#keeping-your-own-files-in-tcw)
 says why, and that it is advice, not a rule.
 
 A `skill` is refused in a `pre` list: TCW cannot run a skill, so a check that

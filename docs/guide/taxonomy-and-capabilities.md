@@ -906,7 +906,7 @@ until the records themselves change:
    record is worded follows your project's own instructions, if it has any:
    `tcw capabilities procedure create` and `tcw taxonomy procedure create`
    print them, and the `capabilities-create` and `taxonomy-create` skills
-   read them. The [configuration guide](configuration.md#stages-and-their-bindings)
+   read them. The [configuration guide](configuration.md#procedures)
    says where to set them.
 4. **The records gate**, on any move that takes the item past `implement`, checks
    each entry in the store of the project its full identifier names, against

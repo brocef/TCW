@@ -284,8 +284,8 @@ repository (UC-4).
   bindings never cross a parent link, and
   a `file:` binding must stay inside its own project, symlinks included
   (`tcw/config.py`, `tcw/work/resolve.py`); a script is not confined, so it
-  can read a file anywhere. The configuration guide's "Your own files in
-  `.tcw/`" says so (TCW-196).
+  can read a file anywhere. The configuration guide's "Keeping your own
+  files in `.tcw/`" says so (TCW-196).
 
 ### UC-4 Many repositories and a planning workspace
 

@@ -450,8 +450,8 @@ are optional and a project may decide a document is not needed. A project
 that wants the check adds a `pre` hook on the next stage that fails when the
 document is missing. TCW's own project configuration does this, with a `pre`
 hook on `plan` that requires `spec.md` and one on `implement` that requires both.
-How to write one is in [Configuration](configuration.md#stages-and-their-bindings),
-and how it runs in [How hooks run](configuration.md#how-hooks-run).
+How to write one is in [Lifecycle Hooks](configuration.md#lifecycle-hooks), and how it runs in
+[the configuration reference](../../skills/configure/references/work.md#how-hooks-run).
 
 ### After the move: `post` hooks, and exit code 6
 
@@ -463,7 +463,7 @@ the failure, names the file that declared the hook, and exits with code 6:
 could not be written is reported the same way.
 
 How hooks run, the variables they receive, and their limits are in
-[Configuration](configuration.md#how-hooks-run).
+[the configuration reference](../../skills/configure/references/work.md#how-hooks-run).
 
 ## Inbox items and tickets without an item
 
@@ -731,7 +731,7 @@ that it is running in a linked git worktree, and, in `tcw project provision`,
 to check that a folder already there is a clone of the declared repository.
 And `tcw project provision` clones a store or project that is declared and
 missing, because you asked it to. A project that wants each move committed adds it itself; the
-[configuration guide's example](configuration.md#example-keeping-git-in-step-with-each-stage-change-something-your-project-adds)
+[configuration guide's example](configuration.md#keeping-git-in-step-with-each-stage-change)
 shows one way, with a prompt and a `post` hook.
 
 ## Commands

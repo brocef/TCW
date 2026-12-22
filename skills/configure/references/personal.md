@@ -44,7 +44,7 @@ read instead.
 
 Keep personal prompt files and scripts out of `.tcw/prompts/` and
 `.tcw/hooks/`, which hold the team's shared files; the guide's
-[Keeping it to yourself](../../../docs/guide/configuration.md#keeping-it-to-yourself)
+[Keeping your personal files out of the repository](../../../docs/guide/configuration.md#keeping-your-personal-files-out-of-the-repository)
 says where they go instead, how to keep one that must sit inside the project
 out of version control without naming it in the team's files, and what a
 second working folder of the project needs.

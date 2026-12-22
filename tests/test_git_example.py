@@ -230,8 +230,7 @@ def test_the_hook_skips_exactly_the_stage_folders():
 # ── the guide shows the script and a configuration that works ────────────────
 
 GUIDE = REPO / "docs/guide/configuration.md"
-HEADING = ("## Example: keeping git in step with each stage change "
-           "(something your project adds)")
+HEADING = "## Keeping git in step with each stage change"
 
 
 def _example_section() -> str:

@@ -98,11 +98,6 @@ NOT_YET_SWEPT = "not yet swept: removed when its section is next edited"
 # The known close copies, each with its reason (TCW-201 spec, Design 3).
 # Phrases are written as the test reads them: lowercase words, single spaces.
 ALLOWED: tuple[Allowed, ...] = (
-    Allowed("skills/configure/references/work.md",
-            "a hook is a command binding in a pre or post list",
-            "docs/guide/configuration.md",
-            "a hook is a command binding in a pre or post list",
-            NOT_YET_SWEPT),
     Allowed("skills/capabilities/SKILL.md",
             "can also be created and edited through the local tcw serve web app",
             "skills/taxonomy/SKILL.md",
