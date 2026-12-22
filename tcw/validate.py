@@ -44,7 +44,7 @@ from tcw.project_files import LEGACY_SENTINEL, SENTINEL, legacy_config
 from tcw.locate import MISSING, UNRESOLVED
 from tcw.ids import FullId
 from tcw.refs import parse_address, resolve_address
-from tcw.store.yaml_source import load as _load_named_yaml, safe_load
+from tcw.store.yaml_source import DuplicateKey, load as _load_named_yaml, safe_load
 from tcw.store.base import StoreLocationUnusable, StoreNotProvisioned
 from tcw.store.project import _exists, _is_dir, closed_folder
 from tcw.store.fs import (
@@ -654,11 +654,11 @@ def _front_matter_findings(f: Path, raw: str, project_root: Path
     try:
         data = _load_named_yaml(found.yaml_text, f, _UniqueKeyLoader)
     except yaml.YAMLError as e:
-        marked = isinstance(e, yaml.MarkedYAMLError)
-        if marked:
+        stops = not isinstance(e, DuplicateKey)
+        if isinstance(e, yaml.MarkedYAMLError):
             # Counted from the YAML's first line; the opening `---` is above it.
             e = _on_file_lines(e, 1)
-        return [Finding("error", where, str(e))], marked
+        return [Finding("error", where, str(e))], stops
     if data is not None and not isinstance(data, dict):
         return [Finding("error", where,
                         f"expected a mapping, found {type(data).__name__}")], True
@@ -734,7 +734,7 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                 data = _load_named_yaml(text, f, _UniqueKeyLoader)
             except yaml.YAMLError as e:
                 problems.append(Finding("error", _rel(f, project_root), str(e)))
-                if isinstance(e, yaml.MarkedYAMLError):   # real syntax error, not dup-key
+                if not isinstance(e, DuplicateKey):   # the checks read past that one
                     yaml_syntax_error = yaml_syntax_error or f.resolve() in records
                 continue
             if f.name in OWNED_YAML_NAMES and data is not None and not isinstance(data, dict):
@@ -772,6 +772,8 @@ def _file_findings(project_root: Path, roots: list[Path], run: Run | None = None
                                             "links"))
                 else:
                     problems.append(Finding("error", _rel(f, project_root), unreadable))
+                    # A record's own description, as for a state file above.
+                    yaml_syntax_error = yaml_syntax_error or f.resolve() in records
                 continue
             def at_line(position: int) -> str:
                 return f"{_rel(f, project_root)}:{above + raw[:position].count(chr(10)) + 1}"

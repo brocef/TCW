@@ -101,3 +101,29 @@ def test_a_state_file_loose_at_the_stores_root_is_no_record(root):
     ran = tcw_validate(root)
     assert any("the store's root is not an object" in line for line in findings(ran)), ran
     assert NOTE not in ran.err, ran
+
+
+@pytest.mark.parametrize("axis", ["taxonomy", "capabilities"])
+def test_a_yaml_error_no_scan_foresaw_is_a_finding(root, monkeypatch, axis):
+    """A file that breaks between the scan and the check, for one."""
+    import yaml
+    from tcw import validate
+    store_class = {"taxonomy": validate.FsTaxonomyStore,
+                   "capabilities": validate.FsCapabilitiesStore}[axis]
+
+    def fails(self, *args, **kwargs):
+        raise yaml.YAMLError("broke in between")
+    monkeypatch.setattr(store_class, "check", fails)
+    [found] = validate._run_check(root, axis)
+    assert found.severity == "error" and "broke in between" in found.message, found
+
+
+@pytest.mark.parametrize("held", [b'name: "x\x01"\n', b"name: x\xff\n"],
+                         ids=["forbidden character", "not UTF-8"])
+def test_a_record_that_cannot_be_read_as_text_is_one_finding(root, held):
+    path, text = record(root)
+    path.write_bytes(held if path.suffix == ".yaml" else b"---\n" + held + b"---\nx\n")
+    ran = tcw_validate(root)
+    [found] = findings(ran)
+    assert found.startswith(f"error: docs/taxonomy/shop/{path.name}: "), ran
+    assert closing(ran)["taxonomy"] == f"skip: {SKIPPED}", ran

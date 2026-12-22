@@ -52,3 +52,11 @@ def test_list_takes_such_a_parent(tcw, lib):  # noqa: F811
     item(lib, "2026-01-01-y", parent=TICKET)
     ran = tcw(["work", "list", "--parent", TICKET], lib)
     assert (ran.code, ran.out) == (0, "lib.work/2026-01-01-y\n"), ran
+
+
+def test_such_a_blocker_can_be_removed_again(tcw, lib):  # noqa: F811
+    item(lib, "2026-01-01-y", **{"blocked-by": [TICKET, "app.work/APP-9-deleted"]})
+    for blocker in (TICKET, "app.work/APP-9-deleted"):
+        ran = tcw(["work", "edit", "2026-01-01-y", "--unblocked-by", blocker], lib)
+        assert ran.code == 0, ran
+    assert "blocked-by" not in read_state(store(lib, "work") / "2026-01-01-y" / ITEM_STATE)

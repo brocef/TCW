@@ -9,13 +9,15 @@ from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any, Callable
 
 from tcw.errors import NotFound, TcwError, UsageError
-from tcw.findings import Finding
+from tcw.findings import Finding, located
 from tcw.ids import MalformedId, identity, inherited_keys, parent_text, sort_input
 from tcw.ids import parse_address
 from tcw.locate import UNRESOLVED, find_tree
+from tcw.output import path_text
 from tcw.refs import resolve_address
 from tcw.serve.server import (Request, Written, creates, not_found, route, usage)
 from tcw.store.base import Capability, Term
@@ -123,16 +125,22 @@ def _shown(request: Request, axis: str):
                          **({} if projects is None else {"projects": projects})}
 
 
-def finding_record(finding: Finding) -> dict[str, str]:
-    return {"severity": finding.severity, "where": finding.where,
-            "message": finding.message}
+def finding_record(finding: Finding, root: Path) -> dict[str, str]:
+    """`finding` for the page, naming each file inside the project from the
+    project's folder, also where a YAML error's own text names it (TCW-135)."""
+    finding = located(finding, root)
+    message = finding.message
+    for folder in (root, root.resolve()):
+        message = message.replace(path_text(folder) + "/", "")
+    return {"severity": finding.severity, "where": finding.where, "message": message}
 
 
 def checked(response: dict, request: Request, target: ValidationTarget) -> dict:
     """`response` with the saved object's validation findings as `warnings`.
     A check that cannot finish is itself one warning: the save stands."""
     try:
-        found = [finding_record(f) for f in validate(request.root, target=target)]
+        found = [finding_record(f, request.root)
+                 for f in validate(request.root, target=target)]
     except Exception as error:
         found = [{"severity": "warning", "where": target.ref or "",
                   "message": f"validation could not complete: {error}"}]

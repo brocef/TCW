@@ -6,7 +6,10 @@ model all produce findings, and none should import another to get the type.
 
 from __future__ import annotations
 
+import os
+import re
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Iterable, Literal
 from tcw.output import path_text
 
@@ -45,6 +48,31 @@ class Finding:
 def of(check: str, findings: Iterable[Finding]) -> list[Finding]:
     """`findings`, each said to be from `check` unless it names one already."""
     return [f if f.check else replace(f, check=check) for f in findings]
+
+
+def located(finding: Finding, project_root: Path) -> Finding:
+    """`finding` with its `where` relative to the project when it is a path
+    inside it, absolute otherwise, so every finding names a file one way. The
+    message loses a leading copy of that path, which some checks repeat."""
+    where, line = finding.where, ""
+    # `isabs`, not a leading `/`: on Windows an absolute path starts with a
+    # drive (TCW-229).
+    if not os.path.isabs(where):
+        return finding
+    if (m := re.fullmatch(r"(.+?)(:\d+)", where)):
+        where, line = m.group(1), m.group(2)
+    message = finding.message
+    for spelling in dict.fromkeys((where, str(Path(where).resolve()),
+                                   path_text(Path(where).resolve()))):
+        if message.startswith(spelling + ": "):
+            message = message[len(spelling) + 2:]
+    for root in (project_root, project_root.resolve()):
+        try:
+            where = str(Path(where).relative_to(root))
+            break
+        except ValueError:
+            continue
+    return replace(finding, where=where + line, message=message)
 
 
 @dataclass

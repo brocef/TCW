@@ -85,18 +85,19 @@ def _references(changes: Changes, backend: WorkBackend, root: Path) -> Changes:
     owner, so what is stored is the folder the backend holds however the
     item was typed (TCW-110 Design 3.3). A blocker being removed need not
     exist any more: removing a reference to a deleted item is how it is
-    cleaned up."""
+    cleaned up. Its project is not opened either, so a reference that could be
+    added to a project whose settings are not all here can be removed
+    (TCW-131)."""
     def named(text) -> Slug:
         return existing_item(text, lambda: backend, root)
 
-    def sorted_(text) -> Slug:
-        return resolve_work_input(text, lambda: backend, root)[0]
     parent = changes.parent
     if parent is not UNSET and parent is not None:
         parent = named(parent)
     return replace(changes, parent=parent,
                    add_blocked_by=tuple(named(t) for t in changes.add_blocked_by),
-                   remove_blocked_by=tuple(sorted_(t) for t in changes.remove_blocked_by))
+                   remove_blocked_by=tuple(name_item(t, lambda: backend, root)
+                                           for t in changes.remove_blocked_by))
 
 
 def _me(backend: WorkBackend) -> str:
