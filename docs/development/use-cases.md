@@ -794,6 +794,12 @@ plugin updated while the CLI on the PATH stayed old.
   (`scripts/session_bootstrap.sh`), so keeping the plugin at a version keeps
   the CLI there too. Codex and Pi run the same script by hand, as the `setup`
   skill says.
+- Another Claude Code plugin can depend on a range of TCW versions, and so hold
+  the plugin, and the CLI with it, at an older one. Claude Code finds the
+  versions by the tag `tcw--v<version>`, which `scripts/cut_version.py` makes
+  (TCW-265). A minor version may rename or remove a skill, so the
+  [guide for such authors](../guide/depend-on-tcw.md) recommends a range that
+  accepts patch releases only.
 - A project whose `record-layout` is `front-matter` (TCW 4.3) keeps its terms'
   and capabilities' fields in `description.md`, which a TCW older than 4.3
   does not read as a record: it would see a project with no taxonomy or

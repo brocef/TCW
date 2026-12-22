@@ -110,7 +110,7 @@ Tag the version-bump commit itself — not an earlier or later one. In many proj
 this tag triggers release and docs-deployment workflows; even where it doesn't, it
 gives readers a stable anchor.
 
-**Publishing is a human step.** Ask before `git push` / `git push --tags`.
+**Publishing is a human step.** Ask before pushing the branch or a tag.
 
 ## Folding into an unpushed version
 
@@ -140,7 +140,9 @@ reach the remote, ask the user — do not fetch and assume.
 The version number does **not** change, so the version-bearing files are not
 touched. What changes is the tag's position and the release documents' contents.
 
-1. **Delete the local tag.**
+1. **Delete the local tag.** Where the project's cut makes more than one tag for
+   a version, this step, the check above and step 6 are for every one of
+   them. The check takes the tags' pattern: `unpushed-version.sh 'name--v*'`.
 
     ```bash
     git tag -d v{version}

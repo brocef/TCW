@@ -288,3 +288,12 @@ def test_no_tracked_symlink_resolves_to_its_own_ancestor():
             f"{link.relative_to(REPO)} resolves to its own ancestor {target} — "
             "a self-containing tree that breaks any walker following symlinks"
         )
+
+
+def test_no_package_is_needed_to_run_tcw():
+    """Claude Code tells whoever installs the plugin that parts of it may not
+    work when `package.json` lists packages it needs to run. The web app's are
+    needed only to build it, and a release carries it built (TCW-266)."""
+    package = _load(REPO / "package.json")
+    assert not package.get("dependencies")
+    assert "react" in package["devDependencies"]
