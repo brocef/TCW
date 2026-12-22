@@ -409,9 +409,33 @@ def test_ac9_the_backend_is_not_inherited(tmp_path, run):
     assert ran.code == 0, ran
     assert "work.jira" not in ran.out + ran.err
     assert tcw(app, "work", "list").code == 0
-    set_work(app, {"jira": {"site": "https://x.example.net"}})
-    assert any("'jira' is only read with `backend: jira`" in p
-               for p in problems(load_config(app)))
+
+
+def test_a_parent_with_files_may_hold_jira_settings(tmp_path, run):
+    # TCW-145: for the projects that inherit from it, whether or not it names
+    # any as a child.
+    org = made(tmp_path, "org", work={"jira": {
+        "site": "https://x.example.net", "timeout": 7,
+        "credentials": {"email-env": "A_MAIL", "token-env": "A_TOKEN"}}})
+    assert problems(load_config(org)) == []
+    assert tcw(org, "validate").code == 0
+    assert tcw(org, "work", "list").code == 0
+    own = {k: v for k, v in CORE_JIRA.items() if k not in ("site", "credentials", "timeout")}
+    app = made(tmp_path, "app", parents=["org"], work=jira_mode(jira=own))
+    config = load_config(app)
+    assert problems(config) == []
+    assert (config.jira.site, config.jira.timeout) == ("https://x.example.net", 7)
+
+
+@pytest.mark.parametrize("jira,where", [
+    ({"sight": "x"}, "work.jira.sight"),
+    ({"fields": {"itm": "x"}}, "work.jira.fields.itm"),
+    ({"site": 5}, "work.jira.site"), ({"timeout": "soon"}, "work.jira.timeout"),
+    ({"credentials": {"email-env": "me@example.net"}}, "work.jira.credentials.email-env"),
+    ({"credentials": "x"}, "work.jira.credentials"), ("x", "work.jira")])
+def test_a_mistake_in_settings_for_children_is_the_parents(tmp_path, jira, where):
+    [problem] = problems(load_config(made(tmp_path, "org", work={"jira": jira})))
+    assert where in problem
 
 
 def test_ac16_a_gap_behind_a_link_that_passes_no_configuration(tmp_path):

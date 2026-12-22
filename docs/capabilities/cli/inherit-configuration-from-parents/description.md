@@ -9,3 +9,5 @@ As a user, I let a project take its work settings from the projects it builds on
 **A mistake in a parent.** A problem in a value a parent passes stops only the commands that read that value, with exit 1 and the parent's file named by its whole path; `tcw validate` in the child reports it as a warning, and fails only in the parent.
 
 `tcw work tags add` in a child that has no list of its own writes `inherit: true` first, so it keeps following its parents' tags.
+
+A parent that keeps its own items in files may hold `work.jira` for its children. It does not use the settings, and every problem in them but a missing key, which a child may set, is an error there.

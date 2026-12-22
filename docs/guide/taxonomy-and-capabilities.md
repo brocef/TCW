@@ -243,7 +243,9 @@ keeps its records as front matter, the name and metadata are at the top of
 is its identity: the folder's name is its ID, and no other identifier is stored
 in its files. Its metadata fields come from a fixed list:
 
-- **`Status`**, one of `Supported`, `Partial`, `Missing`, `Blocked`, `Omitted`;
+- **`Status`**, one of `Supported`, `Partial`, `Missing`, `Blocked`, `Omitted`
+  and `Delegated` (see
+  [Leaving a status to the projects that inherit it](#leaving-a-status-to-the-projects-that-inherit-it));
 - **`Subject`**, a loose, **multi-valued** pointer to taxonomy entries;
 - **`Feature`**, a strong pointer to one taxonomy feature;
 - `Priority` (`P0` to `P3`), `Lifecycle` (`Experimental`, `Stable`,
@@ -572,6 +574,36 @@ read from the `resources/` folder of the project that declared the list, for
 example a mobile app appending "…or take a photo with the camera." An override
 that does not list `prependedDocs` or `appendedDocs` keeps the original's.
 
+### Leaving a status to the projects that inherit it
+
+A parent often declares a capability that only the projects inheriting from it
+deliver: each app of a family, say, signs a user in, or does not. Its status in
+the parent is then `Delegated`: declared here, and each project that inherits
+it sets its own. In the parent:
+
+```sh
+echo "I can stay signed in on a device I trust." |
+  tcw capabilities add accounts/stay-signed-in --status Delegated
+```
+
+In each project that inherits it, `tcw validate` warns until the project has
+set a status:
+
+```text
+warning: recipes.capabilities/accounts/stay-signed-in: its status is Delegated by 'recipes', and 'recipes-mobile' has not set its own: set one with tcw capabilities set accounts/stay-signed-in --status <status>, or set Delegated to leave it to the projects that inherit from 'recipes-mobile'
+```
+
+A project in the middle that does not deliver it either sets `Delegated`
+itself, and the projects below it are asked in turn. In the parent,
+`tcw capabilities list --status Delegated` lists what is left to others. When
+the parent lists its children under `children:`,
+`tcw capabilities show <path> --scope down` shows each one's status.
+
+A `Delegated` capability takes no `Gaps` and no `Blocked by`, since nothing is
+delivered there. An override that sets `Delegated` over a `Partial` clears the
+inherited one with `--field 'Gaps='`. A TCW older than this status reports it
+as invalid, so upgrade every project of a family before you use it.
+
 ### Undoing an override
 
 `reset` drops the override and inherits again, as
@@ -674,6 +706,12 @@ company.capabilities/accounts/sign-in
 payments.capabilities/checkout/pay
 payments.capabilities/payments/refund
 ```
+
+That object is an override like any other: a field it leaves out comes from the
+object that was shown until then, here the one of `payments`. If that one is
+`Partial` and has a `Gaps`, a record of `shop` that sets a `Status` and says
+nothing about `Gaps` keeps the `Gaps` of `payments`. Write `null` in a field
+to have no value there. Nothing comes from the other parent, `company`.
 
 ### A parent not on this machine
 

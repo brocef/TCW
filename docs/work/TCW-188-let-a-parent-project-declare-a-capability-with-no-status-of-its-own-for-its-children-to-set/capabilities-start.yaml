@@ -1,0 +1,6 @@
+schema: 1
+revisions:
+  tcw.capabilities/capabilities/set-a-capabilitys-status: 74701e25e3cd006b
+  tcw.capabilities/capabilities/add-a-capability: a3d9173effa84f3b
+  tcw.capabilities/capabilities/validate-capabilities: 5f103ec6c6e7dced
+  tcw.taxonomy/capability/status: 6521b1f45a2aebd8

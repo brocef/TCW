@@ -331,7 +331,8 @@ More in [Taxonomy and Capabilities](docs/guide/taxonomy-and-capabilities.md).
 
 What a user can do, such as "Download an invoice as PDF". Each capability has a
 **status**, which says what the product does today: `Supported`, `Partial`,
-`Missing`, `Blocked` or `Omitted`.
+`Missing`, `Blocked` or `Omitted`. A parent project can also mark one
+`Delegated`: each project that inherits it sets its own.
 
 In the same `bookshelf` project ([the unary example](examples/unary/README.md)),
 in a copy, adding a capability, listing the missing ones and changing its

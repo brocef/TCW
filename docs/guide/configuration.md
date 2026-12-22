@@ -233,7 +233,8 @@ A link that passes `config` passes exactly these **inherited keys**:
 
 - `work.tags`, the tags the project may apply;
 - `work.jira`, with every key under it, which a project takes only when its
-  own `work.backend` is `jira`.
+  own `work.backend` is `jira`. A project that keeps its items in files may
+  hold it for the projects that inherit from it, and does not use it itself.
 
 Everything else is each project's own. In particular **`work.backend` is
 never inherited**: a project that keeps its items in Jira says

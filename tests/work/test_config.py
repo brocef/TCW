@@ -160,9 +160,10 @@ def test_procedures_are_parsed_and_unknown_ones_refused():
     assert [b.kind for b in config.procedures["create-work"]] == ["builtin", "file"]
 
 
-def test_status_and_jira_need_the_jira_backend():
+def test_a_status_needs_the_jira_backend_and_the_jira_settings_do_not():
+    # The settings may be there for the projects that inherit them (TCW-145).
     found = paths(problems_of({"jira": {}, "stages": {"spec": {"status": "Spec"}}}))
-    assert ("work", "jira") in found
+    assert ("work", "jira") not in found
     assert ("work", "stages", "spec", "status") in found
 
 

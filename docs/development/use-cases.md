@@ -811,9 +811,6 @@ plugin updated while the CLI on the PATH stayed old.
   file, without naming the 2.x guide; afterwards `tcw work list` lists the
   store as empty, with exit 0, and `tcw validate` reports each folder as an
   error. A real private project on file storage is in this state. No item yet.
-- Unknown keys at the top level of `.tcw/tcw-config.yaml`, and under
-  `taxonomy:` and `capabilities:`, are accepted silently; keys under `work:`
-  are checked. No item yet.
 - Taxonomy labels (TCW-179) are a key a TCW older than 4.2 does not know. It
   refuses a term file a 4.2 `tcw` created, saying to upgrade, but a term file
   that already existed and was only relabelled keeps its older version line,

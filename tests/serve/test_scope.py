@@ -79,7 +79,7 @@ def test_a_project_no_scope_covers_is_refused_with_the_clis_message(family, shar
     answer = shared.get("/api/work?scope=down&project=nosuch")
     assert answer.status == 400 and answer.json["code"] == "usage"
     cli = family.run("shared", "work", "list", "--scope", "down", "--project", "nosuch")
-    assert cli.code == 2
+    assert cli.code == 1
     assert answer.json["error"] in cli.err
 
 
@@ -429,3 +429,8 @@ def test_a_term_of_another_project_than_project_is_refused(family, shared):
         shown = shared.get(f"/api/taxonomy/{key}?scope=up{project}")
         assert shown.status == 200, shown.body
         assert shown.json["term"]["full-id"] == "docs.taxonomy/plan"
+
+
+def test_the_form_offers_every_status(shared):
+    offered = shared.get("/api/project").json["capabilityScales"]["status"]
+    assert offered == ["Blocked", "Delegated", "Missing", "Omitted", "Partial", "Supported"]

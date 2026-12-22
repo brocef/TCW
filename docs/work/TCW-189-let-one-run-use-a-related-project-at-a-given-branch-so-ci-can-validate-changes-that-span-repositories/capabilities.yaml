@@ -1,0 +1,4 @@
+new: []
+changed:
+    - tcw.capabilities/cli/fetch-a-project-that-is-not-on-this-machine
+removed: []

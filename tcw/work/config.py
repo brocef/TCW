@@ -511,7 +511,13 @@ def parse_work_config(mapping: Any, origins: Mapping[KeyPath, Any] | None = None
     jira = backend == "jira"
 
     if "jira" in mapping and not jira:
-        problems.add(("work", "jira"), "'jira' is only read with `backend: jira`")
+        # Not this project's own settings: it may hold them for the projects
+        # that inherit from it, and it does not always know who they are
+        # (TCW-145). What is wrong with them whoever reads them is said here,
+        # where it can be corrected.
+        from tcw.work.jira.config import problems_for_children
+        for problem in problems_for_children(mapping["jira"]):
+            problems.add(problem.key_path, problem.message)
 
     path = mapping.get("path")
     if path is not None and (not isinstance(path, str) or not path.strip()):

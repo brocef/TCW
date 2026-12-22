@@ -67,13 +67,15 @@ def scope_of(request: Request):
     query parameter, `own` when absent, and its `project`, each read as
     `--scope` and `--project` are. `cover` is called once, so the request
     has one `Locator` and one registry (plan choice 4). A value the CLI
-    refuses answers 400 `usage` with the CLI's message."""
+    refuses answers 400 `usage` with the CLI's message, an ID no project has
+    included (TCW-148)."""
+    from tcw.errors import UnknownProject
     from tcw.scope import cover
     scope = (request.query.get("scope") or ["own"])[-1] or "own"
     project = (request.query.get("project") or [""])[-1] or None
     try:
         return cover(request.root, scope, project)
-    except UsageError as error:
+    except (UsageError, UnknownProject) as error:
         raise usage(str(error)) from None
 
 

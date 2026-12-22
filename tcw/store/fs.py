@@ -63,7 +63,7 @@ from tcw.store.base import (
     incomplete, is_slug, missing_parts, slugify, StaleRevision,
     parse_repository_declaration, ProvisionResult, RepositoryDeclaration,
     StoreDeclarationError, StoreLocationUnusable, StoreNotProvisioned,
-    CAP_STATUS_REQUIRES, status_requirement_problems,
+    CAP_STATUS_REQUIRES, DELEGATED, delegated_problems, status_requirement_problems,
     StoreProvisioner, TaxonomyStore, Term, TermDetail, text_matches,
 )
 from tcw.store import config_edit
@@ -3453,6 +3453,8 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
                 hint = "<capability>" if field == "Blocked by" else "<what is missing>"
                 raise UsageError(f"{problem}: give it with --field '{field}={hint}'; "
                                  f"nothing was written")
+            for _, problem in delegated_problems(meta):
+                raise UsageError(f"{problem}; nothing was written")
         # Said once every refusal has passed, so it never names a folder that
         # is not made; a path inside the parent's is nested, whoever holds it.
         if parent_cap is not None and not flat and report is not None \
@@ -3810,6 +3812,7 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             if selected is None:
                 return [Finding("error", self._where(self.root),
                                 f"no such capability: {identifier}")]
+            path_asked = path
             paths = [path] if own else []
             if own:
                 problems += self._shape_findings(path)
@@ -3876,6 +3879,9 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
             declared=declared_parents)
         if identifier is None and view is not None:
             problems += [self._store_finding(w, "warning") for w in self.view_warnings()]
+        if view is not None:
+            problems += self._unset_findings(
+                view, view.paths() if identifier is None else [path_asked])
         return problems
 
     def _field_findings(self, path: str, f: dict, *, combined: bool) -> list[Finding]:
@@ -3905,6 +3911,55 @@ class FsCapabilitiesStore(FsTreeStore, CapabilitiesStore):
         if combined:
             for problem in status_requirement_problems(f):
                 found(problem)
+            for key, problem in delegated_problems(f):
+                found(f"{problem}; clear it with --field '{key}='")
+        return out
+
+    @staticmethod
+    def _cleared_status(view, chain, path: str) -> tuple:
+        """`(project, Status)` of the nearest project of `chain` that gives the
+        path a status, where a nearer one wrote `null`; `(None, None)` when
+        none does."""
+        for project in chain:
+            try:
+                status = view.stores[project]._own_declaration(path).fields.get("Status")
+            except (StateFileProblem, yaml.YAMLError):
+                break
+            if status is not None:
+                return project, status
+        return None, None
+
+    def _unset_findings(self, view, id_paths) -> list[Finding]:
+        """A warning for each capability another project left to this one: its
+        status here is `Delegated`, and this project did not write that
+        itself (TCW-188 Design 3, 4). Asked of the view, since a project that
+        set nothing has no record of its own to check."""
+        out = []
+        for path in sorted(id_paths):
+            try:
+                found = view.combined(path)
+            except (StateFileProblem, yaml.YAMLError):
+                continue                  # reported by the checks of that file
+            if found is None:
+                continue
+            by = found.declared_by.get("Status")
+            status = found.fields.get("Status")
+            if status is None:
+                # A record that only clears the status has not set one.
+                by, status = self._cleared_status(view, found.chain, path)
+            if status != DELEGATED or by == self.project_id:
+                continue
+            # With no record of its own there is no file here to point at, so
+            # the capability inherited is named.
+            where = self._where(self._record_file(self.root / path)) \
+                if found.chain[0] == self.project_id \
+                else f"{found.chain[0]}.{self.COMPONENT}/{path}"
+            out.append(Finding(
+                "warning", where,
+                f"its status is {DELEGATED} by '{by}', and '{self.project_id}' has "
+                f"not set its own: set one with tcw capabilities set {path} --status "
+                f"<status>, or set {DELEGATED} to leave it to the projects that "
+                f"inherit from '{self.project_id}'"))
         return out
 
     def _validation_resources(self, identifier: str) -> list[Path]:
@@ -4907,11 +4962,66 @@ def _clone_problem(clone: Path, url: str, project_id: str, subfolder: str | None
     return None
 
 
+def _check_out_branch(clone: Path, project_id: str, url: str, wanted: str,
+                      named: str | None, must: bool, env: dict) -> None:
+    """Fill a clone made with `--no-checkout` from branch `wanted` when the
+    repository has it. When it has not, raise `FetchRefused` with `must`, and
+    use `named` otherwise, the branch or tag its manifest entry gives, or the
+    repository's default for None (TCW-189 Design 4).
+
+    Both are looked up in the clone, which holds every branch, and files are
+    written once: nothing on a branch that is not used can stop the run.
+    `env` is the clone's, since a filter may contact the server again."""
+    def git(*argv) -> str:
+        # A clone fetches no submodule unless asked to, whatever the user's
+        # settings for a checkout are.
+        done = _git(["git", "-C", str(clone), "-c", "submodule.recurse=false", *argv],
+                    capture_output=True, text=True, encoding="utf-8", errors="replace",
+                    env=env)
+        if done.returncode != 0:
+            raise FetchRefused(f"{project_id}: could not check out its clone of {url}: "
+                               f"{_git_reason(done) or f'exit {done.returncode}'}")
+        return done.stdout
+
+    # Compared as text: a file system may take `head` for `HEAD`, which every
+    # clone has and which is no branch.
+    refs = set(git("for-each-ref", "--format=%(refname)").splitlines())
+    # From the clone's own settings: `git remote` also lists a remote that only
+    # the user's settings for every repository name. A git template may have put
+    # another there too, which was not fetched from, so it has no branches.
+    keys = git("config", "--local", "--name-only", "--get-regexp",
+               r"^remote\..*\.fetch$").splitlines()
+    remotes = [f"refs/remotes/{key.removeprefix('remote.').removesuffix('.fetch')}/"
+               for key in keys]
+    remote = next((r for r in remotes if any(ref.startswith(r) for ref in refs)),
+                  remotes[0])
+    refs.discard(f"{remote}HEAD")
+    if remote + wanted in refs:
+        branch = wanted
+    elif must:
+        raise FetchRefused(f"{project_id}: {url} has no branch '{wanted}'; nothing was "
+                           f"fetched for it")
+    elif named is None:
+        git("checkout", "--quiet", "--force")
+        return
+    elif remote + named in refs:
+        branch = named
+    elif f"refs/tags/{named}" in refs:
+        git("checkout", "--quiet", "--force", "--detach", f"refs/tags/{named}")
+        return
+    else:
+        raise FetchRefused(f"{project_id}: {url} has no branch '{wanted}', and no branch or "
+                           f"tag '{named}', which its manifest entry names; nothing was "
+                           f"fetched for it")
+    git("checkout", "--quiet", "--force", "-B", branch, "--track", remote + branch)
+
+
 def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str,
                   subfolder: str | None = None, trusted: bool = True,
                   bound: Path | None = None, kept: dict | None = None,
                   group: frozenset = frozenset(), recheck=None, written: str | None = None,
-                  file=None, warn=print) -> None:
+                  file=None, warn=print, switch_to: str | None = None,
+                  must_switch: bool = False) -> None:
     """Clone `url` (at `branch`) into `target`, the resolved repository folder
     of project `project_id`'s deciding entry, or raise `FetchRefused` having
     left nothing behind (TCW-115 Design 7.9, 7.10; plan choice 9).
@@ -4923,7 +5033,11 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
     be `bound`. `kept` maps the IDs this run keeps answers for to their
     folders, and `group` holds the projects this one clone is made for.
     `recheck()` resolves the entry's path again just before the move;
-    `written` is that path as the manifest `file` gives it, for messages."""
+    `written` is that path as the manifest `file` gives it, for messages.
+
+    With `switch_to`, the clone is at that branch when the repository has it
+    (TCW-189); when it has not, the clone is refused with `must_switch`, and is
+    at `branch` without (`_check_out_branch`)."""
     target = Path(target)
     parent = target.parent
     made: list[Path] = []
@@ -4968,13 +5082,17 @@ def fetch_project(url: str, branch: str | None, target: Path, *, project_id: str
             raise FetchRefused(f"{project_id}: could not make a staging folder in {path_text(parent)}: "
                                f"five names in a row were already taken")
         clone = parent / staging / target.name
-        argv = ["git", "clone", "--quiet", *(["--branch", branch] if branch else []),
-                "--", url, str(clone)]
+        env = _no_prompt_env()
+        chosen_later = ["--no-checkout"] if switch_to is not None else \
+            ["--branch", branch] if branch else []
+        argv = ["git", "clone", "--quiet", *chosen_later, "--", url, str(clone)]
         done = _git(argv, capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", env=_no_prompt_env())
+                    errors="replace", env=env)
         if done.returncode != 0:
             raise FetchRefused(f"{project_id}: git clone of {url} failed: "
                                f"{_git_reason(done) or f'exit {done.returncode}'}")
+        if switch_to is not None:
+            _check_out_branch(clone, project_id, url, switch_to, branch, must_switch, env)
         problem = _clone_problem(clone, url, project_id, subfolder, kept or {}, group,
                                  target)
         if problem is not None:

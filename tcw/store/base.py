@@ -1339,7 +1339,9 @@ class CapabilityDetail:
 # The locked vocabulary `check` validates (phase-3-capabilities A.4). `Planning
 # doc` is included: A.8 / the work spec use it as the capability→work forward
 # pointer, so it must be recognized (reconciles the A.4 table omission).
-CAP_STATUSES = {"Supported", "Partial", "Missing", "Blocked", "Omitted"}
+CAP_STATUSES = {"Supported", "Partial", "Missing", "Blocked", "Omitted", "Delegated"}
+# Declared here, and each project that inherits it sets its own (TCW-188).
+DELEGATED = "Delegated"
 CAP_PRIORITIES = {"P0", "P1", "P2", "P3"}
 CAP_LIFECYCLES = {"Experimental", "Stable", "Deprecated"}
 CAP_FIELDS = {
@@ -1349,6 +1351,8 @@ CAP_FIELDS = {
 # The field each of these statuses requires (TCW-198 Design 1). Written once,
 # so `check` and the capabilities store's `add` cannot disagree on it.
 CAP_STATUS_REQUIRES = {"Partial": "Gaps", "Blocked": "Blocked by"}
+# What says how a delivery falls short, which a Delegated capability has none of.
+CAP_DELIVERY_FIELDS = ("Gaps", "Blocked by")
 
 
 def status_requirement_problems(fields: dict) -> list[str]:
@@ -1360,6 +1364,17 @@ def status_requirement_problems(fields: dict) -> list[str]:
     if required is not None and required not in fields:
         return [f"{status} requires {required}"]
     return []
+
+
+def delegated_problems(fields: dict) -> list[tuple[str, str]]:
+    """`(field, what is wrong)` for each field a `Delegated` capability cannot have
+    (TCW-188 Design 5); `[]` for any other status."""
+    if fields.get("Status") != DELEGATED:
+        return []
+    return [(key, f"{DELEGATED} takes no {key}, since nothing is delivered here")
+            for key in CAP_DELIVERY_FIELDS if fields.get(key) is not None]
+
+
 # Fields 2.x accepted that 3.0 retired (TCW-73 Design 8.6): both pointed from
 # the ledger into the work axis, which now links the other way, through each
 # work item's `capabilities.yaml`. A record still carrying one is a check error

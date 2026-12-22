@@ -225,3 +225,12 @@ def test_validate_without_the_work_store_changes_nothing_else(tmp_path, tcw):
     without = validate(root, work=False)
     assert without == [f for f in full if "docs/work" not in f.where]
     assert len(full) > len(without)
+
+
+def test_jira_settings_a_project_does_not_use_itself_are_no_blocker(tcw, tmp_path):
+    # TCW-145: they may be there for the projects that inherit them.
+    root = _three_x(tmp_path / "app", "id: app\nwork:\n  jira:\n"
+                                      "    site: https://x.example.net\n")
+    done = tcw(["migrate"], root)
+    assert done.code == 0, done.err
+    assert "site: https://x.example.net" in (root / ".tcw/tcw-config.yaml").read_text()

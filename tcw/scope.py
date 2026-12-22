@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from tcw.errors import ConfigError, Unreachable, UsageError
+from tcw.errors import ConfigError, TcwError, Unreachable, UsageError
 from tcw.ids import is_project_id
 from tcw.store.base import (SCOPES, ScopeMember, UNAVAILABILITY_ERRORS,
                             is_unavailability)
@@ -149,7 +149,7 @@ def cover(root: Path, scope: str, project: str | None = None) -> Covered:
     the command uses it (TCW-113 plan choice 4). `own` asks the registry
     nothing more than the active project's ID. A `project` that is not a
     project ID, or that the scope does not cover, is refused (exit 2) before
-    anything is read (Design 2.2)."""
+    anything is read (Design 2.2), and so is one no project has (exit 1)."""
     from tcw.locate import Locator
     if scope not in SCOPES:
         raise UsageError(f"--scope must be one of {', '.join(SCOPES)}, not '{scope}'")
@@ -164,28 +164,31 @@ def cover(root: Path, scope: str, project: str | None = None) -> Covered:
         members = locator.registry.scope_members(scope)
     covered = Covered(scope, active, Path(locator.root), locator, members, project)
     if project is not None and project not in covered.ids:
-        raise UsageError(_not_covered(covered, project))
+        raise _not_covered(covered, project)
     return covered
 
 
-def _not_covered(covered: Covered, project: str) -> str:
-    """Design 2.2's refusal of a `--project` the scope does not cover."""
+def _not_covered(covered: Covered, project: str) -> TcwError:
+    """Design 2.2's refusal of a `--project` the scope does not cover: a
+    `UsageError`, or `UnknownProject` for an ID no project has, which has one
+    exit code however a command came by it (TCW-148)."""
     text = (f"--project {project}: '{project}' is not covered by --scope "
             f"{covered.scope} in '{covered.active}', which covers "
             f"{', '.join(covered.ids)}")
     wider = covered.registry.covering_scope(project)
     if wider is not None:
-        return f"{text}; --scope {wider} covers it"
+        return UsageError(f"{text}; --scope {wider} covers it")
     from tcw.errors import ProjectGraphError, UnknownProject
     try:
         covered.locator.owner_root(project, covered.root)
     except UnknownProject as error:
         # An ID no project has: saying it is no relative of this one would
         # read as if there were such a project somewhere else.
-        return f"{text}; {error}"
+        return UnknownProject(f"{text}; {error}")
     except (Unreachable, ProjectGraphError, ConfigError):
         pass
-    return f"{text}; it is neither an ancestor nor a descendant of '{covered.active}'"
+    return UsageError(f"{text}; it is neither an ancestor nor a descendant of "
+                      f"'{covered.active}'")
 
 
 def not_its_project(text: str, noun: str, named: str, project: str) -> UsageError:

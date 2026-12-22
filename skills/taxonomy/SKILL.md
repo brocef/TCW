@@ -195,6 +195,8 @@ original was moved or removed is caught. When two parents that do not inherit
 from each other both have a term at one path, the one that comes later in the
 project's load order (the order in which TCW reads its parents) is used whole,
 with a warning; a complete term of the project's own at that path settles it.
+A field that term leaves out still comes from the parent that was used, and
+`null` clears it.
 
 **When a parent is not on this machine.** `tcw taxonomy list` under the default
 `--scope own`, and `show` of one of the project's own terms, still work, with a

@@ -50,6 +50,19 @@ def _path(args: argparse.Namespace) -> int:
     return codes.OK
 
 
+def _branch_arguments(parser) -> None:
+    """The two options that choose a branch for one run (TCW-189)."""
+    parser.add_argument(
+        "--branch", action="append", metavar="ID=BRANCH",
+        help="clone this project at this branch, not the one its manifest entry "
+             "names; repeat for more. Refused for a project already on this machine")
+    parser.add_argument(
+        "--try-branch", metavar="BRANCH",
+        help="clone every project at this branch where its repository has it, and at "
+             "its manifest entry's otherwise; an empty value is as if not given (write "
+             "--try-branch=VALUE where it may be empty)")
+
+
 def add_subparser(sub: argparse._SubParsersAction) -> None:
     from tcw import config_cli, projects_cli
     from tcw.cli import PROVISION_COMPONENTS, _cmd_init, _cmd_provision
@@ -117,6 +130,7 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
         "--component", action="append", choices=list(PROVISION_COMPONENTS),
         help="only this axis's store, and no project; repeat for more "
              "(default: every declared one)")
+    _branch_arguments(p_provision)
     p_provision.add_argument("--dry-run", action="store_true",
                              help="print the plan; contact nothing")
     p_provision.set_defaults(own_config=True, stores_written=(), func=_cmd_provision)
