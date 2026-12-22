@@ -1,0 +1,72 @@
+import { atom, update } from "claude-code"
+import type { EngineInterface, On } from "claude-code"
+
+import { isActive } from "./project"
+import { readList } from "./tcw"
+import type { ItemList } from "./types"
+
+const NOTHING_READ: ItemList = { items: [], readAt: null, problem: null }
+
+/** The project's items, finished ones included, as `tcw` last listed them. */
+export const items = atom(
+    { plugin: "tcw", key: "items" } as const,
+    NOTHING_READ,
+    {
+        shape: "items-1",
+    }
+)
+
+/** `tcw`, with any options of its own such as `-C <folder>`, up to its verb. */
+const TCW_WORK = String.raw`\btcw(?:\.exe)?(?:\s+-{1,2}[\w-]+(?:[ =](?:"[^"]*"|'[^']*'|[^\s-]\S*))?)*\s+work\s+`
+const CHANGES_ITEMS = new RegExp(
+    `${TCW_WORK}(?:new|edit|advance|discard|move|rename|tickets\\s+adopt)(?![\\w-])`
+)
+
+/** Whether a shell command runs a `tcw` command that changes the list of items. */
+export function changesItems(command: string): boolean {
+    return CHANGES_ITEMS.test(command)
+}
+
+let isReading = false
+let isAskedAgain = false
+
+/**
+ * Reads the list again. While a read is under way, another one follows it, since
+ * the one under way may have started before the change that asked for this.
+ */
+export async function refreshItems($: EngineInterface): Promise<void> {
+    if (isReading) {
+        isAskedAgain = true
+        return
+    }
+    isReading = true
+    try {
+        do {
+            isAskedAgain = false
+            await readItems($)
+        } while (isAskedAgain)
+    } finally {
+        isReading = false
+    }
+}
+
+async function readItems($: EngineInterface): Promise<void> {
+    const answer = await readList($)
+    const readAt = await $.clock.now()
+    // A failed read leaves the last list, with its time, beside the problem.
+    await update($, items, (last) =>
+        answer.isAnswered
+            ? { items: answer.value, readAt, problem: null }
+            : { ...last, problem: answer.problem }
+    )
+}
+
+/** Reads the list again after a `tcw` command in this session changed it. */
+export function followChanges(on: On): void {
+    on("tool.call", { tool: /^(?:Bash|PowerShell)$/ }, async ($, e, next) => {
+        const result = await next(e)
+        const command = "command" in e ? String(e.command) : ""
+        if (isActive() && changesItems(command)) void refreshItems($)
+        return result
+    })
+}

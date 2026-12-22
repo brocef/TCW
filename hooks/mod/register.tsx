@@ -1,5 +1,6 @@
-import type { Register } from "claude-code"
+import type { EngineInterface, Register } from "claude-code"
 
+import { followChanges, refreshItems } from "./items"
 import { enterProject } from "./project"
 
 /**
@@ -11,14 +12,22 @@ export const register: Register = (on, options) => {
 
     // A session that already has a screen when it starts: the terminal.
     on("session.start", async ($, e, next) => {
-        if (e.surface !== null) await enterProject($)
+        if (e.surface !== null) await start($)
         return next(e)
     })
 
     // One whose screen joins later: the desktop app and VS Code. Under
     // `claude -p` no screen ever does, so nothing starts there.
     on("session.attach", async ($, e, next) => {
-        await enterProject($)
+        await start($)
         return next(e)
     })
+
+    followChanges(on)
+}
+
+async function start($: EngineInterface): Promise<void> {
+    if (!(await enterProject($))) return
+    // Not waited for: in Jira mode the list takes seconds.
+    void refreshItems($)
 }

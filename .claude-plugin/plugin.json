@@ -18,6 +18,7 @@
         "agent-sdlc"
     ],
     "skills": "./skills/",
+    "types": "./hooks/mod/types.d.ts",
     "hooks": "./hooks/claude-code.json",
     "userConfig": {
         "interface": {
