@@ -276,7 +276,7 @@ message, and the command works after that too. In a conversation that has not us
 yet, the questions keep theirs. Otherwise they join as a new group: 1.2 becomes, for example,
 4.1.2.
 
-The last session is the last one in this folder that had questions and is no longer open. If you
+The last session is the last one in this folder that had questions and is not open now. If you
 had settled all of its questions, there is nothing to bring back. It may have crashed or been
 killed: its questions are offered too. For such a session, the time of your last message to it counts, or
 of the last change of its list. Only the last session is offered, also when several crashed at once. The
