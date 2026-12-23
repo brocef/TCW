@@ -241,7 +241,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
                 <Text>
                     /clear and /resume empty this. To fill it again, type{" "}
                     {hasProgress && `/${PROGRESS_COMMAND} or `}/{COMMAND}. To
-                    close it, press Ctrl+X, then X.
+                    close it, press Ctrl+X, then Tab, and then Ctrl+X, then X.
                 </Text>
             )
         const copy = copyOf(shown, idOf(place) ?? "")
@@ -339,8 +339,8 @@ export function drawPane(on: On, hasProgress: boolean): void {
                 {!e.props.isFocused && (
                     <Text color="suggestion">
                         What you type goes to the prompt. To use the keys here,
-                        empty the prompt and press Ctrl+X, then Tab. To close
-                        this, press Ctrl+X, then X.
+                        empty the prompt and press Ctrl+X, then Tab. After that,
+                        Ctrl+X, then X closes this.
                     </Text>
                 )}
                 <Box columnGap={3} flexWrap="wrap">

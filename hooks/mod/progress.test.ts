@@ -421,7 +421,9 @@ describe("a pane that /clear emptied", () => {
     test("says how to fill it again and how to close it", async ($, on) => {
         const words = await seen(viewing(on), $)
         expect(words).toContain("type /tcw-progress or /tcw-work-item.")
-        expect(words).toContain("press Ctrl+X, then X.")
+        expect(words).toContain(
+            "To close it, press Ctrl+X, then Tab, and then Ctrl+X, then X."
+        )
     })
 
     test(

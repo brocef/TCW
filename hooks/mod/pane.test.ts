@@ -296,7 +296,7 @@ describe("opening an item", () => {
         await run($, "APP-2")
         const { words } = await drawn($, { isFocused: false })
         expect(await words()).toContain(
-            "What you type goes to the prompt. To use the keys here, empty the prompt and press Ctrl+X, then Tab. To close this, press Ctrl+X, then X."
+            "What you type goes to the prompt. To use the keys here, empty the prompt and press Ctrl+X, then Tab. After that, Ctrl+X, then X closes this."
         )
     })
 })
