@@ -1,0 +1,4 @@
+schema: 1
+revisions:
+  tcw.capabilities/taxonomy/browse-the-term-forest: a6565cb161c24f40
+  tcw.taxonomy/claude-code-interface: 4c0270f4af2a9ce6
