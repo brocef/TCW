@@ -4,6 +4,10 @@ _Approved by the requester on 2026-12-23, with the links added to `tcw taxonomy 
 items hidden until the person searches, suggestions for the plan-work, drive and autonomous-work skills too, and no
 setting of its own._
 
+_Changed on 2026-12-23, while it was built. The links of a term are introduced by the words "links to" and not by an
+arrow, which nothing explained. The work list's title says "20 unfinished of 224", so that the number explains itself.
+Where not all entries of a heading are drawn, it says so, as in "plan · 100 of 240"._
+
 Terms: a **mod** is plugin code that runs inside Claude Code and can draw in its interface.
 A **pane** is the area a mod opens for its own content. A **suggestion** is a row Claude Code
 shows above the prompt box while the person types. An item is **finished** when it is
@@ -60,7 +64,7 @@ _Work_, under a heading for each stage in the order of the lifecycle, because th
 usually what is where. Within a stage, the highest priority comes first. The second line has the
 priority, the tags and the blockers that are not finished.
 
-    Work                                                20 of 224 · read at 11:20
+    Work  20 unfinished of 224 · read at 11:20
     Find:
     request · 16
       TCW-99  TCW 4.0: overhaul how TCW projects relate and how they are deplo…
@@ -79,19 +83,19 @@ hold, such as one of another project, is shown by its folder's name.
 _Taxonomy_, under "Vocabulary" and "Features", in the order `tcw` gives, a nested term indented
 directly after its parent, also where `tcw` gives the parent elsewhere. The second line has the names of the terms it links to.
 
-    Taxonomy                                            90 of 90 · read at 11:20
+    Taxonomy  90 of 90 · read at 11:20
     Find:
     Vocabulary · 58
       Adoption
-         → Work Item, Work inbox, Jira work backend
+         links to Work Item, Work inbox, Jira work backend
       Capability
-         → Term, Subject
+         links to Term, Subject
         Status
 
 _Capabilities_, under the first part of their path, which is the area of the product. The status
 comes first on the line, because it is what differs between neighbours.
 
-    Capabilities                                       131 of 131 · read at 11:20
+    Capabilities  131 of 131 · read at 11:20
     Find:
     taxonomy · 15
       Supported  Label a term
@@ -150,8 +154,8 @@ once an entry has it.
   gain them too. `tcw` already has them in memory at
   that point. With a `tcw` that leaves them out, the list shows terms without links.
 - **An empty list** says so: "This project has no work items.", and names the other two
-  lists' commands. A project without a work store makes `tcw work list` fail, so a work list that failed names
-  them too, under `tcw`'s message. A search without a match says "Nothing here holds" and the words.
+  lists' commands. A project without a work store makes `tcw work list` fail, so a list that failed with no earlier
+  one to show names them too, under `tcw`'s message. A search without a match says "Nothing here holds" and the words.
 - **A failure** shows `tcw`'s message above the last list and its time, or alone if there is none.
 
 **7. Suggestions.** While the person types an argument of one of these commands, Claude Code shows
