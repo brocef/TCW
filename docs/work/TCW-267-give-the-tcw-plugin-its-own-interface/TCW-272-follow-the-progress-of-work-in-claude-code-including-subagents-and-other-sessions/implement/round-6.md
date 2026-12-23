@@ -6,7 +6,7 @@ A check on Windows 11 with Claude Code 2.1.356, at `7b47fd21b`, by a session on 
 
 - The whole suite passes on Python 3.12 and 3.14: 11677 passed, 409 skipped. `tcw validate`: 0 errors.
 - `scripts/test_mod.py` failed 393 tests, because the tests compared paths only in the form `/w/app`.
-- One fault in the mod: folders were compared as text, so `/c/w/app`, as Git Bash writes `C:\\w\\app`, and the same name in other
+- One fault in the mod: folders were compared as text, so `/c/w/app`, as Git Bash writes `C:\w\app`, and the same name in other
   capitals counted as another folder. A move could then be judged by exit code 3 alone, and an old stage could stay.
 
 ## What changed
@@ -17,6 +17,7 @@ A check on Windows 11 with Claude Code 2.1.356, at `7b47fd21b`, by a session on 
 
 ## Checks
 
-- On the Mac, under a heavy load from other work: in no single run did all 842 tests of the mod pass, because some stopped at their limit
-  of five seconds. Each of these passed in a later run or with its file run alone. Taking `/c/` out of the fix was noticed.
-- The run on Windows with this change, and the views in a live session there, are still to come.
+- On the Mac at `0c23be02c`: all 842 tests of the mod pass in one run. Earlier runs, under a heavy load from other work, had some that
+  stopped at their limit of five seconds. Taking `/c/` out of the fix was noticed.
+- On Windows at `0c23be02c`: all 842 pass, and the forms of one folder are told from other folders.
+- Not done yet: the views in a live session on Windows.
