@@ -9,8 +9,7 @@ a run described under [Notes](#notes), and "the trial" the three sessions under
 
 **Changed 2026-12-22,** after a review and the trial. The requester chose a smaller first
 version. Typing answers in the pane, putting them in the prompt box, and listing work items
-that wait for a person move to a ticket of their own, which is drafted and not filed yet. It is
-"the new ticket" below.
+that wait for a person move to TCW-281.
 
 ## Capability changes
 
@@ -37,7 +36,7 @@ that wait for a person move to a ticket of their own, which is drafted and not f
 ## Non-goals
 
 - Typing answers in the pane, filling the prompt box, and listing work items that wait for a
-  person. They are in the new ticket.
+  person. They are in TCW-281.
 - Finding questions in the text of a reply by program. Of the trial's eight requests made
   only in prose, none had a question mark.
 - Claude Code's own question dialog. It waits on screen, so it does not scroll away, and
@@ -244,8 +243,8 @@ How often agents ask in prose instead is measured before the implement round is 
 over at least ten sessions with a real model that hold at least 100 requests, listed and in
 prose together. At the trial's rate ten sessions hold about 150. At least three sessions
 manage two or more subagents. They may be a person's ordinary work, with that person's
-agreement; sessions held only for this would cost about $7 at the trial's average. **The
-requester has not yet agreed to either,** and is asked with this spec. `evals/` cannot do this
+agreement. On 2026-12-22 the requester agreed to the use of their own ordinary sessions, read
+in full by an agent, with only the counts recorded. `evals/` cannot do this
 as it is: it runs `claude -p` (`evals/run_evals.py:160`), where the mod does not start.
 
 - A new script, `evals/prose_questions.py`, reads session files named on its command line and
@@ -260,7 +259,7 @@ as it is: it runs `claude -p` (`evals/run_evals.py:160`), where the mod does not
 - The round gives these counts, for sessions with and without subagents, and no text from the
   sessions.
 
-The limits are the requester's choice of what is tolerable. The trial does not show that they
+The limits are the requester's choice of what is tolerable, made on 2026-12-22. The trial does not show that they
 are right: at 26%, with borderline cases, it falls in the middle row. With 100 requests, a
 measured 20% means a true share of about 13% to 29%.
 
