@@ -1,7 +1,7 @@
 import { folderOf, itemNamed } from "./items"
 import { withJoinedLines } from "./lines"
 import { withClosedCode } from "./parts"
-import type { ItemCopy, ItemList, Pane, Place } from "./types"
+import type { ItemCopy, ItemList, Pane, Place, Question } from "./types"
 
 /** The pane's first line. */
 export function titleOf(
@@ -12,6 +12,12 @@ export function titleOf(
     if (place.kind === "picker") return "Items mentioned in this conversation"
     const title = copy?.title ?? itemNamed(list, place.id)?.title ?? place.id
     return clean(place.kind === "document" ? `${title}: ${place.label}` : title)
+}
+
+/** How many questions are open and how many assumed, in words. */
+export function countsOf(live: Question[]): string {
+    const open = live.filter(({ state }) => state === "open").length
+    return `${open} open, ${live.length - open} assumed`
 }
 
 /** The line under the title: what the item is, and when that was read. */

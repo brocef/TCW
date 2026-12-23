@@ -8,6 +8,7 @@ import { followMentions } from "./picker"
 import { enterProject } from "./project"
 import { forgetReads } from "./reading"
 import { drawTitles } from "./replies"
+import { drawStrip } from "./strip"
 import { learnTerminal } from "./terminals"
 
 /**
@@ -39,6 +40,7 @@ export const register: Register = (on, options) => {
         answerTools(on)
         noteAnswers(on)
         repeatAfterCompaction(on)
+        drawStrip(on)
     }
 }
 
