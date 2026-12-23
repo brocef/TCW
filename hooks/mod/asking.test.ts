@@ -270,6 +270,27 @@ describe("the highest numbers", () => {
         )
     })
 
+    test("are saved in order when two agents ask at once and saving is slow", async ($, on) => {
+        let saves = 0
+        let finish = () => {}
+        const slow = new Promise<void>((resolve) => (finish = resolve))
+        on("store.set", { key: /^counts:/ }, async (_, e, next) => {
+            saves += 1
+            if (saves === 2) await slow
+            return next(e)
+        })
+        const { start, ask, store, clock } = session(on)
+        await start($)
+        await ask($, { questions: texts("A?") })
+        const asking = ["B?", "C?"].map((text) =>
+            ask($, { group: "1", questions: texts(text) })
+        )
+        await clock.settle()
+        finish()
+        await Promise.all(asking)
+        expect(store.get("counts:s1")).toEqual({ "": 1, 1: 3 })
+    })
+
     test("are not lowered by what another program left in the store", async ($, on) => {
         const { start, ask, store } = session(on)
         store.set("counts:s1", "nonsense")

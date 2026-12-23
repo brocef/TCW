@@ -169,7 +169,8 @@ async function keepCounts(
     id: string,
     counts: Counts
 ): Promise<void> {
-    highest.set(id, higherOf(await highestCounts($, id), counts))
+    // Another agent may have asked meanwhile, and been given higher ones.
+    highest.set(id, higherOf(highest.get(id) ?? {}, counts))
     // One after another, so that a lower count never comes last.
     saving = saving.then(async () => {
         try {
