@@ -18,6 +18,8 @@ const props = {
     view: {},
 } as const
 
+const ON_SCREEN = { isShown: true, isFocused: true, isPlaced: true }
+
 /** A session with `tcw` answering, and what the mod asked of the screen. */
 function session(
     on: On,
@@ -34,12 +36,14 @@ function session(
 ) {
     const opened: Record<string, unknown>[] = []
     const commands: string[] = []
+    const panes: ({ id: string; title: string } & typeof ON_SCREEN)[] = []
     const beneath = machine(on, (args) => {
         if (args[1] === "list") return list()
         return args[1] === "show" ? show() : documents
     })
     on("ui.open", (_, e) => {
         opened.push({ ...e })
+        panes.push({ id: "tcw", title: "TCW", ...ON_SCREEN })
         return { value: { isPlaced: true } }
     })
     on("session.surfaces", () => ({ value: surfaces }))
@@ -55,14 +59,18 @@ function session(
         await $.session.start(TERMINAL)
         await beneath.clock.settle()
     }
+    on("ui.panes", () => ({ value: panes }))
+    const ask = ($: Engine, input: Record<string, unknown>) =>
+        $.tool.call({ tool: "mcp__tcw__ask_questions", ...input } as never)
     const run = async (
         $: Engine,
         args: string,
         columns = 80,
-        isFullscreen = true
+        isFullscreen = true,
+        command = "tcw-work-item"
     ) => {
         const result = await $.command.run({
-            command: "tcw-work-item",
+            command,
             args,
             origin: { kind: "composer" },
             presentation: { isFullscreen, columns },
@@ -71,7 +79,7 @@ function session(
         return result
     }
     const shows = () => beneath.runs.filter((args) => args[1] === "show")
-    return { ...beneath, opened, commands, start, run, shows }
+    return { ...beneath, opened, commands, panes, start, run, ask, shows }
 }
 
 async function drawn(
@@ -365,6 +373,7 @@ describe("moving around", () => {
         // What was kept when the mod stopped, until the new one keeps its own.
         const kept = {
             trail: [{ kind: "item", id: FULL_ID }],
+            isBeside: false,
             part: 0,
             isReading: true,
             problem: null,
@@ -378,7 +387,7 @@ describe("moving around", () => {
                 ? next(e)
                 : {
                       value: {
-                          value: { shape: "pane-1", value: kept },
+                          value: { shape: "pane-2", value: kept },
                           version: 0,
                       },
                   }
@@ -564,7 +573,6 @@ describe("when something is wrong", () => {
 test("the command is registered in a TCW project, and runs while Claude answers", async ($, on) => {
     const { start, registered } = session(on)
     await start($)
-    expect(registered).toHaveLength(1)
     expect(registered[0]).toMatchObject({
         name: "tcw-work-item",
         immediate: true,
@@ -574,7 +582,6 @@ test("the command is registered in a TCW project, and runs while Claude answers"
 describe("the size of the pane", () => {
     test("stays beside the chat when another item is opened there", async ($, on) => {
         const { start, run, opened } = session(on)
-        on("ui.panes", () => ({ value: [{ id: "tcw" }] }) as never)
         await start($)
         await run($, "APP-2", 160)
         await drawn($, { placement: "dock" })
@@ -603,5 +610,205 @@ describe("the size of the pane", () => {
             placement: "full",
             closeOnEscape: true,
         })
+    })
+})
+
+describe("the pane with the questions", () => {
+    const QUESTIONS = "tcw-questions"
+    const BACKGROUND = "First line.\n\n```\nlet a"
+
+    test("shows the open ones by group, then what was assumed", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, {
+            title: "Sorting",
+            questions: [
+                { text: "Which order?", background: BACKGROUND, item: "APP-2" },
+                { text: "Which day?", assumption: "Monday", item: "nothing" },
+            ],
+        })
+        await ask($, {
+            group: "1",
+            title: "Later",
+            asked_by: "checker",
+            questions: [{ text: "Which page?" }],
+        })
+        await run($, "", 80, true, QUESTIONS)
+        const { ui, words } = await drawn($)
+        const markdown = (await ui.find({ type: "Markdown" }))?.text
+        expect(markdown).toBe(
+            [
+                "## Open",
+                "### 1 Sorting",
+                "**1.1** Which order?",
+                "About APP-2",
+                `${BACKGROUND}\n\`\`\``,
+                "### 1.3 Later",
+                "**1.3.1** Which page?",
+                "Asked by checker",
+                "## Assumed",
+                "### 1 Sorting",
+                "**1.2** Which day?",
+                "Assumed: Monday",
+                "About nothing",
+            ].join("\n\n")
+        )
+        const all = await words()
+        expect(all).toContain("Questions for you")
+        expect(all).toContain("2 open, 1 assumed")
+        expect(all).not.toContain("read again")
+    })
+
+    test("opens an item a question is about, and b returns", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, {
+            questions: [
+                { text: "A?", item: "APP-2" },
+                { text: "B?", item: "APP-2" },
+                { text: "C?", item: "gone" },
+            ],
+        })
+        await run($, "", 80, true, QUESTIONS)
+        const { ui, words, pressLabel } = await drawn($)
+        const links = (await ui.findAll({ type: "Button" })).filter((one) =>
+            one.key?.startsWith("open")
+        )
+        expect(links.map(({ text }) => text.trim())).toEqual([
+            "APP-2  Sort orders",
+        ])
+        await pressLabel("APP-2  Sort orders")
+        expect(await words()).toContain("Priority: high")
+        await ui.press({ key: "back" })
+        expect(await words()).toContain("Questions for you")
+    })
+
+    test("follows the list while it is open", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await run($, "", 80, true, QUESTIONS)
+        const { words } = await drawn($)
+        expect(await words()).toContain("No question is open or assumed.")
+        await ask($, { questions: [{ text: "New?" }] })
+        expect(await words()).toContain("**1.1** New?")
+    })
+
+    test("holds twelve questions with the longest background whole", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, {
+            questions: Array.from({ length: 12 }, (_, n) => ({
+                text: `Q${n + 1}?`,
+                background: `${"x".repeat(1990)} end ${n + 1}`,
+            })),
+        })
+        await run($, "", 80, true, QUESTIONS)
+        const all = await (await drawn($)).words()
+        for (let n = 1; n <= 12; n += 1) expect(all).toContain(` end ${n}`)
+        expect(all).not.toContain("next part")
+    })
+
+    test("takes the same place on screen as an item, and reads nothing from tcw", async ($, on) => {
+        const { start, run, opened, runs } = session(on)
+        await start($)
+        const before = runs.length
+        await run($, "", 80, true, QUESTIONS)
+        await run($, "", 160, true, QUESTIONS)
+        expect(opened[0]).toMatchObject({ placement: "full" })
+        expect(opened[1]?.placement).toBeUndefined()
+        expect(runs).toHaveLength(before)
+    })
+
+    test(
+        "is not offered with the questions setting off",
+        { options: { questions: false } },
+        async ($, on) => {
+            const { start, run, registered, commands } = session(on)
+            await start($)
+            expect(registered.map(({ name }) => name)).toEqual([
+                "tcw-work-item",
+            ])
+            await run($, "", 80, true, QUESTIONS)
+            expect(commands).toEqual([QUESTIONS])
+        }
+    )
+
+    test("runs while Claude answers", async ($, on) => {
+        const { start, registered } = session(on)
+        await start($)
+        expect(registered.find(({ name }) => name === QUESTIONS)).toMatchObject(
+            { immediate: true }
+        )
+    })
+})
+
+describe("the strip and the pane", () => {
+    const stripped = async ($: Engine) => {
+        const ui = await $.ui.mount({
+            plugin: "tcw",
+            surface: "terminal",
+            viewport: { columns: 160, rows: 50, isFullscreen: true },
+            component: "AbovePrompt",
+            props: {
+                hasSurvey: false,
+                isCollapsed: false,
+                isWorking: false,
+                maxRows: 20,
+                bodyColumns: 80,
+                scroll: { offset: 0, bodyRows: 20 },
+                view: {},
+            },
+        } as never)
+        return async () => (await ui.findAll({ type: "Text" })).length > 0
+    }
+
+    test("the strip is away while the list is beside the chat, and no longer", async ($, on) => {
+        const { start, run, ask, panes } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?", item: "APP-2" }] })
+        const isThere = await stripped($)
+        expect(await isThere()).toBe(true)
+        await run($, "", 160, true, "tcw-questions")
+        expect(await isThere()).toBe(false)
+        // Going from the list to an item takes the list off the screen.
+        const { ui, pressLabel } = await drawn($, { placement: "dock" })
+        await pressLabel("APP-2  Sort orders")
+        expect(await isThere()).toBe(true)
+        await ui.press({ key: "back" })
+        expect(await isThere()).toBe(false)
+        // Closed. A test cannot raise the event that has the strip drawn again then.
+        panes.length = 0
+        expect(await (await stripped($))()).toBe(true)
+    })
+
+    test("the strip stays when another pane stands in front of the list", async ($, on) => {
+        const { start, run, ask, panes } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?" }] })
+        await run($, "", 160, true, "tcw-questions")
+        panes.splice(0, 1, {
+            ...ON_SCREEN,
+            id: "tcw",
+            title: "TCW",
+            isShown: false,
+        })
+        expect(await (await stripped($))()).toBe(true)
+    })
+
+    test("the strip stays when the list was not opened beside the chat", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?" }] })
+        await run($, "", 80, true, "tcw-questions")
+        expect(await (await stripped($))()).toBe(true)
+    })
+
+    test("the strip stays with an item beside the chat", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?" }] })
+        const isThere = await stripped($)
+        await run($, "APP-2", 160)
+        expect(await isThere()).toBe(true)
     })
 })

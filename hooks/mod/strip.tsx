@@ -1,6 +1,7 @@
 import type { On, RenderElement } from "claude-code"
 
 import { keptQuestions } from "./asking"
+import { hasQuestionsBeside } from "./pane"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import { countsOf } from "./texts"
@@ -23,7 +24,7 @@ export function drawStrip(on: On): void {
         if (!isActive() || e.props.hasSurvey) return next(e)
         const { Box, Text } = $.ui.resolve(e)
         const live = liveQuestions(await keptQuestions($))
-        if (live.length === 0) return next(e)
+        if (live.length === 0 || (await hasQuestionsBeside($))) return next(e)
         const ordered = [
             ...live.filter(({ state }) => state === "open"),
             ...live.filter(({ state }) => state === "assumed"),

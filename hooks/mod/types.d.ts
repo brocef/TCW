@@ -38,12 +38,15 @@ export type ItemCopy = {
 /** Something the pane can show. */
 export type Place =
     | { kind: "picker" }
+    | { kind: "questions" }
     | { kind: "item"; id: string }
     | { kind: "document"; id: string; path: string; label: string }
 
 export type Pane = {
     /** Where the person has been, the place on screen last. */
     trail: Place[]
+    /** Whether it is beside the chat, where the person sees both. */
+    isBeside: boolean
     /** Which part of a long text is shown, from 0. */
     part: number
     isReading: boolean

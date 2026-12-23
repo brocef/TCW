@@ -46,6 +46,7 @@ const DESKTOP = { surface: "desktop", clientId: "desktop:default" } as const
 const PROJECT = ["/w/app/.tcw/tcw-config.yaml"]
 const STARTED = [
     "/tcw-work-item",
+    "/tcw-questions",
     "ask_questions",
     "close_questions",
     "tcw work list --all --json",

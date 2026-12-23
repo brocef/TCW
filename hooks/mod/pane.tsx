@@ -5,14 +5,17 @@ import type {
     RenderElement,
 } from "claude-code"
 
+import { keptQuestions } from "./asking"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
 import { isActive } from "./project"
+import { liveQuestions } from "./questions"
 import {
     copyOf,
     goBack,
     goTo,
+    noteSeat,
     placeOf,
     readAgain,
     readPlace,
@@ -23,15 +26,18 @@ import {
 import {
     aboutOf,
     clean,
+    countsOf,
     documentText,
     itemText,
     nameOf,
+    questionsText,
     titleOf,
 } from "./texts"
-import type { Place } from "./types"
+import type { ItemList, Place, QuestionList } from "./types"
 
 const PANE = "tcw"
 const COMMAND = "tcw-work-item"
+const QUESTIONS_COMMAND = "tcw-questions"
 /** Escape then closes the pane: it covers the chat. */
 const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
 /** From this width Claude Code seats a pane beside the chat. */
@@ -75,6 +81,14 @@ export async function addCommand($: EngineInterface): Promise<void> {
     })
 }
 
+export async function addQuestionsCommand($: EngineInterface): Promise<void> {
+    await $.command.register({
+        name: QUESTIONS_COMMAND,
+        description: "Read the questions that wait for you",
+        immediate: true,
+    })
+}
+
 /**
  * Opens the pane at a place. It is beside the chat where Claude Code has room for
  * that, and otherwise takes the whole window: the space above the prompt is a few
@@ -100,9 +114,43 @@ export async function openPane(
         focus: true,
         ...(isBeside ? {} : WHOLE_WINDOW),
     })
+    await noteSeat($, isBeside && opened.isPlaced)
     // Not waited for: the pane says that it is reading.
     void readPlace($)
     return opened.isPlaced ? undefined : opened.reason
+}
+
+/** Whether the person sees the questions beside the chat. */
+export async function hasQuestionsBeside($: EngineInterface): Promise<boolean> {
+    const shown = await shownInPane($)
+    if (!shown.isBeside || placeOf(shown)?.kind !== "questions") return false
+    // Another plugin's pane may stand in front of it.
+    return (await $.ui.panes()).some((one) => one.id === PANE && one.isShown)
+}
+
+/** The questions' own command. The pane itself is the one `drawPane` draws. */
+export function openQuestions(on: On): void {
+    on("command.run", { command: QUESTIONS_COMMAND }, async ($, e, next) => {
+        if (!isActive()) return next(e)
+        // An item that a question is about can be opened from there.
+        await readItemsIfNone($)
+        return answerOf(
+            await openPane($, { kind: "questions" }, e.presentation)
+        )
+    })
+
+    // The strip above the prompt comes back when the pane beside the chat is gone.
+    on("ui.close", async ($, e, next) => {
+        const closed = await next(e)
+        if (e.id === PANE) await noteSeat($, false)
+        return closed
+    })
+}
+
+function answerOf(problem: string | undefined): { text?: string } {
+    return problem === undefined
+        ? {}
+        : { text: `The pane could not be opened: ${problem}` }
 }
 
 export function drawPane(on: On): void {
@@ -116,9 +164,7 @@ export function drawPane(on: On): void {
             name === "" ? { kind: "picker" } : { kind: "item", id },
             e.presentation
         )
-        return problem === undefined
-            ? {}
-            : { text: `The pane could not be opened: ${problem}` }
+        return answerOf(problem)
     })
 
     on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
@@ -128,16 +174,22 @@ export function drawPane(on: On): void {
         const list = await knownItems($)
         const place = placeOf(shown)
         if (place === undefined) return <Text dimColor>Nothing to show.</Text>
-        const copy =
-            place.kind === "picker" ? undefined : copyOf(shown, place.id)
+        const copy = "id" in place ? copyOf(shown, place.id) : undefined
+        const questions = await keptQuestions($)
         const text =
-            place.kind === "document" ? documentText(shown) : itemText(copy)
+            place.kind === "document"
+                ? documentText(shown)
+                : place.kind === "questions"
+                  ? questionsText(questions)
+                  : itemText(copy)
         const problem =
             place.kind === "document"
                 ? (shown.document?.problem ?? null)
                 : place.kind === "picker"
                   ? list.problem
-                  : shown.problem
+                  : place.kind === "questions"
+                    ? null
+                    : shown.problem
         // Claude Code refuses the whole window while the prompt holds text.
         const canGrow =
             isSince(FILLS_THE_WINDOW_SINCE) &&
@@ -154,10 +206,7 @@ export function drawPane(on: On): void {
             await step
             await scrollToTop($)
         }
-        const open = (
-            label: string,
-            to: Exclude<Place, { kind: "picker" }>
-        ) => (
+        const open = (label: string, to: Extract<Place, { id: string }>) => (
             <Button
                 key={`open ${to.kind} ${to.kind === "document" ? to.path : to.id}`}
                 plain
@@ -173,7 +222,9 @@ export function drawPane(on: On): void {
                     {titleOf(list, place, copy)}
                 </Text>
                 <Text dimColor wrap="truncate-end">
-                    {aboutOf(list, place, copy, shown.isReading)}
+                    {place.kind === "questions"
+                        ? countsOf(liveQuestions(questions))
+                        : aboutOf(list, place, copy, shown.isReading)}
                 </Text>
                 {problem !== null && (
                     <Text color="warning">{clean(problem)}</Text>
@@ -195,14 +246,16 @@ export function drawPane(on: On): void {
                             back
                         </Button>
                     )}
-                    <Button
-                        key="read again"
-                        plain
-                        hotkey="r"
-                        onPress={() => readAgain($)}
-                    >
-                        read again
-                    </Button>
+                    {place.kind !== "questions" && (
+                        <Button
+                            key="read again"
+                            plain
+                            hotkey="r"
+                            onPress={() => readAgain($)}
+                        >
+                            read again
+                        </Button>
+                    )}
                     {canGrow && (
                         <Button
                             key="whole window"
@@ -276,6 +329,9 @@ export function drawPane(on: On): void {
                     (await pickerOf($, { Text, Select }, list, (id) =>
                         move(goTo($, { kind: "item", id }))
                     ))}
+                {place.kind === "questions" &&
+                    part === 0 &&
+                    links("Work items", itemsAskedAbout(questions, list))}
                 {place.kind === "item" && copy !== undefined && part === 0 && (
                     <Box flexDirection="column" flexShrink={0}>
                         {copy.priority !== null && (
@@ -315,6 +371,15 @@ export function drawPane(on: On): void {
             </Box>
         ) as RenderElement
     })
+}
+
+/** The items of this project that the waiting questions are about, each once. */
+function itemsAskedAbout(questions: QuestionList, list: ItemList): string[] {
+    const ids = liveQuestions(questions).flatMap(({ item }) => {
+        const known = item === undefined ? undefined : itemNamed(list, item)
+        return known === undefined ? [] : [known.id]
+    })
+    return [...new Set(ids)]
 }
 
 /** A new place is read from its top. Where a surface cannot scroll, it just stays. */

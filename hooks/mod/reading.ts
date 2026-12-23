@@ -11,13 +11,14 @@ const pane = atom(
     { plugin: "tcw", key: "pane" } as const,
     {
         trail: [],
+        isBeside: false,
         part: 0,
         isReading: false,
         problem: null,
         copies: [],
         document: null,
     } as Pane,
-    { shape: "pane-1" }
+    { shape: "pane-2" }
 )
 
 /** What the pane shows, and what has been read for it. */
@@ -30,9 +31,17 @@ export function placeOf(shown: Pane): Place | undefined {
     return shown.trail.at(-1)
 }
 
-/** The item a place belongs to. The picker belongs to none. */
+/** The item a place belongs to. The picker and the questions belong to none. */
 function idOf(place: Place | undefined): string | undefined {
-    return place === undefined || place.kind === "picker" ? undefined : place.id
+    return place !== undefined && "id" in place ? place.id : undefined
+}
+
+/** Keeps whether the pane is beside the chat. */
+export async function noteSeat(
+    $: EngineInterface,
+    isBeside: boolean
+): Promise<void> {
+    await update($, pane, (last) => ({ ...last, isBeside }))
 }
 
 export function copyOf(shown: Pane, id: string): ItemCopy | undefined {
@@ -79,7 +88,7 @@ function at(last: Pane, trail: Place[]): Pane {
 /** Reads what is on screen: the item, and the document when one is open. */
 export async function readPlace($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined || place.kind === "picker") return
+    if (place === undefined || !("id" in place)) return
     if (place.kind === "document") return readFile($, place.path)
     await readItemOf($, place.id)
 }
@@ -88,7 +97,7 @@ export async function readPlace($: EngineInterface): Promise<void> {
  * picker, it reads the list of items again. */
 export async function readAgain($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined || place.kind === "picker") return refreshItems($)
+    if (place === undefined || !("id" in place)) return refreshItems($)
     await readItemOf($, place.id)
     if (place.kind === "document") await readFile($, place.path)
 }
