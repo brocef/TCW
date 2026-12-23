@@ -20,6 +20,8 @@ start the same skill the way that harness does; see
     - [Work without you](#work-without-you)
 - [Every skill](#every-skill)
 - [Giving skills your own instructions](#giving-skills-your-own-instructions)
+- [Reading work items inside Claude Code](#reading-work-items-inside-claude-code)
+- [Claude's open questions in view](#claudes-open-questions-in-view)
 - [Differences between harnesses](#differences-between-harnesses)
 
 ## Before you start
@@ -213,18 +215,83 @@ What is shown is as fresh as the time beside it. Nothing is read on a timer, so 
 `r` to see a change made elsewhere. When Jira cannot be reached, the item's documents
 still open.
 
-Two settings of the `tcw` plugin, both on, are in Claude Code's `/config` menu:
+Three settings of the `tcw` plugin, all on, are in Claude Code's `/config` menu:
 
-| Setting                | Off                                                     |
-| ---------------------- | ------------------------------------------------------- |
-| TCW inside Claude Code | none of this appears; TCW's skills work as before       |
-| Titles in replies      | replies are left as Claude wrote them; the rest remains |
+| Setting                | Off                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| TCW inside Claude Code | none of this appears; TCW's skills work as before                                 |
+| Titles in replies      | replies are left as Claude wrote them; the rest remains                           |
+| Questions list         | no [list of questions](#claudes-open-questions-in-view), and nothing added for it |
 
 In a folder that belongs to no TCW project, nothing appears.
 
-When you install the plugin, Claude Code may say that two options are not yet set.
-Both have a default, so there is nothing to do. When you copy several lines of a
+When you install the plugin, Claude Code may say that three options are not yet set.
+All have a default, so there is nothing to do. When you copy several lines of a
 reply whose IDs are links, each line starts with two extra spaces.
+
+## Claude's open questions in view
+
+In a long session, a question Claude asked is soon out of sight. In Claude Code 2.1.299
+or newer the plugin keeps a list of every question that waits for your word, whether or
+not it is about a work item. A few rows above the prompt show how many are open and the
+first of them:
+
+```
+3 open, 1 assumed · /tcw-questions · 2 not shown
+1.2 Should the export keep deleted rows?
+2.1 checker: Which of the two date formats is right?
+```
+
+- **Numbers.** Questions are in groups, and a number such as 1.2 or 3.1.2 is a question's
+  place in them. A number never changes, and is not given to a second question in the
+  same session.
+- **Answering.** Type the numbers with your answers in the chat, several at once if you
+  like: `1.2. Yes 2.1. The first one, because the bank uses it`. `3.1. Yes to all` speaks of
+  every question in group 3.1. Claude closes what you answered. A question you answer with
+  a question of your own stays open.
+- **Assumed** questions are those Claude went ahead on without waiting. The list says what
+  it assumed. To overrule one, say so by its number.
+- **Subagents.** Their questions join the same list, with the name of who asked.
+- **`/tcw-questions`** opens the whole list for reading, with each question's background.
+  It works while Claude is answering, and has the keys and the sizes of the view of a work
+  item above. Choosing an item that a question is about opens it, and `b` returns.
+
+The list only shows. It never sends a message for you or puts text in the prompt, and
+Claude never stops to wait for an answer. Ctrl+X then Ctrl+A, Claude Code's own keys, hides
+the rows above the prompt.
+
+The list belongs to the conversation, so it is there again when you resume it, and
+`/clear` empties it. The text of the questions is in the session's own file. The highest
+numbers are also in a file in your Claude Code folder, which holds nothing else about them.
+
+**What TCW adds for this.** You accept these by leaving the setting on:
+
+- two tools for Claude, `ask_questions` and `close_questions`;
+- a section in Claude's instructions that says when to use them. The tools and the section
+  take at most 4,500 characters together, and go with every request Claude Code makes;
+- a note that goes with your messages while questions wait or when you name one by number.
+  It tells Claude which questions they are. Claude Code does not show you the note;
+- after the conversation was compacted, which replaces earlier messages with a summary, a
+  message that gives Claude the open questions again. It is not shown either.
+
+The two tools change this list and nothing else, so they run without asking you. That also
+means that an "ask" rule for them has no effect, and that your own `PreToolUse` and
+`PostToolUse` hooks do not see the calls. A "deny" rule does take a tool away.
+
+**What it cannot do:**
+
+- Claude can still ask in a reply without using the list, and such a question is not in it.
+  Claude Code's own question dialog is not in it either.
+- A subagent whose definition has a `tools:` line without the two tools cannot use the list.
+  Claude is asked to list its questions for it.
+- Your project's own instructions on whether and how to ask come first, so a `CLAUDE.md` can
+  tell Claude not to use the list. The setting itself is each person's own.
+- Before Claude Code 2.1.333 the list is empty when you resume a session, though numbers are
+  still not given again. Before 2.1.328 Claude does not get the questions again after
+  `/compact`; the list stays on your screen, and the note still names the numbers. This was
+  tried in some versions from 2.1.299 on and not in every one.
+- If you close Claude Code right after `/compact`, before your next message, Claude does not
+  get the questions again when you resume. The list itself is kept.
 
 ## Differences between harnesses
 
@@ -240,6 +307,7 @@ the same. What differs is how much happens by itself:
 | Check that `tcw` and the skills match       | done when a session starts           | the agent runs it once per session         | the agent runs it once per session         |
 | The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
 | Reading items beside the conversation       | `/tcw-work-item`                     | not included                               | not included                               |
+| Claude's open questions kept in view        | `/tcw-questions`                     | not included                               | not included                               |
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
 The third row is how each harness delivers the text that

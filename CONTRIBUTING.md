@@ -132,6 +132,12 @@ keeps them writing inside the agent's test project, and without your own Claude
 Code settings. The sandbox needs macOS, or Linux with bubblewrap and socat
 installed; where it cannot start, the harness's sessions refuse to start.
 
+`python evals/prose_questions.py <session file>...` helps to count how often agents ask
+the person something in a reply without putting it in the plugin's list of open questions.
+It prints, in order, what the person typed, the agent's replies without code, and the calls
+to the list's tools. A reader then counts, since a request often has no question mark. Read
+only sessions their person has agreed to, and put no text from them into this repository.
+
 ## Releasing
 
 `python scripts/cut_version.py <patch|minor|major|X.Y.Z>` bumps the version in all

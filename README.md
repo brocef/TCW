@@ -76,6 +76,11 @@ what to run to line them up; it never stops your work.
 In Claude Code 2.1.299 or newer the plugin also shows work items inside Claude Code,
 with `/tcw-work-item`. What it shows, and how to turn it off, is in
 [Reading work items inside Claude Code](docs/guide/ai-harness.md#reading-work-items-inside-claude-code).
+It also keeps the questions Claude has asked you above the prompt until you answer them.
+For that it adds two tools and a section to Claude's instructions, and a note to your
+messages that Claude Code does not show;
+[Claude's open questions in view](docs/guide/ai-harness.md#claudes-open-questions-in-view)
+says exactly what, and one setting turns it off.
 
 In **Codex**:
 

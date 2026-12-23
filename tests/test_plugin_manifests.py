@@ -273,6 +273,18 @@ def test_the_questions_setting_says_what_it_adds():
         assert said in description
 
 
+def test_the_guide_says_what_the_question_list_adds():
+    guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
+    _, _, section = guide.partition("## Claude's open questions in view ")
+    section, _, _ = section.partition(" ## ")
+    for said in (*QUESTION_TOOLS, "a section in Claude's instructions",
+                 "Claude Code does not show you the note", "at most 4,500 characters",
+                 '"ask" rule for them has no effect',
+                 "`PostToolUse` hooks do not see the calls",
+                 "2.1.333", "2.1.328"):
+        assert said in section, said
+
+
 def test_no_shared_text_names_the_question_tools():
     """Only Claude Code has them, and `skills/` and `tcw/` are read by Codex and Pi."""
     named = [path.relative_to(REPO).as_posix()
