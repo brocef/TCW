@@ -2,7 +2,14 @@ import type { On, RenderSurface } from "claude-code"
 import type { Engine } from "claude-code/testing"
 
 import type { Reply } from "./testing"
-import { FULL_ITEM, LISTED, TERMINAL, json, machine } from "./testing"
+import {
+    FULL_ITEM,
+    LISTED,
+    TERMINAL,
+    asWritten,
+    json,
+    machine,
+} from "./testing"
 
 const SPEC = "/w/app/i/spec.md"
 
@@ -90,7 +97,9 @@ export function viewing(
     on("ui.panes", () => ({ value: panes }))
     on("session.surfaces", () => ({ value: surfaces }))
     on("fs.read", (_, e) =>
-        e.path === SPEC ? { value: "Its words." } : { deny: "ENOENT" }
+        asWritten(e.path) === SPEC
+            ? { value: "Its words." }
+            : { deny: "ENOENT" }
     )
     const commands: string[] = []
     on("command.run", (_, e) => {

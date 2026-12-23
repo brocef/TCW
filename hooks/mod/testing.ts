@@ -39,8 +39,15 @@ type ToolAnswer = (input: {
 type ToolResult =
     { result: unknown; text?: string; isError?: true } | { deny: string }
 
+/**
+ * A path as a test writes it. On Windows, Claude Code hands `/w/app` on as `C:\\w\\app`.
+ */
+export function asWritten(path: string): string {
+    return path.replace(/\\/g, "/").replace(/^[A-Za-z]:(?=\/)/, "")
+}
+
 /** The question files. A test may have files of its own as well. */
-const SAVED = /\/tcw-questions\//
+const SAVED = /[\\/]tcw-questions[\\/]/
 
 /** What Claude Code empties when it swaps another conversation in. */
 const KEPT = ["questions", "conversation", "hand"] as const
@@ -128,31 +135,39 @@ export function machine(
     on("session.cwd", () => ({ value: shell.cwd }))
     on("fs.exists", (_, e) => ({
         value:
-            e.path === "/w/app/.tcw/tcw-config.yaml" ||
-            files.has(e.path) ||
-            [...files.keys()].some((path) => path.startsWith(`${e.path}/`)),
+            asWritten(e.path) === "/w/app/.tcw/tcw-config.yaml" ||
+            files.has(asWritten(e.path)) ||
+            [...files.keys()].some((path) =>
+                path.startsWith(`${asWritten(e.path)}/`)
+            ),
     }))
     on("fs.read", { path: SAVED }, (_, e) => {
-        const file = files.get(e.path)
-        return broken.has("files") || sealed.has(e.path) || file === undefined
+        const file = files.get(asWritten(e.path))
+        return broken.has("files") ||
+            sealed.has(asWritten(e.path)) ||
+            file === undefined
             ? { deny: "ENOENT" }
             : { value: file.text }
     })
     on("fs.write", async (_, e) => {
-        if (broken.has("files") || broken.has("write") || stuck.has(e.path))
+        if (
+            broken.has("files") ||
+            broken.has("write") ||
+            stuck.has(asWritten(e.path))
+        )
             return { deny: "EACCES" }
         const wait = slow.shift()
         if (wait !== undefined) await clock.sleep(wait)
-        files.set(e.path, { text: e.text, mtimeMs: clock.now() })
+        files.set(asWritten(e.path), { text: e.text, mtimeMs: clock.now() })
         return { value: undefined }
     })
     on("fs.list", (_, e) => {
         if (broken.has("files")) return { deny: "ENOENT" }
         return {
             value: [...files]
-                .filter(([path]) => path.startsWith(`${e.path}/`))
+                .filter(([path]) => path.startsWith(`${asWritten(e.path)}/`))
                 .map(([path, { text, mtimeMs }]) => ({
-                    name: path.slice(e.path.length + 1),
+                    name: path.slice(asWritten(e.path).length + 1),
                     kind: "file" as const,
                     size: text.length,
                     mtimeMs,
@@ -162,8 +177,8 @@ export function machine(
     })
     on("fs.remove", (_, e) => {
         if (broken.has("remove")) return { deny: "not a function" }
-        if (stuck.has(e.path)) return { deny: "EPERM" }
-        files.delete(e.path)
+        if (stuck.has(asWritten(e.path))) return { deny: "EPERM" }
+        files.delete(asWritten(e.path))
         return { value: undefined }
     })
     on("session.start", (_, e) => ({ cwd: e.cwd }))

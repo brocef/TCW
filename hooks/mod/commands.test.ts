@@ -174,3 +174,37 @@ test("the two skills name an item and a stage", () => {
     expect(stageSkill("tcw:stage-prompt", "")).toBe(null)
     expect(stageSkill("tcw:work", "spec APP-1")).toBe(null)
 })
+
+/** The folder that Git Bash, PowerShell and Command Prompt each write in their own way. */
+for (const [folder, isElsewhere] of [
+    ["C:/w/app", false],
+    ["/c/w/app", false],
+    ["c:/w/app/", false],
+    ["C:/W/App", false],
+    ["'C:\\w\\app'", false],
+    ["/c/w/app-2", true],
+    ["/d/w/app", true],
+] as const)
+    test(`on Windows, ${folder} is ${isElsewhere ? "another" : "the session's"} folder`, () => {
+        const own = "C:\\w\\app"
+        const found = [advance({ isElsewhere })]
+        const move = "tcw work advance APP-1"
+        expect(stageCommands(`cd ${folder} && ${move}`, own)).toEqual(found)
+        expect(
+            stageCommands(`tcw -C ${folder} work advance APP-1`, own)
+        ).toEqual(found)
+        const cwd = folder.replace(/'/g, "")
+        expect(stageCommands(move, own, cwd)).toEqual(found)
+    })
+
+test("elsewhere than on Windows, capitals tell folders apart, and /c is no disk", () => {
+    const away = [advance({ isElsewhere: true })]
+    const move = "tcw work advance APP-1"
+    expect(stageCommands(`cd /W/app && ${move}`, "/w/app")).toEqual(away)
+    expect(stageCommands(`cd c:/x && ${move}`, "/c/x")).toEqual(away)
+})
+
+test("on Windows, tcw may be written with its ending, in capitals or not", () => {
+    for (const program of ["tcw.exe", "tcw.EXE", "C:/venv/Scripts/TCW.exe"])
+        expect(of(`${program} work advance APP-1`)).toEqual([advance()])
+})

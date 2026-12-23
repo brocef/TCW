@@ -183,9 +183,15 @@ function programOf(words: string[]): string[] {
     return at < 0 ? [] : words.slice(at)
 }
 
-/** A folder's name in one form, to compare it. */
-function plain(folder: string): string {
-    return folder.replace(/\\/g, "/").replace(/(?!^)\/+$/, "")
+/**
+ * A folder's name in one form, to compare it. On Windows capitals make no difference, and
+ * Git Bash writes `C:\w` as `/c/w`.
+ */
+function plain(folder: string, isWindows: boolean): string {
+    const name = folder.replace(/\\/g, "/").replace(/(?!^)\/+$/, "")
+    return isWindows
+        ? name.toLowerCase().replace(/^\/([a-z])(?=\/|$)/, "$1:")
+        : name
 }
 
 /**
@@ -200,8 +206,11 @@ export function stageCommands(
 ): StageCommand[] {
     const found: StageCommand[] = []
     const programs = programsIn(text)
+    const isWindows = /^[A-Za-z]:/.test(own)
     const isAway = (folder: string | undefined, before: boolean) =>
-        folder === "." ? before : plain(folder ?? "") !== plain(own)
+        folder === "."
+            ? before
+            : plain(folder ?? "", isWindows) !== plain(own, isWindows)
     let isElsewhere = isAway(cwd, false)
 
     for (const [at, { words }] of programs.entries()) {
@@ -211,7 +220,7 @@ export function stageCommands(
                 args.find((word) => !word.startsWith("-")),
                 isElsewhere
             )
-        if (!/(?:^|[\\/])tcw(?:\.exe)?$/.test(program)) continue
+        if (!/(?:^|[\\/])tcw(?:\.exe)?$/i.test(program)) continue
         let isOther = isElsewhere
         while (args[0]?.startsWith("-")) {
             const option = args.shift() ?? ""

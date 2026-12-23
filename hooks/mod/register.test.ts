@@ -1,6 +1,8 @@
 import type { On } from "claude-code"
 import { describe, expect, mock, test } from "claude-code/testing"
 
+import { asWritten } from "./testing"
+
 /** A machine holding these files, a session in `root`, and what the mod looked at. */
 function machine(on: On, root: string, files: string[], saysSystem = true) {
     const looked: string[] = []
@@ -29,8 +31,8 @@ function machine(on: On, root: string, files: string[], saysSystem = true) {
     on("session.id", () => ({ value: "s1" }))
     mock.store(on)
     on("fs.exists", (_, e) => {
-        looked.push(e.path)
-        return { value: files.includes(e.path) }
+        looked.push(asWritten(e.path))
+        return { value: files.includes(asWritten(e.path)) }
     })
     on("session.start", (_, e) => ({ cwd: e.cwd }))
     on("session.attach", (_, e) => ({ clientId: e.clientId }))
@@ -127,8 +129,9 @@ describe("the mod registers no command or tool and starts no program", () => {
         await clock.settle()
         // The paths arrive made absolute for the machine the test runs on.
         expect(looked).toHaveLength(2)
-        expect(looked[0]).toEndWith("C:\\w/.tcw/tcw-config.yaml")
-        expect(looked[1]).toEndWith("C:/.tcw/tcw-config.yaml")
+        expect(looked[0]).toEndWith("/w/.tcw/tcw-config.yaml")
+        expect(looked[1]).toEndWith("/.tcw/tcw-config.yaml")
+        expect(looked[1]).not.toEndWith("/w/.tcw/tcw-config.yaml")
         expect(did).toEqual([])
     })
 

@@ -3,7 +3,14 @@ import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
 import type { Reply } from "./testing"
-import { FULL_ITEM, LISTED, TERMINAL, json, machine } from "./testing"
+import {
+    asWritten,
+    FULL_ITEM,
+    LISTED,
+    TERMINAL,
+    json,
+    machine,
+} from "./testing"
 
 const DOWN: Reply = { exitCode: 5, stderr: "Jira cannot be reached\n" }
 const SPEC = "/w/app/i/spec.md"
@@ -58,7 +65,7 @@ function session(
     })
     on("session.surfaces", () => ({ value: surfaces }))
     on("fs.read", (_, e) => {
-        const text = files[e.path]
+        const text = files[asWritten(e.path)]
         return text === undefined ? { deny: "ENOENT" } : { value: text }
     })
     on("command.run", (_, e) => {
