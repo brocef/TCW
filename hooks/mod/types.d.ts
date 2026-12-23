@@ -144,6 +144,30 @@ export type Hand = {
     refused: { at: number; said: string } | null
 }
 
+/** What the mod saw of a subagent; null where it did not see it. */
+export type AgentSeen = {
+    startedAt: number | null
+    /** The item it last loaded a stage of or moved, as the command named it. */
+    item: string | null
+    /** The stage it last loaded. */
+    stage: string | null
+}
+
+export type AgentsSeen = Record<string, AgentSeen>
+
+/** A subagent that has not ended, as the view shows it. */
+export type AgentRow = AgentSeen & {
+    id: string
+    name: string
+    state: "running" | "waiting" | "idle"
+}
+
+/** What the view last read, and when. */
+export type Watched = {
+    agents: AgentRow[]
+    readAt: number | null
+}
+
 declare module "claude-code" {
     interface PluginState {
         tcw: {
@@ -154,6 +178,8 @@ declare module "claude-code" {
             questions: Shaped<QuestionList>
             conversation: Shaped<Conversation>
             hand: Shaped<Hand>
+            agents: Shaped<AgentsSeen>
+            watched: Shaped<Watched>
         }
     }
 }

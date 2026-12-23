@@ -69,7 +69,8 @@ export const TERMINAL = {
  * `slow` holds how many milliseconds each of the next writes takes, and `slowStore` the
  * same for the mod's store. The store refuses as many calls as `locks.left` says, as it
  * does while another session holds its lock. `tool.answer` stands in for Claude Code's
- * own tools.
+ * own tools. `counts` says how
+ * often the subagents were asked for.
  * `files` holds the files outside the project by path, each with when it was written.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
@@ -86,7 +87,13 @@ export function machine(
     const tools: Record<string, unknown>[] = []
     const listed: string[] = []
     const store = new Map<string, unknown>()
-    const agents: { id: string; name?: string; description: string }[] = []
+    const agents: {
+        id: string
+        name?: string
+        description: string
+        status?: string
+    }[] = []
+    const counts = { agentLists: 0 }
     const broken = new Set<
         "store" | "tools" | "files" | "write" | "remove" | "mkdir"
     >()
@@ -166,7 +173,10 @@ export function machine(
         value: listed.map((name) => ({ name })) as never,
     }))
     on("session.id", () => ({ value: id }))
-    on("agent.list", () => ({ value: agents as never }))
+    on("agent.list", () => {
+        counts.agentLists += 1
+        return { value: agents as never }
+    })
     /** Why the store refuses a call, if it does. */
     const refusal = () => {
         if (broken.has("store")) return { deny: "no disk" }
@@ -253,6 +263,7 @@ export function machine(
         locks,
         tool,
         agents,
+        counts,
         broken,
         files,
         stuck,

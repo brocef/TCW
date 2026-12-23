@@ -24,6 +24,7 @@ import { drawTitles } from "./replies"
 import { endConversation, meetConversation, removeOldFiles } from "./saved"
 import { drawStrip } from "./strip"
 import { learnTerminal } from "./terminals"
+import { watchView } from "./watch"
 
 /**
  * TCW's own interface inside Claude Code. Each part of it is in a file of its
@@ -105,6 +106,8 @@ async function start(
     await learnTerminal($)
     await learnVersion($)
     await forgetReads($)
+    // Loading the mod again ended its timer, and left the pane open.
+    if (hasProgress) void watchView($)
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
     if (!hasQuestions) await closeOn($, "questions")

@@ -12,7 +12,7 @@ import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
-import { handParts } from "./progress"
+import { agentParts, handParts } from "./progress"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import {
@@ -38,6 +38,7 @@ import {
     nameOf,
     titleOf,
 } from "./texts"
+import { lastWatched, readWatchedAgain, stopWatching, watchView } from "./watch"
 import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
 const PANE = "tcw"
@@ -134,6 +135,7 @@ export async function openPane(
     await noteSeat($, isBeside && opened.isPlaced)
     // Not waited for: the pane says that it is reading.
     void readPlace($)
+    void watchView($)
     return opened.isPlaced ? undefined : opened.reason
 }
 
@@ -212,6 +214,7 @@ export function drawPane(on: On): void {
         const closed = await next(e)
         if (e.id === PANE) {
             seat = ""
+            stopWatching()
             await noteSeat($, false)
         }
         return closed
@@ -226,6 +229,8 @@ export function drawPane(on: On): void {
         if (place === undefined) return <Text dimColor>Nothing to show.</Text>
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
+        const isView = place.kind === "progress"
+        const { agents, readAt } = await lastWatched($)
         const questions = await keptQuestions($)
         const text =
             place.kind === "document"
@@ -266,6 +271,7 @@ export function drawPane(on: On): void {
         const move = async (step: Promise<void>) => {
             await step
             await scrollToTop($)
+            await watchView($)
         }
         const open = (
             label: string,
@@ -318,7 +324,12 @@ export function drawPane(on: On): void {
                             key="read again"
                             plain
                             hotkey="r"
-                            onPress={() => readAgain($)}
+                            onPress={async () => {
+                                await Promise.all([
+                                    readAgain($),
+                                    isView && readWatchedAgain($),
+                                ])
+                            }}
                         >
                             read again
                         </Button>
@@ -411,7 +422,7 @@ export function drawPane(on: On): void {
                         move(goTo($, { kind: "item", id }))
                     ))}
                 {!isShort && itemsAsked}
-                {place.kind === "progress" && (
+                {isView && (
                     <Box flexDirection="column" flexShrink={0}>
                         {handParts(
                             { Box, Text },
@@ -424,6 +435,9 @@ export function drawPane(on: On): void {
                         {copy !== undefined && documentsOf(copy)}
                     </Box>
                 )}
+                {isView &&
+                    readAt !== null &&
+                    agentParts({ Box, Text }, list, agents, readAt)}
                 {place.kind === "item" && copy !== undefined && part === 0 && (
                     <Box flexDirection="column" flexShrink={0}>
                         {copy.priority !== null && (

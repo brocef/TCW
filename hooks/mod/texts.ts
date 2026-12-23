@@ -63,6 +63,15 @@ export function timeOf(at: number): string {
     })
 }
 
+/** A length of time in its largest units, such as "2 h 5 min". */
+export function agoOf(ms: number): string {
+    const seconds = Math.max(0, Math.floor(ms / 1000))
+    const minutes = Math.floor(seconds / 60)
+    const hours = Math.floor(minutes / 60)
+    if (minutes === 0) return `${seconds} s`
+    return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`
+}
+
 /**
  * What a person wrote, so that it can stand above other text. Its lines are left
  * as they are: text typed in Jira comes without the marks of its lists, tables and

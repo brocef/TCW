@@ -67,6 +67,16 @@ export function viewing(
         commands.push(e.command)
         return {}
     })
+    let spawned = "a1"
+    on("agent.spawn", () => ({ model: "m", agentId: spawned }))
+    /** Starts a subagent that runs until it is taken out of `agents`. */
+    const spawn = async ($: Engine, id: string, description: string) => {
+        spawned = id
+        await $.agent.spawn({ description, prompt: "x" } as never)
+        const agent = { id, description, status: "running" }
+        beneath.agents.push(agent)
+        return agent
+    }
     on("prompt.submit", (_, e) => ({ text: e.text, context: e.context }))
     on("session.end", (_, e) => ({ sessionId: e.sessionId }))
 
@@ -145,6 +155,7 @@ export function viewing(
         start,
         type,
         run,
+        spawn,
         say,
         text,
         press,

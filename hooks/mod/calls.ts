@@ -1,5 +1,6 @@
 import type { EngineInterface, On } from "claude-code"
 
+import { noteAgentCommands, noteHandedOver, noteStarts } from "./agents"
 import { stageCommands, stageSkill } from "./commands"
 import type { StageCommand } from "./commands"
 import { itemInHand, noteCommands } from "./hand"
@@ -10,12 +11,12 @@ import { readViewAgain } from "./reading"
 /**
  * Hears the shell commands and the two skills that say which item is being worked on. The
  * list of items is read again after a `tcw` command that changed it, also with
- * `hasProgress` off. What a subagent does is not about the item in hand.
+ * `hasProgress` off. What a subagent runs is its own, and not about the item in hand.
  */
 export function followCommands(on: On, hasProgress: boolean): void {
     on("tool.call", { tool: /^(?:Bash|PowerShell)$/ }, async ($, e, next) => {
         const command = "command" in e ? String(e.command) : ""
-        const isHeard = hasProgress && isActive() && e.agentId === undefined
+        const isHeard = hasProgress && isActive()
         const commands =
             isHeard && /tcw/.test(command)
                 ? stageCommands(command, await $.session.root())
@@ -31,28 +32,45 @@ export function followCommands(on: On, hasProgress: boolean): void {
             ("run_in_background" in e && e.run_in_background === true) ||
             hasTask(result.result)
         const text = isLeft ? null : (result.deny ?? result.text ?? "")
-        void noteCommands($, { commands, list, hand, after, text }).catch(
-            notShown
-        )
+        if (e.agentId === undefined)
+            void noteCommands($, { commands, list, hand, after, text }).catch(
+                notShown
+            )
+        else await noteAgentCommands($, e.agentId, commands)
         return result
     })
     if (!hasProgress) return
 
     on("tool.call", { tool: "Skill" }, async ($, e, next) => {
-        if (e.agentId === undefined)
-            await noteSkill($, stageSkill(e.skill, e.args ?? ""))
-        return next(e)
+        const loaded = stageSkill(e.skill, e.args ?? "")
+        if (!isActive() || loaded === null) return next(e)
+        if (e.agentId === undefined) await noteSkill($, loaded)
+        else if (!HANDS_OVER.test(e.skill))
+            await noteAgentCommands($, e.agentId, [loaded])
+        const called = next(e)
+        if (HANDS_OVER.test(e.skill) && e.agentId === undefined)
+            void noteHandedOver(loaded, await $.clock.now(), called)
+        return called
     })
     // The same two, typed by the person.
     on("command.run", { command: "tcw:stage-prompt" }, async ($, e, next) => {
-        await noteSkill($, stageSkill(e.command, e.args))
+        const loaded = stageSkill(e.command, e.args)
+        if (isActive() && loaded !== null) await noteSkill($, loaded)
         return next(e)
     })
     on("command.run", { command: "tcw:stage-subagent" }, async ($, e, next) => {
-        await noteSkill($, stageSkill(e.command, e.args))
-        return next(e)
+        const loaded = stageSkill(e.command, e.args)
+        if (!isActive() || loaded === null) return next(e)
+        await noteSkill($, loaded)
+        const called = next(e)
+        void noteHandedOver(loaded, await $.clock.now(), called)
+        return called
     })
+    noteStarts(on)
 }
+
+/** The skill whose call lasts as long as the subagent that it starts. */
+const HANDS_OVER = /stage-subagent$/
 
 /** Whether Claude Code went on without waiting for the command, on its own account. */
 function hasTask(result: unknown): boolean {
@@ -66,9 +84,8 @@ function hasTask(result: unknown): boolean {
 
 async function noteSkill(
     $: EngineInterface,
-    loaded: StageCommand | null
+    loaded: StageCommand
 ): Promise<void> {
-    if (!isActive() || loaded === null) return
     void noteCommands($, {
         commands: [loaded],
         list: await knownItems($),
