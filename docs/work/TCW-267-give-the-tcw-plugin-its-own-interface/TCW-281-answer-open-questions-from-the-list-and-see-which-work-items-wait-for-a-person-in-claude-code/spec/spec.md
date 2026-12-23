@@ -11,6 +11,11 @@ spec. "Tested" means a run described under [Notes](#notes).
 Enter can send the message unread (rules 1, 2 and 4); what counts as sent (rule 5); putting answers twice (rule 4);
 closed questions with an answer, two terminals and long lists (rule 3); and the strip after putting (rule 1).
 
+**Changed again 2026-12-23,** after a second review: answers are saved question by question, so that two terminals
+do not overwrite each other's (rule 3); the strip after putting is also true for a prompt that was emptied (rule 1);
+the order of the questions and where the keyboard starts are settled (rule 1); a message that Claude Code drops
+sends nothing (rule 5). These changes were not tried in the trial.
+
 **This spec leaves out one part of the request:** the list of work items that wait for a person. The requester
 decides on that. See [Work items that wait](#work-items-that-wait).
 
@@ -73,8 +78,11 @@ prompt.
 │     To overrule it, type here:
 ```
 
+- **The order** is that of TCW-271's view and strip: the open questions, then the assumed ones, each in the order of
+  the list, and last the closed ones that rule 3 keeps.
 - Every question has a field directly under its text. The view opens with the keyboard in the field of the first
-  question without an answer.
+  question that has no answer and was not answered by a message (rule 5). When there is none, it starts in the top
+  line if an answer is not sent, and otherwise in the first question.
 - The question whose field has the keyboard is the **chosen** one. It has the mark "❯" and bold text. Under its
   field stand the line that names the keys, and then who asked, the work item and the background.
 - The other questions show no background, so that twelve questions fit where one long background would fill the box
@@ -90,9 +98,12 @@ prompt.
 - Work items that questions are about are listed after the questions, and open as today.
 - The strip is not drawn while the view is on screen, in any size. Today it repeats the questions under the box.
   Its first row ends with "2 answers not sent". Once they are in the prompt it says instead "2 answers put in the
-  prompt: change them there, Enter sends them", without naming the command: typed after the answers,
-  `/tcw-questions` would be sent with them. In a narrow window only that sentence is in the row. The strip is also
-  drawn when no question waits and an answer was not sent.
+  prompt, not sent yet. Prompt empty? /tcw-questions". It names the command only for an empty prompt: typed after
+  the answers, it would be sent with them. The mod does not know whether the person emptied the prompt, and this is
+  true either way. In a narrow window the row is "2 answers not sent: look in the prompt". It says so until the
+  person's next message, until an answer changes, or until the view opens again. The strip is also drawn when no
+  question waits and an answer was not sent. A closed question then has a row that says "closed", and does not count
+  as open.
 - The letters that TCW-271's view has, "w" for the whole window and "n" and "p" for parts, go here: in a field
   they are text. The list is not cut into parts. One of 160 long questions, near the longest that is kept, and one
   of 900 short ones were drawn, typed in and gone through to the end in the newest version and 2.1.325, and in
@@ -115,7 +126,8 @@ prompt.
 - All of these are Claude Code's own keys for fields and buttons. The mod names no event that 2.1.299 does not know.
   It hears `ui.focus`, which 2.1.299 knows and which says that the person went to another field (tested).
 - After each move the whole chosen question is brought into view, or its top when it is longer than the window.
-- Before 2.1.337 Page Down does nothing in a field. There all backgrounds are shown, and only a button at the top
+- In an old version Page Down does nothing in a field. TCW-274 found that it scrolls from 2.1.334 on, and its
+  constant `SCROLLS_FROM_A_FIELD_SINCE` is used here too. The plan's first step tries 2.1.334 in this view. Before that version all backgrounds are shown, and only a button at the top
   lets the keyboard scroll. So above the top line stands one: "To read long texts: PgDn, PgUp here. Enter here:
   the first question". Down scrolls there too and does not go on, which is why it names Enter. The line of keys
   then ends with "top row: read on". A background of 20 lines was read to its end this way, and the first question
@@ -143,25 +155,38 @@ prompt.
 - **A question closed with an answer that was not sent** still counts as one that the person has to do with. It
   stays in the view, after the others, with "Claude closed this question as withdrawn. Your answer below was not
   sent." It goes when the answer is sent or removed. Three places of TCW-271 would lose it, and exempt it:
-  `withoutOldTexts` (`hooks/mod/questions.ts:317`), which takes the text of all but the 20 questions closed last;
-  `joinQuestions` (`:160`) with `canBeBrought` in `hooks/mod/saved.ts`, which bring back only questions that wait;
+  `withoutOldTexts` in `hooks/mod/questions.ts`, which takes the text of all but the 20 questions closed last;
+  `joinQuestions` there, with `canBeBrought` in `hooks/mod/saved.ts`, which bring back only questions that wait;
   and the strip, which is drawn only when one waits. One function names the questions that wait or hold such an
-  answer, and these three use it. What Claude is told still counts only those that wait.
+  answer, and these three use it. What Claude is told still counts only those that wait. So after
+  `/tcw-questions back` a closed question is not among those of which the person reads "Claude gets them with your
+  next message", nor among those that the strip calls "still open".
 - **Closing the view, `/exit`, `/resume`, and loading the mod again** keep all answers (tested). After `/clear` they
   come back with `/tcw-questions back` (tested), under the questions' new numbers if those change. The strip's first
   row says how many are not sent, so a person who closed the view knows of them.
 - **When Claude Code is killed,** what was typed in the last second is lost.
-- **Two terminals on one conversation.** An answer is no change of the list: it leaves the list's time as it is,
-  and does not write TCW-272's shared entry. It is written to the question file only when the file holds the same
-  list, by that time. So an answer typed in a terminal with an older list does not overwrite newer questions
-  (tested). It stays in that terminal, and reaches the file with its next message. The same check covers a person
-  who went back in the conversation and answered before sending anything.
+- **Answers are saved question by question.** An answer is no change of the list: it leaves the list's time as it
+  is, and does not write TCW-272's shared entry. With each question goes the time at which its answer was last
+  written, changed, removed or sent.
+    - **Saving an answer** reads the question file first. When the file's list is the same or newer, by the list's
+      time, only what belongs to that answer is put into the file's list, at the question with the same number and
+      text, and the rest of the file stays as it is. When the file's list is older, this terminal's list is written.
+    - **Two terminals on one conversation.** Whenever a list is written or an answer saved, and another terminal wrote
+      the file last, which its mark `writer` tells, the answers of both are joined first: for each question with the
+      same number and text the later time counts, also for a removed answer, and also in this terminal's own list. The field that is being typed in
+      is left alone. So neither terminal takes away the other's answers, and an answer sent in one does not come
+      back as "not sent".
+    - **A person who went back** and answered before sending anything has an older list than the file. The answer goes
+      into the file as above, so it is there after `/exit` and `--continue`, with the whole list.
+    - **What stays as TCW-271 has it:** when a message is sent in a terminal with an older list, that list replaces
+      the file's, without the questions that only the other terminal has. The guide says to answer in one terminal.
 - **Going back in the conversation** brings the answers back as they were then, like the questions (tested). The
   guide says so.
 - **Length.** The answers together may have 8,000 characters, as they are stored, with
   the texts that rule 5 keeps, so that the list stays within the
   100,000 that TCW-271 can read back. They do not count towards its limit of 90,000 for new questions. What goes
-  beyond is cut, and a line under the field says so, and to type a longer text in the prompt.
+  beyond is cut. Every added field counts, the times too. The plan's first step draws and saves a list of 90,000
+  characters with 8,000 of answers, which was not tried, before anything is built on it. About a cut answer a line under the field says so, and to type a longer text in the prompt.
   When `/tcw-questions back` would take the answers past 8,000, it brings nothing back and says why, as it does for a
   list that gets too long. Nothing is lost: after sending or removing some answers it works.
 
@@ -204,6 +229,8 @@ no such lines, and leave the answer as it is, also when the prompt was emptied b
   as sent too, since the question was answered. The question then also shows the text that was in its field: "Your
   message did not have what was written here: Only the finance team" (tested). So nothing goes without a word.
 - An answer whose line the person took out before sending stays, as not sent (tested).
+- When Claude Code drops the message, for instance because a hook refused it, nothing counts as sent. `noteAnswers` in
+  `hooks/mod/notes.ts` already makes that check for its own note.
 - A message sent while Claude works counts in the same way (tested).
 
 **6. One function writes the prompt box.** `putInPrompt` in a file of its own, `hooks/mod/prompt.ts`, is the only
@@ -313,7 +340,7 @@ at 80x24, in the box and in fullscreen display mode.
 12. 1.1, 1.2 and 1.3 are put in the prompt, the line of 1.2 is changed and that of 1.3 taken out, and the message
     is sent. 1.1 says when it was answered, with an empty field. 1.2 says so too, and shows the text it had. 1.3
     has its answer, as not sent. When the prompt is emptied instead, "What do you mean by 1.2?" and "version 1.2"
-    change nothing.
+    change nothing. A message that a hook refuses changes nothing either.
 13. An answer to an assumed question is put in the prompt in the same form.
 14. A pasted answer of three lines keeps its lines. One of 9,000 characters is cut to 8,000, the view says so, and
     the question file can still be read.
@@ -321,11 +348,14 @@ at 80x24, in the box and in fullscreen display mode.
 16. TCW-270's criterion 15 holds as rule 6 words it, and nothing under `skills/` or `tcw/` changes. The texts
     TCW-271 gives Claude are unchanged.
 17. After 1 is typed the box and the whole window are closed, the prompt has the keyboard, and the strip says that
-    the answers are in the prompt and does not name `/tcw-questions`. Beside the chat the view is still open, and
+    the answers are in the prompt, are not sent, and what to type if the prompt is empty. Beside the chat the view is still open, and
     its top line says it.
 18. An answer sent while Claude works reaches the model with exactly one note, and counts as sent.
 19. With one conversation open in two terminals, the agent in the first adds a question. An answer typed in the
-    second leaves that question in the file.
+    second leaves that question in the file. With the same list in both, 1.1 is answered in the first and then 1.2 in
+    the second: after both are closed, `--continue` shows both answers. An answer sent in the first is not "not sent"
+    in the file after the second saves one. After going back, an answer typed before any message is there after
+    `/exit` and `--continue`.
 20. `/tcw-questions back` that would take the answers past 8,000 characters brings nothing back, says why, and
     works after answers were removed.
 21. The guide says how to answer in the view, that answers are kept in the question file as plain text, that the

@@ -89,8 +89,9 @@ requester's order is C3, C4, C5, C6.
 
 ### Shared decisions
 
-**D1. The mod never speaks for the person.** A button puts text in the prompt
-box, and the person presses Enter. The mod never submits a prompt, moves an
+**D1. The mod never speaks for the person.** The person has the mod put text in
+the prompt box, by typing 1 (changed 2026-12-23 from a button, on which a second
+Enter sent the text unread), and then presses Enter. The mod never submits a prompt, moves an
 item or posts a comment. A sentence such as "Accepted: …" is then sent by the
 person, so the rules on who decides (S-1) need no exception. Text already in
 the prompt box is kept; the mod adds to it.

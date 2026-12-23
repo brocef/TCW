@@ -116,8 +116,8 @@ No answer: TCW-41
 
 **4. A rule of the earlier items changes.** TCW-270's criterion 15 forbids `$.prompt.fill`, and
 TCW-271's criterion 14 and TCW-272's criterion 14 repeat it. D1 allows filling the box, and TCW-267's
-own criterion 4 forbids only `$.prompt.submit` and `$.session.send`. From this item on, one function of
-the mod may call `$.prompt.fill`, and only when the person has typed 1 for it. It is
+own criterion 4 forbids only `$.prompt.submit` and `$.session.send`. TCW-281, which comes first, changes
+the rule: one function of the mod may call `$.prompt.fill`, and only when the person has typed 1 for it. It is
 `putInPrompt` of TCW-281, which says whether the text is in the box, was refused, or may be there.
 
 ### Alternatives considered
