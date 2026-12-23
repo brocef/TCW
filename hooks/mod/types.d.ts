@@ -53,6 +53,35 @@ export type Pane = {
     document: { path: string; text: string; problem: string | null } | null
 }
 
+/** How a question stands. Open and assumed ones wait for the person. */
+export type QuestionState = "open" | "assumed" | "answered" | "withdrawn"
+
+/** A question an agent asked the person. One closed long ago has only its number and state. */
+export type Question = {
+    /** Its place in nested groups, such as 3.1.2. It never changes. */
+    number: string
+    state: QuestionState
+    text?: string
+    /** What the person needs to know to answer, in Markdown. */
+    background?: string
+    /** The work item it is about, as the agent named it. */
+    item?: string
+    /** What the agent goes ahead on without an answer. */
+    assumption?: string
+    /** The agent that asked, when it was not the main one. */
+    askedBy?: string
+    /** Its place in the order of closing. */
+    closed?: number
+}
+
+export type QuestionList = {
+    /** The highest number given inside each group. That of the top is under "". */
+    counts: Record<string, number>
+    /** The title of each group, by its number. */
+    titles: Record<string, string>
+    questions: Question[]
+}
+
 declare module "claude-code" {
     interface PluginState {
         tcw: {

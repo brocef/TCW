@@ -1,0 +1,264 @@
+import { byNumber, numbersIn } from "./numbers"
+import { clean } from "./texts"
+import type { Question, QuestionList } from "./types"
+
+export const NO_QUESTIONS: QuestionList = {
+    counts: {},
+    titles: {},
+    questions: [],
+}
+
+/** The longest list that is kept. Claude Code allows 100,000 characters. */
+export const LARGEST_LIST = 90_000
+/** How many closed questions keep their text. */
+const CLOSED_WITH_TEXT = 20
+
+const LONGEST = {
+    text: 300,
+    background: 2000,
+    assumption: 500,
+    title: 100,
+    item: 100,
+    askedBy: 100,
+}
+
+type Counts = Record<string, number>
+
+/** What an agent asks for. The values are as it gave them, so of any length. */
+export type Asked = {
+    /** The number of a group that is there already. */
+    group?: string
+    /** The title of a new group. */
+    title?: string
+    askedBy?: string
+    questions: {
+        text: string
+        background?: string
+        item?: string
+        assumption?: string
+    }[]
+}
+
+export type Added = {
+    list: QuestionList
+    /** The numbers of the new questions. */
+    numbers: string[]
+    /** What was cut because it was too long, in words. */
+    cut: string[]
+    /** Why nothing was added, when nothing was. */
+    problem: string | null
+}
+
+export type Closing = { number: string; as: string; assumption?: string }
+
+export type Closed = { list: QuestionList; problems: string[]; cut: string[] }
+
+/**
+ * Adds questions to one group. `floor` holds the highest numbers known to have been
+ * given, since going back in a conversation brings back an older list.
+ */
+export function addQuestions(
+    list: QuestionList,
+    asked: Asked,
+    floor: Counts
+): Added {
+    const refused = (problem: string): Added => ({
+        list,
+        numbers: [],
+        cut: [],
+        problem,
+    })
+    const cut: string[] = []
+    const kept = cutter(cut)
+    const counts = higherOf(list.counts, floor)
+    const titles = { ...list.titles }
+    const numberIn = (group: string) => {
+        counts[group] = (counts[group] ?? 0) + 1
+        return group === "" ? `${counts[group]}` : `${group}.${counts[group]}`
+    }
+
+    let group = asked.group ?? ""
+    if (group !== "" && !Object.hasOwn(titles, group)) {
+        const all = Object.keys(titles)
+            .sort(byNumber)
+            .map((number) => `${number} ${titles[number]}`)
+        return refused(
+            `There is no group ${group}. Groups: ${all.join("; ") || "none"}.`
+        )
+    }
+    const title = kept(oneLine(asked.title), "title", "the group's title")
+    if (group === "" || title !== "") {
+        group = numberIn(group)
+        titles[group] = title || "Questions"
+    }
+    const askedBy = kept(oneLine(asked.askedBy), "askedBy", "asked_by")
+
+    const added: Question[] = []
+    for (const one of asked.questions) {
+        const number = numberIn(group)
+        const text = kept(oneLine(one.text), "text", `the text of ${number}`)
+        if (text === "")
+            return refused("Nothing was listed: each question needs its text.")
+        const background = kept(
+            clean(one.background ?? "").trim(),
+            "background",
+            `the background of ${number}`
+        )
+        const item = kept(oneLine(one.item), "item", `the item of ${number}`)
+        const assumption = kept(
+            oneLine(one.assumption),
+            "assumption",
+            `the assumption of ${number}`
+        )
+        added.push({
+            number,
+            state: assumption === "" ? "open" : "assumed",
+            text,
+            ...(background === "" ? {} : { background }),
+            ...(item === "" ? {} : { item }),
+            ...(assumption === "" ? {} : { assumption }),
+            ...(askedBy === "" ? {} : { askedBy }),
+        })
+    }
+    const longer = { counts, titles, questions: [...list.questions, ...added] }
+    if (sizeOf(longer) > LARGEST_LIST)
+        return refused(
+            "Nothing was listed: the list is full. Close what is settled, or ask in your reply."
+        )
+    return {
+        list: longer,
+        numbers: added.map(({ number }) => number),
+        cut,
+        problem: null,
+    }
+}
+
+/** Closes questions one by one. One that cannot be closed stays as it is. */
+export function closeQuestions(
+    list: QuestionList,
+    closings: Closing[]
+): Closed {
+    const problems: string[] = []
+    const cut: string[] = []
+    const kept = cutter(cut)
+    let last = list
+    for (const { number, as, assumption } of closings) {
+        const question = last.questions.find((one) => one.number === number)
+        if (question === undefined) {
+            problems.push(`There is no question ${number}.`)
+        } else if (!isLive(question)) {
+            problems.push(`${number} was closed before, as ${question.state}.`)
+        } else if (as === "assumed") {
+            const words =
+                kept(
+                    oneLine(assumption),
+                    "assumption",
+                    `the assumption of ${number}`
+                ) || question.assumption
+            if (words === undefined) {
+                problems.push(`${number} is still open: say what you assume.`)
+                continue
+            }
+            const next = withQuestion(last, {
+                ...question,
+                state: "assumed",
+                assumption: words,
+            })
+            if (sizeOf(next) > LARGEST_LIST) {
+                problems.push(
+                    `${number} is still ${question.state}: the list is full. Say what you assume in your reply.`
+                )
+            } else last = next
+        } else if (as === "answered" || as === "withdrawn") {
+            const { background: _, ...rest } = question
+            const place =
+                Math.max(0, ...last.questions.map((one) => one.closed ?? 0)) + 1
+            last = withoutOldTexts(
+                withQuestion(last, { ...rest, state: as, closed: place })
+            )
+        } else {
+            problems.push(
+                `${number} is still ${question.state}: close it as "answered", "withdrawn" or "assumed".`
+            )
+        }
+    }
+    return { list: last, problems, cut }
+}
+
+/** The questions that wait for the person, by number. */
+export function liveQuestions(list: QuestionList): Question[] {
+    return list.questions
+        .filter(isLive)
+        .sort((one, other) => byNumber(one.number, other.number))
+}
+
+function isLive({ state }: Question): boolean {
+    return state === "open" || state === "assumed"
+}
+
+/**
+ * The questions a text names by number, closed ones included. The number of a group
+ * stands for the questions in it that still wait for the person.
+ */
+export function questionsNamed(list: QuestionList, text: string): Question[] {
+    const found = numbersIn(text).flatMap((number) => {
+        const question = list.questions.find((one) => one.number === number)
+        if (question !== undefined) return [question]
+        if (!Object.hasOwn(list.titles, number)) return []
+        return liveQuestions(list).filter((one) =>
+            one.number.startsWith(`${number}.`)
+        )
+    })
+    return [...new Set(found)]
+}
+
+/** The higher of two counts, for each group. */
+export function higherOf(one: Counts, other: Counts): Counts {
+    const highest = { ...one }
+    for (const [group, count] of Object.entries(other))
+        highest[group] = Math.max(highest[group] ?? 0, count)
+    return highest
+}
+
+/** How many characters the list takes where it is kept. */
+export function sizeOf(list: QuestionList): number {
+    return JSON.stringify(list).length
+}
+
+function withQuestion(list: QuestionList, changed: Question): QuestionList {
+    return {
+        ...list,
+        questions: list.questions.map((one) =>
+            one.number === changed.number ? changed : one
+        ),
+    }
+}
+
+/** Leaves number and state alone of all but the questions closed last. */
+function withoutOldTexts(list: QuestionList): QuestionList {
+    const latest = Math.max(0, ...list.questions.map((one) => one.closed ?? 0))
+    return {
+        ...list,
+        questions: list.questions.map((one) =>
+            one.closed !== undefined && one.closed <= latest - CLOSED_WITH_TEXT
+                ? { number: one.number, state: one.state }
+                : one
+        ),
+    }
+}
+
+function oneLine(text: string | undefined): string {
+    return clean(text ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+}
+
+/** Cuts a text to the length its kind may have, and notes in `cut` that it did. */
+function cutter(cut: string[]) {
+    return (text: string, kind: keyof typeof LONGEST, what: string) => {
+        if (text.length <= LONGEST[kind]) return text
+        cut.push(`${what} to ${LONGEST[kind]} characters`)
+        // The first half of a character written in two is not one by itself.
+        return text.slice(0, LONGEST[kind]).replace(/[\uD800-\uDBFF]$/, "")
+    }
+}
