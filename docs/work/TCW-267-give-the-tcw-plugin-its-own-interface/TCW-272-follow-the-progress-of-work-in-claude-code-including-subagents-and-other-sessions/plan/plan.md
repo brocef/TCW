@@ -6,16 +6,11 @@ Rules 1 to 7 and criteria 1 to 19 are those of the spec. Criterion 16 is withdra
 
 Every step from 2 to 10 starts with tests that fail for the reason the step gives, ends with `python scripts/test_mod.py` passing, and is one commit. The mod works after each. Every new part has its own file, since `pane.tsx` is long already.
 
-## Where the spec leaves something open
+## One thing left open
 
-The spec was not changed. The builder follows "Planned" unless the lead session says otherwise.
+**"Not in Claude Code's list" cannot be said of the right rows yet.** If the trial of step 1 finds sessions of the desktop app or VS Code missing from the list, the spec wants other words for them. But an entry has exactly the fields of rule 6 (criterion 10), and none says where a session is shown. If they are missing, stop and ask the lead session. The likely answer is one more field, which changes rule 6, criterion 10 and TCW-267's D4.
 
-1. **"Not in Claude Code's list" cannot be said of the right rows.** If the trial of step 1 finds sessions of the desktop app or VS Code missing from the list, the spec wants other words for them. But an entry has exactly the fields of rule 6 (criterion 10), and none says where a session is shown. _Planned:_ if they are missing, stop and ask. The likely answer is one more field, which changes rule 6, criterion 10 and TCW-267's D4.
-2. **Exit code 3 after a move that worked.** Rule 4 counts any command that ends with 3 as a refused move, so `tcw work advance X && other` is called refused when `other` ends with 3. _Planned:_ as written. Better: a printed new stage outweighs the exit code.
-3. **A blocker in another project** is not in the list of items, so rule 3 cannot say whether it is finished. _Planned:_ it does not count as "blocked", and the view shows it without a stage.
-4. **The label of another project's item:** rule 3 shows a folder's name, and UC-3 says "its identifier". _Planned:_ the folder's name without its date, cut to 24 characters, until the view has read the item. Then the key and stage.
-5. **No project ID,** because `tcw project config` failed. The spec is silent. _Planned:_ no entry is written, the view says why, and the next message or `r` tries again.
-6. **The `interface` setting turned off in a running session** stops all of the mod, so the entry would stay. _Planned:_ step 9 removes it.
+Five other points that this plan found unclear were settled in the spec on 2026-12-23: exit code 3 after a move that worked and a blocker or an item of another project (rules 3 and 4), and a missing project ID and a setting turned off in a running session (rule 6).
 
 ## What the builder must know of Claude Code
 
@@ -48,7 +43,7 @@ No file in the repository changes. The driver is `session.py` and `lib.py` in th
 - **Does Claude Code's list hold sessions of VS Code and the desktop app?**
     - _VS Code:_ start it with a new `--user-data-dir` and `--extensions-dir`, with `CLAUDE_CONFIG_DIR`, `HOME` and `ANTHROPIC_BASE_URL` set to the temporary folder and the local server. Install the Claude Code extension there, open a chat, and run `claude agents --json` with the same `CLAUDE_CONFIG_DIR`.
     - _The desktop app_ needs a person's sign-in and their own settings folder, so the builder does not try it. Ask the lead session whether the requester will open one local session there and run `claude agents --json`, which only reads.
-    - _Listed:_ go on. Note the fields it has. _Not listed:_ point 1 above; steps 2 to 9 can go on meanwhile. _Could not be tried:_ go on, and the round and the guide say so.
+    - _Listed:_ go on. Note the fields it has. _Not listed:_ see "One thing left open"; steps 2 to 9 can go on meanwhile. _Could not be tried:_ go on, and the round and the guide say so.
 - **Does the footer's label go away at `/clear`,** when its atom is emptied, without another drawing? If not, step 5 asks for one with `$.ui.invalidate("ui.render")` from the timer that `strip.tsx` uses for a new conversation.
 
 **Proof:** the answers for each version, for the implement round.
@@ -100,14 +95,14 @@ Nothing a person sees changes.
 - **Create** `hooks/mod/label.tsx`: the `SessionMode` listener adds the label after the labels that are there. It gives rule 3's text, and calls `next` with nothing changed when there is no label.
 - **Change** `hooks/mod/items.ts`: `followChanges` takes a function that gets the call, its result, the list from before and the promise of the list after. With `progress` off it gets none.
 - **Change** `hooks/mod/register.tsx`, `types.d.ts`, `testing.ts` (`hand` is also emptied by `forget`) and `tests/test_plugin_manifests.py` (the fourth setting).
-- **Create** `hooks/mod/hand.test.ts` and `hooks/mod/label.test.ts`: every line of criterion 2, a command that comes before the list was read, two commands whose lookups end in the other order, resuming, `/clear`, both backends' labels, the cut at 24 characters, open and finished blockers, points 3 and 4 above, a finished item, and the setting off.
+- **Create** `hooks/mod/hand.test.ts` and `hooks/mod/label.test.ts`: every line of criterion 2, a command that comes before the list was read, two commands whose lookups end in the other order, resuming, `/clear`, both backends' labels, the cut at 24 characters, open and finished blockers, a blocker and an item of another project, a finished item, and the setting off.
 - **Proof:** criteria 1, 2 and 3 without a real session; criterion 4's "blocked".
 
 ### 6. A move that did not happen
 
 - **Change** `hooks/mod/hand.ts`: after `advance` in the main conversation, judge by rule 4 with the list from before the call and the one read after it. The names of stages are a constant in `commands.ts`. Not judged: a call with `run_in_background`, a result with `backgroundTaskId`, a command with `&`, and a dry run. Keep the last 2,000 characters of what was printed, since the reason comes last, without control characters (`clean` in `texts.ts`).
 - **Change** `hooks/mod/label.tsx`: `, not moved`.
-- **Change** `hooks/mod/hand.test.ts`: exit code 3; the reason through `| tail -1`; a call the person turned down; each case where only exit code 3 counts; a list that still gives the old stage; the printed stage shown until the list moves on; the text gone after a move that works and after another item; and the three successful moves of criterion 4.
+- **Change** `hooks/mod/hand.test.ts`: exit code 3; one move that worked before a command that ends with 3; two moves of which the second is refused; the reason through `| tail -1`; a call the person turned down; each case where only exit code 3 counts; a list that still gives the old stage; the printed stage shown until the list moves on; the text gone after a move that works and after another item; and the three successful moves of criterion 4.
 - **Change** `tests/test_plugin_manifests.py`: no `--dry-run` in the source is given to `tcw` in an argument list. `commands.ts` holds the word, to recognise it.
 - **Proof:** criterion 4 without a real session.
 

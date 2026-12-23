@@ -93,7 +93,9 @@ command above.
 its date, cut to 24 characters. When a blocker is neither completed nor discarded, by the same
 list of items, it adds `, blocked`. After a move that did not happen (rule 4) it adds
 `, not moved`. There is no label without an item in hand, or once that item is completed or
-discarded.
+discarded. A blocker that the list does not hold, such as one of another project, does not add `, blocked`, and the view
+shows it without a stage. An item of another project is shown by its folder's name, cut in the same way, until the view
+has read it (both added 2026-12-23).
 
 At 80 columns a label of 12 characters took no row of its own. One of 31 characters took one
 extra row when Claude Code's own hints were long (tested). The label is dim and carries no
@@ -119,6 +121,9 @@ search can lag behind a move. So the printed text counts too.
   that last case the list is this folder's, and another checkout can have moved the item (tested).
 - When the printed stage and the list differ, the label shows the printed one until the list
   gives a stage other than the one before the move.
+- When the shell command holds only one move, and prints a new stage on a line of its own, that move happened, whatever
+  the exit code: a later command in the same line can end with 3 too. With two moves the exit code counts, because
+  the first can print its stage and the second be refused (added 2026-12-23).
 - A command started in the background is not judged, since its result comes later.
 - The text goes when a later move succeeds or another item is in hand. The mod never asks
   whether a move would succeed (D7).
@@ -167,7 +172,8 @@ shows none (rule 3).
   the number changes. The message covers `/clear` and `/resume`, which give a running session another ID
   without a new start, and a second terminal that removed the entry (all tested). Nothing waits for the write.
 - **Removing.** When the session ends, and at `/clear` and `/resume`, for the ID it leaves. After that the mod
-  writes no more under that ID until it is the session's own again. `/clear`, `/resume`, `/exit`, and a closed or
+  writes no more under that ID until it is the session's own again. Turning `progress` or `interface` off in a running
+  session removes its entry too. `/clear`, `/resume`, `/exit`, and a closed or
   terminated terminal all removed it (tested).
 
 _The rows._ One for each entry but this session's own, matched by session ID. The entries are read first, and the
@@ -205,7 +211,8 @@ state. None is called ended, and none is deleted. An administrator can turn the 
 `disableAgentView` setting. It then ends with an error that names the setting (tested).
 
 _Same project_ means the same project ID, so two checkouts count as one project. The ID comes from
-`tcw project config`, run once at session start. That took 0.15 seconds here and uses no network (measured in this
+`tcw project config`, run once at session start. When that fails, the session writes no entry, the view says why, and
+the next message or `r` tries again. That took 0.15 seconds here and uses no network (measured in this
 repository).
 
 _Cost._ One call took 0.04 to 0.2 seconds, 0.07 to 0.14 seconds of processor time, and 100 to 140 MB of memory
@@ -244,7 +251,7 @@ reads items only through `tcw`.
 - **UC-1:** no configuration. `tcw project config` runs once more at session start.
 - **UC-3, UC-4:** the session belongs to the project its folder is in. Work on another
   project's item is followed when the full identifier is used. The view reads it when opened,
-  and until then the label shows its identifier without a stage.
+  and until then the label shows its folder's name without a stage.
 - **UC-5:** items come from `tcw work list`, which keeps only this project's.
 - **UC-6:** `tcw`'s own message is shown for a project that is not on this machine.
 - **UC-2, UC-7:** nothing changes.
