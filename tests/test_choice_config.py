@@ -93,6 +93,13 @@ def test_the_space_around_a_text_is_not_part_of_it():
     assert (one.description, one.label) == ("Write it.", "Only plan it")
 
 
+def test_a_text_may_be_as_long_as_its_limit():
+    [one] = offered([option(label="x" * 40, description="x" * 200,
+                            instruction="y\n" * 1000 + " ")])
+    assert (len(one.label), len(one.description)) == (40, 200)
+    assert len(offered([option(instruction="x" * 2000)])[0].instruction) == 2000
+
+
 # ── what is refused ─────────────────────────────────────────────────────────────────
 
 #: Each mistake in one list: the list, and words of its one message.
