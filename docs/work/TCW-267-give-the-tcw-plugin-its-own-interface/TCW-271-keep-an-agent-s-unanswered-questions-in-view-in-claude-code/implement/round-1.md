@@ -12,24 +12,24 @@ is not merged or pushed. This is the first round, so it answers no rejection.
 
 ## What was done, by plan step
 
-1. **What each Claude Code version does:** the table below. The spec was corrected where the
-   plan found it wrong (`50f09b6f2`), and names the versions (`dca4b949c`).
-2. **The list and its numbers** (`aecbe88b3`): `numbers.ts` and `questions.ts`.
-3. **The two tools and the setting** (`db4940ada`): `guidance.ts` and `asking.ts`. A fault
-   found by breaking the code on purpose: two agents asking at once could save the lower
-   count last (`711c9838d`).
-4. **The note, and** 5. **the message after compaction** (`35abb005e`): `notes.ts`. One commit
-   for both steps, not two as planned, since they share a file and its tests.
-5. **The strip** (`bbe6f1f48`): `strip.tsx`.
-6. **The command and the pane** (`08db0450c`).
-7. **The script for the measurement** (`6213b91d5`, `9780546c5`).
-8. **Real sessions:** below. They led to two fixes: at 40 columns the first row cut the last
-   letters of the command (`d7de91d1d`), and TCW-270's pane said that Ctrl+X then X closes it
-   when the keyboard is elsewhere, which it does not (`15d911c2f`).
-9. **Records** (`3d6cd1de2`): the term `open-question`, the capability
-   `plugin/keep-open-questions-in-view`, Supported, and changes to `claude-code-interface` and
-   `plugin/turn-the-interface-off`.
-10. **Documentation** (`b8f68ad65`): below.
+- Step 1: **What each Claude Code version does:** the table below. The spec was corrected where the
+  plan found it wrong (`50f09b6f2`), and names the versions (`dca4b949c`).
+- Step 2: **The list and its numbers** (`aecbe88b3`): `numbers.ts` and `questions.ts`.
+- Step 3: **The two tools and the setting** (`db4940ada`): `guidance.ts` and `asking.ts`. A fault
+  found by breaking the code on purpose: two agents asking at once could save the lower
+  count last (`711c9838d`).
+- Step 4 and 5: **The note, and the message after compaction** (`35abb005e`): `notes.ts`. One commit
+  for both steps, not two as planned, since they share a file and its tests.
+- Step 6: **The strip** (`bbe6f1f48`): `strip.tsx`.
+- Step 7: **The command and the pane** (`08db0450c`).
+- Step 8: **The script for the measurement** (`6213b91d5`, `9780546c5`).
+- Step 9: **Real sessions:** below. They led to two fixes: at 40 columns the first row cut the last
+  letters of the command (`d7de91d1d`), and TCW-270's pane said that Ctrl+X then X closes it
+  when the keyboard is elsewhere, which it does not (`15d911c2f`).
+- Step 10: **Records** (`3d6cd1de2`): the term `open-question`, the capability
+  `plugin/keep-open-questions-in-view`, Supported, and changes to `claude-code-interface` and
+  `plugin/turn-the-interface-off`.
+- Step 11: **Documentation** (`b8f68ad65`): below.
 
 ## Test results
 
@@ -41,7 +41,7 @@ is not merged or pushed. This is the first round, so it answers no rejection.
 - `tests/test_prose_questions.py` and `tests/test_plugin_manifests.py` on Python 3.11: passed.
 
 Tests were written first and seen to fail, except the strip's, which were written with its code.
-About 30 breaks were made on purpose. Two were not noticed at first and got tests. Two more are
+About 30 breaks were made on purpose. Three were not noticed at first and got tests. Two more are
 not noticed because another line does the same.
 
 ## What each Claude Code version does
