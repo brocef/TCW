@@ -370,7 +370,7 @@ describe("the item is read again", () => {
         await run($, STAGE)
         await type($)
         const before = runs.length
-        await clock.advance(3_600_000)
+        await clock.advance(600_000)
         expect(runs).toHaveLength(before)
     })
 

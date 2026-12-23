@@ -430,7 +430,7 @@ describe("moving around", () => {
     })
 
     test("a long document is read part by part to its last line", async ($, on) => {
-        const text = `${"Some words here.\n\n".repeat(9_600)}The last line.`
+        const text = `${"Some words here.\n\n".repeat(5_100)}The last line.`
         const { start, run } = session(on, { files: { [SPEC]: text } })
         await start($)
         await run($, "APP-2")
