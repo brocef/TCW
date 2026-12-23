@@ -1,6 +1,12 @@
 import type { EngineInterface, On } from "claude-code"
 
-import { ASK_TOOL, CLOSE_TOOL, LIST_IS_OFF, SECTION } from "./guidance"
+import {
+    ASK_TOOL,
+    CLOSE_TOOL,
+    LIST_IS_OFF,
+    SECTION,
+    waitingAnswer,
+} from "./guidance"
 import {
     changeQuestions,
     highestCounts,
@@ -61,8 +67,10 @@ async function removeTools($: EngineInterface): Promise<void> {
 
 /**
  * Answers the two tools, and tells the main agent about them. The calls are answered
- * ahead of Claude Code's permission check, so they never stop to ask: they change this
- * session's list and nothing else.
+ * ahead of Claude Code's permission check, so they never stop to ask. That is acceptable
+ * because they change nothing of the person's own: only this session's list, and its file in
+ * the person's Claude Code folder, which they also read. The first call may start one program,
+ * `mkdir`, for that file's folder.
  */
 export function answerTools(on: On): void {
     on("tool.call", { tool: "mcp__tcw__ask_questions" }, ($, e) => ask($, e))
@@ -182,10 +190,7 @@ export function lineOf({
 }
 
 function waiting(kept: QuestionList): string {
-    const live = liveQuestions(kept)
-    return live.length === 0
-        ? "No question is open or assumed."
-        : lines("Open or assumed:", ...live.map(lineOf))
+    return waitingAnswer(liveQuestions(kept).map(lineOf))
 }
 
 function cutLine(cut: string[]): string {

@@ -51,7 +51,7 @@ function wholeOf(question: Question): string {
     const { background } = question
     return background === undefined
         ? lineOf(question)
-        : `${lineOf(question)}\nBackground: ${background}`
+        : `${lineOf(question)}\nBackground:\n${background}`
 }
 
 /** The note only informs: a number in a message does not say that it is an answer. */

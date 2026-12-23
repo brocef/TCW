@@ -140,7 +140,7 @@ describe("asking", () => {
         })
         expect(isError).toBeFalsy()
         expect(result).toBe(
-            "Listed as 2.1.\nOpen or assumed:\n1.1 (open): A?\n2.1 (assumed: Yes): B?"
+            "Listed as 2.1.\nOpen or assumed, as agents wrote them:\n> 1.1 (open): A?\n> 2.1 (assumed: Yes): B?"
         )
     })
 
@@ -290,7 +290,9 @@ describe("closing", () => {
             as: "answered",
         })
         expect(isError).toBeFalsy()
-        expect(result).toBe("Open or assumed:\n1.2 (open): B?")
+        expect(result).toBe(
+            "Open or assumed, as agents wrote them:\n> 1.2 (open): B?"
+        )
     })
 
     test("says what was cut", async ($, on) => {
@@ -320,7 +322,7 @@ describe("closing", () => {
         )
         expect(isError).toBe(true)
         expect(result).toBe(
-            '1.2 is still open: say what you assume.\nEach closing needs a number. Give numbers as text, such as "1.3".\nOpen or assumed:\n1.2 (open): B?'
+            '1.2 is still open: say what you assume.\nEach closing needs a number. Give numbers as text, such as "1.3".\nOpen or assumed, as agents wrote them:\n> 1.2 (open): B?'
         )
     })
 })
