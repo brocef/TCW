@@ -8,11 +8,22 @@ How often they do can only be counted by reading: a request for a decision often
 question mark. So this marks nothing and counts nothing. For each session file it prints,
 in order:
 
-- PERSON: what the person typed;
-- AGENT: the agent's replies, without their code blocks;
-- LISTED and CLOSED: the calls to the list's two tools, and what each answered. A call
-  that a subagent made is marked with the subagent's name;
-- DIALOG: Claude Code's own question dialog, and the person's answer.
+- PERSON: what the person typed, also beside a permission question or a plan, the slash
+  commands and "!" commands they ran, and where they stopped the agent;
+- AGENT: the agent's replies;
+- LISTED and CLOSED: the calls to the list's two tools, and the whole of what each
+  answered. A call that a subagent made is marked with the subagent's name;
+- PLAN: a plan the agent showed for approval, and what came back, with the person's words;
+- DIALOG: Claude Code's own question dialog, and the person's answer;
+- REFUSED: a call to another tool that the person refused, with the words they typed;
+- WENT BACK: the person went back in the conversation. What this took out of it stands
+  before that line, and each piece is marked "taken out". It is known only once the person
+  has sent another message.
+
+A code block and a file or picture in a message are replaced by a note in square brackets.
+Left out without a note are the agent's thinking, its calls to other tools, what those and
+the person's commands printed, a subagent's replies, which go to the main agent, and
+Claude Code's own messages, such as the summary after a compaction.
 
 Claude Code keeps session files under `~/.claude/projects/`, one for each session, and
 the files of a session's subagents in a folder beside it, which this reads by itself.
@@ -33,7 +44,12 @@ from typing import NamedTuple
 #: The list's two tools, by the end of the name Claude Code gives them.
 LIST_TOOLS = {"__ask_questions": "LISTED", "__close_questions": "CLOSED"}
 DIALOG = "AskUserQuestion"
+PLAN = "ExitPlanMode"
 CODE_LEFT_OUT = "[code left out]"
+#: What Claude Code puts before the words a person typed with a refusal.
+SAID = "the user said:\n"
+#: What Claude Code writes where the person stopped the agent.
+STOPPED = "[Request interrupted by user"
 
 
 class Event(NamedTuple):
@@ -44,11 +60,33 @@ class Event(NamedTuple):
 
 def events_of(session: Path) -> list[Event]:
     """Everything a reviewer reads of one session, in the order it happened."""
-    events = list(_events_in(_entries(session), None))
+    entries = _entries(session)
+    events = list(_events_in(entries, None))
     for path in sorted((session.with_suffix("") / "subagents").glob("*.jsonl")):
         events += _events_in(_entries(path), _name_of(path))
     # Times are written alike, so their order is that of their letters.
+    for start, end in _taken_out(entries):
+        events = [one._replace(who=f"{one.who} (taken out)")
+                  if start <= one.at < end and not one.who.endswith("(taken out)") else one
+                  for one in events]
+        # First, so that it stands before the message sent at that time.
+        events.insert(0, Event(end, "WENT BACK", "The person went back in the conversation."))
     return sorted(events, key=lambda event: event.at)
+
+
+def _taken_out(entries: list[dict]) -> Iterator[tuple[str, str]]:
+    """From when to when each stretch lasted that the person went back over. Each entry
+    names the one it follows. A message that follows one which something else followed
+    already was sent after going back to there."""
+    followed: dict[str | None, str] = {}
+    for entry in entries:
+        if "uuid" not in entry:
+            continue
+        at, before = str(entry.get("timestamp", "")), entry.get("parentUuid")
+        typed = _typed(entry) if entry.get("type") == "user" else ""
+        if before in followed and typed and not typed.startswith(STOPPED):
+            yield followed[before], at
+        followed.setdefault(before, at)
 
 
 def _events_in(entries: list[dict], agent: str | None) -> Iterator[Event]:
@@ -57,10 +95,16 @@ def _events_in(entries: list[dict], agent: str | None) -> Iterator[Event]:
     answers = {block.get("tool_use_id"): _text_of(block.get("content"))
                for entry in entries for block in _blocks(entry)
                if block.get("type") == "tool_result"}
+    names = {block.get("id"): str(block.get("name", ""))
+             for entry in entries for block in _blocks(entry)
+             if block.get("type") == "tool_use"}
+    by = "" if agent is None else f" by {agent}"
     for entry in entries:
         at = str(entry.get("timestamp", ""))
         if agent is None and (typed := _typed(entry)):
             yield Event(at, "PERSON", typed)
+        for name, words in _beside_a_call(entry, names):
+            yield Event(at, f"{name}{by}", words)
         if entry.get("type") != "assistant":
             continue
         for block in _blocks(entry):
@@ -68,10 +112,9 @@ def _events_in(entries: list[dict], agent: str | None) -> Iterator[Event]:
                 if text := without_code(block.get("text", "")).strip():
                     yield Event(at, "AGENT", text)
             elif block.get("type") == "tool_use":
-                found = _call(block, answers.get(block.get("id"), ""))
+                found = _call(block, answers.get(block.get("id"), "[none]"))
                 if found is not None:
-                    who, text = found
-                    yield Event(at, who if agent is None else f"{who} by {agent}", text)
+                    yield Event(at, f"{found[0]}{by}", found[1])
 
 
 def _typed(entry: dict) -> str:
@@ -89,41 +132,76 @@ def _typed(entry: dict) -> str:
     command = re.search(r"<command-name>(.*?)</command-name>", text, re.DOTALL)
     if command is not None:
         given = re.search(r"<command-args>(.*?)</command-args>", text, re.DOTALL)
-        words = given.group(1).strip() if given else ""
-        return f"{command.group(1).strip()} {words}" if words else ""
+        return f"{command.group(1).strip()} {given.group(1) if given else ''}".strip()
+    if shell := re.fullmatch(r"<bash-input>(.*)</bash-input>", text, re.DOTALL):
+        return f"! {shell.group(1).strip()}"
+    if text.startswith(STOPPED):
+        return text
     # Every Claude Code that has the list says where a message came from. One without
     # that is Claude Code's own, or another session's.
     return text if (entry.get("origin") or {}).get("kind") == "human" else ""
 
 
+def _beside_a_call(entry: dict, names: dict) -> Iterator[tuple[str, str]]:
+    """What the person did at a call's permission question. Words typed with a "no" are
+    in the call's answer, and words typed with a "yes" stand beside it."""
+    if entry.get("type") != "user" or (entry.get("origin") or {}).get("kind") == "human":
+        return
+    blocks = _blocks(entry)
+    results = [block for block in blocks if block.get("type") == "tool_result"]
+    for block in results:
+        name = names.get(block.get("tool_use_id"), "a tool")
+        # Of these, `_call` prints the whole answer.
+        if entry.get("toolDenialKind") == "user-rejected" and not _kind_of(name):
+            _, _, said = _text_of(block.get("content")).partition(SAID)
+            yield "REFUSED", f"{name}: {entry.get('userFeedback') or said or '[no words]'}"
+    said = _text_of([block for block in blocks if block.get("type") != "tool_result"])
+    if results and said.strip():
+        yield "PERSON", said.strip()
+
+
+def _kind_of(name: str) -> str | None:
+    """What a call to this tool is printed as; none for a tool that is not printed."""
+    if name in (DIALOG, PLAN):
+        return "DIALOG" if name == DIALOG else "PLAN"
+    return next((kind for end, kind in LIST_TOOLS.items() if name.endswith(end)), None)
+
+
 def _call(block: dict, answer: str) -> tuple[str, str] | None:
-    name = str(block.get("name", ""))
+    kind = _kind_of(str(block.get("name", "")))
     given = block.get("input") or {}
     asked = given.get("questions")
     questions = [one for one in asked if isinstance(one, dict)] if isinstance(asked, list) else []
-    kind = next((kind for end, kind in LIST_TOOLS.items() if name.endswith(end)), None)
-    if name == DIALOG:
-        kind = "DIALOG"
-        lines = [f"- {one.get('question', '')} "
-                 f"[{' / '.join(str(o.get('label', '')) for o in one.get('options') or [])}]"
-                 for one in questions]
+    lines: list[str] = []
+    if kind is None:
+        return None
+    if kind == "DIALOG":
+        for one in questions:
+            lines.append(f"- {one.get('question', '')}")
+            lines += [f"  [{option.get('label', '')}] {option.get('description', '')}".rstrip()
+                      for option in one.get("options") or []]
+    elif kind == "PLAN":
+        plan = str(given.get("plan") or "").strip()
+        lines.append(without_code(plan) or "[the plan is not in the session file]")
+        if plan:
+            answer = answer.replace(plan, "[the plan, as above]")
     elif kind == "LISTED":
         group = [f"{word} {given[key]}" for key, word in
                  (("group", "group:"), ("title", "title:"), ("asked_by", "asked by"))
                  if given.get(key)]
-        lines = ["; ".join(group)] if group else []
-        lines += [f"- {one.get('text', '')}"
-                  + (f" (assumed: {one['assumption']})" if one.get("assumption") else "")
-                  for one in questions]
-    elif kind == "CLOSED":
-        lines = [f"- {one.get('number', '')} as {one.get('as', '')}"
-                 + (f": {one['assumption']}" if one.get("assumption") else "")
-                 for one in questions]
+        lines += ["; ".join(group)] if group else []
+        for one in questions:
+            lines.append(f"- {one.get('text', '')}")
+            lines += [f"  {word}: {one[key]}" for key, word in
+                      (("assumption", "assumed"), ("item", "about"), ("background", "background"))
+                      if one.get(key)]
     else:
-        return None
-    # The list's tools repeat every open question after the first line.
-    said = answer if kind == "DIALOG" else answer.partition("\n")[0]
-    return kind, "\n".join([*lines, f"answer: {said}"])
+        lines += [f"- {one.get('number', '')} as {one.get('as', '')}"
+                  + (f": {one['assumption']}" if one.get("assumption") else "")
+                  for one in questions]
+    if not questions and asked:
+        lines.append(f"- {asked}")
+    return kind, "\n".join([*lines, f"answer: {answer}"])
 
 
 def without_code(text: str) -> str:
@@ -161,12 +239,14 @@ def _blocks(entry: dict) -> list[dict]:
 
 
 def _text_of(content) -> str:
+    """The text of a message or an answer, with a note where it holds something else."""
     if isinstance(content, str):
         return content
     if not isinstance(content, list):
         return ""
-    return "\n".join(b.get("text", "") for b in content
-                     if isinstance(b, dict) and b.get("type") == "text")
+    return "\n".join(b.get("text", "") if b.get("type") == "text"
+                     else f"[{b.get('type', 'something')} left out]"
+                     for b in content if isinstance(b, dict))
 
 
 def _name_of(path: Path) -> str:
