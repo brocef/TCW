@@ -5,7 +5,7 @@ in view, and asked that the state of other sessions be shown too._
 
 **Changed 2026-12-23.** The requester decided that which sessions are open, and the state of each, comes
 from Claude Code's own list of sessions. The first version had each session renew a sign of life every
-minute. What follows from it:
+minute. They approved this version the same day. What follows from it:
 
 - Rule 6 is new. No timer runs unless the view is open, and there is no rule for a sleeping computer.
 - "Not responding", shown after 3 minutes, is now "ended without closing", shown at the next reading of
