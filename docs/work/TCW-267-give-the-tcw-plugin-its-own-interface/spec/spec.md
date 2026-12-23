@@ -309,3 +309,13 @@ The requester approved D1, D2, D3, D4 and D6 as written on 2026-12-22. Later tha
 approved two changes: the copy of the question list in D2, and the folder and state in D4. On
 2026-12-23 they decided that D4 takes the open sessions and their state from Claude Code's list. TCW-272's
 spec records the trials.
+
+**How the rest is delivered, decided 2026-12-23.** The requester does not want to test each child item as it is finished. All of
+the rest is built and reviewed on the branch `tcw-267-plugin-interface`, and they test it at the end by doing real work
+with it. So:
+
+- a child item stays at qa, without a verdict, until then;
+- the branch is merged into `main` once they accept it;
+- they had been asked four things about TCW-281's spec and gave no separate answer. The lead session goes ahead as it
+  recommended: typing 1 puts the answers in the prompt, no list of waiting work items, the background only for the chosen
+  question, and the box closes after that. They judge these in the same test.
