@@ -19,7 +19,11 @@ export function followCommands(on: On, hasProgress: boolean): void {
         const isHeard = hasProgress && isActive()
         const commands =
             isHeard && /tcw/.test(command)
-                ? stageCommands(command, await $.session.root())
+                ? stageCommands(
+                      command,
+                      await $.session.root(),
+                      await $.session.cwd()
+                  )
                 : []
         // From before the command, which changes both.
         const list = await knownItems($)

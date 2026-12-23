@@ -11,8 +11,8 @@ This answers `review/round-3.md`. Written by the lead session.
 Rule 4 of the spec has dated lines.
 
 **Known limit:** when someone else sends the item back within a minute of this session's own move, and this session then
-moves it again, the footer says "not moved" until the next list after that minute, or until the view is opened. A late list
-and a real return look the same in that time.
+moves it again, the footer says "not moved", since a late list and a real return look the same in that time. It stays until
+the item reaches another stage or another item is in hand (corrected after review round 4).
 
 ## Checks
 

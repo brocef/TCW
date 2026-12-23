@@ -130,7 +130,8 @@ search can lag behind a move. So the printed text counts too.
   item, as in a second try, fewer lines are enough. Otherwise it may be another item's stage, or a folder that `ls` named
   (added 2026-12-23).
 - A printed stage counts for more than the list for one minute. After that the list is no longer taken for late. A move
-  in another folder has no such limit, since this folder's list may never show it (added 2026-12-23).
+  in another folder has no such limit, since this folder's list may never show it. A folder counts as another one also
+  when an earlier command went there with `cd`, since the shell stays in it (added 2026-12-23).
 - Where neither the printed text, nor exit code 3, nor a changed list settles it, the mod reads the item itself once, with
   `tcw work show`. The move did not happen if the item is at the stage it had before; otherwise the label shows the stage
   that was read. This is in place of the unchanged list as proof, which can be late, as after `--to spec`, a second try

@@ -124,6 +124,8 @@ export function machine(
         value: { transcriptPath: "/t.jsonl", platform: "macos" },
     }))
     on("session.root", () => ({ value: root }))
+    const shell = { cwd: root }
+    on("session.cwd", () => ({ value: shell.cwd }))
     on("fs.exists", (_, e) => ({
         value:
             e.path === "/w/app/.tcw/tcw-config.yaml" ||
@@ -268,6 +270,7 @@ export function machine(
         configs,
         project,
         clock,
+        shell,
         lists,
         registered,
         tools,

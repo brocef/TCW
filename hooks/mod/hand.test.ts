@@ -489,6 +489,25 @@ describe("a move that did not happen", () => {
         expect(await label($)).toBe("APP-1 spec")
     })
 
+    test("nor after a cd in an earlier command, whose folder the shell is still in", async ($, on) => {
+        const { start, run, label, tool, clock, shell } = session(on)
+        await start($)
+        shell.cwd = "/w/b"
+        tool.answer = () => printing("implement")
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 implement")
+        await clock.advance(3_600_000)
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("APP-1 implement")
+        // Back here, this folder's list counts again after a minute.
+        tool.answer = () => printing("implement\nreview")
+        await run($, `${MOVE}; cd /w/app && ${MOVE}`)
+        expect(await label($)).toBe("APP-1 review")
+        await clock.advance(61_000)
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("APP-1 plan")
+    })
+
     test("a list is not taken for late once a minute has passed", async ($, on) => {
         const { start, run, label, tool, clock } = session(on)
         await start($)

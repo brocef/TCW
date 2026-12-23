@@ -191,14 +191,18 @@ function plain(folder: string): string {
 /**
  * The commands of `tcw` in a shell command that name an item: a move, or a stage's text. The
  * name must stand where a command starts, so the same words in a commit message do not
- * count. `own` is the session's folder.
+ * count. `own` is the session's folder, and `cwd` the one that an earlier `cd` left the shell in.
  */
-export function stageCommands(text: string, own: string): StageCommand[] {
+export function stageCommands(
+    text: string,
+    own: string,
+    cwd = own
+): StageCommand[] {
     const found: StageCommand[] = []
     const programs = programsIn(text)
-    let isElsewhere = false
     const isAway = (folder: string | undefined, before: boolean) =>
         folder === "." ? before : plain(folder ?? "") !== plain(own)
+    let isElsewhere = isAway(cwd, false)
 
     for (const [at, { words }] of programs.entries()) {
         const [program = "", ...args] = programOf(words)
