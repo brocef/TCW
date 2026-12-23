@@ -166,6 +166,55 @@ export function viewing(
         await ui.unmount()
         return words.join("\n")
     }
+    /**
+     * What the pane shows now, from top to bottom, with a field as its label and text. Its
+     * width and height, and more, are given as Claude Code gives them.
+     */
+    const rows = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const all = await ui.findAll({})
+        await ui.unmount()
+        return all
+            .filter(({ type }) => /^(?:Text|Button|Input|Markdown)$/.test(type))
+            .map(({ type, text, props }) =>
+                type === "Input"
+                    ? `${String(props.label)} ${String(props.value ?? "")}`
+                    : text
+            )
+    }
+    /** One element of the pane, by its key. */
+    const element = async ($: Engine, key: string, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const found = await ui.find({ key })
+        await ui.unmount()
+        return found
+    }
+    /** The keys of what the keyboard can go to, in that order. */
+    const order = async ($: Engine) => {
+        const { ui } = await drawn($)
+        const all = await ui.findAll({})
+        await ui.unmount()
+        return all
+            .filter(({ type }) => type === "Button" || type === "Input")
+            .map(({ key }) => key)
+    }
+    const boxes = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const all = await ui.findAll({ type: "Box" })
+        await ui.unmount()
+        return all
+    }
+    /** Moves the keyboard to the element with this key, as Tab does. */
+    const tabTo = async ($: Engine, element: string) => {
+        await $.ui.focus({
+            component: "Pane",
+            requestId: "tcw",
+            plugin: "tcw",
+            element,
+            origin: { kind: "person" },
+        } as never)
+        await clock.settle()
+    }
     /** The empty rows between the keys and what the pane shows. */
     const gapOf = async ($: Engine, more: object = {}) => {
         const { ui } = await drawn($, more)
@@ -173,6 +222,13 @@ export function viewing(
         await ui.unmount()
         return boxes.find(({ props }) => props.paddingTop !== undefined)?.props
             .paddingTop
+    }
+    /** Presses Enter in the field with this key. */
+    const submit = async ($: Engine, key: string, value: string) => {
+        const { ui } = await drawn($)
+        await ui.input({ key, text: value, kind: "submit" } as never)
+        await ui.unmount()
+        await clock.settle()
     }
     /** Presses the button with this label. */
     const press = async ($: Engine, label: string) => {
@@ -189,15 +245,14 @@ export function viewing(
         beneath.runs.filter(([axis, one]) => axis === "work" && one === verb)
     const shows = () => ofWork("show").map((args) => args.at(-1))
     const lists = () => ofWork("list").length
-    /** The text of the button that a move of the keyboard names, and each scroll. */
+    /**
+     * Where the mod put the keyboard. A test can answer no `$.ui.scroll`, so that is not
+     * noted here.
+     */
     const moves: string[] = []
-    on("ui.focus", (_, e) => {
+    on("ui.focus", { plugin: "*" }, (_, e) => {
         moves.push(`keyboard to ${e.element}`)
-        return {}
-    })
-    on("ui.scroll", (_, e) => {
-        moves.push(`scroll to ${e.offset}`)
-        return {}
+        return { value: {} } as never
     })
     /** Types a text in the field with this key, which then holds nothing else. */
     const fill = async ($: Engine, key: string, value: string) => {
@@ -224,6 +279,12 @@ export function viewing(
         put,
         say,
         text,
+        submit,
+        rows,
+        element,
+        order,
+        boxes,
+        tabTo,
         gapOf,
         press,
         shows,

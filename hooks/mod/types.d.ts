@@ -57,6 +57,8 @@ export type ListPlace = {
     of: "work" | "taxonomy" | "capabilities"
     /** What the person typed to narrow it. */
     find: string
+    /** The text its field was last given, and how often it was given one. */
+    field: { text: string; times: number }
     /** The entry that was opened from it last, by its button's key. */
     opened: string | null
 }
@@ -232,6 +234,7 @@ declare module "claude-code" {
         tcw: {
             items: Shaped<ItemList>
             pane: Shaped<Pane>
+            keyboard: Shaped<"field" | "entry" | "other">
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>
             questions: Shaped<QuestionList>

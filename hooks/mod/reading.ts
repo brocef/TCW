@@ -75,6 +75,51 @@ export async function goTo($: EngineInterface, place: Place): Promise<void> {
     await readPlace($)
 }
 
+/** Narrows the list on screen to what holds these words. */
+export async function findInList(
+    $: EngineInterface,
+    find: string
+): Promise<void> {
+    await update($, pane, (last) => withList(last, { find }))
+}
+
+/** Gives the field on screen its own text again, once Claude Code has emptied it. */
+export async function keepFind($: EngineInterface): Promise<void> {
+    await update($, pane, (last) => withList(last, {}, true))
+}
+
+/** Shows an entry of the list on screen, and keeps which one for the way back. */
+export async function openFromList(
+    $: EngineInterface,
+    opened: string,
+    place: Place
+): Promise<void> {
+    await update($, pane, (last) => {
+        const kept = withList(last, { opened }, true)
+        return showing(kept, [...kept.trail, place])
+    })
+}
+
+/**
+ * The pane with something changed in the list on screen, if a list is there. With
+ * `isGiven` its field is given what was typed.
+ */
+function withList(
+    last: Pane,
+    change: Partial<ListPlace>,
+    isGiven = false
+): Pane {
+    const place = placeOf(last)
+    if (place?.kind === "list" && isGiven)
+        change.field = { text: place.find, times: place.field.times + 1 }
+    return place?.kind === "list"
+        ? {
+              ...last,
+              trail: [...last.trail.slice(0, -1), { ...place, ...change }],
+          }
+        : last
+}
+
 /** Goes back to the place before, as it was last read. */
 export async function goBack($: EngineInterface): Promise<void> {
     await update($, pane, (last) =>
@@ -296,4 +341,13 @@ async function readFile($: EngineInterface, path: string): Promise<void> {
             document: { path, text, problem },
         }
     })
+}
+
+/** A new place is read from its top. Where a surface cannot scroll, it just stays. */
+export async function scrollToTop($: EngineInterface): Promise<void> {
+    try {
+        await $.ui.scroll({ in: PANE, to: "start" })
+    } catch {
+        // The place has changed already, which is what the person asked for.
+    }
 }

@@ -68,6 +68,25 @@ export function nameOf(list: ItemList, id: string): string {
     return clean(`${item.key ?? folderOf(id)}  ${item.title}`)
 }
 
+/** Characters that take two columns of a terminal: those of East Asia, and emoji. */
+const WIDE =
+    /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u
+
+/** A text on one line of a terminal, ending in "…" where it is longer. */
+export function cutTo(text: string, columns: number): string {
+    let width = 0
+    let kept = ""
+    let short = ""
+    for (const letter of text) {
+        width += WIDE.test(letter) ? 2 : 1
+        if (width > columns) return `${short}…`
+        kept += letter
+        // What stands before the mark, which takes a column itself.
+        if (width < columns) short = kept
+    }
+    return text
+}
+
 export function timeOf(at: number): string {
     return new Date(at).toLocaleTimeString([], {
         hour: "2-digit",

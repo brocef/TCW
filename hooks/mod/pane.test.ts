@@ -499,7 +499,13 @@ describe("moving around", () => {
 
 describe("a place keeps what is said of its own subject only", () => {
     const ITEM: Place = { kind: "item", id: FULL_ID }
-    const WORK: Place = { kind: "list", of: "work", find: "", opened: null }
+    const WORK: Place = {
+        kind: "list",
+        of: "work",
+        find: "",
+        field: { text: "", times: 0 },
+        opened: null,
+    }
     const TERMS: Place = { ...WORK, of: "taxonomy" }
     const TERM: Place = { kind: "term", ref: "app.taxonomy/order" }
     const OTHER_TERM: Place = { kind: "term", ref: "app.taxonomy/customer" }
@@ -928,6 +934,7 @@ describe("the pane with the questions", () => {
             await start($)
             expect(registered.map(({ name }) => name)).toEqual([
                 "tcw-work-item",
+                "tcw-browse",
                 "tcw-progress",
             ])
             await run($, "", 80, true, QUESTIONS)

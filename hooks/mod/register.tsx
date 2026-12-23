@@ -1,5 +1,6 @@
 import type { EngineInterface, Register } from "claude-code"
 
+import { followKeyboard } from "./browse"
 import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
 import { refreshItems, whenItemsChange } from "./items"
@@ -16,12 +17,14 @@ import {
 import { followHand, idInHand, whenHandChanges } from "./hand"
 import { forgetTexts } from "./mentions"
 import {
+    addBrowseCommand,
     addCommand,
     addProgressCommand,
     addQuestionsCommand,
     closeOn,
     drawPane,
     learnVersion,
+    openBrowse,
     openProgress,
     openQuestions,
 } from "./pane"
@@ -89,6 +92,8 @@ export const register: Register = (on, options) => {
     followCommands(on, hasProgress)
     followMentions(on)
     drawPane(on, hasProgress)
+    openBrowse(on)
+    followKeyboard(on)
     if (options.titles_in_replies !== false) drawTitles(on)
     if (hasQuestions) {
         answerTools(on)
@@ -112,6 +117,7 @@ async function start(
     // fullscreen display mode it would draw again only at the next message.
     $.ui.invalidate("ui.render")
     await addCommand($)
+    await addBrowseCommand($)
     if (hasQuestions) {
         await addQuestionsCommand($)
         await registerTools($)

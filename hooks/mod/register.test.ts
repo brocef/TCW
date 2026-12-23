@@ -48,6 +48,7 @@ const DESKTOP = { surface: "desktop", clientId: "desktop:default" } as const
 const PROJECT = ["/w/app/.tcw/tcw-config.yaml"]
 const STARTED = [
     "/tcw-work-item",
+    "/tcw-browse",
     "/tcw-questions",
     "ask_questions",
     "close_questions",
@@ -102,6 +103,7 @@ test(
         await clock.settle()
         expect(did).toEqual([
             "/tcw-work-item",
+            "/tcw-browse",
             "/tcw-progress",
             "tcw project config",
             "tcw work list --all --json",
