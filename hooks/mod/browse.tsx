@@ -146,6 +146,11 @@ export async function drawList(
         const room = Math.min(frame.columns - KEPT, LONGEST_LINE)
         return cutTo(" ".repeat(indent) + text, room)
     }
+    // In the few rows above the prompt, a long message would leave none for the entries.
+    const message = problem === null ? null : clean(problem)
+    const inOneRow =
+        message === null ? null : lineOf(0, message.replace(/\s+/g, " "))
+    const isCut = isInline && message !== null && inOneRow !== message
     // Claude Code keeps the keyboard's place by its number, so a button that comes and goes
     // must stand after the entries, and one before them must always be there.
     const button = (
@@ -186,7 +191,9 @@ export async function drawList(
                 </Text>
                 {button("r", "read again", frame.readAgain)}
             </Box>
-            {problem !== null && <Text color="warning">{clean(problem)}</Text>}
+            {message !== null && (
+                <Text color="warning">{isCut ? inOneRow : message}</Text>
+            )}
             {!isInline && keys}
             <Input
                 key={keyOfField(place)}
@@ -261,6 +268,7 @@ export async function drawList(
                     {`${listing.finished} finished: type a word to find ${listing.finished === 1 ? "it" : "them"}`}
                 </Text>
             )}
+            {isCut && <Text color="warning">{message}</Text>}
             {isInline && keys}
             {frame.grow !== null && button("w", "whole window", frame.grow)}
         </Box>

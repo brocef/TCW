@@ -480,6 +480,37 @@ describe("the top", () => {
         expect(shown[5]).toBe("  APP-2  Sort orders")
         expect(shown.at(-1)).toContain("Esc: close")
     })
+
+    test("gives a long message one of those rows, and the whole of it after the entries", async ($, on) => {
+        const { start, type, rows, all } = browsing(on, "2.1.299")
+        const long = `The parent is missing:\n${"look for it ".repeat(20)}here`
+        await start($)
+        all.list = () => ({ exitCode: 5, stderr: long })
+        await type($, "tcw-browse")
+        const small = { offset: 0, bodyRows: 6 }
+        const shown = await rows($, { placement: "inline", scroll: small })
+        const said = shown.filter((row) => row.includes("parent is missing"))
+        expect(said[0]).toMatch(/^The parent is missing: look for it .*…$/)
+        expect(said[0]?.length).toBeLessThanOrEqual(80)
+        expect(shown.indexOf("Find ")).toBe(shown.indexOf(said[0] ?? "") + 1)
+        const end = shown.join("\n").lastIndexOf("look for it here")
+        expect(end).toBeGreaterThan(shown.join("\n").indexOf("  APP-1  Orders"))
+
+        const beside = await rows($)
+        const whole = beside.join("\n")
+        expect(whole.match(/parent is missing/g)).toHaveLength(1)
+        expect(whole).toContain("look for it here")
+    })
+
+    test("says a short message once there", async ($, on) => {
+        const { start, type, text, all } = browsing(on, "2.1.299")
+        await start($)
+        all.list = () => DOWN
+        await type($, "tcw-browse")
+        const small = { offset: 0, bodyRows: 6 }
+        const shown = await text($, { placement: "inline", scroll: small })
+        expect(shown.match(/Jira cannot be reached/g)).toHaveLength(1)
+    })
 })
 
 test("the button for the whole window, which comes and goes, stands after the entries", async ($, on) => {
