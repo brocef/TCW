@@ -191,7 +191,7 @@ def test_hooks_manifest_wires_one_executable_session_start_script():
     convention and rejects the plugin if the manifest names it again; nothing
     outside this test catches that, nor the script losing its executable bit —
     a hook that cannot run fails silently."""
-    assert "hooks" not in _load(CLAUDE_PLUGIN), (
+    assert "hooks/hooks.json" not in json.dumps(_load(CLAUDE_PLUGIN).get("hooks")), (
         "hooks/hooks.json is loaded by convention; naming it in the manifest is a "
         "duplicate-hooks load error"
     )
@@ -233,6 +233,35 @@ def test_hooks_manifest_wires_the_stage_prompt_guard_on_bash():
         assert os.access(script, os.X_OK), f"hook command is not executable: {script}"
     # The wrapper starts the Python guard beside it.
     assert (script.parent / "stage_prompt_guard.py").is_file()
+
+
+def test_the_mod_is_named_only_where_other_programs_do_not_read_it():
+    """Codex rejects the whole of `hooks/hooks.json` when it names a mod, and
+    then runs neither shell hook. So the mod is named in a file of its own,
+    which only the Claude manifest points to. The empty `hooks` entry there is
+    for older Claude Code versions, which fail to load the plugin without it."""
+    shell = _load(REPO / "hooks" / "hooks.json")
+    assert set(shell) == {"hooks"}
+    assert set(shell["hooks"]) == {"SessionStart", "PreToolUse"}
+
+    mod = _load(REPO / "hooks" / "claude-code.json")
+    assert mod == {"modules": ["./mod/register.tsx"], "hooks": {}}
+    assert (REPO / "hooks" / mod["modules"][0]).is_file()
+
+    assert _load(CLAUDE_PLUGIN)["hooks"] == "./hooks/claude-code.json"
+    for other in (CODEX_PLUGIN, AGENTS_MARKET, CLAUDE_MARKET, REPO / "package.json"):
+        assert "claude-code.json" not in other.read_text(encoding="utf-8"), other
+
+
+def test_the_mods_settings_are_on_by_default():
+    settings = _load(CLAUDE_PLUGIN)["userConfig"]
+    assert {name: (s["type"], s["default"]) for name, s in settings.items()} == {
+        "interface": ("boolean", True), "titles_in_replies": ("boolean", True)}
+
+
+def test_the_mod_needs_no_installed_packages():
+    """The plugin ships as source, and nothing installs packages for it."""
+    assert "dependencies" not in _load(REPO / "package.json")
 
 
 def test_claude_marketplace_carries_publishable_metadata():

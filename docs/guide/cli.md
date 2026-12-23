@@ -128,7 +128,7 @@ it.
 | `tcw work new`                                                                                 | the new item's full identifier; a ticket key when TCW stopped after creating a ticket |
 | `tcw work list`                                                                                | one full identifier per line                                                          |
 | `tcw work show`                                                                                | the item's properties, its request and its comments, newest first                     |
-| `tcw work path`                                                                                | one path                                                                              |
+| `tcw work path`                                                                                | one path; with `--list`, one for each file the item has                               |
 | `tcw work advance`, `tcw work discard`                                                         | the stage the item is at after the move; with `--dry-run`, the stage it would move to |
 | `tcw work rename`, `tcw work move`                                                             | one `<old full id> -> <new full id>` line per identifier it changed, the item first   |
 | `tcw work stage prompt`, `tcw work procedure`                                                  | the composed instructions                                                             |
@@ -328,8 +328,9 @@ inherits cannot be read: its own declarations, marked `partial`, with a warning.
 **`--json`** prints exactly one JSON object whose first key is `"schema": 2`,
 the version of its shape, which is the same for every JSON document TCW
 prints. `tcw work list --json`
-holds the items under `items`, `tcw work show --json` holds `item`, `request`
-and `comments`, `tcw capabilities list --json` holds `capabilities`, and
+holds the items under `items`, `tcw work show --json` holds `item`, `request`,
+`comments` and `documents`, `tcw work path <item> --list --json` holds
+`documents`, `tcw capabilities list --json` holds `capabilities`, and
 `tcw taxonomy list --json` holds `terms`; each command's `--help` names its
 keys.
 
@@ -518,7 +519,8 @@ warning: 'recipes-mobile' inherits its capabilities from project 'recipes', whic
 ### What a work item's record adds
 
 A work item's record also carries `parent`, `blocked-by`, `blocks` and
-`children` as full identifiers, and `path`, the item's folder on this machine.
+`children` as full identifiers, `path`, the item's folder on this machine, and
+`key`, its ticket key when the project keeps its items in Jira, else `null`.
 
 ## Standard error carries everything said to a person
 

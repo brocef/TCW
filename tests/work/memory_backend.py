@@ -165,3 +165,7 @@ class MemoryBackend:
 
     def is_item_folder(self, folder: str) -> bool:
         return folder in self.items
+
+    @staticmethod
+    def key_of(folder: str) -> str | None:
+        return None

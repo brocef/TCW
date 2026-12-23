@@ -559,6 +559,10 @@ class FsWorkBackend:
     def is_item_folder(self, folder: str) -> bool:
         return isinstance(folder, str) and is_item_folder(self.work_path, folder)
 
+    @staticmethod
+    def key_of(folder: str) -> str | None:
+        return None                     # an item has no name but its folder's
+
     def read_request(self, folder: str) -> str | None:
         self._folder(folder)
         path = self._request_path(Slug(self.project, folder))
