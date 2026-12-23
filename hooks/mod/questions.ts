@@ -120,7 +120,12 @@ export function addQuestions(
             ...(askedBy === "" ? {} : { askedBy }),
         })
     }
-    const longer = { counts, titles, questions: [...list.questions, ...added] }
+    const longer = {
+        ...list,
+        counts,
+        titles,
+        questions: [...list.questions, ...added],
+    }
     if (sizeOf(longer) > LARGEST_LIST)
         return refused(
             "Nothing was listed: the list is full. Close what is settled, or ask in your reply."
@@ -131,6 +136,79 @@ export function addQuestions(
         cut,
         problem: null,
     }
+}
+
+export type Joined = {
+    list: QuestionList
+    /** The numbers the questions have in this list. */
+    numbers: string[]
+    /** Why none was put in, when none was. */
+    problem: string | null
+}
+
+/**
+ * Puts the questions that still wait in another session's list into this one. They keep
+ * their numbers where this conversation never gave one. Otherwise each old number goes
+ * after that of one new group, so 1.2 becomes 4.1.2. `floor` is as in `addQuestions`.
+ */
+export function joinQuestions(
+    list: QuestionList,
+    from: QuestionList,
+    session: string,
+    floor: Counts
+): Joined {
+    const counts = higherOf(list.counts, floor)
+    const titles = { ...list.titles }
+    let before = ""
+    if (Object.values(counts).some((count) => count > 0)) {
+        counts[""] = (counts[""] ?? 0) + 1
+        titles[counts[""]] = "From an earlier session"
+        before = `${counts[""]}.`
+    }
+    const joining = liveQuestions(from).map((question) => ({
+        ...question,
+        number: before + question.number,
+    }))
+    for (const [group, count] of Object.entries(from.counts))
+        counts[(before + group).replace(/\.$/, "")] = count
+    for (const [group, title] of Object.entries(from.titles))
+        if (
+            joining.some(({ number }) =>
+                number.startsWith(`${before}${group}.`)
+            )
+        )
+            titles[before + group] = title
+    const numbers = joining.map(({ number }) => number)
+    const joined = {
+        ...list,
+        counts,
+        titles,
+        questions: [...list.questions, ...joining],
+        brought: [...(list.brought ?? []), session],
+        untold: [...(list.untold ?? []), ...numbers],
+    }
+    if (sizeOf(joined) > LARGEST_LIST)
+        return {
+            list,
+            numbers: [],
+            problem: "Nothing was brought back: the list would be too long.",
+        }
+    return { list: joined, numbers, problem: null }
+}
+
+/** The questions that wait and that the agent, who cannot see where they come from, must be told. */
+export function untoldQuestions(list: QuestionList): Question[] {
+    return liveQuestions(list).filter(({ number }) =>
+        list.untold?.includes(number)
+    )
+}
+
+/** The list once the agent has been told of the questions with these numbers. */
+export function withTold(list: QuestionList, told: string[]): QuestionList {
+    if (list.untold === undefined) return list
+    const { untold, ...rest } = list
+    const left = untold.filter((number) => !told.includes(number))
+    return left.length === 0 ? rest : { ...rest, untold: left }
 }
 
 /** Closes questions one by one. One that cannot be closed stays as it is. */

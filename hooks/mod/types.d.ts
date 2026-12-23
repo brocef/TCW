@@ -83,6 +83,42 @@ export type QuestionList = {
     /** The title of each group, by its number. */
     titles: Record<string, string>
     questions: Question[]
+    /** When it last changed, in milliseconds since 1970. */
+    changed?: number
+    /** The IDs of the sessions whose questions were brought into this one. */
+    brought?: string[]
+    /** The numbers of those that the agent has not been told of yet. */
+    untold?: string[]
+}
+
+/** A session's question file. */
+export type SavedQuestions = {
+    /** Another number is a form this version of TCW does not know. */
+    shape: 1
+    /** The session's ID, which is the file's name too. */
+    session: string
+    /** The project folder the session is in. */
+    root: string
+    savedAt: number
+    isEnded: boolean
+    /** Which running copy of the mod wrote it: two terminals may have one session open. */
+    writer: string
+    /** The ID of the session its questions were brought back into, if they were. */
+    takenBy?: string
+    list: QuestionList
+}
+
+/** What the mod knows of the conversation on screen. */
+export type Conversation = {
+    /** Its session's ID, once its file was looked for. */
+    id: string | null
+    writer: string
+    /** Whether its file has a form that this version of TCW does not know. */
+    isForeign: boolean
+    /** What the last session in this folder left. */
+    left: { session: string; count: number } | null
+    /** Whether the person is told of that above the prompt. */
+    isLeftShown: boolean
 }
 
 declare module "claude-code" {
@@ -93,6 +129,7 @@ declare module "claude-code" {
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>
             questions: Shaped<QuestionList>
+            conversation: Shaped<Conversation>
         }
     }
 }

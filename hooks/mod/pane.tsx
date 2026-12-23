@@ -6,8 +6,8 @@ import type {
     RenderSurface,
 } from "claude-code"
 
-import { keptQuestions } from "./asking"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
+import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
@@ -25,6 +25,7 @@ import {
     showPart,
     startAt,
 } from "./reading"
+import { bringBack } from "./saved"
 import {
     aboutOf,
     clean,
@@ -85,7 +86,9 @@ export async function addCommand($: EngineInterface): Promise<void> {
 export async function addQuestionsCommand($: EngineInterface): Promise<void> {
     await $.command.register({
         name: QUESTIONS_COMMAND,
-        description: "Read the questions that wait for you",
+        description:
+            "Read the questions that wait for you, or bring the last session's back",
+        argumentHint: "[back]",
         immediate: true,
     })
 }
@@ -141,6 +144,7 @@ export async function hasQuestionsBeside(
 export function openQuestions(on: On): void {
     on("command.run", { command: QUESTIONS_COMMAND }, async ($, e, next) => {
         if (!isActive()) return next(e)
+        if (e.args.trim() === "back") return { text: await bringBack($) }
         // An item that a question is about can be opened from there.
         await readItemsIfNone($)
         return answerOf(

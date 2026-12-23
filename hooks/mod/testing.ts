@@ -31,6 +31,12 @@ export function json(value: unknown): Reply {
     return { stdout: JSON.stringify(value) }
 }
 
+/** The question files. A test may have files of its own as well. */
+const SAVED = /\/tcw-questions\//
+
+/** What Claude Code empties when it swaps another conversation in. */
+const KEPT = ["questions", "conversation"] as const
+
 export const TERMINAL = {
     cwd: "/w/app",
     surface: "terminal",
@@ -43,8 +49,12 @@ export const TERMINAL = {
  * reason `tcw` could not be run. Answers the clock, each time `tcw` was started, each
  * list of items the mod kept, the commands and tools it registered, and its store.
  * `listed` holds the names of the tools Claude Code has.
- * `setId` goes to another conversation, and `forget` empties the question list, as
- * Claude Code does for one it swaps in. What is put in `broken` fails from then on.
+ * `setId` goes to another conversation, and `forget` empties the question list and what
+ * the mod knows of the conversation, or the one named, as Claude Code does for one it
+ * swaps in. `goBackTo` gives the list as it was after that many changes, as going
+ * back in a conversation does. What is
+ * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete.
+ * `files` holds the files outside the project by path, each with when it was written.
  */
 export function machine(
     on: On,
@@ -59,9 +69,12 @@ export function machine(
     const listed: string[] = []
     const store = new Map<string, unknown>()
     const agents: { id: string; name?: string; description: string }[] = []
-    const broken = new Set<"store" | "tools">()
+    const broken = new Set<"store" | "tools" | "files" | "remove">()
+    const files = new Map<string, { text: string; mtimeMs: number }>()
+    const made: string[][] = []
+    const changes: unknown[] = []
+    const swapped = new Map<string, unknown>()
     let id = "s1"
-    let isForgotten = false
     const clock = mock.clock(on, { now: Date.UTC(2026, 0, 5, 12, 0) })
     mock.env(on, env)
     on("session.info", () => ({
@@ -69,8 +82,41 @@ export function machine(
     }))
     on("session.root", () => ({ value: root }))
     on("fs.exists", (_, e) => ({
-        value: e.path === "/w/app/.tcw/tcw-config.yaml",
+        value:
+            e.path === "/w/app/.tcw/tcw-config.yaml" ||
+            files.has(e.path) ||
+            [...files.keys()].some((path) => path.startsWith(`${e.path}/`)),
     }))
+    on("fs.read", { path: SAVED }, (_, e) => {
+        const file = files.get(e.path)
+        return broken.has("files") || file === undefined
+            ? { deny: "ENOENT" }
+            : { value: file.text }
+    })
+    on("fs.write", async (_, e) => {
+        if (broken.has("files")) return { deny: "EACCES" }
+        files.set(e.path, { text: e.text, mtimeMs: clock.now() })
+        return { value: undefined }
+    })
+    on("fs.list", (_, e) => {
+        if (broken.has("files")) return { deny: "ENOENT" }
+        return {
+            value: [...files]
+                .filter(([path]) => path.startsWith(`${e.path}/`))
+                .map(([path, { text, mtimeMs }]) => ({
+                    name: path.slice(e.path.length + 1),
+                    kind: "file" as const,
+                    size: text.length,
+                    mtimeMs,
+                    isLink: false,
+                })),
+        }
+    })
+    on("fs.remove", (_, e) => {
+        if (broken.has("remove")) return { deny: "not a function" }
+        files.delete(e.path)
+        return { value: undefined }
+    })
     on("session.start", (_, e) => ({ cwd: e.cwd }))
     on("tool.call", () => ({ result: {} }))
     on("command.register", (_, e) => {
@@ -95,18 +141,31 @@ export function machine(
         store.set(e.key, e.value)
         return { value: undefined }
     })
-    on("state.get", { plugin: "tcw", key: "questions" }, async (_, e, next) => {
+    on("state.get", { plugin: "tcw", key: KEPT }, async (_, e, next) => {
         const read = await next(e)
-        return isForgotten && read.deny === undefined
-            ? { value: { ...read.value, value: undefined } }
+        return swapped.has(e.key) && read.deny === undefined
+            ? { value: { ...read.value, value: swapped.get(e.key) } as never }
             : read
     })
-    on("state.set", { plugin: "tcw", key: "questions" }, (_, e, next) => {
-        isForgotten = false
+    on("state.set", { plugin: "tcw", key: KEPT }, (_, e, next) => {
+        swapped.delete(e.key)
+        if (e.key === "questions") changes.push(e.value)
         return next(e)
     })
     on("process.run", async (_, e) => {
         const [program, ...args] = e.argv
+        if (program === "mkdir") {
+            made.push(args)
+            return {
+                value: {
+                    exitCode: 0,
+                    stdout: "",
+                    stderr: "",
+                    isStdoutTruncated: false,
+                    isStderrTruncated: false,
+                },
+            }
+        }
         if (program !== "tcw") return { deny: `unexpected program ${program}` }
         runs.push(args)
         const reply = await tcw(args)
@@ -141,11 +200,17 @@ export function machine(
         store,
         agents,
         broken,
+        files,
+        made,
         setId: (next: string) => {
             id = next
         },
-        forget: () => {
-            isForgotten = true
+        forget: (...keys: (typeof KEPT)[number][]) => {
+            for (const key of keys.length > 0 ? keys : KEPT)
+                swapped.set(key, undefined)
+        },
+        goBackTo: (count: number) => {
+            swapped.set("questions", changes[count - 1])
         },
     }
 }

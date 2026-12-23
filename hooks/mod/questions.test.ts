@@ -6,9 +6,12 @@ import {
     NO_QUESTIONS,
     addQuestions,
     closeQuestions,
+    joinQuestions,
     liveQuestions,
     questionsNamed,
     sizeOf,
+    untoldQuestions,
+    withTold,
 } from "./questions"
 import type { QuestionList } from "./types"
 
@@ -369,5 +372,150 @@ describe("the questions a text names", () => {
 
     test("are none for a number that stands for nothing", () => {
         expect(named("1. Yes, 4.4 and 1.30.1")).toEqual([])
+    })
+})
+
+describe("questions of another conversation", () => {
+    /** 1.1 answered, 1.2 open with a background, 2.1 assumed, 2.2.1 open, 3.1 withdrawn. */
+    const earlier = () => {
+        let list = NO_QUESTIONS
+        const ask = (asked: Asked) => {
+            list = addQuestions(list, asked, {}).list
+        }
+        ask({
+            title: "One",
+            questions: [{ text: "A?" }, { text: "B?", background: "Why B" }],
+        })
+        ask({
+            title: "Two",
+            askedBy: "checker",
+            questions: [{ text: "C?", assumption: "Yes" }],
+        })
+        ask({ group: "2", title: "Inner", questions: [{ text: "D?" }] })
+        ask({ title: "Three", questions: [{ text: "E?" }] })
+        return closeQuestions(list, [
+            { number: "1.1", as: "answered" },
+            { number: "3.1", as: "withdrawn" },
+        ]).list
+    }
+
+    test("keep their numbers and groups where none was given yet", () => {
+        const { list, numbers, problem } = joinQuestions(
+            NO_QUESTIONS,
+            earlier(),
+            "s1",
+            {}
+        )
+        expect(problem).toBe(null)
+        expect(numbers).toEqual(["1.2", "2.1", "2.2.1"])
+        expect(list.questions).toEqual(liveQuestions(earlier()))
+        expect(list.titles).toEqual({ "1": "One", "2": "Two", "2.2": "Inner" })
+        expect(list.untold).toEqual(numbers)
+        expect(list.brought).toEqual(["s1"])
+        // The next group and the next question are new ones.
+        const next = (asked: Asked) => addQuestions(list, asked, {}).numbers
+        expect(next({ questions: [{ text: "x" }] })).toEqual(["4.1"])
+        expect(next({ group: "1", questions: [{ text: "x" }] })).toEqual([
+            "1.3",
+        ])
+    })
+
+    test("go after a new group's number where there are some", () => {
+        const here = addQuestions(
+            NO_QUESTIONS,
+            { title: "Mine", questions: [{ text: "Z?" }] },
+            {}
+        ).list
+        const { list, numbers } = joinQuestions(here, earlier(), "s1", {})
+        expect(numbers).toEqual(["2.1.2", "2.2.1", "2.2.2.1"])
+        expect(list.questions).toEqual([
+            ...here.questions,
+            { number: "2.1.2", state: "open", text: "B?", background: "Why B" },
+            {
+                number: "2.2.1",
+                state: "assumed",
+                text: "C?",
+                assumption: "Yes",
+                askedBy: "checker",
+            },
+            { number: "2.2.2.1", state: "open", text: "D?" },
+        ])
+        expect(list.titles).toEqual({
+            "1": "Mine",
+            "2": "From an earlier session",
+            "2.1": "One",
+            "2.2": "Two",
+            "2.2.2": "Inner",
+        })
+        expect(
+            addQuestions(list, { group: "2", questions: [{ text: "x" }] }, {})
+                .numbers
+        ).toEqual(["2.4"])
+        expect(
+            addQuestions(list, { group: "2.1", questions: [{ text: "x" }] }, {})
+                .numbers
+        ).toEqual(["2.1.3"])
+    })
+
+    test("get new numbers where some were given and then gone back over", () => {
+        const { list, numbers } = joinQuestions(NO_QUESTIONS, earlier(), "s1", {
+            "": 1,
+            "1": 2,
+        })
+        expect(numbers).toEqual(["2.1.2", "2.2.1", "2.2.2.1"])
+        expect(list.counts[""]).toBe(2)
+    })
+
+    test("join those that were brought back before", () => {
+        const once = joinQuestions(NO_QUESTIONS, earlier(), "s1", {}).list
+        const { list, numbers } = joinQuestions(once, earlier(), "s2", {})
+        expect(list.brought).toEqual(["s1", "s2"])
+        expect(list.untold).toEqual([...(once.untold ?? []), ...numbers])
+        expect(new Set(list.untold).size).toBe(6)
+    })
+
+    test("stay out where they would make the list too long", () => {
+        const long = (count: number) =>
+            addQuestions(
+                NO_QUESTIONS,
+                {
+                    questions: Array.from({ length: count }, () => ({
+                        text: "x",
+                        background: "y".repeat(2000),
+                    })),
+                },
+                {}
+            ).list
+        const here = long(25)
+        const { list, numbers, problem } = joinQuestions(
+            here,
+            long(25),
+            "s1",
+            {}
+        )
+        expect(problem).toContain("too long")
+        expect(numbers).toEqual([])
+        expect(list).toBe(here)
+    })
+
+    test("are marked as told, and stay marked while others are asked and closed", () => {
+        const joined = joinQuestions(NO_QUESTIONS, earlier(), "s1", {}).list
+        const asked = addQuestions(joined, { questions: [{ text: "x" }] }, {})
+        const closed = closeQuestions(asked.list, [
+            { number: "1.2", as: "answered" },
+        ]).list
+        expect(closed.brought).toEqual(["s1"])
+        expect(untoldQuestions(closed).map(({ number }) => number)).toEqual([
+            "2.1",
+            "2.2.1",
+        ])
+        const half = withTold(closed, ["2.1"])
+        expect(untoldQuestions(half).map(({ number }) => number)).toEqual([
+            "2.2.1",
+        ])
+        const told = withTold(half, ["2.2.1", "1.2"])
+        expect(told.untold).toBe(undefined)
+        expect(told.brought).toEqual(["s1"])
+        expect(withTold(told, ["2.1"])).toBe(told)
     })
 })

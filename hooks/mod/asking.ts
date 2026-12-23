@@ -1,30 +1,20 @@
-import { atom, read, update } from "claude-code"
 import type { EngineInterface, On } from "claude-code"
 
 import { ASK_TOOL, CLOSE_TOOL, LIST_IS_OFF, SECTION } from "./guidance"
+import {
+    changeQuestions,
+    highestCounts,
+    keepCounts,
+    keptQuestions,
+} from "./kept"
 import { isActive } from "./project"
 import type { Added, Asked, Closed, Closing } from "./questions"
-import {
-    NO_QUESTIONS,
-    addQuestions,
-    closeQuestions,
-    higherOf,
-    liveQuestions,
-} from "./questions"
+import { addQuestions, closeQuestions, liveQuestions } from "./questions"
+import { meetConversation, saveQuestions } from "./saved"
 import type { Question, QuestionList } from "./types"
 
-type Counts = Record<string, number>
 type Input = Record<string, unknown>
 type Result = { result: string; isError?: true }
-
-const list = atom({ plugin: "tcw", key: "questions" } as const, NO_QUESTIONS, {
-    shape: "questions-1",
-})
-
-/** The session's questions, as the conversation on screen has them. */
-export async function keptQuestions($: EngineInterface): Promise<QuestionList> {
-    return read($, list)
-}
 
 /** Offers the agents the two tools. Without them, the rest of the mod still works. */
 export async function registerTools($: EngineInterface): Promise<void> {
@@ -97,9 +87,10 @@ export function answerTools(on: On): void {
 }
 
 async function ask($: EngineInterface, input: Input): Promise<Result> {
+    await meetConversation($)
     const questions = input.questions ?? []
     if (Array.isArray(questions) && questions.length === 0)
-        return { result: waiting(await read($, list)) }
+        return { result: waiting(await keptQuestions($)) }
     if (isBadNumber(input.group))
         return {
             result: `Nothing was listed. ${NUMBER_AS_TEXT}`,
@@ -120,22 +111,15 @@ async function ask($: EngineInterface, input: Input): Promise<Result> {
     }
     const id = await $.session.id()
     const floor = await highestCounts($, id)
-    // Written with `lasts: "transcript"`, the list is kept with the conversation, so it
-    // survives resuming and compaction. Claude Code wants that spelled at each write.
     let added = { numbers: [], cut: [], problem: null } as Omit<Added, "list">
-    const after = await update(
-        $,
-        list,
-        (last) => {
-            // Of two agents asking at once, one comes here twice.
-            const { list: longer, ...rest } = addQuestions(last, asked, floor)
-            added = rest
-            return longer
-        },
-        { lasts: "transcript" }
-    )
+    const after = await changeQuestions($, (last) => {
+        const { list, ...rest } = addQuestions(last, asked, floor)
+        added = rest
+        return list
+    })
     if (added.problem !== null) return { result: added.problem, isError: true }
     await keepCounts($, id, after.counts)
+    await saveQuestions($)
     return {
         result: lines(
             `Listed as ${added.numbers.join(", ")}.`,
@@ -146,6 +130,7 @@ async function ask($: EngineInterface, input: Input): Promise<Result> {
 }
 
 async function close($: EngineInterface, input: Input): Promise<Result> {
+    await meetConversation($)
     const all = Array.isArray(input.questions) ? input.questions : []
     const closings: Closing[] = all
         .map((one) => ({
@@ -155,16 +140,12 @@ async function close($: EngineInterface, input: Input): Promise<Result> {
         }))
         .filter(({ number }) => number !== "")
     let closed = { problems: [], cut: [] } as Omit<Closed, "list">
-    const after = await update(
-        $,
-        list,
-        (last) => {
-            const { list: next, ...rest } = closeQuestions(last, closings)
-            closed = rest
-            return next
-        },
-        { lasts: "transcript" }
-    )
+    const after = await changeQuestions($, (last) => {
+        const { list, ...rest } = closeQuestions(last, closings)
+        closed = rest
+        return list
+    })
+    await saveQuestions($)
     const problems = [
         ...closed.problems,
         ...(closings.length < all.length || all.length === 0
@@ -181,49 +162,6 @@ async function askerOf($: EngineInterface, input: Input): Promise<string> {
     if (named.trim() !== "" || input.agentId === undefined) return named
     const agent = (await $.agent.list()).find(({ id }) => id === input.agentId)
     return agent?.name || agent?.description || "a subagent"
-}
-
-/**
- * The highest numbers given in each conversation, by its session's ID. They are also in
- * the mod's store, which outlives Claude Code: going back in a conversation brings back
- * an older list, and a number seen before must not be given again.
- */
-const highest = new Map<string, Counts>()
-let saving: Promise<void> = Promise.resolve()
-
-async function highestCounts($: EngineInterface, id: string): Promise<Counts> {
-    let stored: unknown
-    try {
-        stored = await $.store.get(`counts:${id}`)
-    } catch {
-        // Then the numbers last until Claude Code exits.
-    }
-    return higherOf(highest.get(id) ?? {}, countsIn(stored))
-}
-
-async function keepCounts(
-    $: EngineInterface,
-    id: string,
-    counts: Counts
-): Promise<void> {
-    // Another agent may have asked meanwhile, and been given higher ones.
-    highest.set(id, higherOf(highest.get(id) ?? {}, counts))
-    // One after another, so that a lower count never comes last.
-    saving = saving.then(async () => {
-        try {
-            await $.store.set(`counts:${id}`, highest.get(id) ?? counts)
-        } catch {
-            // As above.
-        }
-    })
-    await saving
-}
-
-function countsIn(stored: unknown): Counts {
-    if (typeof stored !== "object" || stored === null) return {}
-    return Object.fromEntries(
-        Object.entries(stored).filter(([, count]) => Number.isInteger(count))
-    )
 }
 
 /** A question in one line, as the model reads it. */

@@ -2,6 +2,7 @@ import type { EngineInterface, Register } from "claude-code"
 
 import { answerTools, refuseTools, registerTools } from "./asking"
 import { followChanges, refreshItems } from "./items"
+import { forgetTexts } from "./mentions"
 import {
     addCommand,
     addQuestionsCommand,
@@ -12,9 +13,10 @@ import {
 } from "./pane"
 import { noteAnswers, repeatAfterCompaction } from "./notes"
 import { followMentions } from "./picker"
-import { enterProject } from "./project"
+import { enterProject, isActive } from "./project"
 import { forgetReads } from "./reading"
 import { drawTitles } from "./replies"
+import { endConversation, meetConversation, removeOldFiles } from "./saved"
 import { drawStrip } from "./strip"
 import { learnTerminal } from "./terminals"
 
@@ -43,6 +45,13 @@ export const register: Register = (on, options) => {
         return next(e)
     })
 
+    // `/clear`, for one, ends a conversation and not the program.
+    on("session.end", async ($, e, next) => {
+        forgetTexts()
+        if (hasQuestions && isActive()) await endConversation($, e.sessionId)
+        return next(e)
+    })
+
     followChanges(on)
     followMentions(on)
     drawPane(on)
@@ -65,7 +74,10 @@ async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
     if (hasQuestions) {
         await addQuestionsCommand($)
         await registerTools($)
+        await meetConversation($)
     }
+    // Also with the list turned off, so that no file stays for good.
+    void removeOldFiles($)
     await learnTerminal($)
     await learnVersion($)
     await forgetReads($)

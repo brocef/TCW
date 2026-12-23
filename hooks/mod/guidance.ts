@@ -108,6 +108,14 @@ export function waitingNote(open: string[], assumed: string[]): string {
         .join(" ")
 }
 
+/** What goes with the first message after the person brought questions back. */
+export function returnedNote(questions: string[]): string {
+    return [
+        "The person brought these questions back from an earlier conversation, which you cannot see. They are in the question list, by these numbers:",
+        ...questions,
+    ].join("\n")
+}
+
 /** What the agent gets after a compaction, one line for each question that waits. */
 export function summarizedNote(questions: string[]): string {
     return [

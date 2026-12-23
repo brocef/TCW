@@ -1,0 +1,765 @@
+import type { On } from "claude-code"
+import type { Engine } from "claude-code/testing"
+import { describe, expect, test } from "claude-code/testing"
+
+import { TERMINAL, json, machine } from "./testing"
+import type { SavedQuestions } from "./types"
+
+const DAY = 86_400_000
+const FOLDER = "/home/u/.claude/tcw-questions"
+
+const texts = (...all: string[]) => all.map((text) => ({ text }))
+
+/** A session whose questions are kept in the files of `/home/u`, unless `env` differs. */
+function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
+    const beneath = machine(on, () => json({ items: [] }), "/w/app", env)
+    const { clock, files, setId, forget } = beneath
+    on("prompt.submit", (_, e) => ({ text: e.text, context: e.context }))
+    on("session.end", (_, e) => ({ sessionId: e.sessionId }))
+    const start = async ($: Engine) => {
+        await $.session.start(TERMINAL)
+        await clock.settle()
+    }
+    const ask = ($: Engine, ...questions: Record<string, unknown>[]) =>
+        $.tool.call({
+            tool: "mcp__tcw__ask_questions",
+            title: "Prices",
+            questions,
+        } as never) as Promise<{ result: string }>
+    const close = ($: Engine, ...numbers: string[]) =>
+        $.tool.call({
+            tool: "mcp__tcw__close_questions",
+            questions: numbers.map((number) => ({ number, as: "answered" })),
+        } as never) as Promise<{ result: string }>
+    /** Sends a message, and answers what the agent is told beside it. */
+    const say = async ($: Engine, text = "Go on.") => {
+        const { context } = (await $.prompt.submit({
+            text,
+            origin: { kind: "composer" },
+            wait: false,
+        } as never)) as { context?: string[] }
+        await clock.settle()
+        return context ?? []
+    }
+    const back = async ($: Engine, args = "back") => {
+        const { text } = await $.command.run({
+            command: "tcw-questions",
+            args,
+            origin: { kind: "composer" },
+            presentation: { isFullscreen: true, columns: 160 },
+        } as never)
+        await clock.settle()
+        return text
+    }
+    const end = async ($: Engine, sessionId = "s1", reason = "clear") => {
+        await $.session.end({
+            reason,
+            sessionId,
+            resume: { id: sessionId },
+        } as never)
+        await clock.settle()
+    }
+    /** Draws the strip, waits for what that started, and gives its rows. */
+    const strip = async ($: Engine, columns = 160) => {
+        const ui = await $.ui.mount({
+            plugin: "tcw",
+            surface: "terminal",
+            viewport: { columns, rows: 50, isFullscreen: true },
+            component: "AbovePrompt",
+            props: {
+                hasSurvey: false,
+                isCollapsed: false,
+                isWorking: false,
+                maxRows: 20,
+                bodyColumns: columns - 5,
+                scroll: { offset: 0, bodyRows: 20 },
+                view: {},
+            },
+        } as never)
+        await clock.advance(200)
+        return (await ui.findAll({ type: "Text" })).map(({ text }) => text)
+    }
+    /** Another conversation comes on screen, as after `/clear` and `/resume`. */
+    const goTo = async ($: Engine, id: string) => {
+        setId(id)
+        forget()
+        return strip($)
+    }
+    const file = (id = "s1") =>
+        JSON.parse(files.get(`${FOLDER}/${id}.json`)?.text ?? "null") as
+            (SavedQuestions & Record<string, unknown>) | null
+    const put = (value: unknown, id = "s1", age = 0) =>
+        files.set(`${FOLDER}/${id}.json`, {
+            text: typeof value === "string" ? value : JSON.stringify(value),
+            mtimeMs: clock.now() - age,
+        })
+    const states = (id?: string) =>
+        file(id)?.list.questions.map(({ number, state }) => [number, state])
+    return {
+        ...beneath,
+        start,
+        ask,
+        close,
+        say,
+        back,
+        end,
+        strip,
+        goTo,
+        file,
+        put,
+        states,
+    }
+}
+
+const NOTHING_LEFT =
+    "No earlier session in this folder left questions to bring back."
+
+describe("the question file", () => {
+    test("is not there before a question is asked", async ($, on) => {
+        const { start, say, end, strip, files } = session(on)
+        await start($)
+        await strip($)
+        await say($)
+        await end($)
+        expect([...files.keys()]).toEqual([])
+    })
+
+    test("holds the list when a tool answers", async ($, on) => {
+        const { start, ask, close, file, states, files } = session(on)
+        await start($)
+        await ask($, { text: "Euros?", background: "Two currencies." })
+        expect([...files.keys()]).toEqual([`${FOLDER}/s1.json`])
+        const { shape, session: id, root, isEnded, list } = file() ?? {}
+        expect({ shape, id, root, isEnded }).toEqual({
+            shape: 1,
+            id: "s1",
+            root: "/w/app",
+            isEnded: false,
+        })
+        expect(list?.questions[0]?.background).toBe("Two currencies.")
+        await close($, "1.1")
+        expect(states()).toEqual([["1.1", "answered"]])
+    })
+
+    test("holds what two agents ask at once", async ($, on) => {
+        const { start, ask, states } = session(on)
+        await start($)
+        await Promise.all([ask($, { text: "A?" }), ask($, { text: "B?" })])
+        expect(states()).toHaveLength(2)
+    })
+
+    const places: [string, Record<string, string>, string | null][] = [
+        [
+            "the folder CLAUDE_CONFIG_DIR names",
+            { CLAUDE_CONFIG_DIR: "/c/", HOME: "/home/u" },
+            "/c",
+        ],
+        [
+            "the home folder",
+            { HOME: "/home/u", USERPROFILE: "/other" },
+            "/home/u/.claude",
+        ],
+        [
+            "the Windows profile",
+            { OS: "Windows_NT", HOME: "/c/Users/u", USERPROFILE: "/profile" },
+            "/profile/.claude",
+        ],
+        ["no folder where none is known", {}, null],
+    ]
+    for (const [name, env, folder] of places)
+        test(`is in ${name}`, async ($, on) => {
+            const { start, ask, files } = session(on, env)
+            await start($)
+            expect((await ask($, { text: "A?" })).result).toContain("1.1")
+            expect([...files.keys()]).toEqual(
+                folder === null ? [] : [`${folder}/tcw-questions/s1.json`]
+            )
+        })
+
+    test("is in a folder made for the person alone, once, and not on Windows", async ($, on) => {
+        const { start, ask, made } = session(on)
+        await start($)
+        await ask($, { text: "A?" })
+        await ask($, { text: "B?" })
+        expect(made).toEqual([["-m", "700", FOLDER]])
+    })
+
+    test("on Windows is in a folder no program is started for", async ($, on) => {
+        const { start, ask, made, files } = session(on, {
+            OS: "Windows_NT",
+            USERPROFILE: "/profile",
+        })
+        await start($)
+        await ask($, { text: "A?" })
+        expect(files.size).toBe(1)
+        expect(made).toEqual([])
+    })
+
+    test("says when the session has ended, and no longer once it is resumed", async ($, on) => {
+        const { start, ask, end, file, goTo } = session(on)
+        await start($)
+        await ask($, { text: "A?" })
+        await end($)
+        expect(file()?.isEnded).toBe(true)
+        expect(await goTo($, "s1")).toContain("1.1 A?")
+        expect(file()?.isEnded).toBe(false)
+    })
+})
+
+const OFF: Record<string, boolean>[] = [
+    { questions: false },
+    { interface: false },
+]
+for (const options of OFF)
+    test(
+        `with ${JSON.stringify(options)} nothing is written or offered`,
+        { options },
+        async ($, on) => {
+            const all = session(on)
+            const left = saved([{ number: "1.1", state: "open", text: "A?" }])
+            all.put(left, "s0")
+            const before = [...all.files]
+            await all.start($)
+            await all.ask($, { text: "B?" })
+            expect(await all.strip($)).toEqual([])
+            await all.say($)
+            await all.end($)
+            expect([...all.files]).toEqual(before)
+        }
+    )
+
+/** A file as the mod writes it, of a session that ended. */
+function saved(
+    questions: SavedQuestions["list"]["questions"],
+    more: Partial<SavedQuestions> = {}
+): SavedQuestions {
+    return {
+        shape: 1,
+        session: "s0",
+        root: "/w/app",
+        savedAt: 0,
+        isEnded: true,
+        writer: "another",
+        list: {
+            counts: { "": 2, "1": 2, "2": 1 },
+            titles: { "1": "One", "2": "Two" },
+            questions,
+            changed: 5,
+        },
+        ...more,
+    }
+}
+
+const LEFT = saved([
+    { number: "1.1", state: "answered", text: "Settled?", closed: 1 },
+    { number: "1.2", state: "open", text: "B?", background: "Why B" },
+    {
+        number: "2.1",
+        state: "assumed",
+        text: "C?",
+        assumption: "Yes",
+        askedBy: "checker",
+    },
+])
+
+describe("on resuming", () => {
+    test("the list is there before a message, though Claude Code lost its copy", async ($, on) => {
+        const { start, ask, strip, put } = session(on)
+        put({ ...LEFT, session: "s1" })
+        await start($)
+        expect(await strip($)).toEqual([
+            "1 open, 1 assumed · /tcw-questions",
+            "1.2 B?",
+            "2.1 assumed · checker: C?",
+        ])
+        expect((await ask($, { text: "New?" })).result).toContain("3.1")
+    })
+
+    /** Resumes with "Copy?" in Claude Code's copy, and a file changed at `changed`. */
+    const resumed = async (
+        $: Engine,
+        all: ReturnType<typeof session>,
+        changed: number | undefined
+    ) => {
+        await all.start($)
+        await all.ask($, { text: "Copy?" })
+        const file = all.file()
+        if (file === null) throw new Error("no file")
+        const [one] = file.list.questions
+        if (one === undefined) throw new Error("no question")
+        const at = file.list.changed ?? 0
+        all.put({
+            ...file,
+            list: {
+                ...file.list,
+                questions: [{ ...one, text: "File?" }],
+                changed: changed === undefined ? undefined : at + changed,
+            },
+        })
+        all.forget("conversation")
+        return all.strip($)
+    }
+
+    test("the file is used where it changed last", async ($, on) => {
+        expect(await resumed($, session(on), 1)).toContain("1.1 File?")
+    })
+
+    test("the file is used where both changed at the same time", async ($, on) => {
+        expect(await resumed($, session(on), 0)).toContain("1.1 File?")
+    })
+
+    test("Claude Code's copy is used where a later change could not be written", async ($, on) => {
+        const all = session(on)
+        expect(await resumed($, all, -1)).toContain("1.1 Copy?")
+        await all.say($)
+        expect(all.file()?.list.questions[0]?.text).toBe("Copy?")
+    })
+
+    test("a copy under another ID keeps the list, and gets a file of its own", async ($, on) => {
+        const { start, ask, close, setId, forget, strip, states } = session(on)
+        await start($)
+        await ask($, { text: "A?" })
+        setId("s2")
+        forget("conversation")
+        expect(await strip($)).toContain("1.1 A?")
+        expect(states("s2")).toEqual([["1.1", "open"]])
+        await close($, "1.1")
+        expect(states("s2")).toEqual([["1.1", "answered"]])
+        expect(states("s1")).toEqual([["1.1", "open"]])
+    })
+
+    test("a question asked before the strip was drawn joins the list of the file", async ($, on) => {
+        const { start, ask, put, setId, forget, states } = session(on)
+        await start($)
+        put({ ...LEFT, session: "s2" }, "s2")
+        setId("s2")
+        forget()
+        await ask($, { text: "New?" })
+        expect(states("s2")).toEqual([
+            ["1.1", "answered"],
+            ["1.2", "open"],
+            ["2.1", "assumed"],
+            ["3.1", "open"],
+        ])
+    })
+})
+
+describe("after going back in the conversation", () => {
+    /** Asks A and B, and goes back to when only A was asked. */
+    const wentBack = async ($: Engine, all: ReturnType<typeof session>) => {
+        await all.start($)
+        await all.ask($, { text: "A?" })
+        await all.clock.advance(1000)
+        await all.ask($, { text: "B?" })
+        all.goBackTo(1)
+    }
+
+    // Claude Code then resumes the whole conversation, which holds the last question.
+    test("the file keeps the whole list when no message follows", async ($, on) => {
+        const all = session(on)
+        await wentBack($, all)
+        await all.strip($)
+        expect(all.states()).toHaveLength(2)
+        await all.end($)
+        expect(all.states()).toHaveLength(2)
+        expect(all.file()?.isEnded).toBe(true)
+    })
+
+    test("the file follows with the next message", async ($, on) => {
+        const all = session(on)
+        await wentBack($, all)
+        await all.say($)
+        expect(all.states()).toEqual([["1.1", "open"]])
+        await all.end($)
+        expect(all.states()).toEqual([["1.1", "open"]])
+    })
+
+    test("the file follows also to before the first question", async ($, on) => {
+        const all = session(on)
+        await wentBack($, all)
+        all.goBackTo(0)
+        await all.say($)
+        expect(all.states()).toEqual([])
+    })
+})
+
+describe("with one conversation open in two terminals", () => {
+    /** What the other terminal wrote last. */
+    const others = (all: ReturnType<typeof session>) => {
+        const file = all.file()
+        if (file === null) throw new Error("no file")
+        const other = {
+            ...file,
+            writer: "another",
+            list: { ...file.list, questions: [] },
+        }
+        all.put(other)
+        return other
+    }
+
+    test("the one that did not write last leaves the file alone when it ends", async ($, on) => {
+        const all = session(on)
+        await all.start($)
+        await all.ask($, { text: "A?" })
+        const other = others(all)
+        await all.end($)
+        expect(all.file()).toEqual(other)
+    })
+
+    test("a message brings the file to the list of the terminal it is sent in", async ($, on) => {
+        const all = session(on)
+        await all.start($)
+        await all.ask($, { text: "A?" })
+        others(all)
+        await all.say($)
+        expect(all.states()).toEqual([["1.1", "open"]])
+        await all.end($)
+        expect(all.file()?.isEnded).toBe(true)
+    })
+})
+
+test("a message writes the file again only once a day", async ($, on) => {
+    const { start, ask, say, file, clock } = session(on)
+    await start($)
+    await ask($, { text: "A?" })
+    const at = file()?.savedAt ?? 0
+    await clock.advance(DAY - 1000)
+    await say($)
+    expect(file()?.savedAt).toBe(at)
+    await clock.advance(1000)
+    await say($)
+    expect(file()?.savedAt).toBe(at + DAY)
+})
+
+describe("when files fail", () => {
+    test("asking, the strip, the note and closing work, and the next message catches up", async ($, on) => {
+        const { start, ask, close, say, strip, back, broken, states, end } =
+            session(on)
+        broken.add("files")
+        await start($)
+        expect((await ask($, { text: "A?" }, { text: "B?" })).result).toContain(
+            "Listed as 1.1, 1.2."
+        )
+        expect(await strip($)).toContain("1.1 A?")
+        expect((await say($, "1.1. Yes"))[0]).toContain("1.1 (open): A?")
+        expect((await close($, "1.1")).result).toContain("1.2 (open): B?")
+        expect(await back($)).toBe(NOTHING_LEFT)
+        await end($)
+        broken.delete("files")
+        await say($)
+        expect(states()).toEqual([
+            ["1.1", "answered"],
+            ["1.2", "open"],
+        ])
+    })
+
+    for (const [name, content] of [
+        ["cut short", '{"shape": 1, "session": "s1", "li'],
+        ["empty", ""],
+        ["of another session", JSON.stringify(LEFT)],
+        [
+            "with a list of another form",
+            JSON.stringify({
+                ...LEFT,
+                session: "s1",
+                list: { questions: "x" },
+            }),
+        ],
+        [
+            "with a question of another form",
+            JSON.stringify({
+                ...LEFT,
+                session: "s1",
+                list: {
+                    ...LEFT.list,
+                    questions: [{ number: 1, state: "open" }],
+                },
+            }),
+        ],
+        [
+            "with a state that is none",
+            JSON.stringify({
+                ...LEFT,
+                session: "s1",
+                list: {
+                    ...LEFT.list,
+                    questions: [{ number: "1.1", state: "new" }],
+                },
+            }),
+        ],
+        [
+            "with counts that are none",
+            JSON.stringify({
+                ...LEFT,
+                session: "s1",
+                list: { ...LEFT.list, counts: { "": "2" } },
+            }),
+        ],
+    ])
+        test(`one ${name} counts as none, and is written anew`, async ($, on) => {
+            const { start, ask, strip, put, states } = session(on)
+            put(content)
+            await start($)
+            expect(await strip($)).toEqual([])
+            await ask($, { text: "A?" })
+            expect(states()).toEqual([["1.1", "open"]])
+        })
+
+    test("one of a newer TCW is not used or changed", async ($, on) => {
+        const { start, ask, say, end, strip, files, put } = session(on)
+        put({ ...LEFT, session: "s1", shape: 2 })
+        const before = [...files]
+        await start($)
+        expect(await strip($)).toEqual([])
+        expect((await ask($, { text: "A?" })).result).toContain("1.1")
+        await say($)
+        await end($)
+        expect([...files]).toEqual(before)
+    })
+})
+
+describe("old files", () => {
+    const either: Record<string, boolean>[] = [{}, { questions: false }]
+    for (const options of either)
+        test(
+            `go after 30 days, and no sooner, with ${JSON.stringify(options)}`,
+            { options },
+            async ($, on) => {
+                const { start, put, files, clock } = session(on)
+                put(LEFT, "old", 30 * DAY + 1000)
+                put(LEFT, "young", 29 * DAY)
+                files.set(`${FOLDER}/notes.txt`, { text: "mine", mtimeMs: 0 })
+                await start($)
+                await clock.advance(200)
+                expect([...files.keys()]).toEqual([
+                    `${FOLDER}/young.json`,
+                    `${FOLDER}/notes.txt`,
+                ])
+            }
+        )
+
+    test("are emptied where Claude Code cannot delete, and only once", async ($, on) => {
+        const { start, put, files, broken } = session(on)
+        broken.add("remove")
+        put(LEFT, "old", 31 * DAY)
+        put("", "empty", 31 * DAY)
+        const empty = files.get(`${FOLDER}/empty.json`)
+        await start($)
+        expect(files.get(`${FOLDER}/old.json`)?.text).toBe("")
+        expect(files.get(`${FOLDER}/empty.json`)).toBe(empty)
+    })
+
+    test("do not go while their session is resumed", async ($, on) => {
+        const { start, put, strip, states } = session(on)
+        put({ ...LEFT, session: "s1" }, "s1", 31 * DAY)
+        await start($)
+        expect(await strip($)).toContain("1.2 B?")
+        expect(states()).toHaveLength(3)
+    })
+})
+
+const ROW = "2 still open from your last session here · /tcw-questions back"
+
+describe("the questions the last session left", () => {
+    test("are counted in one row after /clear, until the next message", async ($, on) => {
+        const { start, ask, end, goTo, say, strip } = session(on)
+        await start($)
+        await ask($, { text: "A?" }, { text: "B?", assumption: "Yes" })
+        await end($)
+        expect(await goTo($, "s2")).toEqual([ROW])
+        expect(await say($)).toEqual([])
+        expect(await strip($)).toEqual([])
+    })
+
+    test("are counted in one row in a new session, short in a narrow window", async ($, on) => {
+        const { start, put, strip } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+        const [narrow] = await strip($, 40)
+        expect(narrow).toBe("2 still open · /tcw-questions back")
+        expect(narrow?.length).toBeLessThanOrEqual(35)
+    })
+
+    const none: [string, Partial<SavedQuestions>][] = [
+        ["of another folder", { root: "/w/other" }],
+        ["of a session that has not ended", { isEnded: false }],
+        ["of another shape", { shape: 2 as never }],
+        ["that were brought back before", { takenBy: "s9" }],
+        [
+            "that are all settled",
+            {
+                list: {
+                    ...LEFT.list,
+                    questions: LEFT.list.questions.slice(0, 1),
+                },
+            },
+        ],
+    ]
+    for (const [name, more] of none)
+        test(`are none for a file ${name}`, async ($, on) => {
+            const { start, put, strip, back, files } = session(on)
+            put({ ...LEFT, ...more }, "s0")
+            const before = [...files]
+            await start($)
+            expect(await strip($)).toEqual([])
+            expect(await back($)).toBe(NOTHING_LEFT)
+            expect([...files]).toEqual(before)
+        })
+
+    test("are those of the session that ended last, though it settled all of its own", async ($, on) => {
+        const { start, put, strip, back } = session(on)
+        put({ ...LEFT, session: "s7" }, "s7", 2000)
+        put({ ...LEFT, list: { ...LEFT.list, questions: [] } }, "s0", 1000)
+        await start($)
+        expect(await strip($)).toEqual([])
+        expect(await back($)).toBe(NOTHING_LEFT)
+    })
+
+    test("are looked for past one that has not ended", async ($, on) => {
+        const { start, put, strip } = session(on)
+        put({ ...LEFT, session: "s7" }, "s7", 2000)
+        put({ ...LEFT, isEnded: false }, "s0", 1000)
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+    })
+
+    test("are not offered to a conversation that has its own", async ($, on) => {
+        const { start, put, strip } = session(on)
+        put(LEFT, "s0")
+        put(
+            {
+                ...LEFT,
+                session: "s1",
+                list: {
+                    ...LEFT.list,
+                    questions: LEFT.list.questions.slice(0, 1),
+                },
+            },
+            "s1",
+            5000
+        )
+        await start($)
+        expect(await strip($)).toEqual([])
+    })
+})
+
+describe("/tcw-questions back", () => {
+    test("brings them back with their numbers, and tells the agent once", async ($, on) => {
+        const { start, put, back, strip, say, ask, states, file } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        expect(await back($)).toBe(
+            "Back in the list: 1.2, 2.1. Claude gets them with your next message."
+        )
+        expect(await strip($)).toEqual([
+            "1 open, 1 assumed · /tcw-questions",
+            "1.2 B?",
+            "2.1 assumed · checker: C?",
+        ])
+        expect(states()).toEqual([
+            ["1.2", "open"],
+            ["2.1", "assumed"],
+        ])
+        expect(file("s0")).toEqual({ ...LEFT, takenBy: "s1" })
+        expect(await say($, "1.2. Yes")).toEqual([
+            [
+                "The person brought these questions back from an earlier conversation, which you cannot see. They are in the question list, by these numbers:",
+                "1.2 (open): B?",
+                "Background: Why B",
+                "2.1 (assumed: Yes, asked by checker): C?",
+                "This message names questions in the list:",
+                "1.2 (open): B?",
+                "Close with close_questions, before anything else, each one it answers. Leave open one it does not answer, or answers with a question.",
+            ].join("\n"),
+        ])
+        expect(await say($)).toEqual([
+            "Open in the question list: 1.2. Assumed: 2.1. If this message answers any, close it with close_questions before anything else.",
+        ])
+        expect((await ask($, { text: "New?" })).result).toContain("as 3.1")
+    })
+
+    test("works after the row is gone, and again finds nothing", async ($, on) => {
+        const { start, put, back, say } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await say($)
+        expect(await back($, " back ")).toContain("Back in the list: 1.2, 2.1.")
+        expect(await back($)).toBe(NOTHING_LEFT)
+    })
+
+    test("gives new numbers in a conversation that has its own", async ($, on) => {
+        const { start, put, back, ask } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await ask($, { text: "Mine?" })
+        expect(await back($)).toContain("Back in the list: 2.1.2, 2.2.1.")
+    })
+
+    test("gives new numbers after going back over its own", async ($, on) => {
+        const { start, put, back, ask, goBackTo } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await ask($, { text: "Mine?" })
+        goBackTo(0)
+        expect(await back($)).toContain("Back in the list: 2.1.2, 2.2.1.")
+    })
+
+    test("finds a session that ended after this one started", async ($, on) => {
+        const { start, put, back } = session(on)
+        await start($)
+        put(LEFT, "s0")
+        expect(await back($)).toContain("Back in the list: 1.2, 2.1.")
+    })
+
+    test("leaves the questions of a session that was resumed meanwhile", async ($, on) => {
+        const { start, put, back } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        put({ ...LEFT, isEnded: false }, "s0")
+        expect(await back($)).toBe(NOTHING_LEFT)
+    })
+
+    test("works once more after going back to before it", async ($, on) => {
+        const { start, put, back, say, goBackTo } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await back($)
+        await say($)
+        goBackTo(0)
+        // The numbers were given in this conversation, so they are not given again.
+        expect(await back($)).toContain("Back in the list: 3.1.2, 3.2.1.")
+    })
+
+    test("still tells the agent after closing and resuming", async ($, on) => {
+        const { start, put, back, say, end, goTo } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await back($)
+        await end($)
+        await goTo($, "s1")
+        expect((await say($))[0]).toContain("Background: Why B")
+        expect((await say($))[0]).not.toContain("Background")
+    })
+
+    test("says so where the list would become too long", async ($, on) => {
+        const { start, put, back, ask, file } = session(on)
+        const long = Array.from({ length: 30 }, (_, n) => ({
+            number: `1.${n + 1}`,
+            state: "open" as const,
+            text: "x",
+            background: "y".repeat(2000),
+        }))
+        const left = saved(long)
+        put(left, "s0")
+        await start($)
+        await ask(
+            $,
+            ...long.map(({ text, background }) => ({ text, background }))
+        )
+        expect(await back($)).toBe(
+            "Nothing was brought back: the list would be too long."
+        )
+        expect(file("s0")).toEqual(left)
+    })
+})

@@ -1,0 +1,438 @@
+import { atom, read, update } from "claude-code"
+import type { EngineInterface } from "claude-code"
+
+import {
+    changeQuestions,
+    highestCounts,
+    keepCounts,
+    keptQuestions,
+    replaceQuestions,
+} from "./kept"
+import type { Joined } from "./questions"
+import { LARGEST_LIST, joinQuestions, liveQuestions, sizeOf } from "./questions"
+import type { Conversation, QuestionList, SavedQuestions } from "./types"
+
+/**
+ * Each conversation's question list has a file of its own in the person's Claude Code
+ * folder, written as soon as the list changes. Claude Code writes its copy at the end of
+ * a turn, and an older one does not bring that copy back. The file also lets the person
+ * bring the questions of the last session into a new one.
+ */
+
+const SHAPE = 1
+const DAY = 86_400_000
+const KEPT_FOR = 30 * DAY
+
+const NOT_MET: Conversation = {
+    id: null,
+    writer: "",
+    isForeign: false,
+    left: null,
+    isLeftShown: false,
+}
+
+/**
+ * Claude Code empties this when it swaps another conversation in, and keeps it when it
+ * loads the mod again. So it says whether the conversation's file was looked for.
+ */
+const conversation = atom(
+    { plugin: "tcw", key: "conversation" } as const,
+    NOT_MET,
+    { shape: "conversation-1" }
+)
+
+let last: Promise<unknown> = Promise.resolve()
+
+/**
+ * Does the work on files one after another, so that an older list never comes last.
+ * Nobody is told when some of it fails: the list on screen is right all the same, and a
+ * mod can only log to the chat.
+ */
+function inTurn<T>(work: () => Promise<T>): Promise<T | undefined> {
+    const done = last.then(work).catch(() => undefined)
+    last = done
+    return done
+}
+
+/** The folder of the files, or null where the person's own folder is not known. */
+async function folderOf($: EngineInterface): Promise<string | null> {
+    const named = await $.env.get("CLAUDE_CONFIG_DIR")
+    const home = (await isOnWindows($))
+        ? await $.env.get("USERPROFILE")
+        : await $.env.get("HOME")
+    const own = named || (home && `${home}/.claude`)
+    return own ? `${own.replace(/[\\/]+$/, "")}/tcw-questions` : null
+}
+
+/** Every Windows has this variable. Claude Code 2.1.299 cannot say which system it is on. */
+async function isOnWindows($: EngineInterface): Promise<boolean> {
+    return (await $.env.get("OS")) === "Windows_NT"
+}
+
+type Found = { saved: SavedQuestions | null; isForeign: boolean }
+
+/** A session's file. One that is missing, cut short or of another form counts as none. */
+async function readFile($: EngineInterface, id: string): Promise<Found> {
+    try {
+        const text = await $.fs.read(`${await folderOf($)}/${id}.json`)
+        const value: unknown = JSON.parse(text)
+        if (isRecord(value) && Number.isInteger(value.shape)) {
+            if (value.shape !== SHAPE) return { saved: null, isForeign: true }
+            if (isSaved(value) && value.session === id)
+                return { saved: value, isForeign: false }
+        }
+    } catch {
+        // As above.
+    }
+    return { saved: null, isForeign: false }
+}
+
+async function writeFile(
+    $: EngineInterface,
+    saved: SavedQuestions
+): Promise<void> {
+    const folder = await folderOf($)
+    if (folder === null) return
+    if (!(await $.fs.exists(folder)) && !(await isOnWindows($))) {
+        try {
+            // Before 2.1.325 Claude Code makes folders and files that others can read.
+            await $.process.run(["mkdir", "-m", "700", folder])
+        } catch {
+            // Claude Code then makes the folder.
+        }
+    }
+    await $.fs.write(
+        `${folder}/${saved.session}.json`,
+        JSON.stringify(saved, null, 2)
+    )
+}
+
+/** Writes this conversation's list as it is now, in place of what the file held. */
+async function writeList(
+    $: EngineInterface,
+    held: SavedQuestions | null,
+    isEnded = false
+): Promise<void> {
+    const { id, writer, isForeign } = await read($, conversation)
+    if (id === null || isForeign) return
+    const list = await keptQuestions($)
+    const isSameList = held !== null && held.list.changed === list.changed
+    await writeFile($, {
+        shape: SHAPE,
+        session: id,
+        root: await $.session.root(),
+        savedAt: await $.clock.now(),
+        isEnded,
+        writer,
+        ...(isSameList && held.takenBy !== undefined
+            ? { takenBy: held.takenBy }
+            : {}),
+        list,
+    })
+}
+
+/** Whether the conversation on screen is one whose file was not looked for yet. */
+export async function isUnmet($: EngineInterface): Promise<boolean> {
+    try {
+        return (await read($, conversation)).id !== (await $.session.id())
+    } catch {
+        return false
+    }
+}
+
+/**
+ * Once for each conversation that comes on screen: takes the list from its file, and
+ * looks for what the last session left.
+ */
+export async function meetConversation($: EngineInterface): Promise<void> {
+    if (!(await isUnmet($))) return
+    await inTurn(() => meet($))
+    // Not waited for: it may read many files.
+    void inTurn(() => lookForLeft($))
+}
+
+async function meet($: EngineInterface): Promise<void> {
+    if (!(await isUnmet($))) return
+    const id = await $.session.id()
+    const { saved, isForeign } = await readFile($, id)
+    const own = await keptQuestions($)
+    // The file is older only when a later change could not be written.
+    if (saved !== null && changedAt(saved.list) >= changedAt(own))
+        await replaceQuestions($, saved.list)
+    const writer = crypto.randomUUID()
+    await update($, conversation, () => ({ ...NOT_MET, id, writer, isForeign }))
+    // One without a file, but with a list, is a copy of another session.
+    const isCopy = saved === null && own.questions.length > 0
+    if (isCopy || saved?.isEnded) await writeList($, saved)
+}
+
+async function lookForLeft($: EngineInterface): Promise<void> {
+    const { questions } = await keptQuestions($)
+    const { id } = await read($, conversation)
+    if (id === null || questions.length > 0) return
+    if ((await readFile($, id)).saved !== null) return
+    const saved = await lastLeft($, id)
+    if (saved === null) return
+    const count = liveQuestions(saved.list).length
+    await update($, conversation, (now) => ({
+        ...now,
+        left: { session: saved.session, count },
+        isLeftShown: true,
+    }))
+}
+
+/** How many questions to tell the person of that the last session left, or none. */
+export async function shownAsLeft($: EngineInterface): Promise<number | null> {
+    const { left, isLeftShown } = await read($, conversation)
+    return isLeftShown ? (left?.count ?? null) : null
+}
+
+/** Writes the list, just changed, to the conversation's file. */
+export async function saveQuestions($: EngineInterface): Promise<void> {
+    await inTurn(() => writeList($, null))
+}
+
+/**
+ * Before a message of the person's: they no longer need to be told what the last session
+ * left, and the file is brought up to date. After going back in the conversation, that is
+ * the moment the rest of it is gone for good. Also when another terminal wrote last.
+ */
+export async function beforeMessage($: EngineInterface): Promise<void> {
+    await meetConversation($)
+    await inTurn(async () => {
+        const { id, writer, isLeftShown } = await read($, conversation)
+        if (isLeftShown)
+            await update($, conversation, (now) => ({
+                ...now,
+                isLeftShown: false,
+            }))
+        if (id === null) return
+        const { saved } = await readFile($, id)
+        const list = await keptQuestions($)
+        if (saved === null && list.questions.length === 0) return
+        const isUpToDate =
+            saved !== null &&
+            saved.writer === writer &&
+            !saved.isEnded &&
+            changedAt(saved.list) === changedAt(list) &&
+            // So that the file of a session still in use does not grow old.
+            (await $.clock.now()) - saved.savedAt < DAY
+        if (!isUpToDate) await writeList($, saved)
+    })
+}
+
+/** Notes in the file that its session has ended, so that another one may offer it. */
+export async function endConversation(
+    $: EngineInterface,
+    session: string
+): Promise<void> {
+    await inTurn(async () => {
+        const { id, writer } = await read($, conversation)
+        if (id !== session) return
+        const { saved } = await readFile($, id)
+        const own = await keptQuestions($)
+        if (saved === null) {
+            if (own.questions.length > 0) await writeList($, null, true)
+            return
+        }
+        // Another terminal has the conversation open, and went on in it.
+        if (saved.writer !== writer) return
+        if (changedAt(own) > changedAt(saved.list))
+            return writeList($, saved, true)
+        // An older list is that of a person who went back and sent nothing. The
+        // conversation is then resumed whole, so the whole list stays.
+        await writeFile($, {
+            ...saved,
+            savedAt: await $.clock.now(),
+            isEnded: true,
+        })
+    })
+}
+
+/**
+ * The file of the last session in this folder that had questions, if they can be brought
+ * back. When they were all settled, no older session is looked for. One that has not
+ * ended is passed over, since it may be open in another terminal.
+ */
+async function lastLeft(
+    $: EngineInterface,
+    id: string
+): Promise<SavedQuestions | null> {
+    const root = await $.session.root()
+    const files = (await savedFiles($))
+        .filter((file) => file.size > 0 && file.id !== id)
+        .sort((one, other) => other.mtimeMs - one.mtimeMs)
+    for (const file of files) {
+        const { saved } = await readFile($, file.id)
+        if (saved?.isEnded && saved.root === root)
+            return (await canBeBrought($, id, saved)) ? saved : null
+    }
+    return null
+}
+
+async function canBeBrought(
+    $: EngineInterface,
+    id: string,
+    { session, isEnded, takenBy, list }: SavedQuestions
+): Promise<boolean> {
+    const { brought = [] } = await keptQuestions($)
+    // The person may have gone back to before they brought them here.
+    const isTaken =
+        takenBy !== undefined && (takenBy !== id || brought.includes(session))
+    return isEnded && !isTaken && liveQuestions(list).length > 0
+}
+
+const NOTHING_LEFT =
+    "No earlier session in this folder left questions to bring back."
+
+/** Brings the last session's questions into this list, and says in words what it did. */
+export async function bringBack($: EngineInterface): Promise<string> {
+    await meetConversation($)
+    return (await inTurn(() => bring($))) ?? NOTHING_LEFT
+}
+
+async function bring($: EngineInterface): Promise<string> {
+    const { id, left } = await read($, conversation)
+    if (id === null) return NOTHING_LEFT
+    // The one the person was told of, unless it has been resumed since.
+    const told = left === null ? null : (await readFile($, left.session)).saved
+    const saved =
+        told !== null && (await canBeBrought($, id, told))
+            ? told
+            : await lastLeft($, id)
+    if (saved === null) return NOTHING_LEFT
+
+    const floor = await highestCounts($, id)
+    let joined = { numbers: [], problem: null } as Omit<Joined, "list">
+    const { counts } = await changeQuestions($, (now) => {
+        const { list, ...rest } = joinQuestions(
+            now,
+            saved.list,
+            saved.session,
+            floor
+        )
+        joined = rest
+        return list
+    })
+    if (joined.problem !== null) return joined.problem
+    await keepCounts($, id, counts)
+    await update($, conversation, (now) => ({
+        ...now,
+        left: null,
+        isLeftShown: false,
+    }))
+    try {
+        await writeList($, null)
+        await writeFile($, { ...saved, takenBy: id })
+    } catch {
+        // They are in the list, which is what the person asked for.
+    }
+    return `Back in the list: ${joined.numbers.join(", ")}. Claude gets them with your next message.`
+}
+
+type SavedFile = { id: string; path: string; size: number; mtimeMs: number }
+
+async function savedFiles($: EngineInterface): Promise<SavedFile[]> {
+    const folder = await folderOf($)
+    if (folder === null) return []
+    return (await $.fs.list(folder))
+        .filter(({ name, kind }) => kind === "file" && name.endsWith(".json"))
+        .map(({ name, size, mtimeMs }) => ({
+            id: name.replace(/\.json$/, ""),
+            path: `${folder}/${name}`,
+            size,
+            mtimeMs,
+        }))
+}
+
+/**
+ * Deletes the files that nobody wrote for 30 days. Before Claude Code 2.1.333 a mod
+ * cannot delete a file, so there it is emptied, and a later version deletes it.
+ */
+export async function removeOldFiles($: EngineInterface): Promise<void> {
+    await inTurn(async () => {
+        const id = await $.session.id()
+        const before = (await $.clock.now()) - KEPT_FOR
+        for (const file of await savedFiles($)) {
+            if (file.id === id || file.mtimeMs >= before) continue
+            try {
+                await $.fs.remove(file.path)
+            } catch {
+                if (file.size > 0) await $.fs.write(file.path, "")
+            }
+        }
+    })
+}
+
+function changedAt({ changed }: QuestionList): number {
+    return changed ?? 0
+}
+
+/** The file can be changed by anyone who can write in the folder, so its form is checked. */
+function isSaved(value: Record<string, unknown>): value is SavedQuestions {
+    return (
+        typeof value.session === "string" &&
+        typeof value.root === "string" &&
+        typeof value.savedAt === "number" &&
+        typeof value.isEnded === "boolean" &&
+        typeof value.writer === "string" &&
+        isTextOrNone(value.takenBy) &&
+        isList(value.list)
+    )
+}
+
+function isList(value: unknown): value is QuestionList {
+    return (
+        isRecord(value) &&
+        isRecord(value.counts) &&
+        Object.values(value.counts).every(Number.isInteger) &&
+        isRecord(value.titles) &&
+        Object.values(value.titles).every(
+            (title) => typeof title === "string"
+        ) &&
+        Array.isArray(value.questions) &&
+        value.questions.every(isQuestion) &&
+        isNumberOrNone(value.changed) &&
+        isTextsOrNone(value.brought) &&
+        isTextsOrNone(value.untold) &&
+        sizeOf(value as QuestionList) <= LARGEST_LIST
+    )
+}
+
+function isQuestion(value: unknown): boolean {
+    return (
+        isRecord(value) &&
+        /^\d+(\.\d+)+$/.test(String(value.number)) &&
+        typeof value.number === "string" &&
+        ["open", "assumed", "answered", "withdrawn"].includes(
+            String(value.state)
+        ) &&
+        [
+            value.text,
+            value.background,
+            value.item,
+            value.assumption,
+            value.askedBy,
+        ].every(isTextOrNone) &&
+        isNumberOrNone(value.closed)
+    )
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isTextOrNone(value: unknown): boolean {
+    return value === undefined || typeof value === "string"
+}
+
+function isTextsOrNone(value: unknown): boolean {
+    return (
+        value === undefined ||
+        (Array.isArray(value) && value.every((one) => typeof one === "string"))
+    )
+}
+
+function isNumberOrNone(value: unknown): boolean {
+    return value === undefined || typeof value === "number"
+}

@@ -1,13 +1,16 @@
 import type { On, RenderElement } from "claude-code"
 
-import { keptQuestions } from "./asking"
+import { keptQuestions } from "./kept"
 import { hasQuestionsBeside } from "./pane"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
+import { isUnmet, meetConversation, shownAsLeft } from "./saved"
 import { countsOf } from "./texts"
 import type { Question } from "./types"
 
 const MOST_ROWS = 6
+/** How long after a drawing its conversation is met, in milliseconds. */
+const AFTER_DRAWING = 50
 
 /**
  * How many rows the strip takes: at most half of those Claude Code allows and an
@@ -22,8 +25,19 @@ export function rowsOf(allowed: number, windowRows: number): number {
 export function drawStrip(on: On): void {
     on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
         if (!isActive() || e.props.hasSurvey) return next(e)
+        // After `/resume` in a running Claude Code, nothing but this drawing tells that
+        // the conversation is another one. A drawing may not change a value itself.
+        if (await isUnmet($))
+            $.clock.after(AFTER_DRAWING, () => meetConversation($))
         const { Box, Text } = $.ui.resolve(e)
         const live = liveQuestions(await keptQuestions($))
+        const left = live.length === 0 ? await shownAsLeft($) : null
+        if (left !== null)
+            return (
+                <Text bold wrap="truncate-end">
+                    {rowOfLeft(left, e.props.bodyColumns)}
+                </Text>
+            ) as RenderElement
         if (live.length === 0 || (await hasQuestionsBeside($, e.surface)))
             return next(e)
         const ordered = [
@@ -33,9 +47,9 @@ export function drawStrip(on: On): void {
         const { maxRows } = e.props
         const rows = rowsOf(maxRows, e.viewport?.rows ?? maxRows)
         const shown = ordered.slice(0, rows - 1)
-        const left = ordered.length - shown.length
+        const unseen = ordered.length - shown.length
         const start = `${countsOf(live)} · /tcw-questions`
-        const whole = left > 0 ? `${start} · ${left} not shown` : start
+        const whole = unseen > 0 ? `${start} · ${unseen} not shown` : start
         // Cutting the row would take the last letters of the command with it.
         const first = whole.length > e.props.bodyColumns ? start : whole
         return (
@@ -51,6 +65,14 @@ export function drawStrip(on: On): void {
             </Box>
         ) as RenderElement
     })
+}
+
+/** What the last session left, in words that leave room for the command. */
+function rowOfLeft(count: number, columns: number): string {
+    const row = (where: string) =>
+        `${count} still open${where} · /tcw-questions back`
+    const whole = row(" from your last session here")
+    return whole.length > columns ? row("") : whole
 }
 
 function rowOf({ number, state, askedBy, text }: Question): string {

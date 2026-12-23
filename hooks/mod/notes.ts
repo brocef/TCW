@@ -1,10 +1,22 @@
 import type { On } from "claude-code"
 
-import { keptQuestions, lineOf } from "./asking"
-import { namedNote, summarizedNote, waitingNote } from "./guidance"
+import { lineOf } from "./asking"
+import {
+    namedNote,
+    returnedNote,
+    summarizedNote,
+    waitingNote,
+} from "./guidance"
+import { changeQuestions, keptQuestions } from "./kept"
 import { isActive } from "./project"
-import { liveQuestions, questionsNamed } from "./questions"
-import type { QuestionList } from "./types"
+import {
+    liveQuestions,
+    questionsNamed,
+    untoldQuestions,
+    withTold,
+} from "./questions"
+import { beforeMessage, saveQuestions } from "./saved"
+import type { Question, QuestionList } from "./types"
 
 /** Where a message of the person's own comes from: the terminal, a phone, an app. */
 const PERSON = ["composer", "bridge", "sdk"]
@@ -14,10 +26,32 @@ export function noteAnswers(on: On): void {
     on("prompt.submit", async ($, e, next) => {
         if (!isActive() || e.isMeta || !PERSON.includes(e.origin.kind))
             return next(e)
-        const note = noteFor(await keptQuestions($), e.text)
-        if (note === null) return next(e)
-        return next({ ...e, context: [...(e.context ?? []), note] })
+        await beforeMessage($)
+        const list = await keptQuestions($)
+        const untold = untoldQuestions(list)
+        const note = [
+            untold.length > 0 ? returnedNote(untold.map(wholeOf)) : null,
+            noteFor(list, e.text),
+        ]
+            .filter((part) => part !== null)
+            .join("\n")
+        if (note === "") return next(e)
+        const sent = await next({ ...e, context: [...(e.context ?? []), note] })
+        if (untold.length > 0 && sent.drop === undefined) {
+            const told = untold.map(({ number }) => number)
+            await changeQuestions($, (last) => withTold(last, told))
+            await saveQuestions($)
+        }
+        return sent
     })
+}
+
+/** A question with its background, for an agent that has not seen it. */
+function wholeOf(question: Question): string {
+    const { background } = question
+    return background === undefined
+        ? lineOf(question)
+        : `${lineOf(question)}\nBackground: ${background}`
 }
 
 /** The note only informs: a number in a message does not say that it is an answer. */
