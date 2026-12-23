@@ -820,6 +820,7 @@ describe("the pane with the questions", () => {
             await start($)
             expect(registered.map(({ name }) => name)).toEqual([
                 "tcw-work-item",
+                "tcw-progress",
             ])
             await run($, "", 80, true, QUESTIONS)
             expect(commands).toEqual([QUESTIONS])

@@ -5,6 +5,7 @@ import type { StageCommand } from "./commands"
 import { itemInHand, noteCommands } from "./hand"
 import { changesItems, knownItems, refreshItems } from "./items"
 import { isActive } from "./project"
+import { readViewAgain } from "./reading"
 
 /**
  * Hears the shell commands and the two skills that say which item is being worked on. The
@@ -25,6 +26,7 @@ export function followCommands(on: On, hasProgress: boolean): void {
         const result = await next(e)
         const after =
             isActive() && changesItems(command) ? refreshItems($) : null
+        if (after !== null && hasProgress) void readViewAgain($)
         const isLeft =
             ("run_in_background" in e && e.run_in_background === true) ||
             hasTask(result.result)

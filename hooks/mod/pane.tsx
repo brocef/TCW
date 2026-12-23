@@ -6,17 +6,20 @@ import type {
     RenderSurface,
 } from "claude-code"
 
+import { handShown, idInHand, itemInHand } from "./hand"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
+import { handParts } from "./progress"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import {
     copyOf,
     goBack,
     goTo,
+    idOf,
     noteSeat,
     placeOf,
     readAgain,
@@ -35,11 +38,12 @@ import {
     nameOf,
     titleOf,
 } from "./texts"
-import type { ItemList, Place, QuestionList } from "./types"
+import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
 const PANE = "tcw"
 const COMMAND = "tcw-work-item"
 const QUESTIONS_COMMAND = "tcw-questions"
+const PROGRESS_COMMAND = "tcw-progress"
 /** Escape then closes the pane: it covers the chat. */
 const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
 /** From this width Claude Code seats a pane beside the chat. */
@@ -89,6 +93,15 @@ export async function addQuestionsCommand($: EngineInterface): Promise<void> {
         description:
             "Read the questions that wait for you, or bring the last session's back",
         argumentHint: "[back]",
+        immediate: true,
+    })
+}
+
+export async function addProgressCommand($: EngineInterface): Promise<void> {
+    await $.command.register({
+        name: PROGRESS_COMMAND,
+        description:
+            "Follow the work item in hand, the subagents and your other sessions",
         immediate: true,
     })
 }
@@ -153,11 +166,25 @@ export function openQuestions(on: On): void {
     })
 }
 
-/** Closes the pane if the questions are in it, once the list has been turned off. */
-export async function closeOnQuestions($: EngineInterface): Promise<void> {
+/** The command of the view that says how the session's work goes. */
+export function openProgress(on: On): void {
+    on("command.run", { command: PROGRESS_COMMAND }, async ($, e, next) => {
+        if (!isActive()) return next(e)
+        await readItemsIfNone($)
+        const id = idInHand(await itemInHand($))
+        return answerOf(
+            await openPane($, { kind: "progress", id }, e.presentation)
+        )
+    })
+}
+
+/** Closes the pane if this is in it, once the setting for it has been turned off. */
+export async function closeOn(
+    $: EngineInterface,
+    part: "questions" | "progress"
+): Promise<void> {
     const { trail } = await shownInPane($)
-    if (trail.some(({ kind }) => kind === "questions"))
-        await $.ui.close({ id: PANE })
+    if (trail.some(({ kind }) => kind === part)) await $.ui.close({ id: PANE })
 }
 
 function answerOf(problem: string | undefined): { text?: string } {
@@ -197,10 +224,15 @@ export function drawPane(on: On): void {
         const list = await knownItems($)
         const place = placeOf(shown)
         if (place === undefined) return <Text dimColor>Nothing to show.</Text>
-        const copy = "id" in place ? copyOf(shown, place.id) : undefined
+        const copy = copyOf(shown, idOf(place) ?? "")
+        const hand = await itemInHand($)
         const questions = await keptQuestions($)
         const text =
-            place.kind === "document" ? documentText(shown) : itemText(copy)
+            place.kind === "document"
+                ? documentText(shown)
+                : place.kind === "item"
+                  ? itemText(copy)
+                  : ""
         const counts = countsOf(liveQuestions(questions))
         const problem =
             place.kind === "document"
@@ -235,7 +267,10 @@ export function drawPane(on: On): void {
             await step
             await scrollToTop($)
         }
-        const open = (label: string, to: Extract<Place, { id: string }>) => (
+        const open = (
+            label: string,
+            to: Extract<Place, { kind: "item" | "document" }>
+        ) => (
             <Button
                 key={`open ${to.kind} ${to.kind === "document" ? to.path : to.id}`}
                 plain
@@ -348,6 +383,16 @@ export function drawPane(on: On): void {
                     )}
                 </Box>
             )
+        const documentsOf = ({ id, documents }: ItemCopy) => (
+            <Box flexDirection="column">
+                <Text dimColor>
+                    {documents.length > 0 ? "Documents" : "No documents"}
+                </Text>
+                {documents.map(({ label, path }) =>
+                    open(`  ${label}`, { kind: "document", id, label, path })
+                )}
+            </Box>
+        )
         const itemsAsked =
             place.kind === "questions" &&
             part === 0 &&
@@ -366,6 +411,19 @@ export function drawPane(on: On): void {
                         move(goTo($, { kind: "item", id }))
                     ))}
                 {!isShort && itemsAsked}
+                {place.kind === "progress" && (
+                    <Box flexDirection="column" flexShrink={0}>
+                        {handParts(
+                            { Box, Text },
+                            list,
+                            hand,
+                            handShown(hand, list),
+                            copy,
+                            (label, id) => open(label, { kind: "item", id })
+                        )}
+                        {copy !== undefined && documentsOf(copy)}
+                    </Box>
+                )}
                 {place.kind === "item" && copy !== undefined && part === 0 && (
                     <Box flexDirection="column" flexShrink={0}>
                         {copy.priority !== null && (
@@ -380,19 +438,7 @@ export function drawPane(on: On): void {
                         )}
                         {links("Children", copy.children)}
                         {links("Blocked by", copy.blockedBy)}
-                        <Text dimColor>
-                            {copy.documents.length > 0
-                                ? "Documents"
-                                : "No documents"}
-                        </Text>
-                        {copy.documents.map(({ label, path }) =>
-                            open(`  ${label}`, {
-                                kind: "document",
-                                id: copy.id,
-                                label,
-                                path,
-                            })
-                        )}
+                        {documentsOf(copy)}
                     </Box>
                 )}
                 {typeof shownPart === "string"

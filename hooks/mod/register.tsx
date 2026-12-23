@@ -4,20 +4,22 @@ import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
 import { refreshItems, whenItemsChange } from "./items"
 import { drawLabel } from "./label"
-import { followHand } from "./hand"
+import { followHand, idInHand, whenHandChanges } from "./hand"
 import { forgetTexts } from "./mentions"
 import {
     addCommand,
+    addProgressCommand,
     addQuestionsCommand,
-    closeOnQuestions,
+    closeOn,
     drawPane,
     learnVersion,
+    openProgress,
     openQuestions,
 } from "./pane"
 import { isFromPerson, noteAnswers, repeatAfterCompaction } from "./notes"
 import { followMentions } from "./picker"
 import { enterProject, isActive } from "./project"
-import { forgetReads } from "./reading"
+import { forgetReads, turnViewTo } from "./reading"
 import { drawTitles } from "./replies"
 import { endConversation, meetConversation, removeOldFiles } from "./saved"
 import { drawStrip } from "./strip"
@@ -72,7 +74,10 @@ export const register: Register = (on, options) => {
         drawStrip(on)
         openQuestions(on)
     }
-    if (hasProgress) drawLabel(on)
+    if (hasProgress) {
+        drawLabel(on)
+        openProgress(on)
+    }
 }
 
 async function start(
@@ -90,13 +95,18 @@ async function start(
         await registerTools($)
         await meetConversation($)
     }
+    if (hasProgress) {
+        await addProgressCommand($)
+        whenItemsChange((list) => void followHand($, list))
+        whenHandChanges((hand) => void turnViewTo($, idInHand(hand)))
+    }
     // Also with the list turned off, so that no file stays for good.
     void removeOldFiles($)
     await learnTerminal($)
     await learnVersion($)
     await forgetReads($)
-    if (hasProgress) whenItemsChange((list) => void followHand($, list))
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
-    if (!hasQuestions) await closeOnQuestions($)
+    if (!hasQuestions) await closeOn($, "questions")
+    if (!hasProgress) await closeOn($, "progress")
 }

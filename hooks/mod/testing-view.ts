@@ -1,0 +1,154 @@
+import type { On, RenderSurface } from "claude-code"
+import type { Engine } from "claude-code/testing"
+
+import type { Reply } from "./testing"
+import { FULL_ITEM, LISTED, TERMINAL, json, machine } from "./testing"
+
+const SPEC = "/w/app/i/spec.md"
+
+const PROPS = {
+    title: "TCW",
+    isFocused: true,
+    bodyColumns: 80,
+    placement: "full",
+    scroll: { offset: 0, bodyRows: 22 },
+    view: {},
+} as const
+
+const ON_SCREEN = { isShown: true, isFocused: true, isPlaced: true }
+
+/**
+ * A session in a terminal that can open `/tcw-progress`. `all` says what `tcw` answers and
+ * may be changed at any time, and `panes` what is on screen: taking the pane out of it is
+ * what closing it does, since a test cannot raise the event of that.
+ */
+export function viewing(
+    on: On,
+    surfaces: RenderSurface[] = ["terminal"],
+    root = "/w/app"
+) {
+    const all = {
+        project: { stdout: "id: app\n" } as Reply,
+        list: (): Reply | Promise<Reply> => json(LISTED),
+        show: (_name: string): Reply | Promise<Reply> => json(FULL_ITEM),
+        documents: json({ documents: FULL_ITEM.documents }) as Reply,
+    }
+    const panes: ({ id: string; title: string } & typeof ON_SCREEN)[] = []
+    const beneath = machine(
+        on,
+        (args) => {
+            if (args[0] === "project") return all.project
+            if (args[1] === "list") return all.list()
+            return args[1] === "show"
+                ? all.show(args.at(-1) ?? "")
+                : all.documents
+        },
+        root
+    )
+    const { clock } = beneath
+    const closed: string[] = []
+    on("ui.open", () => {
+        if (panes.length === 0)
+            panes.push({ id: "tcw", title: "TCW", ...ON_SCREEN })
+        return { value: { isPlaced: true } }
+    })
+    on("ui.close", (_, e) => {
+        closed.push(e.id)
+        panes.length = 0
+        return { value: undefined }
+    })
+    on("ui.panes", () => ({ value: panes }))
+    on("session.surfaces", () => ({ value: surfaces }))
+    on("fs.read", (_, e) =>
+        e.path === SPEC ? { value: "Its words." } : { deny: "ENOENT" }
+    )
+    const commands: string[] = []
+    on("command.run", (_, e) => {
+        commands.push(e.command)
+        return {}
+    })
+    on("prompt.submit", (_, e) => ({ text: e.text, context: e.context }))
+    on("session.end", (_, e) => ({ sessionId: e.sessionId }))
+
+    const start = async ($: Engine) => {
+        await $.session.start(TERMINAL)
+        await clock.settle()
+    }
+    /** Runs a slash command, the view's own when none is named. */
+    const type = async ($: Engine, command = "tcw-progress", args = "") => {
+        const result = await $.command.run({
+            command,
+            args,
+            origin: { kind: "composer" },
+            presentation: { isFullscreen: true, columns: 80 },
+        } as never)
+        await clock.settle()
+        return result
+    }
+    /** Runs a shell command as Claude does. */
+    const run = async ($: Engine, command: string, more: object = {}) => {
+        await $.tool.call({ tool: "Bash", command, ...more } as never)
+        await clock.settle()
+    }
+    const say = async ($: Engine, more: object = {}) => {
+        await $.prompt.submit({
+            text: "Go on.",
+            origin: { kind: "composer" },
+            wait: false,
+            ...more,
+        } as never)
+    }
+    const drawn = async ($: Engine) => {
+        const ui = await $.ui.mount({
+            plugin: "tcw",
+            surface: "terminal",
+            viewport: { columns: 80, rows: 24, isFullscreen: true },
+            component: "Pane",
+            requestId: "tcw",
+            props: PROPS,
+        })
+        const words = [
+            ...(await ui.findAll({ type: "Text" })),
+            ...(await ui.findAll({ type: "Button" })),
+            ...(await ui.findAll({ type: "Markdown" })),
+        ].map((one) => one.text)
+        return { ui, words }
+    }
+    /** What the pane shows now, one text after another. */
+    const text = async ($: Engine) => {
+        const { ui, words } = await drawn($)
+        await ui.unmount()
+        return words.join("\n")
+    }
+    /** Presses the button with this label. */
+    const press = async ($: Engine, label: string) => {
+        const { ui } = await drawn($)
+        const found = (await ui.findAll({ type: "Button" })).find(
+            (one) => one.text.trim() === label
+        )
+        if (found?.key === undefined) throw new Error(`no button ${label}`)
+        await ui.press({ key: found.key })
+        await ui.unmount()
+        await clock.settle()
+    }
+    const shows = () =>
+        beneath.runs
+            .filter((args) => args[1] === "show")
+            .map((args) => args.at(-1))
+    const lists = () => beneath.runs.filter((args) => args[1] === "list").length
+    return {
+        ...beneath,
+        all,
+        panes,
+        closed,
+        commands,
+        start,
+        type,
+        run,
+        say,
+        text,
+        press,
+        shows,
+        lists,
+    }
+}

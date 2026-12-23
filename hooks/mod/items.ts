@@ -137,12 +137,20 @@ async function readItems($: EngineInterface): Promise<ItemList> {
         const project = await readProject($)
         site = project.isAnswered ? project.value.site : null
     }
+    corrected.clear()
     const answer = await readList($, site ?? null)
     const readAt = await $.clock.now()
     // A failed read leaves the last list, with its time, beside the problem.
     const list = await update($, items, (last) =>
         answer.isAnswered
-            ? { items: answer.value, readAt, problem: null }
+            ? {
+                  items: answer.value.map((item) => ({
+                      ...item,
+                      ...corrected.get(item.id),
+                  })),
+                  readAt,
+                  problem: null,
+              }
             : { ...last, problem: answer.problem }
     )
     tell(list)
@@ -150,17 +158,20 @@ async function readItems($: EngineInterface): Promise<ItemList> {
     return list
 }
 
+/** What was read of single items since the last read of the list began. */
+const corrected = new Map<string, Omit<ListedItem, "address">>()
+
 /** Puts what was just read of an item into the kept list, and answers the list. */
 export async function correctItem(
     $: EngineInterface,
     { id, key, title, stage, blockedBy }: ItemCopy
 ): Promise<ItemList> {
-    const list = await update($, items, (last) => ({
+    const read = { id, key, title, stage, blockedBy }
+    corrected.set(id, read)
+    return update($, items, (last) => ({
         ...last,
         items: last.items.map((item) =>
-            item.id === id ? { ...item, key, title, stage, blockedBy } : item
+            item.id === id ? { ...item, ...read } : item
         ),
     }))
-    tell(list)
-    return list
 }

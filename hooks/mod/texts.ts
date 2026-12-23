@@ -11,6 +11,7 @@ export function titleOf(
 ): string {
     if (place.kind === "picker") return "Items mentioned in this conversation"
     if (place.kind === "questions") return "Questions for you"
+    if (place.id === null) return "Progress of work"
     const title = copy?.title ?? itemNamed(list, place.id)?.title ?? place.id
     return clean(place.kind === "document" ? `${title}: ${place.label}` : title)
 }
@@ -55,7 +56,7 @@ export function nameOf(list: ItemList, id: string): string {
     return clean(`${item.key ?? folderOf(id)}  ${item.title}`)
 }
 
-function timeOf(at: number): string {
+export function timeOf(at: number): string {
     return new Date(at).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",

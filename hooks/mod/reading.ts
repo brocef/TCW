@@ -1,6 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
+import { noteRead } from "./hand"
 import { correctItem, itemNamed, knownItems, refreshItems } from "./items"
 import { readDocuments, readItem } from "./tcw"
 import type { ItemCopy, Pane, Place } from "./types"
@@ -32,8 +33,10 @@ export function placeOf(shown: Pane): Place | undefined {
 }
 
 /** The item a place belongs to. The picker and the questions belong to none. */
-function idOf(place: Place | undefined): string | undefined {
-    return place !== undefined && "id" in place ? place.id : undefined
+export function idOf(place: Place | undefined): string | undefined {
+    return place !== undefined && "id" in place
+        ? (place.id ?? undefined)
+        : undefined
 }
 
 /** Keeps whether the pane is beside the chat. */
@@ -88,21 +91,52 @@ function at(last: Pane, trail: Place[]): Pane {
 /** Reads what is on screen: the item, and the document when one is open. */
 export async function readPlace($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined || !("id" in place)) return
-    if (place.kind === "document") return readFile($, place.path)
-    await readItemOf($, place.id)
+    const id = idOf(place)
+    if (id === undefined) return
+    if (place?.kind === "document") return readFile($, place.path)
+    await readItemOf($, id)
+}
+
+/** Reads the view's item again when the view is on screen: a command changed an item. */
+export async function readViewAgain($: EngineInterface): Promise<void> {
+    if (placeOf(await read($, pane))?.kind === "progress") await readPlace($)
+}
+
+/**
+ * Has the view show this item from now on, also while a document that was opened from it is
+ * on screen. An item that comes in hand is read at once.
+ */
+export async function turnViewTo(
+    $: EngineInterface,
+    id: string | null
+): Promise<void> {
+    let isTurned = false
+    await update($, pane, (last) => {
+        isTurned = last.trail.some(
+            (place) => place.kind === "progress" && place.id !== id
+        )
+        if (!isTurned) return last
+        const trail = last.trail.map((place) =>
+            place.kind === "progress" ? { ...place, id } : place
+        )
+        return placeOf(last)?.kind === "progress"
+            ? { ...at(last, trail), isReading: false }
+            : { ...last, trail }
+    })
+    if (isTurned && id !== null) await readItemOf($, id)
 }
 
 /** What `r` does: reads the item again, and the document when one is open. In the
  * picker, it reads the list of items again. */
 export async function readAgain($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined || !("id" in place)) {
-        await refreshItems($)
-        return
-    }
-    await readItemOf($, place.id)
-    if (place.kind === "document") await readFile($, place.path)
+    const id = idOf(place)
+    // In the view, its blockers' stages come from the list too.
+    const list =
+        id === undefined || place?.kind === "progress" ? refreshItems($) : null
+    if (id !== undefined) await readItemOf($, id)
+    if (place?.kind === "document") await readFile($, place.path)
+    await list
 }
 
 /** How many reads of items were asked for: each read's own number. */
@@ -133,7 +167,7 @@ async function readItemOf($: EngineInterface, name: string): Promise<void> {
         answeredReads.set(answer.value.id, thisRead)
         const copy = { ...answer.value, readAt }
         await update($, pane, (last) => settled(last, name, copy, null))
-        await correctItem($, copy)
+        await noteRead($, copy, await correctItem($, copy))
         return
     }
     // The documents do not need Jira, so they may still be there to read.

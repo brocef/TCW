@@ -49,6 +49,7 @@ const STARTED = [
     "/tcw-questions",
     "ask_questions",
     "close_questions",
+    "/tcw-progress",
     "tcw work list --all --json",
 ]
 
@@ -96,7 +97,11 @@ test(
         const { did, clock } = machine(on, "/w/app", PROJECT)
         await $.session.start(TERMINAL)
         await clock.settle()
-        expect(did).toEqual(["/tcw-work-item", "tcw work list --all --json"])
+        expect(did).toEqual([
+            "/tcw-work-item",
+            "/tcw-progress",
+            "tcw work list --all --json",
+        ])
     }
 )
 

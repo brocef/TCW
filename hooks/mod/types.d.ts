@@ -41,6 +41,8 @@ export type ItemCopy = {
 export type Place =
     | { kind: "picker" }
     | { kind: "questions" }
+    /** What the session works on. Its ID is that of the item in hand. */
+    | { kind: "progress"; id: string | null }
     | { kind: "item"; id: string }
     | { kind: "document"; id: string; path: string; label: string }
 
