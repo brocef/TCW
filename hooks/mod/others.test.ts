@@ -164,6 +164,27 @@ describe("the other sessions in the view", () => {
         expect(await text($)).not.toContain("/w/lib")
     })
 
+    test("say the day too when their entry is not of today", async ($, on) => {
+        const { start, type, text, put, clock } = viewing(on)
+        await start($)
+        const at = clock.now() - 3 * DAY
+        put("s2", { at })
+        put("s3", { at: clock.now() - 1000, folder: "/w/app-3" })
+        await type($)
+        const time = (one: number) =>
+            new Date(one).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+            })
+        const day = new Date(at).toLocaleDateString([], {
+            month: "short",
+            day: "numeric",
+        })
+        const shown = lines(await text($))
+        expect(shown).toContain(`as of ${day}, ${time(at)} · /w/app-2`)
+        expect(shown).toContain(`as of ${time(clock.now() - 1000)} · /w/app-3`)
+    })
+
     test("have no number of questions when that part is off in them", async ($, on) => {
         const { start, type, text, store, areOpen } = viewing(on)
         await start($)
@@ -405,6 +426,24 @@ describe("the view says", () => {
         const shown = await text($)
         expect(shown).toContain("could not be read or written: read-only")
         expect(shown).toContain("/w/app-2")
+    })
+
+    test("whose sessions it lists while this project is not known", async ($, on) => {
+        const { start, type, text, press, put, project } = viewing(on)
+        project.answer = { exitCode: 1, stderr: "no such project\n" }
+        await start($)
+        put("s2", { project: "lib" })
+        await type($)
+        const shown = await text($)
+        expect(shown).toContain("/w/app-2")
+        expect(shown).toContain("Other sessions of all projects")
+        // The key would change nothing.
+        expect(shown).not.toContain("show ")
+        project.answer = { stdout: "id: app\n" }
+        await press($, "read again")
+        expect(await text($)).toContain("Other sessions of this project")
+        expect(await text($)).toContain("show all projects")
+        expect(await text($)).not.toContain("/w/app-2")
     })
 
     test("why this session has no entry, and r tries again", async ($, on) => {

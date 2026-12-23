@@ -201,7 +201,11 @@ function answerOf(problem: string | undefined): { text?: string } {
         : { text: `The pane could not be opened: ${problem}` }
 }
 
-export function drawPane(on: On): void {
+/**
+ * Draws the pane, whatever is in it. `hasProgress` says whether the view of the work can
+ * be opened there.
+ */
+export function drawPane(on: On, hasProgress: boolean): void {
     on("command.run", { command: COMMAND }, async ($, e, next) => {
         if (!isActive()) return next(e)
         await readItemsIfNone($)
@@ -232,7 +236,14 @@ export function drawPane(on: On): void {
         const shown = await shownInPane($)
         const list = await knownItems($)
         const place = placeOf(shown)
-        if (place === undefined) return <Text dimColor>Nothing to show.</Text>
+        if (place === undefined)
+            return (
+                <Text>
+                    /clear and /resume empty this. To fill it again, type{" "}
+                    {hasProgress && `/${PROGRESS_COMMAND} or `}/{COMMAND}. To
+                    close it, press Ctrl+X, then X.
+                </Text>
+            )
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
         const isView = place.kind === "progress"
@@ -253,7 +264,9 @@ export function drawPane(on: On): void {
                   ? list.problem
                   : place.kind === "questions"
                     ? null
-                    : shown.problem
+                    : place.id === null
+                      ? list.problem
+                      : shown.problem
         // Claude Code refuses the whole window while the prompt holds text.
         const canGrow =
             isSince(FILLS_THE_WINDOW_SINCE) &&
@@ -459,10 +472,14 @@ export function drawPane(on: On): void {
                             hand,
                             handShown(hand, list),
                             copy,
+                            watched.readAt ?? hand.refused?.at ?? 0,
                             (label, id) => open(label, { kind: "item", id })
                         )}
                         {copy !== undefined && documentsOf(copy)}
                     </Box>
+                )}
+                {isView && watched.readAt === null && (
+                    <Text>Looking for subagents and other sessions…</Text>
                 )}
                 {isView &&
                     watched.readAt !== null &&

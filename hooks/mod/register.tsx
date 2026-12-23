@@ -55,14 +55,15 @@ export const register: Register = (on, options) => {
         else if (e.surface !== null) void removeOwnEntry($)
         return next(e)
     })
-    if (!isOn) return
 
     // One whose screen joins later: the desktop app and VS Code. Under
     // `claude -p` no screen ever does, so nothing starts there.
     on("session.attach", async ($, e, next) => {
-        await start($, hasQuestions, hasProgress)
+        if (isOn) await start($, hasQuestions, hasProgress)
+        else void removeOwnEntry($)
         return next(e)
     })
+    if (!isOn) return
 
     // `/clear`, for one, ends a conversation and not the program.
     on("session.end", async ($, e, next) => {
@@ -87,7 +88,7 @@ export const register: Register = (on, options) => {
 
     followCommands(on, hasProgress)
     followMentions(on)
-    drawPane(on)
+    drawPane(on, hasProgress)
     if (options.titles_in_replies !== false) drawTitles(on)
     if (hasQuestions) {
         answerTools(on)

@@ -125,7 +125,12 @@ export async function noteRead(
         return printed?.stage === last.printed?.stage &&
             isSame(known, last.known)
             ? last
-            : { ...last, known, printed }
+            : {
+                  ...last,
+                  known,
+                  printed,
+                  refused: isMoved(last.known, known) ? null : last.refused,
+              }
     })
 }
 
@@ -149,7 +154,18 @@ function followed(last: Hand, list: ItemList): Hand {
         listed !== undefined &&
         !last.printed.before.includes(listed.stage)
     if (!isOvertaken && isSame(known, last.known)) return last
-    return { ...last, known, printed: isOvertaken ? null : last.printed }
+    const refused = isMoved(last.known, known) ? null : last.refused
+    return {
+        ...last,
+        known,
+        printed: isOvertaken ? null : last.printed,
+        refused,
+    }
+}
+
+/** Whether an item came to another stage, so that its last move is not the one refused. */
+function isMoved(before: Hand["known"], now: Hand["known"]): boolean {
+    return before.stage !== null && now.stage !== before.stage
 }
 
 function isSame(one: Hand["known"], other: Hand["known"]): boolean {

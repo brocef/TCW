@@ -39,6 +39,34 @@ describe("the subagents in the view", () => {
         expect(words).toMatch(/Two · running · started \d+ s ago$/m)
     })
 
+    test("have no stage of an item they moved, if the last stage was another item's", async ($, on) => {
+        const { start, type, text, run, spawn } = viewing(on)
+        await start($)
+        await spawn($, "a1", "One")
+        await spawn($, "a2", "Two")
+        await run($, `${STAGE} spec APP-2`, { agentId: "a1" })
+        await run($, "tcw work advance APP-4", { agentId: "a1" })
+        await run($, `${STAGE} spec APP-2`, { agentId: "a2" })
+        // The same item by another of its names.
+        await run($, "tcw work advance APP-2-sort-orders", { agentId: "a2" })
+        await type($)
+        const words = await text($)
+        expect(words).toMatch(/One · .* ago · APP-4$/m)
+        expect(words).toMatch(/Two · .* ago · APP-2 spec$/m)
+    })
+
+    test("have no shell variable for an item, also before the list was read", async ($, on) => {
+        const { start, type, text, run, spawn, all } = viewing(on)
+        all.list = () => ({ exitCode: 5, stderr: "Jira cannot be reached" })
+        await start($)
+        await spawn($, "a1", "One")
+        await run($, `${STAGE} spec APP-2`, { agentId: "a1" })
+        await run($, `${STAGE} qa "$item"`, { agentId: "a1" })
+        await run($, `${STAGE} qa "$(head -1 items)"`, { agentId: "a1" })
+        await type($)
+        expect(await text($)).toMatch(/One · .* ago · APP-2 spec$/m)
+    })
+
     test("have the item of the stage-prompt skill they loaded", async ($, on) => {
         const { start, type, text, spawn } = viewing(on)
         await start($)

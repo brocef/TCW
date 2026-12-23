@@ -378,3 +378,59 @@ describe("the command", () => {
         expect(commands).toEqual(["tcw-progress"])
     })
 })
+
+test("with no item and a list of items that cannot be read, the view says why", async ($, on) => {
+    const { start, run, type, text, all } = viewing(on)
+    all.list = () => ({ exitCode: 5, stderr: "Jira cannot be reached" })
+    await start($)
+    await run($, STAGE)
+    await type($)
+    const words = await text($)
+    expect(words).toContain(NO_ITEM)
+    expect(words).toContain("Jira cannot be reached")
+})
+
+test("until the subagents and sessions were read, the view says that it looks for them", async ($, on) => {
+    const { start, type, text, claude, clock } = viewing(on)
+    const LOOKS = "Looking for subagents and other sessions…"
+    await start($)
+    const { answer } = claude
+    claude.answer = async () => {
+        await clock.sleep(3000)
+        return answer()
+    }
+    await type($)
+    expect(await text($)).toContain(LOOKS)
+    await clock.advance(3000)
+    expect(await text($)).not.toContain(LOOKS)
+    expect(await text($)).toContain("No other session is known.")
+})
+
+describe("a pane that /clear emptied", () => {
+    const seen = async (
+        { start, run, type, text, forget }: ReturnType<typeof viewing>,
+        $: Parameters<ReturnType<typeof viewing>["text"]>[0]
+    ) => {
+        await start($)
+        await run($, STAGE)
+        await type($, "tcw-work-item", "APP-2")
+        forget("pane")
+        return text($)
+    }
+
+    test("says how to fill it again and how to close it", async ($, on) => {
+        const words = await seen(viewing(on), $)
+        expect(words).toContain("type /tcw-progress or /tcw-work-item.")
+        expect(words).toContain("press Ctrl+X, then X.")
+    })
+
+    test(
+        "names no command that is turned off",
+        { options: { progress: false } },
+        async ($, on) => {
+            const words = await seen(viewing(on), $)
+            expect(words).toContain("type /tcw-work-item.")
+            expect(words).not.toContain("tcw-progress")
+        }
+    )
+})

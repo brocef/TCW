@@ -2,7 +2,7 @@ import type { Elements, RenderElement } from "claude-code"
 
 import type { Shown } from "./hand"
 import { folderOf, itemNamed } from "./items"
-import { agoOf, clean, nameOf, shortName, timeOf, workOf } from "./texts"
+import { agoOf, clean, momentOf, nameOf, shortName, workOf } from "./texts"
 import type {
     AgentRow,
     Hand,
@@ -28,6 +28,7 @@ export function handParts(
     { refused }: Hand,
     shown: Shown | null,
     copy: ItemCopy | undefined,
+    now: number,
     linkTo: (label: string, id: string) => RenderElement
 ): RenderElement {
     if (shown === null)
@@ -45,7 +46,7 @@ export function handParts(
             {refused !== null && (
                 <Box flexDirection="column" paddingBottom={1}>
                     <Text color="warning">
-                        {`The last move did not change the stage, at ${timeOf(refused.at)}:`}
+                        {`The last move did not change the stage, at ${momentOf(refused.at, now)}:`}
                     </Text>
                     <Text>
                         {refused.said || "The command printed nothing."}
@@ -122,7 +123,10 @@ export function otherParts(
     open: (id: string) => Promise<void>,
     turn: (isAll: boolean) => Promise<void>
 ): RenderElement {
-    const { isAll, problems } = watched
+    const { problems, project } = watched
+    const now = watched.readAt ?? 0
+    // While this project is not known, no session can be told to be of it.
+    const isAll = watched.isAll || project === null
     const rows = othersShown(watched)
     const said = [
         problems.project !== null &&
@@ -158,12 +162,14 @@ export function otherParts(
                     )}
                     <Text
                         dimColor
-                    >{`    ${whereOf(row, columns - 4 - KEPT)}`}</Text>
+                    >{`    ${whereOf(row, now, columns - 4 - KEPT)}`}</Text>
                 </Box>
             ))}
-            <Button key="all" plain hotkey="a" onPress={() => turn(!isAll)}>
-                {isAll ? "show this project only" : "show all projects"}
-            </Button>
+            {project !== null && (
+                <Button key="all" plain hotkey="a" onPress={() => turn(!isAll)}>
+                    {isAll ? "show this project only" : "show all projects"}
+                </Button>
+            )}
         </Box>
     )
 }
@@ -194,8 +200,8 @@ function otherRow(
 }
 
 /** When a session wrote its entry, and its folder, of which the end says most. */
-function whereOf({ entry }: OtherRow, columns: number): string {
-    const time = `as of ${timeOf(entry.at)} · `
+function whereOf({ entry }: OtherRow, now: number, columns: number): string {
+    const time = `as of ${momentOf(entry.at, now)} · `
     const folder = clean(entry.folder).replace(/\s/g, " ")
     const room = Math.max(10, columns - time.length)
     return time + (folder.length > room ? `…${folder.slice(1 - room)}` : folder)

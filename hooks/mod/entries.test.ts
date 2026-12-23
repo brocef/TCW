@@ -247,6 +247,29 @@ describe("no entry is written", () => {
             }
         )
 
+    for (const setting of ["progress", "interface"])
+        test(
+            `and one from before goes when a screen joins later, with the ${setting} setting off`,
+            { options: { [setting]: false } },
+            async ($, on) => {
+                const { store, clock } = viewing(on, ["desktop"])
+                on("session.attach", (_, e) => ({ clientId: e.clientId }))
+                store.set(KEY, { ...FIRST, at: 1 })
+                const headless = { cwd: "/w/app", surface: null }
+                await $.session.start({
+                    ...headless,
+                    isInteractive: false,
+                } as never)
+                expect(store.has(KEY)).toBe(true)
+                await $.session.attach({
+                    surface: "desktop",
+                    clientId: "desktop:default",
+                })
+                await clock.settle()
+                expect(store.has(KEY)).toBe(false)
+            }
+        )
+
     test("outside a TCW project", async ($, on) => {
         const { start, say, store, clock } = viewing(on, ["terminal"], "/else")
         await start($)

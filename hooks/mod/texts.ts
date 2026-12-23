@@ -66,6 +66,17 @@ export function timeOf(at: number): string {
     })
 }
 
+/** A time, with its day when that is not the day of `now`. */
+export function momentOf(at: number, now: number): string {
+    const isSameDay =
+        new Date(at).toDateString() === new Date(now).toDateString()
+    const day = new Date(at).toLocaleDateString([], {
+        month: "short",
+        day: "numeric",
+    })
+    return isSameDay ? timeOf(at) : `${day}, ${timeOf(at)}`
+}
+
 /** An item's folder name without its date, cut to fit. */
 export function shortName(id: string): string {
     const name = folderOf(id).replace(/^\d{4}-\d{2}-\d{2}-/, "")

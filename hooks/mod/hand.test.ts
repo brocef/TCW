@@ -359,6 +359,19 @@ describe("a move that did not happen", () => {
         expect(await label($)).toBe("APP-1 plan")
     })
 
+    test("is not said any more once the item is at another stage, as after a subagent's move", async ($, on) => {
+        const { start, run, label, tool, all } = session(on)
+        await start($)
+        tool.answer = () => REFUSED
+        await run($, MOVE)
+        await run($, "tcw work edit APP-1 --title x", { agentId: "a1" })
+        expect(await label($)).toBe("APP-1 plan, not moved")
+        tool.answer = () => printing("implement")
+        all.items = [record("APP-1", "Orders", { stage: "implement" })]
+        await run($, MOVE, { agentId: "a1" })
+        expect(await label($)).toBe("APP-1 implement")
+    })
+
     test("is not judged in the background, by a subagent or as a dry run", async ($, on) => {
         const { start, run, label, tool } = session(on)
         await start($)

@@ -45,7 +45,7 @@ const SAVED = /\/tcw-questions\//
 /** What Claude Code empties when it swaps another conversation in. */
 const KEPT = ["questions", "conversation", "hand"] as const
 /** The list of items goes too, but a session reads it again at once. */
-const EMPTIED = [...KEPT, "items"] as const
+const EMPTIED = [...KEPT, "items", "pane"] as const
 
 export const TERMINAL = {
     cwd: "/w/app",

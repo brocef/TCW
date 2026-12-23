@@ -16,11 +16,11 @@ const NOTHING_SEEN: AgentSeen = { startedAt: null, item: null, stage: null }
 async function noteAgent(
     $: EngineInterface,
     id: string,
-    more: Partial<AgentSeen>
+    change: (last: AgentSeen) => AgentSeen
 ): Promise<void> {
     await update($, seen, (last) => ({
         ...last,
-        [id]: { ...NOTHING_SEEN, ...last[id], ...more },
+        [id]: change(last[id] ?? NOTHING_SEEN),
     }))
 }
 
@@ -28,10 +28,13 @@ async function noteAgent(
 export function noteStarts(on: On): void {
     on("agent.spawn", async ($, e, next) => {
         const started = await next(e)
-        if (isActive() && started.agentId !== undefined)
-            await noteAgent($, started.agentId, {
-                startedAt: await $.clock.now(),
-            })
+        if (isActive() && started.agentId !== undefined) {
+            const startedAt = await $.clock.now()
+            await noteAgent($, started.agentId, (last) => ({
+                ...last,
+                startedAt,
+            }))
+        }
         return started
     })
 }
@@ -48,15 +51,22 @@ export async function noteAgentCommands(
         .filter(
             ({ name, isDryRun }) =>
                 !isDryRun &&
+                !/[$`]/.test(name) &&
                 (list.readAt === null ||
                     itemNamed(list, name) !== undefined ||
-                    /^[^/$]+\.work\/[^$]+$/.test(name))
+                    /^[^/]+\.work\/./.test(name))
         )
         .at(-1)
     if (last === undefined) return
     const { name: item, stage } = last
-    // A move loads no stage.
-    await noteAgent($, id, stage === null ? { item } : { item, stage })
+    const idOf = (name: string | null) =>
+        name === null ? null : (itemNamed(list, name)?.id ?? name)
+    // A move loads no stage, and the one loaded for another item is not this item's.
+    await noteAgent($, id, (last) => ({
+        ...last,
+        item,
+        stage: stage ?? (idOf(last.item) === idOf(item) ? last.stage : null),
+    }))
 }
 
 /** The calls of the `stage-subagent` skill that run now. */
