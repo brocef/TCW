@@ -1,0 +1,80 @@
+"""Where TCW's skills and procedure ask a choice (TCW-273 rules 4 and 5,
+criterion 7). That an agent follows the wording cannot be tested here."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tcw.work.choices import CHOICES
+
+REPO = Path(__file__).resolve().parents[1]
+
+#: The three places that ask, with the choice each asks.
+PLACES = {
+    "skills/extras-autonomous-work/SKILL.md": "pick-items",
+    "skills/commands-drive-work-to-completion/SKILL.md": "run-stages",
+    "tcw/work/procedures/audit-backlog.md": "settle-audit",
+}
+
+#: Rule 5 of the spec, word for word, and the rest of the rule it stands in.
+AUDIT_RULE = """\
+**An audit asks before changing the board**, with the `settle-audit` choice, for every item it
+recommends a change to. Each item gets its own answer, picked or in words. In words, one answer may
+cover one kind of change, such as "yes to the tag edits", or the discards when the question named
+each of them. Asking once for everything is a blanket yes on decisions that deserve thought: when
+the person says yes to everything, ask again by kind. Discard an item only when the answer says so, or
+is "Do what the audit recommends" for an item whose note begins with "Discard:". Otherwise ask again,
+naming it. Ask in words about a finding that belongs to no item. It names every item by its
+full identifier, and a change it recommends to another project's item is
+written to run in the project that owns it, starting
+`tcw -C tcw://<id>.path/`."""
+
+
+def flat(path: str) -> str:
+    return " ".join((REPO / path).read_text(encoding="utf-8").split())
+
+
+@pytest.mark.parametrize("path", PLACES)
+def test_each_place_names_the_command_on_a_line_of_its_own(path):
+    text = (REPO / path).read_text(encoding="utf-8")
+    blocks = re.findall(r"```sh\n(.*?)```", text, flags=re.DOTALL)
+    [block] = [b for b in blocks if "tcw work choice" in b]
+    assert block.startswith(f"tcw work choice {PLACES[path]} ")
+    assert block.count("\n") == 1, "the command shares its block with another"
+    assert "'" in block and '"' not in block
+
+
+@pytest.mark.parametrize("path", PLACES)
+def test_each_place_says_how_to_quote_a_note_and_what_to_do_without_the_command(path):
+    said = flat(path)
+    assert "in single quotes" in said
+    assert "has no such command, ask in your own words" in said
+
+
+@pytest.mark.parametrize("path", PLACES)
+def test_no_place_states_a_default_options_label(path):
+    """A copy would go on being offered after a project changed the options."""
+    said = flat(path).lower()
+    stated = [o.label for c in CHOICES.values() for o in c.options
+              if re.search(rf"\b{re.escape(o.label.lower())}\b", said)]
+    assert stated == []
+
+
+def test_an_unattended_run_asks_only_which_items():
+    for path in ("skills/extras-autonomous-work/SKILL.md",
+                 "tcw/work/procedures/unattended-work.md"):
+        assert "run-stages" not in flat(path), path
+
+
+def test_the_work_skill_holds_the_audits_rule_word_for_word():
+    said = flat("skills/work/SKILL.md")
+    assert " ".join(AUDIT_RULE.split()) in said
+    for old in ("grouped by kind", "Asking per item is unusable"):
+        assert old not in said
+
+
+def test_the_audit_says_how_a_note_begins():
+    said = flat("tcw/work/procedures/audit-backlog.md")
+    for wanted in ('"Discard:"', '"Tag:"', "a discard first", "ordered by kind of change"):
+        assert wanted in said, wanted

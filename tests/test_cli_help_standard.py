@@ -33,7 +33,7 @@ SURFACE = {
     "capabilities procedure", "taxonomy procedure",
     "work new", "work list", "work show", "work path", "work edit", "work advance",
     "work discard", "work comment", "work rename", "work move", "work stage prompt",
-    "work procedure", "work lifecycle", "work docs", "work tags list", "work tags add",
+    "work procedure", "work choice", "work lifecycle", "work docs", "work tags list", "work tags add",
     "work tags rm", "work tickets list", "work tickets adopt",
     # TCW 4.0's `tcw project` group (TCW-115 Design 1.1).
     "project new", "project list", "project config", "project provision", "project path",

@@ -803,6 +803,52 @@ def _procedure(args) -> int:
                              args.no_exec)
 
 
+def _asked(texts: list[str], root: Path) -> list:
+    """The items `tcw work choice` was given, each `<item>` or `<item>=<note>`,
+    found as `tcw work path` finds one, so the backend is not contacted. No
+    item's name holds a `=`. The active project's backend is opened once."""
+    from tcw.work.choices import Asked, note_of
+    opened: list[WorkBackend] = []
+
+    def active() -> WorkBackend:
+        if not opened:
+            opened.append(open_backend(root))
+        return opened[0]
+
+    found: dict[Slug, Asked] = {}
+    for text in texts:
+        name, _, note = text.partition("=")
+        slug, backend = resolve_work_input(name, active, root)
+        if not backend.is_item_folder(slug.folder):
+            backend.read(slug.folder)      # says what is wrong with the name
+        if slug in found:
+            raise UsageError(f"{slug} is named twice, as {found[slug].given!r} and as "
+                             f"{name!r}; name each item once")
+        found[slug] = Asked(name, str(slug), note_of(note))
+    return list(found.values())
+
+
+def _choice(args) -> int:
+    """A choice for the agent to put to the person: its question, the items it
+    is asked about, and the options this project offers (TCW-273 rule 3)."""
+    from tcw.work.choices import CHOICE_IDS, CHOICES, as_json, as_text
+    if args.choice not in CHOICES:
+        raise UsageError(f"unknown choice '{args.choice}'; expected one of "
+                         f"{', '.join(CHOICE_IDS)}")
+    root = project_root()
+    facts = project_facts(root)
+    choice, options = CHOICES[args.choice], facts.layered.work.choices[args.choice]
+    items = _asked(args.item, root)
+    if not options:
+        _say(f"note: this project offers no options for '{choice.id}' (work.choices."
+             f"{choice.id} is empty); ask the person in your own words")
+    if args.json:
+        print_json(None, as_json(choice, options, items, facts.project))
+    elif options:
+        print(as_text(choice, options, items))
+    return codes.OK
+
+
 PHASES = ("pre", "prompt", "post")
 
 
@@ -999,6 +1045,7 @@ def _properties(p: argparse.ArgumentParser, *, editing: bool) -> None:
 
 def add_subparser(sub: argparse._SubParsersAction) -> None:
     from tcw.cli_help import command as leaf, group
+    from tcw.work.choices import CHOICE_IDS
 
     def command(verbs, name, *, examples, **kwargs):
         return leaf(verbs, name, examples=[f"work {e}" for e in examples], **kwargs)
@@ -1197,6 +1244,26 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--no-exec", dest="no_exec", action="store_true",
                    help="report what would resolve; prints nothing on stdout")
     p.set_defaults(stores_written=(), func=_procedure)
+
+    p = command(cmds, "choice", help="print a choice for a person to make: the "
+                                     "question, the items and the options",
+                prints="the question, each item with its note, each option with what "
+                       "picking it has the agent do, and the rules for asking; or "
+                       "--json", writes="nothing",
+                examples=["choice run-stages 2026-10-01-refund-a-payment",
+                          "choice settle-audit '2026-10-01-refund-a-payment=Discard: "
+                          "done in 2026-09-12-refunds' 2026-10-04-export",
+                          "choice pick-items --json"])
+    p.add_argument("choice", help=f"one of {', '.join(CHOICE_IDS)}")
+    p.add_argument("item", nargs="*", metavar="<item>[=<note>]",
+                   help=f"{SLUG_HELP}; repeat for more, in the order to show them. "
+                        f"After '=', one line about it to show beside it, such as "
+                        f"what an audit recommends. Put it in single quotes, so that "
+                        f"the shell changes nothing in it")
+    p.add_argument("--json", action="store_true",
+                   help='print {"schema": 2, "choice": ..., "question": ..., "project": '
+                        '..., "items": [...], "options": [...]}; put it after the items')
+    p.set_defaults(stores_written=(), func=_choice)
 
     p = command(cmds, "lifecycle", help="the stage table and its bindings",
                 prints="every stage with its kind, whether it is enabled, and its "

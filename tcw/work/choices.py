@@ -108,3 +108,76 @@ def combined(choice: Choice, entries: Iterable[Option | None]) -> tuple[Option, 
         elif entry.id not in replacing:
             offered.append(entry)
     return tuple(offered)
+
+
+# -- printing a choice -------------------------------------------------------------------
+
+#: The most characters of a note that are kept.
+NOTE_LIMIT = 200
+
+
+@dataclass(frozen=True)
+class Asked:
+    """An item a choice is asked about: its name as given, its full
+    identifier, and the note about it, or None."""
+
+    given: str
+    full_id: str
+    note: str | None = None
+
+
+def note_of(text: str) -> str | None:
+    """A note as it is shown: one line, None when it says nothing, and cut,
+    saying so, when it is longer than `NOTE_LIMIT`."""
+    line = " ".join(text.splitlines()).strip()
+    if len(line) > NOTE_LIMIT:
+        return f"{line[:NOTE_LIMIT]}\u2026 (cut at {NOTE_LIMIT} characters)"
+    return line or None
+
+
+RULES = """\
+- Show the person the question, the items and the options: each item with its
+  note, and each option with its label and description. Also show the whole
+  instruction of each option that is this project's own.
+- Accept an answer by label, by ID or in the person's own words. One reply may
+  answer for several items.
+- A later answer for an item replaces an earlier one.
+- Do nothing about an item that got no answer.
+- For each answer, follow the instruction of the option picked.
+- Do not treat an answer as a qa verdict."""
+
+
+def as_text(choice: Choice, options: Iterable[Option], items: list[Asked]) -> str:
+    """What `tcw work choice` prints for an agent, or a person, to read."""
+    lines = [choice.question, ""]
+    if items:
+        lines += ["Ask this for each item. Each gets its own answer.", "",
+                  "Items, in this order:"]
+        for number, item in enumerate(items, 1):
+            # A ticket key says something its full identifier may not; an
+            # id-path is the end of it.
+            shown = item.full_id if item.full_id.endswith(f"/{item.given}") or \
+                item.full_id == item.given else f"{item.given} ({item.full_id})"
+            lines.append(f"{number}. {shown}")
+            if item.note is not None:
+                lines.append(f"   Note: {item.note}")
+        lines.append("")
+    lines.append("Options:")
+    for option in options:
+        own = ", this project's own option" if option.own else ""
+        lines += ["", f"- {option.label} ({option.id}){own}", f"  {option.description}"]
+        first, *rest = option.instruction.splitlines()
+        lines += [f"  Instruction: {first}",
+                  *(f"    {line}" if line.strip() else "" for line in rest)]
+    return "\n".join([*lines, "", "Rules for the agent:", "", RULES])
+
+
+def as_json(choice: Choice, options: Iterable[Option], items: list[Asked],
+            project: str) -> dict:
+    """The same for a program. `options` is empty for a choice turned off."""
+    return {
+        "choice": choice.id, "question": choice.question, "project": project,
+        "items": [{"given": item.given, "full-id": item.full_id, "note": item.note}
+                  for item in items],
+        "options": [{"id": o.id, "label": o.label, "description": o.description,
+                     "instruction": o.instruction, "own": o.own} for o in options]}
