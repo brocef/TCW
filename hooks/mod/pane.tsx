@@ -12,7 +12,7 @@ import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
-import { agentParts, handParts } from "./progress"
+import { agentParts, handParts, otherParts } from "./progress"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import {
@@ -38,7 +38,13 @@ import {
     nameOf,
     titleOf,
 } from "./texts"
-import { lastWatched, readWatchedAgain, stopWatching, watchView } from "./watch"
+import {
+    lastWatched,
+    readWatchedAgain,
+    showAll,
+    stopWatching,
+    watchView,
+} from "./watch"
 import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
 const PANE = "tcw"
@@ -230,7 +236,7 @@ export function drawPane(on: On): void {
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
         const isView = place.kind === "progress"
-        const { agents, readAt } = await lastWatched($)
+        const watched = await lastWatched($)
         const questions = await keptQuestions($)
         const text =
             place.kind === "document"
@@ -436,8 +442,23 @@ export function drawPane(on: On): void {
                     </Box>
                 )}
                 {isView &&
-                    readAt !== null &&
-                    agentParts({ Box, Text }, list, agents, readAt)}
+                    watched.readAt !== null &&
+                    agentParts(
+                        { Box, Text },
+                        list,
+                        watched.agents,
+                        watched.readAt
+                    )}
+                {isView &&
+                    watched.readAt !== null &&
+                    otherParts(
+                        { Box, Text, Button },
+                        list,
+                        watched,
+                        e.props.bodyColumns,
+                        (id) => move(goTo($, { kind: "item", id })),
+                        (isAll) => showAll($, isAll)
+                    )}
                 {place.kind === "item" && copy !== undefined && part === 0 && (
                     <Box flexDirection="column" flexShrink={0}>
                         {copy.priority !== null && (

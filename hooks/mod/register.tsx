@@ -5,7 +5,14 @@ import { answerTools, refuseTools, registerTools } from "./asking"
 import { refreshItems, whenItemsChange } from "./items"
 import { whenQuestionsChange } from "./kept"
 import { drawLabel } from "./label"
-import { noteMessage, removeEntry, removeOwnEntry, writeEntry } from "./entries"
+import {
+    noteMessage,
+    removeEntry,
+    removeOwnEntry,
+    renewEntry,
+    whenEntryIsDue,
+    writeEntry,
+} from "./entries"
 import { followHand, idInHand, whenHandChanges } from "./hand"
 import { forgetTexts } from "./mentions"
 import {
@@ -27,9 +34,6 @@ import { endConversation, meetConversation, removeOldFiles } from "./saved"
 import { drawStrip } from "./strip"
 import { learnTerminal } from "./terminals"
 import { watchView } from "./watch"
-
-/** Writes this session's entry again. There is none to write until the mod has started. */
-let renewEntry: () => void = () => {}
 
 /**
  * TCW's own interface inside Claude Code. Each part of it is in a file of its
@@ -122,7 +126,7 @@ async function start(
         whenQuestionsChange(
             (questions) => void writeEntry($, hasQuestions, { questions })
         )
-        renewEntry = () => void writeEntry($, hasQuestions, null)
+        whenEntryIsDue(() => void writeEntry($, hasQuestions, null))
         renewEntry()
     }
     // Also with the list turned off, so that no file stays for good.

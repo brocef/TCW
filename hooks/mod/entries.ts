@@ -2,6 +2,7 @@ import type { EngineInterface } from "claude-code"
 
 import { idInHand, itemInHand } from "./hand"
 import { keptQuestions } from "./kept"
+import { reasonOf } from "./programs"
 import { readProject } from "./tcw"
 import type { Entry, Hand, QuestionList } from "./types"
 
@@ -10,7 +11,7 @@ import type { Entry, Hand, QuestionList } from "./types"
  * folder that all sessions of that folder share. It says what the session works on, for the
  * view of the others. It holds nothing that an item or a question says.
  */
-const PREFIX = "session:"
+export const PREFIX = "session:"
 
 /** A session writes while another one holds the lock on the store's file. */
 const TRIES = 3
@@ -42,25 +43,29 @@ export function isEntry(value: unknown): value is Entry {
     )
 }
 
-/** Why the store did not answer the last time, if it did not. */
-let problem: string | null = null
+/** Why the store refused the last reading or writing, if it did. */
+const problems: Record<"read" | "write", string | null> = {
+    read: null,
+    write: null,
+}
 
 export function storeProblem(): string | null {
-    return problem
+    return problems.write ?? problems.read
 }
 
 /** Calls the store, and tries again when it refuses. Answers null when it still does. */
-async function inStore<T>(
+export async function inStore<T>(
     $: EngineInterface,
+    kind: "read" | "write",
     call: () => Promise<T>
 ): Promise<{ value: T } | null> {
     for (let tries = 1; ; tries += 1) {
         try {
             const value = await call()
-            problem = null
+            problems[kind] = null
             return { value }
         } catch (error) {
-            problem = error instanceof Error ? error.message : String(error)
+            problems[kind] = reasonOf(error)
             if (tries === TRIES) return null
         }
         await $.clock.sleep(BETWEEN_TRIES)
@@ -123,11 +128,22 @@ export async function writeEntry(
         const at = await $.clock.now()
         // `/clear` may have come meanwhile.
         if (ended.has(id)) return
-        const done = await inStore($, () =>
+        const done = await inStore($, "write", () =>
             $.store.set(PREFIX + id, { ...entry, at } satisfies Entry)
         )
         written = done === null ? "" : holds
     })
+}
+
+/** Writes this session's entry once more. There is none before the mod has started. */
+let renew: () => void = () => {}
+
+export function whenEntryIsDue(write: () => void): void {
+    renew = write
+}
+
+export function renewEntry(): void {
+    renew()
 }
 
 /** The person wrote in this session, so it is not over, though it ended here before. */
@@ -146,13 +162,13 @@ export async function removeEntry(
 ): Promise<void> {
     ended.add(id)
     await inTurn(async () => {
-        await inStore($, () => $.store.delete(PREFIX + id))
+        await inStore($, "write", () => $.store.delete(PREFIX + id))
     })
 }
 
 /** Removes the entry that this session wrote before the setting was turned off. */
 export async function removeOwnEntry($: EngineInterface): Promise<void> {
     const id = await $.session.id()
-    const kept = await inStore($, () => $.store.get(PREFIX + id))
+    const kept = await inStore($, "read", () => $.store.get(PREFIX + id))
     if (kept?.value !== undefined) await removeEntry($, id)
 }

@@ -2,31 +2,16 @@ import type { On } from "claude-code"
 
 import { handShown, itemInHand } from "./hand"
 import type { Shown } from "./hand"
-import { folderOf, knownItems } from "./items"
+import { knownItems } from "./items"
 import { isActive } from "./project"
-import { clean } from "./texts"
-
-const LONGEST_NAME = 24
+import { clean, shortName, workOf } from "./texts"
 
 /** What the footer says of the item in hand, or null when there is none. */
 export function labelOf(shown: Shown | null): string | null {
     if (shown === null) return null
-    const { id, key, stage, isBlocked, isNotMoved } = shown
-    return clean(
-        [
-            [key ?? shortName(id), stage].filter(Boolean).join(" "),
-            ...(isBlocked ? ["blocked"] : []),
-            ...(isNotMoved ? ["not moved"] : []),
-        ].join(", ")
-    )
-}
-
-/** An item's folder name without its date, cut to fit. */
-function shortName(id: string): string {
-    const name = folderOf(id).replace(/^\d{4}-\d{2}-\d{2}-/, "")
-    return name.length > LONGEST_NAME
-        ? `${name.slice(0, LONGEST_NAME - 1)}…`
-        : name
+    const { id, key, isNotMoved } = shown
+    const label = workOf(key ?? shortName(id), shown)
+    return clean(isNotMoved ? `${label}, not moved` : label)
 }
 
 /** Draws the item in hand after the labels at the right end of the footer. */

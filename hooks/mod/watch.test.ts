@@ -5,7 +5,7 @@ import { viewing } from "./testing-view"
 const STAGE = "tcw work stage prompt spec APP-2"
 const TEN_MINUTES = 600_000
 
-describe("while the view is on screen, the subagents are read", () => {
+describe("while the view is on screen, the subagents and sessions are read", () => {
     test("when it opens and every 10 seconds after that", async ($, on) => {
         const { start, type, text, spawn, agents, counts, clock } = viewing(on)
         await start($)
@@ -112,5 +112,74 @@ describe("while the view is on screen, the subagents are read", () => {
         expect(counts.agentLists).toBe(1)
         await clock.advance(10_000)
         expect(counts.agentLists).toBe(2)
+    })
+})
+
+describe("claude is asked for the sessions", () => {
+    test("at most 61 times in 10 minutes, never twice at once, and tcw not at all", async ($, on) => {
+        const { start, type, asked, runs, configs, claude, clock } = viewing(on)
+        await start($)
+        const tcw = runs.length + configs.length
+        const { answer } = claude
+        let running = 0
+        let most = 0
+        claude.answer = async () => {
+            most = Math.max(most, (running += 1))
+            await clock.sleep(4000)
+            running -= 1
+            return answer()
+        }
+        await type($)
+        await clock.advance(TEN_MINUTES)
+        expect(asked.length).toBeGreaterThan(55)
+        expect(asked.length).toBeLessThanOrEqual(61)
+        expect(most).toBe(1)
+        expect(runs.length + configs.length).toBe(tcw)
+    })
+
+    test("not a second time while an answer is still to come", async ($, on) => {
+        const { start, type, asked, claude, clock } = viewing(on)
+        await start($)
+        const { answer } = claude
+        claude.answer = async () => {
+            await clock.sleep(25_000)
+            return answer()
+        }
+        await type($)
+        await clock.advance(24_000)
+        expect(asked).toHaveLength(1)
+        await clock.advance(6_000)
+        expect(asked).toHaveLength(2)
+    })
+
+    test("not while the view is closed", async ($, on) => {
+        const { start, run, say, asked, clock } = viewing(on)
+        await start($)
+        await run($, STAGE)
+        await say($)
+        await clock.advance(TEN_MINUTES)
+        expect(asked).toEqual([])
+    })
+
+    test("on r only after the answer that is on its way", async ($, on) => {
+        const { start, type, press, put, areOpen, text, claude, clock, asked } =
+            viewing(on)
+        await start($)
+        put("s2")
+        areOpen({ sessionId: "s2", status: "idle" })
+        const { answer } = claude
+        const first = answer()
+        claude.answer = async () => {
+            if (asked.length > 1) return answer()
+            await clock.sleep(3000)
+            return first
+        }
+        await type($)
+        areOpen({ sessionId: "s2", status: "busy" })
+        const pressed = press($, "read again")
+        await clock.advance(3000)
+        await pressed
+        expect(asked).toHaveLength(2)
+        expect(await text($)).toContain("busy")
     })
 })

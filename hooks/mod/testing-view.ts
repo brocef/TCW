@@ -17,6 +17,28 @@ const PROPS = {
 
 const ON_SCREEN = { isShown: true, isFocused: true, isPlaced: true }
 
+/** A session as `claude agents --json` prints it. */
+export type Printed = {
+    sessionId?: string
+    status?: string
+    waitingFor?: string
+    state?: string
+}
+
+/** An entry that another session wrote, with these differences. */
+export function entryOf(more: Record<string, unknown> = {}) {
+    return {
+        project: "app",
+        folder: "/w/app-2",
+        item: "app.work/APP-1-orders",
+        stage: "spec",
+        isBlocked: false,
+        openQuestions: 0,
+        at: Date.UTC(2026, 0, 5, 11, 0),
+        ...more,
+    }
+}
+
 /**
  * A session in a terminal that can open `/tcw-progress`. `all` says what `tcw` answers and
  * may be changed at any time, and `panes` what is on screen: taking the pane out of it is
@@ -43,7 +65,16 @@ export function viewing(
         },
         root
     )
-    const { clock, project } = beneath
+    const { clock, project, claude, store } = beneath
+    /** The sessions that are open beside this one. */
+    let open: Printed[] = []
+    claude.answer = () => json([{ sessionId: "s1", status: "busy" }, ...open])
+    const areOpen = (...sessions: Printed[]) => {
+        open = sessions
+    }
+    /** Keeps an entry of another session. */
+    const put = (id: string, more: Record<string, unknown> = {}) =>
+        store.set(`session:${id}`, entryOf(more))
     project.answer = { stdout: "id: app\n" }
     const closed: string[] = []
     on("ui.open", () => {
@@ -155,6 +186,8 @@ export function viewing(
         type,
         run,
         spawn,
+        areOpen,
+        put,
         say,
         text,
         press,

@@ -2,8 +2,15 @@ import type { Elements, RenderElement } from "claude-code"
 
 import type { Shown } from "./hand"
 import { folderOf, itemNamed } from "./items"
-import { agoOf, clean, nameOf, timeOf } from "./texts"
-import type { AgentRow, Hand, ItemCopy, ItemList } from "./types"
+import { agoOf, clean, nameOf, shortName, timeOf, workOf } from "./texts"
+import type {
+    AgentRow,
+    Hand,
+    ItemCopy,
+    ItemList,
+    OtherRow,
+    Watched,
+} from "./types"
 
 type Drawn = Pick<Elements["terminal"], "Box" | "Text">
 
@@ -85,7 +92,94 @@ function agentRow(list: ItemList, agent: AgentRow, now: number): string {
 }
 
 /** An item's key, or its folder's name where it has none or is another project's. */
-export function shortNameOf(list: ItemList, name: string): string {
+function shortNameOf(list: ItemList, name: string): string {
     const item = itemNamed(list, name)
-    return item?.key ?? folderOf(item?.id ?? name)
+    return item?.key ?? shortName(item?.id ?? name)
+}
+
+/** The third part of the view: what the person's other sessions are at. */
+export function otherParts(
+    { Box, Text, Button }: Drawn & Pick<Elements["terminal"], "Button">,
+    list: ItemList,
+    { others, isAll, project, problems }: Watched,
+    columns: number,
+    open: (id: string) => Promise<void>,
+    turn: (isAll: boolean) => Promise<void>
+): RenderElement {
+    const rows = others.filter(
+        ({ entry }) => isAll || project === null || entry.project === project
+    )
+    const said = [
+        problems.project !== null &&
+            `Your other sessions cannot see this one: ${problems.project}`,
+        problems.store !== null &&
+            `What sessions tell each other could not be read or written: ${problems.store}`,
+        problems.sessions !== null &&
+            `What these sessions are doing is not known: ${problems.sessions}`,
+    ].filter((problem) => problem !== false)
+    return (
+        <Box flexDirection="column" flexShrink={0}>
+            <Text dimColor>
+                {`Other sessions of ${isAll ? "all projects" : "this project"}`}
+            </Text>
+            {said.map((problem) => (
+                <Text key={problem} color="warning">
+                    {clean(problem)}
+                </Text>
+            ))}
+            {rows.length === 0 && <Text> No other session is known.</Text>}
+            {rows.map((row) => (
+                <Box key={row.id} flexDirection="column">
+                    {row.entry.item === null ? (
+                        <Text>{`  ${otherRow(list, row)}`}</Text>
+                    ) : (
+                        <Button
+                            key={`session ${row.id}`}
+                            plain
+                            onPress={() => open(row.entry.item ?? "")}
+                        >
+                            {`  ${otherRow(list, row)}`}
+                        </Button>
+                    )}
+                    <Text dimColor>{`    ${whereOf(row, columns - 4)}`}</Text>
+                </Box>
+            ))}
+            <Button key="all" plain hotkey="a" onPress={() => turn(!isAll)}>
+                {isAll ? "this project only" : "all projects"}
+            </Button>
+        </Box>
+    )
+}
+
+function otherRow(
+    list: ItemList,
+    { entry, state, waitingFor }: OtherRow
+): string {
+    const { item, openQuestions = 0 } = entry
+    const waiting = waitingFor === null ? "waiting" : `waiting: ${waitingFor}`
+    return clean(
+        [
+            item === null
+                ? "no item in hand"
+                : workOf(shortNameOf(list, item), entry),
+            state === "waiting"
+                ? waiting
+                : state === "gone"
+                  ? "ended without closing"
+                  : (state ?? ""),
+            openQuestions === 0
+                ? ""
+                : `${openQuestions} open question${openQuestions === 1 ? "" : "s"}`,
+        ]
+            .filter((word) => word !== "")
+            .join(" · ")
+    )
+}
+
+/** When a session wrote its entry, and its folder, of which the end says most. */
+function whereOf({ entry }: OtherRow, columns: number): string {
+    const time = `as of ${timeOf(entry.at)} · `
+    const folder = clean(entry.folder).replace(/\s/g, " ")
+    const room = Math.max(10, columns - time.length)
+    return time + (folder.length > room ? `…${folder.slice(1 - room)}` : folder)
 }

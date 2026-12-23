@@ -182,9 +182,32 @@ export type Entry = {
     goneAt?: number
 }
 
+/** Another session, as the view shows it. */
+export type OtherRow = {
+    /** The session's ID. */
+    id: string
+    entry: Entry
+    /** "gone" when Claude Code does not list it; null when nothing says how it is. */
+    state: "waiting" | "idle" | "busy" | "gone" | null
+    /** What it waits for, in Claude Code's words. */
+    waitingFor: string | null
+}
+
 /** What the view last read, and when. */
 export type Watched = {
     agents: AgentRow[]
+    /** The other sessions of all projects. */
+    others: OtherRow[]
+    /** Whether the person asked for those of all projects. */
+    isAll: boolean
+    /** This project's ID. */
+    project: string | null
+    /** Why the project is not known, how the sessions are, or what the store holds. */
+    problems: {
+        project: string | null
+        sessions: string | null
+        store: string | null
+    }
     readAt: number | null
 }
 

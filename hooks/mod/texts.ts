@@ -3,6 +3,8 @@ import { withJoinedLines } from "./lines"
 import { withClosedCode } from "./parts"
 import type { ItemCopy, ItemList, Pane, Place, Question } from "./types"
 
+const LONGEST_NAME = 24
+
 /** The pane's first line. */
 export function titleOf(
     list: ItemList,
@@ -61,6 +63,23 @@ export function timeOf(at: number): string {
         hour: "2-digit",
         minute: "2-digit",
     })
+}
+
+/** An item's folder name without its date, cut to fit. */
+export function shortName(id: string): string {
+    const name = folderOf(id).replace(/^\d{4}-\d{2}-\d{2}-/, "")
+    return name.length > LONGEST_NAME
+        ? `${name.slice(0, LONGEST_NAME - 1)}…`
+        : name
+}
+
+/** An item with its stage, and whether it is blocked. */
+export function workOf(
+    name: string,
+    { stage, isBlocked }: { stage: string | null; isBlocked: boolean }
+): string {
+    const work = stage === null ? name : `${name} ${stage}`
+    return isBlocked ? `${work}, blocked` : work
 }
 
 /** A length of time in its largest units, such as "2 h 5 min". */

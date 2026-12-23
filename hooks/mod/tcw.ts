@@ -55,6 +55,12 @@ function addressOf(
 export type Project = { id: string | null; site: string | null }
 
 let project: Promise<Answer<Project>> | null = null
+let lastAnswer: Answer<Project> | null = null
+
+/** What `readProject` answered the last time, without asking; null before that. */
+export function lastProject(): Answer<Project> | null {
+    return lastAnswer
+}
 
 /**
  * Which project this is. One run of `tcw` serves all who ask, since neither changes
@@ -65,6 +71,7 @@ export async function readProject(
 ): Promise<Answer<Project>> {
     project ??= askProject($).then((answer) => {
         if (!answer.isAnswered) project = null
+        lastAnswer = answer
         return answer
     })
     return project
