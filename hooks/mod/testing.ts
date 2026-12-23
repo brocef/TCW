@@ -53,7 +53,10 @@ export const TERMINAL = {
  * the mod knows of the conversation, or the one named, as Claude Code does for one it
  * swaps in. `goBackTo` gives the list as it was after that many changes, as going
  * back in a conversation does. What is
- * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete.
+ * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
+ * and "write" and "mkdir" where files can still be read. The files whose paths are in
+ * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
+ * `slow` holds how many milliseconds each of the next writes takes.
  * `files` holds the files outside the project by path, each with when it was written.
  */
 export function machine(
@@ -69,8 +72,13 @@ export function machine(
     const listed: string[] = []
     const store = new Map<string, unknown>()
     const agents: { id: string; name?: string; description: string }[] = []
-    const broken = new Set<"store" | "tools" | "files" | "remove">()
+    const broken = new Set<
+        "store" | "tools" | "files" | "write" | "remove" | "mkdir"
+    >()
     const files = new Map<string, { text: string; mtimeMs: number }>()
+    const stuck = new Set<string>()
+    const sealed = new Set<string>()
+    const slow: number[] = []
     const made: string[][] = []
     const changes: unknown[] = []
     const swapped = new Map<string, unknown>()
@@ -89,12 +97,15 @@ export function machine(
     }))
     on("fs.read", { path: SAVED }, (_, e) => {
         const file = files.get(e.path)
-        return broken.has("files") || file === undefined
+        return broken.has("files") || sealed.has(e.path) || file === undefined
             ? { deny: "ENOENT" }
             : { value: file.text }
     })
-    on("fs.write", async (_, e) => {
-        if (broken.has("files")) return { deny: "EACCES" }
+    on("fs.write", async ($, e) => {
+        if (broken.has("files") || broken.has("write") || stuck.has(e.path))
+            return { deny: "EACCES" }
+        const wait = slow.shift()
+        if (wait !== undefined) await $.clock.sleep(wait)
         files.set(e.path, { text: e.text, mtimeMs: clock.now() })
         return { value: undefined }
     })
@@ -114,6 +125,7 @@ export function machine(
     })
     on("fs.remove", (_, e) => {
         if (broken.has("remove")) return { deny: "not a function" }
+        if (stuck.has(e.path)) return { deny: "EPERM" }
         files.delete(e.path)
         return { value: undefined }
     })
@@ -156,6 +168,7 @@ export function machine(
         const [program, ...args] = e.argv
         if (program === "mkdir") {
             made.push(args)
+            if (broken.has("mkdir")) return { deny: "ENOENT" }
             return {
                 value: {
                     exitCode: 0,
@@ -201,6 +214,9 @@ export function machine(
         agents,
         broken,
         files,
+        stuck,
+        sealed,
+        slow,
         made,
         setId: (next: string) => {
             id = next

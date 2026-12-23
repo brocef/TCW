@@ -99,9 +99,13 @@ export type SavedQuestions = {
     session: string
     /** The project folder the session is in. */
     root: string
+    /** When it was written. Of the sessions that ended, the last one has the latest. */
     savedAt: number
     isEnded: boolean
-    /** Which running copy of the mod wrote it: two terminals may have one session open. */
+    /**
+     * Which running copy of the mod opened the session or wrote its list last: two
+     * terminals may have one session open.
+     */
     writer: string
     /** The ID of the session its questions were brought back into, if they were. */
     takenBy?: string

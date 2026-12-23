@@ -9,7 +9,7 @@ import {
     replaceQuestions,
 } from "./kept"
 import type { Joined } from "./questions"
-import { LARGEST_LIST, joinQuestions, liveQuestions, sizeOf } from "./questions"
+import { joinQuestions, liveQuestions, sizeOf } from "./questions"
 import type { Conversation, QuestionList, SavedQuestions } from "./types"
 
 /**
@@ -22,6 +22,11 @@ import type { Conversation, QuestionList, SavedQuestions } from "./types"
 const SHAPE = 1
 const DAY = 86_400_000
 const KEPT_FOR = 30 * DAY
+/**
+ * What Claude Code allows. It is more than a new question may take a list to, since
+ * closing questions is never refused and can add a little.
+ */
+const LARGEST_READ = 100_000
 
 const NOT_MET: Conversation = {
     id: null,
@@ -160,9 +165,10 @@ async function meet($: EngineInterface): Promise<void> {
         await replaceQuestions($, saved.list)
     const writer = crypto.randomUUID()
     await update($, conversation, () => ({ ...NOT_MET, id, writer, isForeign }))
-    // One without a file, but with a list, is a copy of another session.
-    const isCopy = saved === null && own.questions.length > 0
-    if (isCopy || saved?.isEnded) await writeList($, saved)
+    // A session that was killed left a file with the mark of the running copy that died
+    // in it. With this one's mark, `endConversation` can note its end. One without a
+    // file, but with a list, is a copy of another session.
+    if (saved !== null || own.questions.length > 0) await writeList($, saved)
 }
 
 async function lookForLeft($: EngineInterface): Promise<void> {
@@ -227,54 +233,87 @@ export async function endConversation($: EngineInterface): Promise<void> {
         const { saved } = await readFile($, id)
         const own = await keptQuestions($)
         if (saved === null) {
-            if (own.questions.length > 0) await writeList($, null, true)
+            if (own.questions.length === 0) return
+            await writeList($, null, true)
+        } else if (saved.writer !== writer) {
+            // Another terminal has the conversation open, and opened it later or went on in it.
             return
+        } else if (changedAt(own) > changedAt(saved.list)) {
+            await writeList($, saved, true)
+        } else {
+            // An older list is that of a person who went back and sent nothing. The
+            // conversation is then resumed whole, so the whole list stays.
+            await writeFile($, {
+                ...saved,
+                savedAt: await $.clock.now(),
+                isEnded: true,
+            })
         }
-        // Another terminal has the conversation open, and went on in it.
-        if (saved.writer !== writer) return
-        if (changedAt(own) > changedAt(saved.list))
-            return writeList($, saved, true)
-        // An older list is that of a person who went back and sent nothing. The
-        // conversation is then resumed whole, so the whole list stays.
-        await writeFile($, {
-            ...saved,
-            savedAt: await $.clock.now(),
-            isEnded: true,
-        })
+        await dateLast($, id)
     })
 }
 
 /**
+ * Gives a session that has just ended a later date than all others of its folder. It has
+ * one already, unless the clock was set back since one of them ended: its questions would
+ * then never be offered. Done after the end is noted, since Claude Code allows little time
+ * for an exit.
+ */
+async function dateLast($: EngineInterface, id: string): Promise<void> {
+    const { saved } = await readFile($, id)
+    const other = await lastEnded($, id)
+    if (saved !== null && other !== null && other.savedAt >= saved.savedAt)
+        await writeFile($, { ...saved, savedAt: other.savedAt + 1 })
+}
+
+/**
  * The file of the last session in this folder that had questions, if they can be brought
- * back. When they were all settled, no older session is looked for. One that has not
- * ended is passed over, since it may be open in another terminal.
+ * back. When they were all settled, no older session is looked for.
  */
 async function lastLeft(
     $: EngineInterface,
     id: string
 ): Promise<SavedQuestions | null> {
+    const last = await lastEnded($, id)
+    return last !== null && (await canBeBrought($, id, last)) ? last : null
+}
+
+/**
+ * The file of the session in this folder that ended last, the one with this ID left out.
+ * It goes by the date in the file: that of the file itself is later when its questions
+ * were brought back since.
+ */
+async function lastEnded(
+    $: EngineInterface,
+    id: string
+): Promise<SavedQuestions | null> {
     const root = await $.session.root()
-    const files = (await savedFiles($)).sort(
-        (one, other) => other.mtimeMs - one.mtimeMs
-    )
-    for (const file of files) {
+    let last: SavedQuestions | null = null
+    for (const file of await savedFiles($)) {
+        if (file.id === id) continue
         const { saved } = await readFile($, file.id)
-        if (saved?.isEnded && saved.root === root)
-            return (await canBeBrought($, id, saved)) ? saved : null
+        if (saved === null || saved.root !== root || !hasEnded(saved)) continue
+        if (last === null || saved.savedAt > last.savedAt) last = saved
     }
-    return null
+    return last
+}
+
+/** One that has not ended is not offered, since it may be open in another terminal. */
+function hasEnded({ isEnded }: SavedQuestions): boolean {
+    return isEnded
 }
 
 async function canBeBrought(
     $: EngineInterface,
     id: string,
-    { session, isEnded, takenBy, list }: SavedQuestions
+    saved: SavedQuestions
 ): Promise<boolean> {
+    const { session, takenBy, list } = saved
     const { brought = [] } = await keptQuestions($)
     // The person may have gone back to before they brought them here.
     const isTaken =
         takenBy !== undefined && (takenBy !== id || brought.includes(session))
-    return isEnded && !isTaken && liveQuestions(list).length > 0
+    return hasEnded(saved) && !isTaken && liveQuestions(list).length > 0
 }
 
 const NOTHING_LEFT =
@@ -340,6 +379,23 @@ async function savedFiles($: EngineInterface): Promise<SavedFile[]> {
         }))
 }
 
+/** How the text of a session's file starts, also in a form of a newer TCW. */
+const START = /^\{\s*"shape":\s*\d+,\s*"session":\s*"([^"]+)"/
+const SESSION_ID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/
+
+/**
+ * Whether TCW wrote a file, since the person may have made the folder a link to one of
+ * their own. Its text must name the session its name does, which also holds for one that
+ * was cut short. An empty one must have a session's ID for its name.
+ */
+async function isOurs(
+    $: EngineInterface,
+    { id, path, size }: SavedFile
+): Promise<boolean> {
+    if (size === 0) return SESSION_ID.test(id)
+    return START.exec(await $.fs.read(path))?.[1] === id
+}
+
 /**
  * Deletes the files that nobody wrote for 30 days. Before Claude Code 2.1.333 a mod
  * cannot delete a file, so there it is emptied, and a later version deletes it.
@@ -351,12 +407,23 @@ export async function removeOldFiles($: EngineInterface): Promise<void> {
         for (const file of await savedFiles($)) {
             if (file.id === id || file.mtimeMs >= before) continue
             try {
-                await $.fs.remove(file.path)
+                if (await isOurs($, file)) await removeFile($, file)
             } catch {
-                if (file.size > 0) await $.fs.write(file.path, "")
+                // One that cannot be read, deleted or emptied stays, and the rest go.
             }
         }
     })
+}
+
+async function removeFile(
+    $: EngineInterface,
+    { path, size }: SavedFile
+): Promise<void> {
+    try {
+        await $.fs.remove(path)
+    } catch {
+        if (size > 0) await $.fs.write(path, "")
+    }
 }
 
 function changedAt({ changed }: QuestionList): number {
@@ -390,7 +457,7 @@ function isList(value: unknown): value is QuestionList {
         isNumberOrNone(value.changed) &&
         isTextsOrNone(value.brought) &&
         isTextsOrNone(value.untold) &&
-        sizeOf(value as QuestionList) <= LARGEST_LIST
+        sizeOf(value as QuestionList) <= LARGEST_READ
     )
 }
 

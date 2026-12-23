@@ -2,6 +2,7 @@ import type { On } from "claude-code"
 import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
+import { LARGEST_LIST, sizeOf } from "./questions"
 import { TERMINAL, json, machine } from "./testing"
 import type { SavedQuestions } from "./types"
 
@@ -152,6 +153,17 @@ describe("the question file", () => {
         expect(states()).toHaveLength(2)
     })
 
+    test("ends with the later of two lists, though the first takes longer to write", async ($, on) => {
+        const { start, ask, states, clock, slow } = session(on)
+        slow.push(100)
+        await start($)
+        const asked = [ask($, { text: "A?" }), ask($, { text: "B?" })]
+        await clock.advance(200)
+        await Promise.all(asked)
+        expect(slow).toEqual([])
+        expect(states()).toHaveLength(2)
+    })
+
     const places: [string, Record<string, string>, string | null][] = [
         [
             "the folder CLAUDE_CONFIG_DIR names",
@@ -186,6 +198,14 @@ describe("the question file", () => {
         await ask($, { text: "A?" })
         await ask($, { text: "B?" })
         expect(made).toEqual([["-m", "700", FOLDER]])
+    })
+
+    test("is written though the folder could not be made first", async ($, on) => {
+        const { start, ask, states, broken } = session(on)
+        broken.add("mkdir")
+        await start($)
+        await ask($, { text: "A?" })
+        expect(states()).toEqual([["1.1", "open"]])
     })
 
     test("on Windows is in a folder no program is started for", async ($, on) => {
@@ -279,6 +299,17 @@ describe("on resuming", () => {
         expect((await ask($, { text: "New?" })).result).toContain("3.1")
     })
 
+    for (const reason of ["prompt_input_exit", "clear", "resume"])
+        test(`a session that was killed is noted as ended when it is left with no message (${reason})`, async ($, on) => {
+            const { start, strip, end, file, goTo, put } = session(on)
+            put({ ...LEFT, session: "s1", isEnded: false }, "s1", 5000)
+            await start($)
+            expect(await strip($)).toContain("1.2 B?")
+            await end($, "s1", reason)
+            expect(file()?.isEnded).toBe(true)
+            expect(await goTo($, "s2")).toEqual([ROW])
+        })
+
     /** Resumes with "Copy?" in Claude Code's copy, and a file changed at `changed`. */
     const resumed = async (
         $: Engine,
@@ -365,6 +396,17 @@ describe("on resuming", () => {
         expect(file()?.takenBy).toBe(undefined)
     })
 
+    test("a message that writes the file again leaves them so too", async ($, on) => {
+        const { start, say, file, put, clock } = session(on)
+        put({ ...LEFT, session: "s1", takenBy: "s9" })
+        await start($)
+        const at = file()?.savedAt ?? 0
+        await clock.advance(DAY)
+        await say($)
+        expect(file()?.savedAt).toBe(at + DAY)
+        expect(file()?.takenBy).toBe("s9")
+    })
+
     test("a question asked before the strip was drawn joins the list of the file", async ($, on) => {
         const { start, ask, put, setId, forget, states } = session(on)
         await start($)
@@ -441,6 +483,28 @@ describe("with one conversation open in two terminals", () => {
         const other = others(all)
         await all.end($)
         expect(all.file()).toEqual(other)
+    })
+
+    /** The other terminal resumes the conversation, and nothing changes in it. */
+    const resumedElsewhere = async (
+        $: Engine,
+        all: ReturnType<typeof session>
+    ) => {
+        await all.start($)
+        await all.ask($, { text: "A?" })
+        const first = all.file()?.writer
+        all.forget("conversation")
+        await all.strip($)
+        expect(all.file()?.writer).not.toBe(first)
+        return all.file()
+    }
+
+    test("the one that opened it last has the file, though nothing changed in it", async ($, on) => {
+        const all = session(on)
+        const file = await resumedElsewhere($, all)
+        expect(file?.isEnded).toBe(false)
+        await all.end($)
+        expect(all.file()?.isEnded).toBe(true)
     })
 
     test("a message brings the file to the list of the terminal it is sent in", async ($, on) => {
@@ -539,7 +603,7 @@ describe("when files fail", () => {
                         {
                             number: "1.1",
                             state: "open",
-                            text: "x".repeat(90_000),
+                            text: "x".repeat(100_000),
                         },
                     ],
                 },
@@ -586,6 +650,55 @@ describe("when files fail", () => {
                 list: { ...LEFT.list, counts: { "": "2" } },
             }),
         ],
+        ...(
+            [
+                ["titles that are none", { list: { titles: null } }],
+                ["a title that is no text", { list: { titles: { "1": 1 } } }],
+                ["questions that are no list", { list: { questions: {} } }],
+                ["a time that is none", { list: { changed: "now" } }],
+                ["the ID of no session brought in", { list: { brought: [1] } }],
+                [
+                    "sessions brought in that are no list",
+                    { list: { brought: "s" } },
+                ],
+                ["the number of no question", { list: { untold: [1.2] } }],
+                ["a number that is none", { question: { number: "one" } }],
+                ["a number of one part", { question: { number: "1" } }],
+                ["a text that is none", { question: { text: 1 } }],
+                ["a background that is none", { question: { background: [] } }],
+                ["an item that is none", { question: { item: 1 } }],
+                ["an assumption that is none", { question: { assumption: 1 } }],
+                ["an asker that is none", { question: { askedBy: 1 } }],
+                [
+                    "a place in closing that is none",
+                    { question: { closed: "1" } },
+                ],
+                ["a taker that is none", { file: { takenBy: 1 } }],
+                ["a folder that is none", { file: { root: null } }],
+                ["a date that is none", { file: { savedAt: "now" } }],
+                ["an end that is none", { file: { isEnded: "no" } }],
+                ["a writer that is none", { file: { writer: 1 } }],
+            ] as [string, Record<string, Record<string, unknown>>][]
+        ).map(([name, wrong]): [string, string] => [
+            `with ${name}`,
+            JSON.stringify({
+                ...LEFT,
+                session: "s1",
+                ...wrong.file,
+                list: {
+                    ...LEFT.list,
+                    questions: [
+                        {
+                            number: "1.1",
+                            state: "open",
+                            text: "Q?",
+                            ...wrong.question,
+                        },
+                    ],
+                    ...wrong.list,
+                },
+            }),
+        ]),
     ])
         test(`one ${name} counts as none, and is written anew`, async ($, on) => {
             const { start, ask, strip, put, states } = session(on)
@@ -595,6 +708,29 @@ describe("when files fail", () => {
             await ask($, { text: "A?" })
             expect(states()).toEqual([["1.1", "open"]])
         })
+
+    // Claude Code allows 100,000 characters, and closing questions adds a few to each.
+    test("one that closing questions made longer than a new question may is used", async ($, on) => {
+        const { start, ask, close, file, strip, forget } = session(on)
+        await start($)
+        const long = { text: "q".repeat(300), background: "y".repeat(2000) }
+        await ask($, ...Array.from({ length: 37 }, () => long))
+        const short: string[] = []
+        for (;;) {
+            const { result } = await ask($, { text: "z" })
+            const number = /^Listed as ([\d.]+)\.$/m.exec(result)?.[1]
+            if (number === undefined) break
+            short.push(number)
+        }
+        await close($, ...short.slice(-19))
+        const list = file()?.list
+        if (list === undefined) throw new Error("no file")
+        expect(sizeOf(list)).toBeGreaterThan(LARGEST_LIST)
+        forget()
+        expect((await strip($))[0]).toContain(
+            `${37 + short.length - 19} open, 0 assumed`
+        )
+    })
 
     test("one of a newer TCW is not used or changed", async ($, on) => {
         const { start, ask, say, end, strip, files, put } = session(on)
@@ -610,6 +746,10 @@ describe("when files fail", () => {
 })
 
 describe("old files", () => {
+    const [OLD, YOUNG, OTHER] = [1, 2, 3].map(
+        (n) => `0a1b2c3d-0000-4000-8000-00000000000${n}`
+    ) as [string, string, string]
+    const named = (id: string) => JSON.stringify({ ...LEFT, session: id })
     const either: Record<string, boolean>[] = [{}, { questions: false }]
     for (const options of either)
         test(
@@ -617,36 +757,71 @@ describe("old files", () => {
             { options },
             async ($, on) => {
                 const { start, put, files, clock } = session(on)
-                put(LEFT, "old", 30 * DAY + 1000)
-                put(LEFT, "young", 29 * DAY)
-                files.set(`${FOLDER}/notes.txt`, { text: "mine", mtimeMs: 0 })
+                put(named(OLD), OLD, 30 * DAY + 1000)
+                put(named(YOUNG), YOUNG, 29 * DAY)
                 await start($)
                 await clock.advance(200)
-                expect([...files.keys()]).toEqual([
-                    `${FOLDER}/young.json`,
-                    `${FOLDER}/notes.txt`,
-                ])
+                expect([...files.keys()]).toEqual([`${FOLDER}/${YOUNG}.json`])
             }
         )
+
+    for (const [name, content] of [
+        ["cut short", named(OLD).slice(0, 200)],
+        ["of a newer TCW", named(OLD).replace('"shape":1', '"shape":12')],
+        ["emptied before", ""],
+    ] as const)
+        test(`go also when they are ${name}`, async ($, on) => {
+            const { start, put, files } = session(on)
+            put(content, OLD, 31 * DAY)
+            await start($)
+            expect([...files.keys()]).toEqual([])
+        })
+
+    // The folder may be a link to one the person uses for other things.
+    for (const canRemove of [true, false])
+        test(`stay when they are not TCW's own, ${canRemove ? "" : "also "}where Claude Code can${canRemove ? "" : "not"} delete`, async ($, on) => {
+            const { start, put, files, broken } = session(on)
+            if (!canRemove) broken.add("remove")
+            put('{"mine": 1}', "package", 31 * DAY)
+            put('{"mine": 1}', OLD, 31 * DAY)
+            put(named(OLD), OTHER, 31 * DAY)
+            put(`[${named(YOUNG)}]`, YOUNG, 31 * DAY)
+            put("", "empty", 31 * DAY)
+            files.set(`${FOLDER}/notes.txt`, { text: "mine", mtimeMs: 0 })
+            const before = [...files]
+            await start($)
+            expect([...files]).toEqual(before)
+        })
 
     test("are emptied where Claude Code cannot delete, and only once", async ($, on) => {
         const { start, put, files, broken } = session(on)
         broken.add("remove")
-        put(LEFT, "old", 31 * DAY)
-        put("", "empty", 31 * DAY)
-        const empty = files.get(`${FOLDER}/empty.json`)
+        put(named(OLD), OLD, 31 * DAY)
+        put("", OTHER, 31 * DAY)
+        const empty = files.get(`${FOLDER}/${OTHER}.json`)
         await start($)
-        expect(files.get(`${FOLDER}/old.json`)?.text).toBe("")
-        expect(files.get(`${FOLDER}/empty.json`)).toBe(empty)
+        expect(files.get(`${FOLDER}/${OLD}.json`)?.text).toBe("")
+        expect(files.get(`${FOLDER}/${OTHER}.json`)).toBe(empty)
     })
 
-    test("do not go while their session is resumed", async ($, on) => {
-        const { start, put, strip, states } = session(on)
-        // One that was killed, so that nothing is written on resuming.
-        put({ ...LEFT, session: "s1", isEnded: false }, "s1", 31 * DAY)
+    for (const name of ["read", "deleted or emptied"])
+        test(`go though one before them cannot be ${name}`, async ($, on) => {
+            const { start, put, files, stuck, sealed } = session(on)
+            const first = `${FOLDER}/${OLD}.json`
+            ;(name === "read" ? sealed : stuck).add(first)
+            put(named(OLD), OLD, 32 * DAY)
+            put(named(OTHER), OTHER, 31 * DAY)
+            await start($)
+            expect([...files.keys()]).toEqual([first])
+        })
+
+    test("do not go while their session is open", async ($, on) => {
+        const { start, put, files } = session(on)
+        // One of a newer TCW, which is not written on resuming.
+        put({ ...LEFT, session: "s1", shape: 2 }, "s1", 31 * DAY)
+        const before = [...files]
         await start($)
-        expect(await strip($)).toContain("1.2 B?")
-        expect(states()).toHaveLength(3)
+        expect([...files]).toEqual(before)
     })
 })
 
@@ -699,10 +874,56 @@ describe("the questions the last session left", () => {
             expect([...files]).toEqual(before)
         })
 
+    test("are those of the session that ended last, whichever file was written last", async ($, on) => {
+        const { start, put, strip, back, file } = session(on)
+        // Its questions were brought back elsewhere after the other had ended.
+        put({ ...LEFT, session: "s7", takenBy: "s9", savedAt: 1 }, "s7", 1000)
+        put({ ...LEFT, savedAt: 2 }, "s0", 2000)
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+        await back($)
+        expect(file("s0")).toEqual({ ...LEFT, savedAt: 2, takenBy: "s1" })
+    })
+
+    test("are found after the clock was set back", async ($, on) => {
+        const all = session(on)
+        const ahead = all.clock.now() + 365 * DAY
+        const settled = { ...LEFT.list, questions: [] }
+        // Two that ended while the clock was a year ahead, the last with all settled.
+        all.put({ ...LEFT, session: "s7", savedAt: ahead - 1 }, "s7")
+        all.put({ ...LEFT, savedAt: ahead, list: settled }, "s0")
+        await all.start($)
+        expect(await all.strip($)).toEqual([])
+        await all.ask($, { text: "A?" })
+        await all.end($)
+        expect(all.file()?.savedAt).toBe(ahead + 1)
+        expect((await all.goTo($, "s2"))[0]).toContain("1 still open")
+        await all.ask($, { text: "B?" }, { text: "C?" }, { text: "D?" })
+        await all.end($, "s2")
+        expect((await all.goTo($, "s3"))[0]).toContain("3 still open")
+    })
+
+    test("of a session of another folder do not change the date of an end", async ($, on) => {
+        const all = session(on)
+        const ahead = all.clock.now() + DAY
+        all.put({ ...LEFT, root: "/w/other", savedAt: ahead }, "s0")
+        all.put(
+            { ...LEFT, session: "s7", isEnded: false, savedAt: ahead },
+            "s7"
+        )
+        await all.start($)
+        await all.ask($, { text: "A?" })
+        await all.end($)
+        expect(all.file()?.savedAt).toBe(all.clock.now())
+    })
+
     test("are those of the session that ended last, though it settled all of its own", async ($, on) => {
         const { start, put, strip, back } = session(on)
-        put({ ...LEFT, session: "s7" }, "s7", 2000)
-        put({ ...LEFT, list: { ...LEFT.list, questions: [] } }, "s0", 1000)
+        put({ ...LEFT, session: "s7" }, "s7")
+        put(
+            { ...LEFT, savedAt: 1, list: { ...LEFT.list, questions: [] } },
+            "s0"
+        )
         await start($)
         expect(await strip($)).toEqual([])
         expect(await back($)).toBe(NOTHING_LEFT)
@@ -710,8 +931,8 @@ describe("the questions the last session left", () => {
 
     test("are looked for past one that has not ended", async ($, on) => {
         const { start, put, strip } = session(on)
-        put({ ...LEFT, session: "s7" }, "s7", 2000)
-        put({ ...LEFT, isEnded: false }, "s0", 1000)
+        put({ ...LEFT, session: "s7" }, "s7")
+        put({ ...LEFT, savedAt: 1, isEnded: false }, "s0")
         await start($)
         expect(await strip($)).toEqual([ROW])
     })
@@ -888,6 +1109,18 @@ describe("/tcw-questions back", () => {
         expect(file()?.list.untold).toEqual(["1.2", "2.1"])
         expect((await say($))[0]).toContain("> Background:\n> Why B")
         expect(file()?.list.untold).toBe(undefined)
+    })
+
+    test("says what it did though the files could not be written", async ($, on) => {
+        const { start, put, back, strip, broken, file } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        broken.add("write")
+        expect(await back($)).toBe(
+            "Back in the list: 1.2, 2.1. Claude gets them with your next message."
+        )
+        expect(await strip($)).toContain("1.2 B?")
+        expect(file("s0")).toEqual(LEFT)
     })
 
     test("still tells the agent after closing and resuming", async ($, on) => {
