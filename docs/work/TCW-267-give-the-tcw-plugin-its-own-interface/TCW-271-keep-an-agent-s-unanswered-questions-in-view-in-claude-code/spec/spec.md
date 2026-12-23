@@ -11,6 +11,10 @@ a run described under [Notes](#notes), and "the trial" the three sessions under
 version. Typing answers in the pane, putting them in the prompt box, and listing work items
 that wait for a person move to TCW-281.
 
+**Corrected 2026-12-22,** when the plan was agreed: who counts as the person (rule 5), when the
+section is left out (rule 4), the first row of a narrow strip (rule 6), closing as assumed at
+the size limit (rule 8), and which test holds criterion 15's length.
+
 ## Capability changes
 
 - **New:** `plugin/keep-open-questions-in-view`.
@@ -97,8 +101,8 @@ question is asked, because Claude Code raises no `session.start` after `/clear` 
 
 **4. What makes agents use it.** The tools' descriptions, and a section in the main agent's
 system prompt. A subagent gets the tools and not the section, so the descriptions hold all it
-must know. A teammate's prompt would get the section, so the mod leaves it out there. Together
-they say:
+must know. A teammate's prompt would get the section, so the mod leaves it out there. It also leaves
+it out where `ask_questions` is not offered, as with a deny rule. Together they say:
 
 - Put in the list whatever waits for the person's word. That includes a choice you made and
   want checked, a request to go ahead, an offer such as "I can fix both if you like", and
@@ -144,7 +148,9 @@ close what is answered.
 - A message with no such number gets one line naming the open and assumed numbers. When none
   is open or assumed and none is named, there is no note.
 - A message typed while Claude is working gets the note too (tested). One from a program,
-  such as a finished subagent's report, does not.
+  such as a finished subagent's report, does not. The person's messages are those Claude Code
+  marks `composer`, `bridge` or `sdk`, as in TCW-270: the desktop app and VS Code may use the
+  last (not tested).
 - The mod never closes a question itself, because "10.2. What would that cost?" holds the
   number and is no answer. A question the agent forgets to close stays in view.
 
@@ -154,8 +160,9 @@ width, with the asker's name if another agent asked: first the open ones, then t
 ones, each marked "assumed". The strip takes at most half of the rows Claude Code allows it and at
 most an eighth of the window's height, both rounded down, but at least 1 and at most 6. The
 second limit is for a terminal outside fullscreen display mode, where Claude Code allows the
-whole height (tested). The first row says how many questions are not shown. The
-strip is not drawn while the pane beside the chat shows the list. Ctrl+X then Ctrl+A, Claude
+whole height (tested). The first row says how many questions are not shown.
+That comes last in the row, after the counts and the command, so it is cut first in a narrow
+window. The strip is not drawn while the pane beside the chat shows the list. Ctrl+X then Ctrl+A, Claude
 Code's own keys, hides it. The strip holds questions only: Claude Code gives a plugin one strip,
 so a later feature, such as TCW-272, needs another place.
 
@@ -184,7 +191,8 @@ own file. It survives resuming and compaction, and `/clear` starts an empty one 
   says so. A question answered or withdrawn loses its background at once. Only the 20 closed
   last keep their text; older ones keep their number and state. When a new question would
   take the list past 90,000 characters, `ask_questions` refuses it and tells the agent to ask
-  in its reply.
+  in its reply. Closing a question as assumed is refused at the same limit, since the
+  assumption adds text. Closing as answered or withdrawn is never refused for size.
 
 **Claude Code 2.1.299** cannot keep such data, so there the list does not survive resuming,
 and the message after compaction does not reach the agent (both tested). The guide says so,
@@ -382,7 +390,7 @@ cited.
 | 12  | -    | M    | M    | -    | -    | -    | -    | M    | -   |
 | 13  | -    | -    | -    | -    | -    | -    | -    | H    | -   |
 | 14  | P    | P    | -    | P    | -    | -    | P    | -    | -   |
-| 15  | P    | P    | -    | P    | P    | -    | -    | -    | -   |
+| 15  | P    | M, P | -    | M, P | P    | -    | -    | -    | -   |
 | 16  | -    | H    | -    | H    | -    | -    | -    | -    | -   |
 
 ## Risks
