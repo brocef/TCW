@@ -108,9 +108,8 @@ describe("the strip", () => {
         await start($)
         await ask($, { questions: many(12) })
         const { lines } = await strip($, { maxRows: 1, columns: 40, rows: 12 })
-        const [first, ...rest] = await lines()
-        expect(first?.slice(0, 35)).toBe("12 open, 0 assumed · /tcw-questions")
-        expect(rest).toEqual([])
+        // Anything after it would have Claude Code cut the command's last letters.
+        expect(await lines()).toEqual(["12 open, 0 assumed · /tcw-questions"])
     })
 
     test("cuts each row at the window's edge", async ($, on) => {

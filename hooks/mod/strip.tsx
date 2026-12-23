@@ -33,12 +33,10 @@ export function drawStrip(on: On): void {
         const rows = rowsOf(maxRows, e.viewport?.rows ?? maxRows)
         const shown = ordered.slice(0, rows - 1)
         const left = ordered.length - shown.length
-        // In this order, since a narrow window cuts the end.
-        const first = [
-            countsOf(live),
-            "/tcw-questions",
-            ...(left > 0 ? [`${left} not shown`] : []),
-        ].join(" · ")
+        const start = `${countsOf(live)} · /tcw-questions`
+        const whole = left > 0 ? `${start} · ${left} not shown` : start
+        // Cutting the row would take the last letters of the command with it.
+        const first = whole.length > e.props.bodyColumns ? start : whole
         return (
             <Box flexDirection="column">
                 <Text bold wrap="truncate-end">
