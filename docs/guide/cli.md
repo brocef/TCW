@@ -553,7 +553,9 @@ What `--json` prints for one object, a row of a listing or the object of a
 A term or a capability then carries `parent` (the full identifier of its parent
 object, or `null`) and `overrides` (the full identifier of the inherited object
 it [overrides](taxonomy-and-capabilities.md#overrides), or `null`). A term also
-carries `labels`, `{}` when it has none. A work item carries `parent`,
+carries `labels`, `{}` when it has none, and the terms it links to, as two lists of
+full identifiers: `vocabulary`, the terms that a Feature is about, and `relatesTo`,
+the terms related to it. A work item carries `parent`,
 `blocked-by`, `blocks` and `children` as full identifiers, `path`, the item's
 folder on this machine, and `key`, its ticket key when the project keeps its
 items in Jira, else `null`. Five keys appear only where they apply:

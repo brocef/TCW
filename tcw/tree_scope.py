@@ -68,7 +68,8 @@ def term_record(term) -> dict:
     # `overrides`, or `partial` (TCW-112 choice 7).
     return {**identity(term.full_id), "parent": parent_text(term.parent),
             **inherited_keys(term), "name": term.name, "kind": term.kind,
-            "labels": dict(term.labels)}
+            "labels": dict(term.labels), "vocabulary": list(term.vocabulary),
+            "relatesTo": list(term.relates_to)}
 
 
 def missing_key(obj) -> dict:
@@ -91,8 +92,7 @@ def warn_incomplete(obj, say: Callable[[str], None]) -> None:
 
 
 def term_detail(term) -> dict:
-    return {**term_record(term), "vocabulary": list(term.vocabulary),
-            "relatesTo": list(term.relates_to), "attachments": list(term.attachments),
+    return {**term_record(term), "attachments": list(term.attachments),
             "description": term.description}
 
 

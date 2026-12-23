@@ -54,6 +54,26 @@ def test_ac33_the_capability_list_holds_the_cli_records_in_order(family, shared)
     assert answer.json["projects"] == cli.json["projects"]
 
 
+def test_the_list_of_terms_holds_the_cli_records_with_their_links(family, shared):
+    """TCW-274: a term's links are in the list under the CLI's names, and still
+    under the name that the page reads."""
+    family.term("shared", "billing", description="", name="Billing", kind="feature",
+                vocabulary=["shared.taxonomy/invoice"])
+    family.term("shared", "payment", description="", name="Payment", kind="vocabulary",
+                relatesTo=["shared.taxonomy/invoice"])
+    answer = shared.get("/api/taxonomy?scope=down")
+    assert answer.status == 200, answer.body
+    cli = family.run("shared", "taxonomy", "list", "--scope", "down", "--json")
+    assert cli.code == 0, cli.err
+    web, records = answer.json["terms"], cli.json["terms"]
+    assert [r["full-id"] for r in web] == [r["full-id"] for r in records]
+    assert all(holds(w, c) for w, c in zip(web, records))
+    links = {r["full-id"]: (r["vocabulary"], r["relatesTo"], r["relates_to"]) for r in web}
+    assert links["shared.taxonomy/billing"] == (["shared.taxonomy/invoice"], [], [])
+    assert links["shared.taxonomy/payment"] == (
+        [], ["shared.taxonomy/invoice"], ["shared.taxonomy/invoice"])
+
+
 def test_ac33_with_no_scope_the_list_is_the_projects_own(family, shared):
     answer = shared.get("/api/capabilities")
     assert answer.status == 200

@@ -42,7 +42,8 @@ belongs to. Every command that takes a term accepts its full identifier, its
 `tcw://` address (`tcw://shop.taxonomy/invoice/refund`), or its path in the
 active project, the project whose folder the command runs in. Listings print
 full identifiers, one per line; `--json` gives records with `full-id`, `owner`,
-`parent` and `overrides`.
+`parent`, `overrides` and the terms each one links to, `vocabulary` and
+`relatesTo`, so the links of every term take one command.
 
 **Where a term's fields are kept.** A term is a folder holding
 `tcw-taxonomy.yaml` (its fields: name, kind, links, labels) and
