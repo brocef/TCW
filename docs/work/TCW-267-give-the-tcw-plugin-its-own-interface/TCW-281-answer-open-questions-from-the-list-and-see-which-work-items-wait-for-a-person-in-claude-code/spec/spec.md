@@ -78,8 +78,8 @@ prompt.
 │     To overrule it, type here:
 ```
 
-- **The order** is that of TCW-271's view and strip: the open questions, then the assumed ones, each in the order of
-  the list, and last the closed ones that rule 3 keeps.
+- **The order** is that of TCW-271's view and strip: the open questions, then the assumed ones, each by number,
+  and last the closed ones that rule 3 keeps.
 - Every question has a field directly under its text. The view opens with the keyboard in the field of the first
   question that has no answer and was not answered by a message (rule 5). When there is none, it starts in the top
   line if an answer is not sent, and otherwise in the first question.
@@ -100,7 +100,8 @@ prompt.
   Its first row ends with "2 answers not sent". Once they are in the prompt it says instead "2 answers put in the
   prompt, not sent yet. Prompt empty? /tcw-questions". It names the command only for an empty prompt: typed after
   the answers, it would be sent with them. The mod does not know whether the person emptied the prompt, and this is
-  true either way. In a narrow window the row is "2 answers not sent: look in the prompt". It says so until the
+  true either way. This row leaves out how many questions are open, so that it fits in 80 columns. In a narrower
+  window it is "2 answers not sent: look in the prompt". It says so until the
   person's next message, until an answer changes, or until the view opens again. The strip is also drawn when no
   question waits and an answer was not sent. A closed question then has a row that says "closed", and does not count
   as open.
@@ -170,11 +171,14 @@ prompt.
   written, changed, removed or sent.
     - **Saving an answer** reads the question file first. When the file's list is the same or newer, by the list's
       time, only what belongs to that answer is put into the file's list, at the question with the same number and
-      text, and the rest of the file stays as it is. When the file's list is older, this terminal's list is written.
+      text, and the rest of the file's list stays as it is. When the file has no text for a closed question any more,
+      the number is enough, and the text goes in with the answer. When the file's list is older, this terminal's
+      list is written. Either way the file then has this terminal's mark `writer`, so that the other terminal
+      notices it.
     - **Two terminals on one conversation.** Whenever a list is written or an answer saved, and another terminal wrote
       the file last, which its mark `writer` tells, the answers of both are joined first: for each question with the
-      same number and text the later time counts, also for a removed answer, and also in this terminal's own list. The field that is being typed in
-      is left alone. So neither terminal takes away the other's answers, and an answer sent in one does not come
+      same number and text the later time counts, also for a removed answer, and also in this
+      terminal's own list. The field that is being typed in is left alone. So neither terminal takes away the other's answers, and an answer sent in one does not come
       back as "not sent".
     - **A person who went back** and answered before sending anything has an older list than the file. The answer goes
       into the file as above, so it is there after `/exit` and `--continue`, with the whole list.
@@ -186,7 +190,8 @@ prompt.
   the texts that rule 5 keeps, so that the list stays within the
   100,000 that TCW-271 can read back. They do not count towards its limit of 90,000 for new questions. What goes
   beyond is cut. Every added field counts, the times too. The plan's first step draws and saves a list of 90,000
-  characters with 8,000 of answers, which was not tried, before anything is built on it. About a cut answer a line under the field says so, and to type a longer text in the prompt.
+  characters with 8,000 of answers, which was not tried, before anything is built on it. When an answer was cut, a line under
+  the field says so, and to type a longer text in the prompt.
   When `/tcw-questions back` would take the answers past 8,000, it brings nothing back and says why, as it does for a
   list that gets too long. Nothing is lost: after sending or removing some answers it works.
 
@@ -214,7 +219,7 @@ prompt.
   prompt and sent nothing, in six set-ups. When 1 is held down, more of them follow the last answer in the
   prompt, where they are seen, and nothing is sent (tested).
 - Then the box or the whole window closes, and the person sees the prompt with their text. Beside the chat the view
-  stays, and its top line says "2 put in the prompt: Enter there sends them."
+  stays, and its top line says "2 put in the prompt, not sent yet. Prompt empty? Press 1 again."
 - **When Claude Code refuses the text,** as it does while a permission question waits (tested), the view stays,
   and the top line says "Claude Code did not take them now. They are kept here. To try again, press 1". When
   Claude Code cannot say whether the text arrived, the view stays too, and says to look in the prompt first.
