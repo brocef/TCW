@@ -14,7 +14,11 @@ const texts = (...all: string[]) => all.map((text) => ({ text }))
 function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
     const beneath = machine(on, () => json({ items: [] }), "/w/app", env)
     const { clock, files, setId, forget } = beneath
-    on("prompt.submit", (_, e) => ({ text: e.text, context: e.context }))
+    on("prompt.submit", (_, e) =>
+        e.text === "Refused."
+            ? { drop: "no" }
+            : { text: e.text, context: e.context }
+    )
     on("session.end", (_, e) => ({ sessionId: e.sessionId }))
     const start = async ($: Engine) => {
         await $.session.start(TERMINAL)
@@ -328,6 +332,39 @@ describe("on resuming", () => {
         expect(states("s1")).toEqual([["1.1", "open"]])
     })
 
+    test("the file is read before anything is drawn", async ($, on) => {
+        const { start, file, put } = session(on)
+        put({ ...LEFT, session: "s1" })
+        await start($)
+        expect(file()?.isEnded).toBe(false)
+    })
+
+    test("a question closed before the strip was drawn is closed in the list of the file", async ($, on) => {
+        const { start, close, put, setId, forget, states } = session(on)
+        await start($)
+        put({ ...LEFT, session: "s2" }, "s2")
+        setId("s2")
+        forget()
+        await close($, "1.2")
+        expect(states("s2")).toEqual([
+            ["1.1", "answered"],
+            ["1.2", "answered"],
+            ["2.1", "assumed"],
+        ])
+    })
+
+    test("questions that were brought elsewhere stay so until the list changes", async ($, on) => {
+        const { start, close, end, file, put } = session(on)
+        put({ ...LEFT, session: "s1", takenBy: "s9" })
+        await start($)
+        expect(file()?.isEnded).toBe(false)
+        expect(file()?.takenBy).toBe("s9")
+        await end($)
+        expect(file()?.takenBy).toBe("s9")
+        await close($, "1.2")
+        expect(file()?.takenBy).toBe(undefined)
+    })
+
     test("a question asked before the strip was drawn joins the list of the file", async ($, on) => {
         const { start, ask, put, setId, forget, states } = session(on)
         await start($)
@@ -418,6 +455,27 @@ describe("with one conversation open in two terminals", () => {
     })
 })
 
+test("a change is noted as later than the last, though the clock says otherwise", async ($, on) => {
+    const { start, close, file, put } = session(on)
+    const changed = Date.UTC(2100, 0, 1)
+    put({ ...LEFT, session: "s1", list: { ...LEFT.list, changed } })
+    await start($)
+    await close($, "1.7")
+    expect(file()?.list.changed).toBe(changed)
+    await close($, "1.2")
+    expect(file()?.list.changed).toBe(changed + 1)
+})
+
+test("a session that goes on after the mod was told of its end has not ended", async ($, on) => {
+    const { start, ask, end, say, file } = session(on)
+    await start($)
+    await ask($, { text: "A?" })
+    await end($, "s1", "unload")
+    expect(file()?.isEnded).toBe(true)
+    await say($)
+    expect(file()?.isEnded).toBe(false)
+})
+
 test("a message writes the file again only once a day", async ($, on) => {
     const { start, ask, say, file, clock } = session(on)
     await start($)
@@ -453,7 +511,40 @@ describe("when files fail", () => {
         ])
     })
 
+    test("the end of the session catches up as well", async ($, on) => {
+        const { start, ask, close, broken, file, states, end } = session(on)
+        broken.add("files")
+        await start($)
+        await ask($, { text: "A?" })
+        broken.delete("files")
+        await end($)
+        expect(states()).toEqual([["1.1", "open"]])
+        expect(file()?.isEnded).toBe(true)
+        broken.add("files")
+        await close($, "1.1")
+        broken.delete("files")
+        await end($)
+        expect(states()).toEqual([["1.1", "answered"]])
+    })
+
     for (const [name, content] of [
+        [
+            "with a list too long to keep",
+            JSON.stringify({
+                ...LEFT,
+                session: "s1",
+                list: {
+                    ...LEFT.list,
+                    questions: [
+                        {
+                            number: "1.1",
+                            state: "open",
+                            text: "x".repeat(90_000),
+                        },
+                    ],
+                },
+            }),
+        ],
         ["cut short", '{"shape": 1, "session": "s1", "li'],
         ["empty", ""],
         ["of another session", JSON.stringify(LEFT)],
@@ -551,7 +642,8 @@ describe("old files", () => {
 
     test("do not go while their session is resumed", async ($, on) => {
         const { start, put, strip, states } = session(on)
-        put({ ...LEFT, session: "s1" }, "s1", 31 * DAY)
+        // One that was killed, so that nothing is written on resuming.
+        put({ ...LEFT, session: "s1", isEnded: false }, "s1", 31 * DAY)
         await start($)
         expect(await strip($)).toContain("1.2 B?")
         expect(states()).toHaveLength(3)
@@ -622,6 +714,29 @@ describe("the questions the last session left", () => {
         put({ ...LEFT, isEnded: false }, "s0", 1000)
         await start($)
         expect(await strip($)).toEqual([ROW])
+    })
+
+    test("give their row to a question of this conversation", async ($, on) => {
+        const { start, put, ask, strip } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await ask($, { text: "Mine?" })
+        expect(await strip($)).toEqual([
+            "1 open, 0 assumed · /tcw-questions",
+            "1.1 Mine?",
+        ])
+    })
+
+    test("are not offered to a conversation that went back over its own", async ($, on) => {
+        const { start, put, strip } = session(on)
+        put(LEFT, "s0")
+        put(
+            { ...LEFT, session: "s1", list: { ...LEFT.list, questions: [] } },
+            "s1",
+            5000
+        )
+        await start($)
+        expect(await strip($)).toEqual([])
     })
 
     test("are not offered to a conversation that has its own", async ($, on) => {
@@ -729,6 +844,17 @@ describe("/tcw-questions back", () => {
         goBackTo(0)
         // The numbers were given in this conversation, so they are not given again.
         expect(await back($)).toContain("Back in the list: 3.1.2, 3.2.1.")
+    })
+
+    test("tells the agent with the message that arrives, not with one refused", async ($, on) => {
+        const { start, put, back, say, file } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        await back($)
+        await say($, "Refused.")
+        expect(file()?.list.untold).toEqual(["1.2", "2.1"])
+        expect((await say($))[0]).toContain("Background: Why B")
+        expect(file()?.list.untold).toBe(undefined)
     })
 
     test("still tells the agent after closing and resuming", async ($, on) => {

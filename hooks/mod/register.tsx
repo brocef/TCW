@@ -48,7 +48,7 @@ export const register: Register = (on, options) => {
     // `/clear`, for one, ends a conversation and not the program.
     on("session.end", async ($, e, next) => {
         forgetTexts()
-        if (hasQuestions && isActive()) await endConversation($, e.sessionId)
+        if (hasQuestions && isActive()) await endConversation($)
         return next(e)
     })
 

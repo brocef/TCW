@@ -61,7 +61,7 @@ async function folderOf($: EngineInterface): Promise<string | null> {
         ? await $.env.get("USERPROFILE")
         : await $.env.get("HOME")
     const own = named || (home && `${home}/.claude`)
-    return own ? `${own.replace(/[\\/]+$/, "")}/tcw-questions` : null
+    return own ? `${own}/tcw-questions` : null
 }
 
 /** Every Windows has this variable. Claude Code 2.1.299 cannot say which system it is on. */
@@ -107,7 +107,10 @@ async function writeFile(
     )
 }
 
-/** Writes this conversation's list as it is now, in place of what the file held. */
+/**
+ * Writes this conversation's list as it is now. `held` is what the file held, for a list
+ * that did not change here: its questions may have been brought into another session.
+ */
 async function writeList(
     $: EngineInterface,
     held: SavedQuestions | null,
@@ -115,8 +118,6 @@ async function writeList(
 ): Promise<void> {
     const { id, writer, isForeign } = await read($, conversation)
     if (id === null || isForeign) return
-    const list = await keptQuestions($)
-    const isSameList = held !== null && held.list.changed === list.changed
     await writeFile($, {
         shape: SHAPE,
         session: id,
@@ -124,10 +125,8 @@ async function writeList(
         savedAt: await $.clock.now(),
         isEnded,
         writer,
-        ...(isSameList && held.takenBy !== undefined
-            ? { takenBy: held.takenBy }
-            : {}),
-        list,
+        ...(held?.takenBy === undefined ? {} : { takenBy: held.takenBy }),
+        list: await keptQuestions($),
     })
 }
 
@@ -167,10 +166,9 @@ async function meet($: EngineInterface): Promise<void> {
 }
 
 async function lookForLeft($: EngineInterface): Promise<void> {
-    const { questions } = await keptQuestions($)
     const { id } = await read($, conversation)
-    if (id === null || questions.length > 0) return
-    if ((await readFile($, id)).saved !== null) return
+    // One that has a file had questions of its own.
+    if (id === null || (await readFile($, id)).saved !== null) return
     const saved = await lastLeft($, id)
     if (saved === null) return
     const count = liveQuestions(saved.list).length
@@ -222,13 +220,10 @@ export async function beforeMessage($: EngineInterface): Promise<void> {
 }
 
 /** Notes in the file that its session has ended, so that another one may offer it. */
-export async function endConversation(
-    $: EngineInterface,
-    session: string
-): Promise<void> {
+export async function endConversation($: EngineInterface): Promise<void> {
     await inTurn(async () => {
         const { id, writer } = await read($, conversation)
-        if (id !== session) return
+        if (id === null) return
         const { saved } = await readFile($, id)
         const own = await keptQuestions($)
         if (saved === null) {
@@ -259,9 +254,9 @@ async function lastLeft(
     id: string
 ): Promise<SavedQuestions | null> {
     const root = await $.session.root()
-    const files = (await savedFiles($))
-        .filter((file) => file.size > 0 && file.id !== id)
-        .sort((one, other) => other.mtimeMs - one.mtimeMs)
+    const files = (await savedFiles($)).sort(
+        (one, other) => other.mtimeMs - one.mtimeMs
+    )
     for (const file of files) {
         const { saved } = await readFile($, file.id)
         if (saved?.isEnded && saved.root === root)
