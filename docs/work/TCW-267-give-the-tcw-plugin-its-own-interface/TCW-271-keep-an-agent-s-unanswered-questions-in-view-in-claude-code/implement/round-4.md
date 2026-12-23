@@ -35,3 +35,10 @@ The requester used `/tcw-questions` and could not tell how to answer, or what th
 says "To answer, type its number and your answer in the prompt, such as: 1.1. Yes", with the number of the first question
 that waits. The keyboard line is reworded, for items too, and the guide says the same. One new test and one changed, both
 seen to fail first. Mod tests: 526 passed. Seen at 80x24 in 2.1.357 and 2.1.299.
+
+The line of keys names "Tab, Enter: open" only when a question leads to a work item, and scrolling only "if there is more".
+The first correction above was wrong: Ctrl+X, then X does not close the list while the prompt has the keyboard. It does
+after Ctrl+X, then Tab, and the line says so now. Escape closes the list in the small box and in the full window, and the
+line says "close" there; beside the chat it goes back to the prompt. Escape is not named for the prompt, because it stops
+Claude there while Claude works. All of these keys were pressed in the small box in 2.1.357 and 2.1.299, and beside the
+chat in 2.1.357. Mod tests: 528 passed.

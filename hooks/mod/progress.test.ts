@@ -169,8 +169,12 @@ describe("the line of keys names only what does something there", () => {
         await run($, STAGE)
         await type($)
         const words = (await text($)).split("\n")
-        const line = `${OPEN} · ${SCROLL} · Esc: prompt`
+        const line = `${OPEN} · ${SCROLL} · Esc: close`
         expect(words).toContain(line)
+        // Beside the chat the view stays when the keyboard goes back to the prompt.
+        expect(await text($, { placement: "dock" })).toContain(
+            `${OPEN} · ${SCROLL} · Esc: prompt`
+        )
         expect(line.length).toBeLessThanOrEqual(76)
     })
 
@@ -178,7 +182,7 @@ describe("the line of keys names only what does something there", () => {
         const { start, type, press, text, put, areOpen } = viewing(on)
         await start($)
         await type($)
-        expect(await text($)).toContain(`\n${SCROLL} · Esc: prompt`)
+        expect(await text($)).toContain(`\n${SCROLL} · Esc: close`)
         expect(await text($)).not.toContain("Enter")
         put("s2", { item: null, stage: null })
         put("s3", { project: "lib" })

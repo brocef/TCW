@@ -314,6 +314,9 @@ export function drawPane(on: On, hasProgress: boolean): void {
             (isView &&
                 !leadsOn(copy) &&
                 othersShown(watched).every(({ entry }) => entry.item === null))
+        // Beside the chat it stays open, and Escape goes back to the prompt.
+        const closesOnEscape =
+            e.props.placement === "inline" || e.props.placement === "full"
         const top = (
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
@@ -415,14 +418,15 @@ export function drawPane(on: On, hasProgress: boolean): void {
                 {e.props.isFocused && isView && (
                     <Text dimColor wrap={isInline ? "truncate-end" : "wrap"}>
                         {opensNothing ? "" : "Tab: choose, Enter: open · "}
-                        PgUp, PgDn: scroll if there is more · Esc: prompt
+                        PgUp, PgDn: scroll if there is more · Esc:{" "}
+                        {closesOnEscape ? "close" : "prompt"}
                     </Text>
                 )}
                 {e.props.isFocused && !isView && (
                     <Text dimColor wrap="truncate-end">
                         Up, Down, PgUp, PgDn: scroll if there is more
-                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:
-                        prompt
+                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:{" "}
+                        {closesOnEscape ? "close" : "prompt"}
                     </Text>
                 )}
             </Box>

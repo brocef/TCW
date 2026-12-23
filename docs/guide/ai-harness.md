@@ -220,10 +220,10 @@ command; update Claude Code and start a new session.
 
 Everything works from the keyboard, and the keys are shown at the top: Tab and Enter
 open a document or a related item, `b` goes back, `r` reads the item again, and
-Escape returns to the prompt. `n` and `p` turn the parts of a very long document, and
-`w` gives a small view the whole window. While you type in the prompt, these keys do not reach
-the item: empty the prompt and press Ctrl+X, then Tab, to move there. After that,
-Ctrl+X, then X closes it. Your text is never changed.
+Escape closes it, or returns to the prompt where the item is beside the chat. `n` and `p`
+turn the parts of a very long document, and `w` gives a small view the whole window. While you
+type in the prompt, these keys do not reach the item: empty the prompt and press Ctrl+X, then
+Tab, to move there. After that, Ctrl+X, then X closes it. Your text is never changed.
 
 Before Claude Code 2.1.334 an item cannot take the whole window, so in a narrow terminal
 it stays in a small box above the prompt and `w` is not offered. Before 2.1.337 the title

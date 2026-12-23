@@ -705,6 +705,22 @@ describe("the pane with the questions", () => {
         expect(await seen()).toContain(`${HOW}, such as: 1.2. Yes`)
     })
 
+    test("says that Escape closes it where it does", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?" }] })
+        await run($, "", 80, true, QUESTIONS)
+        for (const [placement, does] of [
+            ["inline", "close"],
+            ["full", "close"],
+            ["dock", "prompt"],
+        ] as const) {
+            const { ui, words } = await drawn($, { placement })
+            expect(await words()).toContain(`Esc: ${does}`)
+            await ui.unmount()
+        }
+    })
+
     test("names only keys that do something there", async ($, on) => {
         const { start, run, ask } = session(on)
         const seen = async () => {
@@ -717,10 +733,10 @@ describe("the pane with the questions", () => {
         await start($)
         await run($, "", 80, true, QUESTIONS)
         await ask($, { questions: [{ text: "A?" }] })
-        expect(await seen()).toContain(`${SCROLL} · Esc: prompt`)
+        expect(await seen()).toContain(`${SCROLL} · Esc: close`)
         await ask($, { questions: [{ text: "B?", item: "APP-2" }] })
         expect(await seen()).toContain(
-            `${SCROLL} · Tab, Enter: open · Esc: prompt`
+            `${SCROLL} · Tab, Enter: open · Esc: close`
         )
     })
 
