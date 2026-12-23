@@ -81,3 +81,33 @@ The person sees a list of your open questions above the prompt, and answers by n
 - Pass an answer on to the agent that asked, if it is still running.
 - When the person has said to go on without them, use the list and never a dialog.
 - This project's own instructions on whether, when and how to ask come first.`
+
+/** What goes with a message that names questions, one line for each of them. */
+export function namedNote(questions: string[]): string {
+    return [
+        "This message names questions in the list:",
+        ...questions,
+        `Close with ${CLOSE}, before anything else, each one it answers. Leave open one it does not answer, or answers with a question.`,
+    ].join("\n")
+}
+
+/** What goes with a message that names none, given the numbers of those that wait. */
+export function waitingNote(open: string[], assumed: string[]): string {
+    return [
+        open.length > 0 ? `Open in the question list: ${open.join(", ")}.` : "",
+        assumed.length > 0
+            ? `${open.length > 0 ? "Assumed" : "Assumed in the question list"}: ${assumed.join(", ")}.`
+            : "",
+        `If this message answers any, close it with ${CLOSE} before anything else.`,
+    ]
+        .filter((part) => part !== "")
+        .join(" ")
+}
+
+/** What the agent gets after a compaction, one line for each question that waits. */
+export function summarizedNote(questions: string[]): string {
+    return [
+        "The conversation was summarized. These questions for the person still stand in the list:",
+        ...questions,
+    ].join("\n")
+}

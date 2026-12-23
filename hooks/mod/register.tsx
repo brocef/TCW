@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from "claude-code"
 import { answerTools, registerTools } from "./asking"
 import { followChanges, refreshItems } from "./items"
 import { addCommand, drawPane, learnVersion } from "./pane"
+import { noteAnswers, repeatAfterCompaction } from "./notes"
 import { followMentions } from "./picker"
 import { enterProject } from "./project"
 import { forgetReads } from "./reading"
@@ -34,7 +35,11 @@ export const register: Register = (on, options) => {
     followMentions(on)
     drawPane(on)
     if (options.titles_in_replies !== false) drawTitles(on)
-    if (hasQuestions) answerTools(on)
+    if (hasQuestions) {
+        answerTools(on)
+        noteAnswers(on)
+        repeatAfterCompaction(on)
+    }
 }
 
 async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
