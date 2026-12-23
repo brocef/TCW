@@ -1,0 +1,1 @@
+A question TCW has an agent ask a person, with a set of options to pick from, such as what to do with each work item a backlog audit found something about. An option is text: a name, a description, and what the agent does when a person picks it. The questions are TCW's own. A project can change the options, but cannot add choices of its own.

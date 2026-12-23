@@ -1,0 +1,6 @@
+schema: 1
+revisions:
+  tcw.capabilities/skills/commands-drive-work-to-completion: 4a98b265aea3671d
+  tcw.capabilities/skills/extras-autonomous-work: cb1b3611455f46a9
+  tcw.capabilities/skills/work: cc2b4f53143f2048
+  tcw.capabilities/work/run-a-procedure: 087bb3bbec46f640

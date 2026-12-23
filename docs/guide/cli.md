@@ -426,6 +426,7 @@ it.
 | `tcw work advance`, `tcw work discard`                                                         | the stage the item is at after the move; with `--dry-run`, the stage it would move to |
 | `tcw work rename`, `tcw work move`                                                             | one `<old full id> -> <new full id>` line per identifier it changed, the item first   |
 | `tcw work stage prompt`, and `procedure` of `tcw work`, `tcw taxonomy` and `tcw capabilities`  | the composed instructions                                                             |
+| `tcw work choice`                                                                              | the question, the items, the options, and the rules for asking                        |
 | `tcw work lifecycle`                                                                           | every stage, its kind, whether it is turned on, and its bindings                      |
 | `tcw work docs`                                                                                | the project's documentation entries                                                   |
 | `tcw work tags list`                                                                           | one tag per line                                                                      |
@@ -536,7 +537,8 @@ the version of its shape, which is the same for every JSON document TCW
 prints. `tcw work list --json`
 holds the items under `items`, `tcw work show --json` holds `item`, `request`,
 `comments` and `documents`, `tcw work path <item> --list --json` holds
-`documents`, `tcw capabilities list --json` holds `capabilities`, and
+`documents`, `tcw work choice <choice> --json` holds `items` and `options`,
+`tcw capabilities list --json` holds `capabilities`, and
 `tcw taxonomy list --json` holds `terms`; each command's `--help` names its
 keys.
 

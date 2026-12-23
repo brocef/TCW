@@ -108,6 +108,8 @@ def _packaged(path: tuple) -> str | None:
         return f"tcw/work/prompts/{path[2]}.md"
     if path[:2] == ("work", "procedures") and len(path) >= 3:
         return f"tcw/work/procedures/{path[2]}.md"
+    if path[:2] == ("work", "choices") and len(path) >= 3:
+        return "tcw/work/choices.py"
     if path[0] in ("capabilities", "taxonomy") and path[1:2] == ("procedures",) \
             and len(path) >= 3:
         return f"tcw/{path[0]}/procedures/{path[2]}.md"

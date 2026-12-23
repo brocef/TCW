@@ -700,6 +700,7 @@ child adds to them, and why it cannot remove one.
 | `tcw work rename <item> <new-name>`        | rename the item's folder and those nested in it                     |
 | `tcw work stage prompt <stage> [<item>]`   | a stage's [instructions](#stage-instructions)                       |
 | `tcw work procedure <id> [<item>]`         | a [procedure's](configuration.md#procedures) instructions           |
+| `tcw work choice <choice> [<item> ...]`    | a [choice](configuration.md#choices) for a person to make           |
 | `tcw work lifecycle`                       | the [stage table](#lifecycle-stages) and its bindings               |
 | `tcw work docs`                            | the [documentation entries](configuration.md#documentation-entries) |
 | `tcw work tags list` / `add` / `rm`        | the tag registry                                                    |

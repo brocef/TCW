@@ -285,7 +285,8 @@ repository (UC-4).
   a `file:` binding must stay inside its own project, symlinks included
   (`tcw/config.py`, `tcw/work/resolve.py`); a script is not confined, so it
   can read a file anywhere. The configuration guide's "Keeping your own
-  files in `.tcw/`" says so (TCW-196).
+  files in `.tcw/`" says so (TCW-196). The options of a choice, `work.choices`
+  (TCW-273), can only be copied: an option is text, so no script can fill it in.
 
 ### UC-4 Many repositories and a planning workspace
 
@@ -780,7 +781,8 @@ plugin updated while the CLI on the PATH stayed old.
   `capabilities.procedures` or `taxonomy.procedures` (TCW-199) refuses a list
   holding `inherit: true`, which stops every command, and ignores the rest; a
   `capabilities-create` or `taxonomy-create` skill run with that `tcw` finds no
-  `procedure` command and tells the agent to update it.
+  `procedure` command and tells the agent to update it. TCW 4.4.2 refuses a
+  configuration that sets `work.choices` (TCW-273), on every command.
 - A family whose projects pin different TCW versions is expected. A command
   reading another project's configuration must refuse clearly on a key it
   does not know, rather than misreading it.

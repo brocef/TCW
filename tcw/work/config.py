@@ -21,6 +21,7 @@ from tcw.config import dotted
 from tcw.project_files import follows_naming_rule
 from tcw.store.base import (MIGRATION_GUIDE, PROCEDURE_IDS, DocEntry, normalize_tag,
                             parse_documentation_entries)
+from tcw.work.choices import CHOICE_IDS, CHOICES, ONE_LINE, OPTION_LIMITS, Option, combined
 from tcw.work.model import DOCUMENT, FLOW, SIDE, STAGES, stage as table_stage
 
 BACKENDS = ("filesystem", "jira")
@@ -39,7 +40,7 @@ LEGAL_KINDS = {
 }
 
 WORK_KEYS = ("path", "repository", "backend", "tags", "documentation",
-             "procedures", "stages", "hooks", "jira")
+             "procedures", "choices", "stages", "hooks", "jira")
 STAGE_KEYS = ("enabled", "status", "prompt", "pre", "post")
 SIDE_STAGE_KEYS = ("enabled", "prompt")
 HOOK_KEYS = ("timeout", "output-cap")
@@ -145,6 +146,10 @@ class WorkConfig:
     tags: tuple[str, ...] = ()
     documentation: tuple[DocEntry, ...] = ()
     procedures: Mapping[str, tuple[Binding, ...]] = field(default_factory=dict)
+    #: Every choice's ID, with the options it offers here: TCW's own, or what
+    #: the project's list makes of them (TCW-273).
+    choices: Mapping[str, tuple[Option, ...]] = field(
+        default_factory=lambda: {name: c.options for name, c in CHOICES.items()})
     stages: Mapping[str, StageConfig] = field(default_factory=dict)
     hooks: HookLimits = HookLimits()
     jira: Any = None  # parsed by the Jira backend
@@ -456,6 +461,100 @@ def _parse_procedures(raw: Any, origins: Mapping,
     return out
 
 
+#: Binding kinds, and `when`, which someone used to them may write in an option.
+_NOT_IN_AN_OPTION = tuple(k for k in KINDS if k != "builtin") + ("when",)
+
+
+def _parse_option(raw: Any, where: KeyPath, problems: _Problems) -> Option | None:
+    """One option of a project's own. Every problem names the list's entry and,
+    in its message, the field: the caller turns an entry's number into its
+    place in the file, and knows no key inside an entry."""
+    fields = tuple(OPTION_LIMITS)
+    found = _Problems()
+    if not isinstance(raw, dict):
+        problems.add(where, f"an option must be a mapping with {', '.join(fields)}, "
+                            f"got {_describe(raw)}")
+        return None
+    for key in _NOT_IN_AN_OPTION:
+        if key in raw:
+            found.add(where, f"'{key}' is not allowed: an option is text, written in "
+                             f"{', '.join(fields)}, and TCW runs and reads nothing for "
+                             f"it; an instruction may name a command in words")
+    # A key against the naming rule is already reported, before the merge.
+    misnamed = [k for k in raw if not follows_naming_rule(k)]
+    unknown = sorted(k for k in raw if k not in misnamed and k not in fields
+                     and k not in _NOT_IN_AN_OPTION)
+    if unknown:
+        found.add(where, f"unknown key(s) {', '.join(unknown)}; an option takes "
+                         f"{', '.join(fields)}")
+    values = {}
+    for name in fields:
+        if name not in raw:
+            if not misnamed:
+                found.add(where, f"the option has no '{name}'; it takes "
+                                 f"{', '.join(fields)}, all of them text")
+            continue
+        value = raw[name]
+        if not isinstance(value, str) or not value.strip():
+            found.add(where, f"'{name}' must be text that is not blank, got {value!r}")
+            continue
+        # The space around a text is YAML's: a folded one ends with a line end.
+        values[name] = value = value.strip()
+        limit = OPTION_LIMITS[name]
+        if name == "id" and not follows_naming_rule(value):
+            found.add(where, f"'id' {value!r} must be lowercase letters and digits "
+                             f"joined by single hyphens")
+        elif name in ONE_LINE and len(value.splitlines()) > 1:
+            found.add(where, f"'{name}' must be one line")
+        elif limit is not None and len(value) > limit:
+            found.add(where, f"'{name}' is {len(value)} characters long; at most "
+                             f"{limit} are allowed")
+    problems.extend(found)
+    if found or misnamed:
+        return None
+    return Option(**values, own=True)
+
+
+def _parse_choices(raw: Any, problems: _Problems) -> dict[str, tuple[Option, ...]]:
+    """Every choice with the options it offers. A list holds the project's own
+    options and, where `inherit: true` stood, the entry `{builtin: true}` for
+    TCW's; a choice the project does not name keeps TCW's own."""
+    where = ("work", "choices")
+    offered = {name: choice.options for name, choice in CHOICES.items()}
+    if raw is None:
+        return offered
+    if not isinstance(raw, dict):
+        problems.add(where, f"expected a mapping, got {_describe(raw)}")
+        return offered
+    for name, value in raw.items():
+        path = (*where, str(name))
+        if name not in CHOICES:
+            if follows_naming_rule(name):
+                problems.add(path, f"unknown choice; expected one of "
+                                   f"{', '.join(CHOICE_IDS)}")
+            continue
+        if not isinstance(value, list):
+            problems.add(path, f"expected a list of options, got {_describe(value)}")
+            continue
+        entries: list[Option | None] = []
+        used: set[str] = set()
+        for i, entry in enumerate(value):
+            if isinstance(entry, dict) and entry.get("builtin") is True:
+                entries.append(None)
+                continue
+            option = _parse_option(entry, (*path, i), problems)
+            if option is None:
+                continue
+            if option.id in used:
+                problems.add((*path, i), f"the id '{option.id}' is used twice in this "
+                                         f"list; each option needs its own")
+                continue
+            used.add(option.id)
+            entries.append(option)
+        offered[name] = combined(CHOICES[name], entries)
+    return offered
+
+
 def _parse_tags(raw: Any, problems: _Problems) -> tuple[str, ...]:
     where = ("work", "tags")
     if raw is None:
@@ -535,6 +634,7 @@ def parse_work_config(mapping: Any, origins: Mapping[KeyPath, Any] | None = None
         tags=_parse_tags(mapping.get("tags"), problems),
         documentation=tuple(entries),
         procedures=_parse_procedures(mapping.get("procedures"), origins, problems),
+        choices=_parse_choices(mapping.get("choices"), problems),
         stages=_parse_stages(mapping.get("stages"), jira, origins, problems),
         hooks=_parse_hooks(mapping.get("hooks"), problems),
         jira=mapping.get("jira") if jira else None,

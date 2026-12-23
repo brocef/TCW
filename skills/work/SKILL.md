@@ -115,12 +115,17 @@ arrival it names.
   an excerpt in place of the stage's text.
 - **Search is read-only.** No move, no `tcw work edit`, no file written. A
   search that changed the board would make its own result untrustworthy.
-- **An audit asks before changing the board, grouped by kind**: one approval
-  for tag edits, one for blockers, one for discards, naming each discard
-  inside its group. Asking per item is unusable; asking once for everything is
-  a blanket yes on decisions that deserve thought. It names every item by its
-  full identifier, and a change it recommends to another project's item is
-  written to run in the project that owns it, starting
+- **An audit asks before changing the board**, with the `settle-audit` choice,
+  for every item it recommends a change to. Each item gets its own answer,
+  picked or in words. In words, one answer may cover one kind of change, such
+  as "yes to the tag edits", or the discards when the question named each of
+  them. Asking once for everything is a blanket yes on decisions that deserve
+  thought: when the person says yes to everything, ask again by kind. Discard
+  an item only when the answer says so, or is "Do what the audit recommends"
+  for an item whose note begins with "Discard:". Otherwise ask again, naming
+  it. Ask in words about a finding that belongs to no item. It names every item
+  by its full identifier, and a change it recommends to another project's item
+  is written to run in the project that owns it, starting
   `tcw -C tcw://<id>.path/`.
 - **Epics are parents.** An item with children is an epic; add a part with
   `tcw work new "<title>" --parent <slug>`, which puts the part's folder

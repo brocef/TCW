@@ -29,8 +29,18 @@ post what the stage asks for, leave the item at that stage, and move on to
 other work, as the `unattended-work` procedure's table says.
 
 **Ask once, at the start:** confirm the item set (the user's list, or pick from
-`tcw work list`) and the order. After that, no more questions
-until the run ends or a hard blocker hits.
+`tcw work list`) and the order. Ask with the `pick-items` choice, run as a
+command of its own, with the items in the order you propose:
+
+```sh
+tcw work choice pick-items <slug> <slug>='<one line about the item>' ...
+```
+
+It prints the question, the options this project offers and the rules for
+asking; follow them. The line about an item is optional. Write it in single
+quotes, without an apostrophe: in double quotes the shell would run any command
+the text happens to hold. When your `tcw` has no such command, ask in your own
+words. After that, no more questions until the run ends or a hard blocker hits.
 
 ## What an advisor must be
 

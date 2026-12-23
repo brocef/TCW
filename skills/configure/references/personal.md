@@ -203,15 +203,15 @@ user:
 A value set by an override variable names it, as in
 `name: Sam Example  # demo, environment TCW_USER_NAME__DEMO`, and one a
 parent passed down names that parent and its file. The built-in entry stands
-for TCW's own text, and its comment names the packaged file that holds it. It
-is how `tcw project config` prints that text; a configuration file never
+for TCW's own text, or for TCW's own options in a choice's list, and its comment
+names the packaged file that holds it. It is how `tcw project config` prints that text; a configuration file never
 writes it, and one that does is reported. To keep TCW's own text in a list,
 write `- inherit: true`.
 
 ## Who may set each key
 
 Every configuration key path, with who may set it. `*` stands for a name the
-project chooses: a stage or a procedure. A key that TCW adds later is shared
+project chooses: a stage, a procedure or a choice. A key that TCW adds later is shared
 unless it is added to the allowed list.
 
 | Key path                          | Who may set it | Described in                                      |
@@ -233,6 +233,7 @@ unless it is added to the allowed list.
 | `work.procedures.*`               | Overridable    | [`work.md`](work.md#workprocedures)               |
 | `capabilities.procedures.*`       | Overridable    | [`work.md`](work.md#capabilitiesprocedures)       |
 | `taxonomy.procedures.*`           | Overridable    | [`work.md`](work.md#taxonomyprocedures)           |
+| `work.choices.*`                  | Shared         | [`work.md`](work.md#workchoices)                  |
 | `work.stages.*.enabled`           | Shared         | [`work.md`](work.md#workstagesenabled)            |
 | `work.stages.*.status`            | Shared         | [`work.md`](work.md#workstagesstatus)             |
 | `work.stages.*.prompt`            | Overridable    | [`work.md`](work.md#workstagesprompt)             |

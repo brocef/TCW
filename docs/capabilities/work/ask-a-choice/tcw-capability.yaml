@@ -1,0 +1,6 @@
+tcw-version: 4.5.0
+name: Ask a choice
+Status: Supported
+Feature: tcw.taxonomy/dynamic-prompting
+Subject:
+- tcw.taxonomy/choice

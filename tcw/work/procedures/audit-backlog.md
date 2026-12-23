@@ -133,3 +133,31 @@ reason.
 Finally, confirm nothing changed: `tcw work list --scope down --all --json` read
 before the audit and after it must match. Every agent here can run commands, so read-only
 is a rule honored rather than a wall; check it rather than assume it.
+
+## Asking what to do
+
+This part belongs to the session holding the conversation with the user, never
+to a subagent. After the report, ask the `settle-audit` choice about every item
+the audit recommends a change to, run as a command of its own:
+
+```sh
+tcw work choice settle-audit <full-id>='Discard: done in <where>' <full-id>='Tag: add <tag>' ...
+```
+
+It prints the question, the items with their notes, the options this project
+offers and the rules for asking. Show them to the user as those rules say, and
+do only what each answer allows. When your `tcw` has no such command, ask in
+your own words.
+
+- **What follows the `=` is the item's note**: what the audit recommends for
+  it, in one line of at most 200 characters. It begins with the kind of change,
+  such as "Discard:", "Tag:", "Blocker:", "Split:" or "Rewrite:". When the
+  audit recommends several changes to one item, the note names every kind, a
+  discard first.
+- **Put each note in single quotes, and leave apostrophes out of it.** Notes
+  often repeat words other people wrote, and in double quotes the shell would
+  run any command standing in them between backquotes or in `$(…)`.
+- **Give the items ordered by kind of change**, so that a person can answer for
+  one kind in a few words.
+- Ask in words about a finding that belongs to no item, such as a tag to
+  register.

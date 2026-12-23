@@ -16,10 +16,20 @@ the move to `completed` where the agent records the qa verdict.
 **Find your place** as the `work` skill says: the item's stage from
 `tcw work show <slug>`, then the newest handoff, then the stage's text,
 loaded with the `stage-prompt` skill (`tcw work stage prompt <stage> <slug>`
-without it, reading all of its output). Before implement begins, ask the user
-whether to run the remaining stages in this session or hand some to
-subagents, under the `work` skill's rules: stages may go to a subagent, moves
-never do, and a stage handed over follows its rule on briefs.
+without it, reading all of its output).
+
+**Before implement begins,** ask the user who does the remaining stages, with
+the `run-stages` choice, run as a command of its own:
+
+```sh
+tcw work choice run-stages <slug>='<one line about what remains>'
+```
+
+Show the user what it prints as its rules say, and do what the option they pick
+tells you. The line about the item may be left out; write it in single
+quotes, without an apostrophe, so that the shell runs nothing in it. When your
+`tcw` has no such command, ask in your own words. Whatever the answer, the `work` skill's rules hold: stages may go to a
+subagent, moves never do, and a stage handed over follows its rule on briefs.
 
 **Then, stage by stage:**
 
