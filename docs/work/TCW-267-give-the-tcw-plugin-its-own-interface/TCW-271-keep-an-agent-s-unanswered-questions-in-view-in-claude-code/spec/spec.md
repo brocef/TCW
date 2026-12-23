@@ -30,6 +30,12 @@ adds criteria 17 to 25 and changes rules 1, 3 and 8.
 removed only when TCW wrote it (rule 10); and which session is the last one (rule 11). Criteria 5, 10,
 19, 20, 22, 23 and 24 follow.
 
+**Changed 2026-12-23,** by a decision of the requester: a new session also offers the questions of an
+earlier one that crashed or was killed, not only of one that ended normally. It learns which sessions are
+still open from Claude Code's own list, `claude agents --json`. This replaces the earlier answer, that
+crashed sessions are left to TCW-272. It changes rules 10 and 11, the use cases, and criteria 19 and 22, adds
+criterion 26, and takes away the non-goal about killed sessions.
+
 ## Capability changes
 
 - **New:** `plugin/keep-open-questions-in-view`.
@@ -63,9 +69,6 @@ removed only when TCW wrote it (rule 10); and which session is the last one (rul
   what it asks is not listed.
 - Answer buttons for a question's options. TCW-273 draws choices.
 - Instructions, in any harness, on when to ask or how to word a question (TCW-269).
-- Offering, in a new session, the questions of one that crashed or was killed. It cannot be told
-  from a session still open in another terminal. TCW-272 plans a regular sign of life that can
-  tell them apart, so it is left to TCW-272. Resuming the killed session itself is covered.
 
 ## Design
 
@@ -263,7 +266,7 @@ is made until a question is asked.
   list last, the session its questions were brought back into, if any, and the list. The list has the text of the questions,
   their backgrounds and assumptions, in plain form.
 - **When it is written:** before a tool's answer reaches the agent, when questions are brought back,
-  with a message of the person's if it does not yet hold the list, when the session is resumed, and
+  with each message of the person's once there is a list, when the session is resumed, and
   when it ends. Writing it on resuming (_added 2026-12-22_) puts this running copy's mark in it. The file
   of a session that was killed has the mark of the copy that died, and without a new one the end of
   the resumed session would not be noted.
@@ -275,13 +278,13 @@ is made until a question is asked.
   the whole list belongs to it.
 - **One conversation open in two terminals.** Both write one file, and the one that last changed its
   list or sent a message has it, as with the conversation itself. So does one that opened it later. A
-  terminal that does not have it leaves the file alone when it is closed. _Changed 2026-12-22:_ when the
+  terminal that does not have it leaves the file alone when it is closed. When the
   one that opened it last is closed first, the file says that the session has ended, though it is still
-  open in the other, and a new session may offer its questions. The next message in the other terminal
-  corrects the file. This is accepted, since a terminal that is open cannot be told from one that was
-  killed, and the questions of the latter must not be lost.
+  open in the other. The next message in the other terminal corrects the file. _Changed 2026-12-23:_ until
+  then Claude Code's list shows that it is open (rule 11), so its questions are not offered. Only where
+  that list cannot be had may a new session offer them.
 - **When it goes:** 30 days after it was last written, the next time Claude Code starts in a TCW
-  project with the interface on. A conversation still in use is written again at least once a day.
+  project with the interface on. A conversation still in use is written again with each message.
   Before 2.1.333 Claude Code gives a mod no way to delete a file, so it is emptied instead, and a
   later version deletes the empty file 30 days after that. With `questions` off, old files go all
   the same. With `interface` off nothing runs, so nothing goes.
@@ -308,10 +311,33 @@ counts the assumed ones too.
 
 - **The last session** is the one of the same project folder that ended last, of those that had a
   question. When all of its questions were settled, or were brought back before, nothing is offered,
-  and no older session is looked for. One that has not ended is passed over: it may be open.
+  and no older session is looked for. One that is still open is passed over.
+- **Which sessions are over** (_added 2026-12-23_) is decided by Claude Code's own list of open sessions,
+  which `claude agents --json` prints. A session that is not in it is over, whatever its file says. One
+  that is in it is open, also when its file says that it ended. So a session that crashed or was killed is
+  offered, and one that is open, or suspended with Ctrl+Z, is not.
+    - **The list counts only when it holds this session's own ID.** When it does not, or when the command is
+      missing, fails, takes more than 5 seconds or prints something else, only the file decides: a session
+      whose file says that it ended is over, and no other. That is the rule from before this change.
+    - **The files are read first, and the list is asked for after them.** A session opened in between would
+      else look closed.
+    - **It is asked for again at `/tcw-questions back`,** since a session offered at the start may have been
+      resumed. After the answer the file is read once more, and left alone when another copy of the session
+      or another session has taken it meanwhile.
+    - **It is asked for only when it can matter:** when another session of this folder has a file with
+      questions that wait and were not brought back. So with no such file no program is started.
+    - **Nothing waits for it** but the row and the command itself. A message sent before the answer goes out at
+      once, and then no row comes.
+    - **The `claude` that is run** is the first one on PATH. A mod cannot learn where the program it runs in
+      is. Another version does no harm: each of the three versions tried lists the sessions of the others.
+    - **What it cannot tell:** a session on another computer, or in a container, that uses the same Claude
+      Code folder is not in the list, and looks closed. That matters only when the project has the same path there.
 - **Which one ended last** goes by the date in the file, not by the file's own date, which is later when its
-  questions were brought back since (_changed 2026-12-22_). A session that ends gets a date later than
-  every other ended one of the folder, also when the clock was set back since they ended. So setting
+  questions were brought back since (_changed 2026-12-22_). The date of a session that was killed is that of
+  its last message or last change of the list. For this the file is written with each message (_changed
+  2026-12-23_, before at most once a day): else a session that ended in the meantime would hide one that was
+  used longer and then killed. A session that ends gets a date later than
+  every other one of the folder, also when the clock was set back since they were written. So setting
   the clock back hides no session's questions. The end is noted first and the dates are compared
   after it, because Claude Code allows an exit 1.5 seconds in all. When the clock was set back and
   there are so many files that this is not enough, the end keeps the date of the clock.
@@ -439,7 +465,8 @@ file is Claude Code's own kind of data, in Claude Code's folder. No TCW store ho
 - **S-4, S-7:** the list belongs to one session, and counts and files are kept by session ID, so
   sessions in several checkouts do not mix. Only questions of the same folder are offered: another
   worktree of the project is another folder.
-- **S-10, S-11, S-12:** no file in a project and no git is used. The one program is `mkdir`, once.
+- **S-10, S-11, S-12:** no file in a project and no git is used. The two programs are `mkdir`, once, and
+  `claude agents --json`, when rule 11 needs it.
 - **S-5, S-6:** the setting is the person's own. Rule 9 covers unattended runs.
 - **S-8:** if the counts or the question file cannot be saved, the question is still listed, and the
   counts last until Claude Code exits.
@@ -513,8 +540,8 @@ when the round is written, and it is meant wherever no version is named.
 19. In the same three versions, after `/clear`, and in a new session of the same folder after
     `/exit`, the strip has exactly one row, which gives the number of questions left and the command.
     It is gone after the next message, and `/tcw-questions back` then still works. In another
-    folder there is no row. After a session whose questions were all settled, and after one that was
-    killed, there is no row, and the command says that there is nothing to bring back. A session that was
+    folder there is no row. After a session whose questions were all settled there is no row, and the
+    command says that there is nothing to bring back. A session that was
     killed, resumed, and left with `/exit`, `/clear` or `/resume` without a message is offered like any other.
     When a session's questions are brought back after another one ended, that other one is still the last.
     After a session dated a year ahead, one that ends now is the last.
@@ -529,7 +556,8 @@ when the round is written, and it is meant wherever no version is named.
 22. In the newest version, a copy made with `--fork-session` has the list, a question closed in it
     stays open in the first session, and the first session's file is unchanged. With one
     conversation open in two terminals, closing the one that neither opened it last nor wrote last leaves
-    the file as the other wrote it, and resuming gives that list.
+    the file as the other wrote it, and resuming gives that list. Whichever is closed or killed first, a new
+    session offers nothing while the other is open.
 23. With a file where the folder should be, and with a folder that cannot be written, asking, the
     strip, the note, the pane and closing a question work, nothing about it is shown, and the
     transcript's copy is used on resuming in the newest version. A file cut short counts as none. One with shape number 2 is unchanged after a
@@ -542,6 +570,15 @@ when the round is written, and it is meant wherever no version is named.
     the folder is a link, and one old file that cannot be deleted or emptied does not keep the others.
 25. The setting's description says that the questions are kept in a file. The guide says where the
     files are, that they hold the text in plain form, when they go, and how to stop it.
+26. In 2.1.299, 2.1.325 and the newest: a session with two open questions is killed. A new session, and one that
+    runs on through `/clear`, shows the row of criterion 19, and `/tcw-questions back` brings them back. A session that got a message after another one ended, and was then killed, is
+    the last one. While
+    the first session is open or suspended, or open in `claude -p`, there is no row, and the command says that
+    there is nothing to bring back. When it is resumed after the row was shown, the command says the same
+    and its file is unchanged. With `claude` missing, failing, printing something else, showing another
+    settings folder's sessions or not answering, a killed session is not offered, one that ended is, and
+    nothing about it is shown. A message does not wait for the command. Without a file that could be offered,
+    `claude` is not started. The guide says that TCW runs this command, and when.
 
 ### Coverage
 
@@ -576,6 +613,7 @@ cited.
 | 23  | -    | M    | -    | -    | M    | M    | H    | H    | -   | M, H | -    |
 | 24  | M, H | -    | -    | -    | -    | -    | -    | -    | -   | M, H | M, H |
 | 25  | P    | -    | -    | -    | -    | -    | -    | -    | -   | P    | -    |
+| 26  | -    | -    | -    | -    | -    | -    | -    | -    | H   | M, H | M, H |
 
 ## Risks
 
@@ -594,6 +632,9 @@ cited.
   turns the whole interface off, keeps the files until they delete the folder. The guide says so.
 - **Two changes in two terminals:** the later one stands, and the other terminal's is lost from the
   file, as before from the transcript.
+
+- **Claude Code may change or drop `claude agents --json`.** Then only sessions that ended normally are
+  offered, as before. No other part of the mod uses it.
 
 ## Notes
 
@@ -632,3 +673,14 @@ Tested on 2026-12-22 for rules 10 and 11, with another throwaway mod:
 - Going back and closing without another message, then `--continue`: the whole conversation was
   there, with the later value.
 - What a mod logs is shown in the chat.
+
+Tested on 2026-12-23 for rule 11, in 2.1.299, 2.1.325 and 2.1.357:
+
+- `claude agents --json` answered a mod in 0.05 to 0.15 seconds, and changed no file. It lists a session under its new
+  ID after `/clear` and `/resume`. It does not list one whose process is gone, or whose process ID now belongs
+  to another program. Each version listed the open sessions of the other two.
+- It lists a session open in `claude -p`, and a background session. A background session that was stopped
+  is listed only with `--all`, which the mod does not give.
+- A mod cannot read `CLAUDE_CODE_EXECPATH`, which would name the running program.
+- A value of the mod's that is read in an event still running is the one from when the event began, also after `/clear`.
+  The session's ID is the current one.

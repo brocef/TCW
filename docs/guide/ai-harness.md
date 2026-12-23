@@ -276,11 +276,23 @@ message, and the command works after that too. In a conversation that has not us
 yet, the questions keep theirs. Otherwise they join as a new group: 1.2 becomes, for example,
 4.1.2.
 
-The last session is the last one in this folder that had questions and has ended. If you had
-settled all of its questions, there is nothing to bring back. A session that crashed is not
-offered, because the plugin cannot tell it from one still open in another terminal. Resume it,
-and its list is there. When you then leave it, its questions are offered like those of any other
-session.
+The last session is the last one in this folder that had questions and is no longer open. If you
+had settled all of its questions, there is nothing to bring back. It may have crashed or been
+killed: its questions are offered too. For such a session, the time of your last message to it counts, or
+of the last change of its list. Only the last session is offered, also when several crashed at once. The
+others have their lists when you resume them.
+
+To learn which sessions are still open, TCW runs `claude agents --json`, Claude Code's own list. It
+does so when a session starts or after `/clear`, and at `/tcw-questions back`, and only when another
+session in this folder left questions that wait. The command runs on your computer, asks no model and
+takes about a tenth of a second. You never wait for it to send a message. Know this about it:
+
+- TCW runs the first `claude` on your `PATH`. When there is none, or it gives no answer within 5
+  seconds that holds the session you are in, TCW offers only sessions that ended normally. It does not
+  tell you. You can still resume a session that crashed, and its list is there.
+- The list holds the sessions of this computer. When a container or another computer uses the same
+  Claude Code folder, and the project has the same path there, a session that is open there looks closed
+  here, and its questions may be offered.
 
 **Where your questions are kept.** The plugin keeps each session's list in a file of its own, in
 the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
@@ -311,7 +323,8 @@ the questions.
   It tells Claude which questions they are. Claude Code does not show you the note;
 - after the conversation was compacted, which replaces earlier messages with a summary, a
   message that gives Claude the open questions again. It is not shown either;
-- the files described above.
+- the files described above, and the command `claude agents --json`, when it is needed to bring
+  questions back.
 
 The two tools change nothing of your own, so they run without asking you. They change this list,
 and read and write the session's file described above. The first call may run `mkdir` once, to make the
@@ -348,9 +361,7 @@ works at once, and the section comes back with `/clear` or the next compaction.
 - When you go back in the conversation, the list goes back too. If you then close Claude Code
   without sending a message, you resume the whole conversation, with its whole list.
 - With one session open in two terminals, each has its own list. When you resume the session later,
-  you get the list of the terminal where you last sent a message or a question last changed. If you
-  close the terminal that opened the session last while the other is still open, a new session may
-  offer you its questions, until you send a message in the other.
+  you get the list of the terminal where you last sent a message or a question last changed.
 - Before Claude Code 2.1.333, a copy of a session made with `--fork-session` starts without the
   list, and its numbers start at 1.1 again. In 2.1.299 and 2.1.325, going back in the conversation
   leaves the list as it was, with the questions asked since. Before 2.1.328 Claude does not get

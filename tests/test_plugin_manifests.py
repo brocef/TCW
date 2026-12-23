@@ -285,10 +285,14 @@ def test_the_guide_says_what_the_question_list_adds():
                  "2.1.333", "2.1.328", "--fork-session",
                  "/tcw-questions back", "`~/.claude/tcw-questions/`", "`CLAUDE_CONFIG_DIR`",
                  "as plain text", "30 days after", "delete the folder",
-                 "read and write the session's file", "`mkdir`"):
+                 "read and write the session's file", "`mkdir`",
+                 "TCW runs `claude agents --json`", "crashed or been killed",
+                 "when a session starts or after `/clear`, and at `/tcw-questions back`",
+                 "first `claude` on your `PATH`"):
         assert said in section, said
     for untrue in ("your last message is lost", "the list is empty when you resume",
-                   "change this list and nothing else"):
+                   "change this list and nothing else",
+                   "A session that crashed is not offered"):
         assert untrue not in section, untrue
 
 
