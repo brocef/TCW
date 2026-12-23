@@ -1375,6 +1375,24 @@ describe("/tcw-questions back", () => {
         ])
     })
 
+    test("does not undo a question asked while it writes the file", async ($, on) => {
+        const { start, put, back, ask, states, clock, slow } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        slow.push(100)
+        const brought = back($)
+        while (slow.length > 0) await clock.settle()
+        const asked = ask($, { text: "New?" })
+        await clock.settle()
+        await clock.advance(200)
+        await Promise.all([brought, asked])
+        expect(states()).toEqual([
+            ["1.2", "open"],
+            ["2.1", "assumed"],
+            ["3.1", "open"],
+        ])
+    })
+
     test("gives new numbers in a conversation that has its own", async ($, on) => {
         const { start, put, back, ask } = session(on)
         put(LEFT, "s0")
