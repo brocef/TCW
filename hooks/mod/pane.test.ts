@@ -37,6 +37,7 @@ function session(
 ) {
     const opened: Record<string, unknown>[] = []
     const commands: string[] = []
+    const closed: string[] = []
     const panes: ({ id: string; title: string } & typeof ON_SCREEN)[] = []
     const beneath = machine(
         on,
@@ -50,6 +51,10 @@ function session(
         opened.push({ ...e })
         panes.push({ id: "tcw", title: "TCW", ...ON_SCREEN })
         return { value: { isPlaced: true } }
+    })
+    on("ui.close", (_, e) => {
+        closed.push(e.id)
+        return { value: undefined }
     })
     on("session.surfaces", () => ({ value: surfaces }))
     on("fs.read", (_, e) => {
@@ -84,7 +89,17 @@ function session(
         return result
     }
     const shows = () => beneath.runs.filter((args) => args[1] === "show")
-    return { ...beneath, opened, commands, panes, start, run, ask, shows }
+    return {
+        ...beneath,
+        opened,
+        closed,
+        commands,
+        panes,
+        start,
+        run,
+        ask,
+        shows,
+    }
 }
 
 async function drawn(
@@ -810,6 +825,40 @@ describe("the pane with the questions", () => {
             expect(commands).toEqual([QUESTIONS])
         }
     )
+
+    for (const [name, kinds, closings] of [
+        [
+            "closes, when the list is turned off in a running session",
+            ["questions", "picker"],
+            1,
+        ],
+        ["with an item in it stays then", ["picker"], 0],
+    ] as [string, string[], number][])
+        test(name, { options: { questions: false } }, async ($, on) => {
+            const { start, closed } = session(on)
+            const before = {
+                shape: "pane-2",
+                value: { trail: kinds.map((kind) => ({ kind })), copies: [] },
+            }
+            // What the mod left there before it was loaded again.
+            let isWritten = false
+            on(
+                "state.get",
+                { plugin: "tcw", key: "pane" },
+                async (_, e, next) => {
+                    const read = await next(e)
+                    return isWritten || read.deny !== undefined
+                        ? read
+                        : { value: { ...read.value, value: before as never } }
+                }
+            )
+            on("state.set", { plugin: "tcw", key: "pane" }, (_, e, next) => {
+                isWritten = true
+                return next(e)
+            })
+            await start($)
+            expect(closed).toHaveLength(closings)
+        })
 
     test("is not opened outside a TCW project", async ($, on) => {
         const { start, run, opened, commands } = session(on, {
