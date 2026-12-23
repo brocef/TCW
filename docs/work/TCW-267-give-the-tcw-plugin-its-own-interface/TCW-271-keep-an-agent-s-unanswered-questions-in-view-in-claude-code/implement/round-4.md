@@ -28,3 +28,10 @@ The branch was merged with `main` (TCW-273, and TCW-272's spec) before the revie
 - `tcw validate`: 0 errors.
 - The whole suite, on the merged branch before these four changes: 11876 passed, 201 skipped. The review round gives the
   result after them.
+
+## Added after the review, 2026-12-23
+
+The requester used `/tcw-questions` and could not tell how to answer, or what the line about the keyboard meant. The list now
+says "To answer, type its number and your answer in the prompt, such as: 1.1. Yes", with the number of the first question
+that waits. The keyboard line is reworded, for items too, and the guide says the same. One new test and one changed, both
+seen to fail first. Mod tests: 526 passed. Seen at 80x24 in 2.1.357 and 2.1.299.

@@ -72,6 +72,11 @@ function session(
     on("ui.panes", () => ({ value: panes }))
     const ask = ($: Engine, input: Record<string, unknown>) =>
         $.tool.call({ tool: "mcp__tcw__ask_questions", ...input } as never)
+    const close = ($: Engine, number: string) =>
+        $.tool.call({
+            tool: "mcp__tcw__close_questions",
+            questions: [{ number, as: "answered" }],
+        } as never)
     const run = async (
         $: Engine,
         args: string,
@@ -93,6 +98,7 @@ function session(
         ...beneath,
         opened,
         closed,
+        close,
         commands,
         panes,
         start,
@@ -290,7 +296,7 @@ describe("opening an item", () => {
         await run($, "APP-2")
         const { words } = await drawn($, { isFocused: false })
         expect(await words()).toContain(
-            "press Ctrl+X then Tab once the prompt is empty. Then Ctrl+X, then X, closes this."
+            "What you type goes to the prompt. To use the keys here, empty the prompt and press Ctrl+X, then Tab. To close this, press Ctrl+X, then X."
         )
     })
 })
@@ -679,6 +685,43 @@ describe("the pane with the questions", () => {
         expect(all).toContain("Questions for you")
         expect(all).toContain("2 open, 1 assumed")
         expect(all).not.toContain("read again")
+    })
+
+    test("says how to answer, with the number of the first one that waits", async ($, on) => {
+        const { start, run, ask, close } = session(on)
+        const HOW = "To answer, type its number and your answer in the prompt"
+        const seen = async () => {
+            const { ui, words } = await drawn($)
+            const all = await words()
+            await ui.unmount()
+            return all
+        }
+        await start($)
+        await run($, "", 80, true, QUESTIONS)
+        expect(await seen()).not.toContain(HOW)
+        await ask($, { questions: [{ text: "A?" }, { text: "B?" }] })
+        expect(await seen()).toContain(`${HOW}, such as: 1.1. Yes`)
+        await close($, "1.1")
+        expect(await seen()).toContain(`${HOW}, such as: 1.2. Yes`)
+    })
+
+    test("names only keys that do something there", async ($, on) => {
+        const { start, run, ask } = session(on)
+        const seen = async () => {
+            const { ui, words } = await drawn($)
+            const all = await words()
+            await ui.unmount()
+            return all
+        }
+        const SCROLL = "Up, Down, PgUp, PgDn: scroll if there is more"
+        await start($)
+        await run($, "", 80, true, QUESTIONS)
+        await ask($, { questions: [{ text: "A?" }] })
+        expect(await seen()).toContain(`${SCROLL} · Esc: prompt`)
+        await ask($, { questions: [{ text: "B?", item: "APP-2" }] })
+        expect(await seen()).toContain(
+            `${SCROLL} · Tab, Enter: open · Esc: prompt`
+        )
     })
 
     test("draws a question and its assumption as written, and only the background as Markdown", async ($, on) => {

@@ -244,7 +244,8 @@ export function drawPane(on: On): void {
                 : place.kind === "item"
                   ? itemText(copy)
                   : ""
-        const counts = countsOf(liveQuestions(questions))
+        const waiting = liveQuestions(questions)
+        const counts = countsOf(waiting)
         const problem =
             place.kind === "document"
                 ? (shown.document?.problem ?? null)
@@ -292,6 +293,10 @@ export function drawPane(on: On): void {
             </Button>
         )
 
+        // The other places always hold something to open.
+        const opensNothing =
+            place.kind === "questions" &&
+            itemsAskedAbout(questions, list).length === 0
         const top = (
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
@@ -308,10 +313,17 @@ export function drawPane(on: On): void {
                 {problem !== null && (
                     <Text color="warning">{clean(problem)}</Text>
                 )}
+                {place.kind === "questions" && waiting[0] !== undefined && (
+                    <Text>
+                        To answer, type its number and your answer in the
+                        prompt, such as: {waiting[0].number}. Yes
+                    </Text>
+                )}
                 {!e.props.isFocused && (
                     <Text color="suggestion">
-                        For the keyboard here, press Ctrl+X then Tab once the
-                        prompt is empty. Then Ctrl+X, then X, closes this.
+                        What you type goes to the prompt. To use the keys here,
+                        empty the prompt and press Ctrl+X, then Tab. To close
+                        this, press Ctrl+X, then X.
                     </Text>
                 )}
                 <Box columnGap={3} flexWrap="wrap">
@@ -385,7 +397,8 @@ export function drawPane(on: On): void {
                 </Box>
                 {e.props.isFocused && (
                     <Text dimColor wrap="truncate-end">
-                        Up, Down, PgUp, PgDn: scroll · Tab, Enter: open · Esc:
+                        Up, Down, PgUp, PgDn: scroll if there is more
+                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:
                         prompt
                     </Text>
                 )}
