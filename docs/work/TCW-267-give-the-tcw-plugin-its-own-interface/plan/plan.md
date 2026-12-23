@@ -15,7 +15,7 @@ no step 1. The other steps keep their numbers.
 | ---- | ------- | ------------------------- | ---------------- |
 | 2    | TCW-270 | C2                        | nothing          |
 | 3    | TCW-271 | C3                        | TCW-270          |
-| 4    | TCW-272 | C4                        | TCW-270          |
+| 4    | TCW-272 | C4                        | TCW-270, TCW-271 |
 | 5    | TCW-273 | C5, the text form         | TCW-270          |
 | 6    | TCW-274 | C6                        | TCW-270          |
 | 6a   | TCW-281 | C3, answering in the list | TCW-271          |

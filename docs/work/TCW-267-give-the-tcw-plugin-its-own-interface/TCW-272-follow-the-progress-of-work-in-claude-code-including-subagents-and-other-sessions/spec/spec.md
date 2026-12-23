@@ -151,14 +151,17 @@ _Claude Code's list_ says which sessions are open and in what state. The mod run
 `claude agents --json`, which Claude Code documents as the supported way to read this from outside, and uses
 three things of each session: its ID, its `status` with `waitingFor`, and, for a background session, `state`.
 Fields and words were the same in 2.1.299, 2.1.325 and 2.1.357 (tested). The call may take 5 seconds, and
-two never run at once. It is made only at the moments rule 5 names.
+two never run at once. TCW-271 brings the function that makes it. Where that gives only the IDs, this item adds the
+states and the reason for a failure. It is made only at the moments rule 5 names.
 
 _An entry_ says what a session works on. Each session keeps one in the mod's own storage, a file in the
 person's Claude Code folder that all sessions of that folder share (tested), under the key
 `session:<session ID>`. It holds the project ID, the folder, the item's full identifier, its stage, whether it is
-blocked, the number of open questions, and the time of writing. It holds no title, question, request or
-document, though an identifier does contain words of the title. The number comes from TCW-271's list, and is left
-out when that part is off.
+blocked, the number of open questions, and the time of writing. A view adds the time at which it first found the
+session gone. It holds no title, question, request or
+document, though an identifier does contain words of the title. The number comes from TCW-271's list, counts
+the open ones and not the assumed ones, and is left out when that part is off. An entry holds no item where the label
+shows none (rule 3).
 
 - **Writing.** At session start, before each message of the person, and when the item, its stage, "blocked" or
   the number changes. The message covers `/clear` and `/resume`, which give a running session another ID
@@ -167,17 +170,21 @@ out when that part is off.
   writes no more under that ID until it is the session's own again. `/clear`, `/resume`, `/exit`, and a closed or
   terminated terminal all removed it (tested).
 
-_The rows._ One for each entry but this session's own, matched by session ID:
+_The rows._ One for each entry but this session's own, matched by session ID. The entries are read first, and the
+list after them, so a session that starts in between is not taken for one that ended. Before a row says "ended
+without closing", and before an entry is changed or deleted, that entry is read again. If it is gone or newer, it is
+left alone until the next reading: its session closed, or was resumed, in between. The first line that fits counts:
 
-| The session in Claude Code's list                                     | The row says                                                            |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `status` is `waiting`, or `state` is `blocked`                        | "waiting" and the reason in Claude Code's words, as `permission prompt` |
-| `status` is `idle`                                                    | "idle"                                                                  |
-| `status` is `busy`                                                    | "busy"                                                                  |
-| listed without a `status`: a background session whose process stopped | no state                                                                |
-| not listed                                                            | "ended without closing", and when it last wrote its entry               |
+| The session in Claude Code's list                                                                         | The row says                                                                              |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `status` is `waiting`, or `state` is `blocked`                                                            | "waiting", and the reason if there is one, in Claude Code's words, as `permission prompt` |
+| `status` is `idle`                                                                                        | "idle"                                                                                    |
+| `status` is `busy`                                                                                        | "busy"                                                                                    |
+| anything else that is listed: a background session whose process stopped, or a word the mod does not know | no state                                                                                  |
+| not listed                                                                                                | "ended without closing"                                                                   |
 
-- Each row also has the item, stage, "blocked", number of open questions, and folder. One with no item says so.
+- Each row also has the item, stage, "blocked", number of open questions, folder, and the time its entry was written, as
+  "as of 14:05": after a move made elsewhere the stage can be out of date. One with no item says so.
 - **Order:** waiting, idle with open questions, other idle ones, busy, no state, ended without closing. Within
   each, the entry written last comes first.
 - One conversation open in two terminals is listed twice under one ID (tested). It gets one row, with the first
@@ -186,12 +193,14 @@ _The rows._ One for each entry but this session's own, matched by session ID:
 - "Waiting" includes a dialog the person left open, such as `/config`: the reason is then `dialog open`. "Busy"
   includes a finished turn that left a command running in the background (both tested).
 
-_Who removes what is left._ A killed session leaves its entry. The view deletes an entry when a list it could use
-lacks the session and the entry is older than 24 hours. If nobody opens the view, it stays, and does no harm: it
-is a few hundred bytes.
+_Who removes what is left._ A killed session leaves its entry. The first reading that finds the session gone notes
+the time in the entry, and a reading 24 hours after that deletes it. So a session that was idle for days before it
+was killed is shown too. The note goes when the session writes its entry again, or is in the list again. If nobody
+opens the view, the entry stays, and does no harm: it is a few hundred bytes. An entry of a shape the mod does not
+know is neither shown nor deleted.
 
 _When the list cannot be used:_ the command is missing, takes over 5 seconds, ends with an error, prints something
-else, or lacks this session itself. The view then says so with the reason, in a plain sentence, and lists the entries without a
+else, holds a session without an ID, or lacks this session itself. The view then says so with the reason, in a plain sentence, and lists the entries without a
 state. None is called ended, and none is deleted. An administrator can turn the command off, with Claude Code's
 `disableAgentView` setting. It then ends with an error that names the setting (tested).
 
@@ -294,8 +303,9 @@ named. Times are checked with a simulated clock, except in criterion 7.
    two lists the other with item, stage, state, open questions and folder, and `a` adds the third.
    Within 20 real seconds of killing one with signal 9, an open view in the other says "ended without closing",
    and lists it last.
-8. An entry of a session that is not in the list is shown at 23 hours 59 minutes, and deleted by the first
-   reading after 24 hours. One of a session in the list is shown and kept at any age.
+8. A session whose entry is 3 days old is killed: the next reading shows it as ended. It is still shown 23 hours 59
+   minutes after that reading, and deleted by the first reading after 24 hours. Resumed in between, and killed again,
+   it is shown for 24 hours anew. An entry of a session in the list is shown and kept at any age.
 9. After `/clear`, `/exit`, and a closed terminal, the storage holds no `session:` entry for the old
    session ID, also when a write was under way at that moment. After `/clear` and then `/resume`
    of the first conversation, that session has a row again from its next message on. With one conversation
@@ -316,9 +326,14 @@ named. Times are checked with a simulated clock, except in criterion 7.
     change of state shows within 20 seconds.
 16. Withdrawn 2026-12-23: it tested the questions of a killed session, now TCW-271's.
 17. With `claude` missing from the path, taking 20 seconds, ending with an error, printing text that is not a list,
-    printing a list without this session, and with `disableAgentView` on: the view opens, gives the reason, and lists
-    the entries without a state. None is called ended, none is deleted, also not one older than 24 hours, and a prompt
+    printing a list without this session or with a session that has no ID, and with `disableAgentView` on: the view opens, gives the reason, and lists
+    the entries without a state. None is called ended, none is deleted, also not one found gone more than 24 hours ago, and a prompt
     and a tool call work.
+18. Between the reading of the entries and that of the list, one session starts, one closes with `/exit`, and one that
+    was gone is resumed. None of them is called ended by that reading, and no entry is changed or deleted.
+19. A background session whose process was stopped, and a state word the mod does not know, each give a row without a
+    state. An entry of an unknown shape gives no row and stays. With TCW-271's part off, a row has no number of
+    questions.
 
 ### Coverage
 
@@ -342,7 +357,7 @@ round. "-": the criterion does not reach the rule. Nothing is built, so no line 
 | 13  | H    | H    | H    | H    | H    | H    | -   |
 | 14  | P    | -    | -    | -    | -    | -    | -   |
 
-Criteria 15 and 17 hold rules 5 and 6 (M, H), and 17 also rule 7 (M).
+Criteria 15 and 17 hold rules 5 and 6 (M, H), and 17 also rule 7 (M). Criteria 18 and 19 hold rule 6 (M).
 
 TCW-267's criteria 5, 6 and 9 are held by 11, 7 and 1.
 
@@ -357,11 +372,14 @@ TCW-267's criteria 5, 6 and 9 are held by 11, 7 and 1.
   refusal of the first is not shown.
 - **One conversation open in two terminals** shares one entry. After closing one, the other has no row until its
   next message.
+- **After `/clear` or `/resume`** a session has no row until its next message, also when it has open questions.
+- **Whether the list holds sessions of the desktop app and VS Code** was not tried. If it does not, a view in a
+  terminal calls them ended. The implement round tries both where they can be had. If they are missing, the row says
+  "not in Claude Code's list" instead, and the round says so.
 - **`claude` may not be on the path,** for example with the desktop app or the VS Code extension alone. Rule 6 says
   what the view shows then. A mod finds no variable that names the running program (tested in a terminal).
 - **A Claude Code folder shared with a container or another computer.** The list can lack sessions that run there
-  (documented), so the view calls them ended. After 24 hours without a message their entry goes, and returns with
-  the next one.
+  (documented), so the view calls them ended. After 24 hours their entry goes, and returns with their next message.
 - **A suspended session** keeps its last state in the list (tested), so one that hangs cannot be told from one at work.
 - **The footer is shared.** Claude Code or another mod may put labels there too, and a long line
   then wraps to a second row.

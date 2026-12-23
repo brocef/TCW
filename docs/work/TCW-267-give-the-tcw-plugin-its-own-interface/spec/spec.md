@@ -126,13 +126,14 @@ backlog audit. C5's spec settles the exact key, and whether a project may attach
 a choice of its own to a stage.
 
 **D4. Claude Code says which sessions are open, and the mod's own storage what each works on.** The mod reads
-`claude agents --json` for which sessions are open and whether each is busy, waiting for the person or idle. It
-does so only while the view that shows other sessions is on screen. Each session writes one entry: its ID, project,
+`claude agents --json` for which sessions are open and whether each is busy, waiting for the person or idle. For
+the view of other sessions it does so only while that view is on screen. Each session writes one entry: its ID, project,
 folder, item, stage, whether that is blocked, number of open questions, and the time. It writes the entry when it
 starts, before each message of the person and when one of these changes, and removes it on exit. An entry whose
-session is not open is shown as "ended without closing", and is deleted once it is 24 hours old. The view covers
+session is not open is shown as "ended without closing", and is deleted 24 hours after a view first found it so. The view covers
 sessions in the same project unless the person asks for all. No question text or item content is stored in an entry.
-TCW-271 uses the same list to tell a killed session from one still open, and offers its questions.
+TCW-271 uses the same list, at a session's start and when questions are brought back, to tell a killed session from
+one still open, and offers its questions.
 
 _Changed 2026-12-23 by the requester._ Each session first renewed its entry every minute, with its state, and one not
 renewed for 3 minutes was shown as "not responding".
