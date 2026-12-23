@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tcw.work.choices import CHOICES
+from tcw.work.choices import CHOICES, RULES
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -48,7 +48,7 @@ def test_each_place_names_the_command_on_a_line_of_its_own(path):
 @pytest.mark.parametrize("path", PLACES)
 def test_each_place_says_how_to_quote_a_note_and_what_to_do_without_the_command(path):
     said = flat(path)
-    assert "in single quotes" in said
+    assert re.search(r"in single quotes, (and leave apostrophes out|without an apostrophe)", said.replace("**", ""))
     assert "has no such command, ask in your own words" in said
 
 
@@ -78,3 +78,25 @@ def test_the_audit_says_how_a_note_begins():
     said = flat("tcw/work/procedures/audit-backlog.md")
     for wanted in ('"Discard:"', '"Tag:"', "a discard first", "ordered by kind of change"):
         assert wanted in said, wanted
+
+
+#: What an answer allows, which a changed word could turn round. Each is a part
+#: of the instruction an agent follows once the person has picked that option.
+SAID = {
+    ("pick-items", "leave"): "Do not work on this item in this run. Do not change it or move it.",
+    ("run-stages", "here"): "except for what a stage's own instructions give to someone else",
+    ("run-stages", "subagents"): "Moves stay in this session",
+    ("settle-audit", "keep"): "Do not change this item, and do not do what the audit recommends for it.",
+    ("settle-audit", "discard"): "If the audit found none, ask the person for one first.",
+    ("settle-audit", "discuss"): "Do not change this item yet.",
+}
+
+
+@pytest.mark.parametrize("choice, option", SAID)
+def test_an_options_instruction_keeps_what_it_allows(choice, option):
+    [found] = [o for o in CHOICES[choice].options if o.id == option]
+    assert SAID[choice, option] in found.instruction
+
+
+def test_the_agent_is_told_to_follow_the_option_picked():
+    assert "For each answer, follow the instruction of the option picked." in RULES

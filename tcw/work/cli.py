@@ -1258,8 +1258,8 @@ def add_subparser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("item", nargs="*", metavar="<item>[=<note>]",
                    help=f"{SLUG_HELP}; repeat for more, in the order to show them. "
                         f"After '=', one line about it to show beside it, such as "
-                        f"what an audit recommends. Put it in single quotes, so that "
-                        f"the shell changes nothing in it")
+                        f"what an audit recommends. Put it in single quotes, without an "
+                        f"apostrophe, so that the shell changes nothing in it")
     p.add_argument("--json", action="store_true",
                    help='print {"schema": 2, "choice": ..., "question": ..., "project": '
                         '..., "items": [...], "options": [...]}; put it after the items')

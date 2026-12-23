@@ -781,7 +781,7 @@ plugin updated while the CLI on the PATH stayed old.
   `capabilities.procedures` or `taxonomy.procedures` (TCW-199) refuses a list
   holding `inherit: true`, which stops every command, and ignores the rest; a
   `capabilities-create` or `taxonomy-create` skill run with that `tcw` finds no
-  `procedure` command and tells the agent to update it. TCW 4.5.0 refuses a
+  `procedure` command and tells the agent to update it. TCW 4.4.2 refuses a
   configuration that sets `work.choices` (TCW-273), on every command.
 - A family whose projects pin different TCW versions is expected. A command
   reading another project's configuration must refuse clearly on a key it

@@ -55,8 +55,11 @@ CHOICES = {choice.id: choice for choice in (
     )),
     Choice("run-stages", "How should the remaining stages be done?", (
         Option("here", "In this session",
-               "This session does the work of every remaining stage itself.",
-               "Work every remaining stage yourself, in this session."),
+               "This session works the remaining stages itself. Someone else may "
+               "still review the change.",
+               "Work the remaining stages yourself, in this session, except for what "
+               "a stage's own instructions give to someone else, such as a separate "
+               "reviewer."),
         Option("subagents", "Hand stages to subagents",
                "Subagents do the work of the stages that may be handed over. This "
                "session reads their reports and moves the item.",

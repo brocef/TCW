@@ -66,8 +66,9 @@ to fail with the forbidden text put in.
 - **The plan** put the guide's section after "Configurable Skills". It stands after "Procedures", and the
   plan now says so. Two tests that list every caller and count every command also had to change.
 - **On Python 3.11**, `--json` has to stand after the items or before the choice, because of how
-  that version's own argument reader treats a repeated argument. The help says to put it after the items. This is from
-  memory: there was no 3.11 here to run it on. On 3.12.13 and 3.14.6 any place works.
+  that version's own argument reader treats a repeated argument. The help says to put it after the items. The review ran it: 3.11.18
+  refuses it between the two, with exit code 2, and 3.12, 3.13 and 3.14 accept any place. `tcw work procedure` and
+  `tcw work stage prompt` already do the same with `--no-exec`.
 
 ## Documentation entries
 
@@ -96,4 +97,12 @@ to fail with the forbidden text put in.
 
 - Whether an agent runs the command, shows its output and follows its rules. No real model was used. The QA
   plan has a person try all three choices.
-- Windows, and Python 3.11.
+- Windows.
+
+## Changed after the first review, 2026-12-23
+
+- The texts say that TCW 4.4.2 and older refuse the key. 4.5.0 is not released yet, and will hold this change.
+- The instruction of `here` excepts what a stage gives to someone else, such as a separate reviewer.
+- Every place that says to put a note in single quotes also says to leave apostrophes out of it.
+- New tests hold the instructions of six options, the rule to follow the option picked, and the advice on
+  apostrophes.

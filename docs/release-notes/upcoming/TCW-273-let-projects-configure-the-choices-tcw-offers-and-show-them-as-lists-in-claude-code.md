@@ -9,4 +9,4 @@
 
 ## Before you upgrade
 
-- A project that sets `work.choices` can be used only with a TCW that has this feature. TCW 4.5.0 and older stop on every command there and say that the key is unknown. Everyone who works on that project has to upgrade first. A project that does not set it is not affected.
+- A project that sets `work.choices` can be used only with a TCW that has this feature. TCW 4.4.2 and older stop on every command there and say that the key is unknown. Everyone who works on that project has to upgrade first. A project that does not set it is not affected.
