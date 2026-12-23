@@ -4,6 +4,7 @@ import { describe, expect, test } from "claude-code/testing"
 
 import { LARGEST_LIST, sizeOf } from "./questions"
 import { TERMINAL, json, machine } from "./testing"
+import type { Reply } from "./testing"
 import type { SavedQuestions } from "./types"
 
 const DAY = 86_400_000
@@ -96,6 +97,10 @@ function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
             text: typeof value === "string" ? value : JSON.stringify(value),
             mtimeMs: clock.now() - age,
         })
+    /** Which sessions are open, as `claude agents --json` prints them. */
+    const areOpen = (...ids: string[]) => {
+        beneath.claude.answer = () => listOf(...ids)
+    }
     const states = (id?: string) =>
         file(id)?.list.questions.map(({ number, state }) => [number, state])
     return {
@@ -110,8 +115,13 @@ function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
         goTo,
         file,
         put,
+        areOpen,
         states,
     }
+}
+
+function listOf(...ids: string[]) {
+    return json(ids.map((sessionId) => ({ pid: 1, kind: "x", sessionId })))
 }
 
 const NOTHING_LEFT =
@@ -923,14 +933,22 @@ describe("the questions the last session left", () => {
         expect((await all.goTo($, "s3"))[0]).toContain("3 still open")
     })
 
+    test("of a session that ends come after those of one that was killed while the clock was ahead", async ($, on) => {
+        const all = session(on)
+        const ahead = all.clock.now() + DAY
+        all.put({ ...LEFT, isEnded: false, savedAt: ahead }, "s0")
+        await all.start($)
+        await all.ask($, { text: "A?" })
+        await all.end($)
+        expect(all.file()?.savedAt).toBe(ahead + 1)
+        all.areOpen("s2")
+        expect((await all.goTo($, "s2"))[0]).toContain("1 still open")
+    })
+
     test("of a session of another folder do not change the date of an end", async ($, on) => {
         const all = session(on)
         const ahead = all.clock.now() + DAY
         all.put({ ...LEFT, root: "/w/other", savedAt: ahead }, "s0")
-        all.put(
-            { ...LEFT, session: "s7", isEnded: false, savedAt: ahead },
-            "s7"
-        )
         await all.start($)
         await all.ask($, { text: "A?" })
         await all.end($)
@@ -997,6 +1015,254 @@ describe("the questions the last session left", () => {
         )
         await start($)
         expect(await strip($)).toEqual([])
+    })
+})
+
+describe("which earlier session is over", () => {
+    /** The file of a session that was killed, or is open in another terminal. */
+    const UNENDED = { ...LEFT, isEnded: false }
+
+    test("one that was killed is offered and brought back", async ($, on) => {
+        const { start, put, strip, back, areOpen, asked, file } = session(on)
+        put(UNENDED, "s0")
+        areOpen("s1", "s8")
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+        const once = { args: ["agents", "--json"], timeoutMs: 5000 }
+        expect(asked).toEqual([once])
+        expect(await back($)).toContain("Back in the list: 1.2, 2.1.")
+        expect(asked).toEqual([once, once])
+        expect(file("s0")?.takenBy).toBe("s1")
+    })
+
+    for (const isEnded of [false, true])
+        test(`one that is open is not offered, though its file says isEnded: ${isEnded}`, async ($, on) => {
+            const { start, put, strip, back, areOpen, files } = session(on)
+            put({ ...LEFT, isEnded }, "s0")
+            areOpen("s1", "s0")
+            const before = [...files]
+            await start($)
+            expect(await strip($)).toEqual([])
+            expect(await back($)).toBe(NOTHING_LEFT)
+            expect([...files]).toEqual(before)
+        })
+
+    test("one that is open is passed over for the last one that is not", async ($, on) => {
+        const { start, put, strip, back, areOpen, file } = session(on)
+        put({ ...LEFT, savedAt: 2 }, "s0")
+        put({ ...UNENDED, session: "s7", savedAt: 1 }, "s7")
+        areOpen("s1", "s0")
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+        await back($)
+        expect(file("s0")?.takenBy).toBe(undefined)
+        expect(file("s7")?.takenBy).toBe("s1")
+    })
+
+    test("one that was killed with all settled is the last one, and nothing is offered", async ($, on) => {
+        const { start, put, strip, back, areOpen } = session(on)
+        put(LEFT, "s0")
+        const settled = { ...LEFT.list, questions: [] }
+        put({ ...UNENDED, session: "s7", savedAt: 1, list: settled }, "s7")
+        areOpen("s1")
+        await start($)
+        expect(await strip($)).toEqual([])
+        expect(await back($)).toBe(NOTHING_LEFT)
+    })
+
+    const unknown: [string, Reply | string][] = [
+        ["is not installed", "ENOENT"],
+        ["takes too long", "claude is still running after 5000 ms"],
+        ["fails", { ...listOf("s1"), exitCode: 1 }],
+        ["prints nothing", {}],
+        ["prints a list cut short", { stdout: '[{"sessionId": "s1"}, {"se' }],
+        ["prints something else", json({ sessions: ["s1"] })],
+        ["leaves this session out", listOf("s8")],
+        ["prints an empty list", listOf()],
+        ["names a session without its ID", json([{ sessionId: "s1" }, {}])],
+        ["holds what is no session", json([{ sessionId: "s1" }, null])],
+    ]
+    for (const [name, reply] of unknown)
+        test(`goes by the files where the command ${name}`, async ($, on) => {
+            const all = session(on)
+            all.claude.answer = () => reply
+            all.put({ ...UNENDED, session: "s7", savedAt: 1 }, "s7")
+            await all.start($)
+            expect(await all.strip($)).toEqual([])
+            expect(await all.back($)).toBe(NOTHING_LEFT)
+            all.put(LEFT, "s0")
+            expect(await all.goTo($, "s1")).toEqual([ROW])
+            expect(await all.back($)).toContain("Back in the list: 1.2, 2.1.")
+            expect(all.file("s7")?.takenBy).toBe(undefined)
+        })
+
+    test("one that was opened again since it was offered keeps its questions", async ($, on) => {
+        const { start, put, strip, back, areOpen, file } = session(on)
+        put(UNENDED, "s0")
+        areOpen("s1")
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+        areOpen("s1", "s0")
+        expect(await back($)).toBe(NOTHING_LEFT)
+        expect(file("s0")).toEqual(UNENDED)
+    })
+
+    for (const [name, since] of [
+        ["opened", { writer: "a later one" }],
+        ["brought back elsewhere", { takenBy: "s9" }],
+    ] as const)
+        test(`one that was ${name} while the command ran keeps its questions`, async ($, on) => {
+            const { start, put, back, claude, file } = session(on)
+            put(UNENDED, "s0")
+            await start($)
+            claude.answer = () => {
+                put({ ...UNENDED, ...since }, "s0")
+                return listOf("s1")
+            }
+            expect(await back($)).toBe(NOTHING_LEFT)
+            expect(file("s0")).toEqual({ ...UNENDED, ...since })
+        })
+
+    // One opened between the two would else be missing from the list, and look killed.
+    test("is asked after the files were read", async ($, on) => {
+        const { start, put, strip, claude, sealed } = session(on)
+        put(UNENDED, "s0")
+        claude.answer = () => {
+            sealed.add(`${FOLDER}/s0.json`)
+            return listOf("s1")
+        }
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+    })
+
+    const settled = { ...LEFT.list, questions: LEFT.list.questions.slice(0, 1) }
+    const undecided: [string, Partial<SavedQuestions> | null][] = [
+        ["there is no file", null],
+        ["the file is of another folder", { root: "/w/other" }],
+        ["all is settled", { list: settled }],
+        ["all was brought back before", { takenBy: "s9" }],
+    ]
+    for (const [name, more] of undecided)
+        test(`is not asked where ${name}`, async ($, on) => {
+            const { start, put, strip, back, asked, areOpen } = session(on)
+            areOpen("s1")
+            if (more !== null) put({ ...UNENDED, ...more }, "s0")
+            await start($)
+            expect(await strip($)).toEqual([])
+            expect(await back($)).toBe(NOTHING_LEFT)
+            expect(asked).toEqual([])
+        })
+
+    test("is asked once, though two things notice a new conversation at once", async ($, on) => {
+        const { start, put, say, asked, areOpen, setId, forget } = session(on)
+        areOpen("s1", "s2")
+        await start($)
+        put(UNENDED, "s0")
+        setId("s2")
+        forget()
+        await Promise.all([say($), say($)])
+        expect(asked).toHaveLength(1)
+    })
+
+    test("is not asked in a conversation that has a file of its own", async ($, on) => {
+        const { start, put, strip, asked, areOpen } = session(on)
+        areOpen("s1")
+        put(UNENDED, "s0")
+        put({ ...LEFT, session: "s1" }, "s1")
+        await start($)
+        expect(await strip($)).toContain("1.2 B?")
+        expect(asked).toEqual([])
+    })
+
+    describe("while the command runs", () => {
+        /** Starts a session in which the command takes three seconds. */
+        const slowly = async ($: Engine, all: ReturnType<typeof session>) => {
+            all.put(UNENDED, "s0")
+            all.claude.answer = async () => {
+                await all.clock.sleep(3000)
+                return listOf("s1", "s2")
+            }
+            await all.start($)
+            expect(all.asked).toHaveLength(1)
+            expect(await all.strip($)).toEqual([])
+        }
+
+        test("the row waits for it", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            await all.clock.advance(3000)
+            expect(await all.strip($)).toEqual([ROW])
+        })
+
+        test("a message does not, and no row comes after it", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            const at = all.clock.now()
+            expect(await all.say($)).toEqual([])
+            expect(all.clock.now()).toBe(at)
+            await all.clock.advance(3000)
+            expect(await all.strip($)).toEqual([])
+        })
+
+        test("a question does not, and no row comes though it was closed", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            const at = all.clock.now()
+            await all.ask($, { text: "A?" })
+            expect(all.states()).toEqual([["1.1", "open"]])
+            await all.close($, "1.1")
+            expect(all.clock.now()).toBe(at)
+            await all.clock.advance(3000)
+            expect(await all.strip($)).toEqual([])
+        })
+
+        test("a question asked beside /tcw-questions back does not wait", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            await all.clock.advance(3000)
+            const back = all.back($)
+            while (all.asked.length < 2) await all.clock.settle()
+            const at = all.clock.now()
+            await all.ask($, { text: "A?" })
+            expect(all.clock.now()).toBe(at)
+            await all.clock.advance(3000)
+            expect(await back).toContain("Back in the list: 2.1.2, 2.2.1.")
+        })
+
+        test("a message sent before anything was drawn does not, and no row comes after it", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            await all.clock.advance(3000)
+            all.setId("s2")
+            all.forget()
+            await all.say($)
+            await all.clock.advance(3000)
+            expect(all.asked).toHaveLength(2)
+            expect(await all.strip($)).toEqual([])
+        })
+
+        test("questions brought back go to no conversation that came after", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            await all.clock.advance(3000)
+            const back = all.back($)
+            while (all.asked.length < 2) await all.clock.settle()
+            await all.goTo($, "s2")
+            await all.clock.advance(3000)
+            expect(await back).toBe(NOTHING_LEFT)
+            expect(all.file("s0")).toEqual(UNENDED)
+            expect(await all.strip($)).toEqual([ROW])
+        })
+
+        test("a conversation that is left gives its row to no other", async ($, on) => {
+            const all = session(on)
+            await slowly($, all)
+            // The next one has a file, so nothing is offered in it.
+            all.put({ ...LEFT, session: "s2", list: settled }, "s2")
+            await all.goTo($, "s2")
+            await all.clock.advance(3000)
+            expect(await all.strip($)).toEqual([])
+        })
     })
 })
 

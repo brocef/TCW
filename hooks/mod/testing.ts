@@ -58,6 +58,8 @@ export const TERMINAL = {
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
  * `slow` holds how many milliseconds each of the next writes takes.
  * `files` holds the files outside the project by path, each with when it was written.
+ * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
+ * it was started, with its time limit.
  */
 export function machine(
     on: On,
@@ -80,6 +82,10 @@ export function machine(
     const sealed = new Set<string>()
     const slow: number[] = []
     const made: string[][] = []
+    const asked: { args: string[]; timeoutMs: number | undefined }[] = []
+    const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
+        answer: () => "ENOENT",
+    }
     const changes: unknown[] = []
     const swapped = new Map<string, unknown>()
     let id = "s1"
@@ -179,9 +185,11 @@ export function machine(
                 },
             }
         }
-        if (program !== "tcw") return { deny: `unexpected program ${program}` }
-        runs.push(args)
-        const reply = await tcw(args)
+        if (program !== "tcw" && program !== "claude")
+            return { deny: `unexpected program ${program}` }
+        if (program === "tcw") runs.push(args)
+        else asked.push({ args, timeoutMs: e.init?.timeoutMs })
+        const reply = await (program === "tcw" ? tcw(args) : claude.answer())
         if (typeof reply === "string") return { deny: reply }
         const {
             exitCode = 0,
@@ -218,6 +226,8 @@ export function machine(
         sealed,
         slow,
         made,
+        asked,
+        claude,
         setId: (next: string) => {
             id = next
         },

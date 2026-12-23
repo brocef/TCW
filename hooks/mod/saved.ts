@@ -10,6 +10,7 @@ import {
 } from "./kept"
 import type { Joined } from "./questions"
 import { joinQuestions, liveQuestions, sizeOf } from "./questions"
+import { openSessions } from "./sessions"
 import type { Conversation, QuestionList, SavedQuestions } from "./types"
 
 /**
@@ -151,9 +152,24 @@ export async function isUnmet($: EngineInterface): Promise<boolean> {
 export async function meetConversation($: EngineInterface): Promise<void> {
     if (!(await isUnmet($))) return
     await inTurn(() => meet($))
-    // Not waited for: it may read many files.
-    void inTurn(() => lookForLeft($))
+    const id = await $.session.id()
+    // Two events may notice one new conversation at the same time.
+    if (look?.id === id) return
+    const mine = { id, isWanted: true }
+    look = mine
+    // Not waited for: it may read many files, and run a program.
+    void lookForLeft($, mine)
+        .catch(() => undefined)
+        .finally(() => {
+            if (look === mine) look = null
+        })
 }
+
+/** Looking for what the last session left, in the conversation with this ID. */
+type Look = { id: string; isWanted: boolean }
+
+/** The one that is not done yet. The person's next message makes it unwanted. */
+let look: Look | null = null
 
 async function meet($: EngineInterface): Promise<void> {
     if (!(await isUnmet($))) return
@@ -171,18 +187,28 @@ async function meet($: EngineInterface): Promise<void> {
     if (saved !== null || own.questions.length > 0) await writeList($, saved)
 }
 
-async function lookForLeft($: EngineInterface): Promise<void> {
-    const { id } = await read($, conversation)
+async function lookForLeft($: EngineInterface, mine: Look): Promise<void> {
+    const { id } = mine
     // One that has a file had questions of its own.
-    if (id === null || (await readFile($, id)).saved !== null) return
-    const saved = await lastLeft($, id)
-    if (saved === null) return
-    const count = liveQuestions(saved.list).length
-    await update($, conversation, (now) => ({
-        ...now,
-        left: { session: saved.session, count },
-        isLeftShown: true,
-    }))
+    const hasOwn = async () => (await readFile($, id)).saved !== null
+    if (await inTurn(hasOwn)) return
+    const earlier = await earlierSessions($, id)
+    await inTurn(async () => {
+        const last = lastOver(earlier)
+        if (last === null || !(await canBeBrought($, id, last))) return
+        // The conversation may have got a message or a question meanwhile.
+        if (!mine.isWanted || (await hasOwn())) return
+        const count = liveQuestions(last.list).length
+        await update($, conversation, (now) =>
+            now.id === id
+                ? {
+                      ...now,
+                      left: { session: last.session, count },
+                      isLeftShown: true,
+                  }
+                : now
+        )
+    })
 }
 
 /** How many questions to tell the person of that the last session left, or none. */
@@ -203,6 +229,7 @@ export async function saveQuestions($: EngineInterface): Promise<void> {
  */
 export async function beforeMessage($: EngineInterface): Promise<void> {
     await meetConversation($)
+    if (look !== null) look.isWanted = false
     await inTurn(async () => {
         const { id, writer, isLeftShown } = await read($, conversation)
         if (isLeftShown)
@@ -255,65 +282,85 @@ export async function endConversation($: EngineInterface): Promise<void> {
 
 /**
  * Gives a session that has just ended a later date than all others of its folder. It has
- * one already, unless the clock was set back since one of them ended: its questions would
- * then never be offered. Done after the end is noted, since Claude Code allows little time
- * for an exit.
+ * one already, unless the clock was set back since one of them was written: its questions
+ * would then never be offered. Done after the end is noted, since Claude Code allows
+ * little time for an exit.
  */
 async function dateLast($: EngineInterface, id: string): Promise<void> {
     const { saved } = await readFile($, id)
-    const other = await lastEnded($, id)
-    if (saved !== null && other !== null && other.savedAt >= saved.savedAt)
+    const [other] = await filesHere($, id)
+    if (saved !== null && other !== undefined && other.savedAt >= saved.savedAt)
         await writeFile($, { ...saved, savedAt: other.savedAt + 1 })
 }
 
 /**
- * The file of the last session in this folder that had questions, if they can be brought
- * back. When they were all settled, no older session is looked for.
+ * The files of the other sessions in this folder, the latest first. They go by the date in
+ * the file: that of the file itself is later when its questions were brought back since.
  */
-async function lastLeft(
+async function filesHere(
     $: EngineInterface,
     id: string
-): Promise<SavedQuestions | null> {
-    const last = await lastEnded($, id)
-    return last !== null && (await canBeBrought($, id, last)) ? last : null
-}
-
-/**
- * The file of the session in this folder that ended last, the one with this ID left out.
- * It goes by the date in the file: that of the file itself is later when its questions
- * were brought back since.
- */
-async function lastEnded(
-    $: EngineInterface,
-    id: string
-): Promise<SavedQuestions | null> {
+): Promise<SavedQuestions[]> {
     const root = await $.session.root()
-    let last: SavedQuestions | null = null
+    const all: SavedQuestions[] = []
     for (const file of await savedFiles($)) {
         if (file.id === id) continue
         const { saved } = await readFile($, file.id)
-        if (saved === null || saved.root !== root || !hasEnded(saved)) continue
-        if (last === null || saved.savedAt > last.savedAt) last = saved
+        if (saved?.root === root) all.push(saved)
     }
-    return last
+    return all.sort((one, other) => other.savedAt - one.savedAt)
 }
 
-/** One that has not ended is not offered, since it may be open in another terminal. */
-function hasEnded({ isEnded }: SavedQuestions): boolean {
-    return isEnded
+/** The files of earlier sessions, and which sessions are open now, if that is known. */
+type Earlier = { files: SavedQuestions[]; open: Set<string> | null }
+
+/**
+ * Reads the files first and asks which sessions are open after that: one opened in between
+ * would else look closed. Asks only where an answer can matter. The other work on files
+ * does not wait for the answer, since a message and an agent's question wait for that work.
+ */
+async function earlierSessions(
+    $: EngineInterface,
+    id: string
+): Promise<Earlier> {
+    const files = (await inTurn(() => filesHere($, id))) ?? []
+    for (const file of files)
+        if (await canBeBrought($, id, file))
+            return { files, open: await openSessions($, id) }
+    return { files, open: null }
 }
 
+/**
+ * The last session in this folder that is over. When all of its questions were settled, no
+ * older one is looked for.
+ */
+function lastOver({ files, open }: Earlier): SavedQuestions | null {
+    return files.find((file) => isOver(file, open)) ?? null
+}
+
+/**
+ * Whether a session is over, so that its questions may be offered in another. The file says
+ * so when the session ended. One that was killed could not note that, and one that ended in
+ * one terminal may be open in another: Claude Code's own list tells, where there is one.
+ */
+function isOver(
+    { session, isEnded }: SavedQuestions,
+    open: Set<string> | null
+): boolean {
+    return open === null ? isEnded : !open.has(session)
+}
+
+/** Whether a file has questions that wait, and that no other session took. */
 async function canBeBrought(
     $: EngineInterface,
     id: string,
-    saved: SavedQuestions
+    { session, takenBy, list }: SavedQuestions
 ): Promise<boolean> {
-    const { session, takenBy, list } = saved
     const { brought = [] } = await keptQuestions($)
     // The person may have gone back to before they brought them here.
     const isTaken =
         takenBy !== undefined && (takenBy !== id || brought.includes(session))
-    return hasEnded(saved) && !isTaken && liveQuestions(list).length > 0
+    return !isTaken && liveQuestions(list).length > 0
 }
 
 const NOTHING_LEFT =
@@ -322,18 +369,40 @@ const NOTHING_LEFT =
 /** Brings the last session's questions into this list, and says in words what it did. */
 export async function bringBack($: EngineInterface): Promise<string> {
     await meetConversation($)
-    return (await inTurn(() => bring($))) ?? NOTHING_LEFT
+    const { id } = await read($, conversation)
+    if (id === null) return NOTHING_LEFT
+    // Asked again, since a session offered before may have been resumed.
+    const earlier = await earlierSessions($, id)
+    return (await inTurn(() => bring($, id, earlier))) ?? NOTHING_LEFT
 }
 
-async function bring($: EngineInterface): Promise<string> {
-    const { id, left } = await read($, conversation)
-    if (id === null) return NOTHING_LEFT
-    // The one the person was told of, unless it has been resumed since.
-    const told = left === null ? null : (await readFile($, left.session)).saved
-    const saved =
-        told !== null && (await canBeBrought($, id, told))
-            ? told
-            : await lastLeft($, id)
+/** The one the person was told of, unless it cannot be brought any more, or else the last. */
+async function chosen(
+    $: EngineInterface,
+    id: string,
+    earlier: Earlier
+): Promise<SavedQuestions | null> {
+    const { left } = await read($, conversation)
+    const told = earlier.files.find(({ session }) => session === left?.session)
+    for (const one of [told, lastOver(earlier)]) {
+        if (!one || !isOver(one, earlier.open)) continue
+        // It may have been opened or brought back elsewhere since its file was read.
+        const { saved } = await readFile($, one.session)
+        const isSame = saved?.writer === one.writer
+        if (saved && isSame && (await canBeBrought($, id, saved))) return saved
+    }
+    return null
+}
+
+async function bring(
+    $: EngineInterface,
+    id: string,
+    earlier: Earlier
+): Promise<string> {
+    // The person may have gone to another conversation while the command ran. A value read
+    // here is still the one from before that, but the session's ID is not.
+    const isHere = (await $.session.id()) === id
+    const saved = isHere ? await chosen($, id, earlier) : null
     if (saved === null) return NOTHING_LEFT
 
     const floor = await highestCounts($, id)
