@@ -1,7 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface, On } from "claude-code"
 
-import { ASK_TOOL, CLOSE_TOOL, SECTION } from "./guidance"
+import { ASK_TOOL, CLOSE_TOOL, LIST_IS_OFF, SECTION } from "./guidance"
 import { isActive } from "./project"
 import type { Added, Asked, Closed, Closing } from "./questions"
 import {
@@ -34,6 +34,38 @@ export async function registerTools($: EngineInterface): Promise<void> {
         await $.tool.register({ ...CLOSE_TOOL, isDeferred: false })
     } catch {
         // There is then no list, and agents ask in their replies.
+    }
+}
+
+/**
+ * With the list off, answers a call to either tool all the same. Claude Code keeps the
+ * tools when the setting is turned off in a running session, and a call that nothing
+ * answers would stop the agent at a permission question and then fail.
+ */
+export function refuseTools(on: On): void {
+    const off = { result: LIST_IS_OFF, isError: true } as const
+    on("tool.call", { tool: "mcp__tcw__ask_questions" }, () => off)
+    on("tool.call", { tool: "mcp__tcw__close_questions" }, () => off)
+    // Not before: in this conversation the agent has been told of them, and would only
+    // read that there is no such tool.
+    on("session.end", { reason: "clear" }, async ($, e, next) => {
+        await removeTools($)
+        return next(e)
+    })
+}
+
+/** Takes away the tools that were there before the setting was turned off, if any were. */
+async function removeTools($: EngineInterface): Promise<void> {
+    try {
+        const names = (await $.tool.list()).map(({ name }) => name)
+        if (!names.includes("mcp__tcw__ask_questions")) return
+        // Only what this load of the mod registered can be removed, so it does that first.
+        const asking = await $.tool.register(ASK_TOOL)
+        const closing = await $.tool.register(CLOSE_TOOL)
+        await asking.dispose()
+        await closing.dispose()
+    } catch {
+        // They then stay until Claude Code exits, and `refuseTools` answers them.
     }
 }
 

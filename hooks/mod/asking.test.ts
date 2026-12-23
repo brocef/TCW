@@ -69,6 +69,66 @@ for (const options of OFF)
         }
     )
 
+const ending = (reason: "clear" | "resume") => ({
+    reason,
+    sessionId: "s1",
+    resume: { id: "s1" },
+})
+
+// Claude Code keeps the tools when a setting is turned off in a running session.
+for (const options of OFF)
+    describe(`turned off in a running session with ${JSON.stringify(options)}`, () => {
+        test(
+            "a call to either tool is told so, and to ask in the reply",
+            { options },
+            async ($, on) => {
+                const { start, ask, close } = session(on)
+                await start($)
+                const answers = [
+                    await ask($, { questions: texts("A?") }),
+                    await close($, { number: "1.1", as: "answered" }),
+                ]
+                for (const { result, isError } of answers) {
+                    expect(isError).toBe(true)
+                    expect(result).toContain("turned the question list off")
+                    expect(result).toContain("Ask in your reply")
+                }
+            }
+        )
+
+        test(
+            "the tools go when the conversation is cleared, and not before",
+            { options },
+            async ($, on) => {
+                const { start, tools, listed } = session(on)
+                on("session.end", (_, e) => ({ sessionId: e.sessionId }))
+                listed.push("Bash", FULL_ASK, FULL_CLOSE)
+                await start($)
+                await $.session.end(ending("resume"))
+                expect(tools).toEqual([])
+                await $.session.end(ending("clear"))
+                // Each is registered again to be removed. No event tells of the removal.
+                expect(tools.map(({ name }) => name)).toEqual([
+                    "ask_questions",
+                    "close_questions",
+                ])
+            }
+        )
+
+        test(
+            "nothing is registered where the tools were never there",
+            { options },
+            async ($, on) => {
+                const { start, tools, listed } = session(on)
+                on("session.end", (_, e) => ({ sessionId: e.sessionId }))
+                listed.push("Bash")
+                await start($)
+                await $.session.end(ending("clear"))
+                expect(tools).toEqual([])
+            }
+        )
+    })
+
 describe("asking", () => {
     test("answers with the new numbers and every question that waits", async ($, on) => {
         const { start, ask } = session(on)

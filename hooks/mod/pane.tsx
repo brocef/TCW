@@ -147,6 +147,13 @@ export function openQuestions(on: On): void {
     })
 }
 
+/** Closes the pane if the questions are in it, once the list has been turned off. */
+export async function closeOnQuestions($: EngineInterface): Promise<void> {
+    const { trail } = await shownInPane($)
+    if (trail.some(({ kind }) => kind === "questions"))
+        await $.ui.close({ id: PANE })
+}
+
 function answerOf(problem: string | undefined): { text?: string } {
     return problem === undefined
         ? {}

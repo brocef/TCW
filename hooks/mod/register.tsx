@@ -1,10 +1,15 @@
 import type { EngineInterface, Register } from "claude-code"
 
-import { answerTools, registerTools } from "./asking"
+import {
+    answerTools,
+    refuseTools,
+    registerTools,
+} from "./asking"
 import { followChanges, refreshItems } from "./items"
 import {
     addCommand,
     addQuestionsCommand,
+    closeOnQuestions,
     drawPane,
     learnVersion,
     openQuestions,
@@ -22,8 +27,12 @@ import { learnTerminal } from "./terminals"
  * own; this one only says when they start.
  */
 export const register: Register = (on, options) => {
-    if (options.interface === false) return
-    const hasQuestions = options.questions !== false
+    const isOn = options.interface !== false
+    const hasQuestions = isOn && options.questions !== false
+
+    // Changing a setting has Claude Code load the mod again.
+    if (!hasQuestions) refuseTools(on)
+    if (!isOn) return
 
     // A session that already has a screen when it starts: the terminal.
     on("session.start", async ($, e, next) => {
@@ -63,4 +72,5 @@ async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
     await forgetReads($)
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
+    if (!hasQuestions) await closeOnQuestions($)
 }

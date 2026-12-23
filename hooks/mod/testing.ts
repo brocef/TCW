@@ -42,6 +42,7 @@ export const TERMINAL = {
  * `/w/app`, a clock, the mod's store, and `tcw`. A string in place of a reply is the
  * reason `tcw` could not be run. Answers the clock, each time `tcw` was started, each
  * list of items the mod kept, the commands and tools it registered, and its store.
+ * `listed` holds the names of the tools Claude Code has.
  * `setId` goes to another conversation, and `forget` empties the question list, as
  * Claude Code does for one it swaps in. What is put in `broken` fails from then on.
  */
@@ -55,6 +56,7 @@ export function machine(
     const lists: ItemList[] = []
     const registered: Record<string, unknown>[] = []
     const tools: Record<string, unknown>[] = []
+    const listed: string[] = []
     const store = new Map<string, unknown>()
     const agents: { id: string; name?: string; description: string }[] = []
     const broken = new Set<"store" | "tools">()
@@ -80,6 +82,7 @@ export function machine(
         tools.push({ ...e })
         return { value: { tool: `mcp__tcw__${e.name}` } }
     })
+    on("tool.list", () => ({ value: listed.map((name) => ({ name })) as never }))
     on("session.id", () => ({ value: id }))
     on("agent.list", () => ({ value: agents as never }))
     on("store.get", (_, e) =>
@@ -132,6 +135,7 @@ export function machine(
         lists,
         registered,
         tools,
+        listed,
         store,
         agents,
         broken,

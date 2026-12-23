@@ -82,6 +82,10 @@ The person sees a list of your open questions above the prompt, and answers by n
 - When the person has said to go on without them, use the list and never a dialog.
 - This project's own instructions on whether, when and how to ask come first.`
 
+/** What a call to either tool gets when the person has turned the list off. */
+export const LIST_IS_OFF =
+    "The person has turned the question list off. Ask in your reply instead, and do not call this tool again."
+
 /** What goes with a message that names questions, one line for each of them. */
 export function namedNote(questions: string[]): string {
     return [
