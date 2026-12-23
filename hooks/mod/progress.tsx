@@ -12,6 +12,13 @@ import type {
     Watched,
 } from "./types"
 
+// Written here, since the formatter would take the first of the two spaces out of a tag.
+const NO_AGENT = "  No subagent is at work."
+const NO_OTHER = "  No other session is known."
+
+/** The columns at the right that Claude Code 2.1.357 keeps of those it says a pane has. */
+const KEPT = 3
+
 type Drawn = Pick<Elements["terminal"], "Box" | "Text">
 
 /** The first part of the view above the item's documents: how its work stands. */
@@ -65,7 +72,7 @@ export function agentParts(
     return (
         <Box flexDirection="column" flexShrink={0}>
             <Text dimColor>Subagents</Text>
-            {agents.length === 0 && <Text> No subagent is at work.</Text>}
+            {agents.length === 0 && <Text>{NO_AGENT}</Text>}
             {agents.map((agent) => (
                 <Text key={agent.id} wrap="truncate-end">
                     {`  ${agentRow(list, agent, now)}`}
@@ -127,7 +134,7 @@ export function otherParts(
                     {clean(problem)}
                 </Text>
             ))}
-            {rows.length === 0 && <Text> No other session is known.</Text>}
+            {rows.length === 0 && <Text>{NO_OTHER}</Text>}
             {rows.map((row) => (
                 <Box key={row.id} flexDirection="column">
                     {row.entry.item === null ? (
@@ -141,7 +148,9 @@ export function otherParts(
                             {`  ${otherRow(list, row)}`}
                         </Button>
                     )}
-                    <Text dimColor>{`    ${whereOf(row, columns - 4)}`}</Text>
+                    <Text
+                        dimColor
+                    >{`    ${whereOf(row, columns - 4 - KEPT)}`}</Text>
                 </Box>
             ))}
             <Button key="all" plain hotkey="a" onPress={() => turn(!isAll)}>

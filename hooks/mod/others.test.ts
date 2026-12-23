@@ -181,7 +181,7 @@ describe("the other sessions in the view", () => {
         store.set("counts:s8", entryOf())
         await type($)
         const shown = await text($)
-        expect(shown).toContain("No other session is known.")
+        expect(shown).toContain("\n  No other session is known.")
         expect(store.get("session:s7")).toEqual({ ...entryOf(), version: 2 })
         expect(store.get("counts:s8")).toEqual(entryOf())
     })
@@ -209,7 +209,8 @@ describe("the other sessions in the view", () => {
         await type($)
         const line = lines(await text($)).find((one) => one.endsWith("end"))
         expect(line).toMatch(/^as of .* · ….*long\/end$/)
-        expect(line?.length).toBeLessThanOrEqual(76)
+        // Four spaces before it, and three columns that 2.1.357 keeps of the 80.
+        expect(line).toHaveLength(80 - 4 - 3)
     })
 })
 

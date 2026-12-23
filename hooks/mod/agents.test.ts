@@ -2,7 +2,7 @@ import { describe, expect, test } from "claude-code/testing"
 
 import { viewing } from "./testing-view"
 
-const NONE = "No subagent is at work."
+const NONE = "\n  No subagent is at work."
 const STAGE = "tcw work stage prompt"
 
 describe("the subagents in the view", () => {
