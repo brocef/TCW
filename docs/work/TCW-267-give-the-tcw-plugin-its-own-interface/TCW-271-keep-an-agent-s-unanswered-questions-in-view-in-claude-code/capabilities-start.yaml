@@ -1,0 +1,4 @@
+schema: 1
+revisions:
+  tcw.capabilities/plugin/turn-the-interface-off: 986a5709cb10c5fd
+  tcw.taxonomy/claude-code-interface: 1fb1c84b1ada4728
