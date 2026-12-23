@@ -16,6 +16,7 @@ import { agentParts, handParts, otherParts } from "./progress"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import {
+    PANE,
     copyOf,
     goBack,
     goTo,
@@ -47,7 +48,6 @@ import {
 } from "./watch"
 import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
-const PANE = "tcw"
 const COMMAND = "tcw-work-item"
 const QUESTIONS_COMMAND = "tcw-questions"
 const PROGRESS_COMMAND = "tcw-progress"

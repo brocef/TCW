@@ -5,11 +5,10 @@ import { readAgents } from "./agents"
 import { renewEntry, storeProblem } from "./entries"
 import { readOthers } from "./others"
 import { isActive } from "./project"
-import { placeOf, shownInPane } from "./reading"
+import { PANE, placeOf, shownInPane } from "./reading"
 import { lastProject, readProject } from "./tcw"
 import type { Watched } from "./types"
 
-const PANE = "tcw"
 /** How long the view shows what it read, in milliseconds. */
 const PERIOD = 10_000
 

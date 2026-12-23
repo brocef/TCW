@@ -6,6 +6,8 @@ import { correctItem, itemNamed, knownItems, refreshItems } from "./items"
 import { readDocuments, readItem } from "./tcw"
 import type { ItemCopy, Pane, Place } from "./types"
 
+/** The pane's own name. */
+export const PANE = "tcw"
 const COPIES_KEPT = 20
 
 const pane = atom(
@@ -97,9 +99,15 @@ export async function readPlace($: EngineInterface): Promise<void> {
     await readItemOf($, id)
 }
 
+/** Whether the pane is there. What it shows is kept when it is closed. */
+async function isPaneOpen($: EngineInterface): Promise<boolean> {
+    return (await $.ui.panes()).some(({ id }) => id === PANE)
+}
+
 /** Reads the view's item again when the view is on screen: a command changed an item. */
 export async function readViewAgain($: EngineInterface): Promise<void> {
-    if (placeOf(await read($, pane))?.kind === "progress") await readPlace($)
+    const place = placeOf(await read($, pane))
+    if (place?.kind === "progress" && (await isPaneOpen($))) await readPlace($)
 }
 
 /**
@@ -123,7 +131,8 @@ export async function turnViewTo(
             ? { ...at(last, trail), isReading: false }
             : { ...last, trail }
     })
-    if (isTurned && id !== null) await readItemOf($, id)
+    if (isTurned && id !== null && (await isPaneOpen($)))
+        await readItemOf($, id)
 }
 
 /** What `r` does: reads the item again, and the document when one is open. In the

@@ -157,6 +157,20 @@ describe("the item is read again", () => {
         expect(shows()).toHaveLength(2)
     })
 
+    test("not once the view is closed, also when another item comes in hand", async ($, on) => {
+        const { start, run, type, text, shows, panes } = viewing(on)
+        await start($)
+        await run($, STAGE)
+        await type($)
+        panes.length = 0
+        await run($, "tcw work edit APP-2 --title x")
+        await run($, "tcw work stage prompt spec APP-4")
+        expect(shows()).toEqual([ID])
+        await type($)
+        expect(shows()).toEqual([ID, "app.work/APP-4-sort-by-customer"])
+        expect(await text($)).toContain("Sort orders")
+    })
+
     test("on r, with the list of items for the blockers' stages", async ($, on) => {
         const { start, run, type, press, text, shows, lists, all } = viewing(on)
         await start($)
