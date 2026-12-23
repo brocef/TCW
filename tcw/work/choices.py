@@ -1,0 +1,110 @@
+"""The choices TCW has an agent ask a person, and the options each one offers
+(TCW-273).
+
+A **choice** is a question with **options** to pick from. The questions and
+their IDs are TCW's. A project changes the options under `work.choices`, which
+`tcw.work.config` reads, and `tcw work choice` prints them. An option is text:
+the agent reads its instruction, and TCW runs nothing.
+
+This module imports nothing from the configuration, which imports it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Iterable
+
+
+@dataclass(frozen=True)
+class Option:
+    """One answer a person can give. `own` is true for the project's own, and
+    false for one of TCW's."""
+
+    id: str
+    label: str
+    description: str
+    instruction: str
+    own: bool = False
+
+
+@dataclass(frozen=True)
+class Choice:
+    id: str
+    question: str
+    options: tuple[Option, ...]
+
+
+#: The keys of an option in a configuration file, with the most characters each
+#: takes. An `id` has no limit of its own.
+OPTION_LIMITS = {"id": None, "label": 40, "description": 200, "instruction": 2000}
+
+#: The fields that must be one line.
+ONE_LINE = ("label", "description")
+
+CHOICES = {choice.id: choice for choice in (
+    Choice("pick-items", "Should this item be worked on in this run?", (
+        Option("work", "Work on it",
+               "This run works on the item.",
+               "Work on this item in this run. Take the items in the order they were "
+               "shown, unless the person gave another. Picking an item is no word to "
+               "move it out of a stage whose record the backend keeps: the person has "
+               "to tell you that separately."),
+        Option("leave", "Leave it out",
+               "This run does nothing about the item.",
+               "Do not work on this item in this run. Do not change it or move it."),
+    )),
+    Choice("run-stages", "How should the remaining stages be done?", (
+        Option("here", "In this session",
+               "This session does the work of every remaining stage itself.",
+               "Work every remaining stage yourself, in this session."),
+        Option("subagents", "Hand stages to subagents",
+               "Subagents do the work of the stages that may be handed over. This "
+               "session reads their reports and moves the item.",
+               "Hand the remaining stages to subagents, except those that the `work` "
+               "skill says are never handed over. Each subagent loads its stage's "
+               "instructions itself. Moves stay in this session: run `tcw work "
+               "advance` and `tcw work discard` here, never in a subagent."),
+    )),
+    Choice("settle-audit", "What should be done about the audit's advice?", (
+        Option("keep", "Leave it as it is",
+               "Nothing about the item is changed.",
+               "Do not change this item, and do not do what the audit recommends "
+               "for it."),
+        Option("recommend", "Do what the audit recommends",
+               "The changes named in the item's note are made.",
+               "Make the changes the audit recommends for this item, and no others. "
+               "Discard an item only when the answer says so, or is \"Do what the "
+               "audit recommends\" for an item whose note begins with \"Discard:\". "
+               "Otherwise ask again, naming it."),
+        Option("discard", "Discard it",
+               "The item ends without its work being done, and the reason is recorded "
+               "on it.",
+               "Discard this item, in the project that owns it, with `tcw work "
+               "discard`, and give the reason the audit found. If the audit found "
+               "none, ask the person for one first."),
+        Option("discuss", "Talk about it first",
+               "Nothing is changed yet. The agent explains what it found, and asks "
+               "again.",
+               "Do not change this item yet. Tell the person what the audit found and "
+               "why it recommends what it does, answer their questions, and then ask "
+               "about this item again."),
+    )),
+)}
+
+CHOICE_IDS = tuple(CHOICES)
+
+
+def combined(choice: Choice, entries: Iterable[Option | None]) -> tuple[Option, ...]:
+    """The options `choice` offers, from a project's list in which None stands
+    for TCW's own. An option with the ID of one of TCW's replaces that one
+    where it stood, so it does not appear a second time at its own place."""
+    entries = list(entries)
+    own = {option.id: option for option in entries if option is not None}
+    replacing = {option.id for option in choice.options} if None in entries else set()
+    offered: list[Option] = []
+    for entry in entries:
+        if entry is None:
+            offered += [own.get(option.id, option) for option in choice.options]
+        elif entry.id not in replacing:
+            offered.append(entry)
+    return tuple(offered)
