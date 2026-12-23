@@ -37,7 +37,16 @@ const CASES: [string, Case, Outcome | null][] = [
         { text: "The user doesn't want to proceed with this tool use." },
         REFUSED,
     ],
-    ["so is a move that printed nothing and changed nothing", {}, REFUSED],
+    [
+        "output that was thrown away says nothing, since the list may be late",
+        { command: `${MOVE} > /dev/null` },
+        null,
+    ],
+    [
+        "nor does Claude Code's own sentence for no output",
+        { text: "(Bash completed with no output)" },
+        null,
+    ],
     [
         "so is one that only names the stage it was at",
         { text: "still at:\nplan\n" },
@@ -84,6 +93,56 @@ const CASES: [string, Case, Outcome | null][] = [
         "another exit code says nothing by itself",
         { text: "Exit code 5\nx", after: "implement" },
         MOVED,
+    ],
+    // Stages that something else printed.
+    [
+        "the stage of another item's move is not this one's",
+        {
+            command: `tcw work advance APP-2 | tail -1; ${MOVE} | tail -1`,
+            text: "spec\nno accepted review",
+            before: "review",
+            after: "review",
+        },
+        REFUSED,
+    ],
+    [
+        "the folders of an item are no stages it moved to",
+        {
+            command: `${MOVE} | tail -2; ls docs/x`,
+            text: "no accepted review\nimplement\nplan\nspec",
+            before: "review",
+            after: "review",
+        },
+        null,
+    ],
+    [
+        "nor is its only folder, of a stage it was at before",
+        {
+            command: `${MOVE} | tail -2; ls docs/x`,
+            text: "no plan is written\nspec",
+        },
+        null,
+    ],
+    [
+        "with exit code 3 it is a refusal, whatever folders are named",
+        {
+            command: `${MOVE} || (ls docs/x; exit 3)`,
+            text: "Exit code 3\nno plan is written\nspec",
+        },
+        REFUSED,
+    ],
+    [
+        "a move back to implement is one that tcw makes by itself",
+        { text: "implement", before: "review", after: "review" },
+        to("implement"),
+    ],
+    [
+        "of two moves, one from the stage of the other still counts",
+        {
+            command: `tcw work advance APP-2 && ${MOVE}`,
+            text: "plan\nimplement",
+        },
+        to("implement"),
     ],
     // Where only exit code 3 counts.
     ["a list that cannot be read says nothing", { after: null }, null],

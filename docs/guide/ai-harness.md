@@ -412,8 +412,8 @@ APP-12 spec, blocked
 
 The item is the one that Claude or you last named with the `stage-prompt` or `stage-subagent` skill, or that
 Claude named in `tcw work stage prompt`, `tcw work advance` or `tcw work discard`. TCW does not guess it from
-the conversation, so nothing is shown when Claude works without any of these. What a subagent does
-changes nothing here, and neither does opening an item. `/clear` empties it. After you resume a
+the conversation, so nothing is shown when Claude works without any of these. A subagent never
+changes which item it is, and neither does opening an item. When a subagent moves this item, its new stage shows. `/clear` empties it. After you resume a
 conversation it is there again, but before Claude Code 2.1.333 only after the next of these commands.
 
 **`/tcw-progress`** opens the rest, with the keys and the sizes of the view of a work item above. It
@@ -453,7 +453,7 @@ never run on a timer, so nothing asks Jira while you only look.
 the plugin, in your Claude Code folder (`~/.claude`, or the folder that `CLAUDE_CONFIG_DIR` names). Your other
 sessions with the same Claude Code folder read it. An entry has:
 
-- the project's ID, and the folder the session is in;
+- the session's ID, the project's ID, and the folder the session is in;
 - the item's full identifier, its stage, and whether it is blocked;
 - how many questions are open in [the list](#claudes-open-questions-in-view), or nothing when that is turned off;
 - when it was written, and when a view first found the session gone.

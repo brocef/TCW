@@ -312,7 +312,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
             place.kind === "document" ||
             (place.kind === "item" && !(part === 0 && leadsOn(copy))) ||
             (isView &&
-                !leadsOn(copy) &&
+                !opensFromView(copy) &&
                 othersShown(watched).every(({ entry }) => entry.item === null))
         // Beside the chat it stays open, and Escape goes back to the prompt.
         const closesOnEscape =
@@ -543,10 +543,14 @@ export function drawPane(on: On, hasProgress: boolean): void {
 /** Whether an item has something that can be opened from it. */
 function leadsOn(copy: ItemCopy | undefined): boolean {
     if (copy === undefined) return false
-    const { parent, children, blockedBy, documents } = copy
+    const { parent, children } = copy
+    return parent !== null || children.length > 0 || opensFromView(copy)
+}
+
+/** The same in `/tcw-progress`, which shows no parent and no children. */
+function opensFromView(copy: ItemCopy | undefined): boolean {
     return (
-        parent !== null ||
-        [children, blockedBy, documents].some((all) => all.length > 0)
+        copy !== undefined && copy.blockedBy.length + copy.documents.length > 0
     )
 }
 

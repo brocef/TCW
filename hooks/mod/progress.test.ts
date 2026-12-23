@@ -198,6 +198,21 @@ describe("the line of keys names only what does something there", () => {
         expect(await text($)).toContain(`${OPEN} · ${SCROLL}`)
     })
 
+    test("with an item that has only a parent and children, which the view does not show", async ($, on) => {
+        const { start, run, type, text, all } = viewing(on)
+        all.show = () =>
+            json({
+                ...FULL_ITEM,
+                item: { ...FULL_ITEM.item, "blocked-by": [] },
+                documents: [],
+            })
+        await start($)
+        await run($, STAGE)
+        await type($)
+        expect(await text($)).toContain("Working on")
+        expect(await text($)).not.toContain("Enter: open")
+    })
+
     test("in an item that leads nowhere", async ($, on) => {
         const { start, type, text, all } = viewing(on)
         const alone = { parent: null, children: [], "blocked-by": [] }
@@ -234,6 +249,49 @@ test("in the small box above the prompt no row is left empty before the item", a
     await type($)
     expect(await gapOf($, { placement: "inline" })).toBe(0)
     expect(await gapOf($)).toBe(1)
+})
+
+/** What this session tells the others of its item. */
+const told = (store: Map<string, unknown>) => {
+    const { stage, isBlocked } = store.get("session:s1") as Record<
+        string,
+        unknown
+    >
+    return [stage, isBlocked]
+}
+
+test("a later list counts again, once the item was read at another stage", async ($, on) => {
+    const { start, run, type, all, panes, store } = viewing(on)
+    await start($)
+    await run($, STAGE)
+    all.show = () => at("plan")
+    await type($)
+    expect(told(store)[0]).toBe("plan")
+    panes.length = 0
+    // Another session sent it back, and this list was asked for after that.
+    await run($, "tcw work edit APP-3 --tag cli")
+    expect(told(store)[0]).toBe("spec")
+})
+
+test("the others learn that a blocker is finished when it was read", async ($, on) => {
+    const { start, run, type, all, store } = viewing(on)
+    all.list = () =>
+        json({
+            items: [
+                FULL_ITEM.item,
+                record("APP-3", "Number orders", { stage: "review" }),
+            ],
+        })
+    await start($)
+    await run($, STAGE)
+    expect(told(store)).toEqual(["spec", true])
+    all.show = () =>
+        json({
+            ...FULL_ITEM,
+            item: record("APP-3", "Number orders", { stage: "completed" }),
+        })
+    await type($, "tcw-work-item", "APP-3")
+    expect(told(store)).toEqual(["spec", false])
 })
 
 describe("the item is read again", () => {

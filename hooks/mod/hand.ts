@@ -109,8 +109,8 @@ export async function followHand(
 }
 
 /**
- * Keeps what was just read of the item in hand. That counts for more than the list, which
- * can be late, so it is kept like a stage that a move printed.
+ * Keeps what was just read of an item: of the one in hand, or of one that may block it.
+ * `list` holds it already.
  */
 export async function noteRead(
     $: EngineInterface,
@@ -118,17 +118,14 @@ export async function noteRead(
     list: ItemList
 ): Promise<void> {
     await changeHand($, (last) => {
-        if (last.id !== id) return last
+        if (last.id !== id) return followed(last, list)
         const known = { key, stage, isBlocked: holdsUp(list, blockedBy) }
-        const { before } = withStage(last, stage, [last.known.stage])
-        const printed = before.length > 0 ? { stage, before } : null
-        return printed?.stage === last.printed?.stage &&
-            isSame(known, last.known)
+        return last.printed === null && isSame(known, last.known)
             ? last
             : {
                   ...last,
                   known,
-                  printed,
+                  printed: null,
                   refused: isMoved(last.known, known) ? null : last.refused,
               }
     })

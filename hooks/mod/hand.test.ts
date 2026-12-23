@@ -77,7 +77,7 @@ function session(on: On, items: object[] = ITEMS) {
 describe("the item in hand", () => {
     /** How a session comes to work on an item, and what the footer then shows. */
     const TAKEN: [string, string][] = [
-        ["tcw work advance APP-1", "APP-1 plan, not moved"],
+        ["tcw work advance APP-1", "APP-1 plan"],
         ["tcw work discard APP-1 --reason x", "APP-1 plan"],
         ["tcw -C /w/other work stage prompt spec APP-1", "APP-1 plan"],
         ["tcw work stage prompt spec APP-1-orders", "APP-1 plan"],

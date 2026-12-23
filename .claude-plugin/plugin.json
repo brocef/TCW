@@ -42,7 +42,7 @@
         "progress": {
             "type": "boolean",
             "title": "Progress of work",
-            "description": "Show the work item that the session works on, its stage and whether it is blocked at the right end of Claude Code's footer, and follow it, the subagents and your other sessions with /tcw-progress. Each session then keeps a short entry that your other sessions can read: its project, folder, work item, stage, whether that is blocked, and how many questions are open.",
+            "description": "Show the work item that the session works on, its stage and whether it is blocked at the right end of Claude Code's footer, and follow it, the subagents and your other sessions with /tcw-progress. Each session then keeps a short entry in a file in your Claude Code folder, which your other sessions can read: its ID, project, folder, work item, stage, whether that is blocked, how many questions are open, and when it was written.",
             "default": true
         }
     }
