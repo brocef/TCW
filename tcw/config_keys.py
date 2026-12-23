@@ -48,6 +48,7 @@ def known_keys() -> dict[KeyPath, str]:
     if _TABLE is not None:
         return _TABLE
     from tcw.store.base import PROCEDURE_IDS
+    from tcw.work.choices import CHOICE_IDS
     from tcw.work.config import HOOK_KEYS, SIDE_STAGE_KEYS, STAGE_KEYS
     from tcw.work.model import SIDE, STAGES
     table: dict[KeyPath, str] = {("id",): TEXT, ("parents",): LIST,
@@ -78,6 +79,9 @@ def known_keys() -> dict[KeyPath, str]:
     table[(*work, "procedures")] = MAPPING
     for name in PROCEDURE_IDS:
         table[(*work, "procedures", name)] = LIST
+    table[(*work, "choices")] = MAPPING
+    for name in CHOICE_IDS:
+        table[(*work, "choices", name)] = LIST
     table[(*work, "stages")] = MAPPING
     kinds = {"enabled": BOOLEAN, "status": TEXT, "prompt": LIST, "pre": LIST,
              "post": LIST}

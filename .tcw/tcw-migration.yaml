@@ -5,7 +5,7 @@ capability-ids:
   cap-851dbc: capabilities/configure-the-capabilities-store-location
   cap-72508e: capabilities/declare-the-capabilities-stores-home-repository
   cap-c38e6d: capabilities/detect-capability-drift
-  cap-7b8d42: capabilities/federate
+  cap-7b8d42: capabilities/inherit-capabilities-from-parents
   cap-9e644f: capabilities/override-inherited
   cap-878bae: capabilities/read-a-capability
   cap-6a0965: capabilities/remove-a-capability
@@ -18,7 +18,7 @@ capability-ids:
   cap-017b87: cli/change-objects-only-in-the-project-that-owns-them
   cap-91bd7c: cli/check-the-installed-version
   cap-9fb86f: cli/choose-which-projects-a-list-or-show-command-covers
-  cap-596612: cli/declare-a-connected-projects-home-repository
+  cap-596612: cli/declare-a-related-projects-home-repository
   cap-2d83ea: cli/fetch-a-project-that-is-not-on-this-machine
   cap-bbe15b: cli/find-a-projects-folder-from-its-id
   cap-be6d93: cli/find-where-a-project-is-on-this-machine
@@ -29,7 +29,7 @@ capability-ids:
   cap-f118a5: cli/install-from-pypi
   cap-18038d: cli/keep-an-objects-other-files-in-its-resources-folder
   cap-a0e87e: cli/list-a-projects-children
-  cap-8eb642: cli/list-connected-projects
+  cap-8eb642: cli/list-related-projects
   cap-ebdc3f: cli/locate-tcw-storage-folders
   cap-eeaeb9: cli/migrate-a-tcw-3-x-project-to-tcw-4
   cap-e10aa2: cli/name-a-projects-parents
@@ -70,7 +70,7 @@ capability-ids:
   cap-e9a42c: taxonomy/browse-the-term-forest
   cap-d83532: taxonomy/configure-the-taxonomy-store-location
   cap-d351a8: taxonomy/declare-the-taxonomy-stores-home-repository
-  cap-24da21: taxonomy/federate-shared-vocabulary
+  cap-24da21: taxonomy/inherit-taxonomy-from-parents
   cap-3d20b4: taxonomy/override-an-inherited-term
   cap-a12a70: taxonomy/read-a-term
   cap-b337dd: taxonomy/remove-a-local-term
@@ -89,7 +89,7 @@ capability-ids:
   cap-9e58e7: work/configure-procedures
   cap-b9711e: work/configure-the-work-lifecycle
   cap-46e036: work/configure-the-work-store-location
-  cap-6173d6: work/declare-capability-changes-in-a-child-projects-ledger
+  cap-6173d6: work/declare-capability-changes-in-another-projects-ledger
   cap-8b206f: work/declare-the-work-stores-home-repository
   cap-28f9bc: work/declare-which-documents-track-which-changes
   cap-33852a: work/decompose-a-work-item-into-children

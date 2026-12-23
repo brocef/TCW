@@ -1134,12 +1134,12 @@ def _work_target_findings(project_root: Path, registry,
     (TCW-73 Design 6.4): YAML and `tcw://` links over its folder, the
     backend's offline check of that folder, and an invalid latest round.
 
-    Two checks need the item's stage or links: the records check on its
+    Two checks need the item's stage or links: the ledger check on its
     `capabilities.yaml` (when the stage is not terminal) and its `parent` and
     `blocked-by` within this project. They use `target.item` when given; in
     filesystem mode they read its state file otherwise; in Jira mode, with no
     item, they are skipped, so this never contacts Jira. In Jira mode, whenever
-    the records check does not run (no item, or a terminal stage), whether
+    the ledger check does not run (no item, or a terminal stage), whether
     `capabilities.yaml` parses is still checked, as a full `tcw validate`
     checks it offline whatever the stage. References into other projects are
     left to a full `tcw validate`."""
@@ -1324,7 +1324,7 @@ def _work_findings(project_root: Path, registry, run: Run | None = None
 def _declaration_findings(layout, project: str, folders=None) -> list[Finding]:
     """Jira mode, offline: an error for each item folder's `capabilities.yaml`
     or `capabilities-start.yaml` that cannot be read or is malformed, worded
-    as the records gate words it. Every key-named folder is read, finished or not, since the stage that
+    as the ledger gate words it. Every key-named folder is read, finished or not, since the stage that
     says an item is finished is kept in Jira and a malformed file is wrong
     whatever the stage; a folder not named for a key is
     `jira_store_problems`'s to report. The records the file declares are

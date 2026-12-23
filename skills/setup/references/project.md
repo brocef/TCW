@@ -137,7 +137,7 @@ here.** That creates a second, empty store where the real one should be.
 
 **Where a clone may go** is limited. When provisioning refuses (exit 1),
 report the refusal, do not retry, and offer the user the ways past it that
-[Where a clone may be placed](../../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) in the TCW
+[Clone Placement](../../../docs/guide/multi-repo.md#clone-placement) in the TCW
 repository lists.
 
 If `tcw project provision` is about to fetch a copy of a project that is

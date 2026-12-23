@@ -1,4 +1,4 @@
-As a user, I replace or extend TCW's instructions for wording a capability record in `.tcw/tcw-config.yaml` under `capabilities.procedures.create`, so the agents writing my project's records follow my team's rules. The list takes the same bindings as `work.procedures.<id>` (`blob:`, `file:`, `generate:`, `skill:` and `inherit: true`, which keeps TCW's text where it stands), layered the same way: TCW's default, the team file, my personal files and override variables.
+As a user, I replace or extend TCW's instructions for wording a capability in `.tcw/tcw-config.yaml` under `capabilities.procedures.create`, so the agents writing my project's capabilities follow my team's rules. The list takes the same bindings as `work.procedures.<id>` (`blob:`, `file:`, `generate:`, `skill:` and `inherit: true`, which keeps TCW's text where it stands), layered the same way: TCW's default, the team file, my personal files and override variables.
 
 ```yaml
 capabilities:

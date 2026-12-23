@@ -273,7 +273,7 @@ class TcwServer(ThreadingHTTPServer):
     def __init__(self, address: tuple[str, int], project_root: Path, *,
                  client_dir: Path | None = None, services: Services | None = None):
         if address[0] != HOST:
-            raise ValueError(f"the web viewer listens on {HOST} only")
+            raise ValueError(f"the web app listens on {HOST} only")
         self.project_root = Path(project_root)
         self._stack = ExitStack()
         self.client_dir = Path(client_dir) if client_dir else packaged_client(self._stack)

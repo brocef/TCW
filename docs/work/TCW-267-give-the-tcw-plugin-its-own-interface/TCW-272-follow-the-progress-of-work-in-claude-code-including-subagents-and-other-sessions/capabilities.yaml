@@ -1,0 +1,9 @@
+new:
+    - tcw.capabilities/plugin/follow-work-in-progress
+changed:
+    - tcw.capabilities/plugin/turn-the-interface-off
+removed: []
+taxonomy:
+    new: []
+    changed:
+        - tcw.taxonomy/claude-code-interface

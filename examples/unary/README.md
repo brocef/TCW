@@ -37,7 +37,7 @@ else first and run them in the copy, or afterwards put the example back with
 `git checkout -- examples/` and remove any new files that `git status` lists.
 
 To browse the project in a web page instead, `tcw serve` run in
-`examples/unary/bookshelf` opens TCW's viewer.
+`examples/unary/bookshelf` opens TCW's local web app.
 
 ## What it shows
 
@@ -244,8 +244,7 @@ tcw validate
 
 ### 34. The checks TCW makes on every move
 
-Two checks are built in. Moving an item out of `implement`, the records
-check, confirms that what its `capabilities.yaml` declares is in the
+Two checks are built in. Moving an item out of `implement`, the ledger check, confirms that what its `capabilities.yaml` declares is in the
 records. Moving an item into `completed`, the completion check, confirms
 that every verdict it needs is `accepted`. Neither refuses anything in the
 example as it is checked in, so seeing them refuse takes a copy.
@@ -255,7 +254,7 @@ at a stage that takes a verdict cannot move forward until that verdict is
 written and accepted. "Renew a loan online" is at `qa` with no qa verdict
 yet, so asking whether it may move refuses, both to its next stage and
 straight to `completed`. "Reserve a book" is at `implement` and declares no
-records, so the records check lets it through:
+records, so the ledger check lets it through:
 
 ```sh
 cd examples/unary/bookshelf
@@ -271,10 +270,10 @@ copy:
   verdict (`qa/round-1.md` with `verdict: accepted` and `judges: 1` in its
   front matter) and delete its `review/round-1.md`. The first command above
   then refuses with "completion gate: review: the current verdict is none".
-- **The records check:** give "Reserve a book" a `capabilities.yaml` whose
+- **The ledger check:** give "Reserve a book" a `capabilities.yaml` whose
   `new:` names a capability that does not exist, by its full identifier
   (`bookshelf.capabilities/catalogue/no-such-thing`). The last command above
-  then refuses with "records gate: … declared new but not in the ledger".
+  then refuses with "ledger gate: … declared new but not in the ledger".
 
 ### 35. Forcing a move
 

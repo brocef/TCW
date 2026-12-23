@@ -3,4 +3,4 @@ name: Reference a TCW object with a tcw:// link
 Status: Supported
 Subject:
     - tcw.taxonomy/reference
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

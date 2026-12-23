@@ -1,1 +1,1 @@
-A change of a work item's stage, made by `tcw work advance` (or `discard`) and recorded by the work backend.
+A change of a work item's stage, made by `tcw work advance` (or `discard`). It never moves the item's folder. In a project that keeps its work in Jira, one of Jira's own workflow transitions carries it out.

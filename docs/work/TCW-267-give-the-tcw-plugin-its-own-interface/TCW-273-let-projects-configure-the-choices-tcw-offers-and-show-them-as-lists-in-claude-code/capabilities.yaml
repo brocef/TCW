@@ -1,0 +1,13 @@
+new:
+    - tcw.capabilities/work/ask-a-choice
+    - tcw.capabilities/work/configure-choices
+changed:
+    - tcw.capabilities/skills/commands-drive-work-to-completion
+    - tcw.capabilities/skills/extras-autonomous-work
+    - tcw.capabilities/skills/work
+    - tcw.capabilities/work/run-a-procedure
+removed: []
+taxonomy:
+    new:
+        - tcw.taxonomy/choice
+    changed: []

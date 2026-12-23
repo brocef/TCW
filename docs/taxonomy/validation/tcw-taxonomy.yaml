@@ -1,0 +1,9 @@
+tcw-version: 4.5.0
+name: Validation
+kind: Feature
+relatesTo: []
+vocabulary:
+    - tcw.taxonomy/finding
+    - tcw.taxonomy/project
+    - tcw.taxonomy/reference
+    - tcw.taxonomy/store

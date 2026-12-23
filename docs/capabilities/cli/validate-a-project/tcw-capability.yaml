@@ -4,4 +4,5 @@ Status: Supported
 Subject:
     - tcw.taxonomy/project
     - tcw.taxonomy/reference
-Feature: tcw.taxonomy/project-registry
+    - tcw.taxonomy/finding
+Feature: tcw.taxonomy/validation

@@ -1,1 +1,1 @@
-A dated remark on a work item, kept by the work backend. A forced move and a discard record their reason as one.
+A dated remark on a work item, kept by the work backend. The reason given for moving an item is saved as one.

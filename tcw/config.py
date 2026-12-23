@@ -329,9 +329,11 @@ def user_config_label() -> str:
 def built_in_values() -> dict:
     """TCW's own defaults: the `built-in` layer. A stage whose table row has a
     prompt and every procedure get one built-in entry, `{builtin: true}`,
-    which stands for TCW's packaged text. Empty lists are not written."""
+    which stands for TCW's packaged text, and so does every choice, whose
+    entry stands for TCW's own options. Empty lists are not written."""
     from tcw.axis_procedures import AXIS_PROCEDURE_IDS
     from tcw.store.base import PROCEDURE_IDS
+    from tcw.work.choices import CHOICE_IDS
     from tcw.work.config import DEFAULT_BACKEND, HookLimits
     from tcw.work.model import STAGES
     from tcw.object_folders import DEFAULT_LAYOUT, LAYOUT_KEY
@@ -343,6 +345,7 @@ def built_in_values() -> dict:
         "hooks": {"timeout": limits.timeout, "output-cap": limits.output_cap},
         "stages": {s.name: {"prompt": [{"builtin": True}]} for s in STAGES if s.prompt},
         "procedures": {name: [{"builtin": True}] for name in PROCEDURE_IDS},
+        "choices": {name: [{"builtin": True}] for name in CHOICE_IDS},
     }}
 
 
@@ -482,8 +485,16 @@ def _is_chain(key_path: KeyPath) -> bool:
 def _takes_inherit(key_path: KeyPath) -> bool:
     """A list that takes an `inherit: true` entry: a chain list, or
     `work.tags`, where it stands for the tags merged before it, which
-    includes what the project's parents pass (TCW-109 Design 2.4)."""
-    return _is_chain(key_path) or tuple(key_path) == ("work", "tags")
+    includes what the project's parents pass (TCW-109 Design 2.4), or a
+    choice's list, where it stands for TCW's own options (TCW-273)."""
+    return (_is_chain(key_path) or tuple(key_path) == ("work", "tags")
+            or _is_choice(key_path))
+
+
+def _is_choice(key_path: KeyPath) -> bool:
+    """A choice's list of options. It is no chain list: its entries are text and
+    not bindings, and only the project's shared file may set it."""
+    return len(key_path) == 3 and tuple(key_path[:2]) == ("work", "choices")
 
 
 def _inherited_key(key_path: KeyPath) -> bool:
@@ -566,15 +577,17 @@ def _list_problems(mapping: dict, origin: Origin, root: Path) -> list[Problem]:
             if isinstance(entry, dict) and "builtin" in entry:
                 add(here, f"'builtin' is not written in a file; write "
                           f"'inherit: true' to include the list the layer below "
-                          f"resolved (in .tcw/tcw-config.yaml, TCW's own text). See "
+                          f"resolved (in .tcw/tcw-config.yaml, TCW's own "
+                          f"{'options' if _is_choice(path) else 'text'}). See "
                           f"{MIGRATION_GUIDE}")
                 continue
             if isinstance(entry, dict) and "inherit" in entry:
                 if not takes:
                     add(here, "'inherit' is allowed only in work.tags, a stage's "
-                              "prompt, pre or post list, or a procedure's list "
+                              "prompt, pre or post list, a procedure's list "
                               "(work.procedures, capabilities.procedures or "
-                              "taxonomy.procedures)")
+                              "taxonomy.procedures), or a choice's list "
+                              "(work.choices)")
                 elif entry["inherit"] is not True:
                     add(here, "'inherit' takes only the value true; to replace "
                               "the list below, leave the entry out")

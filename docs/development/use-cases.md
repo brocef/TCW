@@ -82,7 +82,7 @@ Each case is marked:
     - [S-10 Things TCW does not own that sit inside a project](#s-10-things-tcw-does-not-own-that-sit-inside-a-project)
     - [S-11 Version control](#s-11-version-control)
     - [S-12 Operating system](#s-12-operating-system)
-    - [S-13 Records without the work system](#s-13-records-without-the-work-system)
+    - [S-13 Taxonomy and capabilities without the work system](#s-13-taxonomy-and-capabilities-without-the-work-system)
 - [The checklist](#the-checklist)
 - [Adding a case](#adding-a-case)
 
@@ -285,7 +285,8 @@ repository (UC-4).
   a `file:` binding must stay inside its own project, symlinks included
   (`tcw/config.py`, `tcw/work/resolve.py`); a script is not confined, so it
   can read a file anywhere. The configuration guide's "Keeping your own
-  files in `.tcw/`" says so (TCW-196).
+  files in `.tcw/`" says so (TCW-196). The options of a choice, `work.choices`
+  (TCW-273), can only be copied: an option is text, so no script can fill it in.
 
 ### UC-4 Many repositories and a planning workspace
 
@@ -689,7 +690,7 @@ together).
 - Two people moving the same item at once: the second move must notice the
   item has moved, not overwrite it. A Jira transition that is not available
   any more fails cleanly, listing what Jira offered.
-- Two people editing the same record through the web viewer: a save must name
+- Two people editing the same object through the web app: a save must name
   the revision it was edited from, and a stale save is refused (3.0.0 release
   notes).
 - Item folders are named by ticket key, or by date plus title words, so two
@@ -780,7 +781,8 @@ plugin updated while the CLI on the PATH stayed old.
   `capabilities.procedures` or `taxonomy.procedures` (TCW-199) refuses a list
   holding `inherit: true`, which stops every command, and ignores the rest; a
   `capabilities-create` or `taxonomy-create` skill run with that `tcw` finds no
-  `procedure` command and tells the agent to update it.
+  `procedure` command and tells the agent to update it. TCW 4.4.2 refuses a
+  configuration that sets `work.choices` (TCW-273), on every command.
 - A family whose projects pin different TCW versions is expected. A command
   reading another project's configuration must refuse clearly on a key it
   does not know, rather than misreading it.
@@ -830,7 +832,7 @@ plugin updated while the CLI on the PATH stayed old.
 
 - A dependency folder (`node_modules`, `vendor`, a virtual environment) can
   contain another package's `.tcw/tcw-config.yaml`, if that package itself
-  uses TCW. The current project is the nearest `.tcw/tcw-config.yaml` above
+  uses TCW. The active project is the nearest `.tcw/tcw-config.yaml` above
   the current directory, so a command run from inside it would treat that
   package as the project. The search never looks inside a project, so a
   dependency's own `.tcw/` is never taken for a project, a parent or a child
@@ -980,11 +982,11 @@ issue #89), from Git Bash and PowerShell.
   is tested by simulation on macOS and Linux; its tests that use the real
   `PeekNamedPipe` run only on Windows.
 
-### S-13 Records without the work system
+### S-13 Taxonomy and capabilities without the work system
 
 **Seen.** A team adopts the taxonomy and the capabilities and keeps its work in
-its own tracker (GitHub issue #88). Its developers change the records in the
-same change as the code.
+its own tracker (GitHub issue #88). Its developers change the terms and
+capabilities in the same change as the code.
 
 **Requirements**
 
@@ -997,7 +999,7 @@ same change as the code.
 
 **Known gaps**
 
-- Nothing checks by itself that the records follow the code. A person has to
+- Nothing checks by itself that the terms and capabilities follow the code. A person has to
   start the skill, with `check` before a review.
 
 ## The checklist

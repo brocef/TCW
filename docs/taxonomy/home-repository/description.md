@@ -1,0 +1,1 @@
+The repository a project or a store is fetched from, named in a manifest or in the project's configuration, so that a machine that has never held it can get it. It is not the folder where a copy sits, which is a fact about one machine.

@@ -4,4 +4,4 @@ Status: Supported
 Subject:
     - tcw.taxonomy/project
     - tcw.taxonomy/parent-link
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

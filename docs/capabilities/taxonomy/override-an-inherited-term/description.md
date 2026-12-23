@@ -15,8 +15,8 @@ id>`. When nothing given differs it is refused (exit 3) and writes nothing.
 A `--parent` naming the inherited term itself, or any copy of it further up,
 is refused (exit 2, `parent names the term itself`) and nothing is written.
 
-The listing's JSON records and `tcw taxonomy show` name the term it overrides:
-each record carries `overrides`, the full identifier of the inherited term or
+The listing's JSON rows and `tcw taxonomy show` name the term it overrides:
+each row carries `overrides`, the full identifier of the inherited term or
 `null`, and `show` prints an `overrides:` line. `tcw taxonomy rm <path>` removes
 my term, and says what the path shows afterwards, the inherited term again. A
 term of my own that overrides nothing must be complete, a name and a

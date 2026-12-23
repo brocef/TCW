@@ -145,7 +145,8 @@ WRITER_CALLERS = {
                                                  "function"),
     **{f"work/config.py:{name}": (NOT_A_STORE, _PROBLEMS) for name in (
         "_parse_when", "_parse_binding", "parse_bindings", "_parse_hooks", "_parse_stage",
-        "_parse_stages", "_parse_procedures", "_parse_tags", "parse_work_config")},
+        "_parse_stages", "_parse_procedures", "_parse_option", "_parse_choices", "_parse_tags",
+        "parse_work_config")},
     **{f"work/jira/config.py:{name}": (NOT_A_STORE, _PROBLEMS) for name in (
         "_mapping", "_unknown", "_missing", "_text", "_site", "_project",
         "_credentials", "_timeout")},

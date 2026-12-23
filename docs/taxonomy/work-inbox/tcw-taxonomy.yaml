@@ -4,4 +4,5 @@ kind: Feature
 relatesTo: []
 vocabulary:
     - tcw.taxonomy/work-item
+    - tcw.taxonomy/adoption
     - tcw.taxonomy/cli

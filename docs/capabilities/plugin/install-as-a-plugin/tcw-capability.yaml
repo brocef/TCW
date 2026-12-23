@@ -3,3 +3,4 @@ name: Install as a plugin
 Status: Supported
 Subject:
     - tcw.taxonomy/cli
+    - tcw.taxonomy/ai-harness

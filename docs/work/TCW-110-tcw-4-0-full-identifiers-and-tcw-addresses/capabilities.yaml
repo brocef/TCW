@@ -10,7 +10,7 @@ changed:
     - tcw.capabilities/work/read-a-work-item
     - tcw.capabilities/work/manage-blocking-relations
     - tcw.capabilities/work/decompose-a-work-item-into-children
-    - tcw.capabilities/work/declare-capability-changes-in-a-child-projects-ledger
+    - tcw.capabilities/work/declare-capability-changes-in-another-projects-ledger
     - tcw.capabilities/taxonomy/read-a-term
     - tcw.capabilities/capabilities/read-a-capability
     - tcw.capabilities/web/pick-references-and-known-values-from-suggestions

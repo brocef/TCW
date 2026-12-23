@@ -1,4 +1,4 @@
-"""The records gate, the completion gate and drift (TCW-69 Design 7; AC 13, 14, 18)."""
+"""The ledger gate, the completion gate and drift (TCW-69 Design 7; AC 13, 14, 18)."""
 
 from datetime import date
 
@@ -9,7 +9,7 @@ from tcw.store.fs import FsCapabilitiesStore, FsProjectRegistry
 from tcw.work.gates import (
     ABSENT, REMOVED, STILL_LOCAL, Declared, Invalid, Present, Route,
     Unchecked, completion_gate, drift_problems, parse_declarations, project_reader,
-    records_gate, records_problems, route_capability_path,
+    ledger_gate, records_problems, route_capability_path,
 )
 from tcw.work.layout import Layout
 from tcw.work.model import STAGES, Item, Slug
@@ -45,7 +45,7 @@ def verdict(state, judges):
 
 def test_a_missing_file_declares_nothing(layout):
     assert parse_declarations(layout.capabilities_file(SLUG)) == Declared()
-    assert records_gate(layout, SLUG, FakeReader()) == []
+    assert ledger_gate(layout, SLUG, FakeReader()) == []
 
 
 def test_the_full_schema_parses(layout):
@@ -69,11 +69,11 @@ def test_the_full_schema_parses(layout):
 def test_a_malformed_file_fails_the_gate_and_the_mid_work_check(layout, text):
     declare(layout, text)
     assert isinstance(parse_declarations(layout.capabilities_file(SLUG)), str)
-    assert records_gate(layout, SLUG, FakeReader())
+    assert ledger_gate(layout, SLUG, FakeReader())
     assert records_problems(layout, SLUG, FakeReader(), finished=False)
 
 
-# -- the records gate (AC 13) -------------------------------------------------
+# -- the ledger gate (AC 13) -------------------------------------------------
 
 @pytest.mark.parametrize("text, reader", [
     ("new: [x/y]\n", FakeReader()),
@@ -87,17 +87,17 @@ def test_a_malformed_file_fails_the_gate_and_the_mid_work_check(layout, text):
     ("removed: [x/y]\n", FakeReader(removals={"x/y": Unchecked("no ledger")})),
     ("taxonomy:\n  new: [term]\n", FakeReader(terms={"term": Unchecked("bad")})),
 ])
-def test_records_gate_failures(layout, text, reader):
+def test_ledger_gate_failures(layout, text, reader):
     declare(layout, text)
-    assert records_gate(layout, SLUG, reader)
+    assert ledger_gate(layout, SLUG, reader)
 
 
-def test_records_gate_passes_when_everything_is_in_the_records(layout):
+def test_ledger_gate_passes_when_everything_is_in_the_records(layout):
     declare(layout, "new: [a]\nchanged: [b]\nremoved: [c]\n"
                     "taxonomy:\n  new: [t]\n  removed: [gone]\n")
     reader = FakeReader({"a": Present("Supported"), "b": Present("Missing")},
                         terms={"t": Present()})
-    assert records_gate(layout, SLUG, reader) == []
+    assert ledger_gate(layout, SLUG, reader) == []
 
 
 def test_the_mid_work_check_reports_only_what_is_wrong_already(layout):
@@ -106,7 +106,7 @@ def test_the_mid_work_check_reports_only_what_is_wrong_already(layout):
                                   "still-here": STILL_LOCAL})
     problems = records_problems(layout, SLUG, reader, finished=False)
     assert len(problems) == 1 and "no ledger" in problems[0]
-    assert len(records_gate(layout, SLUG, reader)) == 3
+    assert len(ledger_gate(layout, SLUG, reader)) == 3
 
 
 def test_an_unchecked_answer_is_reported_mid_work(layout):
@@ -255,7 +255,7 @@ def test_ac11_a_3x_entry_is_invalid_naming_tcw_migrate(tmp_path, ask, entry):
     assert "TCW 3.x reference" in answer.reason and "tcw migrate" in answer.reason
 
 
-def test_ac11_the_records_gate_refuses_a_3x_entry(tmp_path, monkeypatch, capsys):
+def test_ac11_the_ledger_gate_refuses_a_3x_entry(tmp_path, monkeypatch, capsys):
     from tcw.cli import main
     from tests.work.projects import make_project, write_item
     root = make_project(tmp_path, "p")
@@ -351,9 +351,9 @@ def test_ac31_the_gate_reads_each_owners_own_object(app_overriding_core, layout)
     assert reader.capability("app.capabilities/cli/x") == Present("Supported")
     assert reader.capability("core.capabilities/cli/x") == Present("Missing")
     declare(layout, "changed: [app.capabilities/cli/x]\n")
-    assert records_gate(layout, SLUG, reader) == []
+    assert ledger_gate(layout, SLUG, reader) == []
     declare(layout, "new: [core.capabilities/cli/x]\n")
-    [problem] = records_gate(layout, SLUG, reader)
+    [problem] = ledger_gate(layout, SLUG, reader)
     assert "still Missing" in problem
 
 
@@ -365,7 +365,7 @@ def test_ac31_a_removed_override_passes_though_the_original_exists(app_overridin
     assert reader.removal("app.capabilities/cli/x") == REMOVED
     assert reader.capability("app.capabilities/cli/x") == ABSENT
     declare(layout, "removed: [app.capabilities/cli/x]\n")
-    assert records_gate(layout, SLUG, reader) == []
+    assert ledger_gate(layout, SLUG, reader) == []
 
 
 def test_ac31_an_owner_not_on_this_machine_is_not_checked_never_absent(
@@ -376,7 +376,7 @@ def test_ac31_an_owner_not_on_this_machine_is_not_checked_never_absent(
     reader = production_reader(app)
     assert isinstance(reader.capability("core.capabilities/cli/x"), Unchecked)
     declare(layout, "changed: [core.capabilities/cli/x]\n")
-    [problem] = records_gate(layout, SLUG, reader)
+    [problem] = ledger_gate(layout, SLUG, reader)
     assert "could not be checked" in problem and "not in the ledger" not in problem
 
 
@@ -515,12 +515,12 @@ def test_problem_level():
 
 def test_the_gate_still_refuses_an_entry_into_a_missing_project(app_and_server, layout):
     """TCW-147 Goal 4 (AC 8): `tcw validate` reports it as unresolved, but
-    the records gate still refuses it."""
+    the ledger gate still refuses it."""
     import shutil
     app, server = app_and_server
     __import__("tcw.store.fs", fromlist=["_remove_clone"])._remove_clone(server)
     declare(layout, "changed: [server.capabilities/x]\n")
-    [problem] = records_gate(layout, SLUG, production_reader(app))
+    [problem] = ledger_gate(layout, SLUG, production_reader(app))
     assert "server.capabilities/x" in problem and "could not be checked" in problem
 
 

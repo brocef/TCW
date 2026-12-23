@@ -3,10 +3,10 @@ new:
     - tcw.capabilities/cli/find-a-projects-folder-from-its-id
 changed:
     - tcw.capabilities/cli/host-multiple-projects-in-one-repo
-    - tcw.capabilities/cli/declare-a-connected-projects-home-repository
+    - tcw.capabilities/cli/declare-a-related-projects-home-repository
     - tcw.capabilities/cli/point-tcw-at-a-project-i-already-have
     - tcw.capabilities/cli/run-from-a-git-worktree
-    - tcw.capabilities/cli/list-connected-projects
+    - tcw.capabilities/cli/list-related-projects
     - tcw.capabilities/cli/validate-a-project
     - tcw.capabilities/cli/provision-declared-stores
     - tcw.capabilities/cli/read-from-an-upstream-project
@@ -18,5 +18,5 @@ taxonomy:
         - tcw.taxonomy/manifest
     changed:
         - tcw.taxonomy/project
-        - tcw.taxonomy/project-registry
+        - tcw.taxonomy/related-projects
         - tcw.taxonomy/personal-configuration

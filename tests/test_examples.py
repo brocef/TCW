@@ -519,7 +519,7 @@ def test_04_item_details(tcw, bookshelf):
 
 
 def test_34_built_in_gates(tcw, bookshelf):
-    """Row 34: the completion gate and the records gate refuse a move."""
+    """Row 34: the completion gate and the ledger gate refuse a move."""
     items = items_by_title(tcw, bookshelf)
     at_qa = Path(items["Renew a loan online"]["path"])
     (at_qa / "qa").mkdir(exist_ok=True)
@@ -537,7 +537,7 @@ def test_34_built_in_gates(tcw, bookshelf):
         "  - bookshelf.capabilities/lending/no-such-capability\n")
     records = tcw(["work", "advance", id_path(at_implement)], bookshelf)
     assert records.code == 3, records.out + records.err
-    assert "records gate" in records.err
+    assert "ledger gate" in records.err
     assert "no-such-capability" in records.err
 
 

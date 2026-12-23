@@ -345,7 +345,7 @@ Some of the reports need a word more:
 - **D8** says that, once converted, no order of the family's projects keeps
   every project's own order of parents. The **load order** is the order a
   project's parents are read in, a later one winning over an earlier one (the
-  [Related projects guide](../guide/multi-repo.md#the-load-order) explains it);
+  [Related projects guide](../guide/multi-repo.md#load-order) explains it);
   the order of each `parents:` list sets it. TCW 4.0 then uses another order
   and `tcw validate` warns, in this project and every project below it.
   When a converted `parents:` list would warn, `tcw migrate` tries moving
@@ -963,7 +963,7 @@ says so. Within one project, `--flat` keeps a part at the top instead.
 this machine, by cloning their repositories into the folders the manifests
 give. A manifest fetched from someone else's repository could otherwise place
 a clone anywhere, so 4.0 limits where each manifest may place one. The
-[Related projects guide](../guide/multi-repo.md#where-a-clone-may-be-placed)
+[Related projects guide](../guide/multi-repo.md#clone-placement)
 states the rules in full; in short:
 
 1. The active project's own two manifests, `.tcw/tcw-manifest.yaml` and

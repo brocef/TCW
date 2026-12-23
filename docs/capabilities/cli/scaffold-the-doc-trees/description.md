@@ -11,7 +11,7 @@ that has no ID with `tcw project new --id <project-id>` without losing tags or
 other configuration; the ID goes below the version line, which no edit changes.
 
 `tcw project new` is one verb of the `tcw project` group, the commands about a
-project itself rather than its records. TCW 3.x's name for it, *tcw init*, is
+project itself rather than its objects. TCW 3.x's name for it, *tcw init*, is
 not a command: typed, it is a usage error (exit 2) whose message says that
 `tcw project new` replaces it, and nothing is run; [the 3.x to 4.0 migration
 guide](../../../upgrading/migration-guide-3.X-to-4.0.0.md) lists it.

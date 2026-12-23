@@ -20,9 +20,9 @@ DOCS = REPO / "docs"
 CAPABILITIES = DOCS / "capabilities"
 TAXONOMY = DOCS / "taxonomy"
 
-NEW = ("cli/rely-on-one-output-contract", "cli/list-connected-projects",
+NEW = ("cli/rely-on-one-output-contract", "cli/list-related-projects",
        "cli/validate-a-project",
-       "work/declare-capability-changes-in-a-child-projects-ledger")
+       "work/declare-capability-changes-in-another-projects-ledger")
 REMOVED = ("cli/use-shorthand-to-read-an-item", "cli/validate-a-node",
            "work/inspect-the-node-topology",
            "work/declare-capability-changes-in-a-child-nodes-ledger")
@@ -45,7 +45,7 @@ def check_retired(docs: Path, entry: str) -> None:
 
 def check_new_entries(docs: Path) -> None:
     assert record_file(docs / "taxonomy" / "project", "taxonomy").is_file()
-    assert record_file(docs / "taxonomy" / "project-registry", "taxonomy").is_file()
+    assert record_file(docs / "taxonomy" / "related-projects", "taxonomy").is_file()
 
 
 def check_no_retired_name(docs: Path) -> None:

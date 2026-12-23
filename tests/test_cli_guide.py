@@ -9,7 +9,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 GUIDE = REPO / "docs/guide/cli.md"
 EXIT = REPO / "tcw/exit.py"
-HEADING = "## Exit codes"
+HEADING = "### Exit Codes"
 
 
 def exit_codes() -> dict[str, int]:

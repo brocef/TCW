@@ -20,13 +20,13 @@ from tcw.errors import MovedWithoutNote, NotFound, Refused, UsageError
 from tcw.work.backend import WorkBackend
 from tcw.work.config import Binding, WorkConfig
 from tcw.work.gates import (RecordsReader, completion_gate, mark_started,
-                            not_compared, record_starts, records_gate)
+                            not_compared, record_starts, ledger_gate)
 from tcw.work.hooks import HookFailure, run_bindings
 from tcw.work.layout import ACCEPTED, REJECTED, Layout
 from tcw.work.model import (
-    COMPLETION_GATE, FLOW, RECORDS_GATE, SIDE, TERMINAL, Item, Slug,
+    COMPLETION_GATE, FLOW, LEDGER_GATE, SIDE, TERMINAL, Item, Slug,
     discard_stage, gates_for, implementation_stage, inbox_stage, is_skip, next_stage,
-    passes_records_gate, position, stage as table_stage,
+    passes_ledger_gate, position, stage as table_stage,
 )
 from tcw.output import path_text
 
@@ -206,8 +206,8 @@ def _run_gates(item: Item, target: str, force: bool, config: WorkConfig,
     the failures are returned for the note."""
     failures: list[str] = []
     for gate in gates_for(item.stage, target, config.enabled):
-        if gate == RECORDS_GATE:
-            problems = records_gate(layout, item.slug, reader)
+        if gate == LEDGER_GATE:
+            problems = ledger_gate(layout, item.slug, reader)
         elif gate == COMPLETION_GATE:
             problems = completion_gate(layout, item.slug)
         else:  # pragma: no cover - the table names only these two
@@ -326,9 +326,9 @@ def advance(backend: WorkBackend, config: WorkConfig, layout: Layout,
         # Whatever it is: the stage is set, so the rest of the move goes on.
         code = codes.MOVED_WITH_PROBLEM
         messages.append(f"moved to {target}, but what the declared records are "
-                        f"now could not be recorded ({error}), so the records "
+                        f"now could not be recorded ({error}), so the ledger "
                         f"gate may not know whether they were changed")
-    if passes_records_gate(item.stage, target, config.enabled):
+    if passes_ledger_gate(item.stage, target, config.enabled):
         unknown = not_compared(layout, item.slug)
         if unknown:
             messages.append(f"declared changed, and not compared, since what they "

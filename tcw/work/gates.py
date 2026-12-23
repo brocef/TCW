@@ -1,8 +1,8 @@
 """The two gates TCW builds in, and the drift check that reuses the first.
 
-**The records gate** checks that the capability and taxonomy changes an item
+**The ledger gate** checks that the capability and taxonomy changes an item
 declares in `<item>/capabilities.yaml` are actually in the records. It runs on
-a move that takes the item past the implementation (`model.passes_records_gate`),
+a move that takes the item past the implementation (`model.passes_ledger_gate`),
 so the records are checked while the code that changed them is still being
 looked at, and a forced move that skips a stage does not skip the check.
 
@@ -228,14 +228,14 @@ def mark_started(layout: Layout, slug: Slug) -> None:
 
 def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
     """Record what each record the item declares it changes is now. The caller
-    does this once, as the implementation starts; the records gate compares.
+    does this once, as the implementation starts; the ledger gate compares.
     An item with a declaration gets the file even when there is nothing to
     record, as `mark_started` says why."""
     path = layout.capabilities_file(slug)
     if not path.exists():
         return
     declared = parse_declarations(path)
-    # What is wrong with a declaration is the records gate's to say.
+    # What is wrong with a declaration is the ledger gate's to say.
     changed = () if isinstance(declared, str) else _changed(declared)
     found = {name: revision for namespace, name in changed
              if (revision := reader.revision(namespace, name)) is not None}
@@ -243,7 +243,7 @@ def record_starts(layout: Layout, slug: Slug, reader: RecordsReader) -> None:
 
 
 def not_compared(layout: Layout, slug: Slug) -> list[str]:
-    """The declared changes with no recorded start, which the records gate
+    """The declared changes with no recorded start, which the ledger gate
     let past without knowing whether they were made."""
     declared = parse_declarations(layout.capabilities_file(slug))
     starts = read_starts(layout.starts_file(slug))
@@ -284,7 +284,7 @@ def _start_problems(layout: Layout, slug: Slug, declared: Declared,
 
 
 # ---------------------------------------------------------------------------
-# The records gate
+# The ledger gate
 
 
 class _UncheckedProblem(str):
@@ -312,7 +312,7 @@ def problem_level(problem: str) -> str:
 
     The one classification its three callers share: the full run and the
     check of one item in `tcw/validate.py`, and `tcw validate --remote` in
-    `tcw/work/jira/remote.py`. The records gate does not use it: every
+    `tcw/work/jira/remote.py`. The ledger gate does not use it: every
     problem, unresolved or not, still stops the move."""
     return "unresolved" if isinstance(problem, _UncheckedProblem) \
         and problem.absent else "error"
@@ -387,7 +387,7 @@ def records_problems(layout: Layout, slug: Slug, reader: RecordsReader, *,
     return problems
 
 
-def records_gate(layout: Layout, slug: Slug, reader: RecordsReader) -> list[str]:
+def ledger_gate(layout: Layout, slug: Slug, reader: RecordsReader) -> list[str]:
     return records_problems(layout, slug, reader, finished=True)
 
 

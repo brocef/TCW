@@ -9,5 +9,4 @@ not there is a usage error (exit 2) before anything is read.
 
 This is how a part of an epic is made in another project:
 `tcw -C tcw://<id>.path/ work new "<title>" --parent <epic>`. It replaces
-TCW 3.x's filing into another project with `--project`, whose capability record
-is removed.
+TCW 3.x's filing into another project with `--project`, whose capability is removed.

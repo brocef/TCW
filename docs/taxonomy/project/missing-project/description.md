@@ -1,0 +1,1 @@
+A related project that is named but whose folder is not on this machine. A command that needs the project itself, or something it passes down, stops and says where TCW looked; other commands carry on.

@@ -54,7 +54,7 @@ A parent link that passes `config` (`projects.md`) passes exactly two keys of
 this document's: `work.tags`, and `work.jira` with every key under it, which a
 project takes only when its own `work.backend` is `jira`. Every other key
 here is each project's own: `work.backend`, the stages and their bindings,
-hooks, procedures, documentation entries and the store's location never
+hooks, procedures, choices, documentation entries and the store's location never
 cross a parent link. A value the project sets itself wins over one a parent
 passes. The guide [Configuration](../../../docs/guide/configuration.md) gives
 the merge rules and what happens when that parent is not on this machine.
@@ -273,7 +273,8 @@ layer below set: TCW's own text, for `.tcw/tcw-config.yaml` (TCW has no `pre`
 or `post` entries of its own, so below those lists there is nothing), and the
 team's list, for a personal file. A list that is written replaces it. The entry
 `- inherit: true` keeps it, at that position. A list holds at most one such
-entry, the entry has no other key, and it is accepted only in those lists. The
+entry, the entry has no other key, and it is accepted only in those lists, in
+`work.tags` and in a [choice's list](#workchoices). The
 same entry written twice in one list is reported.
 
 ## How hooks run
@@ -281,7 +282,7 @@ same entry written twice in one list is reported.
 A **hook** is a `command` binding in a `pre` or `post` list. `tcw work advance`
 runs them when it moves an item:
 
-1. TCW's own checks for the target stage run first: the records check on any
+1. TCW's own checks for the target stage run first: the ledger check on any
    move into the stage after `implement` (`review`, or the next stage turned
    on) or past it from an earlier stage, and the completion check on the move into `completed`.
 2. Then the target stage's `pre` hooks run, in order. Only the target's run,
@@ -503,3 +504,55 @@ taxonomy:
         create:
             - file: .tcw/prompts/procedures/create-term.md
 ```
+
+## Choices
+
+### `work.choices.*`
+
+Shared: only `.tcw/tcw-config.yaml` may set it.
+
+The options of a **choice**, a question TCW has an agent ask the user, printed
+by `tcw work choice <choice>`. There are three choices: `pick-items`,
+`run-stages` and `settle-audit`. A project cannot add its own, and cannot change
+a question.
+
+```yaml
+work:
+    choices:
+        settle-audit:
+            - inherit: true
+            - id: keep
+              label: Look at it next month
+              description: Nothing changes now, and the next audit reports it again.
+              instruction: Leave this item unchanged. Add a comment that the audit was put off.
+```
+
+Each entry is one option, with exactly these four keys, all required and all
+text. The space around a value is left out.
+
+| Key           | Its value                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `id`          | lowercase letters and digits joined by single hyphens; used once in the list                      |
+| `label`       | what the user picks: one line of at most 40 characters                                            |
+| `description` | what picking it means: one line of at most 200 characters                                         |
+| `instruction` | what the agent does then: at most 2,000 characters, on as many lines as it needs                   |
+
+- **The default** is TCW's own options, which `tcw work choice <choice>` prints. A
+  list that is written replaces them.
+- **`- inherit: true`** keeps TCW's options, at that place in the list. An option
+  whose `id` is that of one of TCW's then replaces that one where it stood, wherever
+  it is written in the list.
+- **An empty list** turns the choice off. The command then prints no options, and
+  says to ask in the agent's own words.
+- **An option runs nothing.** `command`, `file`, `generate`, `skill`, `blob` and
+  `when` are refused with "an option is text". An instruction may name a command
+  in words, and the agent runs it as it would any other.
+
+Every mistake is an error that names the choice and the option's place in the
+list, such as `work.choices.settle-audit[1]`, and stops every command that reads
+the configuration. An older TCW, 4.4.2 included, does not know the key and
+refuses a project that sets it.
+
+When a user asks for an option, write its `instruction` so that an agent that knows
+nothing of the request can follow it, and show the user the result of
+`tcw work choice <choice>`.

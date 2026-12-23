@@ -1,7 +1,7 @@
 ---
 name: configure
-description: Changes how a project that already uses TCW is configured. Use when a user wants to set up or change the stages a project uses, the text or commands bound to a stage, hook limits, procedures, the Jira backend, documentation entries that track which documents a change must update, where a store lives, a project's parents and children, where related projects are on this machine, what a project inherits from its parents, or their own personal configuration. Getting TCW working in the first place is the `setup` skill.
-when_to_use: Use when a working TCW project should behave differently — setting up or changing work.stages (enabled, status, prompt, pre, post), work.hooks, work.procedures, work.backend and work.jira, work.tags, work.documentation entries, a store's path or repository, parents and children, manifests and TCW_PROJECT_<ID>, inherited taxonomy, capabilities and configuration, user.name, a personal .tcw/tcw-config.local.yaml, or an override variable. Also when a request says "set up" but names one of those areas.
+description: Changes how a project that already uses TCW is configured. Use when a user wants to set up or change the stages a project uses, the text or commands bound to a stage, hook limits, procedures, the options of the choices an agent offers, the Jira backend, documentation entries that track which documents a change must update, where a store lives, a project's parents and children, where related projects are on this machine, what a project inherits from its parents, or their own personal configuration. Getting TCW working in the first place is the `setup` skill.
+when_to_use: Use when a working TCW project should behave differently — setting up or changing work.stages (enabled, status, prompt, pre, post), work.hooks, work.procedures, work.choices, work.backend and work.jira, work.tags, work.documentation entries, a store's path or repository, parents and children, manifests and TCW_PROJECT_<ID>, inherited taxonomy, capabilities and configuration, user.name, a personal .tcw/tcw-config.local.yaml, or an override variable. Also when a request says "set up" but names one of those areas.
 allowed-tools: Bash(tcw *), Read, Edit, Write, Grep, Glob
 metadata:
     author: Brian Cefali
@@ -24,7 +24,7 @@ whether one person may set it for themselves.
 
 | The user wants to…                                                                                                                                    | Open                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| turn stages on or off, bind text or commands to a stage, change hook limits, register tags, or change a procedure's text                              | [`work.md`](references/work.md)           |
+| turn stages on or off, bind text or commands to a stage, change hook limits, register tags, or change a procedure's text or a choice's options        | [`work.md`](references/work.md)           |
 | keep the project's work items in Jira, or change how stages map to Jira statuses                                                                      | [`jira.md`](references/jira.md)           |
 | set up documentation tracking: which documents must be updated when which kind of change lands                                                        | [`docs-sync.md`](references/docs-sync.md) |
 | keep a component's store in another folder or another repository                                                                                      | [`stores.md`](references/stores.md)       |
@@ -55,7 +55,7 @@ there with `tcw -C <folder>`; the `work` skill covers it. Where a related
 project is missing, `tcw project provision` fetches it. Where it may place a
 clone is limited: when it refuses, report the refusal, do not retry, and
 offer the user the ways past it that
-[Where a clone may be placed](../../docs/guide/multi-repo.md#where-a-clone-may-be-placed) in the TCW
+[Clone Placement](../../docs/guide/multi-repo.md#clone-placement) in the TCW
 repository lists.
 
 After any change, run `tcw validate`. The document you opened says which

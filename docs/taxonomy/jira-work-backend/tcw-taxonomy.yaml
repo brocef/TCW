@@ -5,4 +5,7 @@ relatesTo:
     - tcw.taxonomy/work-inbox
 vocabulary:
     - tcw.taxonomy/work-item
+    - tcw.taxonomy/work-backend
+    - tcw.taxonomy/stage-mapping
+    - tcw.taxonomy/adoption
     - tcw.taxonomy/cli

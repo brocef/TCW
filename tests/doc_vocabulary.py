@@ -39,7 +39,7 @@ PATTERNS: tuple[tuple[str, str], ...] = (
      r"|trunk-branch|work\.retain",
      "removed keys (TCW-69)"),
     (r"connected-projects|connected-project-registry",
-     "renamed to `projects` and `project-registry` (TCW-73; owner, 2026-10-01)"),
+     "renamed to `projects` and `related-projects` (TCW-73, TCW-276)"),
     (r"TCW_NODE_ROOT|TCW_STATUS|TCW_TRANSITION|TCW_RESOLUTION|TCW_WORK_OWNER",
      "removed variables (TCW-69, TCW-72)"),
     (r"--worktree|--initiative|--epic|--resolution",

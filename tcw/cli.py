@@ -518,8 +518,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_validate.set_defaults(own_config=True, stores_written=(), func=_cmd_validate)
 
-    p_serve = command(sub, "serve", help="serve a local web viewer",
-                      prints="the URL", writes="what the viewer saves",
+    p_serve = command(sub, "serve", help="serve a local web app",
+                      prints="the URL", writes="what the app saves",
                       examples=["serve", "serve --port 8123 --no-open"])
     p_serve.add_argument("--port", type=int, default=DEFAULT_PORT,
                          help=f"loopback port to listen on; 0 picks a free one "

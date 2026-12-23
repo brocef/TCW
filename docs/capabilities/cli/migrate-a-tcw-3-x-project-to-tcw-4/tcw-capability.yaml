@@ -4,4 +4,4 @@ Status: Supported
 Subject:
     - tcw.taxonomy/project
     - tcw.taxonomy/migration
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

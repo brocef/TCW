@@ -21,5 +21,5 @@ replace it under `capabilities.procedures.create`.
   `[text](tcw://<project-id>.capabilities/<path>)` (or `.taxonomy` and `.work`
   in place of `.capabilities`), in this project or in any other project TCW can
   find. These links add to the structured `Subject` and `Feature` pointers and
-  do not replace them; `tcw validate` resolves them and the `tcw serve` viewer
+  do not replace them; `tcw validate` resolves them and the local web app
   makes them clickable.

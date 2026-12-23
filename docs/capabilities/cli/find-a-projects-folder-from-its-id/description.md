@@ -1,4 +1,4 @@
-As a user, I name connected projects by ID, and TCW finds each one's folder on
+As a user, I name related projects by ID, and TCW finds each one's folder on
 this machine, the same way for every command and every project that names it.
 
 It asks, in order, and the first answer decides:

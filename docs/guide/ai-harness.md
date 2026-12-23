@@ -7,22 +7,27 @@ agent runs the `tcw` commands and writes the documents for you.
 
 **This guide uses Claude Code's syntax**, `/tcw:<skill>`. In another harness,
 start the same skill the way that harness does; see
-[Differences between harnesses](#differences-between-harnesses).
+[Harness Differences](#harness-differences).
 
 ## Contents
 
 - [Before you start](#before-you-start)
 - [Everyday work](#everyday-work)
     - [Plan a change](#plan-a-change)
-    - [Drive it to completion](#drive-it-to-completion)
+    - [Drive an item to completion](#drive-an-item-to-completion)
     - [Process the inbox](#process-the-inbox)
     - [Pause and resume](#pause-and-resume)
-    - [Work without you](#work-without-you)
-- [Every skill](#every-skill)
+    - [Have work done without you](#have-work-done-without-you)
+- [Skills and Agents](#skills-and-agents)
+    - [Core Skills](#core-skills)
+    - [Workflow Skills](#workflow-skills)
+    - [Setup and Configuration Skills](#setup-and-configuration-skills)
+    - [Extra Skills](#extra-skills)
+    - [Agents](#agents)
 - [Giving skills your own instructions](#giving-skills-your-own-instructions)
 - [Reading work items inside Claude Code](#reading-work-items-inside-claude-code)
 - [Claude's open questions in view](#claudes-open-questions-in-view)
-- [Differences between harnesses](#differences-between-harnesses)
+- [Harness Differences](#harness-differences)
 
 ## Before you start
 
@@ -41,7 +46,8 @@ start the same skill the way that harness does; see
 You do not have to type a skill's name. "Plan a change that exports invoices as
 PDF" starts the planning skill too, because the agent picks skills from what you
 ask. Typing the name makes sure you get the one you mean. One skill starts only
-when you type its name: `extras-sync-records`, since it can change many records.
+when you type its name: `extras-sync-records`, since it can change many terms and
+capabilities.
 
 ## Everyday work
 
@@ -54,9 +60,11 @@ when you type its name: `extras-sync-records`, since it can change many records.
 | stop for now                        | `/tcw:commands-pause-work`                         |
 | have several items done without you | `/tcw:extras-autonomous-work <items>`              |
 
-`<item>` is a work item's identifier, as `tcw work list` prints it. In a project
-that uses Jira, the ticket's key, such as `SHOP-42`, is enough once the ticket
-has been taken on as a work item, which processing the inbox does.
+`<item>` is a work item's
+[full identifier](linking-and-validation.md#full-identifiers), as
+`tcw work list` prints it. In a project that uses Jira, the ticket's key, such
+as `SHOP-42`, is enough once the ticket has been taken on as a work item, which
+processing the inbox does.
 
 ### Plan a change
 
@@ -78,7 +86,7 @@ belongs to the person who asked for the work. The agent suggests changes to it i
 a comment and stops there. When the request is right, tell the agent to move the
 item on, and it writes the spec and the plan.
 
-### Drive it to completion
+### Drive an item to completion
 
 ```
 /tcw:commands-drive-work-to-completion SHOP-42
@@ -98,9 +106,10 @@ Jira, and in any other project that asks for it.
 /tcw:commands-process-inbox
 ```
 
-The agent decides on each arrival: accept it, split it, turn it away, or leave it
-for a person. It writes the request for each one accepted (in Jira, it suggests
-changes in a comment on the ticket), and leaves the planning to `/tcw:commands-plan-work`.
+The agent decides on each arrival: accept it, split it, turn it away, or leave
+it for a person. It writes the request for each one accepted (in Jira, it
+suggests changes in a comment on the ticket), and leaves the planning to
+`/tcw:commands-plan-work`.
 
 ### Pause and resume
 
@@ -108,10 +117,11 @@ changes in a comment on the ticket), and leaves the planning to `/tcw:commands-p
 /tcw:commands-pause-work
 ```
 
-The agent stops at a sensible point, saves what resuming needs, and gives you one
-message. Paste that message into a new session to carry on.
+The agent stops at a sensible point, writes a [handoff](work.md#handoffs) (a
+note of what resuming needs), and gives you one message. Paste that message into
+a new session to carry on.
 
-### Work without you
+### Have work done without you
 
 ```
 /tcw:extras-autonomous-work SHOP-42 SHOP-43
@@ -122,39 +132,43 @@ have asked you, it asks independent advisors instead: by default Codex and a
 second, read-only agent. Where a person must decide, as in a project that
 uses Jira, it leaves the item waiting and moves on.
 
-## Every skill
+## Skills and Agents
 
-**The three parts of TCW.** The agent usually starts these by itself.
+Each skill's name links to the instructions the agent reads.
+
+### Core Skills
+
+These look after the three parts of TCW. The agent usually starts them by itself.
 
 | Skill                                                              | What it does                                                                         |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | [`taxonomy`](../../skills/taxonomy/SKILL.md)                       | Declares the project's vocabulary and features, and links them.                      |
 | [`taxonomy-create`](../../skills/taxonomy-create/SKILL.md)         | Writes one term, worded as your project's own instructions say.                      |
-| [`capabilities`](../../skills/capabilities/SKILL.md)               | Keeps the record of what users can do in step with a change.                         |
-| [`capabilities-create`](../../skills/capabilities-create/SKILL.md) | Writes one capability record, worded as your project's own instructions say.         |
+| [`capabilities`](../../skills/capabilities/SKILL.md)               | Keeps the list of what users can do in step with a change.                           |
+| [`capabilities-create`](../../skills/capabilities-create/SKILL.md) | Writes one capability, worded as your project's own instructions say.                |
 | [`work`](../../skills/work/SKILL.md)                               | Works on a single stage of an item, splits large items, and searches or audits work. |
 
-**Everyday workflows**
+### Workflow Skills
 
-| Skill                                                                                          | What it does                                                                    |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it.  |
-| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                          |
-| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                        |
-| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                            |
-| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                           |
-| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                                           | Loads one stage's whole instructions for an item into the conversation.         |
-| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                                       | Hands one stage to a subagent that starts with that stage's whole instructions. |
+| Skill                                                                                          | What it does                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [`work-create`](../../skills/work-create/SKILL.md)                                             | Turns an idea into a work item, or adds it to the item that already covers it.        |
+| [`commands-process-inbox`](../../skills/commands-process-inbox/SKILL.md)                       | Decides on every arrival in the inbox.                                                |
+| [`commands-plan-work`](../../skills/commands-plan-work/SKILL.md)                               | Writes an item's request, spec and plan.                                              |
+| [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) | Takes an item through implementation, review and qa.                                  |
+| [`commands-pause-work`](../../skills/commands-pause-work/SKILL.md)                             | Stops the work in hand and saves what resuming needs.                                 |
+| [`stage-prompt`](../../skills/stage-prompt/SKILL.md)                                           | Loads one stage's whole instructions for an item into the conversation.               |
+| [`stage-subagent`](../../skills/stage-subagent/SKILL.md)                                       | Hands one stage to a second agent, which starts with that stage's whole instructions. |
 
-**Setting up and configuring**
+### Setup and Configuration Skills
 
-| Skill                                                            | What it does                                                                                                                                                                                   |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`setup`](../../skills/setup/SKILL.md)                           | Gets TCW working where it does not work yet.                                                                                                                                                   |
-| [`configure`](../../skills/configure/SKILL.md)                   | Changes a working project's settings: its stages, the text and commands attached to them, Jira, documentation entries, where its files are kept, related projects, and your personal settings. |
-| [`documentation-sync`](../../skills/documentation-sync/SKILL.md) | Decides which documents a finished change must update, and cuts a new version when you ask for one.                                                                                            |
+| Skill                                                            | What it does                                                                                                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`setup`](../../skills/setup/SKILL.md)                           | Gets TCW working where it does not work yet.                                                                                                                                                |
+| [`configure`](../../skills/configure/SKILL.md)                   | Changes a working project's settings: its stages, the text and commands bound to them, Jira, documentation entries, where its files are kept, related projects, and your personal settings. |
+| [`documentation-sync`](../../skills/documentation-sync/SKILL.md) | Decides which documents a finished change must update, and cuts a new version when you ask for one.                                                                                         |
 
-**Extras**
+### Extra Skills
 
 | Skill                                                                    | What it does                                                                                   |
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -163,7 +177,9 @@ uses Jira, it leaves the item waiting and moves on.
 | [`extras-triage-issues`](../../skills/extras-triage-issues/SKILL.md)     | Turns your project's GitHub issues that are worth doing into work items.                       |
 | [`extras-report`](../../skills/extras-report/SKILL.md)                   | Reports a bug or suggestion about TCW itself.                                                  |
 
-**Agents.** Claude Code also gets two agents that only read and report. A skill
+### Agents
+
+Claude Code also gets two agents that only read and report. A skill
 starts them when they help; you can also ask for one by name.
 
 | Agent             | What it does                                                                            |
@@ -370,7 +386,7 @@ works at once, and the section comes back with `/clear` or the next compaction.
 - If you close Claude Code right after `/compact`, before your next message, Claude does not
   get the questions again when you resume. The list itself is kept.
 
-## Differences between harnesses
+## Harness Differences
 
 The skills and the `tcw` command are the same everywhere, so the work comes out
 the same. What differs is how much happens by itself:
@@ -388,13 +404,18 @@ the same. What differs is how much happens by itself:
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
 The third row is how each harness delivers the text that
-[Dynamic Prompting](configuration.md#dynamic-prompting) builds. Claude Code calls
-its way **dynamic context injection**: a command's output becomes part of the
-skill before the agent reads it. Only Claude Code does this.
-It is how the `stage-prompt` skill delivers a stage's whole text; elsewhere the
-agent runs `tcw work stage prompt` and reads all of its output.
+[Dynamic Prompting](configuration.md#dynamic-prompting) builds. Claude Code
+calls its way **dynamic context injection**: a command's output becomes part of
+the skill before the agent reads it. Only Claude Code does this. It is how the
+`stage-prompt` skill delivers a stage's whole text; elsewhere the agent runs
+`tcw work stage prompt` and reads all of its output. When the text has more than
+28,000 characters, a `note:` line on standard error comes before it, because
+Claude Code shows a command's output whole only up to about 30,000; the note
+tells an agent that sees only part of the text to save it to a file and read
+that.
 
-The last row is a Claude Code hook in the plugin. It refuses a command that
+The last row is a Claude Code hook in the plugin, not one of your project's
+[lifecycle hooks](configuration.md#lifecycle-hooks). It refuses a command that
 sends `tcw work stage prompt` through `head`, `tail`, `sed`, `grep` or another
 command that prints only part of what it reads. Saving the text to a file and
 reading the file in parts is allowed.

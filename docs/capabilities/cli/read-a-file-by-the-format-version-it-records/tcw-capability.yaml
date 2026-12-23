@@ -4,4 +4,4 @@ Status: Supported
 Subject:
     - tcw.taxonomy/project
     - tcw.taxonomy/format-version
-Feature: tcw.taxonomy/project-registry
+Feature: tcw.taxonomy/related-projects

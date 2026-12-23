@@ -7,7 +7,7 @@ identifier per line — the full identifier of a work item, term or capability,
 pipe it into another command. (Only when I ask for the first rows with `--limit`
 and read them in a terminal is there a line above them saying how many there are.) A command that offers `--json` prints exactly one
 JSON object with `"schema": 2` at the top, with any list under a named key
-(`"items"`, `"terms"`, `"capabilities"`, `"projects"`). Every JSON record of a
+(`"items"`, `"terms"`, `"capabilities"`, `"projects"`). Every JSON row for a
 work item, term or capability carries `full-id`, its full identifier, and
 `owner`, the ID of the project that holds it. A command that produces nothing,
 such as `tcw work edit` or `tcw taxonomy rm`, prints nothing on standard output.
@@ -32,7 +32,7 @@ description, a capability's body — is read from standard input.
 | 0    | it worked (including `tcw validate` with only warnings)                                                                                                    |
 | 1    | an error: TCW, its configuration or the work backend failed                                                                                                |
 | 2    | a usage error: a malformed command, option or value                                                                                                        |
-| 3    | refused: a gate, a name already taken, or a record something else still depends on                                                                         |
+| 3    | refused: a gate, a name already taken, or an object something else still depends on                                                                         |
 | 4    | not found: no such item, term, capability, tag or ticket                                                                                                   |
 | 5    | unreachable: Jira, or a declared project that is not on this machine                                                                                       |
 | 6    | the work item moved, but something after the move failed                                                                                                   |
@@ -60,6 +60,6 @@ files it changes, or `nothing`), and closes with examples I can copy. Every
 option has one long spelling; a repeatable option takes one value each time it
 is given.
 
-Taxonomy and capability records carry `parent`, after `owner`: the full identifier of the object they belong under, or null.
+Rows for terms and capabilities carry `parent`, after `owner`: the full identifier of the object they belong under, or null.
 
 **A document that covers more than one project says which.** A list or show run with `--scope up`, `down` or `all` carries `projects`: each project the scope covers, in scope order, as `{"id": …, "relation": …}`, and with `"unavailable"`, the reason, for one that is not on this machine or could not be read. Under the default scope, `own`, it carries none.

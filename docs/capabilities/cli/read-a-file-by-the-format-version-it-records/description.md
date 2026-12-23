@@ -24,7 +24,7 @@ exit 1 when it cannot read it, naming the file and saying what to do:
 
 The same check applies to the project's personal file, to its two manifests,
 `.tcw/tcw-manifest.yaml` and `.tcw/tcw-manifest.local.yaml`, and to the
-configuration of a connected project, which is then not read. When a manifest
+configuration of a related project, which is then not read. When a manifest
 entry placed that project, the version is reported as a problem with the entry;
 when the search or `TCW_PROJECT_<ID>` found it, the problem names the project's
 own `.tcw/tcw-config.yaml`. A project that `tcw project provision` fetches is
@@ -46,4 +46,4 @@ and `--help` still answer.
 
 Each object's state file (`tcw-taxonomy.yaml`, `tcw-capability.yaml`, `tcw-work-item.yaml`) carries `tcw-version` on its first line and is read by the same rule as the configuration files.
 
-Under `record-layout: front-matter` a term's or capability's fields, `tcw-version` first, are the front matter of its `description.md`, checked by the same rule. `tcw project convert-records`, converting a project to front matter, sets the version of `.tcw/tcw-config.yaml` to the running TCW's when it is older than 4.3, so an older TCW refuses the project instead of finding no records in it.
+Under `record-layout: front-matter` a term's or capability's fields, `tcw-version` first, are the front matter of its `description.md`, checked by the same rule. `tcw project convert-records`, converting a project to front matter, sets the version of `.tcw/tcw-config.yaml` to the running TCW's when it is older than 4.3, so an older TCW refuses the project instead of finding nothing in it.

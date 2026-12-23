@@ -1,0 +1,6 @@
+tcw-version: 4.5.0
+name: Active Project
+parent: tcw.taxonomy/project
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/owning-project

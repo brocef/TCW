@@ -1,1 +1,1 @@
-The `inbox` stage: where raw requests are filed, by a person or by delegation from another project, before anyone decides whether to take them on.
+The `inbox` stage: requests that somebody has filed and nobody has yet decided whether to take on. In a project that keeps its work in Jira, what waits there are tickets, each of which becomes a work item when it is [adopted](tcw://tcw.taxonomy/adoption).

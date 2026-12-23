@@ -1,0 +1,7 @@
+tcw-version: 4.5.0
+name: Gate
+parent: tcw.taxonomy/work-item
+kind: Vocabulary
+relatesTo:
+    - tcw.taxonomy/work-item/transition
+    - tcw.taxonomy/work-item/lifecycle-hook

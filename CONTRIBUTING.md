@@ -45,9 +45,23 @@ runs the same tests one after another, which takes much longer. The script
 fails when a test that was collected reports no result, prints the whole output
 of each process that fails, and keeps that run's temporary folder.
 
-The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Python
+The `pnpm` commands need Node.js 22.12 or newer and `pnpm install` first. Running
+`tcw serve` needs neither. Python
 tests build their own throwaway git repositories and never read this
 repository's board.
+
+### Building the web app's client
+
+The client's source is in `web/client/`. The built files are committed under
+`tcw/serve/dist/client/` and shipped in the package, so rebuild them after a
+change to the source, and commit both together:
+
+```sh
+pnpm build          # rebuild tcw/serve/dist/client from web/client
+pnpm check:build    # confirm the committed build matches the source
+```
+
+`check:build` fails when the built files are not those the source produces.
 
 ### On Windows
 

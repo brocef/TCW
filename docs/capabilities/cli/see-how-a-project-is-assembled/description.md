@@ -7,7 +7,7 @@ setting with where its value comes from (the project, layer and file, as
 [Show the effective
 configuration](tcw://tcw.capabilities/cli/show-the-effective-configuration) labels it, and
 whether it is inherited); where each store is, or why it cannot be reached;
-the records this project overrides from an ancestor, for taxonomy and
+the objects this project overrides from an ancestor, for taxonomy and
 capabilities; and how many paths two unrelated projects both use.
 
 It shows what is missing rather than refusing: a parent not on this machine,

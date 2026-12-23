@@ -1,7 +1,7 @@
 As a project owner, I can keep a project's capabilities tree somewhere other than
 `docs/capabilities` by setting `capabilities.path` in the project's
 `.tcw/tcw-config.yaml`. Every `tcw capabilities` command, `tcw validate`,
-`tcw capabilities drift`, and the web viewer follow it. Writes change files in
+`tcw capabilities drift`, and the web app follow it. Writes change files in
 that folder and nothing else: no command stages or commits them, so committing
 them in whichever repository holds the tree is mine to do.
 

@@ -11,9 +11,7 @@ of them; roles and conditions keep a leading `!` that negates them. A chosen
 reference is stored as the entry's full identifier,
 `<project>.<namespace>/<id-path>`, and one typed as an id-path is stored as the
 full identifier of this project's own entry. A new capability's path is
-suggested one segment at a time, and a new segment is allowed. A work item's
-parent, blocked-by and blocks fields suggest this project's items and those of
-connected projects found on this machine, and store the item's full
+suggested one segment at a time, and a new segment is allowed. A work item's parent and blocked-by fields suggest this project's items and those of related projects found on this machine, and store the item's full
 identifier; in filesystem mode another project's full identifier is kept with
 a warning, since the page cannot check it. In Jira mode the assignee is chosen
 from the people Jira lets the item be assigned to.

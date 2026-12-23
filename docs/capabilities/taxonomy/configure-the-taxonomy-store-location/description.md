@@ -1,7 +1,6 @@
 As a project owner, I can keep a project's taxonomy tree somewhere other than
 `docs/taxonomy` by setting `taxonomy.path` in the project's
-`.tcw/tcw-config.yaml`. Every `tcw taxonomy` command, `tcw validate`, and the
-web viewer follow it. Writes change files in that folder and nothing else: no
+`.tcw/tcw-config.yaml`. Every `tcw taxonomy` command, `tcw validate`, and the web app follow it. Writes change files in that folder and nothing else: no
 command stages or commits them, so committing them in whichever repository holds
 the tree is mine to do.
 

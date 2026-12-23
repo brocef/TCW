@@ -5,7 +5,7 @@ import pytest
 from tcw.errors import UsageError
 from tcw.work.model import (
     STAGES, completion_stage, discard_stage, flow_order, gates_for, inbox_stage,
-    is_skip, next_stage, position, records_gate_stage, stage, start_stage,
+    is_skip, next_stage, position, ledger_gate_stage, stage, start_stage,
 )
 
 ALL = frozenset(s.name for s in STAGES)
@@ -83,17 +83,17 @@ def test_skips():
     assert not is_skip("request", "discarded", ALL)
 
 
-def test_the_records_gate_follows_the_last_round_stage_without_a_verdict():
-    assert records_gate_stage(ALL) == "review"
-    assert records_gate_stage(without("review")) == "qa"
-    assert records_gate_stage(without("review", "qa")) == "completed"
+def test_the_ledger_gate_follows_the_last_round_stage_without_a_verdict():
+    assert ledger_gate_stage(ALL) == "review"
+    assert ledger_gate_stage(without("review")) == "qa"
+    assert ledger_gate_stage(without("review", "qa")) == "completed"
 
 
 def test_gates_for_a_move():
-    assert gates_for("implement", "review", ALL) == ("records",)
+    assert gates_for("implement", "review", ALL) == ("ledger",)
     assert gates_for("qa", "completed", ALL) == ("completion",)
     assert gates_for("implement", "completed", without("review", "qa")) == (
-        "completion", "records")
+        "completion", "ledger")
     assert gates_for("spec", "plan", ALL) == ()
 
 
@@ -112,6 +112,6 @@ def test_gates_for_a_move():
     ("implement", "completed", ("review",), True), ("qa", "completed", ("review",), False),
     ("implement", "completed", ("review", "qa"), True),
 ])
-def test_tcw255_the_records_gate_is_on_the_line_after_the_implementation(
+def test_tcw255_the_ledger_gate_is_on_the_line_after_the_implementation(
         current, target, off, checked):
-    assert ("records" in gates_for(current, target, without(*off))) is checked
+    assert ("ledger" in gates_for(current, target, without(*off))) is checked

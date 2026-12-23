@@ -1,5 +1,1 @@
-A loose, one-directional pointer between items (capability→term,
-work→capability), stored as the full identifier of what it names and
-resolved through the owning project's store. A reference belongs to the record
-that holds it, so it may name another project's object; moving or renaming the
-object it names rewrites the references in the object's own project only.
+A pointer from one object to another, which names its target by full identifier: either stored in a field, such as a capability's Subject or a work item's blockers, or written in the object's text as a `tcw://` link. It belongs to the object that holds it, so it may name another project's object. Moving or renaming an object updates the references to it in its own project only.

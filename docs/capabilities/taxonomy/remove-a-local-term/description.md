@@ -6,4 +6,4 @@ A removal is refused while anything it would delete holds a state file, or a TCW
 
 It is refused as well while a folder it would delete may not be read by me, hidden folders and `resources/` included, since the removal would stop there half done.
 
-Under `record-layout: front-matter` every `description.md` below the folder, outside a `resources/` folder, counts as a state file, even one whose front matter is missing or does not parse, since each makes its folder a record. Under `state-file`, a `description.md` below the folder whose front matter holds `tcw-version`, a record kept in the other layout, counts the same.
+Under `record-layout: front-matter` every `description.md` below the folder, outside a `resources/` folder, counts as a state file, even one whose front matter is missing or does not parse, since each makes its folder an object. Under `state-file`, a `description.md` below the folder whose front matter holds `tcw-version`, a term kept in the other layout, counts the same.
