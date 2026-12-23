@@ -127,6 +127,14 @@ export type Conversation = {
     isLeftShown: boolean
 }
 
+/** The item the session works on. */
+export type Hand = {
+    /** Its full identifier; null before there is one. */
+    id: string | null
+    /** What was last known of it, for when the list of items does not hold it. */
+    known: { key: string | null; stage: string | null; isBlocked: boolean }
+}
+
 declare module "claude-code" {
     interface PluginState {
         tcw: {
@@ -136,6 +144,7 @@ declare module "claude-code" {
             mentioned: Shaped<string[]>
             questions: Shaped<QuestionList>
             conversation: Shaped<Conversation>
+            hand: Shaped<Hand>
         }
     }
 }

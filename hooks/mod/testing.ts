@@ -31,11 +31,24 @@ export function json(value: unknown): Reply {
     return { stdout: JSON.stringify(value) }
 }
 
+/** What a stand-in for Claude Code's own tools gives back for a call. */
+type ToolAnswer = (input: {
+    tool: string
+    command?: string
+}) => ToolResult | Promise<ToolResult>
+type ToolResult = {
+    result: unknown
+    text?: string
+    isError?: true
+}
+
 /** The question files. A test may have files of its own as well. */
 const SAVED = /\/tcw-questions\//
 
 /** What Claude Code empties when it swaps another conversation in. */
-const KEPT = ["questions", "conversation"] as const
+const KEPT = ["questions", "conversation", "hand"] as const
+/** The list of items goes too, but a session reads it again at once. */
+const EMPTIED = [...KEPT, "items"] as const
 
 export const TERMINAL = {
     cwd: "/w/app",
@@ -49,8 +62,8 @@ export const TERMINAL = {
  * reason `tcw` could not be run. Answers the clock, each time `tcw` was started, each
  * list of items the mod kept, the commands and tools it registered, and its store.
  * `listed` holds the names of the tools Claude Code has.
- * `setId` goes to another conversation, and `forget` empties the question list and what
- * the mod knows of the conversation, or the one named, as Claude Code does for one it
+ * `setId` goes to another conversation, and `forget` empties the question list, the
+ * item in hand and what the mod knows of the conversation, or the one named, as Claude Code does for one it
  * swaps in. `goBackTo` gives the list as it was after that many changes, as going
  * back in a conversation does. What is
  * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
@@ -58,7 +71,8 @@ export const TERMINAL = {
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
  * `slow` holds how many milliseconds each of the next writes takes, and `slowStore` the
  * same for the mod's store. The store refuses as many calls as `locks.left` says, as it
- * does while another session holds its lock.
+ * does while another session holds its lock. `tool.answer` stands in for Claude Code's
+ * own tools.
  * `files` holds the files outside the project by path, each with when it was written.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
@@ -85,6 +99,7 @@ export function machine(
     const slow: number[] = []
     const slowStore: number[] = []
     const locks = { left: 0 }
+    const tool: { answer: ToolAnswer } = { answer: () => ({ result: {} }) }
     const made: string[][] = []
     const asked: { args: string[]; timeoutMs: number | undefined }[] = []
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
@@ -140,7 +155,7 @@ export function machine(
         return { value: undefined }
     })
     on("session.start", (_, e) => ({ cwd: e.cwd }))
-    on("tool.call", () => ({ result: {} }))
+    on("tool.call", (_, e) => tool.answer(e as never))
     on("command.register", (_, e) => {
         registered.push({ ...e })
         return { value: { command: e.name } }
@@ -177,13 +192,13 @@ export function machine(
         if (wait !== undefined) await clock.sleep(wait)
         return { value: undefined }
     })
-    on("state.get", { plugin: "tcw", key: KEPT }, async (_, e, next) => {
+    on("state.get", { plugin: "tcw", key: EMPTIED }, async (_, e, next) => {
         const read = await next(e)
         return swapped.has(e.key) && read.deny === undefined
             ? { value: { ...read.value, value: swapped.get(e.key) } as never }
             : read
     })
-    on("state.set", { plugin: "tcw", key: KEPT }, (_, e, next) => {
+    on("state.set", { plugin: "tcw", key: EMPTIED }, (_, e, next) => {
         swapped.delete(e.key)
         if (e.key === "questions") changes.push(e.value)
         return next(e)
@@ -239,6 +254,7 @@ export function machine(
         store,
         slowStore,
         locks,
+        tool,
         agents,
         broken,
         files,
@@ -251,7 +267,7 @@ export function machine(
         setId: (next: string) => {
             id = next
         },
-        forget: (...keys: (typeof KEPT)[number][]) => {
+        forget: (...keys: (typeof EMPTIED)[number][]) => {
             for (const key of keys.length > 0 ? keys : KEPT)
                 swapped.set(key, undefined)
         },

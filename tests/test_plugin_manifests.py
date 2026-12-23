@@ -257,7 +257,7 @@ def test_the_mods_settings_are_on_by_default():
     settings = _load(CLAUDE_PLUGIN)["userConfig"]
     assert {name: (s["type"], s["default"]) for name, s in settings.items()} == {
         "interface": ("boolean", True), "titles_in_replies": ("boolean", True),
-        "questions": ("boolean", True)}
+        "questions": ("boolean", True), "progress": ("boolean", True)}
 
 
 #: The tools the mod gives the agent, by the name each is registered under.
@@ -272,6 +272,14 @@ def test_the_questions_setting_says_what_it_adds():
                  "note to your messages that Claude Code does not show",
                  "keeps the questions in a file in your Claude Code folder"):
         assert said in description
+
+
+def test_the_progress_setting_says_what_it_shows_and_shares():
+    """The person lets their other sessions read what an entry holds by leaving this on."""
+    description = _load(CLAUDE_PLUGIN)["userConfig"]["progress"]["description"]
+    for said in ("footer", "/tcw-progress", "your other sessions can read", "project",
+                 "folder", "work item", "stage", "blocked", "questions are open"):
+        assert said in description, said
 
 
 def test_the_guide_says_what_the_question_list_adds():

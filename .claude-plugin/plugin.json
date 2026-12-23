@@ -38,6 +38,12 @@
             "title": "Questions list",
             "description": "Keep Claude's unanswered questions above the prompt, and read them with /tcw-questions. TCW then gives Claude two tools, ask_questions and close_questions, adds a section to Claude's instructions, and adds a note to your messages that Claude Code does not show. It also keeps the questions in a file in your Claude Code folder.",
             "default": true
+        },
+        "progress": {
+            "type": "boolean",
+            "title": "Progress of work",
+            "description": "Show the work item in hand, its stage and whether it is blocked at the right end of Claude Code's footer, and follow it, the subagents and your other sessions with /tcw-progress. Each session then keeps a short entry that your other sessions can read: its project, folder, work item, stage, whether that is blocked, and how many questions are open.",
+            "default": true
         }
     }
 }

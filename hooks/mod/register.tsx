@@ -1,7 +1,10 @@
 import type { EngineInterface, Register } from "claude-code"
 
+import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
-import { followChanges, refreshItems } from "./items"
+import { refreshItems, whenItemsChange } from "./items"
+import { drawLabel } from "./label"
+import { followHand } from "./hand"
 import { forgetTexts } from "./mentions"
 import {
     addCommand,
@@ -27,6 +30,7 @@ import { learnTerminal } from "./terminals"
 export const register: Register = (on, options) => {
     const isOn = options.interface !== false
     const hasQuestions = isOn && options.questions !== false
+    const hasProgress = isOn && options.progress !== false
 
     // Changing a setting has Claude Code load the mod again.
     if (!hasQuestions) refuseTools(on)
@@ -34,14 +38,14 @@ export const register: Register = (on, options) => {
 
     // A session that already has a screen when it starts: the terminal.
     on("session.start", async ($, e, next) => {
-        if (e.surface !== null) await start($, hasQuestions)
+        if (e.surface !== null) await start($, hasQuestions, hasProgress)
         return next(e)
     })
 
     // One whose screen joins later: the desktop app and VS Code. Under
     // `claude -p` no screen ever does, so nothing starts there.
     on("session.attach", async ($, e, next) => {
-        await start($, hasQuestions)
+        await start($, hasQuestions, hasProgress)
         return next(e)
     })
 
@@ -58,7 +62,7 @@ export const register: Register = (on, options) => {
         return isHeard && hasQuestions ? noteAnswers($, e, next) : next(e)
     })
 
-    followChanges(on)
+    followCommands(on, hasProgress)
     followMentions(on)
     drawPane(on)
     if (options.titles_in_replies !== false) drawTitles(on)
@@ -68,9 +72,14 @@ export const register: Register = (on, options) => {
         drawStrip(on)
         openQuestions(on)
     }
+    if (hasProgress) drawLabel(on)
 }
 
-async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
+async function start(
+    $: EngineInterface,
+    hasQuestions: boolean,
+    hasProgress: boolean
+): Promise<void> {
     if (!(await enterProject($))) return
     // Claude Code draws before a session starts, when the mod draws nothing yet. Outside
     // fullscreen display mode it would draw again only at the next message.
@@ -86,6 +95,7 @@ async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
     await learnTerminal($)
     await learnVersion($)
     await forgetReads($)
+    if (hasProgress) whenItemsChange((list) => void followHand($, list))
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
     if (!hasQuestions) await closeOnQuestions($)

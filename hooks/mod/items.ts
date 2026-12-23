@@ -1,8 +1,7 @@
 import { atom, read, update } from "claude-code"
-import type { EngineInterface, On } from "claude-code"
+import type { EngineInterface } from "claude-code"
 
 import { countMentions } from "./mentions"
-import { isActive } from "./project"
 import { readList, readProject } from "./tcw"
 import { showsLinks } from "./terminals"
 import type { ItemCopy, ItemList, ListedItem } from "./types"
@@ -40,6 +39,22 @@ export function folderOf(id: string): string {
     return id.slice(id.lastIndexOf("/") + 1)
 }
 
+/** Whether an item is finished, so that it holds up no other. */
+export function isFinished({ stage }: { stage: string }): boolean {
+    return stage === "completed" || stage === "discarded"
+}
+
+/**
+ * Whether one of these items still holds up another. One that the list does not hold, such
+ * as another project's, says nothing.
+ */
+export function holdsUp(list: ItemList, blockers: string[]): boolean {
+    return blockers.some((id) => {
+        const blocker = itemNamed(list, id)
+        return blocker !== undefined && !isFinished(blocker)
+    })
+}
+
 /** An item's folder, under those of the items it is a child of. */
 function pathOf(id: string): string {
     return id.slice(id.indexOf("/") + 1)
@@ -56,6 +71,13 @@ export function changesItems(command: string): boolean {
     return CHANGES_ITEMS.test(command)
 }
 
+/** What is told of each new list, once a part of the mod has asked for that. */
+let tell: (list: ItemList) => void = () => {}
+
+export function whenItemsChange(told: (list: ItemList) => void): void {
+    tell = told
+}
+
 /** The address of the project's Jira site; undefined until it is asked for. */
 let site: string | null | undefined
 /** The read of the list that is under way, and the one that will follow it. */
@@ -65,6 +87,11 @@ let following: Promise<ItemList> | null = null
 /** Whether a read of the list is under way, so that the one at hand is old. */
 export function isReadingItems(): boolean {
     return reading !== null || following !== null
+}
+
+/** The list as the read that is under way will give it; null when there is none. */
+export function comingItems(): Promise<ItemList> | null {
+    return following ?? reading
 }
 
 /**
@@ -118,6 +145,7 @@ async function readItems($: EngineInterface): Promise<ItemList> {
             ? { items: answer.value, readAt, problem: null }
             : { ...last, problem: answer.problem }
     )
+    tell(list)
     await countMentions($, list)
     return list
 }
@@ -127,20 +155,12 @@ export async function correctItem(
     $: EngineInterface,
     { id, key, title, stage, blockedBy }: ItemCopy
 ): Promise<ItemList> {
-    return update($, items, (last) => ({
+    const list = await update($, items, (last) => ({
         ...last,
         items: last.items.map((item) =>
             item.id === id ? { ...item, key, title, stage, blockedBy } : item
         ),
     }))
-}
-
-/** Reads the list again after a `tcw` command in this session changed it. */
-export function followChanges(on: On): void {
-    on("tool.call", { tool: /^(?:Bash|PowerShell)$/ }, async ($, e, next) => {
-        const result = await next(e)
-        const command = "command" in e ? String(e.command) : ""
-        if (isActive() && changesItems(command)) void refreshItems($)
-        return result
-    })
+    tell(list)
+    return list
 }
