@@ -24,10 +24,15 @@ D1 to D8 are the shared decisions in TCW-267's spec. "Tested" means a run descri
 
 ## Goals
 
-1. The item in hand and its stage are always on screen.
+1. The item in hand, its stage and whether it is blocked are always on screen, in the terminal
+   and the desktop app. VS Code has no place for them, so there goal 2 is the one way.
 2. One command shows that item's documents, reviews and blockers, why its last move did not
    happen, the subagents at work, and the other sessions.
 3. A session that stopped without closing is recognisable.
+
+**Narrower than the request,** for the requester to decide: it says that documents, reviews and
+blockers "are in view". Here they are one command away, because the footer has room for a few
+words only. The view stays open for as long as the person leaves it.
 
 ## Non-goals
 
@@ -60,9 +65,12 @@ here are `tool.call`, `command.run`, `agent.spawn`, `turn.complete`, `session.en
 - the `stage-prompt` or `stage-subagent` skill, whether Claude loads it or the person types it.
 
 All of these are visible to a mod (tested). The name is looked up in TCW-270's list of the
-project's items, by key, folder name or full identifier. A full identifier of another project
+project's items, by every name `tcw` accepts: key, folder name, id-path (a child's folder under
+its parent's, such as `<parent>/<child>`) or full identifier. TCW-270's lookup does not know the
+id-path yet, and gains it. A full identifier of another project
 is taken as it stands. Any other name, such as a shell variable, changes nothing. What a
-subagent runs never changes the item in hand, and opening an item in the pane does not either.
+subagent runs never changes the item in hand, and opening an item in the pane does not either. When one shell command
+holds several of these, the last one counts, here and in rule 4.
 
 The item is kept with the conversation, so it returns after resuming, and `/clear` empties it.
 In Claude Code 2.1.299 it does not return after resuming (tested), and is empty until the next
@@ -70,7 +78,8 @@ command above.
 
 **3. The label.** The right end of the footer shows the item's key and stage, such as
 `TCW-272 spec`. On the filesystem, where items have no key, it shows the folder's name without
-its date, cut to 24 characters. After a move that did not happen (rule 4) it adds
+its date, cut to 24 characters. When a blocker is neither completed nor discarded, by the same
+list of items, it adds `, blocked`. After a move that did not happen (rule 4) it adds
 `, not moved`. There is no label without an item in hand, or once that item is completed or
 discarded.
 
@@ -79,12 +88,25 @@ extra row when Claude Code's own hints were long (tested). The label is dim and 
 warning sign.
 
 **4. A move that did not happen.** After `tcw work advance` in the main conversation, the mod
-already reads the list of items again (`hooks/mod/items.ts:106`). If the item's stage is then
-the one it had before, the pane says "The last move did not change the stage", with the time
-and what the command printed, at most 2,000 characters. This rule does not depend on the exit
-code, because agents often shorten output with a pipe, and the exit code is then lost (tested).
+already reads the list of items again (`hooks/mod/items.ts`). The move did not happen when the
+command ended with exit code 3, or when both of these are true:
 
-- When the list cannot be read, or the item is another project's, only exit code 3 counts.
+- the list gives the item the stage it had before; and
+- no line of what the command printed is a stage's name alone, other than the stage before.
+  `tcw` prints the new stage on a line of its own when a move succeeds.
+
+The pane then says "The last move did not change the stage", with the time and what the command
+printed, at most 2,000 characters.
+
+The exit code alone is not enough, because agents often shorten output with a pipe, and the code
+is then lost (tested). The list alone is not enough either, because it can be out of date: Jira's
+search can lag behind a move. So the printed text counts too.
+
+- Only exit code 3 counts when the list cannot be read, when the item is another project's, when
+  no earlier stage is known, and when the command names or enters another folder (`-C`, `cd`). In
+  that last case the list is this folder's, and another checkout can have moved the item (tested).
+- When the printed stage and the list differ, the label shows the printed one until the list
+  gives a stage other than the one before the move.
 - A command started in the background is not judged, since its result comes later.
 - The text goes when a later move succeeds or another item is in hand. The mod never asks
   whether a move would succeed (D7).
@@ -105,7 +127,9 @@ limits in older versions, and works while Claude is answering. It has three part
   `a` switches between this project and all projects.
 
 The item is read when the view opens, after a `tcw` command in this session that changes an
-item while the view is open, and on `r`. The view shows when that was. Nothing asks `tcw` on a
+item while the view is open, and on `r`. The view shows when that was. Each such read also corrects
+the label and the shared entry. Until then, a move made in Jira or by another session leaves both at
+the old stage, since nothing tells the mod of it. Nothing asks `tcw` on a
 timer.
 
 **6. What sessions share.** Each session keeps one entry in the mod's own storage, a file in
@@ -114,9 +138,14 @@ session's ID, project ID, folder, item's full identifier, stage, number of open 
 the time. It holds no title, question, request or document. An identifier does contain words of
 the title. The number comes from TCW-271's list, and is left out when that part is off.
 
-- **Writing.** At session start, when the item or its stage changes, and every minute.
+- **Its own keys.** TCW-271 keeps its question counts in the same storage, by session ID, and
+  deletes none. The entries here have keys that begin with `session:`, and this part reads,
+  counts and deletes only those.
+- **Writing.** At session start, at the first message after `/clear` or `/resume`, when the item or
+  its stage changes, and every minute.
 - **Removing.** When the session ends, and at `/clear`, which gives the session a new ID. After
-  removing an entry, the mod writes no more under that ID. `/clear`, `/exit`, and a closed or
+  removing an entry, the mod writes no more under that ID until it is the session's own again: a
+  `/resume` of the first conversation after `/clear` brings the same ID back (tested). `/clear`, `/exit`, and a closed or
   terminated terminal all removed it (tested).
 - **Not responding.** An entry older than 3 minutes. A killed session leaves its entry behind
   (tested). At its own renewal a session looks at the others, so this shows within 4 minutes.
@@ -185,25 +214,29 @@ recognisable, and that no content of an item or a question is shared.
 named. Times are checked with a simulated clock, except in criterion 7.
 
 1. With `progress` off, with `interface` off, under `claude -p` and outside a TCW project, there
-   is no label and no `/tcw-progress`, and the shared storage gains no entry. With `progress`
+   is no label and no `/tcw-progress`, and the shared storage gains no `session:` entry. With `progress`
    off, `/tcw-work-item` still works.
 2. Each of these, in the main conversation, puts the item in the label within 10 seconds:
    `tcw work advance`, `tcw -C <folder> work stage prompt`, each of the two skills loaded by
-   Claude, and `/tcw:stage-prompt` typed by the person. Each of these leaves the label as it
+   Claude, `/tcw:stage-prompt` typed by the person, and a child item named by its id-path. Each of these leaves the label as it
    was: the same command run by a subagent; `tcw work advance <item> --dry-run`;
    `git commit -m "then run tcw work advance <item>"`; and an item that does not exist.
 3. After resuming, the label is back. After `/clear` it is gone. In 2.1.299 it is gone after
    resuming and returns with the next stage command.
 4. A refused move, a refused move piped into `tail -1`, and a move the person turned down at
    the permission question each add `, not moved` to the label, and the view shows what was
-   printed. The next successful move removes both. The mod's source holds no `--dry-run`
+   printed. The next successful move removes both. These successful moves never add it: one with
+   `tcw -C` in another checkout of a project on files, one after `/clear`, and one after which the
+   list still gives the old stage. An item with an open blocker shows `, blocked`, and one whose
+   blockers are all completed does not. The mod's source holds no `--dry-run`
    given to `tcw`.
 5. At 80x24 and at 160x50, using only the keyboard, a person opens `/tcw-progress` for an item
    with a blocker, a spec and an accepted review; sees the title, stage, blocker with its
    stage, both documents and the verdict; opens the spec; and returns to the view with `b`.
 6. With two subagents running, one of which ran `tcw work stage prompt spec <item>`, the view
    lists both, and that item and stage beside the right one. With one `stage-subagent` call
-   running, its item and stage are shown. A subagent that ended is gone within 10 seconds.
+   running, its item and stage are shown. A subagent that finished is gone within 10 seconds, and one
+   stopped by force within 70.
 7. Two sessions of one project in two checkouts, and one of another project: each of the first
    two lists the other with item, stage, open questions and folder, and `a` adds the third.
    Within 4 real minutes of killing one with signal 9, the other shows it as not responding.
@@ -211,10 +244,12 @@ named. Times are checked with a simulated clock, except in criterion 7.
    first renewal after that. It is present at 23 hours 59 minutes and deleted by the first
    renewal after 24 hours. After a gap of 8 hours in a session's own renewals, its first
    renewal marks nobody.
-9. After `/clear`, `/exit`, and a closed terminal, the storage holds no entry under the old
-   session ID, also when a renewal was under way at that moment.
+9. After `/clear`, `/exit`, and a closed terminal, the storage holds no `session:` entry for the old
+   session ID, also when a renewal was under way at that moment. After `/clear` and then `/resume`
+   of the first conversation, that session is listed again from its next message on. An entry under
+   any other key is unchanged by all of this, and by criterion 8.
 10. An entry has exactly the fields rule 6 names. With an item whose title, request and spec
-    hold marker words, and an open question holding another, the storage holds none of the
+    hold marker words, and an open question holding another, the `session:` entries hold none of the
     markers that is not in the item's identifier.
 11. In a session left idle for 10 minutes in a Jira project, with the view open, the mod starts
     no `tcw` process.
@@ -250,9 +285,13 @@ TCW-267's criteria 5, 6 and 9 are held by 11, 7 and 1.
 
 - **An agent may work without any of the commands in rule 2,** for example by reading the files.
   Then no item is shown, or the last one stays. That is D5's choice.
-- **Rule 4 can be wrong in one case:** when the stage was changed outside this session, the
-  mod's list is old, and a move that worked may end at the stage the list already gave. The
-  printed text then shows that it worked.
+- **Rule 4 can miss a refusal** where only exit code 3 counts and a pipe has hidden it. It then
+  says nothing, which is better than calling a move that worked refused.
+- **One item in hand is not enough for a session that manages several.** It shows the last one it
+  moved, and nothing once that one is completed. In one shell command that moves two items, a
+  refusal of the first is not shown.
+- **One conversation open in two terminals** has one ID, and so one entry (tested). Closing one
+  terminal removes it until the other renews, within a minute.
 - **The footer is shared.** Claude Code or another mod may put labels there too, and a long line
   then wraps to a second row.
 - **A sleeping or suspended session looks dead** to the others until it renews.
@@ -276,14 +315,16 @@ small file-backed project. The results were the same in both versions unless sai
   took 5 to 100 milliseconds. A timer went on after `/clear`, under the new ID.
 - A value written once without the option that keeps it with the conversation is not kept, so
   the item in hand needs a value of its own.
-- The footer label was drawn at 60, 80 and 120 columns, while typing and while a command
+- The footer label was drawn at 60, 80 and 120 columns, and at 100 in seven versions from 2.1.306 to
+  2.1.337, while typing and while a command
   ran. At 40x12 it took a row of its own in 2.1.356.
+- An installed plugin shared its storage between two sessions in 2.1.356, also across an update of
+  the plugin.
 - The newest version tells a mod whether its session is working, waiting for the person, or
   idle, without a new event. 2.1.299 does not.
 
 Not tried: the view of rule 5 itself, more than three sessions, a computer that sleeps, two
-`stage-subagent` calls at once, teammates (agents that stay and exchange messages), an installed
-plugin instead of one loaded from a folder, Windows, the desktop app and VS Code. The label is
+`stage-subagent` calls at once, teammates (agents that stay and exchange messages), Windows, the desktop app and VS Code. The label is
 documented for the terminal and the desktop app only, so in VS Code `/tcw-progress` is the one
 way to see the item.
 
