@@ -49,7 +49,8 @@ Claude Code 2.1.299 knows.
 - **Noticing a choice.** When `tcw work choice` succeeds in the main conversation, the mod runs the
   same command with `--json`, in the folder the session was in before the call and with the same
   `-C`. The name `tcw` must stand where a command starts, as in TCW-272. Output shortened by a pipe
-  does no harm, since the mod does not read it. It notices only a choice asked about two or more items.
+  does no harm, since the mod does not read it. It notices only a choice asked about two or more items. `--json` goes
+  after the items, since on Python 3.11 `tcw` refuses it between the choice and the items (tested).
 - **What it can read:** plain words, text in single quotes, text in double quotes without `$` or a
   backquote, an apostrophe written `'\''`, any character after a backslash, and a command split over
   lines with a backslash at each end. Forty items with notes are written that way.
