@@ -1,5 +1,9 @@
 # Spec — Browse work, taxonomy and capabilities, and complete skill arguments, in Claude Code
 
+_Approved by the requester on 2026-12-23, with the links added to `tcw taxonomy list --json` and `search --json`, finished
+items hidden until the person searches, suggestions for the plan-work, drive and autonomous-work skills too, and no
+setting of its own._
+
 Terms: a **mod** is plugin code that runs inside Claude Code and can draw in its interface.
 A **pane** is the area a mod opens for its own content. A **suggestion** is a row Claude Code
 shows above the prompt box while the person types. An item is **finished** when it is
