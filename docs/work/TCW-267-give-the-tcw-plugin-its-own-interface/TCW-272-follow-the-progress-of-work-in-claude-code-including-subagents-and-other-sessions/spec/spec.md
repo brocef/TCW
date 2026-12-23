@@ -87,7 +87,7 @@ holds several of these, the last one counts, here and in rule 4.
 
 The item is kept with the conversation, so it returns after resuming, and `/clear` empties it.
 In Claude Code 2.1.299 it does not return after resuming (tested), and is empty until the next
-command above.
+command above. The same holds up to 2.1.332, and from 2.1.333 on it returns (tested, added 2026-12-23).
 
 **3. The label.** The right end of the footer shows the item's key and stage, such as
 `TCW-272 spec`. On the filesystem, where items have no key, it shows the folder's name without
@@ -128,6 +128,8 @@ search can lag behind a move. So the printed text counts too.
 - A command started in the background is not judged, since its result comes later.
 - The text goes when a later move succeeds or another item is in hand. The mod never asks
   whether a move would succeed (D7).
+- It also goes, with `, not moved`, once the item is at another stage in any other way, such as a subagent's
+  move (added 2026-12-23).
 
 **5. The view.** `/tcw-progress` opens TCW-270's pane, with that pane's size rules, keys and
 limits in older versions, and works while Claude is answering. It has three parts:
@@ -150,6 +152,9 @@ item while the view is open, and on `r`. The view shows when that was. Each such
 the label and the shared entry. Until then, a move made in Jira or by another session leaves both at
 the old stage, since nothing tells the mod of it. Nothing asks `tcw` on a
 timer.
+
+`/clear` and `/resume` empty a pane that stays open beside the chat. It then says which commands fill it again
+and which keys close it (added 2026-12-23).
 
 **6. Other sessions.** Two sources, each for what only it knows.
 
@@ -191,7 +196,8 @@ left alone until the next reading: its session closed, or was resumed, in betwee
 | not listed                                                                                                | "ended without closing"                                                                   |
 
 - Each row also has the item, stage, "blocked", number of open questions, folder, and the time its entry was written, as
-  "as of 14:05": after a move made elsewhere the stage can be out of date. One with no item says so.
+  "as of 14:05": after a move made elsewhere the stage can be out of date. One with no item says so. When the entry
+  was not written today, the day stands before the time, as in "as of Dec 20, 14:05" (added 2026-12-23).
 - **Order:** waiting, idle with open questions, other idle ones, busy, no state, ended without closing. Within
   each, the entry written last comes first.
 - One conversation open in two terminals is listed twice under one ID (tested). It gets one row, with the first

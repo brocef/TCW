@@ -30,6 +30,11 @@ Five other points that this plan found unclear were settled in the spec on 2026-
 
 **Kept values.** During one event, `read` can give the value from when the event began, though another event has changed it since. Code that goes on after an event uses what `update` returned, or what the function that made the change returned, and does not `read` again. A drawing may not change a value.
 
+**What a listener starts during a call ends with it** (found on 2026-12-23). When the person interrupts a call, as
+with Escape at the permission question, Claude Code stops every program and every change that the mod started before
+the call's end. So what goes on after a shell command, the reading of the list and the judging of a move, begins in
+`$.clock.after(0, …)`.
+
 **A reload of the mod,** which every change of a setting causes, loses its variables and timers, keeps its atoms, and runs `start()` again.
 
 **The shared storage was tried on 2026-12-23,** the first of the two things the spec left open. Four sessions wrote 150 keys each at the same moment, twice in each of 2.1.299, 2.1.325 and 2.1.357. No write was lost without an error. In 2.1.357, 2 of 1,200 writes failed with "Lock file is already being held". So the store can be used as the spec says, and step 9 tries a failed call again.
