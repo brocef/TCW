@@ -25,18 +25,29 @@ export function followCommands(on: On, hasProgress: boolean): void {
         const list = await knownItems($)
         const hand = await itemInHand($)
         const result = await next(e)
-        const after =
-            isActive() && changesItems(command) ? refreshItems($) : null
-        if (after !== null && hasProgress) void readViewAgain($)
         const isLeft =
             ("run_in_background" in e && e.run_in_background === true) ||
             hasTask(result.result)
         const text = isLeft ? null : (result.deny ?? result.text ?? "")
-        if (e.agentId === undefined)
-            void noteCommands($, { commands, list, hand, after, text }).catch(
-                notShown
-            )
-        else await noteAgentCommands($, e.agentId, commands)
+        if (e.agentId !== undefined)
+            await noteAgentCommands($, e.agentId, commands)
+        const isOwn = e.agentId === undefined
+        const goOn = () => {
+            const after = changesItems(command) ? refreshItems($) : null
+            if (after !== null && hasProgress)
+                void readViewAgain($).catch(notShown)
+            if (isOwn)
+                void noteCommands($, {
+                    commands,
+                    list,
+                    hand,
+                    after,
+                    text,
+                }).catch(notShown)
+        }
+        // Once this call is over. When the person interrupts a call, as with Escape at the
+        // permission question, Claude Code stops all that was started before its end.
+        if (isActive()) $.clock.after(0, goOn)
         return result
     })
     if (!hasProgress) return

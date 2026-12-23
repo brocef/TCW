@@ -293,6 +293,19 @@ def test_the_mod_never_asks_tcw_whether_a_move_would_succeed():
     assert named == []
 
 
+def test_what_outlives_a_shell_command_begins_after_it():
+    """Claude Code stops what a listener started before its end when the person presses
+    Escape during the call, `tcw` too: the list of items read for it never came. No test of
+    the mod's own can raise that, so this holds the order in the source."""
+    source = (REPO / "hooks" / "mod" / "calls.ts").read_text(encoding="utf-8")
+    _, _, rest = source.partition("const goOn = () => {")
+    later, after, _ = rest.partition("$.clock.after(0, goOn)")
+    assert after
+    for started in ("refreshItems($", "readViewAgain($"):
+        assert (source.count(started), later.count(started)) == (1, 1), started
+    assert "noteCommands($" in later
+
+
 def test_the_guide_says_what_the_question_list_adds():
     guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
     _, _, section = guide.partition("## Claude's open questions in view ")

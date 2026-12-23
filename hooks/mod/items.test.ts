@@ -81,6 +81,7 @@ describe("the list of items", () => {
         await $.session.start(TERMINAL)
         await run($, "tcw work edit APP-1 --title x")
         await run($, "tcw work edit APP-1 --title y")
+        await clock.settle()
         expect(runs).toHaveLength(1)
         waiting.shift()?.()
         await clock.settle()
