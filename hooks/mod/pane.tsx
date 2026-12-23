@@ -246,6 +246,10 @@ export function drawPane(on: On): void {
             </Button>
         )
 
+        // The other places always hold something to open.
+        const opensNothing =
+            place.kind === "questions" &&
+            itemsAskedAbout(questions, list).length === 0
         const top = (
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
@@ -341,7 +345,8 @@ export function drawPane(on: On): void {
                 </Box>
                 {e.props.isFocused && (
                     <Text dimColor wrap="truncate-end">
-                        Up, Down, PgUp, PgDn: scroll · Tab, Enter: open · Esc:
+                        Up, Down, PgUp, PgDn: scroll if there is more
+                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:
                         prompt
                     </Text>
                 )}

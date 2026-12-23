@@ -705,6 +705,25 @@ describe("the pane with the questions", () => {
         expect(await seen()).toContain(`${HOW}, such as: 1.2. Yes`)
     })
 
+    test("names only keys that do something there", async ($, on) => {
+        const { start, run, ask } = session(on)
+        const seen = async () => {
+            const { ui, words } = await drawn($)
+            const all = await words()
+            await ui.unmount()
+            return all
+        }
+        const SCROLL = "Up, Down, PgUp, PgDn: scroll if there is more"
+        await start($)
+        await run($, "", 80, true, QUESTIONS)
+        await ask($, { questions: [{ text: "A?" }] })
+        expect(await seen()).toContain(`${SCROLL} · Esc: prompt`)
+        await ask($, { questions: [{ text: "B?", item: "APP-2" }] })
+        expect(await seen()).toContain(
+            `${SCROLL} · Tab, Enter: open · Esc: prompt`
+        )
+    })
+
     test("draws a question and its assumption as written, and only the background as Markdown", async ($, on) => {
         const { start, run, ask } = session(on)
         await start($)
