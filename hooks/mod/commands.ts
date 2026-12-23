@@ -220,7 +220,7 @@ export function stageCommands(text: string, own: string): StageCommand[] {
             found.push({
                 ...command,
                 isElsewhere: isOther,
-                isBackground: isLeftRunning(programs.slice(at)),
+                isBackground: isLeftRunning(programs, at),
             })
     }
     return found
@@ -256,10 +256,11 @@ function commandOf(
     }
 }
 
-/** Whether the first of these is started with `&`, alone or with those it is joined to. */
-function isLeftRunning(programs: Simple[]): boolean {
-    const last = programs.find(({ end }) => !/^(?:&&|\|\||\|&?)$/.test(end))
-    return last?.end === "&"
+/** Whether the program at `at` is started with `&`, alone or with those it is joined to. */
+function isLeftRunning(programs: Simple[], at: number): boolean {
+    let last = at
+    while (/^(?:&&|\|\||\|&?)$/.test(programs[last]?.end ?? "")) last += 1
+    return programs[last]?.end === "&"
 }
 
 /** What one of the two skills that load a stage's text is asked for. */

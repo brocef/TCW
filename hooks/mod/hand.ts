@@ -188,9 +188,8 @@ export type Heard = {
     text: string | null
 }
 
-/** How many commands named an item so far, and how many of them were moves. */
+/** How many commands named an item so far. */
 let commandsHeard = 0
-let movesHeard = 0
 
 /**
  * Takes the item of the last command in hand, and notes whether its move happened. Nothing
@@ -204,7 +203,6 @@ export async function noteCommands(
     if (last === undefined) return
     const command = (commandsHeard += 1)
     const move = movesIn(heard.commands).at(-1)
-    const turn = move === undefined ? 0 : (movesHeard += 1)
     const conversation = await $.session.id()
     // A lookup can take seconds, and `/clear` may come meanwhile.
     const isHere = async () => (await $.session.id()) === conversation
@@ -225,7 +223,7 @@ export async function noteCommands(
     // Of two items in one command, only what was said of the one in hand is shown.
     if ((itemNamed(after ?? list, move.name)?.id ?? move.name) !== id) return
     const change = moveOf(id, heard, after, await $.clock.now())
-    if (change !== null && turn === movesHeard && (await isHere()))
+    if (change !== null && (await isHere()))
         await changeHand($, (now) => (now.id === id ? change(now) : now))
 }
 

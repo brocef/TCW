@@ -106,7 +106,6 @@ export async function writeEntry(
     const { id: owner } = project.value
     await inTurn(async () => {
         const id = await $.session.id()
-        if (ended.has(id)) return
         const hand = changed?.hand ?? (await itemInHand($))
         const list = changed?.questions ?? (await keptQuestions($))
         const item = idInHand(hand)
@@ -126,7 +125,7 @@ export async function writeEntry(
         const holds = JSON.stringify([id, entry])
         if (changed !== null && holds === written) return
         const at = await $.clock.now()
-        // `/clear` may have come meanwhile.
+        // Last, since `/clear` may have come meanwhile.
         if (ended.has(id)) return
         const done = await inStore($, "write", () =>
             $.store.set(PREFIX + id, { ...entry, at } satisfies Entry)

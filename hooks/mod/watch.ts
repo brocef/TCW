@@ -58,8 +58,7 @@ export function stopWatching(): void {
 async function lookAgain($: EngineInterface): Promise<void> {
     const where = await whereIsView($)
     if (where === "away") return stopWatching()
-    // One reading that takes long is not joined by a second.
-    if (where === "shown" && reading === null) await readNow($)
+    if (where === "shown") await readNow($)
 }
 
 /** Whether the person sees the view, or another plugin's pane in front of it. */

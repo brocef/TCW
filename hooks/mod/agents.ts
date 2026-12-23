@@ -51,7 +51,7 @@ export async function noteAgentCommands(
         .filter(
             ({ name, isDryRun }) =>
                 !isDryRun &&
-                !/[$`]/.test(name) &&
+                !name.includes("$") &&
                 (list.readAt === null ||
                     itemNamed(list, name) !== undefined ||
                     /^[^/]+\.work\/./.test(name))

@@ -162,8 +162,18 @@ describe("claude is asked for the sessions", () => {
     })
 
     test("on r only after the answer that is on its way", async ($, on) => {
-        const { start, type, press, put, areOpen, text, claude, clock, asked } =
-            viewing(on)
+        const {
+            start,
+            type,
+            press,
+            put,
+            areOpen,
+            text,
+            claude,
+            clock,
+            asked,
+            lists,
+        } = viewing(on)
         await start($)
         put("s2")
         areOpen({ sessionId: "s2", status: "idle" })
@@ -176,7 +186,11 @@ describe("claude is asked for the sessions", () => {
         }
         await type($)
         areOpen({ sessionId: "s2", status: "busy" })
+        const before = lists()
         const pressed = press($, "read again")
+        // Until the key was pressed, while the first answer is still to come.
+        while (lists() === before) await clock.settle()
+        expect(asked).toHaveLength(1)
         await clock.advance(3000)
         await pressed
         expect(asked).toHaveLength(2)

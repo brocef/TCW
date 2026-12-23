@@ -447,6 +447,24 @@ describe("a move that did not happen", () => {
         expect(await label($)).toBe("LIB-4-read qa")
     })
 
+    test("an outcome that comes after /clear is not taken for the same item there", async ($, on) => {
+        const { start, run, label, tool, all, clock, forget, setId } =
+            session(on)
+        await start($)
+        const items = all.items
+        all.list = async () => {
+            await clock.sleep(3000)
+            return json({ items })
+        }
+        tool.answer = () => REFUSED
+        await run($, MOVE)
+        forget()
+        setId("s2")
+        await run($, "tcw work stage prompt spec APP-1")
+        await clock.advance(6000)
+        expect(await label($)).toBe("APP-1 plan")
+    })
+
     test("an outcome that comes after a later move is not taken", async ($, on) => {
         const { start, run, label, tool, all, clock } = session(on)
         await start($)

@@ -223,6 +223,18 @@ describe("the other sessions in the view", () => {
         expect(await text($)).toContain("/w/app-3")
     })
 
+    test("cannot be chosen without an item", async ($, on) => {
+        const { start, type, text, press, put, areOpen } = viewing(on)
+        await start($)
+        put("s2", { item: null, stage: null })
+        areOpen({ sessionId: "s2", status: "idle" })
+        await type($)
+        expect(lines(await text($))).toContain("no work item · idle")
+        await expect(press($, "no work item · idle")).rejects.toThrow(
+            "no button"
+        )
+    })
+
     test("show a folder's end where the pane has no room for all of it", async ($, on) => {
         const { start, type, text, put } = viewing(on)
         await start($)

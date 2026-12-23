@@ -80,7 +80,7 @@ describe("the view", () => {
     })
 
     test("says why the last move did not happen, and when", async ($, on) => {
-        const { start, run, type, text, tool, clock } = viewing(on)
+        const { start, run, type, text, tool, clock, panes } = viewing(on)
         await start($)
         tool.answer = () => ({
             result: "",
@@ -101,8 +101,30 @@ describe("the view", () => {
         expect(said).toBeGreaterThan(-1)
         expect(words).toContain("no plan is written")
         expect(words.join("\n").match(/x+/g)?.at(-1)).toHaveLength(1981)
+        panes.length = 0
+        await clock.advance(2 * 86_400_000)
+        await type($)
+        const day = new Date(clock.now() - 2 * 86_400_000).toLocaleDateString(
+            [],
+            { month: "short", day: "numeric" }
+        )
+        expect(await text($)).toContain(`the stage, at ${day}, ${time}:`)
         tool.answer = () => ({ result: {}, text: "plan" })
         await run($, "tcw work advance APP-2")
+        expect(await text($)).not.toContain("did not change the stage")
+    })
+
+    test("does not say so any more once the item was read at another stage", async ($, on) => {
+        const { start, run, type, text, tool, all, press } = viewing(on)
+        await start($)
+        tool.answer = () => ({ result: "", isError: true, text: "Exit code 3" })
+        await run($, "tcw work advance APP-2")
+        await type($)
+        expect(await text($)).toContain("did not change the stage")
+        // Moved in Jira, whose search still gives the old stage.
+        all.show = () => at("plan")
+        await press($, "read again")
+        expect(await text($)).toContain("APP-2 · plan · read at")
         expect(await text($)).not.toContain("did not change the stage")
     })
 
@@ -170,6 +192,24 @@ describe("the line of keys names only what does something there", () => {
         put("s4")
         await press($, "read again")
         expect(await text($)).toContain(`${OPEN} · ${SCROLL}`)
+    })
+
+    test("in an item that leads nowhere", async ($, on) => {
+        const { start, type, text, all } = viewing(on)
+        const alone = { parent: null, children: [], "blocked-by": [] }
+        all.show = () =>
+            json({
+                ...FULL_ITEM,
+                item: { ...FULL_ITEM.item, ...alone },
+                documents: [],
+            })
+        await start($)
+        await type($, "tcw-work-item", "APP-2")
+        expect(await text($)).toContain("No documents")
+        expect(await text($)).not.toContain("Enter: open")
+        all.show = () => json(FULL_ITEM)
+        await type($, "tcw-work-item", "APP-2")
+        expect(await text($)).toContain("Enter: open")
     })
 
     test("in a document that was opened from it, where nothing can be opened", async ($, on) => {
@@ -253,6 +293,28 @@ describe("the item is read again", () => {
         const before = runs.length
         await clock.advance(3_600_000)
         expect(runs).toHaveLength(before)
+    })
+
+    test("and what was read stays in a list that was asked for before it", async ($, on) => {
+        const kept: { items: { id: string; title: string }[] }[] = []
+        const { start, run, type, all, clock } = viewing(on)
+        on("state.set", { plugin: "tcw", key: "items" }, (_, e, next) => {
+            kept.push(e.value.value as never)
+            return next(e)
+        })
+        await start($)
+        await run($, STAGE)
+        all.list = async () => {
+            await clock.sleep(3000)
+            return json(LISTED)
+        }
+        all.show = () => at("spec", { title: "New title" })
+        await run($, "tcw work edit APP-2 --title 'New title'")
+        await type($)
+        await clock.advance(3000)
+        expect(kept.at(-1)?.items.find(({ id }) => id === ID)?.title).toBe(
+            "New title"
+        )
     })
 
     test("and what was read corrects the label, against a list that is late", async ($, on) => {

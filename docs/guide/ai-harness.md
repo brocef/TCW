@@ -443,7 +443,7 @@ What a session is doing is said in Claude Code's own words:
 Those that wait for you come first, then idle ones with open questions. "As of 14:05" is when that session
 last wrote what it works on. After a move made in Jira or in another session, its stage can be older than the
 item's. A session that ended without closing stays in the view for 24 hours after the view first missed it.
-Resume it, and it is back among the others from your next message on.
+Resume it, and it is back among the others.
 
 While the view is on screen, the subagents and sessions are read again every 10 seconds. The item is
 read when you open the view, after a `tcw` command in this session that changes an item, and with `r`. `tcw` is

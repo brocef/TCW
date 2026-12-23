@@ -75,7 +75,7 @@ describe("the session's entry", () => {
     )
 
     test("is written before each message, and at each change of what it holds", async ($, on) => {
-        const { start, run, say, store, clock, all } = viewing(on)
+        const { start, run, say, store, clock, all, tool } = viewing(on)
         await start($)
         const at = () => (store.get(KEY) as { at: number }).at
         const changesIt = async (act: () => Promise<unknown>) => {
@@ -87,6 +87,12 @@ describe("the session's entry", () => {
         expect(await changesIt(() => say($))).toBe(true)
         expect(await changesIt(() => run($, STAGE))).toBe(true)
         expect(await changesIt(() => run($, STAGE))).toBe(false)
+        // A move that was refused is in the footer, and not in the entry.
+        tool.answer = () => ({ result: "", isError: true, text: "Exit code 3" })
+        expect(await changesIt(() => run($, "tcw work advance APP-2"))).toBe(
+            false
+        )
+        tool.answer = () => ({ result: {} })
         expect(await changesIt(() => ask($, "One?"))).toBe(true)
         expect(await changesIt(() => ask($))).toBe(false)
         expect(await changesIt(() => close($, "1.1"))).toBe(true)
@@ -199,6 +205,19 @@ describe("when the store does not answer", () => {
         await clock.advance(100)
         await ended
         expect(store.has(KEY)).toBe(false)
+    })
+
+    test("a change that was not written is written with the next one, though that is not in it", async ($, on) => {
+        const { start, run, store, locks, clock, tool } = viewing(on)
+        await start($)
+        locks.left = 3
+        await run($, STAGE)
+        await clock.advance(1000)
+        expect(store.get(KEY)).toMatchObject({ item: null })
+        // The entry does not say that a move was refused.
+        tool.answer = () => ({ result: "", isError: true, text: "Exit code 3" })
+        await run($, "tcw work advance APP-2")
+        expect(store.get(KEY)).toMatchObject({ stage: "spec" })
     })
 
     test("a message and a tool call go on, without waiting", async ($, on) => {
