@@ -162,6 +162,26 @@ export type AgentRow = AgentSeen & {
     state: "running" | "waiting" | "idle"
 }
 
+/**
+ * What a session says of itself to the person's others, in the store that they share. A
+ * session whose questions list is off has no number of questions.
+ */
+export type Entry = {
+    /** The project's ID. */
+    project: string
+    /** The folder the session is in. */
+    folder: string
+    /** The full identifier of the item in hand; null when there is none. */
+    item: string | null
+    stage: string | null
+    isBlocked: boolean
+    openQuestions?: number
+    /** When it was written. */
+    at: number
+    /** When a view first found the session gone. Only a view adds it. */
+    goneAt?: number
+}
+
 /** What the view last read, and when. */
 export type Watched = {
     agents: AgentRow[]

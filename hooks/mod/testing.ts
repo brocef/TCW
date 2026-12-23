@@ -56,7 +56,8 @@ export const TERMINAL = {
 /**
  * Stands in for the machine beneath the mod: a session in the TCW project
  * `/w/app`, a clock, the mod's store, and `tcw`. A string in place of a reply is the
- * reason `tcw` could not be run. Answers the clock, each time `tcw` was started, each
+ * reason `tcw` could not be run. Answers the clock, each time `tcw` was started (in
+ * `configs` when it was asked which project this is, and else in `runs`), each
  * list of items the mod kept, the commands and tools it registered, and its store.
  * `listed` holds the names of the tools Claude Code has.
  * `setId` goes to another conversation, and `forget` empties the question list, the
@@ -69,7 +70,8 @@ export const TERMINAL = {
  * `slow` holds how many milliseconds each of the next writes takes, and `slowStore` the
  * same for the mod's store. The store refuses as many calls as `locks.left` says, as it
  * does while another session holds its lock. `tool.answer` stands in for Claude Code's
- * own tools. `counts` says how
+ * own tools. `project.answer` is what `tcw project config` prints, which names no project
+ * until a test says so. `counts` says how
  * often the subagents were asked for.
  * `files` holds the files outside the project by path, each with when it was written.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
@@ -82,6 +84,7 @@ export function machine(
     env: Record<string, string> = {}
 ) {
     const runs: string[][] = []
+    const configs: string[][] = []
     const lists: ItemList[] = []
     const registered: Record<string, unknown>[] = []
     const tools: Record<string, unknown>[] = []
@@ -94,6 +97,9 @@ export function machine(
         status?: string
     }[] = []
     const counts = { agentLists: 0 }
+    const project: { answer: Reply | string } = {
+        answer: { stdout: "work: {}\n" },
+    }
     const broken = new Set<
         "store" | "tools" | "files" | "write" | "remove" | "mkdir"
     >()
@@ -227,9 +233,15 @@ export function machine(
         }
         if (program !== "tcw" && program !== "claude")
             return { deny: `unexpected program ${program}` }
-        if (program === "tcw") runs.push(args)
+        if (program === "tcw")
+            (args[0] === "project" ? configs : runs).push(args)
         else asked.push({ args, timeoutMs: e.init?.timeoutMs })
-        const reply = await (program === "tcw" ? tcw(args) : claude.answer())
+        const isConfig = program === "tcw" && args[0] === "project"
+        const reply = await (isConfig
+            ? project.answer
+            : program === "tcw"
+              ? tcw(args)
+              : claude.answer())
         if (typeof reply === "string") return { deny: reply }
         const {
             exitCode = 0,
@@ -253,6 +265,8 @@ export function machine(
     })
     return {
         runs,
+        configs,
+        project,
         clock,
         lists,
         registered,

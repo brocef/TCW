@@ -26,6 +26,8 @@ function machine(on: On, root: string, files: string[], saysSystem = true) {
             : { deny: "there is no such call" }
     )
     on("session.root", () => ({ value: root }))
+    on("session.id", () => ({ value: "s1" }))
+    mock.store(on)
     on("fs.exists", (_, e) => {
         looked.push(e.path)
         return { value: files.includes(e.path) }
@@ -50,6 +52,7 @@ const STARTED = [
     "ask_questions",
     "close_questions",
     "/tcw-progress",
+    "tcw project config",
     "tcw work list --all --json",
 ]
 
@@ -100,6 +103,7 @@ test(
         expect(did).toEqual([
             "/tcw-work-item",
             "/tcw-progress",
+            "tcw project config",
             "tcw work list --all --json",
         ])
     }

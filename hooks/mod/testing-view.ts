@@ -28,7 +28,6 @@ export function viewing(
     root = "/w/app"
 ) {
     const all = {
-        project: { stdout: "id: app\n" } as Reply,
         list: (): Reply | Promise<Reply> => json(LISTED),
         show: (_name: string): Reply | Promise<Reply> => json(FULL_ITEM),
         documents: json({ documents: FULL_ITEM.documents }) as Reply,
@@ -37,7 +36,6 @@ export function viewing(
     const beneath = machine(
         on,
         (args) => {
-            if (args[0] === "project") return all.project
             if (args[1] === "list") return all.list()
             return args[1] === "show"
                 ? all.show(args.at(-1) ?? "")
@@ -45,7 +43,8 @@ export function viewing(
         },
         root
     )
-    const { clock } = beneath
+    const { clock, project } = beneath
+    project.answer = { stdout: "id: app\n" }
     const closed: string[] = []
     on("ui.open", () => {
         if (panes.length === 0)

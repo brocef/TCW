@@ -21,9 +21,8 @@ function session(on: On, items: object[] = ITEMS) {
         items,
         list: (): Reply | Promise<Reply> => json({ items: all.items }),
     }
-    const beneath = machine(on, (args) =>
-        args[0] === "project" ? { stdout: "id: app\n" } : all.list()
-    )
+    const beneath = machine(on, () => all.list())
+    beneath.project.answer = { stdout: "id: app\n" }
     const { clock } = beneath
     on("ui.render", { component: "SessionMode" }, ($, e) => {
         const { Text } = $.ui.resolve(e)
@@ -159,7 +158,7 @@ describe("the item in hand", () => {
         expect(await label($)).toBe("")
         await clock.advance(3000)
         expect(await label($)).toBe("APP-1 plan")
-        expect(runs.filter(([axis]) => axis === "work")).toHaveLength(1)
+        expect(runs).toHaveLength(1)
     })
 
     test("is one that the command itself brought into the list", async ($, on) => {
@@ -291,13 +290,13 @@ describe("there is no label", () => {
             `with the ${setting} setting off`,
             { options: { [setting]: false } },
             async ($, on) => {
-                const { start, run, skill, type, label, runs } = session(on)
+                const { start, run, skill, type, label, configs } = session(on)
                 await start($)
                 await run($, "tcw work advance APP-1")
                 await skill($, "tcw:stage-prompt", "spec APP-1")
                 await type($, "tcw:stage-prompt", "spec APP-1")
                 expect(await label($)).toBe("")
-                expect(runs).not.toContainEqual(["project", "config"])
+                expect(configs).toEqual([])
             }
         )
 

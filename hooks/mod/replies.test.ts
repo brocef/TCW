@@ -94,8 +94,6 @@ function session(on: On, env: Record<string, string>, more = {}) {
     const beneath = machine(
         on,
         (args): Reply => {
-            if (args[0] === "project")
-                return { stdout: `work:\n  jira:\n    site: ${SITE}/\n` }
             if (args[1] === "list")
                 return json({
                     items: [
@@ -108,6 +106,9 @@ function session(on: On, env: Record<string, string>, more = {}) {
         "/w/app",
         env
     )
+    beneath.project.answer = {
+        stdout: `work:\n  jira:\n    site: ${SITE}/\n`,
+    }
     on("ui.render", { component: "AssistantMessage" }, ($, e) => {
         passedOn.push(e.props.text)
         const { Text } = $.ui.resolve(e)
@@ -190,11 +191,16 @@ describe("a reply on the screen", () => {
         })
     }
 
-    test("asks for the Jira address only where links are shown", async ($, on) => {
-        const { start, runs } = session(on, {})
-        await start($)
-        expect(runs).toEqual([["work", "list", "--all", "--json"]])
-    })
+    test(
+        "asks for the Jira address only where links are shown",
+        { options: { progress: false } },
+        async ($, on) => {
+            const { start, runs, configs } = session(on, {})
+            await start($)
+            expect(runs).toEqual([["work", "list", "--all", "--json"]])
+            expect(configs).toEqual([])
+        }
+    )
 
     test("that names no item is left to Claude Code", async ($, on) => {
         const { start, passedOn } = session(on, ITERM)

@@ -3,7 +3,9 @@ import type { EngineInterface, Register } from "claude-code"
 import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
 import { refreshItems, whenItemsChange } from "./items"
+import { whenQuestionsChange } from "./kept"
 import { drawLabel } from "./label"
+import { noteMessage, removeEntry, removeOwnEntry, writeEntry } from "./entries"
 import { followHand, idInHand, whenHandChanges } from "./hand"
 import { forgetTexts } from "./mentions"
 import {
@@ -26,6 +28,9 @@ import { drawStrip } from "./strip"
 import { learnTerminal } from "./terminals"
 import { watchView } from "./watch"
 
+/** Writes this session's entry again. There is none to write until the mod has started. */
+let renewEntry: () => void = () => {}
+
 /**
  * TCW's own interface inside Claude Code. Each part of it is in a file of its
  * own; this one only says when they start.
@@ -37,13 +42,16 @@ export const register: Register = (on, options) => {
 
     // Changing a setting has Claude Code load the mod again.
     if (!hasQuestions) refuseTools(on)
-    if (!isOn) return
 
     // A session that already has a screen when it starts: the terminal.
     on("session.start", async ($, e, next) => {
-        if (e.surface !== null) await start($, hasQuestions, hasProgress)
+        if (e.surface !== null && isOn)
+            await start($, hasQuestions, hasProgress)
+        // Other sessions may still read what this one wrote before it was turned off.
+        else if (e.surface !== null) void removeOwnEntry($)
         return next(e)
     })
+    if (!isOn) return
 
     // One whose screen joins later: the desktop app and VS Code. Under
     // `claude -p` no screen ever does, so nothing starts there.
@@ -55,14 +63,22 @@ export const register: Register = (on, options) => {
     // `/clear`, for one, ends a conversation and not the program.
     on("session.end", async ($, e, next) => {
         forgetTexts()
-        if (hasQuestions && isActive()) await endConversation($)
+        if (isActive())
+            await Promise.all([
+                hasQuestions && endConversation($),
+                hasProgress && removeEntry($, e.sessionId),
+            ])
         return next(e)
     })
 
     // Claude Code refuses a mod that has two of these.
     on("prompt.submit", async ($, e, next) => {
-        const isHeard = isActive() && isFromPerson(e)
-        return isHeard && hasQuestions ? noteAnswers($, e, next) : next(e)
+        if (!isActive() || !isFromPerson(e)) return next(e)
+        if (hasProgress) {
+            await noteMessage($)
+            renewEntry()
+        }
+        return hasQuestions ? noteAnswers($, e, next) : next(e)
     })
 
     followCommands(on, hasProgress)
@@ -99,7 +115,15 @@ async function start(
     if (hasProgress) {
         await addProgressCommand($)
         whenItemsChange((list) => void followHand($, list))
-        whenHandChanges((hand) => void turnViewTo($, idInHand(hand)))
+        whenHandChanges((hand) => {
+            void turnViewTo($, idInHand(hand))
+            void writeEntry($, hasQuestions, { hand })
+        })
+        whenQuestionsChange(
+            (questions) => void writeEntry($, hasQuestions, { questions })
+        )
+        renewEntry = () => void writeEntry($, hasQuestions, null)
+        renewEntry()
     }
     // Also with the list turned off, so that no file stays for good.
     void removeOldFiles($)
@@ -111,5 +135,8 @@ async function start(
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
     if (!hasQuestions) await closeOn($, "questions")
-    if (!hasProgress) await closeOn($, "progress")
+    if (!hasProgress) {
+        await closeOn($, "progress")
+        await removeOwnEntry($)
+    }
 }

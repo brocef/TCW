@@ -15,6 +15,13 @@ export async function keptQuestions($: EngineInterface): Promise<QuestionList> {
     return read($, list)
 }
 
+/** What is told of each new list, once a part of the mod has asked for that. */
+let tell: (list: QuestionList) => void = () => {}
+
+export function whenQuestionsChange(told: (list: QuestionList) => void): void {
+    tell = told
+}
+
 /**
  * Changes the list and notes when. A change that gives back the same list is none. Of
  * two agents that change it at once, one has its change made twice, the second time on
@@ -27,7 +34,7 @@ export async function changeQuestions(
     const now = await $.clock.now()
     // Written with `lasts: "transcript"`, the list is kept with the conversation, so it
     // survives resuming and compaction. Claude Code wants that spelled at each write.
-    return update(
+    const changed = await update(
         $,
         list,
         (last) => {
@@ -38,6 +45,8 @@ export async function changeQuestions(
         },
         { lasts: "transcript" }
     )
+    tell(changed)
+    return changed
 }
 
 /** Puts a list that was kept elsewhere in place of this one, as it was. */
@@ -45,7 +54,7 @@ export async function replaceQuestions(
     $: EngineInterface,
     whole: QuestionList
 ): Promise<void> {
-    await update($, list, () => whole, { lasts: "transcript" })
+    tell(await update($, list, () => whole, { lasts: "transcript" }))
 }
 
 /**
