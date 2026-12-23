@@ -58,6 +58,9 @@ export const register: Register = (on, options) => {
 
 async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
     if (!(await enterProject($))) return
+    // Claude Code draws before a session starts, when the mod draws nothing yet. Outside
+    // fullscreen display mode it would draw again only at the next message.
+    $.ui.invalidate("ui.render")
     await addCommand($)
     if (hasQuestions) {
         await addQuestionsCommand($)

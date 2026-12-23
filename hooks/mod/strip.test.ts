@@ -139,6 +139,15 @@ describe("the strip", () => {
         expect(await (await strip($)).lines()).toEqual([])
     })
 
+    test("is there from the start of a session that resumes a list, though it was first drawn before", async ($, on) => {
+        const { start, ask, strip } = session(on)
+        await ask($, { questions: many(1) })
+        const { lines } = await strip($)
+        expect(await lines()).toEqual([])
+        await start($)
+        expect(await lines()).toContain("1.1 Q1?")
+    })
+
     test("is not there outside a TCW project", async ($, on) => {
         const { start, ask, strip } = session(on, "/elsewhere")
         await start($)
