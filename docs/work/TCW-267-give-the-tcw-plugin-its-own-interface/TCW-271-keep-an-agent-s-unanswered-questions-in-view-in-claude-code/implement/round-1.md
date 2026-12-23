@@ -1,12 +1,16 @@
 # Implement round 1
 
 The work is on branch `tcw-271-questions`, in the worktree `.worktrees/tcw-271-questions`. It
-is not merged or pushed. This is the first round, so it answers no rejection.
+is not merged or pushed. This is the first round, so it answers no rejection. An early review of the
+code found faults before the round was handed in; [what it found](#what-an-early-review-found) says
+what was done about each.
 
 ## Open
 
 - **Criterion 16 is not met yet.** Nothing has been measured. `evals/prose_questions.py` is
   ready for it, and the lead session does it. The round is not to be accepted before that.
+- **A turn that is cut off loses its changes to the list** in 2.1.356. The guide and the capability
+  say so. Whether to keep the list in a file of its own is for the requester to decide.
 - **Not tried at all:** a real model with the final wording of the tools and the section, the
   desktop app, VS Code, Windows, and teammates in terminal windows of their own.
 
@@ -33,16 +37,18 @@ is not merged or pushed. This is the first round, so it answers no rejection.
 
 ## Test results
 
-- `python scripts/run_tests.py -j 8` on the final code: 11713 passed, 201 skipped in 288 s.
-  An earlier run had one failure: `tests/test_object_folder_sweep.py` wants every listing of a
-  folder in `evals/` named with its reason, and the new script's was not.
-- `python3 scripts/test_mod.py`: validation passed, 323 passed, 0 failed.
+On the final code:
+
+- `python scripts/run_tests.py -j 8`: 11719 passed, 201 skipped in 294 s.
+- `python3 scripts/test_mod.py`: validation passed, 346 passed, 0 failed.
 - `tcw validate`: 0 errors. Prettier: no file to change.
-- `tests/test_prose_questions.py` and `tests/test_plugin_manifests.py` on Python 3.11: passed.
 
 Tests were written first and seen to fail, except the strip's, which were written with its code.
 About 30 breaks were made on purpose. Three were not noticed at first and got tests. Two more are
-not noticed because another line does the same.
+not noticed because another line does the same. After the review another 56 were made, the review's
+own among them. Two are still not noticed, because the mod's tests cannot raise or see what they
+touch: what happens when the pane closes, and removing a tool at `/clear`. Both were seen in real
+sessions.
 
 ## What each Claude Code version does
 
@@ -73,6 +79,7 @@ Seen with a throwaway mod and a stand-in for the model.
 "Real" is a session of the finished mod in a simulated terminal, with a stand-in for the model
 and for `tcw`: in all three versions, or in 2.1.356 where marked "newest". The sessions for 1, 2,
 5, 8 and 13 ran before the two small fixes of step 9, which touch only a row's text and a hint.
+After the review, those for 1, 7, 8 and 11 were run again on the final code.
 
 | #   | Holds | How it was seen                                                                                  |
 | --- | ----- | ------------------------------------------------------------------------------------------------ |
@@ -104,6 +111,47 @@ in its own conversation. Within one conversation no number was given twice, so n
 changed. When the session was resumed afterwards, it had the list of the copy that wrote last,
 without the other's questions, and the next number was one that neither had used.
 
+## What an early review found
+
+Each finding was reproduced before anything was changed. All were right.
+
+1. **Turning the list off in a running session** left the agent at a permission question. Fixed: both
+   tools still answer, and say that the list is off and to ask in the reply. An open list is closed.
+   The tools are removed at `/clear`. Removing them at once was tried and not kept: in 2.1.356
+   Claude then reads only "No such tool available", while its instructions still tell it to use the
+   list. Claude Code keeps the section until `/clear` or a compaction, and 2.1.299 keeps the
+   tools until a restart. Off from the start is as before: nothing offered, sent or drawn. A
+   conversation that began with the list and is resumed with it off still has the section; a call
+   then fails at once, without a question.
+2. **Changes in a turn that is cut off are lost.** Stated in the guide, the capability, the release
+   note and the spec, and not remedied, by decision. It happens in 2.1.356, and did not in 2.1.333,
+   2.1.334, 2.1.335, 2.1.336 and 2.1.337.
+3. **`evals/prose_questions.py` left things out.** Fixed. Words typed when refusing a permission
+   question were lost too, as suspected, and so were words typed when approving a plan or a call.
+   All are printed now, with plans, the whole of a tool's answer, a question's background and item,
+   and commands without arguments. A picture and a code block leave a mark. What the person went
+   back over is marked "taken out". Its first lines say what it leaves out without a mark.
+4. **The list in a window made narrow** showed no question. Fixed: the strip looks at where the pane
+   was last drawn, and the pane shows the questions first when it is a few rows high. At 90x30 Claude
+   Code leaves the strip no row, so only the pane can show them there, and it has room for one or a
+   few.
+5. **Markdown in a question's text.** Fixed: each question is drawn by itself, and only its background
+   is Markdown, so a mark left open there changes nothing after it.
+6. **Numbers in a copy of a session** (`--fork-session`) in 2.1.299 and 2.1.325. The guide says so.
+   2.1.333 and 2.1.356 are right.
+7. **`group` as the JSON number 1.3** is refused with a message, as `close_questions` does. It is not
+   accepted, since 1.10 would arrive as 1.1. Whole numbers are accepted as before.
+8. **Tests for the breaks that went unnoticed** were added, those for "not in a project" included.
+   Left out: what happens when the pane closes, for the reason under "Test results".
+
+Also found while checking:
+
+- **A resumed session outside fullscreen display mode** showed no strip before the first message.
+  Claude Code uses that mode once after it was killed within its first seconds, and always with
+  `CLAUDE_CODE_NO_FLICKER=0`. It draws before the mod has started, and then not again until
+  something changes. Fixed: the mod asks for a redraw when it starts.
+- **Going back in the conversation** leaves the list as it was in 2.1.299 and 2.1.325. The guide says so.
+
 ## What the spec and plan got wrong
 
 - **Before 2.1.333** the list is lost on resuming, not only in 2.1.299. The spec is corrected.
@@ -116,10 +164,13 @@ without the other's questions, and the next number was one that neither had used
   Code refuses one that passes it by a name.
 - **Confirmed in a real session:** the message after `/compact` is lost when Claude Code is closed
   before the next message.
+- **The spec said nothing** of a setting turned off in a running session, of a window made narrow, or
+  of a turn that is cut off, and that all of a question may be read as Markdown was not noticed.
+  Corrected.
 
 ## Documentation entries
 
 - **Updated:** `docs/guide/ai-harness.md`, `README.md`, `CONTRIBUTING.md`, and this item's release
-  notes and changelog. The `documentation-sync` skill was invoked over the whole change.
+  notes and changelog. The entries were gone through again after the review.
 - **Not needed:** the skills (criterion 14), `skills/configure/` (no TCW key), `docs/guide/jira.md`,
   `docs/development/documentation.md`, `docs/development/use-cases.md` and `examples/`.
