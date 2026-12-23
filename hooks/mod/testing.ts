@@ -101,11 +101,11 @@ export function machine(
             ? { deny: "ENOENT" }
             : { value: file.text }
     })
-    on("fs.write", async ($, e) => {
+    on("fs.write", async (_, e) => {
         if (broken.has("files") || broken.has("write") || stuck.has(e.path))
             return { deny: "EACCES" }
         const wait = slow.shift()
-        if (wait !== undefined) await $.clock.sleep(wait)
+        if (wait !== undefined) await clock.sleep(wait)
         files.set(e.path, { text: e.text, mtimeMs: clock.now() })
         return { value: undefined }
     })

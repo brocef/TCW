@@ -155,10 +155,13 @@ describe("the question file", () => {
         const { start, ask, states, clock, slow } = session(on)
         slow.push(100)
         await start($)
-        const asked = [ask($, { text: "A?" }), ask($, { text: "B?" })]
+        const first = ask($, { text: "A?" })
+        // Until its list is on the way to the file.
+        while (slow.length > 0) await clock.settle()
+        const second = ask($, { text: "B?" })
+        await clock.settle()
         await clock.advance(200)
-        await Promise.all(asked)
-        expect(slow).toEqual([])
+        await Promise.all([first, second])
         expect(states()).toHaveLength(2)
     })
 
@@ -589,7 +592,7 @@ describe("when files fail", () => {
         expect(states()).toEqual([["1.1", "answered"]])
     })
 
-    for (const [name, content] of [
+    const unusable: [string, string][] = [
         [
             "with a list too long to keep",
             JSON.stringify({
@@ -609,7 +612,7 @@ describe("when files fail", () => {
         ],
         ["cut short", '{"shape": 1, "session": "s1", "li'],
         ["empty", ""],
-        ["of another session", JSON.stringify(LEFT)],
+        ["of another session", JSON.stringify({ ...LEFT, session: "s9" })],
         [
             "with a list of another form",
             JSON.stringify({
@@ -650,7 +653,7 @@ describe("when files fail", () => {
         ],
         ...(
             [
-                ["titles that are none", { list: { titles: null } }],
+                ["titles that are none", { list: { titles: "ab" } }],
                 ["a title that is no text", { list: { titles: { "1": 1 } } }],
                 ["questions that are no list", { list: { questions: {} } }],
                 ["a time that is none", { list: { changed: "now" } }],
@@ -697,7 +700,8 @@ describe("when files fail", () => {
                 },
             }),
         ]),
-    ])
+    ]
+    for (const [name, content] of unusable)
         test(`one ${name} counts as none, and is written anew`, async ($, on) => {
             const { start, ask, strip, put, states } = session(on)
             put(content)
@@ -705,6 +709,15 @@ describe("when files fail", () => {
             expect(await strip($)).toEqual([])
             await ask($, { text: "A?" })
             expect(states()).toEqual([["1.1", "open"]])
+        })
+
+    for (const [name, content] of unusable)
+        test(`one ${name} is not offered in another session`, async ($, on) => {
+            const { start, strip, put, back } = session(on)
+            put(content.replace('"session":"s1"', '"session":"s0"'), "s0")
+            await start($)
+            expect(await strip($)).toEqual([])
+            expect(await back($)).toBe(NOTHING_LEFT)
         })
 
     // Claude Code allows 100,000 characters, and closing questions adds a few to each.
@@ -881,6 +894,15 @@ describe("the questions the last session left", () => {
         expect(await strip($)).toEqual([ROW])
         await back($)
         expect(file("s0")).toEqual({ ...LEFT, savedAt: 2, takenBy: "s1" })
+    })
+
+    test("are those of the session that ended last, wherever its file comes in the folder", async ($, on) => {
+        const { start, put, strip } = session(on)
+        put({ ...LEFT, savedAt: 2 }, "s0")
+        const settled = { ...LEFT.list, questions: [] }
+        put({ ...LEFT, session: "s7", savedAt: 1, list: settled }, "s7")
+        await start($)
+        expect(await strip($)).toEqual([ROW])
     })
 
     test("are found after the clock was set back", async ($, on) => {
