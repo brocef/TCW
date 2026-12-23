@@ -14,6 +14,8 @@ import type { Outcome } from "./moves"
 import { readItem, readProject } from "./tcw"
 import type { Hand, ItemCopy, ItemList } from "./types"
 
+/** How long after a move a list can still give the stage from before it. */
+const LATE_FOR = 60_000
 const NOT_KNOWN: Hand["known"] = { key: null, stage: null, isBlocked: false }
 const EMPTY: Hand = {
     id: null,
@@ -64,10 +66,21 @@ function knownOf({ id, known, printed }: Hand, list: ItemList): Hand["known"] {
         listed === undefined
             ? known
             : { ...listed, isBlocked: holdsUp(list, listed.blockedBy) }
-    const isLate =
+    const isPrinted =
         printed !== null &&
-        (listed === undefined || printed.before.includes(listed.stage))
-    return { key, stage: isLate ? printed.stage : stage, isBlocked }
+        (listed === undefined || isLate(printed, listed.stage, list))
+    return { key, stage: isPrinted ? printed.stage : stage, isBlocked }
+}
+
+/** Whether a list still gives a stage from before the one that a move printed. */
+function isLate(
+    { before, until }: NonNullable<Hand["printed"]>,
+    stage: string,
+    { readAt }: ItemList
+): boolean {
+    return (
+        before.includes(stage) && (until ?? Infinity) >= (readAt ?? -Infinity)
+    )
 }
 
 /** What is told of each change, once a part of the mod has asked for that. */
@@ -150,7 +163,7 @@ function followed(last: Hand, list: ItemList): Hand {
     const isOvertaken =
         last.printed !== null &&
         listed !== undefined &&
-        !last.printed.before.includes(listed.stage)
+        !isLate(last.printed, listed.stage, list)
     if (!isOvertaken && isSame(known, last.known)) return last
     const refused = isMoved(last.known, known) ? null : last.refused
     return {
@@ -264,7 +277,7 @@ async function readOutcome(
 /** What the last move does to the item in hand. */
 function moveOf(
     id: string,
-    { list, text }: Heard,
+    { commands, list, text }: Heard,
     after: ItemList | null,
     {
         before,
@@ -278,7 +291,10 @@ function moveOf(
     if (stage === null) return (now) => ({ ...now, refused: null })
     return (now) => {
         const stages = [before, listedStage(id, list)]
-        const printed = withStage(now, stage, stages)
+        // Another folder's move may never come into this folder's list.
+        const isElsewhere = movesIn(commands).at(-1)?.isElsewhere === true
+        const until = isElsewhere ? null : at + LATE_FOR
+        const printed = { ...withStage(now, stage, stages), until }
         return followed({ ...now, refused: null, printed }, after ?? list)
     }
 }

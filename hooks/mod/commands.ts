@@ -19,6 +19,8 @@ export type StageCommand = {
     name: string
     /** The stage whose text is asked for, with `prompt` only. */
     stage: string | null
+    /** The stage that a move names, with `--to`. */
+    to: string | null
     isDryRun: boolean
     /** Whether it runs in another folder than the session's own. */
     isElsewhere: boolean
@@ -236,6 +238,7 @@ function commandOf(
     if (!isPrompt && verb !== "advance" && verb !== "discard") return null
     const names: string[] = []
     let isDryRun = false
+    let to: string | null = null
     while (rest.length > 0) {
         const word = rest.shift() ?? ""
         if (word === "--") names.push(...rest.splice(0))
@@ -243,6 +246,8 @@ function commandOf(
         else if (/^(?:-h|--h\w*)$/.test(word)) return null
         // `tcw` accepts the first letters of an option for the whole.
         else if (/^--d[\w-]*$/.test(word)) isDryRun = true
+        else if (/^--to?(?:=|$)/.test(word))
+            to = /=(.*)/.exec(word)?.[1] ?? rest.shift() ?? null
         else if (/^--(?:t|r)\w*$/.test(word)) rest.shift()
     }
     const stage = isPrompt ? names.shift() : null
@@ -252,6 +257,7 @@ function commandOf(
         verb: isPrompt ? "prompt" : (verb as "advance" | "discard"),
         name,
         stage,
+        to,
         isDryRun,
     }
 }
@@ -275,6 +281,7 @@ export function stageSkill(name: string, args: string): StageCommand | null {
         verb: "prompt",
         name: item,
         stage,
+        to: null,
         isDryRun: false,
         isElsewhere: false,
         isBackground: false,

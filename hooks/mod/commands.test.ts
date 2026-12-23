@@ -11,6 +11,7 @@ const advance = (more: Partial<StageCommand> = {}): StageCommand => ({
     name: "APP-1",
     stage: null,
     isDryRun: false,
+    to: null,
     isElsewhere: false,
     isBackground: false,
     ...more,
@@ -21,9 +22,9 @@ const prompt = (stage: string, more: Partial<StageCommand> = {}) =>
 /** What a shell command holds, in order. */
 const HOLDS: [string, StageCommand[]][] = [
     ["tcw work advance APP-1", [advance()]],
-    ["tcw work advance APP-1 --to qa", [advance()]],
-    ["tcw work advance --to qa APP-1", [advance()]],
-    ["tcw work advance --to=qa APP-1", [advance()]],
+    ["tcw work advance APP-1 --to qa", [advance({ to: "qa" })]],
+    ["tcw work advance --to qa APP-1", [advance({ to: "qa" })]],
+    ["tcw work advance --to=qa APP-1", [advance({ to: "qa" })]],
     ["tcw work advance --force --reason 'agreed in person' APP-1", [advance()]],
     ["tcw work advance -- APP-1", [advance()]],
     [
@@ -32,6 +33,7 @@ const HOLDS: [string, StageCommand[]][] = [
     ],
     ["tcw work stage prompt spec APP-1", [prompt("spec")]],
     ["tcw work stage prompt --no-exec spec APP-1", [prompt("spec")]],
+    ["tcw work advance --t=spec APP-1", [advance({ to: "spec" })]],
     ["tcw work advance APP-1 --dry-run", [advance({ isDryRun: true })]],
     ["tcw work advance APP-1 --dry", [advance({ isDryRun: true })]],
     // Another folder, and the session's own.

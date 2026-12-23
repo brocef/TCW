@@ -143,14 +143,30 @@ const CASES: [string, Case, Outcome | null][] = [
         UNCLEAR,
     ],
     [
-        "nor a move back that was asked for",
-        { command: `${MOVE} --to spec --reason x`, text: "spec" },
+        "nor another stage than the one asked for",
+        { command: `${MOVE} --to spec | tail -1; ls`, text: "review" },
         UNCLEAR,
     ],
     [
-        "nor a second try, of which only one printed a stage",
-        { command: `${MOVE} || ${MOVE} --force`, text: "no\nimplement" },
+        "nor the stage it was at, though that was asked for",
+        { command: `${MOVE} --to plan | tail -1; ls`, text: "no\nplan" },
         UNCLEAR,
+    ],
+    [
+        "a move back that was asked for prints that stage, also elsewhere",
+        {
+            command: `tcw -C /w/b work advance APP-1 --to spec --reason x`,
+            text: "spec",
+        },
+        to("spec"),
+    ],
+    [
+        "of a second try, one of the two printed a stage, also elsewhere",
+        {
+            command: `cd /w/b; ${MOVE} || ${MOVE} --force`,
+            text: "no\nimplement",
+        },
+        to("implement"),
     ],
     [
         "with exit code 3 it is a refusal, whatever folders are named",

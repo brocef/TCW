@@ -29,7 +29,8 @@ export function movesIn(commands: StageCommand[]): StageCommand[] {
  * with a pipe, and the code is then lost. The list can be late, since Jira's search can lag
  * behind a move. `tcw` prints the new stage on a line of its own, which counts for more.
  * But another command can print a stage's name too, as `ls` does in an item's folder. So a
- * line counts only when there is one for each move, and the item can have come there.
+ * line counts only when there is one for each move, and the item can have come there. Of
+ * several tries to move one item, not each has to print one.
  */
 export function judge(
     commands: StageCommand[],
@@ -44,10 +45,14 @@ export function judge(
         .map((line) => line.trim())
         .filter((line) => STAGES.includes(line))
     const printed = lines.at(-1)
+    const isOneItem = moves.every(({ name }) => name === last.name)
     const isClear =
         printed !== undefined &&
-        lines.length === moves.length &&
-        canFollow(stages.before, printed)
+        (lines.length === moves.length ||
+            (isOneItem && lines.length < moves.length)) &&
+        (last.to === null
+            ? canFollow(stages.before, printed)
+            : printed === last.to && printed !== stages.before)
     const isRefused = EXIT_CODE.exec(text)?.[1] === "3"
     // A later command in the same line can end with 3 too. With two moves, the first can
     // print its stage and the second be refused.

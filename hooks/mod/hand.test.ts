@@ -468,9 +468,79 @@ describe("a move that did not happen", () => {
             tool.answer = () => printing(text)
             await run($, command)
             expect(await label($)).toBe(`APP-1 ${stage}`)
-            expect(runs.filter((args) => args[1] === "show")).toHaveLength(1)
+            expect(
+                runs.filter((args) => args[1] === "show").length
+            ).toBeLessThanOrEqual(1)
             await run($, "tcw work edit APP-1 --title x")
             expect(await label($)).toBe(`APP-1 ${stage}`)
+        })
+
+    test("is not said of one that moved the item back in another folder", async ($, on) => {
+        const { start, run, label, tool, clock } = session(on)
+        await start($)
+        tool.answer = () => REFUSED
+        await run($, MOVE)
+        tool.answer = () => printing("spec")
+        await run($, `cd /w/b && ${MOVE} --to spec --reason x`)
+        expect(await label($)).toBe("APP-1 spec")
+        // This folder's list never learns of it.
+        await clock.advance(3_600_000)
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("APP-1 spec")
+    })
+
+    test("a list is not taken for late once a minute has passed", async ($, on) => {
+        const { start, run, label, tool, clock } = session(on)
+        await start($)
+        tool.answer = () => printing("implement")
+        await run($, MOVE)
+        await clock.advance(50_000)
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("APP-1 implement")
+        // Somebody else sent it back.
+        await clock.advance(11_000)
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("APP-1 plan")
+    })
+
+    // The list, or the item, comes three seconds after the move.
+    for (const [name, text, next, shown] of [
+        [
+            "is not said of the item taken in hand meanwhile",
+            "Exit code 3\nno plan",
+            "tcw work stage prompt spec APP-5",
+            "APP-5 review",
+        ],
+        [
+            "is said though the stage's text was asked for meanwhile",
+            "no plan is written",
+            "tcw work stage prompt plan APP-1",
+            "APP-1 plan, not moved",
+        ],
+        [
+            "is said by exit code 3 though a move was started meanwhile",
+            "Exit code 3\nno plan",
+            `${MOVE} &`,
+            "APP-1 plan, not moved",
+        ],
+    ] as const)
+        test(name, async ($, on) => {
+            const { start, run, label, tool, all, clock } = session(on)
+            await start($)
+            const { list, show } = all
+            all.list = async () => {
+                await clock.sleep(3000)
+                return list()
+            }
+            all.show = async (item) => {
+                await clock.sleep(3000)
+                return show(item)
+            }
+            tool.answer = () => printing(text)
+            await run($, MOVE)
+            await run($, next)
+            await clock.advance(12_000)
+            expect(await label($)).toBe(shown)
         })
 
     test("is not said where the item itself cannot be read, unless by exit code 3", async ($, on) => {

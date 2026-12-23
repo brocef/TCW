@@ -125,9 +125,12 @@ search can lag behind a move. So the printed text counts too.
 - When the shell command holds only one move, and prints a new stage on a line of its own, that move happened, whatever
   the exit code: a later command in the same line can end with 3 too. With two moves the exit code counts, because
   the first can print its stage and the second be refused (added 2026-12-23).
-- A printed stage counts only when the output has one such line for each move, and when a plain move leads there: a later
-  stage, or `implement` after a rejection. Otherwise it may be another item's stage, or a folder that `ls` named (added
-  2026-12-23).
+- A printed stage counts only when the output has one such line for each move, and when the move leads there: the stage
+  that `--to` names, or else a later one, or `implement` after a rejection. When all moves in the command are of one
+  item, as in a second try, fewer lines are enough. Otherwise it may be another item's stage, or a folder that `ls` named
+  (added 2026-12-23).
+- A printed stage counts for more than the list for one minute. After that the list is no longer taken for late. A move
+  in another folder has no such limit, since this folder's list may never show it (added 2026-12-23).
 - Where neither the printed text, nor exit code 3, nor a changed list settles it, the mod reads the item itself once, with
   `tcw work show`. The move did not happen if the item is at the stage it had before; otherwise the label shows the stage
   that was read. This is in place of the unchanged list as proof, which can be late, as after `--to spec`, a second try
