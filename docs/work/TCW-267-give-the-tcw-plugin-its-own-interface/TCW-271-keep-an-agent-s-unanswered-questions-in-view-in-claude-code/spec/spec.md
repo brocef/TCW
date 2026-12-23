@@ -194,9 +194,16 @@ own file. It survives resuming and compaction, and `/clear` starts an empty one 
   in its reply. Closing a question as assumed is refused at the same limit, since the
   assumption adds text. Closing as answered or withdrawn is never refused for size.
 
-**Claude Code 2.1.299** cannot keep such data, so there the list does not survive resuming,
-and the message after compaction does not reach the agent (both tested). The guide says so,
-with the first version found to do each.
+**Older versions of Claude Code** lack two of these, and the guide says so (all tested):
+
+- The list does not survive resuming in 2.1.299, 2.1.314, 2.1.325, 2.1.328, 2.1.330 and
+  2.1.332. The first version tried that keeps it is 2.1.333, and so do 2.1.334, 2.1.336,
+  2.1.337 and 2.1.356. Numbers are not given again in either case, since the counts are kept
+  apart (rule 3).
+- After `/compact` the added message does not reach the agent in 2.1.299, 2.1.314 and
+  2.1.325. After a compaction in the middle of a turn it arrives one request late. The first
+  version tried that has it is 2.1.328, and so do 2.1.333, 2.1.337 and 2.1.356. Before that,
+  the list stays on screen, and the note and both tools still give the agent the numbers.
 
 **9. Without a screen or a person.** Under `claude -p` there are no tools, no section and no
 note. An unattended run at a screen lists its questions and assumptions and goes on. It
@@ -351,7 +358,8 @@ when the round is written, and it is meant wherever no version is named.
     model holds the text of each open and assumed question in exactly one added message, and
     the chat shows no message as if the person had typed it.
 11. In Claude Code 2.1.299, `/tcw-work-item` still works, a question can be asked, shown and
-    answered, and the guide says what that version lacks.
+    answered. The same holds in 2.1.325. The guide says what older versions lack, naming 2.1.333
+    and 2.1.328 as rule 8 does.
 12. After 25 questions are closed as answered, none keeps its background, exactly the 20
     closed last keep their text, and all 25 keep number and state. A list that a new question
     would take past 90,000 characters refuses it with a reason and is unchanged.
