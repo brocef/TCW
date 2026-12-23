@@ -20,6 +20,11 @@ running session (rule 1), a session resumed as a copy in older versions (rule 3)
 narrow (rule 6), what is drawn as Markdown (rule 7), and what is lost when Claude Code stops in
 the middle of a turn (rule 8).
 
+**Added 2026-12-22,** after the requester tried a prototype and approved it: each conversation's
+list is also kept in a file of its own (rule 10), and the questions the last session left open
+can be brought back (rule 11). This settles what rule 8 had left open, a turn that is cut off. It
+adds criteria 17 to 25 and changes rules 1, 3 and 8.
+
 ## Capability changes
 
 - **New:** `plugin/keep-open-questions-in-view`.
@@ -41,6 +46,7 @@ the middle of a turn (rule 8).
 2. A person can answer several questions at once, by number, in the chat.
 3. A person can see, and overrule, what an agent assumed.
 4. A number means one question for the whole session.
+5. Closing Claude Code, a crash or `/clear` loses no question that still waits.
 
 ## Non-goals
 
@@ -52,13 +58,16 @@ the middle of a turn (rule 8).
   what it asks is not listed.
 - Answer buttons for a question's options. TCW-273 draws choices.
 - Instructions, in any harness, on when to ask or how to word a question (TCW-269).
+- Offering, in a new session, the questions of one that crashed or was killed. It cannot be told
+  from a session still open in another terminal. TCW-272 plans a regular sign of life that can
+  tell them apart, so it is left to TCW-272. Resuming the killed session itself is covered.
 
 ## Design
 
 **1. Where it runs.** It is part of TCW-270's mod and starts under the same conditions: a
 TCW project, a session with a screen, and the `interface` setting on. A new setting,
 `questions`, on by default, turns off this part alone: no tools, no strip, no command, no
-section in the system prompt and no note. The mod uses only events that Claude Code 2.1.299
+section in the system prompt, no note, and no file written or offered. The mod uses only events that Claude Code 2.1.299
 knows, since that version refuses a whole mod that names one it does not (tested).
 
 Turned off in a running session, the strip, the command, the note and an open list go at once.
@@ -69,7 +78,8 @@ not allow, and the section goes at `/clear` or the next compaction (all tested).
 The requester accepted the section (rule 4) and the hidden note (rule 5) on condition that
 they are stated openly. The setting's description and `docs/guide/ai-harness.md` therefore
 both say that TCW adds two tools and a section to Claude's instructions, and that it adds a
-note, which Claude Code does not show, to the person's messages.
+note, which Claude Code does not show, to the person's messages. Both also say that the questions
+are kept in a file.
 
 **2. The agent's tools.** Both are loaded from the start of the session, and answer at once,
 so no agent ever waits. Both return every question still open or assumed, with its number.
@@ -108,8 +118,8 @@ storage, under the session's ID. This holds after a restart too (tested). That s
 Claude Code's, a file in the person's own Claude Code folder, and holds only the counts: a few characters
 for each session, which nothing deletes. The mod looks them up by the session's ID each time a
 question is asked, because Claude Code raises no `session.start` after `/clear` or `/resume`.
-A session resumed with `--fork-session` has an ID of its own. Before 2.1.333 it has lost the list
-too, so its numbers start at 1.1 again (tested in 2.1.299 and 2.1.325).
+A session resumed with `--fork-session` has an ID of its own. Before 2.1.333 it starts without the
+list, so its numbers start at 1.1 again (tested in 2.1.299 and 2.1.325).
 
 **4. What makes agents use it.** The tools' descriptions, and a section in the main agent's
 system prompt. A subagent gets the tools and not the section, so the descriptions hold all it
@@ -191,14 +201,13 @@ background, then the assumed ones, each with its assumption. Only a background i
 Markdown. All else is drawn as the agent wrote it. Choosing an item that TCW knows
 opens it, and `b` returns. The pane has no field, and never touches the prompt box.
 
-**8. What is kept.** The list is stored with the conversation, as plain text in the session's
-own file. It survives resuming and compaction, and `/clear` starts an empty one numbered from
-1 (all tested).
+**8. What is kept.** The list is stored twice: with the conversation, as plain text in the
+session's own file, and in the question file of rule 10. It survives resuming and compaction, and
+`/clear` starts an empty one numbered from 1.
 
-- **A turn that is cut off.** Claude Code 2.1.356 writes the list at the end of a turn. When it is
-  closed or killed during one, that turn's changes are lost: on resuming, a question closed in it
-  is open again and one asked in it is missing. Interrupting the turn first keeps them. In 2.1.333
-  to 2.1.337 nothing was lost (all tested). Whether to do more is for the requester to decide.
+- **A turn that is cut off.** Claude Code 2.1.356 writes its copy at the end of a turn. When it is
+  closed or killed during one, that copy lacks the turn's changes. In 2.1.333 to 2.1.337 it did not
+  (all tested). The question file has them in every version, since it is written at each change.
 - **After compaction** the mod adds one message to the conversation, giving the number and
   text of every open and assumed question. It does so at the end of compaction, so the agent
   has them in the middle of a turn too (tested).
@@ -215,10 +224,11 @@ own file. It survives resuming and compaction, and `/clear` starts an empty one 
 
 **Older versions of Claude Code** lack two of these, and the guide says so (all tested):
 
-- The list does not survive resuming in 2.1.299, 2.1.314, 2.1.325, 2.1.328, 2.1.330 and
-  2.1.332. The first version tried that keeps it is 2.1.333, and so do 2.1.334, 2.1.336,
-  2.1.337 and 2.1.356. Numbers are not given again in either case, since the counts are kept
-  apart (rule 3).
+- Claude Code's own copy does not come back on resuming in 2.1.299, 2.1.314, 2.1.325, 2.1.328,
+  2.1.330 and 2.1.332. The first version tried that brings it back is 2.1.333, and so do 2.1.334,
+  2.1.336, 2.1.337 and 2.1.356. Before it the list comes from the question file alone. So a copy
+  made with `--fork-session` starts without a list there. In 2.1.299 and 2.1.325, going back in
+  the conversation leaves the list as it was.
 - After `/compact` the added message does not reach the agent in 2.1.299, 2.1.314 and
   2.1.325. After a compaction in the middle of a turn it arrives one request late. The first
   version tried that has it is 2.1.328, and so do 2.1.333, 2.1.337 and 2.1.356. Before that,
@@ -227,6 +237,61 @@ own file. It survives resuming and compaction, and `/clear` starts an empty one 
 **9. Without a screen or a person.** Under `claude -p` there are no tools, no section and no
 note. An unattended run at a screen lists its questions and assumptions and goes on. It
 still writes its decisions down as `tcw/work/procedures/unattended-work.md` says.
+
+**10. The question file.** Each conversation's list is also kept in
+`tcw-questions/<session ID>.json` in the person's Claude Code folder: the one `CLAUDE_CONFIG_DIR`
+names, or else `.claude` in the home folder, which is `HOME`, and `USERPROFILE` on Windows. No file
+is made until a question is asked.
+
+- **What it holds:** the number of its shape (1), the session's ID, the project folder, when it was
+  written, whether the session has ended, which running copy of the mod wrote it, the session its
+  questions were brought back into, if any, and the list. The list has the text of the questions,
+  their backgrounds and assumptions, in plain form.
+- **When it is written:** before a tool's answer reaches the agent, when questions are brought back,
+  with a message of the person's if it does not yet hold the list, and when the session ends.
+- **On resuming,** the file and Claude Code's copy are compared by when each list last changed. The
+  later one is used, and the file if both are the same. The file is older only when it could not be
+  written.
+- **Going back in the conversation** changes the file with the next message, and not before. When
+  Claude Code is closed before that message, resuming brings back the whole conversation (tested), so
+  the whole list belongs to it.
+- **One conversation open in two terminals.** Both write one file, and the one that last changed its
+  list or sent a message has it, as with the conversation itself. A terminal that did not write last
+  leaves the file alone when it is closed.
+- **When it goes:** 30 days after it was last written, the next time Claude Code starts in a TCW
+  project with the interface on. A conversation still in use is written again at least once a day.
+  Before 2.1.333 Claude Code gives a mod no way to delete a file, so it is emptied instead, and a
+  later version deletes the empty file 30 days after that. With `questions` off, old files go all
+  the same. With `interface` off nothing runs, so nothing goes.
+- **Who can read it:** only the person's own account. From 2.1.325 on Claude Code creates a mod's
+  files that way. In 2.1.299, 2.1.306 and 2.1.314 it does not (tested), so the mod first makes the
+  folder itself with `mkdir -m 700`, except on Windows, where a home folder is private already.
+- **A file it cannot read,** cut short for instance, counts as none, and is written anew. One with
+  another shape number comes from a newer TCW: it is not used, offered or changed.
+- **A failure** to find, read or write the folder is silent, and everything else works as without
+  the file. A mod can only log to the chat, where such a line would be in the way.
+
+**11. Bringing questions back.** After `/clear`, or in a new session, the strip's one row says
+how many questions the last session left, as in "2 still open from your last session here ·
+/tcw-questions back". In a narrow window it is "2 still open · /tcw-questions back". The number
+counts the assumed ones too.
+
+- **The last session** is the one of the same project folder that ended last, of those that had a
+  question. When all of its questions were settled, or were brought back before, nothing is offered,
+  and no older session is looked for. One that has not ended is passed over: it may be open.
+- **Nothing comes back by itself.** The row goes with the person's next message, and the command
+  works after that too. The row is not shown where the conversation has had a question of its own.
+- **Numbers.** In a conversation that never gave a number, the questions keep theirs, with their
+  groups. Otherwise they join under one new group, "From an earlier session", with the old number
+  after the new one: 1.2 becomes 4.1.2. A conversation that gave numbers and went back to before
+  them counts as having given them.
+- **The agent** cannot see the earlier conversation. With the person's next message it gets the
+  text, asker, assumption and background of each question brought back, in the one note of rule 5.
+  That is kept with the list, so it also holds after closing and resuming.
+- **Size.** Rule 8's limit holds. Questions that would pass it are not brought back, and the answer
+  to the command says so.
+- **Going back** to before they were brought back takes them out again, and the command then brings
+  them back once more.
 
 ### The trial
 
@@ -313,10 +378,17 @@ If more than one in ten answered questions are left open, the requester decides 
 - **Giving the list back after compaction with the next message.** The agent would lack it
   until the person writes, which may be a whole turn.
 - **A key in TCW's configuration for the instructions.** It would compete with TCW-269.
+- **Keeping the list in the mod's own storage,** where the counts are. That is one file for all
+  sessions and projects, so every change would write all of it, and a person could not find or
+  delete one session's questions.
+- **Letting the file always win on resuming.** After a write that failed it would open settled
+  questions again.
+- **Looking past a settled session for older questions.** They would be offered again and again.
 
 ## Abstraction litmus test
 
-No new operation. The list is session data in one harness, and stays out of the model.
+No new operation. The list is session data in one harness, and stays out of the model. The question
+file is Claude Code's own kind of data, in Claude Code's folder. No TCW store holds or reads it.
 
 ## Use cases
 
@@ -327,12 +399,13 @@ No new operation. The list is session data in one harness, and stays out of the 
 - **S-1:** the note to the agent says nothing about who decides.
 - **S-2:** Codex and Pi see none of this, and no shared text names the tools.
 - **S-3:** no difference between the backends.
-- **S-4, S-7:** the list belongs to one session, and counts are kept by session ID, so
-  sessions in several checkouts do not mix.
-- **S-10, S-11, S-12:** no file in a project, git or program is used.
+- **S-4, S-7:** the list belongs to one session, and counts and files are kept by session ID, so
+  sessions in several checkouts do not mix. Only questions of the same folder are offered: another
+  worktree of the project is another folder.
+- **S-10, S-11, S-12:** no file in a project and no git is used. The one program is `mkdir`, once.
 - **S-5, S-6:** the setting is the person's own. Rule 9 covers unattended runs.
-- **S-8:** if the counts cannot be saved, the question is still listed, and the counts last
-  until Claude Code exits.
+- **S-8:** if the counts or the question file cannot be saved, the question is still listed, and the
+  counts last until Claude Code exits.
 - **S-9:** rules 1 and 8.
 - **S-13:** a project with no work items gets the list as any other.
 
@@ -394,6 +467,38 @@ when the round is written, and it is meant wherever no version is named.
     the characters they take, and that a person's hooks and "ask" rules do not see the calls.
 16. The implement round holds every count [Measuring](#measuring) names and the row of its
     table that applies. With a share over 40% the round is not accepted.
+17. In 2.1.299, 2.1.325 and the newest, Claude Code is killed in the middle of a turn that closed
+    one question and asked another. After `--continue`, and before any message, the strip and the
+    pane show the closed one gone and the new one there.
+18. In the same three versions, after `/exit` and `--continue`, and after `/resume` inside a running
+    Claude Code, the strip shows the list as it was before any message is typed.
+19. In the same three versions, after `/clear`, and in a new session of the same folder after
+    `/exit`, the strip has exactly one row, which gives the number of questions left and the command.
+    It is gone after the next message, and `/tcw-questions back` then still works. In another
+    folder there is no row. After a session whose questions were all settled, and after one that was
+    killed, there is no row, and the command says that there is nothing to bring back.
+20. Questions 1.2 and 2.1, brought back into a conversation without numbers, are 1.2 and 2.1, and the
+    next new group is 3. Brought into one whose last group is 3, they are 4.1.2 and 4.2.1. In a
+    conversation that gave 1.1 and went back to before it, they join as a new group. The next
+    request to the model holds the text and background of each in exactly one note, and the request
+    after that does not. This also holds when Claude Code was closed and resumed in between.
+21. In the newest version, a person goes back to before the last question. Closed or killed before
+    another message, and resumed, the list has that question, as the conversation does. After
+    another message, closed or killed, and resumed, it does not.
+22. In the newest version, a copy made with `--fork-session` has the list, a question closed in it
+    stays open in the first session, and the first session's file is unchanged. With one
+    conversation open in two terminals, closing the one that did not write last leaves the file as
+    the other wrote it, and resuming gives that list.
+23. With a file where the folder should be, and with a folder that cannot be written, asking, the
+    strip, the note, the pane and closing a question work, nothing about it is shown, and the
+    transcript's copy is used on resuming in the newest version. A file cut short counts as none. One with shape number 2 is unchanged after a
+    question is asked, and is not offered.
+24. A file last written 31 days ago is gone after the mod starts, or empty before 2.1.333, and one
+    of 29 days ago is unchanged. The same holds with `questions` off. With `questions` off,
+    and with `interface` off, no file is written and no row or command offers anything. In 2.1.299 and
+    the newest, the folder's mode is 700.
+25. The setting's description says that the questions are kept in a file. The guide says where the
+    files are, that they hold the text in plain form, when they go, and how to stop it.
 
 ### Coverage
 
@@ -401,24 +506,33 @@ when the round is written, and it is meant wherever no version is named.
 implement round. "-": the criterion does not reach the rule. Nothing is built, so no line is
 cited.
 
-| #   | 1    | 2    | 3    | 4    | 5    | 6    | 7    | 8    | 9   |
-| --- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | --- |
-| 1   | M, H | M    | -    | M    | M    | M    | M    | -    | H   |
-| 2   | -    | H    | -    | -    | -    | -    | -    | -    | -   |
-| 3   | -    | M    | M, H | -    | -    | -    | -    | M, H | -   |
-| 4   | -    | M, H | M    | M, H | -    | M    | -    | -    | -   |
-| 5   | -    | -    | M    | -    | M, H | -    | -    | -    | -   |
-| 6   | -    | M    | -    | -    | -    | -    | M    | -    | -   |
-| 7   | -    | -    | -    | -    | -    | M, H | -    | -    | -   |
-| 8   | -    | -    | -    | -    | -    | -    | M, H | -    | -   |
-| 9   | -    | -    | M    | -    | -    | -    | -    | M, H | -   |
-| 10  | -    | -    | -    | -    | -    | -    | -    | M, H | -   |
-| 11  | H    | H    | -    | -    | H    | H    | H    | H    | -   |
-| 12  | -    | M    | M    | -    | -    | -    | -    | M    | -   |
-| 13  | -    | -    | -    | -    | -    | -    | -    | H    | -   |
-| 14  | P    | P    | -    | P    | -    | -    | P    | -    | -   |
-| 15  | P    | M, P | -    | M, P | P    | -    | -    | -    | -   |
-| 16  | -    | H    | -    | H    | -    | -    | -    | -    | -   |
+| #   | 1    | 2    | 3    | 4    | 5    | 6    | 7    | 8    | 9   | 10   | 11   |
+| --- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- | --- | ---- | ---- |
+| 1   | M, H | M    | -    | M    | M    | M    | M    | -    | H   | -    | -    |
+| 2   | -    | H    | -    | -    | -    | -    | -    | -    | -   | -    | -    |
+| 3   | -    | M    | M, H | -    | -    | -    | -    | M, H | -   | -    | -    |
+| 4   | -    | M, H | M    | M, H | -    | M    | -    | -    | -   | -    | -    |
+| 5   | -    | -    | M    | -    | M, H | -    | -    | -    | -   | -    | -    |
+| 6   | -    | M    | -    | -    | -    | -    | M    | -    | -   | -    | -    |
+| 7   | -    | -    | -    | -    | -    | M, H | -    | -    | -   | -    | -    |
+| 8   | -    | -    | -    | -    | -    | -    | M, H | -    | -   | -    | -    |
+| 9   | -    | -    | M    | -    | -    | -    | -    | M, H | -   | H    | -    |
+| 10  | -    | -    | -    | -    | -    | -    | -    | M, H | -   | -    | -    |
+| 11  | H    | H    | -    | -    | H    | H    | H    | H    | -   | H    | -    |
+| 12  | -    | M    | M    | -    | -    | -    | -    | M    | -   | -    | -    |
+| 13  | -    | -    | -    | -    | -    | -    | -    | H    | -   | -    | -    |
+| 14  | P    | P    | -    | P    | -    | -    | P    | -    | -   | -    | -    |
+| 15  | P    | M, P | -    | M, P | P    | -    | -    | -    | -   | -    | -    |
+| 16  | -    | H    | -    | H    | -    | -    | -    | -    | -   | -    | -    |
+| 17  | -    | H    | -    | -    | -    | H    | H    | H    | -   | M, H | -    |
+| 18  | -    | -    | -    | -    | -    | H    | -    | H    | -   | M, H | -    |
+| 19  | -    | -    | -    | -    | -    | M    | -    | -    | -   | M, H | M, H |
+| 20  | -    | -    | M    | -    | M, H | -    | -    | -    | -   | -    | M, H |
+| 21  | -    | -    | -    | -    | -    | -    | -    | H    | -   | M, H | -    |
+| 22  | -    | -    | H    | -    | -    | -    | -    | -    | -   | M, H | -    |
+| 23  | -    | M    | -    | -    | M    | M    | H    | H    | -   | M, H | -    |
+| 24  | M, H | -    | -    | -    | -    | -    | -    | -    | -   | M, H | M, H |
+| 25  | P    | -    | -    | -    | -    | -    | -    | -    | -   | P    | -    |
 
 ## Risks
 
@@ -431,6 +545,12 @@ cited.
   left the strip. The reply is then the one place that says what was understood.
 - **Assumptions nobody overrules stay in the strip** until the agent closes them.
 - **Permission rules and hooks do not see these calls** (rule 2).
+- **The text of the questions lies in a second place,** outside the conversation's own file, and
+  Claude Code's own clean-up does not know it. The guide says so, and the files go after 30 days.
+- **A file goes only when Claude Code is started in a TCW project.** Someone who stops using TCW, or
+  turns the whole interface off, keeps the files until they delete the folder. The guide says so.
+- **Two changes in two terminals:** the later one stands, and the other terminal's is lost from the
+  file, as before from the transcript.
 
 ## Notes
 
@@ -455,3 +575,17 @@ simulated terminal, with clean settings and a stand-in for the model.
   compaction or resuming with a real model.
 
 CC-Docket was read at commit `7074578`, and not run.
+
+Tested on 2026-12-22 for rules 10 and 11, with another throwaway mod:
+
+- `$.fs.remove` is missing in 2.1.299 to 2.1.332 (seven versions tried), and works in 2.1.333 and
+  the six later ones tried. New files had mode 644, in a folder with 755, in 2.1.299, 2.1.306 and
+  2.1.314. They had 600 and 700 in 2.1.325 and the ten later versions tried. The transcripts had
+  600 in all.
+- After `/clear` a row of the command is added to the conversation, under the new ID. After `/resume`
+  inside a running Claude Code nothing is added, and only the strip is drawn again, in 2.1.299,
+  2.1.325 and the newest. So the strip's drawing is what notices the change. A hook that draws may
+  not write a value, but may start a timer that does.
+- Going back and closing without another message, then `--continue`: the whole conversation was
+  there, with the later value.
+- What a mod logs is shown in the chat.

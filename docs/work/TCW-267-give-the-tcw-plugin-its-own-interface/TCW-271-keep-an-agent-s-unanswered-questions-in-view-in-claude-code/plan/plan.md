@@ -1,6 +1,8 @@
 # Plan — Keep an agent's unanswered questions in view in Claude Code
 
-Rules 1 to 9 and criteria 1 to 16 are those of the spec. "The mod" is the code under
+Rules 1 to 11 and criteria 1 to 25 are those of the spec. **Steps 13 to 17 were added
+2026-12-22,** for the question file and bringing questions back (rules 10 and 11), after the
+requester approved a prototype. Steps 1 to 12 were done by then. "The mod" is the code under
 `hooks/mod/`, begun by TCW-270. A **hook** is a function the mod gives Claude Code to run at
 an event. An **atom** is a value the mod has Claude Code keep for the session.
 
@@ -170,17 +172,17 @@ before step 2.
 With a stand-in for the model, in 2.1.299, 2.1.325 and the newest, from the scripts of the
 trial. A fault found gets a test that fails first, then its fix, in a commit of its own.
 
-| Criterion | What is tried, and where                                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| 1         | what a request to the model holds, with each setting off, under `claude -p` and outside a project                                      |
-| 2         | both tools in three permission modes, with an "ask" rule and with a deny rule                                                          |
-| 3, 9      | resuming both ways, compaction, going back, going back and restarting, `/clear`                                                        |
-| 4         | two subagents at once with the main agent, one agent without the tools, and a teammate                                                 |
-| 5         | the note, idle and while Claude is working                                                                                             |
-| 7, 8      | 80x24, 160x50 and 40x12, in and out of fullscreen display mode, by keyboard; the strip coming back after the pane closes               |
-| 10        | `/compact`, and a compaction in the middle of a turn                                                                                   |
+| Criterion | What is tried, and where                                                                                                                |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1         | what a request to the model holds, with each setting off, under `claude -p` and outside a project                                       |
+| 2         | both tools in three permission modes, with an "ask" rule and with a deny rule                                                           |
+| 3, 9      | resuming both ways, compaction, going back, going back and restarting, `/clear`                                                         |
+| 4         | two subagents at once with the main agent, one agent without the tools, and a teammate                                                  |
+| 5         | the note, idle and while Claude is working                                                                                              |
+| 7, 8      | 80x24, 160x50 and 40x12, in and out of fullscreen display mode, by keyboard; the strip coming back after the pane closes                |
+| 10        | `/compact`, and a compaction in the middle of a turn                                                                                    |
 | 11        | asking, the strip, the note, the pane and `/tcw-work-item` in 2.1.299 and 2.1.325, and the first version that does each of rule 8's two |
-| 13        | how often the list is written to the session file                                                                                      |
+| 13        | how often the list is written to the session file                                                                                       |
 
 To find the versions criterion 11 asks for, the older programs already on this machine are
 tried, from 2.1.299 to 2.1.337. If the first version falls between two of them, the guide
@@ -224,16 +226,77 @@ The entries of `tcw work docs` that fire, through the `documentation-sync` skill
   table, what the spec and this plan got wrong, and that criterion 16 is open. The item stays
   at implement.
 
+### 13. Joining a list from another conversation
+
+- **Change** `hooks/mod/questions.ts`: a function that puts the waiting questions of one list into
+  another. Into one that never gave a number they keep theirs, with the counts of their list.
+  Otherwise each old number goes after the number of one new group. It marks which ones the agent
+  has not been told, and from which session they came. Rule 8's size limit holds.
+- **Change** `hooks/mod/types.d.ts`: when the list last changed, what the agent has not been told,
+  and the session questions came from.
+- **Change** `hooks/mod/questions.test.ts`.
+- **Proof:** criterion 20 without a session.
+
+### 14. The question file
+
+- **Create** `hooks/mod/saved.ts`: the folder, reading and checking a file, writing it, which list
+  to use on resuming, marking the end, and removing old files. All work on files is done one after
+  another. What the mod knows of the conversation is an atom, not a variable: Claude Code empties it
+  at `/clear` and `/resume`, which is how the mod notices another conversation, and keeps it when it
+  loads the mod again.
+- **Change** `hooks/mod/asking.ts`: one function changes the list, gives it the time, and has the
+  file written before a tool answers.
+- **Change** `hooks/mod/notes.ts`: before a person's message, the file is brought up to date.
+- **Change** `hooks/mod/picker.tsx`: the listeners for a row of the conversation and for the end of a
+  session also serve the file, since a mod may have one of each.
+- **Change** `hooks/mod/strip.tsx`: drawing in another conversation than the last starts a timer that
+  reads its file.
+- **Change** `hooks/mod/register.tsx`: read the file at the start, and remove old files, that also
+  with `questions` off.
+- **Change** `hooks/mod/testing.ts`: a stand-in for the folder, which can fail, and one without a way
+  to delete.
+- **Create** `hooks/mod/saved.test.ts`.
+- **Proof:** the parts of criteria 17, 18 and 21 to 24 that tests can show.
+
+### 15. The row and the command
+
+- **Change** `hooks/mod/saved.ts`: find the last session's questions, and bring them back.
+- **Change** `hooks/mod/strip.tsx`, `hooks/mod/pane.tsx` and `hooks/mod/guidance.ts`: the row, the
+  command's word `back`, and the note's words.
+- **Change** `hooks/mod/strip.test.ts`, `hooks/mod/notes.test.ts` and `hooks/mod/saved.test.ts`.
+- **Proof:** the parts of criteria 19 and 20 that tests can show.
+
+### 16. Check in real sessions
+
+With the stand-in for the model, in 2.1.299, 2.1.325 and the newest: criteria 17 to 19, 20's note, 21
+and 22 in the newest, a folder that fails, an old file, and resuming outside fullscreen display mode.
+Criteria 3, 7, 9 and 13 are tried again, since the code they rest on changed.
+
+### 17. Records, documentation and the round
+
+- The setting's description, and `tests/test_plugin_manifests.py` for criterion 25.
+- `docs/guide/ai-harness.md`: where the files are, what they hold, when they go, how to stop it, and
+  bringing questions back. The limits for older versions and for a reply that was cut off change.
+- The capabilities `plugin/keep-open-questions-in-view` and `plugin/turn-the-interface-off`, the
+  Vocabulary term `open-question`, whose numbers may now be brought into another session, and the
+  Feature `claude-code-interface`, which now also keeps files.
+- `README.md` if its sentence became untrue, and this item's release notes and changelog.
+- The whole suite, `scripts/test_mod.py`, `tcw validate`, and `implement/round-1.md`.
+
 ## Verification
 
 What no test can show, and is recorded in the round as seen or not seen:
 
-- everything in step 9's table;
+- everything in step 9's table, and step 16;
 - not planned: a real model, the desktop app, VS Code, Windows, and teammates in terminal
   windows of their own.
 
 ### Every criterion and its step
 
-| Criterion | 1    | 2   | 3       | 4       | 5    | 6    | 7    | 8    | 9   | 10   | 11    | 12  | 13  | 14  | 15    | 16         |
-| --------- | ---- | --- | ------- | ------- | ---- | ---- | ---- | ---- | --- | ---- | ----- | --- | --- | --- | ----- | ---------- |
+| Criterion | 1    | 2   | 3       | 4       | 5    | 6    | 7    | 8    | 9   | 10   | 11    | 12  | 13  | 14  | 15    | 16           |
+| --------- | ---- | --- | ------- | ------- | ---- | ---- | ---- | ---- | --- | ---- | ----- | --- | --- | --- | ----- | ------------ |
 | Step      | 3, 9 | 9   | 2, 3, 9 | 3, 6, 9 | 4, 9 | 2, 7 | 6, 9 | 7, 9 | 9   | 5, 9 | 9, 11 | 2   | 9   | 3   | 3, 11 | 8, then lead |
+
+| Criterion | 17     | 18     | 19         | 20         | 21     | 22     | 23     | 24     | 25  |
+| --------- | ------ | ------ | ---------- | ---------- | ------ | ------ | ------ | ------ | --- |
+| Step      | 14, 16 | 14, 16 | 14, 15, 16 | 13, 15, 16 | 14, 16 | 14, 16 | 14, 16 | 14, 16 | 17  |
