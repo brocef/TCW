@@ -35,8 +35,9 @@ TCW-267's list of expected records did not have `work/ask-a-choice`, `skills/wor
 
 1. A project changes the options of a choice in its configuration.
 2. Every harness, and a person at a terminal, gets the same options as text.
-3. In Claude Code a person answers for one item or forty with the arrow keys and Enter, and
+3. In Claude Code a person answers for two items or forty with the arrow keys and Enter, and
    sends one message.
+4. A person can read what an option will have the agent do before picking it.
 
 ## Non-goals
 
@@ -53,6 +54,9 @@ TCW-267's list of expected records did not have `work/ask-a-choice`, `skills/wor
 - options one person sets for themselves. TCW-267 decided that the key is shared (its S-5);
 - changing a choice's question, or reordering items in the list. The person can type an order;
 - one answer for all remaining items at once;
+- a list for a choice with one answer, such as `run-stages`. Typing "here" is shorter than opening
+  a list;
+- opening an item from the list. `/tcw-work-item` does it;
 - an option marked as recommended. The note in rule 3 says what the agent recommends.
 
 ## Design
@@ -106,17 +110,20 @@ writes nothing. With items, the question is asked for each. With none, it is ask
 - An item is named in any form `tcw work path` accepts, another project's by its full identifier. It
   is resolved the way that command does it, so Jira is not contacted.
 - A **note** is one line the agent adds about an item, such as what the audit recommends for it. A
-  note longer than 200 characters is cut, with a mark that says so.
+  line break in it becomes a space, and an empty note is no note. One longer than 200 characters is
+  cut, with a mark that says so.
 - The options are those of the project the command runs in, whichever project an item is in.
-- The text form prints the question, the items with their notes, and each option with its ID, label,
-  description and instruction. It ends with rules for the agent: show the person the question, the
-  items and the options, except the instructions; accept an answer by label, by ID or in the
-  person's own words; do nothing about an item that got no answer; and do not treat an answer as a
+- The text form prints the question, the items with their notes, and each option with its ID, label, description and instruction, and says which options are the project's own. It ends with rules
+  for the agent: show the person the question, the items and the options, with the instruction of each
+  option that is the project's own; accept an answer by label, by ID or in the person's own words; let a
+  later answer for an item replace an earlier one; do nothing about an item that got no answer; and do not treat an answer as a
   qa verdict.
 - With `--json` it prints the choice's ID and question, the project's ID, for each item the name as
-  given, the full identifier and the note, and every option with its four fields.
-- An unknown choice, or an item named twice, is a usage error (exit code 2). An item that does not
-  exist gives 4, and one whose project is not on this machine 5. Nothing is then printed on
+  given, the full identifier and the note, and every option with its four fields and `own`, which is true
+  for the project's own. For a choice that is turned off, the options are an empty list.
+- An unknown choice, or one item named twice, also by two of its names, is a usage error (exit code 2).
+  Every other error has the exit code `tcw work path` gives it: 4 for an item that does not exist, 5 for
+  one whose project is not on this machine, 1 for a project nobody knows. Nothing is then printed on
   standard output.
 - A choice that is turned off prints no text. A note on standard error says that the project offers no
   options, and that the agent should ask in its own words. The exit code is 0.
@@ -132,14 +139,26 @@ they ask today, on a line of its own:
 - The audit asks `settle-audit` after its report, for each item it recommends a change to, with the
   recommendation as the note and the items ordered by kind of change.
 
-With a `tcw` that has no such command, the skill says to ask in the agent's own words.
+The skills tell the agent to put each note in single quotes. Notes often repeat words other people
+wrote, and in double quotes the shell would run what stands in backquotes or `$(…)`. With a `tcw` that
+has no such command, they say to ask in the agent's own words.
 
 **5. The audit's rule changes.** `skills/work/SKILL.md:118` asks for one approval for each kind of
-change, because typing an answer for each item is too much work. It becomes: every item gets its own
-answer, from the list or in words, and in words one answer may cover a kind of change, such as "yes
-to the tag edits". One answer for everything still does not cover a discard: the agent asks for
-those again, naming each. The rest of the rule stays. So in Codex and Pi an audit takes no more
-typing than today.
+change, because typing an answer for each item is too much work. Its first two sentences become:
+
+> **An audit asks before changing the board**, with the `settle-audit` choice, for every item it
+> recommends a change to. Each item gets its own answer, picked or in words. In words, one answer may
+> cover one kind of change, such as "yes to the tag edits", or the discards when the question named
+> each of them. Asking once for everything is a blanket yes on decisions that deserve thought: when
+> the person says yes to everything, ask again by kind. Discard an item only when the answer says so, or
+> is "Do what the audit recommends" for an item whose note begins with "Discard:". Otherwise ask again,
+> naming it. Ask in words about a finding that belongs to no item.
+
+The rest of the rule stays. So nothing that is refused today is accepted, and in Codex and Pi an audit
+takes no more typing than today. The audit begins each note with the kind of change, such as "Discard:"
+or "Tag:", and names every kind when it recommends several
+for one item, a discard first. The instruction of `recommend`
+repeats the sentence on discarding.
 
 **6. The list in Claude Code.** It is part of TCW-270's mod and starts under the same conditions. A
 new setting, `choices`, on by default, turns off this part alone. The mod names only events that
@@ -148,28 +167,37 @@ Claude Code 2.1.299 knows.
 - **Noticing a choice.** When `tcw work choice` succeeds in the main conversation, the mod runs the
   same command with `--json`, in the folder the session was in before the call and with the same
   `-C`. The name `tcw` must stand where a command starts, as in TCW-272. Output shortened by a pipe
-  does no harm, since the mod does not read it. The last such command counts.
-- **When it cannot tell.** If the command line also changes folder (`cd`), or an argument holds a
-  shell variable or another command, the mod does nothing, and the person answers by typing.
+  does no harm, since the mod does not read it. It notices only a choice asked about two or more items.
+- **What it can read:** plain words, text in single quotes, text in double quotes without `$` or a
+  backquote, an apostrophe written `'\''`, any character after a backslash, and a command split over
+  lines with a backslash at each end. Forty items with notes are written that way.
+- **When it cannot tell,** because the command line also changes folder (`cd`), or an argument holds a
+  shell variable or another command, the earlier choice is no longer offered. `/tcw-choices` then says
+  that a newer choice was asked which cannot be shown, and to answer it in the chat.
+- **A choice asked again** with the same name and the same items keeps the answers already given.
+- **A new choice while the pane is open** waits. The pane says that a newer one was asked, and
+  `/tcw-choices` opens that one after the pane is closed.
 - **Telling the person.** At the end of that turn one dim line in the chat says "To answer from a
-  list, type /tcw-choices". The model does not receive it
-  (documented). Nothing opens by itself (D6), and the strip
+  list, type /tcw-choices". The model does not receive it (documented). The mod has one listener for the
+  end of a turn, shared with TCW-272, because a second one stops the whole mod from loading (tested). Nothing opens by itself (D6), and the strip
   above the prompt stays TCW-271's.
 - **Until when.** `/tcw-choices` opens the last choice asked, answered or not, until another is asked
   or the conversation is cleared. With none, it says so. The choice and the answers are kept with
-  the conversation under a key of their own. They return after resuming in the versions TCW-271
-  names, from 2.1.333 on.
+  the conversation, as TCW-271's list is, under a key of their own, so they survive compaction. They
+  return after resuming in the versions rule 8 of TCW-271's spec names, the first tried being 2.1.333.
 
-**7. Answering.** The pane is TCW-270's, with its size rules. It asks about one item at a time, or, for a
-choice asked without items, once and without the rows that concern an item.
+**7. Answering.** The pane is TCW-270's, with its size rules. It asks about one item at a time.
 
 - The line above the options gives the place, the item and what it is about, such as "3 of 12,
   TCW-40, Discard: done in TCW-38". That is the note, or without one the title from TCW-270's list. The
   question, title and note stand above it in full where there is room.
-- Up and Down choose, and Enter answers and goes on. After the options come "No answer now", "Read this
-  item", which opens it as in TCW-270 with `b` to return, and "Go back" to the item before. These are
-  rows because a letter key does nothing while a list has the keyboard (tested). On an item already
+- Up and Down choose, and Enter answers and goes on. After the options come "No answer now", "What these
+  options mean" and "Go back" to the item before. These are rows because a letter key does nothing while a list has the keyboard (tested). On an item already
   answered, the list starts at that answer.
+- "What these options mean" shows each option's label and whole description, wrapped, and `b` returns.
+  For an option of the project's own it also shows the whole instruction, and in the list its label is
+  followed by "(this project's)". So a label such as "Leave it as it is" cannot hide an instruction
+  that does something else. A person whose list shows no such mark has TCW's own options.
 - Where the list has more rows than the pane, the last row that fits is "More", which shows the rest.
   Before 2.1.334 a pane at 80x24 has 6 rows, and a longer list goes on below its edge unseen (tested).
 - After the last item, a final page counts the answers for each option, and the items without one. It
@@ -177,8 +205,9 @@ choice asked without items, once and without the rows that concern an item.
   never fills the box.
 - Closing the pane loses nothing. `/tcw-choices` goes on where the person was.
 
-**8. The message.** It is added after any text in the prompt box, on a new line. The pane then closes,
-and the person reads it, changes it if they like, and presses Enter:
+**8. The message.** It is added after any text in the prompt box, on a new line. The pane stays,
+and says "In the prompt box. Press Esc to go there.", because a second Enter right after the first would
+otherwise send the message unread (tested). The person goes to the box, reads it, changes it if they like, and presses Enter:
 
 ```text
 Answers to the TCW choice settle-audit:
@@ -189,10 +218,12 @@ No answer: TCW-41
 
 - An item is named by its ticket key when TCW-270's list has one for it, and otherwise as the agent
   named it. Titles and notes are left out: other people or the agent wrote them, and the message
-  counts as the person's own words. With no items, the one line is "- In this session (here)".
+  counts as the person's own words. "Do what the audit recommends" for an item whose note begins with
+  "Discard:" is written "Do what the audit recommends: discard it (recommend)".
 - The message never says who decided (S-1). The agent has the instructions from the command.
-- If Claude Code refuses the text, as it does while a dialog is open, the pane stays, says so, and
-  shows the message to type.
+- If Claude Code refuses the text, as it does while a dialog is open, the pane says so, and shows the
+  message to type. When it cannot say whether the text arrived, the pane says to look in the box first.
+- `/tcw-choices` on a choice already put in the box says when that was.
 
 **9. A rule of the earlier items changes.** TCW-270's criterion 15 forbids `$.prompt.fill`, and
 TCW-271's criterion 14 and TCW-272's criterion 14 repeat it. D1 allows filling the box, and TCW-267's
@@ -261,7 +292,8 @@ This adds no setup to that document.
 2. With the list `inherit: true` and an option `keep` of the project's own under `settle-audit`, both
    forms show four options in TCW's order, with only `keep` changed. The mod's list shows the same.
    With a list that has no `inherit: true`, only the project's options appear. With `inherit: true`
-   last, the project's come first.
+   last, the project's come first. In both forms, and in the mod's list, exactly the project's options are
+   marked as its own.
 3. `tcw validate` exits 1 and names the key for each of: an unknown choice; a value that is not a list; an
    option with a missing, extra, blank or over-long field; a label of two lines; an ID used twice; a second
    `inherit: true`; `builtin: true`; and an option holding each of the six keys rule 2 refuses. An
@@ -272,32 +304,36 @@ This adds no setup to that document.
 5. `tcw work choice` accepts a ticket key, an id-path of a nested item, a full identifier, a full
    identifier with a key, and another project's full identifier, with the store in a second repository, and
    with Jira unreachable. Each error of rule 3 gives the exit code stated and nothing on standard
-   output.
+   output. A note with a line break is printed on one line, and `<item>=` prints no note.
 6. A choice set to `[]` prints nothing on standard output, a note on standard error, and exits 0. In
    Claude Code no line about `/tcw-choices` then appears.
-7. The three places of rule 4 name the command, and no other shipped text states a default option's
-   label. The text form holds every rule for the agent that rule 3 names. The `work` skill holds rule
-   5, including that one answer for everything does not cover a discard. The instruction of `work`
-   says that it is no word to leave a stage the backend keeps.
+7. The three places of rule 4 name the command and single quotes, and state no default option's label. The text form holds every rule for the agent that rule 3 names. The `work` skill holds the
+   text of rule 5 word for word, and the instruction of `recommend` its sentence on discarding. The
+   instruction of `work` says that it is no word to leave a stage the backend keeps.
 8. With `choices` off, with `interface` off, under `claude -p` and outside a TCW project there is no line,
    no `/tcw-choices` and no extra `tcw` process. With `choices` off, `/tcw-work-item` works.
 9. Each of these in the main conversation makes `/tcw-choices` show the right items and options:
    the plain command; one with a note in single quotes and one in double quotes; one with
-   `tcw -C <folder>`; one piped into `tail -1`; and one run after an earlier command changed
-   folder. Each of these leaves the last choice as it was: the command run by a subagent; one that failed;
-   `cd <folder> && tcw work choice …`; one with `$ITEMS`; and `echo "tcw work choice pick-items"`.
+   `tcw -C <folder>`; one piped into `tail -1`; one run after an earlier command changed
+   folder; and one with 40 items over 40 lines, with an apostrophe in a note. Each of these leaves the last
+   choice as it was: the command run by a subagent; one that failed; one about a single item; and
+   `echo "tcw work choice pick-items"`. After `cd <folder> && tcw work choice …` and after one with `$ITEMS`,
+   `/tcw-choices` offers no list and says to answer in the chat. The same choice asked again about the same
+   items keeps its answers. A choice asked while the pane is open leaves the pane's rows as they were.
 10. At 80x24 and at 160x50, in fullscreen display mode and with `CLAUDE_CODE_NO_FLICKER=0`, which turns
     it off, using only the keyboard: a person answers 12 items with a note each, seeing each item's key
-    and the start of its note while choosing; goes back and changes the fifth; reads one item and returns; leaves
-    one without an answer; closes and reopens the pane without losing an answer; and puts the message in the
+    and the start of its note while choosing; goes back and changes the fifth; reads the whole description of every
+    option, and the instruction of one that is the project's own; leaves one without an answer; closes and reopens the pane without losing an answer; and puts the message in the
     prompt box. The message is exactly as rule 8 says, and nothing was sent. The same holds in 2.1.299 and
     in one version from 2.1.314 to 2.1.333, where every row of the list can be reached and seen.
-11. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box.
+11. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box. Pressing it
+    twice within a tenth of a second on "Put these answers in the prompt box" fills the box once and sends
+    nothing.
 12. With "Also, thanks." in the prompt box, the message follows it on a new line. After Enter, the model
     receives one message with both, not marked as a plugin's. While a permission question is open, the box
     is unchanged, and the pane says why.
-13. After `/clear`, `/tcw-choices` says that there is no choice. After resuming, it shows the last one
-    with its answers. TCW-271's question list is the same before and after all of this.
+13. After `/clear`, `/tcw-choices` says that there is no choice. After `/compact`, after resuming with
+    `--continue` and after `/resume`, it shows the last one with its answers. TCW-271's question list is the same before and after all of this.
 14. An item whose title and note hold marker words gives a message without them.
 15. `claude plugin validate` reports no error and lists no `$.prompt.submit` and no `$.session.send`. The
     mod's source calls `$.prompt.fill` in exactly one place. The tests that hold TCW-270's criterion 15 are
@@ -336,8 +372,6 @@ TCW-267's criterion 7 is held by 2 and 3, its criterion 4 by 15, and its criteri
   the choices.
 - **A question may show twice,** in TCW-271's strip and as a choice, since agents are told to list whatever
   waits for the person. Answering the choice answers the question, and the agent closes it.
-- **A quick Enter after the box is filled sends the message.** Criterion 11 covers a held key, not a second,
-  deliberate press.
 - **A note can mislead,** since the agent writes it. "Do what the audit recommends" then approves what the
   report says, so the audit's own rules on evidence still matter.
 - **The mod interface may change.** All calls to it stay in `hooks/mod/`.
@@ -365,5 +399,6 @@ same results unless said here.
 - Rows and the line above them are cut at the edge with "…", not wrapped.
 
 Not tried: a real model, the desktop app, VS Code, Windows, mouse clicks on a row, filling the box while a
-dialog is open (documented as refused), "Read this item", and resuming. That kept data survives resuming from
+dialog is open (documented as refused), "What these options mean", a command over several lines, compaction,
+and resuming. That kept data survives resuming from
 2.1.333 is TCW-271's finding, not repeated here.
