@@ -7,6 +7,10 @@ fullscreen display mode the view is beside the chat from 110 columns on, and tak
 **strip** is the few rows above the prompt that count the questions. D1 to D8 are the shared decisions in TCW-267's
 spec. "Tested" means a run described under [Notes](#notes).
 
+**Changed 2026-12-23,** after a review: a field in which the person types 1 takes the place of the button, so that no
+Enter can send the message unread (rules 1, 2 and 4); what counts as sent (rule 5); putting answers twice (rule 4);
+closed questions with an answer, two terminals and long lists (rule 3); and the strip after putting (rule 1).
+
 **This spec leaves out one part of the request:** the list of work items that wait for a person. The requester
 decides on that. See [Work items that wait](#work-items-that-wait).
 
@@ -52,7 +56,7 @@ prompt.
 
 ```text
 │ Questions for you: 4 open, 1 assumed
-│ [ Put my answers in the prompt ]  2 written, nothing sent yet
+│ 2 written, not sent. Go up here: 1 puts them in the prompt:
 │ 1 Export of prices
 │   1.1 Should the export show prices in euros only?
 │     Your answer: Yes
@@ -79,27 +83,43 @@ prompt.
 - The line of keys names only what works: "Esc: the prompt" beside the chat, where Escape leaves the view open, and
   "PgDn, PgUp: scroll" only when the chosen question does not fit. The lines that said to type a number in the
   prompt and named keys for scrolling go. Answering by number in the chat works as before.
-- The button is always there, dim and with "none written yet" when there is nothing to put. Where the top of the
-  view can scroll away, a line at the chosen question says "2 written, nothing sent yet: the button is above the
-  first question".
+- The **top line** is a field too, for one key: typing 1 there puts the answers in the prompt (rule 4). It is always
+  there, and says "No answer written yet" when there is nothing to put.
+- Where the top can scroll away, as in a box of six rows, a line at the chosen question says from the start "After
+  the last question: Enter, then 1 puts all in the prompt", with "2 written." before it once there are any.
 - Work items that questions are about are listed after the questions, and open as today.
 - The strip is not drawn while the view is on screen, in any size. Today it repeats the questions under the box.
+  Its first row ends with "2 answers not sent". Once they are in the prompt it says instead "2 answers put in the
+  prompt: change them there, Enter sends them", without naming the command: typed after the answers,
+  `/tcw-questions` would be sent with them. In a narrow window only that sentence is in the row. The strip is also
+  drawn when no question waits and an answer was not sent.
+- The letters that TCW-271's view has, "w" for the whole window and "n" and "p" for parts, go here: in a field
+  they are text. The list is not cut into parts. One of 160 long questions, near the longest that is kept, and one
+  of 900 short ones were drawn, typed in and gone through to the end in the newest version and 2.1.325, and in
+  2.1.299, where only the first was gone through (tested).
 
 **2. The keys.**
 
-| Key                 | What it does                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Up, Down, Tab       | Go to the question before or after. From the first question, Up goes to the button. In an answer of several rows they first walk the rows. |
-| Enter in a field    | Keeps the answer and goes to the next question, and from the last one to the button. An empty field is passed over.                        |
-| Enter on the button | Puts the answers in the prompt (rule 4).                                                                                                   |
-| Escape              | Closes the box or the whole window. Beside the chat it gives the keyboard back to the prompt.                                              |
-| Page Down, Page Up  | Scroll. Typing brings the chosen question back into view.                                                                                  |
+| Key                   | What it does                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Up, Down              | Go to the question before or after. The top line comes before the first question. In an answer of several rows they first walk the rows. |
+| Enter in an answer    | Keeps the answer and goes to the next question, and from the last one to the top line. An empty field is passed over.                    |
+| 1 in the top line     | Puts the answers in the prompt (rule 4).                                                                                                 |
+| Enter in the top line | Goes back to the first question.                                                                                                         |
+| Escape                | Closes the box or the whole window. Beside the chat it gives the keyboard back to the prompt.                                            |
+| Page Down, Page Up    | Scroll. Typing brings the chosen question back into view.                                                                                |
 
+- The view names Escape only while it has the keyboard: in the prompt, Escape stops Claude.
+- Anything typed in the top line but 1 does nothing.
+- Tab goes on like Down, but also to the "✕" in the frame, where Enter closes the view. So the view does not name Tab.
 - All of these are Claude Code's own keys for fields and buttons. The mod names no event that 2.1.299 does not know.
   It hears `ui.focus`, which 2.1.299 knows and which says that the person went to another field (tested).
 - After each move the whole chosen question is brought into view, or its top when it is longer than the window.
-- Before 2.1.337 Page Down does nothing in a field. There all backgrounds are shown, and Page Down scrolls while the
-  button has the keyboard (tested in the box of 2.1.299 and the whole window of 2.1.334).
+- Before 2.1.337 Page Down does nothing in a field. There all backgrounds are shown, and only a button at the top
+  lets the keyboard scroll. So above the top line stands one: "To read long texts: PgDn, PgUp here. Enter here:
+  the first question". Down scrolls there too and does not go on, which is why it names Enter. The line of keys
+  then ends with "top row: read on". A background of 20 lines was read to its end this way, and the first question
+  answered after it, in 2.1.299 and 2.1.325 in the box and in 2.1.299 and 2.1.334 in the whole window (tested).
 - The view asks Claude Code for as many rows as the window has. In 2.1.299 and 2.1.325 the box then has 11 rows at
   80x24, and not 6. In fullscreen display mode those versions keep 6 rows, which hold the chosen question, its field
   and the two lines under it (tested).
@@ -110,26 +130,40 @@ prompt.
   agent is shown it: not in a tool's answer, a note or after a compaction.
 - **Changing** one is going back to its field. **Removing** one is emptying the field. Blanks alone are no answer.
 - **When it is kept:** on leaving the field, on Enter, when the view closes, and when no key was pressed for a
-  second. While the person types, the text is kept apart and nothing is drawn again: with a list near its longest,
-  drawing at each letter lost letters in 2.1.299 (tested).
-- **Rows keep their place while the view has the keyboard.** Claude Code remembers the field by its place in the drawing, not by its name. When an agent closed question 1.1 while someone typed an
-  answer to 2.1, the rest of the answer went to 2.2. When a button appeared above the fields, the rest of the typing
-  went to the prompt (both tested). So:
+  second. The question file is then written too. While the person types, the text is kept apart and nothing is
+  drawn again: with a list near its longest, drawing at each letter lost letters in 2.1.299 (tested).
+- **Rows keep their place while the view has the keyboard.** Claude Code remembers the field by its place in the
+  drawing, not by its name. When an agent closed question 1.1 while someone typed an answer to 2.1, the rest of
+  the answer went to 2.2. When a button appeared above the fields, the rest of the typing went to the prompt (both
+  tested). So:
     - a new question comes after all others, whatever its number;
     - a question the agent closes stays where it is, with "Claude closed this question as answered.";
     - nothing that can be chosen appears or goes away above a field;
     - the usual order returns once the view no longer has the keyboard.
-- **A question closed with an answer that was not sent** stays in the view, after the others, with "Claude closed
-  this question as withdrawn. Your answer below was not sent." It goes when the answer is sent or removed.
+- **A question closed with an answer that was not sent** still counts as one that the person has to do with. It
+  stays in the view, after the others, with "Claude closed this question as withdrawn. Your answer below was not
+  sent." It goes when the answer is sent or removed. Three places of TCW-271 would lose it, and exempt it:
+  `withoutOldTexts` (`hooks/mod/questions.ts:317`), which takes the text of all but the 20 questions closed last;
+  `joinQuestions` (`:160`) with `canBeBrought` in `hooks/mod/saved.ts`, which bring back only questions that wait;
+  and the strip, which is drawn only when one waits. One function names the questions that wait or hold such an
+  answer, and these three use it. What Claude is told still counts only those that wait.
 - **Closing the view, `/exit`, `/resume`, and loading the mod again** keep all answers (tested). After `/clear` they
   come back with `/tcw-questions back` (tested), under the questions' new numbers if those change. The strip's first
-  row ends with "2 answers not sent", so a person who closed the view knows of them.
-- **When Claude Code is killed,** what was typed since the last keeping is lost.
+  row says how many are not sent, so a person who closed the view knows of them.
+- **When Claude Code is killed,** what was typed in the last second is lost.
+- **Two terminals on one conversation.** An answer is no change of the list: it leaves the list's time as it is,
+  and does not write TCW-272's shared entry. It is written to the question file only when the file holds the same
+  list, by that time. So an answer typed in a terminal with an older list does not overwrite newer questions
+  (tested). It stays in that terminal, and reaches the file with its next message. The same check covers a person
+  who went back in the conversation and answered before sending anything.
 - **Going back in the conversation** brings the answers back as they were then, like the questions (tested). The
   guide says so.
-- **Length.** The answers together may have 8,000 characters, as they are stored, so that the list stays within the
+- **Length.** The answers together may have 8,000 characters, as they are stored, with
+  the texts that rule 5 keeps, so that the list stays within the
   100,000 that TCW-271 can read back. They do not count towards its limit of 90,000 for new questions. What goes
   beyond is cut, and a line under the field says so, and to type a longer text in the prompt.
+  When `/tcw-questions back` would take the answers past 8,000, it brings nothing back and says why, as it does for a
+  list that gets too long. Nothing is lost: after sending or removing some answers it works.
 
 **4. Putting them in the prompt.** All answers go as one text, each on its own line, in the order shown:
 
@@ -142,38 +176,48 @@ prompt.
   (tested).
 - An overruled assumption has the same form, such as "2.2. No, call it Prices". Claude's note already tells it that
   the question was assumed.
-- **Text already in the prompt** is kept, and the answers follow on a new line. If the text put there before is
-  still in it unchanged, the new text takes its place, so that putting twice, or changing an answer in between,
-  gives no second copy. What the person typed around it stays, and so does a long pasted text that Claude Code shows
-  as `[Pasted text #1 +39 lines]` (all tested). To do this the mod reads the prompt box, only when the button is
-  pressed. The guide says so.
-- **Enter pressed twice or held down sends nothing.** Filling the prompt gives it the keyboard (tested), so another
-  Enter would send the message unread. The mod therefore waits until the button was not pressed for 0.4 seconds.
-  Holding Enter for about two seconds, from the first field on, put the text in once and sent nothing (tested in
-  four set-ups).
+- **Text already in the prompt** is kept, and the answers follow on a new line. If the lines put there before
+  still stand whole and unchanged, the new ones take their place. So putting twice, or changing an answer in
+  between, gives no second copy, and text on lines of its own stays, as does a long pasted text shown as
+  `[Pasted text #1 +39 lines]`. If the person added something on one of these lines, nothing is replaced, and the new lines
+  follow after what is there (all tested). To do this the mod reads the prompt box, only when 1 is typed. The
+  guide says so.
+- **Why 1 and not Enter.** Filling the prompt gives it the keyboard, also when the view is left open (tested in
+  four set-ups). With a button, a second Enter then sent the message unread. Waiting until Enter was let go rests
+  on the time a keyboard waits before it repeats a key, which people set, from 0.2 to about 2 seconds. With 1 it
+  cannot happen: Enter held down in the top line for 0.25, 0.5 and 1 second and then repeated put nothing in the
+  prompt and sent nothing, in six set-ups. When 1 is held down, more of them follow the last answer in the
+  prompt, where they are seen, and nothing is sent (tested).
 - Then the box or the whole window closes, and the person sees the prompt with their text. Beside the chat the view
-  stays, and says "2 put in the prompt. Enter there sends them."
-- **When Claude Code refuses the text,** as it does while a permission question waits (tested), the view stays, and
-  says "Claude Code did not take them. They are kept here."
+  stays, and its top line says "2 put in the prompt: Enter there sends them."
+- **When Claude Code refuses the text,** as it does while a permission question waits (tested), the view stays,
+  and the top line says "Claude Code did not take them now. They are kept here. To try again, press 1". When
+  Claude Code cannot say whether the text arrived, the view stays too, and says to look in the prompt first.
 
-**5. After sending.** An answer that was put in the prompt counts as sent when a message of the person's names its
-question's number. Its field is then empty, and the question says "Your answer went out at 14:05. Claude has not
-closed the question yet." until the agent closes it. If the agent leaves it open, because the answer was unclear,
-the person can answer again. An answer whose line the person took out of the prompt before sending stays, as not
-sent. A message that names a question whose answer was not put in the prompt changes nothing in the view.
+**5. After sending.** An answer counts as sent when a message of the person's has a line that starts with its
+question's number and a point, such as "1.2. Only the finance team". "What do you mean by 1.2?" and "version 1.2" are
+no such lines, and leave the answer as it is, also when the prompt was emptied before (tested).
+
+- The field is then empty, and the question says "You answered this at 14:05. Claude has not closed it yet." until the
+  agent closes it. If the agent leaves it open, because the answer was unclear, the person can answer again.
+- **When the person changed the line in the prompt,** or typed another answer with that number by hand, it counts
+  as sent too, since the question was answered. The question then also shows the text that was in its field: "Your
+  message did not have what was written here: Only the finance team" (tested). So nothing goes without a word.
+- An answer whose line the person took out before sending stays, as not sent (tested).
+- A message sent while Claude works counts in the same way (tested).
 
 **6. One function writes the prompt box.** `putInPrompt` in a file of its own, `hooks/mod/prompt.ts`, is the only
-code that calls `$.prompt.fill` and `$.prompt.read`. It takes a text and the text it put there before, and says
-whether Claude Code took it. It holds the wait of rule 4 too. TCW-282 uses it for its message. Its rule 3 leaves the
-view open so that a second Enter sends nothing. With the wait that reason is gone, so TCW-282's plan can close the
-view in the same way.
+code that calls `$.prompt.fill` and `$.prompt.read`. It takes a text and the text it put there before, and gives
+one of three results: it is in, Claude Code refused it, or Claude Code did not say. TCW-282 uses it for its
+message. Its rule 3 let the view stay open so that a second Enter sends nothing. That does not hold (rule 4), so
+its spec was corrected on 2026-12-23 to use 1 as well.
 
 TCW-270's criterion 15 forbids `$.prompt.fill`, and TCW-271's and TCW-272's criterion 14 repeat it. It changes to:
 `claude plugin validate` lists no `$.prompt.submit` and no `$.session.send`, and lists `$.prompt.fill`, with
-`putInPrompt` as the only function that makes it. That command prints the names of the functions that make a call (tested). `REFUSED`
-in `scripts/test_mod.py:32` loses `$.prompt.fill`, and `problem_with` gains the check. `tests/test_test_mod.py:20`
-keeps the two other calls, and gains three cases: through `putInPrompt` passes; through another name, or that one
-and another, is refused; with no name is refused.
+`putInPrompt` as the only function that makes it. That command prints the names of the functions that make a call
+(tested). `REFUSED` in `scripts/test_mod.py:32` loses `$.prompt.fill`, and `problem_with` gains the check.
+`tests/test_test_mod.py:20` keeps the two other calls, and gains three cases: through `putInPrompt` passes;
+through another name, or that one and another, is refused; with no name is refused.
 
 ### Work items that wait
 
@@ -197,6 +241,9 @@ This item's title then loses its second half either way.
   answer beside a row.
 - **Showing every background.** Simplest, but in the box the chosen question stood in the last rows, with its
   background out of sight.
+- **A button, with a wait until Enter is let go.** Rule 4 says why not.
+- **Escape puts the answers in the prompt.** It needs no line at the top. But a person who only wants to look at
+  the chat would find text in the prompt, and beside the chat no event of 2.1.299 says that the view was left.
 - **Enter in an empty field puts the answers in the prompt,** as the request has it. Someone passing over a question
   would do it by accident.
 - **Keys taken from Claude Code with `ui.key`.** 2.1.299 and 2.1.325 do not know it and would not load the mod
@@ -218,8 +265,7 @@ store holds or reads them.
 - **S-1:** the message holds the person's own words and never says who decided.
 - **S-2:** Codex and Pi have no such view, and no shared text relies on it.
 - **S-3, S-8, S-13:** no difference between the backends, and it works offline and without work items.
-- **S-4, S-7:** answers belong to a session's list. With one conversation open in two terminals, TCW-271's rule 10
-  holds for the answers too.
+- **S-4, S-7:** answers belong to a session's list. Rule 3 says what holds for one conversation in two terminals.
 - **S-5, S-6:** the setting `questions` turns this off with the list. Without a screen there is no view.
 - **S-9:** the question file gets optional fields and keeps its shape number. TCW-271's code ignores them.
 - **S-10, S-11, S-12:** no file in a project, no git and no program is used.
@@ -234,41 +280,56 @@ at 80x24, in the box and in fullscreen display mode.
 
 1. In the three sizes and in the old versions, `/tcw-questions` with five questions opens with the keyboard in the
    first field. On screen are the chosen question, its field, and the line that names Up, Down and Esc. In the three
-   sizes the button is too. Every key the view names does what it says.
+   sizes the top line is too. Every key the view names does what it says.
 2. In the same set-ups, with the keyboard alone: 1.1 is answered, 1.2 passed over with Down, 1.3 answered, 1.1
-   changed and 1.3 emptied. The button puts exactly the changed 1.1 in the prompt. Nothing was sent.
+   changed and 1.3 emptied. Typing 1 in the top line puts exactly the changed 1.1 in the prompt. Nothing was sent.
+   In a box of six rows the chosen question says from the start how the answers get to the prompt.
 3. With 12 questions, each with 20 lines of background, Down and Enter go through all of them. Each time the chosen
    question's text and field are on screen, and no other question shows its background. The last line of the first
    and twelfth background can be read with the keyboard, in the old versions too.
 4. While a person types 36 letters into 2.1, one every 0.2 seconds, the agent in turn closes 1.1, closes 2.1, and
    adds 1.4 and 3.1. All letters are in 2.1 each time, and none is in the prompt. The same holds in 2.1.299.
-5. In a list of at least 85,000 characters, 40 letters typed at once are all in the field, in 2.1.299 and the
-   newest.
+5. In a list of 160 questions and at least 85,000 characters, and in one of 900 short questions, 40 letters typed
+   at once are all in the field, and the last question can be answered, in the old versions and the newest.
 6. Two answers are there after each of: Escape and opening again; `/exit` and `--continue`; `/clear` and
    `/tcw-questions back`; `/clear` and `/resume`; `/reload-plugins`; and a kill two seconds after the last key. In
    all but the last, the second one was still being typed. After Escape the strip's first row says "2 answers not
    sent".
-7. A question with an answer that the agent closes stays in the view with the sentence of rule 3, also after opening
-   it again, until the answer is sent or removed.
+7. The agent closes 1.1, which has an answer, and every other question, and then 24 later ones. 1.1 keeps its text
+   and answer, the strip says "1 answer not sent", and after `/clear`, `/tcw-questions back` brings it back with
+   both. It goes once the answer is sent or removed. No note, tool's answer or text after a compaction names it as
+   waiting.
 8. With "Also, thanks." in the prompt, the answers follow on a new line. After an answer was changed and put again
-   there is one copy, and text typed after it is still there. A pasted text of 40 lines in the prompt reaches the
-   model whole.
-9. Enter pressed twice 0.05, 0.15 and 0.3 seconds apart on the button, and held for two seconds from the first field
-   on, puts the text in once and sends nothing. One more Enter, a second later, sends it.
-10. While a permission question waits, the button leaves the prompt as it was, the answers stay, and the view says
+   there is one copy, and text on lines after it is still there. After " thanks" was typed behind "1.1. Yes" and
+   1.1 changed to "Yes!", the prompt has "1.1. Yes thanks" and, on the next line, "1.1. Yes!". A pasted text of 40
+   lines reaches the model whole.
+9. In the three sizes and the old versions, Enter is held in the top line with two answers written: pressed once,
+   then, after a first pause of 0.25, 0.5 and 1 second, every 0.03 seconds for a second. The prompt stays empty
+   and nothing is sent. Then 1 puts the text in once, and one Enter sends it.
+10. While a permission question waits, 1 leaves the prompt as it was, the answers stay, and the view says
     so.
 11. The request to the model after sending is the same as when the same text was typed by hand. No request holds an
     answer that was not sent, also after `/compact` and after a tool of TCW-271 was called.
-12. After sending 1.1 and 1.2, with the line of 1.3 taken out by hand: 1.1 and 1.2 say when the answer went out,
-    with an empty field, until they are closed. 1.3 still has its answer, as not sent.
+12. 1.1, 1.2 and 1.3 are put in the prompt, the line of 1.2 is changed and that of 1.3 taken out, and the message
+    is sent. 1.1 says when it was answered, with an empty field. 1.2 says so too, and shows the text it had. 1.3
+    has its answer, as not sent. When the prompt is emptied instead, "What do you mean by 1.2?" and "version 1.2"
+    change nothing.
 13. An answer to an assumed question is put in the prompt in the same form.
 14. A pasted answer of three lines keeps its lines. One of 9,000 characters is cut to 8,000, the view says so, and
     the question file can still be read.
 15. While the view is on screen in any size there is no strip, and it is back when the view closes.
 16. TCW-270's criterion 15 holds as rule 6 words it, and nothing under `skills/` or `tcw/` changes. The texts
     TCW-271 gives Claude are unchanged.
-17. The guide says how to answer in the view, that answers are kept in the question file as plain text, that the mod
-    reads the prompt box when the button is pressed, what going back does, and what older versions lack.
+17. After 1 is typed the box and the whole window are closed, the prompt has the keyboard, and the strip says that
+    the answers are in the prompt and does not name `/tcw-questions`. Beside the chat the view is still open, and
+    its top line says it.
+18. An answer sent while Claude works reaches the model with exactly one note, and counts as sent.
+19. With one conversation open in two terminals, the agent in the first adds a question. An answer typed in the
+    second leaves that question in the file.
+20. `/tcw-questions back` that would take the answers past 8,000 characters brings nothing back, says why, and
+    works after answers were removed.
+21. The guide says how to answer in the view, that answers are kept in the question file as plain text, that the
+    mod reads the prompt box when 1 is typed, what going back does, and what older versions lack.
 
 ### Coverage
 
@@ -293,7 +354,11 @@ implement round. "-": the criterion does not reach the rule. Nothing is built, s
 | 14  | -    | -   | M    | M, H | -    | -   |
 | 15  | M, H | -   | -    | -    | -    | -   |
 | 16  | -    | -   | -    | -    | -    | P   |
-| 17  | P    | P   | P    | P    | -    | -   |
+| 17  | M, H | -   | -    | M, H | -    | -   |
+| 18  | -    | -   | -    | -    | M, H | -   |
+| 19  | -    | -   | M, H | -    | -    | -   |
+| 20  | -    | -   | M    | -    | -    | -   |
+| 21  | P    | P   | P    | P    | -    | -   |
 
 ## Risks
 
@@ -301,10 +366,8 @@ implement round. "-": the criterion does not reach the rule. Nothing is built, s
   brings the fault back. Criterion 4 and a test of the order guard it.
 - **A dialog takes the keyboard.** Beside the chat and in the box, a permission question that comes up while someone
   types waited until they left the view (tested). In the whole window this was not tried.
-- **An answer counts as sent when its number is in the message,** also when the person rewrote the line. The view
-  says that an answer went out, and not which.
-- **TCW-272's shared entry** is written when the list of questions changes. Answers must not count as a change for
-  it.
+- **A line that starts with a number and a point may be no answer,** such as "1.2. What would that cost?". The
+  field is then emptied, but the view shows its text until the agent closes the question.
 - **The mod interface may change.** All calls stay in `hooks/mod/`.
 
 ## Notes
@@ -325,6 +388,23 @@ and a local stand-in for the model. Unless said here, the runs were in 2.1.357.
 - **Escape while a permission question waits** first leaves the view, and then the question has the keyboard.
 - **Kept answers** were checked in 2.1.357 and, but for loading again, `/resume` and going back, in 2.1.299.
 
-Not tried: a real model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, a message sent
-while Claude works, an answer after `/compact`, and an answer whose question gets a new number when it is brought
-back.
+Run again on 2026-12-23 after the review, with the design as it stands here. The output is kept with the trial's
+programs, outside the repository:
+
+- Enter and 1 held, as in criterion 9: the box at 200x50, the whole window at 80x24 and beside the chat at 160x50
+  in
+  2.1.357, the box and six rows at 80x24 in 2.1.299, and the box at 80x24 in 2.1.325.
+- Reading a background of 20 lines, as rule 2 says.
+- Escape, `/exit` and `/resume`: the box at 200x50 and the whole window, and the box in
+  the old versions. A kill two
+  seconds after the last key: 2.1.357, 2.1.325 and 2.1.299.
+- After `/clear`, `/resume` and a kill, `--continue` opened the cleared conversation in 2.1.299 and 2.1.325.
+  `/tcw-questions back` brought all three answers back there.
+- 36 letters typed into 2.1 while the agent closed 1.1, added 1.4 and closed 2.1: the three sizes, 2.1.325, and
+  both displays of 2.1.299.
+- What counts as sent, 24 later closings and `back`: 2.1.357, and the box in 2.1.299. Two terminals, sending while Claude works, and added text: 2.1.357.
+- Beside the chat in 2.1.357, Ctrl+X, Tab went into the view also with text in the prompt.
+
+Not tried: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
+model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, an answer after `/compact`, and an
+answer whose question gets a new number when it is brought back.

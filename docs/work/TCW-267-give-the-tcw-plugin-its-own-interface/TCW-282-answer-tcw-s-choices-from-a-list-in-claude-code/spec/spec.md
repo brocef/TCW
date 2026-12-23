@@ -3,6 +3,10 @@
 _The design was approved on 2026-12-22 as part of TCW-273's spec, and moved here the same day when the
 requester split that item. Only numbers and references changed._
 
+**Corrected 2026-12-23:** the final page takes a typed 1 instead of a row, and the pane no longer stays open to
+keep a second Enter from sending (rules 2, 3 and 4, criterion 6). Tests for TCW-281 showed that filling the prompt
+box gives it the keyboard, also when the pane stays.
+
 Terms: a **choice** is a question TCW has an agent ask a person, with **options** to pick from. TCW-273
 defines both, with the command `tcw work choice` and the options a project sets. A **note** is one line
 the agent adds about an item. A **mod** is plugin code that runs inside Claude Code and can draw in its
@@ -24,7 +28,7 @@ Code's published types and not tried.
 
 ## Goals
 
-1. In Claude Code a person answers for two items or forty with the arrow keys and Enter, and sends one
+1. In Claude Code a person answers for two items or forty with the arrow keys, Enter and a 1, and sends one
    message.
 2. A person can read what an option will have the agent do before picking it.
 
@@ -84,14 +88,15 @@ Claude Code 2.1.299 knows.
   that does something else. A person whose list shows no such mark has TCW's own options.
 - Where the list has more rows than the pane, the last row that fits is "More", which shows the rest.
   Before 2.1.334 a pane at 80x24 has 6 rows, and a longer list goes on below its edge unseen (tested).
-- After the last item, a final page counts the answers for each option, and the items without one. It
-  has two rows, first "Go back" and then "Put these answers in the prompt box", so holding Enter down
-  never fills the box.
+- After the last item, a final page counts the answers for each option, and the items without one. Below them is
+  one line to type in, no list: "To put these answers in the prompt box, press 1. Enter goes back." So holding
+  Enter down never fills the box.
 - Closing the pane loses nothing. `/tcw-choices` goes on where the person was.
 
-**3. The message.** It is added after any text in the prompt box, on a new line. The pane stays,
-and says "In the prompt box. Press Esc to go there.", because a second Enter right after the first would
-otherwise send the message unread (tested). The person goes to the box, reads it, changes it if they like, and presses Enter:
+**3. The message.** It is added after any text in the prompt box, on a new line. Filling the
+box gives it the keyboard, and a second Enter would send the message unread, so the final page takes 1 and not
+Enter (tested for TCW-281). Then the pane closes, or stays beside the chat and says "In the prompt box: Enter there
+sends it." The person reads the message, changes it if they like, and presses Enter:
 
 ```text
 Answers to the TCW choice settle-audit:
@@ -112,8 +117,8 @@ No answer: TCW-41
 **4. A rule of the earlier items changes.** TCW-270's criterion 15 forbids `$.prompt.fill`, and
 TCW-271's criterion 14 and TCW-272's criterion 14 repeat it. D1 allows filling the box, and TCW-267's
 own criterion 4 forbids only `$.prompt.submit` and `$.session.send`. From this item on, one function of
-the mod may call `$.prompt.fill`, and only when the person has picked the row for it. TCW-281 needs the
-same.
+the mod may call `$.prompt.fill`, and only when the person has typed 1 for it. It is
+`putInPrompt` of TCW-281, which says whether the text is in the box, was refused, or may be there.
 
 ### Alternatives considered
 
@@ -166,9 +171,9 @@ This adds no setup to that document.
    option, and the instruction of one that is the project's own; leaves one without an answer; closes and reopens the pane without losing an answer; and puts the message in the
    prompt box. The message is exactly as rule 3 says, and nothing was sent. The same holds in 2.1.299 and
    in one version from 2.1.314 to 2.1.333, where every row of the list can be reached and seen.
-6. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box. Pressing it
-   twice within a tenth of a second on "Put these answers in the prompt box" fills the box once and sends
-   nothing.
+6. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box. Holding it
+   down on the final page, with a first pause of 0.25, 0.5 and 1 second, puts nothing there and sends nothing. Then
+   1 fills the box once.
 7. With "Also, thanks." in the prompt box, the message follows it on a new line. After Enter, the model
    receives one message with both, not marked as a plugin's. While a permission question is open, the box
    is unchanged, and the pane says why.
@@ -230,7 +235,7 @@ same results unless said here.
   until each visit used a list of its own.
 - Rows and the line above them are cut at the edge with "…", not wrapped.
 
-Not tried: a real model, the desktop app, VS Code, Windows, mouse clicks on a row, filling the box while a
+Not tried: the final page with a line to type in, a real model, the desktop app, VS Code, Windows, mouse clicks on a row, filling the box while a
 dialog is open (documented as refused), "What these options mean", a command over several lines, compaction,
 and resuming. That kept data survives resuming from
 2.1.333 is TCW-271's finding, not repeated here.
