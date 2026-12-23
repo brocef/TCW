@@ -1,5 +1,6 @@
 import type { EngineInterface } from "claude-code"
 
+import { whyNoAnswer } from "./programs"
 import type { Comment, DocumentFile, ItemCopy, ListedItem } from "./types"
 
 /** What `tcw` answered, or one sentence a person can act on. */
@@ -167,12 +168,12 @@ async function runTcw(
             timeoutMs: TIME_LIMIT_SECONDS * 1000,
         })
     } catch (error) {
-        const reason = String(error instanceof Error ? error.message : error)
-        if (/still running/.test(reason)) return failed(SLOW)
+        const why = whyNoAnswer(error)
+        if (why.kind === "slow") return failed(SLOW)
         return failed(
-            /ENOENT|not found/i.test(reason)
+            why.kind === "missing"
                 ? MISSING
-                : `tcw could not be started: ${reason}`
+                : `tcw could not be started: ${why.reason}`
         )
     }
     if (done.exitCode !== 0) {
