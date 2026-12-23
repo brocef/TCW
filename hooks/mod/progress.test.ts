@@ -273,6 +273,23 @@ test("a later list counts again, once the item was read at another stage", async
     expect(told(store)[0]).toBe("spec")
 })
 
+test("what was read counts for more than what a move printed before", async ($, on) => {
+    const { start, run, type, all, store, tool, panes } = viewing(on)
+    await start($)
+    tool.answer = () => ({ result: "", text: "plan" })
+    await run($, "tcw work advance APP-2")
+    expect(told(store)[0]).toBe("plan")
+    // Sent back meanwhile, so the list is right again and not late.
+    all.show = () => at("spec")
+    await type($)
+    expect(told(store)[0]).toBe("spec")
+    // A list read later, with the view closed, does not bring the printed one back.
+    panes.length = 0
+    tool.answer = () => ({ result: "", text: "" })
+    await run($, "tcw work edit APP-3 --tag cli")
+    expect(told(store)[0]).toBe("spec")
+})
+
 test("the others learn that a blocker is finished when it was read", async ($, on) => {
     const { start, run, type, all, store } = viewing(on)
     all.list = () =>

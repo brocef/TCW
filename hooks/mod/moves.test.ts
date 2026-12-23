@@ -106,6 +106,14 @@ const CASES: [string, Case, Outcome | null][] = [
         REFUSED,
     ],
     [
+        "also where this one could have come there",
+        {
+            command: `tcw work advance APP-2 | tail -1; ${MOVE} | tail -1`,
+            text: "review\nno plan is written",
+        },
+        REFUSED,
+    ],
+    [
         "the folders of an item are no stages it moved to",
         {
             command: `${MOVE} | tail -2; ls docs/x`,

@@ -125,6 +125,10 @@ search can lag behind a move. So the printed text counts too.
 - When the shell command holds only one move, and prints a new stage on a line of its own, that move happened, whatever
   the exit code: a later command in the same line can end with 3 too. With two moves the exit code counts, because
   the first can print its stage and the second be refused (added 2026-12-23).
+- A printed stage counts only when the output has one such line for each move, and when the item can have come there: a
+  later stage, or `implement` after a rejection. Otherwise it may be another item's stage, or a folder that `ls` named.
+  Exit code 3 and the list then decide. Where the output names a stage and it is not clear whose it is, or where nothing
+  was printed at all, an unchanged list says nothing, since it may be late (added 2026-12-23).
 - A command started in the background is not judged, since its result comes later.
 - The text goes when a later move succeeds or another item is in hand. The mod never asks
   whether a move would succeed (D7).
