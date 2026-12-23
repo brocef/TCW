@@ -61,8 +61,9 @@ Claude Code 2.1.299 knows.
 - **A new choice while the pane is open** waits. The pane says that a newer one was asked, and
   `/tcw-choices` opens that one after the pane is closed.
 - **Telling the person.** At the end of that turn one dim line in the chat says "To answer from a
-  list, type /tcw-choices". The model does not receive it (documented). The mod has one listener for the
-  end of a turn, shared with TCW-272, because a second one stops the whole mod from loading (tested). Nothing opens by itself (D6), and the strip
+  list, type /tcw-choices". The model does not receive it (documented). The mod may have
+  only one listener for the end of a turn, because a second one stops the whole mod from loading (tested).
+  TCW-272 no longer needs one (changed 2026-12-23). Nothing opens by itself (D6), and the strip
   above the prompt stays TCW-271's.
 - **Until when.** `/tcw-choices` opens the last choice asked, answered or not, until another is asked
   or the conversation is cleared. With none, it says so. The choice and the answers are kept with

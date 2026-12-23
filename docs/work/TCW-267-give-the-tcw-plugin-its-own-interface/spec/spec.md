@@ -125,13 +125,17 @@ on, how to carry out an item's stages, and what to do with each item in a
 backlog audit. C5's spec settles the exact key, and whether a project may attach
 a choice of its own to a stage.
 
-**D4. Sessions share status through the mod's own storage.** Each session writes
-one entry: its ID, project, folder, item, stage, number of open questions,
-whether it is working, waiting for the person or idle, and the time.
-It renews the entry every minute while open and removes it on exit. An entry not
-renewed for 3 minutes is shown as "not responding", and is deleted after 24
-hours. The list covers sessions in the same project unless the person asks for
-all. No question text or item content is stored in an entry.
+**D4. Claude Code says which sessions are open, and the mod's own storage what each works on.** The mod reads
+`claude agents --json` for which sessions are open and whether each is busy, waiting for the person or idle. It
+does so only while the view that shows other sessions is on screen. Each session writes one entry: its ID, project,
+folder, item, stage, whether that is blocked, number of open questions, and the time. It writes the entry when it
+starts, before each message of the person and when one of these changes, and removes it on exit. An entry whose
+session is not open is shown as "ended without closing", and is deleted once it is 24 hours old. The view covers
+sessions in the same project unless the person asks for all. No question text or item content is stored in an entry.
+TCW-271 uses the same list to tell a killed session from one still open, and offers its questions.
+
+_Changed 2026-12-23 by the requester._ Each session first renewed its entry every minute, with its state, and one not
+renewed for 3 minutes was shown as "not responding".
 
 **D5. The item a session is working on** is the last one it moved, or loaded a
 stage for, in the main conversation. TCW records none, and the mod does not
@@ -146,8 +150,8 @@ command; clicking is an extra. Nothing depends on the width of the terminal or
 on fullscreen display mode.
 
 **D7. The mod reads through `tcw` alone.** It runs `tcw … --json`, and reads only
-document paths that `tcw` printed. It never talks to Jira itself. Three limits
-follow:
+document paths that `tcw` printed. It never talks to Jira itself. Which sessions are open is not
+TCW's to know, so that comes from Claude Code (D4). Three limits follow:
 
 - It never runs `tcw work advance --dry-run`, which runs the project's `pre`
   commands before stopping (`tcw/work/advance.py:291-300`). It shows recorded
@@ -244,8 +248,8 @@ For the parent, checked once every child is complete:
    `$.prompt.submit` and no `$.session.send` for the TCW plugin.
 5. The mod's source holds no `--dry-run`, and with a session left idle for 10
    minutes in a Jira project, the mod starts no `tcw` process.
-6. When a session is killed, another session of the same project shows it as "not
-   responding" within 4 minutes.
+6. When a session is killed, an open progress view in another session of the same project shows
+   it as "ended without closing" within 20 seconds. _Changed 2026-12-23 with D4._
 7. A project that changes one option of a shipped choice sees the change in both
    the text `tcw` prints and the mod. `tcw validate` refuses an option holding a
    command.
@@ -301,4 +305,6 @@ Code's published types. None of them was tried in a running session.
 The example mods in the request were read about, not run.
 
 The requester approved D1, D2, D3, D4 and D6 as written on 2026-12-22. Later that day they
-approved two changes: the copy of the question list in D2, and the folder and state in D4.
+approved two changes: the copy of the question list in D2, and the folder and state in D4. On
+2026-12-23 they decided that D4 takes the open sessions and their state from Claude Code's list. TCW-272's
+spec records the trials.

@@ -56,8 +56,9 @@ The riskiest step, so it is taken in three parts, each leaving the tests passing
 ### Step 4. TCW-272: progress
 
 - **Create** the progress view and the shared session entries under `hooks/mod/`,
-  with tests that use a simulated clock for the 3-minute and 24-hour limits.
-  **Change** `hooks/mod/register.tsx`.
+  with tests that use a simulated clock for the 10-second reading of Claude Code's list of
+  sessions and the 24-hour limit. The call that reads the list comes with TCW-271, which needs it
+  first. **Change** `hooks/mod/register.tsx`. _Changed 2026-12-23 with D4._
 - **Done when** acceptance criteria 5 and 6 hold.
 
 ### Step 5. TCW-273: choices
