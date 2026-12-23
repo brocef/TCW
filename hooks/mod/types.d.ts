@@ -17,6 +17,57 @@ export type ItemList = {
     problem: string | null
 }
 
+/** A term, as `tcw taxonomy list` gives it. */
+export type ListedTerm = {
+    id: string
+    name: string
+    /** "Vocabulary" or "Feature". */
+    kind: string
+    /** The ID of the project it belongs to. */
+    owner: string
+    parent: string | null
+    /** The full identifiers of the terms it links to. */
+    links: string[]
+}
+
+/** A capability, as `tcw capabilities list` gives it. */
+export type ListedCapability = {
+    id: string
+    name: string
+    owner: string
+    /** Null when `tcw` cannot tell, since a parent project is missing. */
+    status: string | null
+}
+
+/** The project's terms or its capabilities, inherited ones included. */
+export type RecordList<T> = {
+    rows: T[]
+    /** The active project's ID; null when `tcw` did not say it. */
+    project: string | null
+    readAt: number | null
+    problem: string | null
+}
+
+/** A term as it was last read. */
+export type TermCopy = ListedTerm & {
+    labels: [string, string][]
+    description: string
+    readAt: number
+}
+
+/** A capability as it was last read. */
+export type CapabilityCopy = ListedCapability & {
+    /** Its fields but the status, each with its values. */
+    fields: [string, string[]][]
+    text: string
+    readAt: number
+}
+
+export type RecordCopies = {
+    terms: TermCopy[]
+    capabilities: CapabilityCopy[]
+}
+
 export type Comment = { at: string; author: string | null; text: string }
 
 export type DocumentFile = { path: string; label: string }
@@ -48,8 +99,10 @@ export type Place =
     | { kind: "item"; id: string }
     | { kind: "document"; id: string; path: string; label: string }
     | ListPlace
-    /** A term or a capability, by its full identifier. A place's `id` is a work item's. */
-    | { kind: "term" | "capability"; ref: string }
+    | RecordPlace
+
+/** A term or a capability, by its full identifier. A place's `id` is a work item's. */
+export type RecordPlace = { kind: "term" | "capability"; ref: string }
 
 /** A list of the project's records. */
 export type ListPlace = {
@@ -234,6 +287,9 @@ declare module "claude-code" {
         tcw: {
             items: Shaped<ItemList>
             pane: Shaped<Pane>
+            terms: Shaped<RecordList<ListedTerm>>
+            capabilities: Shaped<RecordList<ListedCapability>>
+            records: Shaped<RecordCopies>
             keyboard: Shaped<"field" | "entry" | "other">
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>

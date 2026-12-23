@@ -230,14 +230,16 @@ export function viewing(
         await ui.unmount()
         await clock.settle()
     }
-    /** Presses the button with this label. */
-    const press = async ($: Engine, label: string) => {
+    /** Presses the button with this label, and waits for all it does if that is asked. */
+    const press = async ($: Engine, label: string, isWaitedFor = true) => {
         const { ui } = await drawn($)
         const found = (await ui.findAll({ type: "Button" })).find(
             (one) => one.text.trim() === label
         )
         if (found?.key === undefined) throw new Error(`no button ${label}`)
-        await ui.press({ key: found.key })
+        const pressed = ui.press({ key: found.key })
+        if (isWaitedFor) await pressed
+        else await clock.settle()
         await ui.unmount()
         await clock.settle()
     }

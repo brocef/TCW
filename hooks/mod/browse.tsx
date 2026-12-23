@@ -2,7 +2,7 @@ import { atom, read, update } from "claude-code"
 import type { Elements, EngineInterface, On, RenderElement } from "claude-code"
 
 import { knownItems } from "./items"
-import { workListing } from "./lists"
+import { capabilityListing, termListing, workListing } from "./lists"
 import type { Group, Listing } from "./lists"
 import {
     PANE,
@@ -12,7 +12,8 @@ import {
     scrollToTop,
     shownInPane,
 } from "./reading"
-import { LISTS, clean, cutTo, timeOf } from "./texts"
+import { knownCapabilities, knownTerms } from "./records"
+import { clean, cutTo, eitherOf, timeOf } from "./texts"
 import { withoutKeyboard } from "./tools"
 import type { ListPlace, Place } from "./types"
 
@@ -36,11 +37,22 @@ const LONGEST_LINE = 300
 const NAME = 2
 const MORE = 5
 
-/** What a list says while it is first read, and when it has nothing in it. */
-const WORDS = {
+/** What each list is called, what it holds, and what it says without anything in it. */
+const LISTS = {
     work: {
-        reading: "Reading the project's work items…",
+        title: "Work",
+        records: "work items",
         empty: "This project has no work items.",
+    },
+    taxonomy: {
+        title: "Taxonomy",
+        records: "terms",
+        empty: "This project has no terms.",
+    },
+    capabilities: {
+        title: "Capabilities",
+        records: "capabilities",
+        empty: "This project has no capabilities.",
     },
 } as const
 
@@ -106,8 +118,8 @@ export type ListFrame = {
 export async function returnToList($: EngineInterface): Promise<boolean> {
     const place = placeOf(await shownInPane($))
     if (place?.kind !== "list") return false
-    const { groups } = workListing(await knownItems($), place.find)
-    const isThere = groups.some(({ entries }) =>
+    const { listing } = await listOf($, place)
+    const isThere = listing.groups.some(({ entries }) =>
         entries.some(({ id }) => id === place.opened)
     )
     await giveKeyboard(
@@ -124,11 +136,10 @@ export async function drawList(
     frame: ListFrame
 ): Promise<RenderElement> {
     const { place, isFixed, isInline } = frame
-    const { items, readAt, problem } = await knownItems($)
-    const listing = workListing({ items, readAt, problem }, place.find)
+    const { listing, readAt, problem } = await listOf($, place)
     const at = await read($, keyboard)
     const first = listing.groups[0]?.entries[0]
-    const words = WORDS.work
+    const words = LISTS[place.of]
     const isFirstRead = readAt === null && problem === null
 
     const lineOf = (indent: number, text: string) => {
@@ -169,7 +180,7 @@ export async function drawList(
     const top = (
         <Box flexDirection="column" flexShrink={0}>
             <Box columnGap={2}>
-                <Text bold>{LISTS[place.of]}</Text>
+                <Text bold>{words.title}</Text>
                 <Text dimColor wrap="truncate-end">
                     {about.join(" · ")}
                 </Text>
@@ -208,8 +219,13 @@ export async function drawList(
                 ? { overflowY: "scroll" as const, paddingRight: 3 }
                 : {})}
         >
-            {isFirstRead && <Text>{words.reading}</Text>}
+            {isFirstRead && (
+                <Text>{`Reading the project's ${words.records}…`}</Text>
+            )}
             {isEmpty && <Text>{words.empty}</Text>}
+            {(isEmpty || (readAt === null && problem !== null)) && (
+                <Text>{otherLists(place.of, frame.isFocused)}</Text>
+            )}
             {hasNoMatch && readAt !== null && (
                 <Text>
                     {lineOf(0, `Nothing here holds: ${place.find.trim()}`)}
@@ -255,6 +271,35 @@ export async function drawList(
             {rest}
         </Box>
     )
+}
+
+/** What is known of a list, narrowed to what was typed. */
+async function listOf(
+    $: EngineInterface,
+    { of, find }: ListPlace
+): Promise<{
+    listing: Listing
+    readAt: number | null
+    problem: string | null
+}> {
+    if (of === "work") {
+        const list = await knownItems($)
+        return { ...list, listing: workListing(list, find) }
+    }
+    if (of === "taxonomy") {
+        const list = await knownTerms($)
+        return { ...list, listing: termListing(list, find) }
+    }
+    const list = await knownCapabilities($)
+    return { ...list, listing: capabilityListing(list, find) }
+}
+
+/** Where else to look, for a person whose list has nothing in it. */
+function otherLists(of: ListPlace["of"], isFocused: boolean): string {
+    const others = Object.entries(LISTS).filter(([name]) => name !== of)
+    const names = eitherOf(others.map(([, { records }]) => records))
+    const commands = eitherOf(others.map(([name]) => `/tcw-browse ${name}`))
+    return `To see this project's ${names}, ${isFocused ? "press Esc and " : ""}type ${commands}.`
 }
 
 /** A heading with its number of entries, and how many of them are drawn if not all are. */

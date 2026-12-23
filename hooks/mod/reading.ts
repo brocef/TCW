@@ -3,8 +3,14 @@ import type { EngineInterface } from "claude-code"
 
 import { noteRead } from "./hand"
 import { correctItem, itemNamed, knownItems, refreshItems } from "./items"
+import {
+    readTermsIfNone,
+    refreshCapabilities,
+    refreshRecord,
+    refreshTerms,
+} from "./records"
 import { readDocuments, readItem } from "./tcw"
-import type { ItemCopy, ListPlace, Pane, Place } from "./types"
+import type { ItemCopy, ListPlace, Pane, Place, RecordPlace } from "./types"
 
 /** The pane's own name. */
 export const PANE = "tcw"
@@ -150,6 +156,8 @@ export function showing(last: Pane, trail: Place[]): Pane {
 
 /** How many reads were asked for: each read's own number. */
 let reads = 0
+/** The last read asked for by each name of an item, and each term or capability. */
+const lastReads = new Map<string, number>()
 /** The lists that are being read for the pane, each with its last read's number. */
 const listReads = new Map<string, number>()
 
@@ -157,6 +165,7 @@ const listReads = new Map<string, number>()
 export async function readPlace($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
     if (place?.kind === "list") return readListOf($, place.of)
+    if (place !== undefined && "ref" in place) return readRecordOf($, place)
     if (place?.kind === "document") return readFile($, place.path)
     const id = idOf(place)
     if (id === undefined) return
@@ -176,10 +185,34 @@ async function readListOf(
             subjectOf(placeOf(last)) === subject ? { ...last, isReading } : last
         )
     await say(true)
-    await refreshItems($)
+    if (of === "work") await refreshItems($)
+    else if (of === "taxonomy") await refreshTerms($)
+    else await refreshCapabilities($)
     if (listReads.get(subject) !== thisRead) return
     listReads.delete(subject)
     await say(false)
+}
+
+/** Reads a term or a capability, and the names of terms when they were never read. */
+async function readRecordOf(
+    $: EngineInterface,
+    place: RecordPlace
+): Promise<void> {
+    const { ref } = place
+    const thisRead = (reads += 1)
+    lastReads.set(ref, thisRead)
+    const say = (change: Pick<Pane, "isReading" | "problem">) =>
+        update($, pane, (last) =>
+            subjectOf(placeOf(last)) === ref ? { ...last, ...change } : last
+        )
+    const { problem } = await shownInPane($)
+    await say({ isReading: true, problem })
+    const [answer] = await Promise.all([
+        refreshRecord($, place),
+        readTermsIfNone($),
+    ])
+    if (lastReads.get(ref) !== thisRead) return
+    await say({ isReading: false, problem: answer })
 }
 
 /** Whether the pane is there. What it shows is kept when it is closed. */
@@ -222,7 +255,8 @@ export async function turnViewTo(
  * screen. In the picker, it reads the list of items again. */
 export async function readAgain($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place?.kind === "list") return readListOf($, place.of)
+    if (place?.kind === "list" || (place !== undefined && "ref" in place))
+        return readPlace($)
     const id = idOf(place)
     // In the view, its blockers' stages come from the list too.
     const list =
@@ -232,8 +266,6 @@ export async function readAgain($: EngineInterface): Promise<void> {
     await list
 }
 
-/** The last read asked for by each name. */
-const lastReads = new Map<string, number>()
 /** The read each item's copy came from, by the item's full identifier. */
 const answeredReads = new Map<string, number>()
 

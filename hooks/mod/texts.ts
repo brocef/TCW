@@ -1,27 +1,29 @@
 import { folderOf, itemNamed } from "./items"
 import { withJoinedLines } from "./lines"
 import { withClosedCode } from "./parts"
-import type { ItemCopy, ItemList, Pane, Place, Question } from "./types"
+import type {
+    ItemCopy,
+    ItemList,
+    ListPlace,
+    Pane,
+    Place,
+    Question,
+    RecordPlace,
+} from "./types"
 
 const LONGEST_NAME = 24
 
-/** What each list is called. */
-export const LISTS = {
-    work: "Work",
-    taxonomy: "Taxonomy",
-    capabilities: "Capabilities",
-} as const
+/** A place that is not drawn as a list, a term or a capability. */
+type OwnPlace = Exclude<Place, ListPlace | RecordPlace>
 
 /** The pane's first line. */
 export function titleOf(
     list: ItemList,
-    place: Place,
+    place: OwnPlace,
     copy: ItemCopy | undefined
 ): string {
     if (place.kind === "picker") return "Items mentioned in this conversation"
     if (place.kind === "questions") return "Questions for you"
-    if (place.kind === "list") return LISTS[place.of]
-    if ("ref" in place) return clean(folderOf(place.ref))
     if (place.id === null) return "Progress of work"
     const title = copy?.title ?? itemNamed(list, place.id)?.title ?? place.id
     if (place.kind === "progress") return clean(`Working on: ${title}`)
@@ -37,7 +39,7 @@ export function countsOf(live: Question[]): string {
 /** The line under the title: what the item is, and when that was read. */
 export function aboutOf(
     list: ItemList,
-    place: Exclude<Place, { kind: "questions" }>,
+    place: Exclude<OwnPlace, { kind: "questions" }>,
     copy: ItemCopy | undefined,
     isReading: boolean
 ): string {
@@ -120,6 +122,13 @@ export function workOf(
 ): string {
     const work = stage === null ? name : `${name} ${stage}`
     return isBlocked ? `${work}, blocked` : work
+}
+
+/** "a, b or c". */
+export function eitherOf(words: string[]): string {
+    return words.length < 2
+        ? words.join("")
+        : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`
 }
 
 /** A length of time in its largest units, such as "2 h 5 min". */

@@ -32,12 +32,14 @@ import {
     showPart,
     startAt,
 } from "./reading"
+import { drawRecord } from "./record"
 import { bringBack } from "./saved"
 import {
     aboutOf,
     clean,
     countsOf,
     documentText,
+    eitherOf,
     itemText,
     nameOf,
     titleOf,
@@ -57,7 +59,7 @@ const BROWSE_COMMAND = "tcw-browse"
 const QUESTIONS_COMMAND = "tcw-questions"
 const PROGRESS_COMMAND = "tcw-progress"
 /** What `/tcw-browse` takes: each list by its name. */
-const LIST_NAMES = ["work"] as const
+const LIST_NAMES = ["work", "taxonomy", "capabilities"] as const
 /** Escape then closes the pane: it covers the chat. */
 const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
 /** From this width Claude Code seats a pane beside the chat. */
@@ -106,8 +108,9 @@ export async function addCommand($: EngineInterface): Promise<void> {
 export async function addBrowseCommand($: EngineInterface): Promise<void> {
     await $.command.register({
         name: BROWSE_COMMAND,
-        description: "Find and read any work item of this project",
-        argumentHint: "[work]",
+        description:
+            "Find and read this project's work items, terms and capabilities",
+        argumentHint: `[${LIST_NAMES.join("|")}]`,
         immediate: true,
     })
 }
@@ -212,7 +215,7 @@ export function openBrowse(on: On): void {
         const of = word === "" ? "work" : LIST_NAMES.find((one) => one === word)
         if (of === undefined)
             return {
-                text: `There is no list called "${clean(word)}". Type ${LIST_NAMES.map((one) => `/${BROWSE_COMMAND} ${one}`).join(", ")}.`,
+                text: `There is no list called "${clean(word)}". Type ${eitherOf(LIST_NAMES.map((one) => `/${BROWSE_COMMAND} ${one}`))}.`,
             }
         const place = {
             kind: "list",
@@ -307,6 +310,19 @@ export function drawPane(on: On, hasProgress: boolean): void {
                       ...WHOLE_WINDOW,
                   })
             : null
+        const move = async (step: Promise<void>) => {
+            await step
+            await scrollToTop($)
+            await watchView($)
+        }
+        const back =
+            shown.trail.length > 1
+                ? async () => {
+                      await goBack($)
+                      if (!(await returnToList($)))
+                          await move(Promise.resolve())
+                  }
+                : null
         if (place.kind === "list")
             return drawList(
                 $,
@@ -330,9 +346,25 @@ export function drawPane(on: On, hasProgress: boolean): void {
                     },
                 }
             )
-        // Nothing opens one of these yet.
         if ("ref" in place)
-            return <Text>{titleOf(list, place, undefined)}</Text>
+            return drawRecord(
+                $,
+                { Box, Text, Button, Markdown },
+                {
+                    place,
+                    isReading: shown.isReading,
+                    problem: shown.problem,
+                    isFocused: e.props.isFocused,
+                    isFixed,
+                    closesOnEscape,
+                    back,
+                    readAgain: () => readAgain($),
+                    grow,
+                    part: shown.part,
+                    showPart: (next) => move(showPart($, next)),
+                    open: (to) => move(goTo($, to)),
+                }
+            )
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
         const isView = place.kind === "progress"
@@ -365,11 +397,6 @@ export function drawPane(on: On, hasProgress: boolean): void {
         const shownPart = parts[part] ?? ""
         const isShort = place.kind === "questions" && isInline
 
-        const move = async (step: Promise<void>) => {
-            await step
-            await scrollToTop($)
-            await watchView($)
-        }
         const open = (
             label: string,
             to: Extract<Place, { kind: "item" | "document" }>
@@ -417,14 +444,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
                 {toolsOf(
                     { Box, Text, Button },
                     {
-                        back:
-                            shown.trail.length > 1
-                                ? async () => {
-                                      await goBack($)
-                                      if (!(await returnToList($)))
-                                          await move(Promise.resolve())
-                                  }
-                                : null,
+                        back,
                         readAgain:
                             place.kind === "questions"
                                 ? null

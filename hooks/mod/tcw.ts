@@ -1,7 +1,17 @@
 import type { EngineInterface } from "claude-code"
 
 import { whyNoAnswer } from "./programs"
-import type { Comment, DocumentFile, ItemCopy, ListedItem } from "./types"
+import type {
+    CapabilityCopy,
+    Comment,
+    DocumentFile,
+    ItemCopy,
+    ListedCapability,
+    ListedItem,
+    ListedTerm,
+    RecordList,
+    TermCopy,
+} from "./types"
 
 /** Why there is no answer, in one sentence a person can act on. */
 type Failure = {
@@ -15,6 +25,8 @@ type Failure = {
 export type Answer<T> = { isAnswered: true; value: T } | Failure
 
 const TIME_LIMIT_SECONDS = 30
+/** How `tcw` ends when a project that this one inherits from is not on this machine. */
+const PARENT_MISSING = 7
 const TO_UPDATE = "To update tcw, run: pipx install --force tcw-cli"
 
 const MISSING = `The tcw command is not installed, or Claude Code cannot find it. ${TO_UPDATE}`
@@ -130,6 +142,123 @@ export async function readDocuments(
     const { documents } = answer.value
     if (!Array.isArray(documents)) return failed(TOO_OLD)
     return answered(recordsOf(documents).map(documentFile))
+}
+
+type Records<T> = Omit<RecordList<T>, "readAt">
+
+/** Every term of the project, inherited ones included. */
+export async function readTerms(
+    $: EngineInterface
+): Promise<Answer<Records<ListedTerm>>> {
+    const answer = await askRecords($, "taxonomy")
+    if (!answer.isAnswered) return answer
+    const { rows, project, problem } = answer.value
+    return answered({ rows: rows.map(listedTerm), project, problem })
+}
+
+/** Every capability of the project, inherited ones included. */
+export async function readCapabilities(
+    $: EngineInterface
+): Promise<Answer<Records<ListedCapability>>> {
+    const answer = await askRecords($, "capabilities")
+    if (!answer.isAnswered) return answer
+    const { rows, project, problem } = answer.value
+    return answered({ rows: rows.map(listedCapability), project, problem })
+}
+
+/**
+ * Lists what a project holds and inherits. When a parent is missing, that fails, and the
+ * project's own records are listed beside what `tcw` said.
+ */
+async function askRecords(
+    $: EngineInterface,
+    axis: "taxonomy" | "capabilities"
+): Promise<Answer<Records<Json>>> {
+    const all = await askTcw($, [axis, "list", "--scope", "up", "--json"])
+    const isParentMissing = !all.isAnswered && all.exitCode === PARENT_MISSING
+    const answer = isParentMissing
+        ? await askTcw($, [axis, "list", "--json"])
+        : all
+    if (!answer.isAnswered) return answer
+    const rows = answer.value[axis === "taxonomy" ? "terms" : axis]
+    if (!Array.isArray(rows)) return failed(TOO_OLD)
+    const current = recordsOf(answer.value.projects).find(
+        ({ relation }) => relation === "current"
+    )
+    return answered({
+        rows: recordsOf(rows),
+        project: textOrNull(current?.id),
+        problem: all.isAnswered ? null : all.problem,
+    })
+}
+
+/** One term with its labels and its description. */
+export async function readTerm(
+    $: EngineInterface,
+    id: string
+): Promise<Answer<Omit<TermCopy, "readAt">>> {
+    const answer = await askTcw($, ["taxonomy", "show", "--json", "--", id])
+    if (!answer.isAnswered) return answer
+    const { term } = answer.value
+    if (!isRecord(term)) return failed(TOO_OLD)
+    return answered({
+        ...listedTerm(term),
+        labels: Object.entries(isRecord(term.labels) ? term.labels : {}).map(
+            ([key, value]): [string, string] => [key, String(value)]
+        ),
+        description: textOf(term.description),
+    })
+}
+
+/** One capability with its fields and its text. */
+export async function readCapability(
+    $: EngineInterface,
+    id: string
+): Promise<Answer<Omit<CapabilityCopy, "readAt">>> {
+    const answer = await askTcw($, ["capabilities", "show", "--json", "--", id])
+    if (!answer.isAnswered) return answer
+    const { capability } = answer.value
+    if (!isRecord(capability)) return failed(TOO_OLD)
+    const { fields, body } = capability
+    return answered({
+        ...listedCapability(capability),
+        fields: Object.entries(isRecord(fields) ? fields : {})
+            .filter(([key]) => key !== "Status")
+            .map(([key, value]): [string, string[]] => [
+                key,
+                (Array.isArray(value) ? value : [value])
+                    .filter((one) => one !== null)
+                    .map(String),
+            ]),
+        text: textOf(body),
+    })
+}
+
+function listedTerm(record: Json): ListedTerm {
+    return {
+        ...namedRecord(record),
+        kind: textOf(record.kind),
+        parent: textOrNull(record.parent),
+        links: [...textsOf(record.vocabulary), ...textsOf(record.relatesTo)],
+    }
+}
+
+function listedCapability(record: Json): ListedCapability {
+    return { ...namedRecord(record), status: textOrNull(record.status) }
+}
+
+/** What a term and a capability both have. One without a name goes by its path's end. */
+function namedRecord(record: Json): {
+    id: string
+    name: string
+    owner: string
+} {
+    const id = textOf(record["full-id"])
+    return {
+        id,
+        name: textOf(record.name) || id.slice(id.lastIndexOf("/") + 1),
+        owner: textOf(record.owner),
+    }
 }
 
 /** A document's place in the item, in words: "review round 2, accepted". */
