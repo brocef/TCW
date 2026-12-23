@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tcw.cli import main
 from tcw.work.choices import CHOICES, RULES
 
 REPO = Path(__file__).resolve().parents[1]
@@ -82,20 +83,31 @@ def test_the_audit_says_how_a_note_begins():
 
 #: What an answer allows, which a changed word could turn round. Each is a part
 #: of the instruction an agent follows once the person has picked that option.
-SAID = {
-    ("pick-items", "leave"): "Do not work on this item in this run. Do not change it or move it.",
-    ("run-stages", "here"): "except for what a stage's own instructions give to someone else",
-    ("run-stages", "subagents"): "Moves stay in this session",
-    ("settle-audit", "keep"): "Do not change this item, and do not do what the audit recommends for it.",
-    ("settle-audit", "discard"): "If the audit found none, ask the person for one first.",
-    ("settle-audit", "discuss"): "Do not change this item yet.",
-}
+SAID = (
+    ("pick-items", "work", "Work on this item in this run."),
+    ("pick-items", "leave", "Do not work on this item in this run. Do not change it or move it."),
+    ("run-stages", "here", "Work the remaining stages yourself, in this session, except for what a "
+                           "stage's own instructions give to someone else"),
+    ("run-stages", "subagents", "except those that the `work` skill says are never handed over"),
+    ("run-stages", "subagents", "Moves stay in this session"),
+    ("settle-audit", "keep", "Do not change this item, and do not do what the audit recommends for it."),
+    ("settle-audit", "recommend", "Make the changes the audit recommends for this item, and no others."),
+    ("settle-audit", "discard", "If the audit found none, ask the person for one first."),
+    ("settle-audit", "discuss", "Do not change this item yet."),
+)
 
 
-@pytest.mark.parametrize("choice, option", SAID)
-def test_an_options_instruction_keeps_what_it_allows(choice, option):
+@pytest.mark.parametrize("choice, option, said", SAID)
+def test_an_options_instruction_keeps_what_it_allows(choice, option, said):
     [found] = [o for o in CHOICES[choice].options if o.id == option]
-    assert SAID[choice, option] in found.instruction
+    assert said in found.instruction
+
+
+def test_the_commands_reference_and_the_help_say_how_to_quote_a_note(capsys):
+    assert "in single quotes, without an apostrophe" in flat("skills/work/references/commands.md")
+    with pytest.raises(SystemExit):
+        main(["work", "choice", "--help"])
+    assert "in single quotes, without an apostrophe" in " ".join(capsys.readouterr().out.split())
 
 
 def test_the_agent_is_told_to_follow_the_option_picked():
