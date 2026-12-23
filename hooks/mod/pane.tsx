@@ -201,7 +201,8 @@ export function drawPane(on: On): void {
         const questions = await keptQuestions($)
         const text =
             place.kind === "document" ? documentText(shown) : itemText(copy)
-        const counts = countsOf(liveQuestions(questions))
+        const waiting = liveQuestions(questions)
+        const counts = countsOf(waiting)
         const problem =
             place.kind === "document"
                 ? (shown.document?.problem ?? null)
@@ -261,10 +262,17 @@ export function drawPane(on: On): void {
                 {problem !== null && (
                     <Text color="warning">{clean(problem)}</Text>
                 )}
+                {place.kind === "questions" && waiting[0] !== undefined && (
+                    <Text>
+                        To answer, type its number and your answer in the
+                        prompt, such as: {waiting[0].number}. Yes
+                    </Text>
+                )}
                 {!e.props.isFocused && (
                     <Text color="suggestion">
-                        For the keyboard here, press Ctrl+X then Tab once the
-                        prompt is empty. Then Ctrl+X, then X, closes this.
+                        What you type goes to the prompt. To use the keys here,
+                        empty the prompt and press Ctrl+X, then Tab. To close
+                        this, press Ctrl+X, then X.
                     </Text>
                 )}
                 <Box columnGap={3} flexWrap="wrap">

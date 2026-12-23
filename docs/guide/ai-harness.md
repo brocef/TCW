@@ -220,8 +220,9 @@ command; update Claude Code and start a new session.
 Everything works from the keyboard, and the keys are shown at the top: Tab and Enter
 open a document or a related item, `b` goes back, `r` reads the item again, and
 Escape returns to the prompt. `n` and `p` turn the parts of a very long document, and
-`w` gives a small view the whole window. If the prompt already held text when the item opened,
-empty it and press Ctrl+X, then Tab, to move to the item. Your text is never changed.
+`w` gives a small view the whole window. While you type in the prompt, these keys do not reach
+the item: empty the prompt and press Ctrl+X, then Tab, to move there. Ctrl+X, then X, closes it
+from the prompt. Your text is never changed.
 
 Before Claude Code 2.1.334 an item cannot take the whole window, so in a narrow terminal
 it stays in a small box above the prompt and `w` is not offered. Before 2.1.337 the title
@@ -268,7 +269,8 @@ first of them:
 - **Assumed** questions are those Claude went ahead on without waiting. The list says what
   it assumed. To overrule one, say so by its number.
 - **Subagents.** Their questions join the same list, with the name of who asked.
-- **`/tcw-questions`** opens the whole list for reading, with each question's background.
+- **`/tcw-questions`** opens the whole list for reading, with each question's background. You do
+  not answer in it: type your answers in the prompt, as above, with the list open or closed.
   It works while Claude is answering, and has the keys and the sizes of the view of a work
   item above. Choosing an item that a question is about opens it, and `b` returns.
 
