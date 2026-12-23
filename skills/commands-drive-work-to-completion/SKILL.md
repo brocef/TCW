@@ -8,7 +8,6 @@ metadata:
 license: Apache-2.0
 dynamic_skill: false # which skills a project may override, and why: ../README.md
 ---
-
 **Version check.** Under Claude Code, skip this: the session-start hook already ran it. Under any other harness, once per session before your first `tcw` command, run `bash "<plugin>/scripts/check_versions.sh"`, where `<plugin>` is two folders above the folder holding this `SKILL.md`, and pass on anything it prints to the user.
 
 Use the `work` skill. This skill covers **the current stage through qa**, and
@@ -28,8 +27,8 @@ tcw work choice run-stages <slug>='<one line about what remains>'
 
 Show the user what it prints as its rules say, and do what the option they pick
 tells you. The line about the item may be left out; write it in single
-quotes, without an apostrophe, so that the shell runs nothing in it. When your `tcw` has no such command, ask in your own
-words. Whatever the answer, the `work` skill's rules hold: stages may go to a
+quotes, without an apostrophe, so that the shell runs nothing in it. When your
+`tcw` has no such command, ask in your own words. Whatever the answer, the `work` skill's rules hold: stages may go to a
 subagent, moves never do, and a stage handed over follows its rule on briefs.
 
 **Then, stage by stage:**

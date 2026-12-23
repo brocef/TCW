@@ -530,12 +530,12 @@ work:
 Each entry is one option, with exactly these four keys, all required and all
 text. The space around a value is left out.
 
-| Key           | Its value                                                                        |
-| ------------- | -------------------------------------------------------------------------------- |
-| `id`          | lowercase letters and digits joined by single hyphens; used once in the list     |
-| `label`       | what the user picks: one line of at most 40 characters                           |
-| `description` | what picking it means: one line of at most 200 characters                        |
-| `instruction` | what the agent does then: at most 2,000 characters, on as many lines as it needs |
+| Key           | Its value                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| `id`          | lowercase letters and digits joined by single hyphens; used once in the list                      |
+| `label`       | what the user picks: one line of at most 40 characters                                            |
+| `description` | what picking it means: one line of at most 200 characters                                         |
+| `instruction` | what the agent does then: at most 2,000 characters, on as many lines as it needs                   |
 
 - **The default** is TCW's own options, which `tcw work choice <choice>` prints. A
   list that is written replaces them.
