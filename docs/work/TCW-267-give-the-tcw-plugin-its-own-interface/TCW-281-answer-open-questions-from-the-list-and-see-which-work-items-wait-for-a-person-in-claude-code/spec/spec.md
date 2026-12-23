@@ -16,6 +16,11 @@ do not overwrite each other's (rule 3); the strip after putting is also true for
 the order of the questions and where the keyboard starts are settled (rule 1); a message that Claude Code drops
 sends nothing (rule 5). These changes were not tried in the trial.
 
+**Changed a third time 2026-12-23,** after a review of the plan: the time of an answer stays when it was sent or
+removed, also with a question closed long ago; what counts towards the 8,000 characters; that joining never cuts;
+what `/tcw-questions back` brings (all rule 3); and a question answered by hand (rule 5). The rules for joining and
+for the limits were tried in a throwaway copy of TCW-274's mod, with its own tests, and not in a live session.
+
 **This spec leaves out one part of the request:** the list of work items that wait for a person. The requester
 decides on that. See [Work items that wait](#work-items-that-wait).
 
@@ -133,7 +138,10 @@ prompt.
   the first question". Down scrolls there too and does not go on, which is why it names Enter. The line of keys
   then ends with "top row: read on". A background of 20 lines was read to its end this way, and the first question
   answered after it, in 2.1.299 and 2.1.325 in the box and in 2.1.299 and 2.1.334 in the whole window (tested).
-- The view asks Claude Code for as many rows as the window has. In 2.1.299 and 2.1.325 the box then has 11 rows at
+- The view asks Claude Code for 1,000 rows, more than any window has, since the mod does not know the window's
+  height when the command runs. The box is then as high as its text needs and the window allows (tested in 2.1.299,
+  2.1.325 and 2.1.357; asking for 40 gave 40 in a window of 90 rows in the two old ones). In 2.1.299 and 2.1.325
+  the box then has 11 rows at
   80x24, and not 6. In fullscreen display mode those versions keep 6 rows, which hold the chosen question, its field
   and the two lines under it (tested).
 
@@ -152,7 +160,8 @@ prompt.
     - a new question comes after all others, whatever its number;
     - a question the agent closes stays where it is, with "Claude closed this question as answered.";
     - nothing that can be chosen appears or goes away above a field;
-    - the usual order returns once the view no longer has the keyboard.
+    - the usual order returns once the view no longer has the keyboard. Beside the chat the view stays open then. It
+      takes the usual order at once, and keeps that one when the keyboard comes back.
 - **A question closed with an answer that was not sent** still counts as one that the person has to do with. It
   stays in the view, after the others, with "Claude closed this question as withdrawn. Your answer below was not
   sent." It goes when the answer is sent or removed. Three places of TCW-271 would lose it, and exempt it:
@@ -169,31 +178,54 @@ prompt.
 - **Answers are saved question by question.** An answer is no change of the list: it leaves the list's time as it
   is, and does not write TCW-272's shared entry. With each question goes the time at which its answer was last
   written, changed, removed or sent.
+    - **The time stays when the answer is gone,** as the mark of a sent or removed answer, also when the question was
+      closed and its text dropped. Without it, an older copy of the answer in another terminal, or after going back,
+      would come back as "not sent". Leaving a field as it was sets no time.
     - **Saving an answer** reads the question file first. When the file's list is the same or newer, by the list's
-      time, only what belongs to that answer is put into the file's list, at the question with the same number and
-      text, and the rest of the file's list stays as it is. When the file has no text for a closed question any more,
-      the number is enough, and the text goes in with the answer. When the file's list is older, this terminal's
+      time, each answer or mark of this terminal's that is later than the file's is put into the file's list, at the
+      question with the same number and text, and the rest of the file's list stays as it is. When either list has no
+      text for a closed question any more, the number is enough, and the text goes in with an answer that was not
+      sent. When the file's list is older, this terminal's
       list is written. Either way the file then has this terminal's mark `writer`, so that the other terminal
-      notices it.
+      notices it. The file then says that the session has not ended, and has a new date, since typing an answer is
+      using the session. What it says of a session that took its questions stays.
+    - **When an answer could not be written,** it is in the file after the next answer, at the end of the session, or
+      when the conversation comes on screen again. There too the two lists are joined and none replaces the other,
+      since lists with the same time can hold different answers. At the end of a session this holds also when another
+      terminal wrote the file last. What is being typed is kept first.
     - **Two terminals on one conversation.** Whenever a list is written or an answer saved, and another terminal wrote
       the file last, which its mark `writer` tells, the answers of both are joined first: for each question with the
       same number and text the later time counts, also for a removed answer, and also in this
       terminal's own list. The field that is being typed in is left alone. So neither terminal takes away the other's answers, and an answer sent in one does not come
       back as "not sent".
     - **A person who went back** and answered before sending anything has an older list than the file. The answer goes
-      into the file as above, so it is there after `/exit` and `--continue`, with the whole list.
+      into the file as above, so it is there after `/exit` and `--continue`, with the whole list. An answer that the
+      file knows as sent stays sent there.
     - **What stays as TCW-271 has it:** when a message is sent in a terminal with an older list, that list replaces
       the file's, without the questions that only the other terminal has. The guide says to answer in one terminal.
 - **Going back in the conversation** brings the answers back as they were then, like the questions (tested). The
   guide says so.
-- **Length.** The answers together may have 8,000 characters, as they are stored, with
-  the texts that rule 5 keeps, so that the list stays within the
-  100,000 that TCW-271 can read back. They do not count towards its limit of 90,000 for new questions. What goes
-  beyond is cut. Every added field counts, the times too. The plan's first step draws and saves a list of 90,000
-  characters with 8,000 of answers, which was not tried, before anything is built on it. When an answer was cut, a line under
-  the field says so, and to type a longer text in the prompt.
-  When `/tcw-questions back` would take the answers past 8,000, it brings nothing back and says why, as it does for a
-  list that gets too long. Nothing is lost: after sending or removing some answers it works.
+- **Length.** Two limits keep the list within the 100,000 characters that TCW-271 can read back.
+    - **What the person types: 8,000 characters** together, as they are stored. Each answer that was not sent, and
+      each text that rule 5 keeps, counts with 80 more for its times, so about 95 short answers can wait at once. A
+      sent or removed answer counts nothing, so a long session does not use the room up. What goes beyond is cut. A line under
+      the field then says so, and to type a longer text in the prompt.
+    - **The whole list with its answers: 99,500.** Only a list near its longest gets there. It then gives up the marks
+      of sent and removed answers, the oldest first, and after them the texts that rule 5 keeps. An answer that was
+      not sent is never given up. Without its mark a question no longer says when it was answered, and an older copy
+      of the answer could come back.
+    - **Answers do not count towards the 90,000** that TCW-271 allows for questions: not when Claude adds one, not when
+      it closes one as assumed, and not when questions are brought back.
+    - **Joining never cuts.** With 5,000 characters in each of two terminals, both have 10,000 afterwards. From then on
+      an answer can be changed up to the length it has, and is cut only beyond that. Only when the joined list would
+      pass 99,500 does a terminal leave the other's answers out. That takes more than 8,000 characters of answers and
+      a list of questions near its longest.
+    - The plan's first step draws and saves the longest list before anything is built on it.
+- **What `/tcw-questions back` brings** besides the questions that wait: closed ones with an answer that was not sent,
+  also when no question waits. It names them apart. That an answer was sent, and the text that rule 5 keeps, stay
+  behind: the new conversation did not get that message, so the question is one to answer there. When the brought
+  answers would take those here past 8,000, it brings nothing and says why, as for a list that gets too long. Nothing
+  is lost: after sending or removing some answers it works.
 
 **4. Putting them in the prompt.** All answers go as one text, each on its own line, in the order shown:
 
@@ -228,6 +260,9 @@ prompt.
 question's number and a point, such as "1.2. Only the finance team". "What do you mean by 1.2?" and "version 1.2" are
 no such lines, and leave the answer as it is, also when the prompt was emptied before (tested).
 
+- A question that waits counts as answered too when nothing was in its field, as after an answer by number in the
+  chat. The view then says when, and does not start there. A closed question without an answer is left as it is.
+- What was typed in the last second before the message is kept first, so that it counts as sent with the rest.
 - The field is then empty, and the question says "You answered this at 14:05. Claude has not closed it yet." until the
   agent closes it. If the agent leaves it open, because the answer was unclear, the person can answer again.
 - **When the person changed the line in the prompt,** or typed another answer with that number by hand, it counts
@@ -321,8 +356,8 @@ at 80x24, in the box and in fullscreen display mode.
    and twelfth background can be read with the keyboard, in the old versions too.
 4. While a person types 36 letters into 2.1, one every 0.2 seconds, the agent in turn closes 1.1, closes 2.1, and
    adds 1.4 and 3.1. All letters are in 2.1 each time, and none is in the prompt. The same holds in 2.1.299.
-5. In a list of 160 questions and at least 85,000 characters, and in one of 900 short questions, 40 letters typed
-   at once are all in the field, and the last question can be answered, in the old versions and the newest.
+5. In a list of 160 questions, 90,000 characters without its answers and 99,000 with them, and in one of 900 short
+   questions, 40 letters typed at once are all in the field, and the last question can be answered, in the old versions and the newest.
 6. Two answers are there after each of: Escape and opening again; `/exit` and `--continue`; `/clear` and
    `/tcw-questions back`; `/clear` and `/resume`; `/reload-plugins`; and a kill two seconds after the last key. In
    all but the last, the second one was still being typed. After Escape the strip's first row says "2 answers not
@@ -330,7 +365,7 @@ at 80x24, in the box and in fullscreen display mode.
 7. The agent closes 1.1, which has an answer, and every other question, and then 24 later ones. 1.1 keeps its text
    and answer, the strip says "1 answer not sent", and after `/clear`, `/tcw-questions back` brings it back with
    both. It goes once the answer is sent or removed. No note, tool's answer or text after a compaction names it as
-   waiting.
+   waiting. When 1.1 is the only one left, `/tcw-questions back` says that its answer is back, and the file has it.
 8. With "Also, thanks." in the prompt, the answers follow on a new line. After an answer was changed and put again
    there is one copy, and text on lines after it is still there. After " thanks" was typed behind "1.1. Yes" and
    1.1 changed to "Yes!", the prompt has "1.1. Yes thanks" and, on the next line, "1.1. Yes!". A pasted text of 40
@@ -347,8 +382,11 @@ at 80x24, in the box and in fullscreen display mode.
     has its answer, as not sent. When the prompt is emptied instead, "What do you mean by 1.2?" and "version 1.2"
     change nothing. A message that a hook refuses changes nothing either.
 13. An answer to an assumed question is put in the prompt in the same form.
-14. A pasted answer of three lines keeps its lines. One of 9,000 characters is cut to 8,000, the view says so, and
-    the question file can still be read.
+14. A pasted answer of three lines keeps its lines. One of 9,000 characters is cut to what the 8,000 leave, 7,920, the view says so, and
+    the question file can still be read. After 120 answers were sent, one of 7,000 is not cut. With 5,000 characters
+    in each of two terminals, both have both, and putting one other letter in place of another in an answer of 3,000
+    cuts nothing. With the longest list and 7,900 characters of answers, a message that answers all other questions
+    by hand leaves a file that can be read, with those 7,900. Claude can still close a question as assumed.
 15. While the view is on screen in any size there is no strip, and it is back when the view closes.
 16. TCW-270's criterion 15 holds as rule 6 words it, and nothing under `skills/` or `tcw/` changes. The texts
     TCW-271 gives Claude are unchanged.
@@ -359,10 +397,12 @@ at 80x24, in the box and in fullscreen display mode.
 19. With one conversation open in two terminals, the agent in the first adds a question. An answer typed in the
     second leaves that question in the file. With the same list in both, 1.1 is answered in the first and then 1.2 in
     the second: after both are closed, `--continue` shows both answers. An answer sent in the first is not "not sent"
-    in the file after the second saves one. After going back, an answer typed before any message is there after
+    in the file after the second saves one, also when 1.1 and 21 later questions were closed in between. The same
+    holds in one terminal after going back to before the message. An answer whose file could not be written is there
+    after the end of the session. After going back, an answer typed before any message is there after
     `/exit` and `--continue`.
 20. `/tcw-questions back` that would take the answers past 8,000 characters brings nothing back, says why, and
-    works after answers were removed.
+    works after answers were removed. Near 90,000 characters of questions, answers alone do not make it refuse.
 21. The guide says how to answer in the view, that answers are kept in the question file as plain text, that the
     mod reads the prompt box when 1 is typed, what going back does, and what older versions lack.
 
@@ -440,6 +480,11 @@ programs, outside the repository:
 - What counts as sent, 24 later closings and `back`: 2.1.357, and the box in 2.1.299. Two terminals, sending while Claude works, and added text: 2.1.357.
 - Beside the chat in 2.1.357, Ctrl+X, Tab went into the view also with text in the prompt.
 
-Not tried: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
+Tried on 2026-12-23 after the review of the plan: the rules for joining and the limits, as functions in a copy of
+TCW-274's mod at `31ce767b3`, with 25 tests, each rule broken once; its own tests for the list, its file, the notes, the
+strip and the pane passed with them. 60 rounds of random changes in two lists gave at most 98,826 characters, and
+joined alike in both directions.
+
+Not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
 model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, an answer after `/compact`, and an
 answer whose question gets a new number when it is brought back.
