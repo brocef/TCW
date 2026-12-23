@@ -250,6 +250,9 @@ export function drawPane(on: On): void {
         const opensNothing =
             place.kind === "questions" &&
             itemsAskedAbout(questions, list).length === 0
+        // Beside the chat it stays open, and Escape goes back to the prompt.
+        const closesOnEscape =
+            e.props.placement === "inline" || e.props.placement === "full"
         const top = (
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
@@ -275,8 +278,8 @@ export function drawPane(on: On): void {
                 {!e.props.isFocused && (
                     <Text color="suggestion">
                         What you type goes to the prompt. To use the keys here,
-                        empty the prompt and press Ctrl+X, then Tab. To close
-                        this, press Ctrl+X, then X.
+                        empty the prompt and press Ctrl+X, then Tab. After that,
+                        Ctrl+X, then X closes this.
                     </Text>
                 )}
                 <Box columnGap={3} flexWrap="wrap">
@@ -346,8 +349,8 @@ export function drawPane(on: On): void {
                 {e.props.isFocused && (
                     <Text dimColor wrap="truncate-end">
                         Up, Down, PgUp, PgDn: scroll if there is more
-                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:
-                        prompt
+                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:{" "}
+                        {closesOnEscape ? "close" : "prompt"}
                     </Text>
                 )}
             </Box>
