@@ -57,7 +57,8 @@ export const TERMINAL = {
  * and "write" and "mkdir" where files can still be read. The files whose paths are in
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
  * `slow` holds how many milliseconds each of the next writes takes, and `slowStore` the
- * same for the mod's store.
+ * same for the mod's store. The store refuses as many calls as `locks.left` says, as it
+ * does while another session holds its lock.
  * `files` holds the files outside the project by path, each with when it was written.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
@@ -83,6 +84,7 @@ export function machine(
     const sealed = new Set<string>()
     const slow: number[] = []
     const slowStore: number[] = []
+    const locks = { left: 0 }
     const made: string[][] = []
     const asked: { args: string[]; timeoutMs: number | undefined }[] = []
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
@@ -153,11 +155,23 @@ export function machine(
     }))
     on("session.id", () => ({ value: id }))
     on("agent.list", () => ({ value: agents as never }))
-    on("store.get", (_, e) =>
-        broken.has("store") ? { deny: "no disk" } : { value: store.get(e.key) }
-    )
-    on("store.set", async (_, e) => {
+    /** Why the store refuses a call, if it does. */
+    const refusal = () => {
         if (broken.has("store")) return { deny: "no disk" }
+        if (locks.left === 0) return undefined
+        locks.left -= 1
+        return { deny: "Lock file is already being held" }
+    }
+    on("store.get", (_, e) => refusal() ?? { value: store.get(e.key) })
+    on("store.keys", () => refusal() ?? { value: [...store.keys()] })
+    on("store.delete", (_, e) => {
+        const refused = refusal()
+        if (refused === undefined) store.delete(e.key)
+        return refused ?? { value: undefined }
+    })
+    on("store.set", async (_, e) => {
+        const refused = refusal()
+        if (refused !== undefined) return refused
         store.set(e.key, e.value)
         const wait = slowStore.shift()
         if (wait !== undefined) await clock.sleep(wait)
@@ -224,6 +238,7 @@ export function machine(
         listed,
         store,
         slowStore,
+        locks,
         agents,
         broken,
         files,

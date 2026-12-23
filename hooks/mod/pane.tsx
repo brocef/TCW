@@ -151,16 +151,6 @@ export function openQuestions(on: On): void {
             await openPane($, { kind: "questions" }, e.presentation)
         )
     })
-
-    // The strip above the prompt comes back when the pane beside the chat is gone.
-    on("ui.close", async ($, e, next) => {
-        const closed = await next(e)
-        if (e.id === PANE) {
-            seat = ""
-            await noteSeat($, false)
-        }
-        return closed
-    })
 }
 
 /** Closes the pane if the questions are in it, once the list has been turned off. */
@@ -188,6 +178,16 @@ export function drawPane(on: On): void {
             e.presentation
         )
         return answerOf(problem)
+    })
+
+    // The strip above the prompt comes back when the pane beside the chat is gone.
+    on("ui.close", async ($, e, next) => {
+        const closed = await next(e)
+        if (e.id === PANE) {
+            seat = ""
+            await noteSeat($, false)
+        }
+        return closed
     })
 
     on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {

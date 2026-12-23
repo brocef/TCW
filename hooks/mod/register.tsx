@@ -11,7 +11,7 @@ import {
     learnVersion,
     openQuestions,
 } from "./pane"
-import { noteAnswers, repeatAfterCompaction } from "./notes"
+import { isFromPerson, noteAnswers, repeatAfterCompaction } from "./notes"
 import { followMentions } from "./picker"
 import { enterProject, isActive } from "./project"
 import { forgetReads } from "./reading"
@@ -52,13 +52,18 @@ export const register: Register = (on, options) => {
         return next(e)
     })
 
+    // Claude Code refuses a mod that has two of these.
+    on("prompt.submit", async ($, e, next) => {
+        const isHeard = isActive() && isFromPerson(e)
+        return isHeard && hasQuestions ? noteAnswers($, e, next) : next(e)
+    })
+
     followChanges(on)
     followMentions(on)
     drawPane(on)
     if (options.titles_in_replies !== false) drawTitles(on)
     if (hasQuestions) {
         answerTools(on)
-        noteAnswers(on)
         repeatAfterCompaction(on)
         drawStrip(on)
         openQuestions(on)

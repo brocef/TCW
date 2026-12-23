@@ -5,6 +5,8 @@ export type ListedItem = {
     stage: string
     /** Where a link to it leads: its ticket, or its folder in this checkout. */
     address: string | null
+    /** The full identifiers of the items it waits for, finished ones included. */
+    blockedBy: string[]
 }
 
 export type ItemList = {

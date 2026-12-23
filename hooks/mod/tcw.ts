@@ -51,13 +51,32 @@ function addressOf(
     return `file://${encodeURI(folder)}`
 }
 
-/** The address of the project's Jira site, or null when it has none. */
-export async function readSite($: EngineInterface): Promise<string | null> {
+/** The project's ID, and the address of its Jira site. Null where `tcw` gives none. */
+export type Project = { id: string | null; site: string | null }
+
+let project: Promise<Answer<Project>> | null = null
+
+/**
+ * Which project this is. One run of `tcw` serves all who ask, since neither changes
+ * during a session. After one that failed, the next who asks tries again.
+ */
+export async function readProject(
+    $: EngineInterface
+): Promise<Answer<Project>> {
+    project ??= askProject($).then((answer) => {
+        if (!answer.isAnswered) project = null
+        return answer
+    })
+    return project
+}
+
+async function askProject($: EngineInterface): Promise<Answer<Project>> {
     const done = await runTcw($, ["project", "config"])
-    if (!done.isAnswered) return null
-    // The one line needed of the YAML that `tcw` prints.
+    if (!done.isAnswered) return done
+    // The two lines needed of the YAML that `tcw` prints. The ID stands at the margin.
+    const id = /^id: *["']?([^\s"']+)/m.exec(done.value)?.[1]
     const site = /^ +site: *["']?(https?:\/\/[^\s"']+)/m.exec(done.value)?.[1]
-    return site?.replace(/\/+$/, "") ?? null
+    return answered({ id: id ?? null, site: site?.replace(/\/+$/, "") ?? null })
 }
 
 /** One item with its request, its comments and the documents it has. */
@@ -76,7 +95,6 @@ export async function readItem(
         tags: textsOf(item.tags),
         parent: textOrNull(item.parent),
         children: textsOf(item.children),
-        blockedBy: textsOf(item["blocked-by"]),
         request: textOrNull(request),
         comments: recordsOf(comments).map(commentOf),
         documents: recordsOf(documents).map(documentFile),
@@ -139,6 +157,7 @@ function listedItem(record: Json): ListedItem {
         title: textOf(record.title),
         stage: textOf(record.stage),
         address: null,
+        blockedBy: textsOf(record["blocked-by"]),
     }
 }
 

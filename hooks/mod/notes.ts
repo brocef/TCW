@@ -1,4 +1,10 @@
-import type { On } from "claude-code"
+import type {
+    EngineInterface,
+    Next,
+    On,
+    PromptSubmitInput,
+    PromptSubmitResult,
+} from "claude-code"
 
 import { lineOf } from "./asking"
 import {
@@ -21,29 +27,34 @@ import type { Question, QuestionList } from "./types"
 /** Where a message of the person's own comes from: the terminal, a phone, an app. */
 const PERSON = ["composer", "bridge", "sdk"]
 
+/** Whether a message is the person's own, and not one that a program sent. */
+export function isFromPerson({ isMeta, origin }: PromptSubmitInput): boolean {
+    return !isMeta && PERSON.includes(origin.kind)
+}
+
 /** Tells the agent which questions the person's message may answer. */
-export function noteAnswers(on: On): void {
-    on("prompt.submit", async ($, e, next) => {
-        if (!isActive() || e.isMeta || !PERSON.includes(e.origin.kind))
-            return next(e)
-        await beforeMessage($)
-        const list = await keptQuestions($)
-        const untold = untoldQuestions(list)
-        const note = [
-            untold.length > 0 ? returnedNote(untold.map(wholeOf)) : null,
-            noteFor(list, e.text),
-        ]
-            .filter((part) => part !== null)
-            .join("\n")
-        if (note === "") return next(e)
-        const sent = await next({ ...e, context: [...(e.context ?? []), note] })
-        if (untold.length > 0 && sent.drop === undefined) {
-            const told = untold.map(({ number }) => number)
-            await changeQuestions($, (last) => withTold(last, told))
-            await saveQuestions($)
-        }
-        return sent
-    })
+export async function noteAnswers(
+    $: EngineInterface,
+    e: PromptSubmitInput,
+    next: Next<"prompt.submit">
+): Promise<PromptSubmitResult> {
+    await beforeMessage($)
+    const list = await keptQuestions($)
+    const untold = untoldQuestions(list)
+    const note = [
+        untold.length > 0 ? returnedNote(untold.map(wholeOf)) : null,
+        noteFor(list, e.text),
+    ]
+        .filter((part) => part !== null)
+        .join("\n")
+    if (note === "") return next(e)
+    const sent = await next({ ...e, context: [...(e.context ?? []), note] })
+    if (untold.length > 0 && sent.drop === undefined) {
+        const told = untold.map(({ number }) => number)
+        await changeQuestions($, (last) => withTold(last, told))
+        await saveQuestions($)
+    }
+    return sent
 }
 
 /** A question with its background, for an agent that has not seen it. */

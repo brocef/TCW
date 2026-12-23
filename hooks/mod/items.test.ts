@@ -1,7 +1,7 @@
 import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
-import { changesItems } from "./items"
+import { changesItems, itemNamed } from "./items"
 import { TERMINAL, json, machine, record } from "./testing"
 
 const LIST = ["work", "list", "--all", "--json"]
@@ -17,7 +17,9 @@ describe("the list of items", () => {
             await slow
             return json({
                 items: [
-                    record("APP-1", "First"),
+                    record("APP-1", "First", {
+                        "blocked-by": ["app.work/APP-2-done"],
+                    }),
                     record("APP-2", "Done", { stage: "completed" }),
                 ],
             })
@@ -35,6 +37,7 @@ describe("the list of items", () => {
                     title: "First",
                     stage: "spec",
                     address: null,
+                    blockedBy: ["app.work/APP-2-done"],
                 },
                 {
                     id: "app.work/APP-2-done",
@@ -42,6 +45,7 @@ describe("the list of items", () => {
                     title: "Done",
                     stage: "completed",
                     address: null,
+                    blockedBy: [],
                 },
             ],
             readAt: clock.now(),
@@ -129,6 +133,27 @@ describe("the list of items", () => {
         await clock.settle()
         expect(runs).toEqual([])
     })
+})
+
+test("an item goes by its key, folder, full identifier and its folder under its parent's", () => {
+    const item = {
+        id: "app.work/2026-01-02-orders/2026-01-03-sort",
+        key: "APP-2",
+        title: "Sort",
+        stage: "spec",
+        address: null,
+        blockedBy: [],
+    }
+    const list = { items: [item], readAt: 1, problem: null }
+    for (const name of [
+        "APP-2",
+        "2026-01-03-sort",
+        "app.work/2026-01-02-orders/2026-01-03-sort",
+        "2026-01-02-orders/2026-01-03-sort",
+    ])
+        expect(itemNamed(list, name), name).toBe(item)
+    for (const name of ["", "APP-3", "2026-01-02-orders", "sort", "app.work"])
+        expect(itemNamed(list, name), name).toBe(undefined)
 })
 
 test("which commands change the list", () => {

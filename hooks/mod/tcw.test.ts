@@ -1,5 +1,7 @@
+import type { EngineInterface } from "claude-code"
 import { describe, expect, test } from "claude-code/testing"
 
+import { readProject } from "./tcw"
 import type { Reply } from "./testing"
 import { TERMINAL, json, machine } from "./testing"
 
@@ -49,4 +51,44 @@ describe("a failure becomes a sentence", () => {
             await clock.settle()
             expect(lists[0]?.problem).toContain(sentence)
         })
+})
+
+describe("the project", () => {
+    /** A Claude Code in which `tcw project config` prints these texts, one after another. */
+    const printing = (...texts: (string | null)[]) => {
+        const runs: string[][] = []
+        const run = async (argv: string[]) => {
+            runs.push(argv)
+            const stdout = texts.shift() ?? null
+            if (stdout === null) throw new Error("EACCES")
+            return { exitCode: 0, stdout, stderr: "", isStdoutTruncated: false }
+        }
+        const root = async () => "/w/app"
+        const $ = { process: { run }, session: { root } }
+        return { $: $ as unknown as EngineInterface, runs }
+    }
+
+    // One test, since what was read once is kept for the rest of this file.
+    test("is asked for until tcw answers, and then never again", async () => {
+        const { $, runs } = printing(
+            null,
+            [
+                "work:",
+                "  jira:",
+                "    site: https://jira.example/",
+                "  stages:",
+                "    spec:",
+                "      id: wrong",
+                "id: 'app'",
+                "parents: []",
+            ].join("\n")
+        )
+        expect(await readProject($)).toMatchObject({ isAnswered: false })
+        const [one, other] = await Promise.all([readProject($), readProject($)])
+        const project = { id: "app", site: "https://jira.example" }
+        expect(one).toEqual({ isAnswered: true, value: project })
+        expect(other).toEqual(one)
+        expect(await readProject($)).toEqual(one)
+        expect(runs).toEqual(Array(2).fill(["tcw", "project", "config"]))
+    })
 })

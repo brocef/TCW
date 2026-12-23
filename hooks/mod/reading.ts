@@ -1,7 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
-import { itemNamed, knownItems, refreshItems } from "./items"
+import { correctItem, itemNamed, knownItems, refreshItems } from "./items"
 import { readDocuments, readItem } from "./tcw"
 import type { ItemCopy, Pane, Place } from "./types"
 
@@ -97,7 +97,10 @@ export async function readPlace($: EngineInterface): Promise<void> {
  * picker, it reads the list of items again. */
 export async function readAgain($: EngineInterface): Promise<void> {
     const place = placeOf(await read($, pane))
-    if (place === undefined || !("id" in place)) return refreshItems($)
+    if (place === undefined || !("id" in place)) {
+        await refreshItems($)
+        return
+    }
     await readItemOf($, place.id)
     if (place.kind === "document") await readFile($, place.path)
 }
@@ -130,6 +133,7 @@ async function readItemOf($: EngineInterface, name: string): Promise<void> {
         answeredReads.set(answer.value.id, thisRead)
         const copy = { ...answer.value, readAt }
         await update($, pane, (last) => settled(last, name, copy, null))
+        await correctItem($, copy)
         return
     }
     // The documents do not need Jira, so they may still be there to read.

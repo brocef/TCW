@@ -3,14 +3,14 @@ import type { EngineInterface, On } from "claude-code"
 
 import { countMentions } from "./mentions"
 import { isActive } from "./project"
-import { readList, readSite } from "./tcw"
+import { readList, readProject } from "./tcw"
 import { showsLinks } from "./terminals"
-import type { ItemList, ListedItem } from "./types"
+import type { ItemCopy, ItemList, ListedItem } from "./types"
 
 const NOTHING_READ: ItemList = { items: [], readAt: null, problem: null }
 
 const items = atom({ plugin: "tcw", key: "items" } as const, NOTHING_READ, {
-    shape: "items-1",
+    shape: "items-2",
 })
 
 /** The project's items, finished ones included, as `tcw` last listed them. */
@@ -18,20 +18,31 @@ export async function knownItems($: EngineInterface): Promise<ItemList> {
     return read($, items)
 }
 
-/** The item a ticket key, a folder's name or a full identifier stands for. */
+/**
+ * The item a name stands for, by every name `tcw` accepts: a ticket key, a folder's
+ * name, a child's folder under its parent's, or a full identifier.
+ */
 export function itemNamed(
     list: ItemList,
     name: string
 ): ListedItem | undefined {
     return list.items.find(
         (item) =>
-            item.key === name || item.id === name || folderOf(item.id) === name
+            item.key === name ||
+            item.id === name ||
+            folderOf(item.id) === name ||
+            pathOf(item.id) === name
     )
 }
 
 /** An item's folder name: the last part of its full identifier. */
 export function folderOf(id: string): string {
     return id.slice(id.lastIndexOf("/") + 1)
+}
+
+/** An item's folder, under those of the items it is a child of. */
+function pathOf(id: string): string {
+    return id.slice(id.indexOf("/") + 1)
 }
 
 /** `tcw`, with any options of its own such as `-C <folder>`, up to its verb. */
@@ -47,32 +58,37 @@ export function changesItems(command: string): boolean {
 
 /** The address of the project's Jira site; undefined until it is asked for. */
 let site: string | null | undefined
-let isReading = false
-let isAskedAgain = false
+/** The read of the list that is under way, and the one that will follow it. */
+let reading: Promise<ItemList> | null = null
+let following: Promise<ItemList> | null = null
 
 /** Whether a read of the list is under way, so that the one at hand is old. */
 export function isReadingItems(): boolean {
-    return isReading
+    return reading !== null || following !== null
 }
 
 /**
- * Reads the list again. While a read is under way, another one follows it, since
- * the one under way may have started before the change that asked for this.
+ * Reads the list again, and answers it. While a read is under way, all who ask share
+ * the one that follows it, since the one under way may have started before the change
+ * that they ask for.
  */
-export async function refreshItems($: EngineInterface): Promise<void> {
-    if (isReading) {
-        isAskedAgain = true
-        return
+export function refreshItems($: EngineInterface): Promise<ItemList> {
+    if (following !== null) return following
+    if (reading === null) return beginReading($)
+    const next = () => {
+        following = null
+        return beginReading($)
     }
-    isReading = true
-    try {
-        do {
-            isAskedAgain = false
-            await readItems($)
-        } while (isAskedAgain)
-    } finally {
-        isReading = false
-    }
+    following = reading.then(next, next)
+    return following
+}
+
+function beginReading($: EngineInterface): Promise<ItemList> {
+    const mine = readItems($).finally(() => {
+        if (reading === mine) reading = null
+    })
+    reading = mine
+    return mine
 }
 
 /**
@@ -84,13 +100,16 @@ export async function refreshItems($: EngineInterface): Promise<void> {
  */
 export async function readItemsIfNone($: EngineInterface): Promise<void> {
     const { readAt, problem } = await knownItems($)
-    if (isReading || readAt !== null || problem !== null) return
+    if (isReadingItems() || readAt !== null || problem !== null) return
     void refreshItems($)
 }
 
-async function readItems($: EngineInterface): Promise<void> {
+async function readItems($: EngineInterface): Promise<ItemList> {
     // The site is asked for once, and only when links will be drawn.
-    if (site === undefined && showsLinks()) site = await readSite($)
+    if (site === undefined && showsLinks()) {
+        const project = await readProject($)
+        site = project.isAnswered ? project.value.site : null
+    }
     const answer = await readList($, site ?? null)
     const readAt = await $.clock.now()
     // A failed read leaves the last list, with its time, beside the problem.
@@ -100,6 +119,20 @@ async function readItems($: EngineInterface): Promise<void> {
             : { ...last, problem: answer.problem }
     )
     await countMentions($, list)
+    return list
+}
+
+/** Puts what was just read of an item into the kept list, and answers the list. */
+export async function correctItem(
+    $: EngineInterface,
+    { id, key, title, stage, blockedBy }: ItemCopy
+): Promise<ItemList> {
+    return update($, items, (last) => ({
+        ...last,
+        items: last.items.map((item) =>
+            item.id === id ? { ...item, key, title, stage, blockedBy } : item
+        ),
+    }))
 }
 
 /** Reads the list again after a `tcw` command in this session changed it. */

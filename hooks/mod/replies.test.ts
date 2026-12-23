@@ -14,7 +14,7 @@ const ITERM = { TERM_PROGRAM: "iTerm.app" }
 function item(id: string, title: string): ListedItem {
     const key = /APP-\d+(?=[^/]*$)/.exec(id)?.[0] ?? null
     const address = `${SITE}/browse/${key}`
-    return { id, key, title, stage: "spec", address }
+    return { id, key, title, stage: "spec", address, blockedBy: [] }
 }
 
 const ITEMS = [
