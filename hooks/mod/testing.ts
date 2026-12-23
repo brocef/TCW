@@ -39,9 +39,11 @@ export const TERMINAL = {
 
 /**
  * Stands in for the machine beneath the mod: a session in the TCW project
- * `/w/app`, a clock, and `tcw`. A string in place of a reply is the reason `tcw`
- * could not be run. Answers the clock, each time `tcw` was started, each list of
- * items the mod kept, and the commands it registered.
+ * `/w/app`, a clock, the mod's store, and `tcw`. A string in place of a reply is the
+ * reason `tcw` could not be run. Answers the clock, each time `tcw` was started, each
+ * list of items the mod kept, the commands and tools it registered, and its store.
+ * `setId` goes to another conversation, and `forget` empties the question list, as
+ * Claude Code does for one it swaps in. What is put in `broken` fails from then on.
  */
 export function machine(
     on: On,
@@ -52,6 +54,12 @@ export function machine(
     const runs: string[][] = []
     const lists: ItemList[] = []
     const registered: Record<string, unknown>[] = []
+    const tools: Record<string, unknown>[] = []
+    const store = new Map<string, unknown>()
+    const agents: { id: string; name?: string; description: string }[] = []
+    const broken = new Set<"store" | "tools">()
+    let id = "s1"
+    let isForgotten = false
     const clock = mock.clock(on, { now: Date.UTC(2026, 0, 5, 12, 0) })
     mock.env(on, env)
     on("session.info", () => ({
@@ -66,6 +74,31 @@ export function machine(
     on("command.register", (_, e) => {
         registered.push({ ...e })
         return { value: { command: e.name } }
+    })
+    on("tool.register", (_, e) => {
+        if (broken.has("tools")) return { deny: "no tools" }
+        tools.push({ ...e })
+        return { value: { tool: `mcp__tcw__${e.name}` } }
+    })
+    on("session.id", () => ({ value: id }))
+    on("agent.list", () => ({ value: agents as never }))
+    on("store.get", (_, e) =>
+        broken.has("store") ? { deny: "no disk" } : { value: store.get(e.key) }
+    )
+    on("store.set", (_, e) => {
+        if (broken.has("store")) return { deny: "no disk" }
+        store.set(e.key, e.value)
+        return { value: undefined }
+    })
+    on("state.get", { plugin: "tcw", key: "questions" }, async (_, e, next) => {
+        const read = await next(e)
+        return isForgotten && read.deny === undefined
+            ? { value: { ...read.value, value: undefined } }
+            : read
+    })
+    on("state.set", { plugin: "tcw", key: "questions" }, (_, e, next) => {
+        isForgotten = false
+        return next(e)
     })
     on("process.run", async (_, e) => {
         const [program, ...args] = e.argv
@@ -93,7 +126,22 @@ export function machine(
         lists.push(e.value.value)
         return next(e)
     })
-    return { runs, clock, lists, registered }
+    return {
+        runs,
+        clock,
+        lists,
+        registered,
+        tools,
+        store,
+        agents,
+        broken,
+        setId: (next: string) => {
+            id = next
+        },
+        forget: () => {
+            isForgotten = true
+        },
+    }
 }
 
 /** What `tcw work show --json` prints for an item with everything a pane shows. */

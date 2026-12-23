@@ -256,7 +256,30 @@ def test_the_mod_is_named_only_where_other_programs_do_not_read_it():
 def test_the_mods_settings_are_on_by_default():
     settings = _load(CLAUDE_PLUGIN)["userConfig"]
     assert {name: (s["type"], s["default"]) for name, s in settings.items()} == {
-        "interface": ("boolean", True), "titles_in_replies": ("boolean", True)}
+        "interface": ("boolean", True), "titles_in_replies": ("boolean", True),
+        "questions": ("boolean", True)}
+
+
+#: The tools the mod gives the agent, by the name each is registered under.
+QUESTION_TOOLS = ("ask_questions", "close_questions")
+
+
+def test_the_questions_setting_says_what_it_adds():
+    """The person accepts the tools, the instructions and the hidden note by leaving
+    this setting on, so its description has to name all three."""
+    description = _load(CLAUDE_PLUGIN)["userConfig"]["questions"]["description"]
+    for said in (*QUESTION_TOOLS, "section to Claude's instructions",
+                 "note to your messages that Claude Code does not show"):
+        assert said in description
+
+
+def test_no_shared_text_names_the_question_tools():
+    """Only Claude Code has them, and `skills/` and `tcw/` are read by Codex and Pi."""
+    named = [path.relative_to(REPO).as_posix()
+             for folder in ("skills", "tcw") for path in (REPO / folder).rglob("*")
+             if path.is_file() and path.suffix != ".pyc"
+             and any(tool.encode() in path.read_bytes() for tool in QUESTION_TOOLS)]
+    assert named == []
 
 
 def test_the_mod_needs_no_installed_packages():

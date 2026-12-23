@@ -1,5 +1,6 @@
 import type { EngineInterface, Register } from "claude-code"
 
+import { answerTools, registerTools } from "./asking"
 import { followChanges, refreshItems } from "./items"
 import { addCommand, drawPane, learnVersion } from "./pane"
 import { followMentions } from "./picker"
@@ -14,17 +15,18 @@ import { learnTerminal } from "./terminals"
  */
 export const register: Register = (on, options) => {
     if (options.interface === false) return
+    const hasQuestions = options.questions !== false
 
     // A session that already has a screen when it starts: the terminal.
     on("session.start", async ($, e, next) => {
-        if (e.surface !== null) await start($)
+        if (e.surface !== null) await start($, hasQuestions)
         return next(e)
     })
 
     // One whose screen joins later: the desktop app and VS Code. Under
     // `claude -p` no screen ever does, so nothing starts there.
     on("session.attach", async ($, e, next) => {
-        await start($)
+        await start($, hasQuestions)
         return next(e)
     })
 
@@ -32,11 +34,13 @@ export const register: Register = (on, options) => {
     followMentions(on)
     drawPane(on)
     if (options.titles_in_replies !== false) drawTitles(on)
+    if (hasQuestions) answerTools(on)
 }
 
-async function start($: EngineInterface): Promise<void> {
+async function start($: EngineInterface, hasQuestions: boolean): Promise<void> {
     if (!(await enterProject($))) return
     await addCommand($)
+    if (hasQuestions) await registerTools($)
     await learnTerminal($)
     await learnVersion($)
     await forgetReads($)

@@ -89,6 +89,7 @@ declare module "claude-code" {
             pane: Shaped<Pane>
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>
+            questions: Shaped<QuestionList>
         }
     }
 }

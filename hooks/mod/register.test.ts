@@ -15,6 +15,10 @@ function machine(on: On, root: string, files: string[], saysSystem = true) {
         did.push(`/${e.name}`)
         return { value: { command: e.name } }
     })
+    on("tool.register", (_, e) => {
+        did.push(e.name)
+        return { value: { tool: `mcp__tcw__${e.name}` } }
+    })
     mock.env(on, {})
     on("session.info", () =>
         saysSystem
@@ -40,7 +44,12 @@ const HEADLESS = { cwd: "/w/app", surface: null, isInteractive: false } as const
 const DESKTOP = { surface: "desktop", clientId: "desktop:default" } as const
 
 const PROJECT = ["/w/app/.tcw/tcw-config.yaml"]
-const STARTED = ["/tcw-work-item", "tcw work list --all --json"]
+const STARTED = [
+    "/tcw-work-item",
+    "ask_questions",
+    "close_questions",
+    "tcw work list --all --json",
+]
 
 describe("in a TCW project the mod starts", () => {
     test("having found the first folder that is one", async ($, on) => {
@@ -79,7 +88,18 @@ test("in a Claude Code that does not say which system it runs on, the mod starts
     expect(did).toEqual(STARTED)
 })
 
-describe("the mod registers no command and starts no program", () => {
+test(
+    "with the questions setting off, the mod starts without that part",
+    { options: { questions: false } },
+    async ($, on) => {
+        const { did, clock } = machine(on, "/w/app", PROJECT)
+        await $.session.start(TERMINAL)
+        await clock.settle()
+        expect(did).toEqual(["/tcw-work-item", "tcw work list --all --json"])
+    }
+)
+
+describe("the mod registers no command or tool and starts no program", () => {
     test("outside a TCW project, having looked up to the top of the disk", async ($, on) => {
         const { looked, did, clock } = machine(on, "/w", [])
         await $.session.start(TERMINAL)
