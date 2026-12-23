@@ -15,6 +15,7 @@ export function titleOf(
     if (place.kind === "questions") return "Questions for you"
     if (place.id === null) return "Progress of work"
     const title = copy?.title ?? itemNamed(list, place.id)?.title ?? place.id
+    if (place.kind === "progress") return clean(`Working on: ${title}`)
     return clean(place.kind === "document" ? `${title}: ${place.label}` : title)
 }
 

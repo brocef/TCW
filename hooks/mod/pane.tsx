@@ -12,7 +12,7 @@ import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
-import { agentParts, handParts, otherParts } from "./progress"
+import { agentParts, handParts, otherParts, othersShown } from "./progress"
 import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import {
@@ -108,7 +108,7 @@ export async function addProgressCommand($: EngineInterface): Promise<void> {
     await $.command.register({
         name: PROGRESS_COMMAND,
         description:
-            "Follow the work item in hand, the subagents and your other sessions",
+            "See what this session works on, its subagents and your other sessions",
         immediate: true,
     })
 }
@@ -272,8 +272,8 @@ export function drawPane(on: On): void {
             e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
 
         // Above the prompt the pane is a few rows, so the questions come first there.
-        const isShort =
-            place.kind === "questions" && e.props.placement === "inline"
+        const isInline = e.props.placement === "inline"
+        const isShort = place.kind === "questions" && isInline
 
         const move = async (step: Promise<void>) => {
             await step
@@ -293,10 +293,14 @@ export function drawPane(on: On): void {
             </Button>
         )
 
-        // The other places always hold something to open.
         const opensNothing =
-            place.kind === "questions" &&
-            itemsAskedAbout(questions, list).length === 0
+            (place.kind === "questions" &&
+                itemsAskedAbout(questions, list).length === 0) ||
+            place.kind === "document" ||
+            (place.kind === "item" && !(part === 0 && leadsOn(copy))) ||
+            (isView &&
+                !leadsOn(copy) &&
+                othersShown(watched).every(({ entry }) => entry.item === null))
         const top = (
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
@@ -395,7 +399,13 @@ export function drawPane(on: On): void {
                         </Text>
                     )}
                 </Box>
-                {e.props.isFocused && (
+                {e.props.isFocused && isView && (
+                    <Text dimColor wrap={isInline ? "truncate-end" : "wrap"}>
+                        {opensNothing ? "" : "Tab: choose, Enter: open · "}
+                        PgUp, PgDn: scroll if there is more · Esc: prompt
+                    </Text>
+                )}
+                {e.props.isFocused && !isView && (
                     <Text dimColor wrap="truncate-end">
                         Up, Down, PgUp, PgDn: scroll if there is more
                         {opensNothing ? "" : " · Tab, Enter: open"} · Esc:
@@ -431,7 +441,7 @@ export function drawPane(on: On): void {
             <Box
                 flexDirection="column"
                 rowGap={1}
-                paddingTop={isShort ? 0 : 1}
+                paddingTop={isShort || (isView && isInline) ? 0 : 1}
                 {...(isFixed
                     ? { overflowY: "scroll" as const, paddingRight: 3 }
                     : {})}
@@ -507,6 +517,16 @@ export function drawPane(on: On): void {
             </Box>
         ) as RenderElement
     })
+}
+
+/** Whether an item has something that can be opened from it. */
+function leadsOn(copy: ItemCopy | undefined): boolean {
+    if (copy === undefined) return false
+    const { parent, children, blockedBy, documents } = copy
+    return (
+        parent !== null ||
+        [children, blockedBy, documents].some((all) => all.length > 0)
+    )
 }
 
 /** The items of this project that the waiting questions are about, each once. */

@@ -33,8 +33,10 @@ export function handParts(
     if (shown === null)
         return (
             <Text>
-                No work item is in hand. One is as soon as Claude or you load a
-                stage's instructions, or Claude moves an item with tcw.
+                This session has no work item now. It gets one when you type,
+                for example, /tcw:stage-prompt spec and the item's name, or when
+                Claude loads a stage's instructions or moves an item to another
+                stage.
             </Text>
         )
     const blockers = copy?.blockedBy ?? []
@@ -104,18 +106,24 @@ function shortNameOf(list: ItemList, name: string): string {
     return item?.key ?? shortName(item?.id ?? name)
 }
 
+/** The other sessions that the person asked for: of this project, or of all. */
+export function othersShown({ others, isAll, project }: Watched): OtherRow[] {
+    return others.filter(
+        ({ entry }) => isAll || project === null || entry.project === project
+    )
+}
+
 /** The third part of the view: what the person's other sessions are at. */
 export function otherParts(
     { Box, Text, Button }: Drawn & Pick<Elements["terminal"], "Button">,
     list: ItemList,
-    { others, isAll, project, problems }: Watched,
+    watched: Watched,
     columns: number,
     open: (id: string) => Promise<void>,
     turn: (isAll: boolean) => Promise<void>
 ): RenderElement {
-    const rows = others.filter(
-        ({ entry }) => isAll || project === null || entry.project === project
-    )
+    const { isAll, problems } = watched
+    const rows = othersShown(watched)
     const said = [
         problems.project !== null &&
             `Your other sessions cannot see this one: ${problems.project}`,
@@ -154,7 +162,7 @@ export function otherParts(
                 </Box>
             ))}
             <Button key="all" plain hotkey="a" onPress={() => turn(!isAll)}>
-                {isAll ? "this project only" : "all projects"}
+                {isAll ? "show this project only" : "show all projects"}
             </Button>
         </Box>
     )
@@ -169,7 +177,7 @@ function otherRow(
     return clean(
         [
             item === null
-                ? "no item in hand"
+                ? "no work item"
                 : workOf(shortNameOf(list, item), entry),
             state === "waiting"
                 ? waiting

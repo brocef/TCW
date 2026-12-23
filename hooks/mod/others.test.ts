@@ -150,17 +150,17 @@ describe("the other sessions in the view", () => {
             "Other sessions of this project",
             "APP-1 spec, blocked · waiting: permission prompt · 2 open questions",
             `as of ${time} · /w/app-2`,
-            "no item in hand · busy",
+            "no work item · busy",
             `as of ${time} · /w/app-3`,
         ])
             expect(lines(shown), line).toContain(line)
         expect(shown).not.toContain("/w/lib")
-        await press($, "all projects")
+        await press($, "show all projects")
         const all = await text($)
         expect(lines(all)).toContain("Other sessions of all projects")
         expect(lines(all)).toContain("read-files spec · idle · 1 open question")
         expect(all).toContain("/w/lib")
-        await press($, "this project only")
+        await press($, "show this project only")
         expect(await text($)).not.toContain("/w/lib")
     })
 
@@ -244,9 +244,10 @@ describe("a session that is gone", () => {
         put("s2", { at: clock.now() - 3 * DAY })
         await type($)
         // It is in the list again, and wrote nothing yet.
+        panes.length = 0
         await clock.advance(20 * HOUR)
         areOpen({ sessionId: "s2", status: "idle" })
-        await clock.advance(10_000)
+        await type($)
         expect(await text($)).toContain("idle")
         expect(store.get(key)).not.toHaveProperty("goneAt")
         areOpen()

@@ -5,7 +5,7 @@ import { viewing } from "./testing-view"
 
 const ID = "app.work/APP-2-sort-orders"
 const STAGE = "tcw work stage prompt spec APP-2"
-const NO_ITEM = "No work item is in hand."
+const NO_ITEM = "This session has no work item now."
 
 /** What `tcw work show` prints for the item once it is at another stage. */
 const at = (stage: string, more: object = {}) =>
@@ -25,7 +25,7 @@ describe("the view", () => {
             minute: "2-digit",
         })
         for (const said of [
-            "Sort orders",
+            "Working on: Sort orders",
             `APP-2 · spec · read at ${time}`,
             "Blocked by",
             "APP-3  Number orders (completed)",
@@ -135,6 +135,61 @@ describe("the view", () => {
         expect(await text($)).toContain("Sort by customer")
         expect(shows()).toEqual([ID, "app.work/APP-4-sort-by-customer"])
     })
+})
+
+describe("the line of keys names only what does something there", () => {
+    const SCROLL = "PgUp, PgDn: scroll if there is more"
+    const OPEN = "Tab: choose, Enter: open"
+
+    test("with something to open, in the width of the small box at 80 columns", async ($, on) => {
+        const { start, run, type, text } = viewing(on)
+        await start($)
+        await run($, STAGE)
+        await type($)
+        const words = (await text($)).split("\n")
+        const line = `${OPEN} · ${SCROLL} · Esc: prompt`
+        expect(words).toContain(line)
+        expect(line.length).toBeLessThanOrEqual(76)
+    })
+
+    test("without an item, a document or another session's item to open", async ($, on) => {
+        const { start, type, press, text, put, areOpen } = viewing(on)
+        await start($)
+        await type($)
+        expect(await text($)).toContain(`\n${SCROLL} · Esc: prompt`)
+        expect(await text($)).not.toContain("Enter")
+        put("s2", { item: null, stage: null })
+        put("s3", { project: "lib" })
+        areOpen({ sessionId: "s2" }, { sessionId: "s3" })
+        await press($, "read again")
+        expect(await text($)).toContain("no work item")
+        expect(await text($)).not.toContain("Enter")
+        await press($, "show all projects")
+        expect(await text($)).toContain(`${OPEN} · ${SCROLL}`)
+        await press($, "show this project only")
+        put("s4")
+        await press($, "read again")
+        expect(await text($)).toContain(`${OPEN} · ${SCROLL}`)
+    })
+
+    test("in a document that was opened from it, where nothing can be opened", async ($, on) => {
+        const { start, run, type, press, text } = viewing(on)
+        await start($)
+        await run($, STAGE)
+        await type($)
+        await press($, "spec")
+        expect(await text($)).toContain("Its words.")
+        expect(await text($)).not.toContain("Enter: open")
+    })
+})
+
+test("in the small box above the prompt no row is left empty before the item", async ($, on) => {
+    const { start, run, type, gapOf } = viewing(on)
+    await start($)
+    await run($, STAGE)
+    await type($)
+    expect(await gapOf($, { placement: "inline" })).toBe(0)
+    expect(await gapOf($)).toBe(1)
 })
 
 describe("the item is read again", () => {

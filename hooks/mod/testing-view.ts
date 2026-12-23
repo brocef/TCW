@@ -138,14 +138,14 @@ export function viewing(
             ...more,
         } as never)
     }
-    const drawn = async ($: Engine) => {
+    const drawn = async ($: Engine, more: object = {}) => {
         const ui = await $.ui.mount({
             plugin: "tcw",
             surface: "terminal",
             viewport: { columns: 80, rows: 24, isFullscreen: true },
             component: "Pane",
             requestId: "tcw",
-            props: PROPS,
+            props: { ...PROPS, ...more } as never,
         })
         const words = [
             ...(await ui.findAll({ type: "Text" })),
@@ -155,10 +155,18 @@ export function viewing(
         return { ui, words }
     }
     /** What the pane shows now, one text after another. */
-    const text = async ($: Engine) => {
-        const { ui, words } = await drawn($)
+    const text = async ($: Engine, more: object = {}) => {
+        const { ui, words } = await drawn($, more)
         await ui.unmount()
         return words.join("\n")
+    }
+    /** The empty rows between the keys and what the pane shows. */
+    const gapOf = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const boxes = await ui.findAll({ type: "Box" })
+        await ui.unmount()
+        return boxes.find(({ props }) => props.paddingTop !== undefined)?.props
+            .paddingTop
     }
     /** Presses the button with this label. */
     const press = async ($: Engine, label: string) => {
@@ -190,6 +198,7 @@ export function viewing(
         put,
         say,
         text,
+        gapOf,
         press,
         shows,
         lists,
