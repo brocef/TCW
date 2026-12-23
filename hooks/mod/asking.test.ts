@@ -185,6 +185,27 @@ describe("asking", () => {
         ).toContain("Listed as 1.3.")
     })
 
+    test("in a group given as a JSON number with a point is refused, as closing by one is", async ($, on) => {
+        const { start, ask, close } = session(on)
+        await start($)
+        await ask($, { questions: texts("A?") })
+        const before = (await ask($, {})).result
+        for (const { result, isError } of [
+            await ask($, { group: 1.1, questions: texts("B?") }),
+            await ask($, { group: { number: "1" }, questions: texts("B?") }),
+            await close($, { number: 1.1, as: "answered" }),
+        ]) {
+            expect(isError).toBe(true)
+            expect(result).toContain('Give numbers as text, such as "1.3".')
+        }
+        expect((await ask($, {})).result).toBe(before)
+        // A model that leaves a value empty means that there is none.
+        for (const group of ["", null])
+            expect(
+                (await ask($, { group, questions: texts("C?") })).isError
+            ).toBeFalsy()
+    })
+
     test("with something that is no list of questions is an error, and lists nothing", async ($, on) => {
         const { start, ask } = session(on)
         await start($)
@@ -249,6 +270,11 @@ describe("who asked", () => {
             "asked by checker"
         )
     })
+    test("is what a subagent says itself, before its own name", async ($, on) => {
+        expect(await asker($, on, { asked_by: "checker" }, "a1")).toContain(
+            "asked by checker"
+        )
+    })
     test("is a subagent, where Claude Code does not know which", async ($, on) => {
         expect(await asker($, on, {}, "gone")).toContain("asked by a subagent")
     })
@@ -267,6 +293,21 @@ describe("closing", () => {
         expect(result).toBe("Open or assumed:\n1.2 (open): B?")
     })
 
+    test("says what was cut", async ($, on) => {
+        const { start, ask, close } = session(on)
+        await start($)
+        await ask($, { questions: texts("A?") })
+        const { result, isError } = await close($, {
+            number: "1.1",
+            as: "assumed",
+            assumption: "y".repeat(600),
+        })
+        expect(isError).toBeFalsy()
+        expect(result).toContain(
+            "Too long, so cut: the assumption of 1.1 to 500 characters."
+        )
+    })
+
     test("does what is right, and says why the rest was refused", async ($, on) => {
         const { start, ask, close } = session(on)
         await start($)
@@ -279,7 +320,7 @@ describe("closing", () => {
         )
         expect(isError).toBe(true)
         expect(result).toBe(
-            "1.2 is still open: say what you assume.\nEach closing needs a number.\nOpen or assumed:\n1.2 (open): B?"
+            '1.2 is still open: say what you assume.\nEach closing needs a number. Give numbers as text, such as "1.3".\nOpen or assumed:\n1.2 (open): B?'
         )
     })
 })
@@ -349,6 +390,38 @@ describe("the highest numbers", () => {
         finish()
         await Promise.all(asking)
         expect(store.get("counts:s1")).toEqual({ "": 1, 1: 3 })
+    })
+
+    test("are not lowered by an agent whose question was listed first and answered last", async ($, on) => {
+        let writes = 0
+        let finish = () => {}
+        const slow = new Promise<void>((resolve) => (finish = resolve))
+        // A pattern, since the machine beneath has hooked the plain name already.
+        on(
+            "state.set",
+            { plugin: "tcw", key: /^questions$/ },
+            async (_, e, next) => {
+                const written = await next(e)
+                writes += 1
+                if (writes === 2) await slow
+                return written
+            }
+        )
+        const { start, ask, store, forget, clock } = session(on)
+        await start($)
+        await ask($, { questions: texts("A?") })
+        const first = ask($, { group: "1", questions: texts("B?") })
+        await clock.settle()
+        const second = await ask($, { group: "1", questions: texts("C?") })
+        expect(second.result).toContain("Listed as 1.3.")
+        finish()
+        await first
+        expect(store.get("counts:s1")).toEqual({ "": 1, 1: 3 })
+        // Without the store too, no number is given again in a list that went back.
+        store.clear()
+        forget()
+        await ask($, { questions: texts("D?") })
+        expect(store.get("counts:s1")).toEqual({ "": 2, 1: 3, 2: 1 })
     })
 
     test("are not lowered by what another program left in the store", async ($, on) => {

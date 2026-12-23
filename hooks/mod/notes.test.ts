@@ -188,9 +188,17 @@ describe("nothing is told", () => {
         for (const more of [
             { origin: { kind: "task-notification" } },
             { origin: { kind: "peer" } },
+            { origin: { kind: "plugin" } },
             { isMeta: true },
         ])
             expect((await say($, "1.1 yes", more)).context).toBeUndefined()
+    })
+
+    test("outside a TCW project", async ($, on) => {
+        const { start, ask, say } = session(on, "/elsewhere")
+        await start($)
+        await ask($, { questions: texts("A?") })
+        expect((await say($, "1.1 yes")).context).toBeUndefined()
     })
 
     test(
@@ -223,10 +231,14 @@ describe("after a compaction", () => {
         {
             hasQuestions = true,
             answer = { messages: MESSAGES } as Record<string, unknown>,
+            root = "/w/app",
             ...more
-        }: Record<string, unknown> & { hasQuestions?: boolean } = {}
+        }: Record<string, unknown> & {
+            hasQuestions?: boolean
+            root?: string
+        } = {}
     ) => {
-        const { start, ask, appended } = session(on)
+        const { start, ask, appended } = session(on, root)
         on("session.compact", () => answer as never)
         await start($)
         if (hasQuestions)
@@ -269,6 +281,10 @@ describe("after a compaction", () => {
     })
     test("that was skipped nothing is added", async ($, on) => {
         const { appended } = await compact($, on, { answer: { skip: "no" } })
+        expect(appended).toEqual([])
+    })
+    test("nothing is added outside a TCW project", async ($, on) => {
+        const { appended } = await compact($, on, { root: "/elsewhere" })
         expect(appended).toEqual([])
     })
     test("nothing is added when no question waits", async ($, on) => {

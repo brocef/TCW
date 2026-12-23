@@ -139,6 +139,13 @@ describe("the strip", () => {
         expect(await (await strip($)).lines()).toEqual([])
     })
 
+    test("is not there outside a TCW project", async ($, on) => {
+        const { start, ask, strip } = session(on, "/elsewhere")
+        await start($)
+        await ask($, { questions: many(1) })
+        expect(await (await strip($)).lines()).toEqual([])
+    })
+
     test("gives its place to a survey of Claude Code's", async ($, on) => {
         const { start, ask, strip } = session(on)
         await start($)

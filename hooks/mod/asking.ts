@@ -100,6 +100,11 @@ async function ask($: EngineInterface, input: Input): Promise<Result> {
     const questions = input.questions ?? []
     if (Array.isArray(questions) && questions.length === 0)
         return { result: waiting(await read($, list)) }
+    if (isBadNumber(input.group))
+        return {
+            result: `Nothing was listed. ${NUMBER_AS_TEXT}`,
+            isError: true,
+        }
     const asked: Asked = {
         group: numberOf(input.group),
         title: textOf(input.title),
@@ -163,7 +168,7 @@ async function close($: EngineInterface, input: Input): Promise<Result> {
     const problems = [
         ...closed.problems,
         ...(closings.length < all.length || all.length === 0
-            ? ["Each closing needs a number."]
+            ? [`Each closing needs a number. ${NUMBER_AS_TEXT}`]
             : []),
     ]
     const result = lines(...problems, cutLine(closed.cut), waiting(after))
@@ -255,6 +260,13 @@ function lines(...all: string[]): string {
 
 function textOf(value: unknown): string {
     return typeof value === "string" ? value : ""
+}
+
+const NUMBER_AS_TEXT = 'Give numbers as text, such as "1.3".'
+
+/** Whether a value stands where a number belongs and is none: 1.3 may have been 1.30. */
+function isBadNumber(value: unknown): boolean {
+    return (value ?? "") !== "" && numberOf(value) === ""
 }
 
 /** A question's or a group's number, as a model may write it: "3.1", "3.1." or 3. */

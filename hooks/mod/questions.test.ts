@@ -212,6 +212,15 @@ describe("closing questions", () => {
         ])
     })
 
+    test("does nothing to one that was withdrawn", () => {
+        const { list } = closeQuestions(nested(), [
+            { number: "1.1", as: "withdrawn" },
+        ])
+        const again = closeQuestions(list, [{ number: "1.1", as: "answered" }])
+        expect(again.list).toEqual(list)
+        expect(again.problems).toEqual(["1.1 was closed before, as withdrawn."])
+    })
+
     test("takes their background at once, and their text once 20 more recent ones are closed", () => {
         let list = added(NO_QUESTIONS, {
             questions: Array.from({ length: 25 }, (_, n) => ({
@@ -337,6 +346,25 @@ describe("the questions a text names", () => {
         expect(
             questionsNamed(closed, "1.3. Yes to all").map((q) => q.number)
         ).toEqual(["1.3.2", "1.3.3", "1.3.4.1"])
+    })
+
+    test("are not those of group 1.10, or question 1.12, for the number 1.1", () => {
+        let { list } = added(NO_QUESTIONS, {
+            title: "One",
+            questions: [],
+        })
+        for (let n = 1; n <= 10; n += 1)
+            list = added(list, {
+                group: "1",
+                title: `T${n}`,
+                questions: texts("A?"),
+            }).list
+        list = added(list, { group: "1", questions: texts("B?", "C?") }).list
+        expect(numbers(list)).toContain("1.10.1")
+        expect(numbers(list)).toContain("1.12")
+        expect(
+            questionsNamed(list, "1.1. Yes to all").map((q) => q.number)
+        ).toEqual(["1.1.1"])
     })
 
     test("are none for a number that stands for nothing", () => {
