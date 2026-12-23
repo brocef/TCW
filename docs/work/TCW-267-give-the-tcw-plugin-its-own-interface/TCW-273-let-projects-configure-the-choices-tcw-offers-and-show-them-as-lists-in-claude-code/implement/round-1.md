@@ -24,15 +24,15 @@ Every test was seen to fail before its code, except for those named under "Tests
 
 ## Evidence for each criterion
 
-| #   | Result | Evidence                                                                                                                                                                                                                                                                                    |
-| --- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | met    | `test_with_nothing_configured_the_question_and_tcws_options_are_printed`, for each choice, as text and JSON, against a table written out in the test (`tests/work/test_choice.py`)                                                                                                          |
-| 2   | met    | `test_a_projects_options_are_shown_in_place_and_marked`, with the three lists the criterion describes, as text and JSON                                                                                                                                                                     |
+| #   | Result | Evidence                                                                                                                                                                                                                                                                                        |
+| --- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | met    | `test_with_nothing_configured_the_question_and_tcws_options_are_printed`, for each choice, as text and JSON, against a table written out in the test (`tests/work/test_choice.py`)                                                                                                              |
+| 2   | met    | `test_a_projects_options_are_shown_in_place_and_marked`, with the three lists the criterion describes, as text and JSON                                                                                                                                                                         |
 | 3   | met    | `test_each_mistake_is_one_problem_that_names_the_key`, 29 cases; `test_what_is_refused_of_the_entry_that_keeps_tcws_options`; `test_an_unknown_choice_is_refused_naming_the_three`; `test_an_instruction_may_name_a_command_in_words`. Each runs `tcw validate` (`tests/test_choice_config.py`) |
-| 4   | met    | `test_a_personal_file_may_not_set_it`, `test_the_user_wide_file_may_not_set_it`, `test_a_variable_may_not_set_it`, `test_a_child_does_not_get_its_parents_options`                                                                                                                           |
-| 5   | met    | `test_an_item_is_named_in_every_form_path_takes`, with the store in a second repository; `test_ticket_keys_work_while_jira_is_unreachable`, which also checks that Jira was not asked; `test_an_error_prints_nothing_on_standard_output`; `test_a_note_is_one_line`                          |
-| 6   | met    | `test_a_choice_that_is_turned_off_prints_no_text`                                                                                                                                                                                                                                           |
-| 7   | met    | `tests/test_choice_wording.py`; `test_the_text_ends_with_every_rule_for_the_agent`; `test_what_the_instructions_behind_the_options_keep_to`                                                                                                                                                  |
+| 4   | met    | `test_a_personal_file_may_not_set_it`, `test_the_user_wide_file_may_not_set_it`, `test_a_variable_may_not_set_it`, `test_a_child_does_not_get_its_parents_options`                                                                                                                              |
+| 5   | met    | `test_an_item_is_named_in_every_form_path_takes`, with the store in a second repository; `test_ticket_keys_work_while_jira_is_unreachable`, which also checks that Jira was not asked; `test_an_error_prints_nothing_on_standard_output`; `test_a_note_is_one_line`                             |
+| 6   | met    | `test_a_choice_that_is_turned_off_prints_no_text`                                                                                                                                                                                                                                               |
+| 7   | met    | `tests/test_choice_wording.py`; `test_the_text_ends_with_every_rule_for_the_agent`; `test_what_the_instructions_behind_the_options_keep_to`                                                                                                                                                     |
 
 Also run by hand, in a small project of files made for it: the default and changed options, a choice turned
 off, an option with `command`, and `tcw project config --origin`. In this repository, with Jira's variables
@@ -72,19 +72,19 @@ to fail with the forbidden text put in.
 
 ## Documentation entries
 
-| Entry                                   | Answer                                                                                                                             |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `README.md`                             | not fired: neither installing nor what a part is for changed                                                                       |
-| `CONTRIBUTING.md`                       | not fired                                                                                                                          |
-| `docs/development/documentation.md`     | the new reference section has an owner                                                                                             |
-| `docs/guide/jira.md`                    | not fired: no ticket is read or changed                                                                                            |
-| `docs/guide/<topic>.md`                 | `configuration.md` (a section "Choices"), `work.md` and `cli.md`                                                                   |
-| `docs/release-notes/upcoming/`          | written; it says that an older TCW refuses a project that sets the key                                                             |
-| `docs/changelogs/upcoming/`             | written                                                                                                                            |
-| `examples/`                             | not fired: no command their READMEs show changed                                                                                   |
-| `skills/<component>/SKILL.md`           | `work` with its `commands.md`, `extras-autonomous-work`, `commands-drive-work-to-completion`, `configure`                          |
-| `skills/configure/references/`          | `work.md` and `personal.md`                                                                                                        |
-| `docs/development/use-cases.md`         | the known gap of UC-3, and S-9                                                                                                     |
+| Entry                               | Answer                                                                                                    |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `README.md`                         | not fired: neither installing nor what a part is for changed                                              |
+| `CONTRIBUTING.md`                   | not fired                                                                                                 |
+| `docs/development/documentation.md` | the new reference section has an owner                                                                    |
+| `docs/guide/jira.md`                | not fired: no ticket is read or changed                                                                   |
+| `docs/guide/<topic>.md`             | `configuration.md` (a section "Choices"), `work.md` and `cli.md`                                          |
+| `docs/release-notes/upcoming/`      | written; it says that an older TCW refuses a project that sets the key                                    |
+| `docs/changelogs/upcoming/`         | written                                                                                                   |
+| `examples/`                         | not fired: no command their READMEs show changed                                                          |
+| `skills/<component>/SKILL.md`       | `work` with its `commands.md`, `extras-autonomous-work`, `commands-drive-work-to-completion`, `configure` |
+| `skills/configure/references/`      | `work.md` and `personal.md`                                                                               |
+| `docs/development/use-cases.md`     | the known gap of UC-3, and S-9                                                                            |
 
 ## Checks
 
@@ -98,11 +98,3 @@ to fail with the forbidden text put in.
 - Whether an agent runs the command, shows its output and follows its rules. No real model was used. The QA
   plan has a person try all three choices.
 - Windows.
-
-## Changed after the first review, 2026-12-23
-
-- The texts say that TCW 4.4.2 and older refuse the key. 4.5.0 is not released yet, and will hold this change.
-- The instruction of `here` excepts what a stage gives to someone else, such as a separate reviewer.
-- Every place that says to put a note in single quotes also says to leave apostrophes out of it.
-- New tests hold the instructions of six options, the rule to follow the option picked, and the advice on
-  apostrophes.
