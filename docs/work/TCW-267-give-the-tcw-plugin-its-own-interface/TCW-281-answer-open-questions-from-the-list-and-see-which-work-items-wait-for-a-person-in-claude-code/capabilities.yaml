@@ -1,0 +1,9 @@
+new:
+    - tcw.capabilities/plugin/answer-questions-from-the-list
+changed:
+    - tcw.capabilities/plugin/keep-open-questions-in-view
+removed: []
+taxonomy:
+    new: []
+    changed:
+        - tcw.taxonomy/claude-code-interface
