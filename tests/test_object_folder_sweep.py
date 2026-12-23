@@ -80,6 +80,8 @@ ALLOWED = {
         "an eval run's own output folders",
     ("evals/grade.py", "main"):
         "an eval run's own output folders",
+    ("evals/prose_questions.py", "events_of"):
+        "the session files of one Claude Code session's subagents",
     ("evals/seed_fixture.py", "seed"):
         "whether a destination folder is empty",
     ("scripts/cut_version.py", "combine_upcoming"):
