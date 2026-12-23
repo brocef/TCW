@@ -274,10 +274,12 @@ above the prompt says how many questions your last session left:
 with your next message. Nothing comes back by itself. The row goes away when you send a
 message, and the command works after that too. In a conversation that has not used any number
 yet, the questions keep theirs. Otherwise they join as a new group: 1.2 becomes, for example,
-4.1.2. The last session is the last one in this folder that had questions and has ended. If you had settled
-all of its questions, there is nothing to bring back. A session that crashed is not offered,
-because the plugin cannot tell it from one still open in another terminal. Resume it, and its
-list is there.
+4.1.2.
+
+The last session is the last one in this folder that had questions and has ended. If you had
+settled all of its questions, there is nothing to bring back. A session that crashed is not
+offered, because the plugin cannot tell it from one still open in another terminal. Resume it,
+and its list is there.
 
 **Where your questions are kept.** The plugin keeps each session's list in a file of its own, in
 the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
@@ -316,8 +318,8 @@ means that an "ask" rule for them has no effect, and that your own `PreToolUse` 
 
 **Turning it off in a running session.** With the setting off before a session starts, none
 of the above is there. Turn it off during one, and the rows above the prompt, the command,
-the open list and the note are gone at once, and nothing more is written to a file. The rest goes later, because Claude Code sends
-Claude what the conversation began with:
+the open list and the note are gone at once, and nothing more is written to a file. The rest
+goes later, because Claude Code sends Claude what the conversation began with:
 
 - The section in Claude's instructions stays until `/clear` or the next compaction.
 - The two tools stay until `/clear`, or in Claude Code 2.1.299 until you restart it. A call
@@ -343,9 +345,9 @@ works at once, and the section comes back with `/clear` or the next compaction.
   you get the list of the terminal where you last sent a message or a question last changed.
 - Before Claude Code 2.1.333, a copy of a session made with `--fork-session` starts without the
   list, and its numbers start at 1.1 again. In 2.1.299 and 2.1.325, going back in the conversation
-  leaves the list as it was, with the questions asked since. Before 2.1.328 Claude does not get the questions again after
-  `/compact`; the list stays on your screen, and the note still names the numbers. This was
-  tried in some versions from 2.1.299 on and not in every one.
+  leaves the list as it was, with the questions asked since. Before 2.1.328 Claude does not get
+  the questions again after `/compact`; the list stays on your screen, and the note still names the
+  numbers. This was tried in some versions from 2.1.299 on and not in every one.
 - If you close Claude Code right after `/compact`, before your next message, Claude does not
   get the questions again when you resume. The list itself is kept.
 

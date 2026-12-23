@@ -5,12 +5,14 @@ is not merged or pushed. This is the first round, so it answers no rejection. An
 code found faults before the round was handed in; [what it found](#what-an-early-review-found) says
 what was done about each.
 
+After that review the requester approved an addition, the question file and bringing questions
+back (rules 10 and 11). It is in this round too: [the question file](#the-question-file).
+
 ## Open
 
 - **Criterion 16 is not met yet.** Nothing has been measured. `evals/prose_questions.py` is
   ready for it, and the lead session does it. The round is not to be accepted before that.
-- **A turn that is cut off loses its changes to the list** in 2.1.356. The guide and the capability
-  say so. Whether to keep the list in a file of its own is for the requester to decide.
+- **No review yet** has looked at the question file.
 - **Not tried at all:** a real model with the final wording of the tools and the section, the
   desktop app, VS Code, Windows, and teammates in terminal windows of their own.
 
@@ -34,13 +36,17 @@ what was done about each.
   `plugin/keep-open-questions-in-view`, Supported, and changes to `claude-code-interface` and
   `plugin/turn-the-interface-off`.
 - Step 11: **Documentation** (`b8f68ad65`): below.
+- Steps 13 to 16: **The question file, the row and the command** (`82ed5a6e0`, `03905c045`):
+  `saved.ts`, and `kept.ts` taken out of `asking.ts`. One commit for steps 13 to 15, not three, since
+  the parts cannot be tried in a session without each other.
+- Step 17: **Its records and documentation** (`ad8013e85`).
 
 ## Test results
 
 On the final code:
 
-- `python scripts/run_tests.py -j 8`: 11719 passed, 201 skipped in 294 s.
-- `python3 scripts/test_mod.py`: validation passed, 346 passed, 0 failed.
+- `python scripts/run_tests.py -j 8`: 11719 passed, 201 skipped in 420 s, before the last changes to documents.
+- `python3 scripts/test_mod.py`: validation passed, 418 passed, 0 failed.
 - `tcw validate`: 0 errors. Prettier: no file to change.
 
 Tests were written first and seen to fail, except the strip's, which were written with its code.
@@ -49,6 +55,12 @@ not noticed because another line does the same. After the review another 56 were
 own among them. Two are still not noticed, because the mod's tests cannot raise or see what they
 touch: what happens when the pane closes, and removing a tool at `/clear`. Both were seen in real
 sessions.
+
+**For the question file** the tests were written before the code, and seen to fail because it was not
+there. Then 65 breaks were made on purpose. At first 20 were not noticed. Those showed code that was
+not needed, which was removed, or a test that was missing, which was added. One is still not noticed,
+because the mod's tests cannot change a setting in a running session: writing to the file when the
+session ends after the list was turned off in it. That was seen in real sessions.
 
 ## What each Claude Code version does
 
@@ -60,13 +72,16 @@ Seen with a throwaway mod and a stand-in for the model.
 | The section, and telling a teammate apart                | yes              | yes              | yes     |
 | The note, idle and during a turn                         | yes              | yes              | yes     |
 | `$.store`, the strip's limits, hearing the pane close    | yes              | yes              | yes     |
-| The list after `--continue` and `/resume`                | **no**           | **no**           | yes     |
+| Claude Code's copy after `--continue` and `/resume`      | **no**           | **no**           | yes     |
 | The list as it was, after going back in the conversation | **no**           | **no**           | yes     |
 | The message after `/compact`                             | **no**           | **no**           | yes     |
 | The message after a compaction in the middle of a turn   | one request late | one request late | yes     |
 
-- **The list on resuming** was also lost in 2.1.314, 2.1.328, 2.1.330 and 2.1.332, and kept in
-  2.1.333, 2.1.334, 2.1.336 and 2.1.337.
+- **Claude Code's copy of the list on resuming** was also lost in 2.1.314, 2.1.328, 2.1.330 and 2.1.332, and kept in
+  2.1.333, 2.1.334, 2.1.336 and 2.1.337. The question file now gives the list back in all of them.
+- **Deleting a file** works from 2.1.333 on, and not in 2.1.332 or the six older versions tried.
+- **A mod's new files** are the person's alone from 2.1.325 on. In 2.1.299, 2.1.306 and 2.1.314
+  others can read them (644, in a folder with 755).
 - **The message after `/compact`** was also lost in 2.1.314, and arrived in 2.1.328, 2.1.333
   and 2.1.337.
 - **A delay would work, and was left out by decision.** Added 0.3 seconds after the compaction,
@@ -81,24 +96,33 @@ and for `tcw`: in all three versions, or in 2.1.356 where marked "newest". The s
 5, 8 and 13 ran before the two small fixes of step 9, which touch only a row's text and a hint.
 After the review, those for 1, 7, 8 and 11 were run again on the final code.
 
-| #   | Holds | How it was seen                                                                                  |
-| --- | ----- | ------------------------------------------------------------------------------------------------ |
-| 1   | yes   | Real, newest, each of the four cases; and tests                                                  |
-| 2   | yes   | Real, newest: three modes, "ask" rules, a deny rule for each tool                                |
-| 3   | yes   | Real: compaction, going back, and going back then restarting. Tests for the rest                 |
-| 4   | yes   | Real: six numbers, names, `asked_by`, an agent without the tools, a teammate                     |
-| 5   | yes   | Real: one note, idle and during a turn. Tests for each example text                              |
-| 6   | yes   | Tests                                                                                            |
-| 7   | yes   | Real: every size, in and out of fullscreen display mode, and 2 open with 5 assumed               |
-| 8   | yes   | Real: all twelve questions read to the end by keyboard at both sizes, then typing in the prompt  |
-| 9   | yes   | Real, newest for resuming both ways; `/clear` in all three                                       |
-| 10  | yes   | Real, newest: one message, both questions in it, nothing on screen                               |
-| 11  | yes   | Real in 2.1.299 and 2.1.325; a test that the guide names 2.1.333 and 2.1.328                     |
-| 12  | yes   | Tests                                                                                            |
-| 13  | yes   | Real, newest: one write for a turn with two calls of each tool, none for a turn without a change |
-| 14  | yes   | `scripts/test_mod.py` and `tests/test_plugin_manifests.py`                                       |
-| 15  | yes   | `guidance.test.ts`: 3,381 characters. `tests/test_plugin_manifests.py` for the setting and guide |
-| 16  | no    | Open, see above                                                                                  |
+| #   | Holds | How it was seen                                                                                           |
+| --- | ----- | --------------------------------------------------------------------------------------------------------- |
+| 1   | yes   | Real, newest, each of the four cases; and tests                                                           |
+| 2   | yes   | Real, newest: three modes, "ask" rules, a deny rule for each tool                                         |
+| 3   | yes   | Real: compaction, going back, and going back then restarting. Tests for the rest                          |
+| 4   | yes   | Real: six numbers, names, `asked_by`, an agent without the tools, a teammate                              |
+| 5   | yes   | Real: one note, idle and during a turn. Tests for each example text                                       |
+| 6   | yes   | Tests                                                                                                     |
+| 7   | yes   | Real: every size, in and out of fullscreen display mode, and 2 open with 5 assumed                        |
+| 8   | yes   | Real: all twelve questions read to the end by keyboard at both sizes, then typing in the prompt           |
+| 9   | yes   | Real, newest for resuming both ways; `/clear` in all three                                                |
+| 10  | yes   | Real, newest: one message, both questions in it, nothing on screen                                        |
+| 11  | yes   | Real in 2.1.299 and 2.1.325; a test that the guide names 2.1.333 and 2.1.328                              |
+| 12  | yes   | Tests                                                                                                     |
+| 13  | yes   | Real, newest: one write for a turn with two calls of each tool, none for a turn without a change          |
+| 14  | yes   | `scripts/test_mod.py` and `tests/test_plugin_manifests.py`                                                |
+| 15  | yes   | `guidance.test.ts`: 3,381 characters. `tests/test_plugin_manifests.py` for the setting and guide          |
+| 16  | no    | Open, see above                                                                                           |
+| 17  | yes   | Real, all three; also 2.1.314, 2.1.332, 2.1.333 and 2.1.337. Before a message, strip and pane             |
+| 18  | yes   | Real, the same seven, and outside fullscreen display mode in the three                                    |
+| 19  | yes   | Real, all three, also in 40 columns, outside fullscreen display mode, and after closing the window. Tests |
+| 20  | yes   | Real, all three: numbers kept, a new group, and one note after closing and resuming. Tests for the rest   |
+| 21  | yes   | Real, newest: closed and killed, each with and without another message                                    |
+| 22  | yes   | Real, newest: a copy, and two terminals                                                                   |
+| 23  | yes   | Real, all three: a file in the folder's place, and a folder that cannot be written. Tests for the rest    |
+| 24  | yes   | Real, all three: 31 and 29 days, also with `questions` off; mode 700. `interface` off: a test             |
+| 25  | yes   | `tests/test_plugin_manifests.py`                                                                          |
 
 **`/clear` and `/resume` inside a running session,** in all three versions, each with the pane open
 and followed by a question, a note and the strip: no count, list or note carried over. A new
@@ -110,6 +134,41 @@ Asking one after the other, they gave 2.1 and 3.1. Asking at the same moment, bo
 in its own conversation. Within one conversation no number was given twice, so nothing was
 changed. When the session was resumed afterwards, it had the list of the copy that wrote last,
 without the other's questions, and the next number was one that neither had used.
+
+## The question file
+
+What was settled while building it, and why:
+
+- **Which list counts on resuming.** The prototype always took the file. Now each change notes its
+  time, and the later list is used, the file if both are the same. Otherwise a write that failed
+  would bring settled questions back.
+- **Going back and then closing without a message** resumes the whole conversation in 2.1.356. The
+  prototype wrote the shortened list at that moment. Now the file changes with the next message.
+- **`/resume` inside a running Claude Code** gives a mod no event. The prototype read the file at the
+  next message, so older versions showed no list until then. Now the strip's drawing notices it.
+- **Two terminals.** Each running copy of the mod marks the files it writes. One that did not write
+  last does not touch the file when it is closed.
+- **What a new group looks like.** The old groups, titles and askers are kept under it, so 1.2
+  becomes 4.1.2. The prototype put all in one flat group and lost who had asked.
+- **A conversation that went back over its own numbers** counts as having given them, so brought
+  questions get new ones.
+- **The last session** is the last one that had questions. One with none leaves no file, and is not
+  noticed. When the last one's questions were all settled, an older one is not looked for.
+- **What Claude has not been told yet** is kept with the list, so closing Claude Code between the
+  command and the next message does not lose it.
+- **With `questions` off** old files are still removed. Otherwise turning it off would keep them
+  for good. With `interface` off nothing of the mod runs, and the guide says to delete the folder.
+- **Failures are silent,** because what a mod logs is shown in the chat.
+
+**Real sessions** ran 18 scenarios with a stand-in for the model, most of them in 2.1.299, 2.1.325 and
+2.1.356. Also seen: loading the mod again keeps the list and does not show the row again; turning the
+list off in a running session and on again; going back to before questions were brought back, and
+bringing them back once more; `claude -p` writes nothing. Criteria 3, 7, 9, 10 (after `/compact`) and 13 were tried again
+and hold.
+
+**Not tried:** Windows, where only tests cover the choice of folder; a real model reading the note
+with the questions brought back; the desktop app and VS Code; and a file deleted while its session is
+resumed at that moment.
 
 ## What an early review found
 
@@ -124,7 +183,7 @@ Each finding was reproduced before anything was changed. All were right.
    conversation that began with the list and is resumed with it off still has the section; a call
    then fails at once, without a question.
 2. **Changes in a turn that is cut off are lost.** Stated in the guide, the capability, the release
-   note and the spec, and not remedied, by decision. It happens in 2.1.356, and did not in 2.1.333,
+   note and the spec, and not remedied then. The question file has settled it since. It happens in 2.1.356, and did not in 2.1.333,
    2.1.334, 2.1.335, 2.1.336 and 2.1.337.
 3. **`evals/prose_questions.py` left things out.** Fixed. Words typed when refusing a permission
    question were lost too, as suspected, and so were words typed when approving a plan or a call.
@@ -168,9 +227,13 @@ Also found while checking:
   of a turn that is cut off, and that all of a question may be read as Markdown was not noticed.
   Corrected.
 
+- **For the question file, the plan** had a listener for each row of the conversation. It was not
+  needed. The plan is corrected.
+
 ## Documentation entries
 
 - **Updated:** `docs/guide/ai-harness.md`, `README.md`, `CONTRIBUTING.md`, and this item's release
-  notes and changelog. The entries were gone through again after the review.
+  notes and changelog. The entries were gone through again after the review, and again after the question file. `README.md` needed no
+  change for that.
 - **Not needed:** the skills (criterion 14), `skills/configure/` (no TCW key), `docs/guide/jira.md`,
   `docs/development/documentation.md`, `docs/development/use-cases.md` and `examples/`.

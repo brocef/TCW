@@ -264,8 +264,9 @@ is made until a question is asked.
   later version deletes the empty file 30 days after that. With `questions` off, old files go all
   the same. With `interface` off nothing runs, so nothing goes.
 - **Who can read it:** only the person's own account. From 2.1.325 on Claude Code creates a mod's
-  files that way. In 2.1.299, 2.1.306 and 2.1.314 it does not (tested), so the mod first makes the
-  folder itself with `mkdir -m 700`, except on Windows, where a home folder is private already.
+  files that way. In 2.1.299, 2.1.306 and 2.1.314 it does not (tested). So the mod makes the folder
+  itself where it is missing, with `mkdir -m 700` and in every version, except on Windows, where a
+  home folder is private already.
 - **A file it cannot read,** cut short for instance, counts as none, and is written anew. One with
   another shape number comes from a newer TCW: it is not used, offered or changed.
 - **A failure** to find, read or write the folder is silent, and everything else works as without
