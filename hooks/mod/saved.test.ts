@@ -1352,6 +1352,29 @@ describe("/tcw-questions back", () => {
         expect(await back($)).toBe(NOTHING_LEFT)
     })
 
+    test("brings those the row told of, though another session ended since", async ($, on) => {
+        const { start, put, back, strip, file } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        expect(await strip($)).toEqual([ROW])
+        put({ ...LEFT, session: "s7", savedAt: 9 }, "s7")
+        await back($)
+        expect(file("s0")?.takenBy).toBe("s1")
+        expect(file("s7")?.takenBy).toBe(undefined)
+    })
+
+    test("given twice at once brings them once", async ($, on) => {
+        const { start, put, back, states } = session(on)
+        put(LEFT, "s0")
+        await start($)
+        const both = await Promise.all([back($), back($)])
+        expect(both.filter((text) => text === NOTHING_LEFT)).toHaveLength(1)
+        expect(states()).toEqual([
+            ["1.2", "open"],
+            ["2.1", "assumed"],
+        ])
+    })
+
     test("gives new numbers in a conversation that has its own", async ($, on) => {
         const { start, put, back, ask } = session(on)
         put(LEFT, "s0")

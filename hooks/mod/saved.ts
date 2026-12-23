@@ -400,8 +400,12 @@ async function bring(
     if (saved === null) return NOTHING_LEFT
 
     const floor = await highestCounts($, id)
-    let joined = { numbers: [], problem: null } as Omit<Joined, "list">
+    const none: Omit<Joined, "list"> = { numbers: [], problem: null }
+    let joined = none
     const { counts } = await changeQuestions($, (now) => {
+        joined = none
+        // The command may have been given twice at once.
+        if (now.brought?.includes(saved.session)) return now
         const { list, ...rest } = joinQuestions(
             now,
             saved.list,
@@ -412,6 +416,7 @@ async function bring(
         return list
     })
     if (joined.problem !== null) return joined.problem
+    if (joined.numbers.length === 0) return NOTHING_LEFT
     await keepCounts($, id, counts)
     await update($, conversation, (now) => ({
         ...now,
