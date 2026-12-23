@@ -260,8 +260,8 @@ The list only shows. It never sends a message for you or puts text in the prompt
 Claude never stops to wait for an answer. Ctrl+X then Ctrl+A, Claude Code's own keys, hides
 the rows above the prompt.
 
-The list belongs to the conversation, so it is there again when you resume it, and
-`/clear` empties it. The text of the questions is in the session's own file. The highest
+The list belongs to the conversation, so it is there again when you resume it, except for
+what changed in a reply that was cut off, as said below. `/clear` empties it. The text of the questions is in the session's own file. The highest
 numbers are also in a file in your Claude Code folder, which holds nothing else about them.
 
 **What TCW adds for this.** You accept these by leaving the setting on:
@@ -278,6 +278,21 @@ The two tools change this list and nothing else, so they run without asking you.
 means that an "ask" rule for them has no effect, and that your own `PreToolUse` and
 `PostToolUse` hooks do not see the calls. A "deny" rule does take a tool away.
 
+**Turning it off in a running session.** With the setting off before a session starts, none
+of the above is there. Turn it off during one, and the rows above the prompt, the command,
+the open list and the note are gone at once. The rest goes later, because Claude Code sends
+Claude what the conversation began with:
+
+- The section in Claude's instructions stays until `/clear` or the next compaction.
+- The two tools stay until `/clear`, or in Claude Code 2.1.299 until you restart it. A call
+  to one does nothing: Claude is told that the list is off, and to ask in its reply.
+- A conversation that had the section still has it when you resume it later. Claude may
+  then call a tool that is not there. Such a call fails at once, and does not stop to ask
+  you anything.
+
+The same holds for turning off "TCW inside Claude Code". When you turn the list on again, it
+works at once, and the section comes back with `/clear` or the next compaction.
+
 **What it cannot do:**
 
 - Claude can still ask in a reply without using the list, and such a question is not in it.
@@ -286,8 +301,16 @@ means that an "ask" rule for them has no effect, and that your own `PreToolUse` 
   Claude is asked to list its questions for it.
 - Your project's own instructions on whether and how to ask come first, so a `CLAUDE.md` can
   tell Claude not to use the list. The setting itself is each person's own.
-- Before Claude Code 2.1.333 the list is empty when you resume a session, though numbers are
-  still not given again. Before 2.1.328 Claude does not get the questions again after
+- Claude Code saves the list at the end of each reply. If it is closed or stops while Claude
+  is still working, what changed in the list since your last message is lost. When you resume, a
+  question that was closed in that time is open again, and one that was asked in it is
+  missing, though the conversation shows both. Its number is not given again. Press Escape
+  before you close Claude Code, and the changes are kept. This was seen in Claude Code
+  2.1.356, and not in 2.1.333 to 2.1.337.
+- Before Claude Code 2.1.333 the list is empty when you resume a session. Numbers are still
+  not given again, unless you resume with `--fork-session`: the copy then starts at 1.1
+  again. In 2.1.299 and 2.1.325, going back in the conversation leaves the list as it was,
+  with the questions asked since. Before 2.1.328 Claude does not get the questions again after
   `/compact`; the list stays on your screen, and the note still names the numbers. This was
   tried in some versions from 2.1.299 on and not in every one.
 - If you close Claude Code right after `/compact`, before your next message, Claude does not

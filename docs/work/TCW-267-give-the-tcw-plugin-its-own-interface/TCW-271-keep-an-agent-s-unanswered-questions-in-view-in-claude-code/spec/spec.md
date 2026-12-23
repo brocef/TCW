@@ -15,6 +15,11 @@ that wait for a person move to TCW-281.
 section is left out (rule 4), the first row of a narrow strip (rule 6), closing as assumed at
 the size limit (rule 8), and which test holds criterion 15's length.
 
+**Corrected again 2026-12-22,** after an early review of the code: turning the setting off in a
+running session (rule 1), a session resumed as a copy in older versions (rule 3), a window made
+narrow (rule 6), what is drawn as Markdown (rule 7), and what is lost when Claude Code stops in
+the middle of a turn (rule 8).
+
 ## Capability changes
 
 - **New:** `plugin/keep-open-questions-in-view`.
@@ -55,6 +60,11 @@ TCW project, a session with a screen, and the `interface` setting on. A new sett
 `questions`, on by default, turns off this part alone: no tools, no strip, no command, no
 section in the system prompt and no note. The mod uses only events that Claude Code 2.1.299
 knows, since that version refuses a whole mod that names one it does not (tested).
+
+Turned off in a running session, the strip, the command, the note and an open list go at once.
+Claude Code keeps the tools and the section, so both tools still answer, with an error that says
+the list is off and to ask in the reply. The tools are taken away at `/clear`, which 2.1.299 does
+not allow, and the section goes at `/clear` or the next compaction (all tested).
 
 The requester accepted the section (rule 4) and the hidden note (rule 5) on condition that
 they are stated openly. The setting's description and `docs/guide/ai-harness.md` therefore
@@ -98,6 +108,8 @@ storage, under the session's ID. This holds after a restart too (tested). That s
 Claude Code's, a file in the person's own Claude Code folder, and holds only the counts: a few characters
 for each session, which nothing deletes. The mod looks them up by the session's ID each time a
 question is asked, because Claude Code raises no `session.start` after `/clear` or `/resume`.
+A session resumed with `--fork-session` has an ID of its own. Before 2.1.333 it has lost the list
+too, so its numbers start at 1.1 again (tested in 2.1.299 and 2.1.325).
 
 **4. What makes agents use it.** The tools' descriptions, and a section in the main agent's
 system prompt. A subagent gets the tools and not the section, so the descriptions hold all it
@@ -162,7 +174,9 @@ most an eighth of the window's height, both rounded down, but at least 1 and at 
 second limit is for a terminal outside fullscreen display mode, where Claude Code allows the
 whole height (tested). The first row says how many questions are not shown.
 That comes last in the row, after the counts and the command, so it is cut first in a narrow
-window. The strip is not drawn while the pane beside the chat shows the list. Ctrl+X then Ctrl+A, Claude
+window. The strip is not drawn while the pane beside the chat shows the list. In a window made
+narrow, Claude Code moves that pane into a few rows above the prompt, and may leave the strip no
+room. The pane then shows the questions first, and the links to items after them. Ctrl+X then Ctrl+A, Claude
 Code's own keys, hides it. The strip holds questions only: Claude Code gives a plugin one strip,
 so a later feature, such as TCW-272, needs another place.
 
@@ -173,13 +187,18 @@ person to confirm all five.
 **7. The pane.** `/tcw-questions` opens the list in TCW-270's pane, for reading, with that
 pane's size rules, keys and limits in older versions. It works while Claude is answering. It
 shows groups with their titles, and each open question with its number, asker, item and whole
-background, then the assumed ones, each with its assumption. Choosing an item that TCW knows
+background, then the assumed ones, each with its assumption. Only a background is drawn as
+Markdown. All else is drawn as the agent wrote it. Choosing an item that TCW knows
 opens it, and `b` returns. The pane has no field, and never touches the prompt box.
 
 **8. What is kept.** The list is stored with the conversation, as plain text in the session's
 own file. It survives resuming and compaction, and `/clear` starts an empty one numbered from
 1 (all tested).
 
+- **A turn that is cut off.** Claude Code 2.1.356 writes the list at the end of a turn. When it is
+  closed or killed during one, that turn's changes are lost: on resuming, a question closed in it
+  is open again and one asked in it is missing. Interrupting the turn first keeps them. In 2.1.333
+  to 2.1.337 nothing was lost (all tested). Whether to do more is for the requester to decide.
 - **After compaction** the mod adds one message to the conversation, giving the number and
   text of every open and assumed question. It does so at the end of compaction, so the agent
   has them in the middle of a turn too (tested).

@@ -281,7 +281,8 @@ def test_the_guide_says_what_the_question_list_adds():
                  "Claude Code does not show you the note", "at most 4,500 characters",
                  '"ask" rule for them has no effect',
                  "`PostToolUse` hooks do not see the calls",
-                 "2.1.333", "2.1.328"):
+                 "2.1.333", "2.1.328", "--fork-session",
+                 "what changed in the list since your last message is lost"):
         assert said in section, said
 
 
