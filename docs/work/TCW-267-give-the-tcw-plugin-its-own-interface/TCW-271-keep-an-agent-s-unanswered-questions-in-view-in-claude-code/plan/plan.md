@@ -1,6 +1,7 @@
 # Plan — Keep an agent's unanswered questions in view in Claude Code
 
-Rules 1 to 11 and criteria 1 to 25 are those of the spec. **Steps 13 to 17 were added
+Rules 1 to 11 and criteria 1 to 26 are those of the spec. **Step 18 was added 2026-12-23,** when
+the requester decided that crashed sessions are offered too. **Steps 13 to 17 were added
 2026-12-22,** for the question file and bringing questions back (rules 10 and 11), after the
 requester approved a prototype. Steps 1 to 12 were done by then. "The mod" is the code under
 `hooks/mod/`, begun by TCW-270. A **hook** is a function the mod gives Claude Code to run at
@@ -284,6 +285,18 @@ Criteria 3, 7, 9 and 13 are tried again, since the code they rest on changed.
 - `README.md` if its sentence became untrue, and this item's release notes and changelog.
 - The whole suite, `scripts/test_mod.py`, `tcw validate`, and `implement/round-1.md`.
 
+### 18. Sessions that crashed or were killed
+
+- **Create** `hooks/mod/sessions.ts`: ask `claude agents --json` which sessions are open, or say that it
+  cannot be told.
+- **Change** `hooks/mod/saved.ts`: a session is over when that list lacks it, and by its file where there is
+  no list. The files are read before, and nothing else waits for the answer. The file is written with each
+  message, so that its date says when the session was last used.
+- **Change** `hooks/mod/testing.ts` and `hooks/mod/saved.test.ts`: a stand-in for `claude`.
+- **Change** the guide, the capability, this item's release notes and changelog, and
+  `tests/test_plugin_manifests.py`.
+- **Proof:** criterion 26 in tests and in real sessions, and every earlier real session once more.
+
 ## Verification
 
 What no test can show, and is recorded in the round as seen or not seen:
@@ -298,6 +311,6 @@ What no test can show, and is recorded in the round as seen or not seen:
 | --------- | ---- | --- | ------- | ------- | ---- | ---- | ---- | ---- | --- | ---- | ----- | --- | --- | --- | ----- | ------------ |
 | Step      | 3, 9 | 9   | 2, 3, 9 | 3, 6, 9 | 4, 9 | 2, 7 | 6, 9 | 7, 9 | 9   | 5, 9 | 9, 11 | 2   | 9   | 3   | 3, 11 | 8, then lead |
 
-| Criterion | 17     | 18     | 19         | 20         | 21     | 22     | 23     | 24     | 25  |
-| --------- | ------ | ------ | ---------- | ---------- | ------ | ------ | ------ | ------ | --- |
-| Step      | 14, 16 | 14, 16 | 14, 15, 16 | 13, 15, 16 | 14, 16 | 14, 16 | 14, 16 | 14, 16 | 17  |
+| Criterion | 17     | 18     | 19             | 20         | 21     | 22         | 23     | 24     | 25  | 26  |
+| --------- | ------ | ------ | -------------- | ---------- | ------ | ---------- | ------ | ------ | --- | --- |
+| Step      | 14, 16 | 14, 16 | 14, 15, 16, 18 | 13, 15, 16 | 14, 16 | 14, 16, 18 | 14, 16 | 14, 16 | 17  | 18  |
