@@ -67,12 +67,13 @@ priority, the tags and the blockers that are not finished.
       TCW-274  Browse work, taxonomy and capabilities, and complete skill argu…
          medium · capabilities, skills, taxonomy
 
-Finished items are left out until the person searches, since here they are 204 of 224. An item
+Finished items are left out until the person searches, since here they are 204 of 224. The last line says so: "204
+finished: type a word to find them". It is there too when every item is finished. An item
 without a key, as on the filesystem, shows its title alone. A blocker that the list does not
 hold, such as one of another project, is shown by its folder's name.
 
 _Taxonomy_, under "Vocabulary" and "Features", in the order `tcw` gives, a nested term indented
-under its parent. The second line has the names of the terms it links to.
+directly after its parent, also where `tcw` gives the parent elsewhere. The second line has the names of the terms it links to.
 
     Taxonomy                                            90 of 90 · read at 11:20
     Find:
@@ -92,7 +93,11 @@ comes first on the line, because it is what differs between neighbours.
       Supported  Label a term
       Partial    Inherit taxonomy from parents
 
-An inherited term or capability ends its line with "from" and the project that owns it.
+An inherited term or capability ends its line with "from" and the project that owns it. When the project
+overrides an inherited term, `tcw` lists only the project's own, but the links and parents of other terms still name
+the inherited one. Such a link or parent means the listed term with the same path: it gives its name, its indent and
+its incoming links, and opens it. A capability whose status `tcw` cannot tell, because a parent project is missing,
+says "no status".
 
 **4. Finding a place.** The list opens with the keyboard in the field **Find**. Typing narrows
 the list to the entries that hold every word typed, in any part of the lines above, the heading
@@ -136,10 +141,12 @@ once an entry has it.
   parent is not on this machine, that command fails with exit code 7, and the plain one works (both
   tested). The mod then shows the project's own records under `tcw`'s message.
 - **The links** are added to `tcw taxonomy list --json` and `search --json` as `vocabulary` and
-  `relatesTo`, the two names `tcw taxonomy show --json` uses. `tcw` already has them in memory at
+  `relatesTo`, the two names `tcw taxonomy show --json` uses. `tcw serve`'s lists of terms use the same record and
+  gain them too. `tcw` already has them in memory at
   that point. With a `tcw` that leaves them out, the list shows terms without links.
 - **An empty list** says so: "This project has no work items.", and names the other two
-  lists' commands. A search without a match says "Nothing here holds" and the words.
+  lists' commands. A project without a work store makes `tcw work list` fail, so a work list that failed names
+  them too, under `tcw`'s message. A search without a match says "Nothing here holds" and the words.
 - **A failure** shows `tcw`'s message above the last list and its time, or alone if there is none.
 
 **7. Suggestions.** While the person types an argument of one of these commands, Claude Code shows
@@ -150,13 +157,14 @@ the matches above the prompt box, five at a time:
     ───────────────────────────────────────────────────────────────────────
     ❯ /tcw:stage-prompt plan TCW-27
 
-| Command                                                             | Suggests                    |
-| ------------------------------------------------------------------- | --------------------------- |
-| `/tcw:stage-prompt`, `/tcw:stage-subagent`                          | a stage, then an item       |
-| `/tcw:commands-drive-work-to-completion`, `/tcw:commands-plan-work` | an item, as the first word  |
-| `/tcw:extras-autonomous-work`                                       | an item, for every word     |
-| `/tcw-work-item`                                                    | an item, finished ones last |
-| `/tcw-browse`                                                       | the three lists             |
+| Command                                                             | Suggests                                                       |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `/tcw:stage-prompt`                                                 | a stage, then an item                                          |
+| `/tcw:stage-subagent`                                               | the same, without the stages it refuses: `inbox` and `request` |
+| `/tcw:commands-drive-work-to-completion`, `/tcw:commands-plan-work` | an item, as the first word                                     |
+| `/tcw:extras-autonomous-work`                                       | an item, for as long as every word before it is an item        |
+| `/tcw-work-item`                                                    | an item, finished ones last                                    |
+| `/tcw-browse`                                                       | the three lists                                                |
 
 - **Stages** are those `tcw work stage prompt` has text for: inbox to qa, and postmortem. For a
   stage the project has turned off, that command prints its text with a note
@@ -174,7 +182,8 @@ the matches above the prompt box, five at a time:
 - **Before the first letter** nothing can be suggested: Claude Code asks a mod only once a
   word has begun. It shows its own hint there, such as `[stage] [item]`.
 - **Before the list is there** stages are suggested and items are not. They come with the
-  next letter typed after it arrived (tested). The mod never waits for `tcw` while someone types,
+  next letter typed after it arrived (tested). `/clear` and `/resume` empty the list, so typing an argument also
+  starts a read when there is none, as the pane's commands do. The mod never waits for `tcw` while someone types,
   and a failed read leaves the last list in use, without a message.
 
 ### Alternatives considered
@@ -232,7 +241,7 @@ the parent's store in the second.
    their stages, in lifecycle order, highest priority first. An item with two tags, one unfinished
    and one completed blocker shows its priority, both tags and only the unfinished blocker.
 3. Typing a word of a completed item's title shows it under "completed". Down, then Enter, opens it.
-   `b` returns to the same search with the keyboard on that item. Escape then gives the keyboard to the
+   Before that search, the last line gives the number of finished items. `b` returns to the same search with the keyboard on that item. Escape then gives the keyboard to the
    prompt box, which is empty.
 4. `/tcw-browse taxonomy` shows each term under its kind, a nested one indented under its parent, with
    the names of the terms it links to. An opened term lists the links in both directions, and
@@ -244,26 +253,32 @@ the parent's store in the second.
    and `relatesTo` for every term, equal to those of `tcw taxonomy show --json`. The output without
    `--json` is unchanged.
 7. In a project whose parent keeps its records in a second repository, both lists show the
-   inherited records with their owner, and an overridden one once. With the parent missing, they show
+   inherited records with their owner, and an overridden one once. A parent's term that links to the overridden one, and
+   one nested under it, show and open the project's own. With the parent missing, they show
    the project's own and `tcw`'s message.
-8. In a project with no work items, `/tcw-browse` says so and names the other two, which open.
+8. In a project with no work items, and in one made with `tcw project new taxonomy capabilities`, `/tcw-browse` names
+   the other two, which open. The first says that there are no work items, the second shows `tcw`'s message.
+   `/tcw-browse` with any other word opens nothing and names the three.
 9. With 1,000 items, of which 400 match, the list draws 100 and says "300 more", and a letter typed
    shows within a second.
 10. With `tcw` failing, and with one that takes 20 seconds, each list opens at once, with the last list
     and its time if there is one, and shows the message or "reading…".
 11. In a session left idle for 10 minutes with a list open, the mod starts no `tcw` process. Starting a
-    session starts none for terms or capabilities.
+    session starts none for terms or capabilities. `r` on an entry of a list, and in an opened term, reads that again.
 12. In 2.1.299, 2.1.325 and the newest: `/tcw:stage-prompt s` and Tab writes `spec` and a space.
     A word of an unfinished item's title, the start of its key, and the start of its number each
     suggest it, and Tab writes its key. Nothing has been sent. Enter with no row chosen sends
     exactly what was typed.
 13. Each row of rule 7's table holds. No finished item is suggested for `/tcw:stage-prompt spec`, only
-    completed ones after `postmortem`, and none after `inbox`. In a project on files, a nested item is
+    completed ones after `postmortem`, and none after `inbox`. `/tcw:stage-subagent` suggests neither `inbox` nor `request`. After
+    `/tcw:extras-autonomous-work` two items in a row are suggested, and nothing after a word that is no item. A key typed
+    in full is not suggested. In a project on files, a nested item is
     written as a path that `tcw work show` accepts.
 14. Before the first list has arrived, a stage is suggested, an item is not, and typing is not
-    delayed. The next letter after the list arrives brings the item.
-15. TCW-270's criteria 4, 6 and 15 hold unchanged, and `claude plugin validate` lists no
-    `$.prompt.submit`, `$.prompt.fill` or `$.session.send`. All of 2 to 5 hold in 2.1.299, with the
+    delayed. The next letter after the list arrives brings the item. The same holds right after `/clear`, with no message sent
+    first. With a `tcw` that gives no links, the terms are listed without them.
+15. TCW-270's criteria 4, 6 and 15 hold as they stand when this is built, and this item adds no `$.prompt.submit`,
+    `$.prompt.fill` or `$.session.send`. TCW-281 and TCW-282 change what criterion 15 says of `$.prompt.fill`. All of 2 to 5 hold in 2.1.299, with the
     pane's limits TCW-270 names.
 16. The mod's stage names and their order equal TCW's own stage table.
 
@@ -298,7 +313,7 @@ TCW-267's criterion 8 is held by 12 and 13, its 5 by 11 and its 9 by 1.
 - **Reaching an entry far down takes many presses of Tab.** The field is the answer: one word
   usually leaves a handful. Scrolling with Page Down does not move the keyboard.
 - **A suggestion may appear for a word that means something else,** as when `/tcw:commands-plan-work` or
-  `/tcw:extras-autonomous-work` is followed by a sentence. It does nothing unless the person takes it, but
+  `/tcw:extras-autonomous-work` is followed by a sentence. After the first word that is no item, none comes. It does nothing unless the person takes it, but
   Tab does take the first row. If that disturbs, those rows of rule 7's table can go without touching
   the rest.
 - **The work list grows** by three fields for each item in what the mod keeps in memory. TCW-272
@@ -318,7 +333,8 @@ this repository's real lists: 224 items, 90 terms with 212 links, and 131 capabi
   the top.
 - With 1,000 made-up items, all matching, the list of 100 was drawn again within 0.25 seconds of a letter,
   in 2.1.357 and 2.1.299.
-- Suggestions behaved the same in all three versions. A description of up to 60 characters stays on one row at 80 columns; a longer one takes
+- Suggestions behaved the same in all three versions, but Escape on the rows, a slow list and a project on files were
+  not tried in 2.1.325. A description of up to 60 characters stays on one row at 80 columns; a longer one takes
   two, and fewer items then fit.
 - A row's label is cut to about 30 characters at 80 columns, so the title goes in the description.
   A long path was cut at its beginning, so on the filesystem the label is the folder's name.
