@@ -11,16 +11,19 @@ no step 1. The other steps keep their numbers.
 
 ## Children and order
 
-| Step | Item    | Spec's name | Waits for        |
-| ---- | ------- | ----------- | ---------------- |
-| 2    | TCW-270 | C2          | nothing          |
-| 3    | TCW-271 | C3          | TCW-270          |
-| 4    | TCW-272 | C4          | TCW-270          |
-| 5    | TCW-273 | C5          | TCW-270          |
-| 6    | TCW-274 | C6          | TCW-270          |
+| Step | Item    | Spec's name               | Waits for        |
+| ---- | ------- | ------------------------- | ---------------- |
+| 2    | TCW-270 | C2                        | nothing          |
+| 3    | TCW-271 | C3                        | TCW-270          |
+| 4    | TCW-272 | C4                        | TCW-270          |
+| 5    | TCW-273 | C5, the text form         | TCW-270          |
+| 6    | TCW-274 | C6                        | TCW-270          |
+| 6a   | TCW-281 | C3, answering in the list | TCW-271          |
+| 6b   | TCW-282 | C5, the list              | TCW-272, TCW-273 |
 
-The waits are recorded as blockers on the items. Steps 3 to 6 all add to the mod,
-so they run one after another, in this order.
+The waits are recorded as blockers on the items. Steps 3, 4, 6, 6a and 6b all
+add to the mod, so they run one after another. Step 5 changes no mod code since TCW-282 was split from it
+on 2026-12-22, so it can run beside any of them.
 
 ### Step 2. TCW-270: the mod and its reading pane
 
@@ -64,8 +67,8 @@ The riskiest step, so it is taken in three parts, each leaving the tests passing
 - **Change** `skills/extras-autonomous-work/SKILL.md`,
   `skills/commands-drive-work-to-completion/SKILL.md` and
   `tcw/work/procedures/audit-backlog.md` to use the three shipped choices.
-- **Create** the list under `hooks/mod/`.
-- **Done when** acceptance criterion 7 holds.
+- **Done when** acceptance criterion 7 holds for the text form. TCW-282 draws the list, and holds the
+  rest.
 
 ### Step 6. TCW-274: browsing and suggestions
 

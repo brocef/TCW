@@ -79,9 +79,9 @@ Each child depends on the ones named, recorded as blockers.
 | #   | Child                        | Delivers                                                                                                                                                                                                                                                                                                                                                                                                         | Depends on |
 | --- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | C2  | The mod and its reading pane | The mod, its off switch and its tests. A pane showing an item's title, stage, request, comments and documents. Opened by a typed command, by picking with the keyboard from the items mentioned recently in the chat, or by clicking an ID in a reply where clicks are supported. An item's title is drawn beside its ID in a reply, without changing the message. A `documents` list in `tcw work show --json`. | none       |
-| C3  | Open questions               | The question list (D2). Items waiting for a person (D7) moved to TCW-281 on 2026-12-22.                                                                                                                                                                                                                                                                                                                   | C2         |
+| C3  | Open questions               | The question list (D2). Items waiting for a person (D7) moved to TCW-281 on 2026-12-22.                                                                                                                                                                                                                                                                                                                          | C2         |
 | C4  | Progress tracking            | A view of the item this session is working on (D5), its subagents, and other sessions (D4).                                                                                                                                                                                                                                                                                                                      | C2         |
-| C5  | Choices and actions          | Choices defined by TCW and changed by projects (D3), printed as text everywhere and drawn by the mod.                                                                                                                                                                                                                                                                                                            | C2         |
+| C5  | Choices and actions          | Choices defined by TCW and changed by projects (D3), printed as text everywhere. Drawing them in the mod moved to TCW-282 on 2026-12-22.                                                                                                                                                                                                                                                                         | C2         |
 | C6  | Browsing and completion      | Lists of work, taxonomy and capabilities, and suggestions for stage and item arguments.                                                                                                                                                                                                                                                                                                                          | C2         |
 
 C2 comes first. C3 to C6 can follow in any order; the
@@ -106,8 +106,11 @@ has a title.
   shows that, so the person can overrule it.
 - The list is kept with the conversation: it survives resuming and compaction
   (Claude Code replacing earlier messages with a summary), and `/clear` empties
-  it. It is session data, so TCW writes no file for it. A question that must
-  outlive the session goes in a handoff or a comment, as today.
+  it. It is session data, so TCW writes no file for it in a project. The mod keeps
+  a copy in the person's own Claude Code folder, one file for each conversation,
+  removed after 30 days. After `/clear`, or in a new session of the same folder,
+  the person can bring back what the last one left open. A question that others
+  need goes in a handoff or a comment, as today.
 - A subagent's question joins the same list, marked with who asked.
 
 **D3. TCW defines the choices, and the mod draws them.** A choice is a question
@@ -123,11 +126,12 @@ backlog audit. C5's spec settles the exact key, and whether a project may attach
 a choice of its own to a stage.
 
 **D4. Sessions share status through the mod's own storage.** Each session writes
-one entry: its ID, project, item, stage, number of open questions and the time.
+one entry: its ID, project, folder, item, stage, number of open questions,
+whether it is working, waiting for the person or idle, and the time.
 It renews the entry every minute while open and removes it on exit. An entry not
 renewed for 3 minutes is shown as "not responding", and is deleted after 24
 hours. The list covers sessions in the same project unless the person asks for
-all. No question text or item content is stored there.
+all. No question text or item content is stored in an entry.
 
 **D5. The item a session is working on** is the last one it moved, or loaded a
 stage for, in the main conversation. TCW records none, and the mod does not
@@ -296,4 +300,5 @@ Code's published types. None of them was tried in a running session.
 
 The example mods in the request were read about, not run.
 
-The requester approved D1, D2, D3, D4 and D6 as written on 2026-12-22.
+The requester approved D1, D2, D3, D4 and D6 as written on 2026-12-22. Later that day they
+approved two changes: the copy of the question list in D2, and the folder and state in D4.

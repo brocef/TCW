@@ -1,9 +1,7 @@
 new:
     - tcw.capabilities/work/ask-a-choice
     - tcw.capabilities/work/configure-choices
-    - tcw.capabilities/plugin/answer-a-choice
 changed:
-    - tcw.capabilities/plugin/turn-the-interface-off
     - tcw.capabilities/skills/commands-drive-work-to-completion
     - tcw.capabilities/skills/extras-autonomous-work
     - tcw.capabilities/skills/work
@@ -12,5 +10,4 @@ removed: []
 taxonomy:
     new:
         - tcw.taxonomy/choice
-    changed:
-        - tcw.taxonomy/claude-code-interface
+    changed: []

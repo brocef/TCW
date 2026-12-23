@@ -1,5 +1,9 @@
 # Spec — Follow the progress of work in Claude Code, including subagents and other sessions
 
+_Approved on 2026-12-22. The requester agreed to keep only the item, its stage and "blocked" always in
+view, and added two things: whether another session is working, waiting or idle (rule 6), and the
+questions of a session that was killed (rule 8). Neither addition was reviewed or tried yet._
+
 Terms: a **mod** is plugin code that runs inside Claude Code and can draw in its interface.
 A **pane** is the area a mod opens for its own content. The **footer** is Claude Code's line
 of hints under the prompt box. The **item in hand** is the work item a session is working on.
@@ -28,9 +32,11 @@ D1 to D8 are the shared decisions in TCW-267's spec. "Tested" means a run descri
    and the desktop app. VS Code has no place for them, so there goal 2 is the one way.
 2. One command shows that item's documents, reviews and blockers, why its last move did not
    happen, the subagents at work, and the other sessions.
-3. A session that stopped without closing is recognisable.
+3. A session that stopped without closing is recognisable, and the questions it left open can be
+   brought back.
+4. A person sees which of their other sessions wait for them.
 
-**Narrower than the request,** for the requester to decide: it says that documents, reviews and
+**Narrower than the request,** as the requester agreed: it says that documents, reviews and
 blockers "are in view". Here they are one command away, because the footer has room for a few
 words only. The view stays open for as long as the person leaves it.
 
@@ -41,8 +47,6 @@ words only. The view stays open for as long as the person leaves it.
 
 **Left for later,** so that the first version stays small:
 
-- whether another session is working, waiting for the person, or idle. It would need a
-  change to D4, which lists what a session shares;
 - a message on screen when another session stops responding;
 - finished subagents, and a history of stages;
 - reading the documents again whenever a file is saved;
@@ -122,8 +126,9 @@ limits in older versions, and works while Claude is answering. It has three part
   in rule 2. A subagent started by the `stage-subagent` skill receives its stage without a
   command. Its item and stage come from the skill's call, if only one such call is running.
   This part changes when an agent starts or ends a turn, and at each renewal in rule 6.
-- **Other sessions** of this project: item, stage, number of open questions, folder, and when
-  the session last renewed its entry. One with no item says so. Choosing a row opens its item.
+- **Other sessions** of this project: whether it is working, waiting for the person or idle, then item,
+  stage, number of open questions, folder, and when the session last renewed its entry. Those that wait
+  for the person come first. One with no item says so. Choosing a row opens its item.
   `a` switches between this project and all projects.
 
 The item is read when the view opens, after a `tcw` command in this session that changes an
@@ -134,15 +139,19 @@ timer.
 
 **6. What sessions share.** Each session keeps one entry in the mod's own storage, a file in
 the person's Claude Code folder that all sessions of that folder share (tested). It holds the
-session's ID, project ID, folder, item's full identifier, stage, number of open questions, and
-the time. It holds no title, question, request or document. An identifier does contain words of
+session's ID, project ID, folder, item's full identifier, stage, number of open questions, state, and the time. It holds no title, question, request or document. An identifier does contain words of
 the title. The number comes from TCW-271's list, and is left out when that part is off.
 
+- **The state** is `working`, `waiting` or `idle`, as Claude Code itself tells a mod that asks
+  (documented). It needs no event that an older version would refuse. The mod asks at each message, at the
+  end of each turn and at each renewal, so a session that begins to wait in the middle of a turn is shown
+  as waiting within a minute. Where Claude Code does not tell, as in 2.1.299, the field is left out and
+  the row says nothing about it.
 - **Its own keys.** TCW-271 keeps its question counts in the same storage, by session ID, and
   deletes none. The entries here have keys that begin with `session:`, and this part reads,
   counts and deletes only those.
-- **Writing.** At session start, at the first message after `/clear` or `/resume`, when the item or
-  its stage changes, and every minute.
+- **Writing.** At session start, at the first message after `/clear` or `/resume`, when the item, its
+  stage or the state changes, and every minute.
 - **Removing.** When the session ends, and at `/clear`, which gives the session a new ID. After
   removing an entry, the mod writes no more under that ID until it is the session's own again: a
   `/resume` of the first conversation after `/clear` brings the same ID back (tested). `/clear`, `/exit`, and a closed or
@@ -162,6 +171,16 @@ the title. The number comes from TCW-271's list, and is left out when that part 
 the next renewal tries again. A failure never stops a tool call or a prompt. When the item
 cannot be read, TCW-270's rule 9 applies.
 
+**8. Questions of a session that was killed.** TCW-271 keeps each conversation's open questions in a file,
+and offers those of the last session that closed normally. It cannot tell a killed session from one still
+open. The entries of rule 6 can: a session whose file is not marked as ended, and whose entry is missing or
+not renewed for 3 minutes, counts as ended, and its questions are offered in the same way.
+
+- This holds only for a session that shared an entry, so TCW-271's file gains a mark that says so. With
+  `progress` off in either session, only sessions that closed normally are offered, as before.
+- It is judged when a session starts and at its first renewal. After sleep, rule 6's wait applies here too.
+- A session that was only suspended keeps its own list. Its questions may then be in two sessions.
+
 ### Alternatives considered
 
 - **A row above the prompt.** Claude Code gives a plugin one such strip, and TCW-271 fills it
@@ -171,8 +190,7 @@ cannot be read, TCW-270's rule 9 applies.
 - **Adding to the person's own status line.** That line is theirs.
 - **Opening the pane by itself when work starts.** D6 forbids it.
 - **Recognising a refusal by its exit code alone.** Rule 4 says why not.
-- **Files in the project for the shared entries.** The mod writes nothing in a project, and two
-  checkouts would not see each other.
+- **Files in the project for the shared entries.** The mod writes nothing in a project, and two checkouts would not see each other.
 
 ## Abstraction litmus test
 
@@ -206,7 +224,7 @@ reads items only through `tcw`.
 
 This change adds a situation to that document, S-14: **one person following several sessions at
 once**. It requires that a session's status can be seen from another, that a dead session is
-recognisable, and that no content of an item or a question is shared.
+recognisable, and that no content of an item or a question is in the shared entry.
 
 ## Acceptance criteria
 
@@ -238,7 +256,7 @@ named. Times are checked with a simulated clock, except in criterion 7.
    running, its item and stage are shown. A subagent that finished is gone within 10 seconds, and one
    stopped by force within 70.
 7. Two sessions of one project in two checkouts, and one of another project: each of the first
-   two lists the other with item, stage, open questions and folder, and `a` adds the third.
+   two lists the other with item, stage, state, open questions and folder, and `a` adds the third.
    Within 4 real minutes of killing one with signal 9, the other shows it as not responding.
 8. An entry is not marked at 2 minutes 59 seconds and is marked at 3 minutes 1 second, by the
    first renewal after that. It is present at 23 hours 59 minutes and deleted by the first
@@ -256,6 +274,12 @@ named. Times are checked with a simulated clock, except in criterion 7.
 12. With the storage made unwritable, the view says so, and a prompt and a tool call work.
 13. All of criteria 2, 4, 5 and 7 hold in 2.1.299, with the pane's limits TCW-270 names.
 14. TCW-270's criterion 15 holds unchanged, and `claude plugin validate` reports no error.
+15. In the newest version, a session that answers, one that shows a permission question and one with nothing
+    to do are shown in another session as working, waiting and idle, each within 70 seconds, and the waiting
+    one is first. In 2.1.299 the same rows appear without a state.
+16. A session with two open questions is killed with signal 9. A new session in the same folder offers them,
+    at the latest 4 minutes after the kill, and `/tcw-questions back` brings them back. While the first session
+    is alive, or when it ran with `progress` off, a new session offers nothing.
 
 ### Coverage
 
@@ -278,6 +302,8 @@ round. "-": the criterion does not reach the rule. Nothing is built, so no line 
 | 12  | -    | -    | -    | -    | M    | M    | M   |
 | 13  | H    | H    | H    | H    | H    | H    | -   |
 | 14  | P    | -    | -    | -    | -    | -    | -   |
+
+Criterion 15 holds rules 5 and 6 (M, H), and criterion 16 holds rule 8 (M, H).
 
 TCW-267's criteria 5, 6 and 9 are held by 11, 7 and 1.
 
