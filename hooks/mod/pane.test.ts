@@ -270,7 +270,7 @@ describe("opening an item", () => {
         await run($, "APP-2")
         const { words } = await drawn($, { isFocused: false })
         expect(await words()).toContain(
-            "press Ctrl+X then Tab once the prompt is empty"
+            "press Ctrl+X then Tab once the prompt is empty. Then Ctrl+X, then X, closes this."
         )
     })
 })

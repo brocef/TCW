@@ -232,7 +232,7 @@ export function drawPane(on: On): void {
                 {!e.props.isFocused && (
                     <Text color="suggestion">
                         For the keyboard here, press Ctrl+X then Tab once the
-                        prompt is empty. Ctrl+X then X closes this.
+                        prompt is empty. Then Ctrl+X, then X, closes this.
                     </Text>
                 )}
                 <Box columnGap={3} flexWrap="wrap">
