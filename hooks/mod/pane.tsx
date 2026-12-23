@@ -3,10 +3,12 @@ import type {
     EngineInterface,
     On,
     RenderElement,
+    RenderSurface,
 } from "claude-code"
 
 import { keptQuestions } from "./asking"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
+import { questionParts, questionsOf } from "./listing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
 import { isActive } from "./project"
@@ -30,7 +32,6 @@ import {
     documentText,
     itemText,
     nameOf,
-    questionsText,
     titleOf,
 } from "./texts"
 import type { ItemList, Place, QuestionList } from "./types"
@@ -69,7 +70,7 @@ function isSince(first: string): boolean {
     return version.localeCompare(first, "en", { numeric: true }) >= 0
 }
 
-/** Where the pane was when it was last drawn. */
+/** Where the pane was when it was last drawn; empty before that, and once it is closed. */
 let seat = ""
 
 export async function addCommand($: EngineInterface): Promise<void> {
@@ -121,9 +122,17 @@ export async function openPane(
 }
 
 /** Whether the person sees the questions beside the chat. */
-export async function hasQuestionsBeside($: EngineInterface): Promise<boolean> {
+export async function hasQuestionsBeside(
+    $: EngineInterface,
+    surface: RenderSurface
+): Promise<boolean> {
     const shown = await shownInPane($)
-    if (!shown.isBeside || placeOf(shown)?.kind !== "questions") return false
+    if (placeOf(shown)?.kind !== "questions") return false
+    // A window made narrow moves the pane from beside the chat into a few rows above the
+    // prompt, and a wide one moves it back. Claude Code draws the pane first and then
+    // the strip, which is what asks here. A drawing may not keep where it was itself.
+    const isMoved = surface === "terminal" && seat !== ""
+    if (!(isMoved ? seat === "dock" : shown.isBeside)) return false
     // Another plugin's pane may stand in front of it.
     return (await $.ui.panes()).some((one) => one.id === PANE && one.isShown)
 }
@@ -142,7 +151,10 @@ export function openQuestions(on: On): void {
     // The strip above the prompt comes back when the pane beside the chat is gone.
     on("ui.close", async ($, e, next) => {
         const closed = await next(e)
-        if (e.id === PANE) await noteSeat($, false)
+        if (e.id === PANE) {
+            seat = ""
+            await noteSeat($, false)
+        }
         return closed
     })
 }
@@ -184,11 +196,8 @@ export function drawPane(on: On): void {
         const copy = "id" in place ? copyOf(shown, place.id) : undefined
         const questions = await keptQuestions($)
         const text =
-            place.kind === "document"
-                ? documentText(shown)
-                : place.kind === "questions"
-                  ? questionsText(questions)
-                  : itemText(copy)
+            place.kind === "document" ? documentText(shown) : itemText(copy)
+        const counts = countsOf(liveQuestions(questions))
         const problem =
             place.kind === "document"
                 ? (shown.document?.problem ?? null)
@@ -203,11 +212,20 @@ export function drawPane(on: On): void {
             e.props.placement === "inline" &&
             e.props.isFocused &&
             e.viewport?.isFullscreen === true
-        const parts = partsOf(text)
+        // The questions are not one text: each is drawn by itself.
+        const parts =
+            place.kind === "questions"
+                ? questionParts(questions)
+                : partsOf(text)
         const part = Math.min(shown.part, parts.length - 1)
+        const shownPart = parts[part] ?? ""
         const isFixed =
             isSince(SCROLLS_A_PART_SINCE) &&
             e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
+
+        // Above the prompt the pane is a few rows, so the questions come first there.
+        const isShort =
+            place.kind === "questions" && e.props.placement === "inline"
 
         const move = async (step: Promise<void>) => {
             await step
@@ -227,12 +245,15 @@ export function drawPane(on: On): void {
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
                     {titleOf(list, place, copy)}
+                    {isShort && `: ${counts}`}
                 </Text>
-                <Text dimColor wrap="truncate-end">
-                    {place.kind === "questions"
-                        ? countsOf(liveQuestions(questions))
-                        : aboutOf(list, place, copy, shown.isReading)}
-                </Text>
+                {!isShort && (
+                    <Text dimColor wrap="truncate-end">
+                        {place.kind === "questions"
+                            ? counts
+                            : aboutOf(list, place, copy, shown.isReading)}
+                    </Text>
+                )}
                 {problem !== null && (
                     <Text color="warning">{clean(problem)}</Text>
                 )}
@@ -323,11 +344,15 @@ export function drawPane(on: On): void {
                     )}
                 </Box>
             )
+        const itemsAsked =
+            place.kind === "questions" &&
+            part === 0 &&
+            links("Work items", itemsAskedAbout(questions, list))
         const rest = (
             <Box
                 flexDirection="column"
                 rowGap={1}
-                paddingTop={1}
+                paddingTop={isShort ? 0 : 1}
                 {...(isFixed
                     ? { overflowY: "scroll" as const, paddingRight: 3 }
                     : {})}
@@ -336,9 +361,7 @@ export function drawPane(on: On): void {
                     (await pickerOf($, { Text, Select }, list, (id) =>
                         move(goTo($, { kind: "item", id }))
                     ))}
-                {place.kind === "questions" &&
-                    part === 0 &&
-                    links("Work items", itemsAskedAbout(questions, list))}
+                {!isShort && itemsAsked}
                 {place.kind === "item" && copy !== undefined && part === 0 && (
                     <Box flexDirection="column" flexShrink={0}>
                         {copy.priority !== null && (
@@ -368,7 +391,15 @@ export function drawPane(on: On): void {
                         )}
                     </Box>
                 )}
-                {parts[part] !== "" && <Markdown text={parts[part] ?? ""} />}
+                {typeof shownPart === "string"
+                    ? shownPart !== "" && <Markdown text={shownPart} />
+                    : questionsOf(
+                          { Box, Text, Markdown },
+                          questions,
+                          shownPart,
+                          isShort ? 0 : 1
+                      )}
+                {isShort && itemsAsked}
             </Box>
         )
         return (

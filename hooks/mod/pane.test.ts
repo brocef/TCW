@@ -32,15 +32,20 @@ function session(
         >,
         documents = json({ documents: FULL_ITEM.documents }) as Reply,
         surfaces = ["terminal"] as RenderSurface[],
+        root = "/w/app",
     } = {}
 ) {
     const opened: Record<string, unknown>[] = []
     const commands: string[] = []
     const panes: ({ id: string; title: string } & typeof ON_SCREEN)[] = []
-    const beneath = machine(on, (args) => {
-        if (args[1] === "list") return list()
-        return args[1] === "show" ? show() : documents
-    })
+    const beneath = machine(
+        on,
+        (args) => {
+            if (args[1] === "list") return list()
+            return args[1] === "show" ? show() : documents
+        },
+        root
+    )
     on("ui.open", (_, e) => {
         opened.push({ ...e })
         panes.push({ id: "tcw", title: "TCW", ...ON_SCREEN })
@@ -635,28 +640,101 @@ describe("the pane with the questions", () => {
         })
         await run($, "", 80, true, QUESTIONS)
         const { ui, words } = await drawn($)
-        const markdown = (await ui.find({ type: "Markdown" }))?.text
-        expect(markdown).toBe(
-            [
-                "## Open",
-                "### 1 Sorting",
-                "**1.1** Which order?",
-                "About APP-2",
-                `${BACKGROUND}\n\`\`\``,
-                "### 1.3 Later",
-                "**1.3.1** Which page?",
-                "Asked by checker",
-                "## Assumed",
-                "### 1 Sorting",
-                "**1.2** Which day?",
-                "Assumed: Monday",
-                "About nothing",
-            ].join("\n\n")
+        const texts = (await ui.findAll({ type: "Text" })).map(
+            ({ text }) => text
         )
+        expect(texts.slice(texts.indexOf("Open"))).toEqual([
+            "Open",
+            "1 Sorting",
+            "1.1 Which order?",
+            "About APP-2",
+            "1.3 Later",
+            "1.3.1 Which page?",
+            "Asked by checker",
+            "Assumed",
+            "1 Sorting",
+            "1.2 Which day?",
+            "Assumed: Monday",
+            "About nothing",
+        ])
+        expect(
+            (await ui.findAll({ type: "Markdown" })).map(({ text }) => text)
+        ).toEqual([`${BACKGROUND}\n\`\`\``])
         const all = await words()
         expect(all).toContain("Questions for you")
         expect(all).toContain("2 open, 1 assumed")
         expect(all).not.toContain("read again")
+    })
+
+    test("draws a question and its assumption as written, and only the background as Markdown", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        const text = "Rename __init__ to *<b>*, `x` & [y](z) <!-- or not?"
+        await ask($, {
+            questions: [
+                { text, background: "<!-- never closed" },
+                { text, assumption: `Yes: ${text}` },
+            ],
+        })
+        await run($, "", 80, true, QUESTIONS)
+        const { ui } = await drawn($)
+        const texts = (await ui.findAll({ type: "Text" })).map(
+            (one) => one.text
+        )
+        for (const line of [
+            `1.1 ${text}`,
+            `1.2 ${text}`,
+            `Assumed: Yes: ${text}`,
+        ])
+            expect(texts).toContain(line)
+        expect(
+            (await ui.findAll({ type: "Markdown" })).map((one) => one.text)
+        ).toEqual(["<!-- never closed"])
+    })
+
+    test("shows a list too long for one drawing in parts, each question once", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        for (let n = 0; n < 40; n += 1)
+            await ask($, {
+                questions: [{ text: `Q${n}?`, background: "x".repeat(1_990) }],
+            })
+        await run($, "", 80, true, QUESTIONS)
+        const { words, pressLabel } = await drawn($)
+        const first = await words()
+        expect(first).toContain("part 1 of 2")
+        await pressLabel("next part")
+        const all = `${first}\n${await words()}`
+        for (let n = 1; n <= 40; n += 1)
+            expect(all.split(`\n${n}.1 Q${n - 1}?`)).toHaveLength(2)
+    })
+
+    test("has the questions first where the pane is a few rows above the prompt", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?", item: "APP-2" }] })
+        await run($, "", 80, true, QUESTIONS)
+        const order = async (placement: string) => {
+            const { ui } = await drawn($, { placement })
+            const texts = (await ui.findAll({ type: "Text" })).map(
+                ({ text }) => text
+            )
+            await ui.unmount()
+            return texts.filter((text) =>
+                /^(Questions for|1 open|1.1 |Work items)/.test(text)
+            )
+        }
+        expect(await order("inline")).toEqual([
+            "Questions for you: 1 open, 0 assumed",
+            "1.1 A?",
+            "Work items",
+        ])
+        expect(await order("dock")).toEqual([
+            "Questions for you",
+            "1 open, 0 assumed",
+            "Work items",
+            "1.1 A?",
+        ])
     })
 
     test("opens an item a question is about, and b returns", async ($, on) => {
@@ -690,7 +768,7 @@ describe("the pane with the questions", () => {
         const { words } = await drawn($)
         expect(await words()).toContain("No question is open or assumed.")
         await ask($, { questions: [{ text: "New?" }] })
-        expect(await words()).toContain("**1.1** New?")
+        expect(await words()).toContain("1.1 New?")
     })
 
     test("holds twelve questions with the longest background whole", async ($, on) => {
@@ -732,6 +810,16 @@ describe("the pane with the questions", () => {
             expect(commands).toEqual([QUESTIONS])
         }
     )
+
+    test("is not opened outside a TCW project", async ($, on) => {
+        const { start, run, opened, commands } = session(on, {
+            root: "/elsewhere",
+        })
+        await start($)
+        await run($, "", 80, true, QUESTIONS)
+        expect(commands).toEqual([QUESTIONS])
+        expect(opened).toEqual([])
+    })
 
     test("runs while Claude answers", async ($, on) => {
         const { start, registered } = session(on)
@@ -801,6 +889,20 @@ describe("the strip and the pane", () => {
         await ask($, { questions: [{ text: "A?" }] })
         await run($, "", 80, true, "tcw-questions")
         expect(await (await stripped($))()).toBe(true)
+    })
+
+    test("the strip comes back when a narrow window moves the pane from beside the chat, and goes again", async ($, on) => {
+        const { start, run, ask } = session(on)
+        await start($)
+        await ask($, { questions: [{ text: "A?" }] })
+        await run($, "", 160, true, "tcw-questions")
+        const { ui } = await drawn($, { placement: "dock" })
+        // Each time, the strip is drawn after the pane, as Claude Code does.
+        expect(await (await stripped($))()).toBe(false)
+        await ui.redraw({ ...props, placement: "inline" })
+        expect(await (await stripped($))()).toBe(true)
+        await ui.redraw({ ...props, placement: "dock" })
+        expect(await (await stripped($))()).toBe(false)
     })
 
     test("the strip stays with an item beside the chat", async ($, on) => {

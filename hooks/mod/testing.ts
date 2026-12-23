@@ -82,7 +82,9 @@ export function machine(
         tools.push({ ...e })
         return { value: { tool: `mcp__tcw__${e.name}` } }
     })
-    on("tool.list", () => ({ value: listed.map((name) => ({ name })) as never }))
+    on("tool.list", () => ({
+        value: listed.map((name) => ({ name })) as never,
+    }))
     on("session.id", () => ({ value: id }))
     on("agent.list", () => ({ value: agents as never }))
     on("store.get", (_, e) =>

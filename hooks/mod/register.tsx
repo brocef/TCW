@@ -1,10 +1,6 @@
 import type { EngineInterface, Register } from "claude-code"
 
-import {
-    answerTools,
-    refuseTools,
-    registerTools,
-} from "./asking"
+import { answerTools, refuseTools, registerTools } from "./asking"
 import { followChanges, refreshItems } from "./items"
 import {
     addCommand,

@@ -1,15 +1,7 @@
 import { folderOf, itemNamed } from "./items"
 import { withJoinedLines } from "./lines"
 import { withClosedCode } from "./parts"
-import { liveQuestions } from "./questions"
-import type {
-    ItemCopy,
-    ItemList,
-    Pane,
-    Place,
-    Question,
-    QuestionList,
-} from "./types"
+import type { ItemCopy, ItemList, Pane, Place, Question } from "./types"
 
 /** The pane's first line. */
 export function titleOf(
@@ -75,7 +67,7 @@ function timeOf(at: number): string {
  * as they are: text typed in Jira comes without the marks of its lists, tables and
  * code, so nothing says which lines belong together.
  */
-function words(text: string): string {
+export function words(text: string): string {
     return withClosedCode(clean(text))
 }
 
@@ -96,35 +88,6 @@ export function itemText(copy: ItemCopy | undefined): string {
             ...comments,
         ].join("\n\n")
     )
-}
-
-/** The questions that wait for the person, as one Markdown text. */
-export function questionsText(list: QuestionList): string {
-    const live = liveQuestions(list)
-    if (live.length === 0) return "No question is open or assumed."
-    const partOf = (heading: string, state: Question["state"]) => {
-        const questions = live.filter((one) => one.state === state)
-        let last = ""
-        return questions.flatMap((question, at) => {
-            const { number, text, askedBy, assumption, item, background } =
-                question
-            const group = number.slice(0, number.lastIndexOf("."))
-            const isNewGroup = group !== last
-            last = group
-            return [
-                at === 0 ? heading : "",
-                isNewGroup ? `### ${group} ${list.titles[group] ?? ""}` : "",
-                `**${number}** ${text ?? ""}`,
-                assumption === undefined ? "" : `Assumed: ${assumption}`,
-                askedBy === undefined ? "" : `Asked by ${askedBy}`,
-                item === undefined ? "" : `About ${item}`,
-                words(background ?? ""),
-            ]
-        })
-    }
-    return [...partOf("## Open", "open"), ...partOf("## Assumed", "assumed")]
-        .filter((one) => one !== "")
-        .join("\n\n")
 }
 
 /** The document on screen as Markdown. One of another kind is shown as code. */
