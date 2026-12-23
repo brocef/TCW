@@ -1,0 +1,5 @@
+## New
+
+- In Claude Code, the right end of the footer now names the work item a session works on, its stage, and whether it is blocked. When Claude's last try to move the item did not work, it says so there. This needs Claude Code 2.1.299 or newer.
+- `/tcw-progress` shows how work is going: the item with its blockers, documents and reviews and the reason its last move did not happen; the subagents at work, with the item and stage each loaded; and your other sessions on this computer, with what each works on and whether it is busy, idle or waits for you. A session that crashed or was killed is shown as "ended without closing" for a day.
+- For this, each session keeps a short entry in your Claude Code folder that your other sessions read: its project, folder, item, stage, whether that is blocked, and how many questions are open. It holds no title, question or document. While the view is on screen, TCW runs `claude agents --json`, Claude Code's own list of open sessions, every 10 seconds. The plugin setting "Progress of work" turns all of it off. See "Following work in progress" in the guide to AI harnesses.

@@ -27,6 +27,7 @@ start the same skill the way that harness does; see
 - [Giving skills your own instructions](#giving-skills-your-own-instructions)
 - [Reading work items inside Claude Code](#reading-work-items-inside-claude-code)
 - [Claude's open questions in view](#claudes-open-questions-in-view)
+- [Following work in progress](#following-work-in-progress)
 - [Harness Differences](#harness-differences)
 
 ## Before you start
@@ -232,17 +233,18 @@ What is shown is as fresh as the time beside it. Nothing is read on a timer, so 
 `r` to see a change made elsewhere. When Jira cannot be reached, the item's documents
 still open.
 
-Three settings of the `tcw` plugin, all on, are in Claude Code's `/config` menu:
+Four settings of the `tcw` plugin, all on, are in Claude Code's `/config` menu:
 
-| Setting                | Off                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| TCW inside Claude Code | none of this appears; TCW's skills work as before                                 |
-| Titles in replies      | replies are left as Claude wrote them; the rest remains                           |
-| Questions list         | no [list of questions](#claudes-open-questions-in-view), and nothing added for it |
+| Setting                | Off                                                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| TCW inside Claude Code | none of this appears; TCW's skills work as before                                                                 |
+| Titles in replies      | replies are left as Claude wrote them; the rest remains                                                           |
+| Questions list         | no [list of questions](#claudes-open-questions-in-view), and nothing added for it                                 |
+| Progress of work       | nothing in the footer, no `/tcw-progress`, and [nothing told to your other sessions](#following-work-in-progress) |
 
 In a folder that belongs to no TCW project, nothing appears.
 
-When you install the plugin, Claude Code may say that three options are not yet set.
+When you install the plugin, Claude Code may say that four options are not yet set.
 All have a default, so there is nothing to do. When you copy several lines of a
 reply whose IDs are links, each line starts with two extra spaces.
 
@@ -389,6 +391,98 @@ works at once, and the section comes back with `/clear` or the next compaction.
 - If you close Claude Code right after `/compact`, before your next message, Claude does not
   get the questions again when you resume. The list itself is kept.
 
+## Following work in progress
+
+In Claude Code 2.1.299 or newer the plugin shows how work is going: in this session, in its
+subagents, and in your other sessions.
+
+**In the footer.** The right end of the footer, Claude Code's line of hints under the prompt, names the
+work item that the session works on, and its stage:
+
+```
+APP-12 spec, blocked
+```
+
+- `blocked` means that the item waits for another item that is neither completed nor discarded.
+- `not moved` means that the last `tcw work advance` in this conversation did not change the item's
+  stage. `/tcw-progress` says why.
+- In a project that keeps its items in files, where an item has no key, the footer shows the folder's
+  name without its date, cut to 24 characters.
+- With no item, or once the item is completed or discarded, nothing is there.
+
+The item is the one that Claude or you last named with the `stage-prompt` or `stage-subagent` skill, or that
+Claude named in `tcw work stage prompt`, `tcw work advance` or `tcw work discard`. TCW does not guess it from
+the conversation, so nothing is shown when Claude works without any of these. What a subagent does
+changes nothing here, and neither does opening an item. `/clear` empties it. After you resume a
+conversation it is there again, but before Claude Code 2.1.333 only after the next of these commands.
+
+**`/tcw-progress`** opens the rest, with the keys and the sizes of the view of a work item above. It
+works while Claude is answering. It has three parts:
+
+- **This session's item**: its title and stage, why its last move did not happen, the items it is
+  blocked by with their stages, and its documents, each review with its verdict. Choosing a document or
+  an item opens it, and `b` returns.
+- **Subagents** that have not ended: whether each is running, waiting or idle, how long ago it started, and
+  the item and stage that it loaded itself.
+- **Other sessions** of this project on this computer, with what each works on. `a` shows those of all
+  projects, and `a` again only this one. Choosing a session opens its item. The view cannot take you to a
+  session or control one.
+
+What a session is doing is said in Claude Code's own words:
+
+| The row says               | It means                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| waiting: permission prompt | it asks you for a permission                                                      |
+| waiting: input needed      | it asks you something in Claude Code's question dialog                            |
+| waiting: dialog open       | you left a dialog open in it, such as `/config`                                   |
+| idle                       | it finished, and waits for your next message                                      |
+| busy                       | it is answering, or a command it started still runs in the background             |
+| ended without closing      | it is not open any more, and did not close normally: it crashed or was killed     |
+| nothing of these           | Claude Code lists it without a word that TCW knows, or its list could not be read |
+
+Those that wait for you come first, then idle ones with open questions. "As of 14:05" is when that session
+last wrote what it works on. After a move made in Jira or in another session, its stage can be older than the
+item's. A session that ended without closing stays in the view for 24 hours after the view first missed it.
+Resume it, and it is back among the others from your next message on.
+
+While the view is on screen, the subagents and sessions are read again every 10 seconds. The item is
+read when you open the view, after a `tcw` command in this session that changes an item, and with `r`. `tcw` is
+never run on a timer, so nothing asks Jira while you only look.
+
+**What your sessions tell each other.** Each session in a TCW project keeps one entry in a file that belongs to
+the plugin, in your Claude Code folder (`~/.claude`, or the folder that `CLAUDE_CONFIG_DIR` names). Your other
+sessions with the same Claude Code folder read it. An entry has:
+
+- the project's ID, and the folder the session is in;
+- the item's full identifier, its stage, and whether it is blocked;
+- how many questions are open in [the list](#claudes-open-questions-in-view), or nothing when that is turned off;
+- when it was written, and when a view first found the session gone.
+
+It holds no title, no question and no document, though an identifier contains words of the item's title. It is
+written when a session starts, with each of your messages, and when something in it changes. It goes when the session
+closes, and at `/clear` and `/resume`, until your next message there. Nothing is written in your project.
+
+**What TCW runs for it.** To learn which sessions are open and what each is doing, the view runs
+`claude agents --json`, Claude Code's own list. It does so when it opens, every 10 seconds while it is on
+screen, and with `r`. The command runs on your computer and asks no model. It took 0.04 to 0.2 seconds when it was
+tried. Once per session TCW also runs `tcw project config`, to learn the project's ID. Know this about the list:
+
+- TCW runs the first `claude` on your `PATH`. When there is none, or it gives no answer within 5 seconds that
+  holds the session you are in, the view says so. It then lists your sessions without what they are doing, and
+  calls none of them ended. The same happens when an administrator turned the command off with `disableAgentView`.
+- The list holds the sessions of this computer. A session in a container or on another computer that uses the same
+  Claude Code folder is shown as ended without closing, though it is open there.
+- With one conversation open in two terminals there is one row. After you close one of the two, the row
+  comes back with your next message in the other.
+- A session that you suspended keeps the word it had last.
+
+**Where this was tried.** In terminals on macOS. In VS Code there is no such footer, so `/tcw-progress` is the one way
+to see the item. Whether Claude Code's list holds the sessions of VS Code and of the desktop app was not
+tried. If it does not, a view in a terminal shows those as ended without closing.
+
+To turn all of this off, use the setting "Progress of work". Turned off in a running session, it also takes
+that session's entry away.
+
 ## Harness Differences
 
 The skills and the `tcw` command are the same everywhere, so the work comes out
@@ -404,6 +498,7 @@ the same. What differs is how much happens by itself:
 | The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
 | Reading items beside the conversation       | `/tcw-work-item`                     | not included                               | not included                               |
 | Claude's open questions kept in view        | `/tcw-questions`                     | not included                               | not included                               |
+| Following work in progress                  | the footer and `/tcw-progress`       | not included                               | not included                               |
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 
 The third row is how each harness delivers the text that

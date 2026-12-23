@@ -328,6 +328,21 @@ def test_the_guide_says_what_the_question_list_adds():
         assert untrue not in section, untrue
 
 
+def test_the_guide_says_what_following_work_shows_shares_and_runs():
+    guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
+    _, _, section = guide.partition("## Following work in progress ")
+    section, _, _ = section.partition(" ## ")
+    for said in ("`/tcw-progress`", '"Progress of work"', "`claude agents --json`",
+                 "`tcw project config`", "every 10 seconds", "ended without closing",
+                 "the project's ID, and the folder", "the item's full identifier, its stage",
+                 "whether it is blocked", "how many questions are open", "when it was written",
+                 "first found the session gone", "no title, no question and no document",
+                 "first `claude` on your `PATH`", "`disableAgentView`", "2.1.333", "VS Code",
+                 "`not moved`"):
+        assert said in section, said
+    assert "Four settings of the `tcw` plugin" in guide
+
+
 def test_no_shared_text_names_the_question_tools():
     """Only Claude Code has them, and `skills/` and `tcw/` are read by Codex and Pi."""
     named = [path.relative_to(REPO).as_posix()

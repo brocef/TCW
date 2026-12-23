@@ -83,6 +83,7 @@ Each case is marked:
     - [S-11 Version control](#s-11-version-control)
     - [S-12 Operating system](#s-12-operating-system)
     - [S-13 Taxonomy and capabilities without the work system](#s-13-taxonomy-and-capabilities-without-the-work-system)
+    - [S-14 One person following several sessions at once](#s-14-one-person-following-several-sessions-at-once)
 - [The checklist](#the-checklist)
 - [Adding a case](#adding-a-case)
 
@@ -1001,6 +1002,31 @@ capabilities in the same change as the code.
 
 - Nothing checks by itself that the terms and capabilities follow the code. A person has to
   start the skill, with `check` before a review.
+
+### S-14 One person following several sessions at once
+
+**Seen.** One person has several Claude Code sessions open, in checkouts of one project or in
+several projects, some of them with subagents. They want to know which one waits for them, and
+what each works on, without going to each terminal.
+
+**Requirements**
+
+- What a session works on, and whether it waits for the person, can be seen from another session
+  (`hooks/mod/others.ts`).
+- A session that ended without closing can be told from one that is open, and is not called ended when
+  nothing says so: which sessions are open comes from Claude Code's own list, and never from a guess
+  about how old an entry is.
+- What sessions share holds no title, request, document or question, only the fields of an entry
+  (`hooks/mod/entries.ts`). It is in the person's own Claude Code folder, never in the project.
+- Following costs nothing while nobody looks: no timer runs, and no program starts.
+- One session never moves another's item, and never controls another session.
+
+**Known gaps**
+
+- Sessions on another machine or in a container are not in Claude Code's list. Where they share the Claude
+  Code folder, they are shown as ended.
+- Whether the list holds sessions of the desktop app and VS Code was not tried (TCW-272).
+- Codex and Pi have no such view (S-2).
 
 ## The checklist
 

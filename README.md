@@ -81,6 +81,9 @@ For that it adds two tools and a section to Claude's instructions, and a note to
 messages that Claude Code does not show;
 [Claude's open questions in view](docs/guide/ai-harness.md#claudes-open-questions-in-view)
 says exactly what, and one setting turns it off.
+The footer names the work item that a session works on, and `/tcw-progress` shows how it goes there, in
+its subagents and in your other sessions; see
+[Following work in progress](docs/guide/ai-harness.md#following-work-in-progress).
 
 In **Codex**:
 
