@@ -108,7 +108,7 @@ the list to the entries that hold every word typed, in any part of the lines abo
 or the identifier. In the work list this also searches finished items, under their own headings.
 So `jira missing` or `review skills` works without anything to learn.
 
-- Down or Tab goes from the field to the first entry, and Tab to the next. Enter opens it.
+- Down, Tab or Enter goes from the field to the first entry, and Tab to the next. Enter opens it.
 - Page Up and Page Down scroll. In versions before 2.1.334, whose pane is a box of six rows,
   they scroll only once an entry has the keyboard (tested).
 - At most 100 entries are drawn. Below them stands how many more there are, and to type a word.
@@ -119,11 +119,12 @@ beside the chat, by TCW-270's rule, with the same content.
 **5. Reading an entry.** An item opens as in TCW-270. A term or a capability opens in the same
 pane, read with `tcw taxonomy show --json` or `tcw capabilities show --json`:
 
-- a term: its name, kind, owner and labels, the terms it links to, the terms that link to it,
+- a term: its name, kind, owner and labels, its parent, the terms it links to, the terms that link to it,
   and its description;
 - a capability: its name, status, owner and other fields, and its text.
 
-Each term named there opens too. `r` reads the entry again. `b` returns to the list as it was,
+Each term named there opens too. Opening a capability also reads the terms when they were never read, for their
+names. `r` reads the entry again. `b` returns to the list as it was,
 with the same search, and with the keyboard on the entry that was opened, so that the next one is
 one Tab away (tested in three versions). The pane names the keys that work where the person is.
 While the field has the keyboard, letters are typed into it, so the list's own `r` works
