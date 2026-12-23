@@ -76,6 +76,7 @@ files use this checkout's `tcw`.
 | 13        | Met: all of 2, 4, 5 and 7 in 2.1.299.                                                                                                               |
 | 14        | Met: `claude plugin validate` and the Python suite.                                                                                                 |
 | 15        | Met: seven at once, with a background session that asks for a permission and `/config` left open, in the right order and words, in all three.       |
+| 16        | Withdrawn in the spec.                                                                                                                              |
 | 17        | Met: each of the seven failures, and usable again after them.                                                                                       |
 | 18, 19    | Met by tests, as the spec plans.                                                                                                                    |
 
@@ -83,8 +84,9 @@ On the final code these were repeated: criteria 2, 3, 4, 6, 9 and 15 in all thre
 fullscreen display mode. 5 at the other sizes, 8 and 11 ran before the last tests and the last merge, which changed the
 text "Esc: close" and removed code that did nothing.
 
-TCW-271's paths still work: bringing questions back while the view is open, a killed session's questions, `/clear` and
-two terminals (32 checks).
+TCW-271's paths still work on the final code: a killed session's questions, `/clear` and two terminals (21 checks, in
+2.1.299 and the newest), bringing questions back while the view is open, and closing the pane (4 checks each, in all
+three).
 
 ## What a stranger could not tell from the view
 
