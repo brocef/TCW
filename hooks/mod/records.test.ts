@@ -392,21 +392,22 @@ describe("while tcw is slow or fails", () => {
         expect(await text($)).not.toContain("it is gone")
     })
 
-    test("a late answer does not disturb the place the person went to", async ($, on) => {
+    test("a late answer does not disturb the term the person went to", async ($, on) => {
         const { open, press, text, all, clock } = browsing(on)
         await open($, "taxonomy")
         all.records = async (args) => {
-            if (args[1] === "list") return json(TERMS)
+            if (args.at(-1) !== BILLING) return json(DETAILS[INVOICE])
             await clock.sleep(5000)
             return { exitCode: 5, stderr: "it is gone\n" }
         }
         await press($, "Billing  from shared", false)
         await press($, "back")
+        expect(await text($)).not.toContain("reading…")
+        await press($, "Our invoice")
         await clock.advance(5000)
         const shown = await text($)
-        expect(shown).toContain("Vocabulary · 3")
+        expect(shown).toContain("What we send to a customer.")
         expect(shown).not.toContain("it is gone")
-        expect(shown).not.toContain("reading…")
     })
 })
 
