@@ -192,7 +192,8 @@ prompt.
     - **When an answer could not be written,** it is in the file after the next answer, at the end of the session, or
       when the conversation comes on screen again. There too the two lists are joined and none replaces the other,
       since lists with the same time can hold different answers. At the end of a session this holds also when another
-      terminal wrote the file last. What is being typed is kept first.
+      terminal wrote the file last. What is being typed is kept first. An answer to a question that the file no
+      longer has is not saved: see "What stays as TCW-271 has it" below.
     - **Two terminals on one conversation.** Whenever a list is written or an answer saved, and another terminal wrote
       the file last, which its mark `writer` tells, the answers of both are joined first: for each question with the
       same number and text the later time counts, also for a removed answer, and also in this
@@ -202,9 +203,12 @@ prompt.
       into the file as above, so it is there after `/exit` and `--continue`, with the whole list. An answer that the
       file knows as sent stays sent there.
     - **What stays as TCW-271 has it:** when a message is sent in a terminal with an older list, that list replaces
-      the file's, without the questions that only the other terminal has. The guide says to answer in one terminal.
+      the file's, without the questions that only the other terminal has. An answer that the other terminal gives to
+      such a question afterwards goes with it when that terminal ends, unless a message was sent there first. The
+      guide says to answer in one terminal, and that otherwise a question can go together with its answer.
 - **Going back in the conversation** brings the answers back as they were then, like the questions (tested). The
-  guide says so.
+  guide says so. When another terminal wrote the file last, the next message or saved answer joins that file's
+  answers and marks, so an answer that was sent before going back then counts as sent here too.
 - **Length.** Two limits keep the list within the 100,000 characters that TCW-271 can read back.
     - **What the person types: 8,000 characters** together, as they are stored. Each answer that was not sent, and
       each text that rule 5 keeps, counts with 80 more for its times, so about 95 short answers can wait at once. A
@@ -223,9 +227,11 @@ prompt.
     - The plan's first step draws and saves the longest list before anything is built on it.
 - **What `/tcw-questions back` brings** besides the questions that wait: closed ones with an answer that was not sent,
   also when no question waits. It names them apart. That an answer was sent, and the text that rule 5 keeps, stay
-  behind: the new conversation did not get that message, so the question is one to answer there. When the brought
-  answers would take those here past 8,000, it brings nothing and says why, as for a list that gets too long. Nothing
-  is lost: after sending or removing some answers it works.
+  behind: the new conversation did not get that message, so the question is one to answer there. When there are
+  answers here that were not sent, and the brought ones would take them past 8,000, it brings nothing and says why, as
+  for a list that gets too long. Nothing is lost: after sending or removing the answers here it works. Without such
+  answers here, the length of the brought ones does not make it refuse, since there would be nothing to send or
+  remove. Two terminals can have joined more than 8,000.
 
 **4. Putting them in the prompt.** All answers go as one text, each on its own line, in the order shown:
 
@@ -267,7 +273,8 @@ no such lines, and leave the answer as it is, also when the prompt was emptied b
   agent closes it. If the agent leaves it open, because the answer was unclear, the person can answer again.
 - **When the person changed the line in the prompt,** or typed another answer with that number by hand, it counts
   as sent too, since the question was answered. The question then also shows the text that was in its field: "Your
-  message did not have what was written here: Only the finance team" (tested). So nothing goes without a word.
+  message did not have what was written here: Only the finance team" (tested). So nothing goes without a word, with
+  one exception: a question that Claude had closed already leaves the view then, and its text goes with it.
 - An answer whose line the person took out before sending stays, as not sent (tested).
 - When Claude Code drops the message, for instance because a hook refused it, nothing counts as sent. `noteAnswers` in
   `hooks/mod/notes.ts` already makes that check for its own note.
@@ -401,8 +408,8 @@ at 80x24, in the box and in fullscreen display mode.
     holds in one terminal after going back to before the message. An answer whose file could not be written is there
     after the end of the session. After going back, an answer typed before any message is there after
     `/exit` and `--continue`.
-20. `/tcw-questions back` that would take the answers past 8,000 characters brings nothing back, says why, and
-    works after answers were removed. Near 90,000 characters of questions, answers alone do not make it refuse.
+20. `/tcw-questions back` that would take answers here that were not sent past 8,000 characters brings nothing back,
+    says why, and works after those were removed. In a new session without answers it brings 10,000 characters of them. Near 90,000 characters of questions, answers alone do not make it refuse.
 21. The guide says how to answer in the view, that answers are kept in the question file as plain text, that the
     mod reads the prompt box when 1 is typed, what going back does, and what older versions lack.
 
