@@ -6,7 +6,10 @@ setting of its own._
 
 _Changed on 2026-12-23, while it was built. The links of a term are introduced by the words "links to" and not by an
 arrow, which nothing explained. The work list's title says "20 unfinished of 224", so that the number explains itself.
-Where not all entries of a heading are drawn, it says so, as in "plan · 100 of 240"._
+Where not all entries of a heading are drawn, it says so, as in "plan · 100 of 240". In a box of a few rows above the
+prompt, a message too long for one row is cut at the top, and stands whole after the entries: whole at the top it left
+no row for the entries, and none for the field. After `/tcw:extras-autonomous-work`, an item typed before is not
+suggested again._
 
 Terms: a **mod** is plugin code that runs inside Claude Code and can draw in its interface.
 A **pane** is the area a mod opens for its own content. A **suggestion** is a row Claude Code

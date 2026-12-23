@@ -26,6 +26,8 @@ Found on 2026-12-23. The steps below stand as they were written; where they diff
 - **Claude Code keeps the keyboard's place in a pane by its number.** So no button may come or go before the entries. "read again" is always on the title's line, and names its key only while the key works; "whole window" stands after the entries.
 - **The mod listens for `ui.focus`,** which 2.1.299 knows, to name only the keys that work where the keyboard is. Claude Code does not raise it for a move that the mod itself makes, so the mod notes those.
 - **No test can answer `$.ui.scroll`.** That a letter scrolls the list to its start is seen in sessions only.
+- **A long message hid the field and the entries in the box of six rows,** as when a parent is missing or there is no work
+  store. Real sessions showed it. There the message is cut to one row at the top, and is whole after the entries.
 - **The rules for the count, the words "links to" and a list that failed** are in the spec, with their date.
 
 ## What was tried while planning
