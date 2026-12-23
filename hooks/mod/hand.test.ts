@@ -20,8 +20,19 @@ function session(on: On, items: object[] = ITEMS) {
     const all = {
         items,
         list: (): Reply | Promise<Reply> => json({ items: all.items }),
+        /** The item itself, which the list agrees with unless a test says otherwise. */
+        show: (name: string): Reply | Promise<Reply> => {
+            const item = all.items.find(
+                (one) => (one as { "full-id": string })["full-id"] === name
+            )
+            return item === undefined
+                ? { exitCode: 1, stderr: "no such item" }
+                : json({ item, comments: [], documents: [] })
+        },
     }
-    const beneath = machine(on, () => all.list())
+    const beneath = machine(on, (args) =>
+        args[1] === "show" ? all.show(args.at(-1) ?? "") : all.list()
+    )
     beneath.project.answer = { stdout: "id: app\n" }
     const { clock } = beneath
     on("ui.render", { component: "SessionMode" }, ($, e) => {
@@ -77,7 +88,7 @@ function session(on: On, items: object[] = ITEMS) {
 describe("the item in hand", () => {
     /** How a session comes to work on an item, and what the footer then shows. */
     const TAKEN: [string, string][] = [
-        ["tcw work advance APP-1", "APP-1 plan"],
+        ["tcw work advance APP-1", "APP-1 plan, not moved"],
         ["tcw work discard APP-1 --reason x", "APP-1 plan"],
         ["tcw -C /w/other work stage prompt spec APP-1", "APP-1 plan"],
         ["tcw work stage prompt spec APP-1-orders", "APP-1 plan"],
@@ -333,7 +344,7 @@ describe("a move that did not happen", () => {
     })
 
     test("is said when a pipe hid the exit code, and when the person turned it down", async ($, on) => {
-        const { start, run, label, tool } = session(on)
+        const { start, run, label, tool, all } = session(on)
         await start($)
         for (const [text, stage, next] of [
             ["no plan is written", "plan", "implement"],
@@ -342,6 +353,12 @@ describe("a move that did not happen", () => {
             tool.answer = () => printing(text)
             await run($, `${MOVE} 2>&1 | tail -1`)
             expect(await label($)).toBe(`APP-1 ${stage}, not moved`)
+            all.show = () =>
+                json({
+                    item: record("APP-1", "Orders", { stage: next }),
+                    comments: [],
+                    documents: [],
+                })
             tool.answer = () => printing(next)
             await run($, MOVE)
             expect(await label($)).toBe(`APP-1 ${next}`)
@@ -422,6 +439,63 @@ describe("a move that did not happen", () => {
         at("completed")
         await run($, "tcw work edit APP-1 --title x")
         expect(await label($)).toBe("")
+    })
+
+    // Jira's list still gives the old stage, but the item itself is right.
+    for (const [name, command, text, stage] of [
+        ["sent back", `${MOVE} --to spec --reason x`, "spec", "spec"],
+        [
+            "tried again",
+            `${MOVE} || ${MOVE} --force`,
+            "no\nimplement",
+            "implement",
+        ],
+        ["made without output", `${MOVE} > /dev/null`, "", "implement"],
+    ] as const)
+        test(`is not said of one ${name}, though the list is late`, async ($, on) => {
+            const { start, run, label, tool, all, runs } = session(on)
+            await start($)
+            tool.answer = () => REFUSED
+            await run($, MOVE)
+            expect(await label($)).toBe("APP-1 plan, not moved")
+            expect(runs.filter((args) => args[1] === "show")).toHaveLength(0)
+            all.show = () =>
+                json({
+                    item: record("APP-1", "Orders", { stage }),
+                    comments: [],
+                    documents: [],
+                })
+            tool.answer = () => printing(text)
+            await run($, command)
+            expect(await label($)).toBe(`APP-1 ${stage}`)
+            expect(runs.filter((args) => args[1] === "show")).toHaveLength(1)
+            await run($, "tcw work edit APP-1 --title x")
+            expect(await label($)).toBe(`APP-1 ${stage}`)
+        })
+
+    test("is not said where the item itself cannot be read, unless by exit code 3", async ($, on) => {
+        const { start, run, label, tool, all } = session(on)
+        await start($)
+        all.show = () => ({ exitCode: 5, stderr: "Jira cannot be reached" })
+        tool.answer = () => printing("no plan is written")
+        await run($, `${MOVE} | tail -1`)
+        expect(await label($)).toBe("APP-1 plan")
+    })
+
+    test("is not said of a move, once a later one worked while the item was read", async ($, on) => {
+        const { start, run, label, tool, all, clock } = session(on)
+        await start($)
+        const show = all.show
+        all.show = async (name) => {
+            await clock.sleep(3000)
+            return show(name)
+        }
+        tool.answer = () => printing("no plan is written")
+        await run($, `${MOVE} | tail -1`)
+        tool.answer = () => printing("implement")
+        await run($, MOVE)
+        await clock.advance(6000)
+        expect(await label($)).toBe("APP-1 implement")
     })
 
     test("one after which the list cannot be read is judged by exit code 3 alone", async ($, on) => {

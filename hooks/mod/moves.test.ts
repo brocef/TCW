@@ -7,6 +7,8 @@ import type { Outcome } from "./moves"
 const MOVE = "tcw work advance APP-1"
 const MOVED: Outcome = { isMoved: true, stage: null }
 const REFUSED: Outcome = { isMoved: false }
+/** Only the item itself can tell. */
+const UNCLEAR: Outcome = { isMoved: null }
 const to = (stage: string): Outcome => ({ isMoved: true, stage })
 
 type Case = {
@@ -28,34 +30,34 @@ const EXIT_3 = "Exit code 3\nadvance: refused, no plan is written"
 const CASES: [string, Case, Outcome | null][] = [
     ["exit code 3 is a refusal", { text: EXIT_3 }, REFUSED],
     [
-        "so is a reason cut out by a pipe, by the list",
+        "a reason cut out by a pipe is not clear, since the list may be late",
         { command: `${MOVE} 2>&1 | tail -1`, text: "no plan is written" },
-        REFUSED,
+        UNCLEAR,
     ],
     [
-        "so is a call the person turned down",
+        "nor is a call the person turned down",
         { text: "The user doesn't want to proceed with this tool use." },
-        REFUSED,
+        UNCLEAR,
     ],
     [
-        "output that was thrown away says nothing, since the list may be late",
+        "nor output that was thrown away",
         { command: `${MOVE} > /dev/null` },
-        null,
+        UNCLEAR,
     ],
     [
-        "nor does Claude Code's own sentence for no output",
+        "nor Claude Code's own sentence for no output",
         { text: "(Bash completed with no output)" },
-        null,
+        UNCLEAR,
     ],
     [
-        "so is one that only names the stage it was at",
+        "nor one that only names the stage it was at",
         { text: "still at:\nplan\n" },
-        REFUSED,
+        UNCLEAR,
     ],
     [
-        "a stage within a sentence is not a stage printed",
+        "nor a stage within a sentence",
         { text: "cannot go to implement" },
-        REFUSED,
+        UNCLEAR,
     ],
     ["a list with another stage is a move", { after: "implement" }, MOVED],
     [
@@ -96,40 +98,59 @@ const CASES: [string, Case, Outcome | null][] = [
     ],
     // Stages that something else printed.
     [
-        "the stage of another item's move is not this one's",
+        "nor the stage of another item's move",
         {
             command: `tcw work advance APP-2 | tail -1; ${MOVE} | tail -1`,
             text: "spec\nno accepted review",
             before: "review",
             after: "review",
         },
-        REFUSED,
+        UNCLEAR,
     ],
     [
-        "also where this one could have come there",
+        "nor that, where this one could have come there",
         {
             command: `tcw work advance APP-2 | tail -1; ${MOVE} | tail -1`,
             text: "review\nno plan is written",
         },
-        REFUSED,
+        UNCLEAR,
     ],
     [
-        "the folders of an item are no stages it moved to",
+        "nor the folders of an item",
         {
             command: `${MOVE} | tail -2; ls docs/x`,
             text: "no accepted review\nimplement\nplan\nspec",
             before: "review",
             after: "review",
         },
-        null,
+        UNCLEAR,
     ],
     [
-        "nor is its only folder, of a stage it was at before",
+        "nor its only folder, of a stage it was at before",
         {
             command: `${MOVE} | tail -2; ls docs/x`,
             text: "no plan is written\nspec",
         },
-        null,
+        UNCLEAR,
+    ],
+    [
+        "nor two stages after one move",
+        {
+            text: "no plan is written\nimplement\nplan",
+            before: "spec",
+            after: "spec",
+        },
+        UNCLEAR,
+    ],
+    [
+        "nor a move back that was asked for",
+        { command: `${MOVE} --to spec --reason x`, text: "spec" },
+        UNCLEAR,
+    ],
+    [
+        "nor a second try, of which only one printed a stage",
+        { command: `${MOVE} || ${MOVE} --force`, text: "no\nimplement" },
+        UNCLEAR,
     ],
     [
         "with exit code 3 it is a refusal, whatever folders are named",

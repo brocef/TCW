@@ -10,7 +10,8 @@ import {
     refreshItems,
 } from "./items"
 import { judge, movesIn, saidBy } from "./moves"
-import { readProject } from "./tcw"
+import type { Outcome } from "./moves"
+import { readItem, readProject } from "./tcw"
 import type { Hand, ItemCopy, ItemList } from "./types"
 
 const NOT_KNOWN: Hand["known"] = { key: null, stage: null, isBlocked: false }
@@ -185,8 +186,9 @@ export type Heard = {
     text: string | null
 }
 
-/** How many commands named an item so far. */
+/** How many commands named an item so far, and how many moved one. */
 let commandsHeard = 0
+let movesHeard = 0
 
 /**
  * Takes the item of the last command in hand, and notes whether its move happened. Nothing
@@ -200,6 +202,7 @@ export async function noteCommands(
     if (last === undefined) return
     const command = (commandsHeard += 1)
     const move = movesIn(heard.commands).at(-1)
+    const moveNumber = move === undefined ? 0 : (movesHeard += 1)
     const conversation = await $.session.id()
     // A lookup can take seconds, and `/clear` may come meanwhile.
     const isHere = async () => (await $.session.id()) === conversation
@@ -219,18 +222,23 @@ export async function noteCommands(
     const after = await heard.after
     // Of two items in one command, only what was said of the one in hand is shown.
     if ((itemNamed(after ?? list, move.name)?.id ?? move.name) !== id) return
-    const change = moveOf(id, heard, after, await $.clock.now())
-    if (change !== null && (await isHere()))
+    const at = await $.clock.now()
+    const { before, outcome } = judged(id, heard, after)
+    const isRead = outcome?.isMoved === null
+    const known = isRead ? await readOutcome($, id, before) : outcome
+    // What was read is of no use once another move came meanwhile.
+    if (known === null || (isRead && moveNumber !== movesHeard)) return
+    const change = moveOf(id, heard, after, { before, outcome: known, at })
+    if (await isHere())
         await changeHand($, (now) => (now.id === id ? change(now) : now))
 }
 
-/** What the last move does to the item in hand; null where nothing can be told. */
-function moveOf(
+/** The item's stage before its last move, and what can be told of that move. */
+function judged(
     id: string,
     { commands, list, hand, text }: Heard,
-    after: ItemList | null,
-    at: number
-): ((now: Hand) => Hand) | null {
+    after: ItemList | null
+): { before: string | null; outcome: Outcome | null } {
     const earlier = { ...(hand.id === id ? hand : EMPTY), id }
     const before = stageOf(earlier, list)
     const isRead = after !== null && after.problem === null
@@ -238,7 +246,32 @@ function moveOf(
         before,
         after: isRead ? stageOf(earlier, after) : null,
     })
-    if (outcome === null) return null
+    return { before, outcome }
+}
+
+/** What the item itself says of its last move; null when it cannot be read. */
+async function readOutcome(
+    $: EngineInterface,
+    id: string,
+    before: string | null
+): Promise<Outcome | null> {
+    const answer = await readItem($, id)
+    if (!answer.isAnswered) return null
+    const { stage } = answer.value
+    return stage === before ? { isMoved: false } : { isMoved: true, stage }
+}
+
+/** What the last move does to the item in hand. */
+function moveOf(
+    id: string,
+    { list, text }: Heard,
+    after: ItemList | null,
+    {
+        before,
+        outcome,
+        at,
+    }: { before: string | null; outcome: Outcome; at: number }
+): (now: Hand) => Hand {
     if (!outcome.isMoved)
         return (now) => ({ ...now, refused: { at, said: saidBy(text ?? "") } })
     const { stage } = outcome

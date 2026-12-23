@@ -4,12 +4,13 @@ import { clean } from "./texts"
 
 const MOST_KEPT = 2000
 const EXIT_CODE = /^Exit code (\d+)(?:\r?\n|$)/
-/** What Claude Code gives the agent for a command that printed nothing. */
-const NO_OUTPUT = /^\s*(?:\(?\w+ completed with no output\)?)?\s*$/
 
-/** Whether a move changed the item's stage, and to which, if the command printed it. */
+/**
+ * Whether a move changed the item's stage, and to which, if the command printed it. Where
+ * `isMoved` is null, only the item itself can tell.
+ */
 export type Outcome =
-    { isMoved: true; stage: string | null } | { isMoved: false }
+    { isMoved: true; stage: string | null } | { isMoved: false | null }
 
 /** The moves in a shell command. A dry run is none. */
 export function movesIn(commands: StageCommand[]): StageCommand[] {
@@ -29,7 +30,6 @@ export function movesIn(commands: StageCommand[]): StageCommand[] {
  * behind a move. `tcw` prints the new stage on a line of its own, which counts for more.
  * But another command can print a stage's name too, as `ls` does in an item's folder. So a
  * line counts only when there is one for each move, and the item can have come there.
- * Where it is not clear whose line it is, nothing is said.
  */
 export function judge(
     commands: StageCommand[],
@@ -58,14 +58,12 @@ export function judge(
     // The list is this folder's, and another checkout can have moved the item.
     if (last.isElsewhere || stages.before === null || stages.after === null)
         return null
-    if (stages.after !== stages.before) return { isMoved: true, stage: null }
-    const isUnclear =
-        lines.length >= moves.length &&
-        lines.some((line) => line !== stages.before)
-    return isUnclear || NO_OUTPUT.test(text) ? null : { isMoved: false }
+    return stages.after === stages.before
+        ? { isMoved: null }
+        : { isMoved: true, stage: null }
 }
 
-/** Whether a move leads there: a later stage, or implement after a rejection. */
+/** Whether a plain move leads there: a later stage, or implement after a rejection. */
 function canFollow(before: string | null, stage: string): boolean {
     if (before === null || stage === before) return stage !== before
     return (
