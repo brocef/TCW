@@ -492,7 +492,8 @@ describe("a move that did not happen", () => {
     test("nor after a cd in an earlier command, whose folder the shell is still in", async ($, on) => {
         const { start, run, label, tool, clock, shell } = session(on)
         await start($)
-        shell.cwd = "/w/b"
+        // A worktree is often below the project's own folder.
+        shell.cwd = "/w/app/.worktrees/b"
         tool.answer = () => printing("implement")
         await run($, MOVE)
         expect(await label($)).toBe("APP-1 implement")

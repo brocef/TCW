@@ -6,6 +6,10 @@ This answers `review/round-4.md`. Written by the lead session.
    the project's own also counts as another one, since worktrees are often there.
 2. The known limit in `round-4.md` is corrected.
 
+**Another known limit,** found by the final check: after a move made from a folder below the project's own, such as `docs`,
+while Jira's list is late, a later return by someone else does not show. It does once the view reads the item, or the item
+reaches another stage.
+
 ## Checks
 
 - `python3 scripts/test_mod.py`: 833 passed. Two breaks of the new code: both noticed. One of them is the break that the
