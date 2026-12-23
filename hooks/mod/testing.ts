@@ -36,11 +36,8 @@ type ToolAnswer = (input: {
     tool: string
     command?: string
 }) => ToolResult | Promise<ToolResult>
-type ToolResult = {
-    result: unknown
-    text?: string
-    isError?: true
-}
+type ToolResult =
+    { result: unknown; text?: string; isError?: true } | { deny: string }
 
 /** The question files. A test may have files of its own as well. */
 const SAVED = /\/tcw-questions\//
@@ -155,7 +152,7 @@ export function machine(
         return { value: undefined }
     })
     on("session.start", (_, e) => ({ cwd: e.cwd }))
-    on("tool.call", (_, e) => tool.answer(e as never))
+    on("tool.call", (_, e) => tool.answer(e as never) as never)
     on("command.register", (_, e) => {
         registered.push({ ...e })
         return { value: { command: e.name } }

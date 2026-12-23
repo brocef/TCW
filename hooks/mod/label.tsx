@@ -11,11 +11,12 @@ const LONGEST_NAME = 24
 /** What the footer says of the item in hand, or null when there is none. */
 export function labelOf(shown: Shown | null): string | null {
     if (shown === null) return null
-    const { id, key, stage, isBlocked } = shown
+    const { id, key, stage, isBlocked, isNotMoved } = shown
     return clean(
         [
             [key ?? shortName(id), stage].filter(Boolean).join(" "),
             ...(isBlocked ? ["blocked"] : []),
+            ...(isNotMoved ? ["not moved"] : []),
         ].join(", ")
     )
 }

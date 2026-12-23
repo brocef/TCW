@@ -9,11 +9,17 @@ import {
     itemNamed,
     refreshItems,
 } from "./items"
+import { judge, movesIn, saidBy } from "./moves"
 import { readProject } from "./tcw"
 import type { Hand, ItemList } from "./types"
 
 const NOT_KNOWN: Hand["known"] = { key: null, stage: null, isBlocked: false }
-const EMPTY: Hand = { id: null, known: NOT_KNOWN }
+const EMPTY: Hand = {
+    id: null,
+    known: NOT_KNOWN,
+    printed: null,
+    refused: null,
+}
 
 /**
  * The item in hand: the one that the last stage command of the main conversation named. It
@@ -30,6 +36,8 @@ export type Shown = {
     /** Null for another project's item that was not read yet. */
     stage: string | null
     isBlocked: boolean
+    /** Whether the last move did not happen. */
+    isNotMoved: boolean
 }
 
 export async function itemInHand($: EngineInterface): Promise<Hand> {
@@ -37,24 +45,36 @@ export async function itemInHand($: EngineInterface): Promise<Hand> {
 }
 
 /** The item in hand, or null when there is none or it is finished. */
-export function handShown({ id, known }: Hand, list: ItemList): Shown | null {
-    if (id === null) return null
-    const shown = { id, ...knownOf(id, list, known) }
-    return shown.stage !== null && isFinished({ stage: shown.stage })
+export function handShown(hand: Hand, list: ItemList): Shown | null {
+    if (hand.id === null) return null
+    const known = knownOf(hand, list)
+    return known.stage !== null && isFinished({ stage: known.stage })
         ? null
-        : shown
+        : { id: hand.id, ...known, isNotMoved: hand.refused !== null }
 }
 
-/** What the list says of an item, or what was known where it does not hold it. */
-function knownOf(
-    id: string,
-    list: ItemList,
-    known: Hand["known"]
-): Hand["known"] {
+/**
+ * What the list says of the item in hand, or what was known where it does not hold it. A
+ * stage that a move printed counts for more than a list that is late.
+ */
+function knownOf({ id, known, printed }: Hand, list: ItemList): Hand["known"] {
     const listed = list.items.find((item) => item.id === id)
-    if (listed === undefined) return known
-    const { key, stage, blockedBy } = listed
-    return { key, stage, isBlocked: holdsUp(list, blockedBy) }
+    const { key, stage, isBlocked } =
+        listed === undefined
+            ? known
+            : { ...listed, isBlocked: holdsUp(list, listed.blockedBy) }
+    const isLate =
+        printed !== null &&
+        (listed === undefined || printed.before.includes(listed.stage))
+    return { key, stage: isLate ? printed.stage : stage, isBlocked }
+}
+
+/** Changes the item in hand. A change that gives back the same one is none. */
+async function changeHand(
+    $: EngineInterface,
+    change: (last: Hand) => Hand
+): Promise<Hand> {
+    return update($, hand, change, { lasts: "transcript" })
 }
 
 /** Keeps what a new list says of the item in hand. */
@@ -62,16 +82,19 @@ export async function followHand(
     $: EngineInterface,
     list: ItemList
 ): Promise<void> {
-    await update(
-        $,
-        hand,
-        (last) => {
-            if (last.id === null) return last
-            const known = knownOf(last.id, list, last.known)
-            return isSame(known, last.known) ? last : { ...last, known }
-        },
-        { lasts: "transcript" }
-    )
+    await changeHand($, (last) => followed(last, list))
+}
+
+function followed(last: Hand, list: ItemList): Hand {
+    if (last.id === null) return last
+    const listed = list.items.find((item) => item.id === last.id)
+    const known = knownOf(last, list)
+    const isOvertaken =
+        last.printed !== null &&
+        listed !== undefined &&
+        !last.printed.before.includes(listed.stage)
+    if (!isOvertaken && isSame(known, last.known)) return last
+    return { ...last, known, printed: isOvertaken ? null : last.printed }
 }
 
 function isSame(one: Hand["known"], other: Hand["known"]): boolean {
@@ -82,37 +105,99 @@ function isSame(one: Hand["known"], other: Hand["known"]): boolean {
     )
 }
 
-/** How many commands named an item so far. */
-let commandsNoted = 0
+/** What was asked of `tcw`, and what the mod knew and learned beside it. */
+export type Heard = {
+    commands: StageCommand[]
+    /** The list of items and the item in hand from before the command ran. */
+    list: ItemList
+    hand: Hand
+    /** The list that the command caused to be read, if it did. */
+    after: Promise<ItemList> | null
+    /** What the agent got back; null when the result comes later. */
+    text: string | null
+}
+
+/** How many commands named an item so far, and how many of them were moves. */
+let commandsHeard = 0
+let movesHeard = 0
 
 /**
- * Takes the item of the last command in hand. `before` is the list from before the command
- * ran, and `after` the one it caused to be read, if it did. Nothing waits for this.
+ * Takes the item of the last command in hand, and notes whether its move happened. Nothing
+ * waits for this.
  */
 export async function noteCommands(
     $: EngineInterface,
-    commands: StageCommand[],
-    before: ItemList,
-    after: Promise<ItemList> | null
+    heard: Heard
 ): Promise<void> {
-    const last = commands.filter(({ isDryRun }) => !isDryRun).at(-1)
+    const last = heard.commands.filter(({ isDryRun }) => !isDryRun).at(-1)
     if (last === undefined) return
-    const mine = (commandsNoted += 1)
+    const command = (commandsHeard += 1)
+    const move = movesIn(heard.commands).at(-1)
+    const turn = move === undefined ? 0 : (movesHeard += 1)
     const conversation = await $.session.id()
-    // A lookup can take seconds, and a later command or `/clear` may come meanwhile.
-    const isLate = async () =>
-        mine !== commandsNoted || (await $.session.id()) !== conversation
+    // A lookup can take seconds, and `/clear` may come meanwhile.
+    const isHere = async () => (await $.session.id()) === conversation
 
-    let list = before
+    let list = heard.list
     let id = itemNamed(list, last.name)?.id
     if (id === undefined) {
-        list = await (after ?? listToCome($, before))
+        list = await (heard.after ?? listToCome($, list))
         id = itemNamed(list, last.name)?.id
     }
     if (id === undefined && (await isOfAnotherProject($, last.name)))
         id = last.name
-    if (id === undefined || (await isLate())) return
-    await take($, id, list)
+    if (id === undefined) return
+    if (command === commandsHeard && (await isHere())) await take($, id, list)
+
+    if (move === undefined || heard.text === null) return
+    const after = await heard.after
+    // Of two items in one command, only what was said of the one in hand is shown.
+    if ((itemNamed(after ?? list, move.name)?.id ?? move.name) !== id) return
+    const change = moveOf(id, heard, after, await $.clock.now())
+    if (change !== null && turn === movesHeard && (await isHere()))
+        await changeHand($, (now) => (now.id === id ? change(now) : now))
+}
+
+/** What the last move does to the item in hand; null where nothing can be told. */
+function moveOf(
+    id: string,
+    { commands, list, hand, text }: Heard,
+    after: ItemList | null,
+    at: number
+): ((now: Hand) => Hand) | null {
+    const earlier = { ...(hand.id === id ? hand : EMPTY), id }
+    const before = stageOf(earlier, list)
+    const isRead = after !== null && after.problem === null
+    const outcome = judge(commands, text ?? "", {
+        before,
+        after: isRead ? stageOf(earlier, after) : null,
+    })
+    if (outcome === null) return null
+    if (!outcome.isMoved)
+        return (now) => ({ ...now, refused: { at, said: saidBy(text ?? "") } })
+    const { stage } = outcome
+    if (stage === null) return (now) => ({ ...now, refused: null })
+    return (now) => {
+        const stages = [
+            ...(now.printed?.before ?? []),
+            now.printed?.stage ?? stage,
+            before ?? stage,
+            listedStage(id, list) ?? stage,
+        ].filter((one) => one !== stage)
+        const printed = { stage, before: [...new Set(stages)] }
+        return followed({ ...now, refused: null, printed }, after ?? list)
+    }
+}
+
+function listedStage(id: string, list: ItemList): string | null {
+    return list.items.find((item) => item.id === id)?.stage ?? null
+}
+
+/** An item's stage by the list, or as its last move printed it; null when not listed. */
+function stageOf(hand: Hand, list: ItemList): string | null {
+    return listedStage(hand.id ?? "", list) === null
+        ? null
+        : knownOf(hand, list).stage
 }
 
 /** The list that a read under way gives, or a first one. The one at hand if neither is due. */
@@ -140,16 +225,7 @@ async function take(
     id: string,
     list: ItemList
 ): Promise<void> {
-    await update(
-        $,
-        hand,
-        (last) => {
-            const kept = last.id === id ? last : { ...EMPTY, id }
-            const known = knownOf(id, list, kept.known)
-            return kept === last && isSame(known, last.known)
-                ? last
-                : { ...kept, known }
-        },
-        { lasts: "transcript" }
+    await changeHand($, (last) =>
+        followed(last.id === id ? last : { ...EMPTY, id }, list)
     )
 }

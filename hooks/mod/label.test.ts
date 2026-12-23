@@ -7,6 +7,7 @@ const SHOWN = {
     key: "APP-1",
     stage: "spec",
     isBlocked: false,
+    isNotMoved: false,
 }
 
 test("the label's words", () => {
@@ -15,4 +16,7 @@ test("the label's words", () => {
     expect(labelOf({ ...SHOWN, key: null })).toBe("orders spec")
     expect(labelOf({ ...SHOWN, isBlocked: true })).toBe("APP-1 spec, blocked")
     expect(labelOf({ ...SHOWN, stage: null })).toBe("APP-1")
+    expect(labelOf({ ...SHOWN, isBlocked: true, isNotMoved: true })).toBe(
+        "APP-1 spec, blocked, not moved"
+    )
 })

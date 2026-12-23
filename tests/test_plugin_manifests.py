@@ -4,6 +4,7 @@ The single automated guard against *authoring* drift (runtime cache-vs-installed
 drift is the setup skill's job, not this test's).
 """
 import json
+import re
 import os
 import subprocess
 import sys
@@ -280,6 +281,16 @@ def test_the_progress_setting_says_what_it_shows_and_shares():
     for said in ("footer", "/tcw-progress", "your other sessions can read", "project",
                  "folder", "work item", "stage", "blocked", "questions are open"):
         assert said in description, said
+
+
+def test_the_mod_never_asks_tcw_whether_a_move_would_succeed():
+    """It only recognises a dry run that somebody else started (`commands.ts`)."""
+    sources = [path for path in (REPO / "hooks" / "mod").glob("*.ts*")
+               if ".test." not in path.name]
+    assert len(sources) > 20
+    named = [path.name for path in sources
+             if re.search(r"""["'`]--dry""", path.read_text(encoding="utf-8"))]
+    assert named == []
 
 
 def test_the_guide_says_what_the_question_list_adds():

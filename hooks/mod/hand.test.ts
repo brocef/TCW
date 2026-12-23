@@ -78,7 +78,7 @@ function session(on: On, items: object[] = ITEMS) {
 describe("the item in hand", () => {
     /** How a session comes to work on an item, and what the footer then shows. */
     const TAKEN: [string, string][] = [
-        ["tcw work advance APP-1", "APP-1 plan"],
+        ["tcw work advance APP-1", "APP-1 plan, not moved"],
         ["tcw work discard APP-1 --reason x", "APP-1 plan"],
         ["tcw -C /w/other work stage prompt spec APP-1", "APP-1 plan"],
         ["tcw work stage prompt spec APP-1-orders", "APP-1 plan"],
@@ -235,11 +235,11 @@ describe("the label", () => {
             at("2026-10-01-refund-a-payment-in-parts-of-it"),
         ])
         await start($)
-        await run($, "tcw work advance 2026-10-01-refund-a-payment")
+        await run($, "tcw work stage prompt x 2026-10-01-refund-a-payment")
         expect(await label($)).toBe("refund-a-payment spec")
         await run(
             $,
-            "tcw work advance 2026-10-01-refund-a-payment-in-parts-of-it"
+            "tcw work stage prompt x 2026-10-01-refund-a-payment-in-parts-of-it"
         )
         expect(await label($)).toBe("refund-a-payment-in-par… spec")
         expect("refund-a-payment-in-par…").toHaveLength(24)
@@ -306,5 +306,150 @@ describe("there is no label", () => {
         await $.session.start({ ...TERMINAL, surface: null } as never)
         await run($, "tcw work advance APP-1")
         expect(await label($)).toBe("")
+    })
+})
+
+describe("a move that did not happen", () => {
+    const MOVE = "tcw work advance APP-1"
+    const REFUSED = {
+        result: "",
+        text: "Exit code 3\nno plan",
+        isError: true,
+    } as const
+    const printing = (text: string) => ({ result: {}, text })
+
+    test("is said until the next move that works", async ($, on) => {
+        const { start, run, label, tool, all } = session(on)
+        await start($)
+        tool.answer = () => REFUSED
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 plan, not moved")
+        tool.answer = () => printing("text of the stage")
+        await run($, "tcw work stage prompt plan APP-1")
+        expect(await label($)).toBe("APP-1 plan, not moved")
+        tool.answer = () => printing("implement")
+        all.items = [record("APP-1", "Orders", { stage: "implement" })]
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 implement")
+    })
+
+    test("is said when a pipe hid the exit code, and when the person turned it down", async ($, on) => {
+        const { start, run, label, tool } = session(on)
+        await start($)
+        for (const [text, stage, next] of [
+            ["no plan is written", "plan", "implement"],
+            ["The user doesn't want to", "implement", "review"],
+        ] as const) {
+            tool.answer = () => printing(text)
+            await run($, `${MOVE} 2>&1 | tail -1`)
+            expect(await label($)).toBe(`APP-1 ${stage}, not moved`)
+            tool.answer = () => printing(next)
+            await run($, MOVE)
+            expect(await label($)).toBe(`APP-1 ${next}`)
+        }
+    })
+
+    test("is not said any more when another item is in hand", async ($, on) => {
+        const { start, run, label, tool } = session(on)
+        await start($)
+        tool.answer = () => REFUSED
+        await run($, MOVE)
+        await run($, "tcw work stage prompt spec APP-5")
+        expect(await label($)).toBe("APP-5 review")
+        await run($, "tcw work stage prompt spec APP-1")
+        expect(await label($)).toBe("APP-1 plan")
+    })
+
+    test("is not judged in the background, by a subagent or as a dry run", async ($, on) => {
+        const { start, run, label, tool } = session(on)
+        await start($)
+        await run($, "tcw work stage prompt spec APP-1")
+        tool.answer = () => REFUSED
+        await run($, MOVE, { run_in_background: true })
+        await run($, `${MOVE} &`)
+        await run($, `${MOVE} --dry-run`)
+        await run($, MOVE, { agentId: "a1" })
+        tool.answer = () => ({ result: { backgroundTaskId: "b1" }, text: "" })
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 plan")
+    })
+
+    test("is judged by a call that was refused as well", async ($, on) => {
+        const { start, run, label, tool } = session(on)
+        await start($)
+        tool.answer = () => ({ deny: "a rule forbids it" })
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 plan, not moved")
+    })
+
+    test("a list that is late does not take back the stage printed", async ($, on) => {
+        const { start, run, label, tool, all } = session(on)
+        const at = (stage: string) => {
+            all.items = [record("APP-1", "Orders", { stage })]
+        }
+        await start($)
+        tool.answer = () => printing("implement")
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 implement")
+        // The next one is refused, and the list catches up with the first meanwhile.
+        at("implement")
+        tool.answer = () => printing("no round is written")
+        await run($, `${MOVE} | tail -1`)
+        expect(await label($)).toBe("APP-1 implement, not moved")
+        // Two moves, of which the list knows neither, and then only the first.
+        at("implement")
+        tool.answer = () => printing("review")
+        await run($, MOVE)
+        tool.answer = () => printing("qa")
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 qa")
+        at("review")
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("APP-1 qa")
+        // Somebody else moved it on.
+        at("completed")
+        await run($, "tcw work edit APP-1 --title x")
+        expect(await label($)).toBe("")
+    })
+
+    test("one after which the list cannot be read is judged by exit code 3 alone", async ($, on) => {
+        const { start, run, label, tool, all } = session(on)
+        await start($)
+        all.list = () => ({ exitCode: 5, stderr: "Jira cannot be reached" })
+        tool.answer = () => printing("done")
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 plan")
+        tool.answer = () => REFUSED
+        await run($, MOVE)
+        expect(await label($)).toBe("APP-1 plan, not moved")
+    })
+
+    test("one of another project's item shows the stage it printed", async ($, on) => {
+        const { start, run, label, tool } = session(on)
+        await start($)
+        tool.answer = () => printing("qa")
+        await run($, "tcw work advance lib.work/LIB-4-read")
+        expect(await label($)).toBe("LIB-4-read qa")
+        tool.answer = () => printing("nothing")
+        await run($, "tcw work advance lib.work/LIB-4-read")
+        expect(await label($)).toBe("LIB-4-read qa")
+    })
+
+    test("an outcome that comes after a later move is not taken", async ($, on) => {
+        const { start, run, label, tool, all, clock } = session(on)
+        await start($)
+        const items = all.items
+        let wait = 3000
+        all.list = async () => {
+            await clock.sleep(wait)
+            wait = 0
+            return json({ items })
+        }
+        tool.answer = () => printing("no plan")
+        await run($, MOVE)
+        tool.answer = () => printing("implement")
+        await run($, MOVE)
+        await clock.advance(6000)
+        expect(await label($)).toBe("APP-1 implement")
     })
 })

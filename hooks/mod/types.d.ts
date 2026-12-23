@@ -133,6 +133,13 @@ export type Hand = {
     id: string | null
     /** What was last known of it, for when the list of items does not hold it. */
     known: { key: string | null; stage: string | null; isBlocked: boolean }
+    /**
+     * The stage that the last move printed, and those the item had before. It counts while
+     * the list still gives one of these, since Jira's search can be late.
+     */
+    printed: { stage: string; before: string[] } | null
+    /** When the last move did not happen, and what the command said. */
+    refused: { at: number; said: string } | null
 }
 
 declare module "claude-code" {
