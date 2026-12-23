@@ -73,6 +73,10 @@ carries the cases where it is not. When the `tcw` CLI and the plugin's skills
 come from different releases, the session tells you which versions they are and
 what to run to line them up; it never stops your work.
 
+In Claude Code 2.1.299 or newer the plugin also shows work items inside Claude Code,
+with `/tcw-work-item`. What it shows, and how to turn it off, is in
+[Reading work items inside Claude Code](docs/guide/ai-harness.md#reading-work-items-inside-claude-code).
+
 In **Codex**:
 
 ```bash

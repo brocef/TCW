@@ -18,13 +18,13 @@ C2 to C6, and none waits for it.
 The parent declares none in `capabilities.yaml`, so that no record is declared
 twice. Expected in the children, under `tcw.capabilities/`:
 
-| Child | New                                                                      | Changed                                                                                                                                                      |
-| ----- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| C2    | `plugin/read-an-item-inside-claude-code`, `plugin/turn-the-interface-off` | `work/read-a-work-item`                                                                                                                                      |
-| C3    | `plugin/keep-open-questions-in-view`                                     | none                                                                                                                                                         |
-| C4    | `plugin/follow-work-in-progress`                                         | none                                                                                                                                                         |
-| C5    | `work/configure-choices`, `plugin/answer-a-choice`                       | `skills/extras-autonomous-work`, `skills/commands-drive-work-to-completion`, `work/run-a-procedure`                                                          |
-| C6    | `plugin/browse-records-inside-claude-code`, `plugin/complete-skill-arguments` | none                                                                                                                                                    |
+| Child | New                                                                           | Changed                                                                                             |
+| ----- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| C2    | `plugin/read-an-item-inside-claude-code`, `plugin/turn-the-interface-off`     | `work/read-a-work-item`                                                                             |
+| C3    | `plugin/keep-open-questions-in-view`                                          | none                                                                                                |
+| C4    | `plugin/follow-work-in-progress`                                              | none                                                                                                |
+| C5    | `work/configure-choices`, `plugin/answer-a-choice`                            | `skills/extras-autonomous-work`, `skills/commands-drive-work-to-completion`, `work/run-a-procedure` |
+| C6    | `plugin/browse-records-inside-claude-code`, `plugin/complete-skill-arguments` | none                                                                                                |
 
 New taxonomy, declared by the first child that needs it: a Feature for the
 interface itself (C2), and the terms "open question" (C3) and "choice" (C5).
@@ -76,13 +76,13 @@ interface itself (C2), and the terms "open question" (C3) and "choice" (C5).
 
 Each child depends on the ones named, recorded as blockers.
 
-| #   | Child                                    | Delivers                                                                                                                                                                                                                                                 | Depends on |
-| --- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| C2  | The mod and its reading pane             | The mod, its off switch and its tests. A pane showing an item's title, stage, request, comments and documents. Opened by a typed command, by picking with the keyboard from the items mentioned recently in the chat, or by clicking an ID in a reply where clicks are supported. An item's title is drawn beside its ID in a reply, without changing the message. A `documents` list in `tcw work show --json`. | none       |
-| C3  | Open questions                           | The question list (D2), and items waiting for a person (D7).                                                                                                                                                                                             | C2         |
-| C4  | Progress tracking                        | A view of the item this session is working on (D5), its subagents, and other sessions (D4).                                                                                                                                                              | C2         |
-| C5  | Choices and actions                      | Choices defined by TCW and changed by projects (D3), printed as text everywhere and drawn by the mod.                                                                                                                                                    | C2         |
-| C6  | Browsing and completion                  | Lists of work, taxonomy and capabilities, and suggestions for stage and item arguments.                                                                                                                                                                  | C2         |
+| #   | Child                        | Delivers                                                                                                                                                                                                                                                                                                                                                                                                         | Depends on |
+| --- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| C2  | The mod and its reading pane | The mod, its off switch and its tests. A pane showing an item's title, stage, request, comments and documents. Opened by a typed command, by picking with the keyboard from the items mentioned recently in the chat, or by clicking an ID in a reply where clicks are supported. An item's title is drawn beside its ID in a reply, without changing the message. A `documents` list in `tcw work show --json`. | none       |
+| C3  | Open questions               | The question list (D2). Items waiting for a person (D7) moved to TCW-281 on 2026-12-22.                                                                                                                                                                                                                                                                                                                   | C2         |
+| C4  | Progress tracking            | A view of the item this session is working on (D5), its subagents, and other sessions (D4).                                                                                                                                                                                                                                                                                                                      | C2         |
+| C5  | Choices and actions          | Choices defined by TCW and changed by projects (D3), printed as text everywhere and drawn by the mod.                                                                                                                                                                                                                                                                                                            | C2         |
+| C6  | Browsing and completion      | Lists of work, taxonomy and capabilities, and suggestions for stage and item arguments.                                                                                                                                                                                                                                                                                                                          | C2         |
 
 C2 comes first. C3 to C6 can follow in any order; the
 requester's order is C3, C4, C5, C6.
@@ -256,17 +256,17 @@ For the parent, checked once every child is complete:
 
 A cell names the child whose tests hold the criterion against that decision.
 
-| #   | D1                                        | D2                                        | D3  | D4  | D5  | D6  | D7  | D8  |
-| --- | ----------------------------------------- | ----------------------------------------- | --- | --- | --- | --- | --- | --- |
-| 2   | n/a: reading only                         | n/a                                       | n/a | n/a | n/a | C2  | C2  | n/a |
-| 3   | n/a                                       | C3                                        | n/a | n/a | n/a | n/a | n/a | n/a |
-| 4   | C2, then every later child                | n/a                                       | n/a | n/a | n/a | n/a | n/a | n/a |
-| 5   | n/a                                       | n/a                                       | n/a | C4  | n/a | n/a | C2  | n/a |
-| 6   | n/a                                       | n/a                                       | n/a | C4  | C4  | n/a | n/a | n/a |
-| 7   | C5                                        | n/a                                       | C5  | n/a | n/a | n/a | C5  | n/a |
-| 8   | n/a: suggestions fill the prompt box only | n/a                                       | n/a | n/a | n/a | n/a | C6  | n/a |
-| 9   | n/a                                       | C3                                        | n/a | C4  | n/a | C2  | C2  | n/a |
-| 10  | n/a                                       | n/a                                       | n/a | n/a | n/a | n/a | n/a | C2  |
+| #   | D1                                        | D2  | D3  | D4  | D5  | D6  | D7  | D8  |
+| --- | ----------------------------------------- | --- | --- | --- | --- | --- | --- | --- |
+| 2   | n/a: reading only                         | n/a | n/a | n/a | n/a | C2  | C2  | n/a |
+| 3   | n/a                                       | C3  | n/a | n/a | n/a | n/a | n/a | n/a |
+| 4   | C2, then every later child                | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| 5   | n/a                                       | n/a | n/a | C4  | n/a | n/a | C2  | n/a |
+| 6   | n/a                                       | n/a | n/a | C4  | C4  | n/a | n/a | n/a |
+| 7   | C5                                        | n/a | C5  | n/a | n/a | n/a | C5  | n/a |
+| 8   | n/a: suggestions fill the prompt box only | n/a | n/a | n/a | n/a | n/a | C6  | n/a |
+| 9   | n/a                                       | C3  | n/a | C4  | n/a | C2  | C2  | n/a |
+| 10  | n/a                                       | n/a | n/a | n/a | n/a | n/a | n/a | C2  |
 
 There is no code yet for an `n/a` to cite. Each child's spec repeats this table
 for its own criteria, with file and line.

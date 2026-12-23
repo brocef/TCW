@@ -614,7 +614,10 @@ def test_people_by_name_in_text_and_by_id_in_json(jira_fx, fake, monkeypatch):  
     assert "Ada" in text.out and "Bo" in text.out
     data = jira_fx("work", "show", "TCW-9", "--json").out
     assert "acct-ada" in data and "acct-bo" in data
-    assert "Ada" not in data and '"Bo"' not in data
+    assert "Ada" not in data
+    # A comment's author has the name beside the ID, not in its place (TCW-270).
+    [comment] = json.loads(data)["comments"]
+    assert (comment["author"], comment["author-name"]) == ("acct-bo", "Bo")
 
 
 # -- review fix C5: every command in a project (Design 10; AC 8, 9, 20) ----------

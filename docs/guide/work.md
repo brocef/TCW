@@ -304,6 +304,7 @@ tcw work path <item>                      # the item's folder
 tcw work path <item> spec                 # spec/spec.md
 tcw work path <item> implement --next     # the next implement round to write
 tcw work path <item> implement --handoff  # a new handoff file for implement
+tcw work path <item> --list               # every file the item has, one per line
 ```
 
 ### Handoffs
@@ -582,7 +583,8 @@ parent's folder when it has one (see
   unfinished includes the items with no stage the model knows.
 - **`tcw work show <item>`** prints everything about one item: its properties,
   its request and its comments, newest first. `--json` prints the same as one
-  JSON object.
+  JSON object, with the item's `documents` too: each file's stage, kind and path,
+  and a review's current verdict.
 
 ### Changing an item's properties
 

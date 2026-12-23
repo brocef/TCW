@@ -428,7 +428,7 @@ project the same way, and shows the same sentence as a warning.
 
 Every command that reads or changes an item asks Jira: `new`, `list`, `show`,
 `edit`, `advance`, `discard`, `comment`, `move`, `rename`, `tickets`, and
-`stage prompt` or `path` for a named item. When Jira cannot be reached they
+`stage prompt` for a named item. When Jira cannot be reached they
 exit with code 5. When `work.jira.site` names a host that answers but is not
 a Jira site, so Jira answers "not found" for something every site has, they
 exit with code 1 and ask you to check that `work.jira.site` names your Jira
@@ -443,8 +443,8 @@ cannot be read either, it may have been, and you should read them with
 `tcw work show <item>` before adding it with `tcw work comment`.
 
 These work offline: `tcw validate` without `--remote`, which never calls Jira;
-`tcw work lifecycle`, `tcw work docs` and `tcw work tags`; and
-`tcw work stage prompt <stage>` with no item. A `tcw://` link to a work item is
+`tcw work lifecycle`, `tcw work docs` and `tcw work tags`; `tcw work path`, for
+an item too; and `tcw work stage prompt <stage>` with no item. A `tcw://` link to a work item is
 checked offline too, by whether the item's folder exists.
 
 ## Migration of TCW 3.x Tickets

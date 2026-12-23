@@ -1,0 +1,45 @@
+import type { EngineInterface, Register } from "claude-code"
+
+import { followChanges, refreshItems } from "./items"
+import { addCommand, drawPane, learnVersion } from "./pane"
+import { followMentions } from "./picker"
+import { enterProject } from "./project"
+import { forgetReads } from "./reading"
+import { drawTitles } from "./replies"
+import { learnTerminal } from "./terminals"
+
+/**
+ * TCW's own interface inside Claude Code. Each part of it is in a file of its
+ * own; this one only says when they start.
+ */
+export const register: Register = (on, options) => {
+    if (options.interface === false) return
+
+    // A session that already has a screen when it starts: the terminal.
+    on("session.start", async ($, e, next) => {
+        if (e.surface !== null) await start($)
+        return next(e)
+    })
+
+    // One whose screen joins later: the desktop app and VS Code. Under
+    // `claude -p` no screen ever does, so nothing starts there.
+    on("session.attach", async ($, e, next) => {
+        await start($)
+        return next(e)
+    })
+
+    followChanges(on)
+    followMentions(on)
+    drawPane(on)
+    if (options.titles_in_replies !== false) drawTitles(on)
+}
+
+async function start($: EngineInterface): Promise<void> {
+    if (!(await enterProject($))) return
+    await addCommand($)
+    await learnTerminal($)
+    await learnVersion($)
+    await forgetReads($)
+    // Not waited for: in Jira mode the list takes seconds.
+    void refreshItems($)
+}

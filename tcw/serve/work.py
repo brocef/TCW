@@ -32,6 +32,7 @@ from tcw.store.base import (
 from tcw.validate import ValidationTarget
 from tcw.work.backend import Query
 from tcw.work.config import WorkConfig
+from tcw.work.files import verdicts
 from tcw.work.jira.backend import KEY
 from tcw.work.layout import Layout
 from tcw.work.model import (
@@ -315,6 +316,7 @@ def _fallback(ctx: WorkContext, error: Exception) -> dict[str, Any]:
     """The board of a project whose backend owns the record and cannot
     answer: its item folders alone, read from the work path."""
     return {"items": [{**identity(ctx.slug(folder)),
+                       "key": ctx.backend.key_of(folder),
                        "path": str(ctx.layout.item_dir(ctx.slug(folder)))}
                       for folder in item_folders(ctx)],
             "people": {}, "fallback": True, "unavailable": str(error)}
@@ -460,7 +462,7 @@ def detail(request: Request):
         except Exception:
             pass
     answer["files"] = item_files.listing(ctx, slug)
-    answer["verdicts"] = item_files.verdicts(ctx, slug)
+    answer["verdicts"] = verdicts(ctx.layout, slug)
     answer["warnings"] = warnings
     if covered is not None:
         answer.update(_projects(covered))

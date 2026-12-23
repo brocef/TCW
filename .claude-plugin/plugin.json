@@ -17,5 +17,21 @@
         "sdlc",
         "agent-sdlc"
     ],
-    "skills": "./skills/"
+    "skills": "./skills/",
+    "types": "./hooks/mod/types.d.ts",
+    "hooks": "./hooks/claude-code.json",
+    "userConfig": {
+        "interface": {
+            "type": "boolean",
+            "title": "TCW inside Claude Code",
+            "description": "Read work items and their documents inside Claude Code with /tcw-work-item. Off: the plugin draws nothing.",
+            "default": true
+        },
+        "titles_in_replies": {
+            "type": "boolean",
+            "title": "Titles in replies",
+            "description": "Show a work item's title after its ID in Claude's replies.",
+            "default": true
+        }
+    }
 }

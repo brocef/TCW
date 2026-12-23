@@ -422,7 +422,7 @@ it.
 | `tcw work new`                                                                                 | the new item's full identifier; a ticket key when TCW stopped after creating a ticket |
 | `tcw work list`                                                                                | one full identifier per line                                                          |
 | `tcw work show`                                                                                | the item's properties, its request and its comments, newest first                     |
-| `tcw work path`                                                                                | one path                                                                              |
+| `tcw work path`                                                                                | one path; with `--list`, one for each file the item has                               |
 | `tcw work advance`, `tcw work discard`                                                         | the stage the item is at after the move; with `--dry-run`, the stage it would move to |
 | `tcw work rename`, `tcw work move`                                                             | one `<old full id> -> <new full id>` line per identifier it changed, the item first   |
 | `tcw work stage prompt`, and `procedure` of `tcw work`, `tcw taxonomy` and `tcw capabilities`  | the composed instructions                                                             |
@@ -534,8 +534,9 @@ replaces that in 4.0.
 **`--json`** prints exactly one JSON object whose first key is `"schema": 2`,
 the version of its shape, which is the same for every JSON document TCW
 prints. `tcw work list --json`
-holds the items under `items`, `tcw work show --json` holds `item`, `request`
-and `comments`, `tcw capabilities list --json` holds `capabilities`, and
+holds the items under `items`, `tcw work show --json` holds `item`, `request`,
+`comments` and `documents`, `tcw work path <item> --list --json` holds
+`documents`, `tcw capabilities list --json` holds `capabilities`, and
 `tcw taxonomy list --json` holds `terms`; each command's `--help` names its
 keys.
 
@@ -551,8 +552,9 @@ A term or a capability then carries `parent` (the full identifier of its parent
 object, or `null`) and `overrides` (the full identifier of the inherited object
 it [overrides](taxonomy-and-capabilities.md#overrides), or `null`). A term also
 carries `labels`, `{}` when it has none. A work item carries `parent`,
-`blocked-by`, `blocks` and `children` as full identifiers, and `path`, the
-item's folder on this machine. Five keys appear only where they apply:
+`blocked-by`, `blocks` and `children` as full identifiers, `path`, the item's
+folder on this machine, and `key`, its ticket key when the project keeps its
+items in Jira, else `null`. Five keys appear only where they apply:
 
 - **`projects`**, at the top level, when `--scope` is not `own`: every covered
   project in order, with its `relation` to this one (`current`, `ancestor`,
@@ -579,7 +581,9 @@ one in its `overridden by:` line.
 
 `tcw work show` prints the display names of the assignee and of each comment's
 author. In a project that keeps its work items in Jira, `--json` carries their
-Jira account IDs instead, which do not change when a person changes their name.
+Jira account IDs instead, which do not change when a person changes their name. A
+comment there also has `author-name`, the display name, or `null` when Jira
+gives none.
 
 #### Listing Several Projects
 

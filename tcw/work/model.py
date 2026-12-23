@@ -154,6 +154,8 @@ class Item:
     status no stage maps to). `priority` is None when the backend has none to
     report. `untracked` holds the backend names of linked records that have no
     item (in Jira, ticket keys); it is always empty in filesystem mode.
+    `key` is the name only the backend uses for the item, which `lookup` turns
+    back into it (in Jira, its ticket's key); None when the backend has none.
     """
 
     slug: Slug
@@ -168,6 +170,7 @@ class Item:
     parent: Slug | None
     blocked_by: tuple[Slug, ...]
     untracked: tuple[str, ...] = ()
+    key: str | None = None
 
 
 class _Unset:

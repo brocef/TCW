@@ -60,7 +60,7 @@ ALLOWED = {
         "one stage folder's round files",
     ("tcw/work/layout.py", "latest_handoff"):
         "one stage folder's handoff files",
-    ("tcw/serve/files.py", "_handoffs"):
+    ("tcw/work/files.py", "_handoffs"):
         "one stage folder's handoff files",
     ("tcw/store/project.py", "_list_folder"):
         "the project registry's search for project folders, not store objects",
