@@ -3,9 +3,16 @@ import type { EngineInterface } from "claude-code"
 import { whyNoAnswer } from "./programs"
 import type { Comment, DocumentFile, ItemCopy, ListedItem } from "./types"
 
-/** What `tcw` answered, or one sentence a person can act on. */
-export type Answer<T> =
-    { isAnswered: true; value: T } | { isAnswered: false; problem: string }
+/** Why there is no answer, in one sentence a person can act on. */
+type Failure = {
+    isAnswered: false
+    problem: string
+    /** The exit code of a `tcw` that ran and failed. */
+    exitCode: number | null
+}
+
+/** What `tcw` answered, or why it did not. */
+export type Answer<T> = { isAnswered: true; value: T } | Failure
 
 const TIME_LIMIT_SECONDS = 30
 const TO_UPDATE = "To update tcw, run: pipx install --force tcw-cli"
@@ -98,8 +105,6 @@ export async function readItem(
     if (!isRecord(item) || !Array.isArray(documents)) return failed(TOO_OLD)
     return answered({
         ...listedItem(item),
-        priority: textOrNull(item.priority),
-        tags: textsOf(item.tags),
         parent: textOrNull(item.parent),
         children: textsOf(item.children),
         request: textOrNull(request),
@@ -164,6 +169,8 @@ function listedItem(record: Json): ListedItem {
         title: textOf(record.title),
         stage: textOf(record.stage),
         address: null,
+        priority: textOrNull(record.priority),
+        tags: textsOf(record.tags),
         blockedBy: textsOf(record["blocked-by"]),
     }
 }
@@ -204,7 +211,9 @@ async function runTcw(
     }
     if (done.exitCode !== 0) {
         return failed(
-            done.stderr.trim() || `tcw failed, with exit code ${done.exitCode}.`
+            done.stderr.trim() ||
+                `tcw failed, with exit code ${done.exitCode}.`,
+            done.exitCode
         )
     }
     if (done.isStdoutTruncated)
@@ -225,8 +234,8 @@ function answered<T>(value: T): Answer<T> {
     return { isAnswered: true, value }
 }
 
-function failed(problem: string): { isAnswered: false; problem: string } {
-    return { isAnswered: false, problem }
+function failed(problem: string, exitCode: number | null = null): Failure {
+    return { isAnswered: false, problem, exitCode }
 }
 
 function textOf(value: unknown): string {

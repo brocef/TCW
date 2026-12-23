@@ -4,12 +4,13 @@ import type { EngineInterface } from "claude-code"
 import { countMentions } from "./mentions"
 import { readList, readProject } from "./tcw"
 import { showsLinks } from "./terminals"
+import { inTurns } from "./turns"
 import type { ItemCopy, ItemList, ListedItem } from "./types"
 
 const NOTHING_READ: ItemList = { items: [], readAt: null, problem: null }
 
 const items = atom({ plugin: "tcw", key: "items" } as const, NOTHING_READ, {
-    shape: "items-2",
+    shape: "items-3",
 })
 
 /** The project's items, finished ones included, as `tcw` last listed them. */
@@ -56,7 +57,7 @@ export function holdsUp(list: ItemList, blockers: string[]): boolean {
 }
 
 /** An item's folder, under those of the items it is a child of. */
-function pathOf(id: string): string {
+export function pathOf(id: string): string {
     return id.slice(id.indexOf("/") + 1)
 }
 
@@ -80,42 +81,21 @@ export function whenItemsChange(told: (list: ItemList) => void): void {
 
 /** The address of the project's Jira site; undefined until it is asked for. */
 let site: string | null | undefined
-/** The read of the list that is under way, and the one that will follow it. */
-let reading: Promise<ItemList> | null = null
-let following: Promise<ItemList> | null = null
+const reads = inTurns<ItemList>()
 
 /** Whether a read of the list is under way, so that the one at hand is old. */
 export function isReadingItems(): boolean {
-    return reading !== null || following !== null
+    return reads.coming() !== null
 }
 
 /** The list as the read that is under way will give it; null when there is none. */
 export function comingItems(): Promise<ItemList> | null {
-    return following ?? reading
+    return reads.coming()
 }
 
-/**
- * Reads the list again, and answers it. While a read is under way, all who ask share
- * the one that follows it, since the one under way may have started before the change
- * that they ask for.
- */
+/** Reads the list again, and answers it: by a read that starts after this call. */
 export function refreshItems($: EngineInterface): Promise<ItemList> {
-    if (following !== null) return following
-    if (reading === null) return beginReading($)
-    const next = () => {
-        following = null
-        return beginReading($)
-    }
-    following = reading.then(next, next)
-    return following
-}
-
-function beginReading($: EngineInterface): Promise<ItemList> {
-    const mine = readItems($).finally(() => {
-        if (reading === mine) reading = null
-    })
-    reading = mine
-    return mine
+    return reads.ask(() => readItems($))
 }
 
 /**
@@ -164,9 +144,9 @@ const corrected = new Map<string, Omit<ListedItem, "address">>()
 /** Puts what was just read of an item into the kept list, and answers the list. */
 export async function correctItem(
     $: EngineInterface,
-    { id, key, title, stage, blockedBy }: ItemCopy
+    { id, key, title, stage, priority, tags, blockedBy }: ItemCopy
 ): Promise<ItemList> {
-    const read = { id, key, title, stage, blockedBy }
+    const read = { id, key, title, stage, priority, tags, blockedBy }
     corrected.set(id, read)
     return update($, items, (last) => ({
         ...last,

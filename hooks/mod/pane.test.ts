@@ -3,7 +3,9 @@ import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
 import type { Reply } from "./testing"
+import { showing } from "./reading"
 import { FULL_ITEM, LISTED, TERMINAL, json, machine } from "./testing"
+import type { Pane, Place } from "./types"
 
 const DOWN: Reply = { exitCode: 5, stderr: "Jira cannot be reached\n" }
 const SPEC = "/w/app/i/spec.md"
@@ -493,6 +495,53 @@ describe("moving around", () => {
             "```yaml\nverdict: accepted\n```\n# Round 2"
         )
     })
+})
+
+describe("a place keeps what is said of its own subject only", () => {
+    const ITEM: Place = { kind: "item", id: FULL_ID }
+    const WORK: Place = { kind: "list", of: "work", find: "", opened: null }
+    const TERMS: Place = { ...WORK, of: "taxonomy" }
+    const TERM: Place = { kind: "term", ref: "app.taxonomy/order" }
+    const OTHER_TERM: Place = { kind: "term", ref: "app.taxonomy/customer" }
+    const on = (place: Place): Pane => ({
+        trail: [place],
+        isBeside: false,
+        part: 2,
+        isReading: true,
+        problem: "Jira cannot be reached",
+        copies: [],
+        document: null,
+    })
+
+    for (const [name, from, to] of [
+        [
+            "an item and its document",
+            ITEM,
+            { ...ITEM, kind: "document", path: "/a", label: "a" },
+        ],
+        ["a list with another search", WORK, { ...WORK, find: "orders" }],
+    ] as [string, Place, Place][])
+        test(`kept: ${name}`, () => {
+            expect(showing(on(from), [to])).toEqual({
+                ...on(to),
+                part: 0,
+            })
+        })
+
+    for (const [name, from, to] of [
+        ["two lists", WORK, TERMS],
+        ["a list and an item", WORK, ITEM],
+        ["two terms", TERM, OTHER_TERM],
+        ["a term and the picker", TERM, { kind: "picker" }],
+    ] as [string, Place, Place][])
+        test(`not kept: ${name}`, () => {
+            expect(showing(on(from), [to])).toEqual({
+                ...on(to),
+                part: 0,
+                isReading: false,
+                problem: null,
+            })
+        })
 })
 
 describe("when something is wrong", () => {

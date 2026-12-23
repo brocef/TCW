@@ -51,6 +51,11 @@ export function viewing(
 ) {
     const all = {
         list: (): Reply | Promise<Reply> => json(LISTED),
+        /** What `tcw taxonomy` and `tcw capabilities` answer. */
+        records: (_args: string[]): Reply | Promise<Reply> => ({
+            exitCode: 2,
+            stderr: "nothing is recorded here",
+        }),
         show: (_name: string): Reply | Promise<Reply> => json(FULL_ITEM),
         documents: json({ documents: FULL_ITEM.documents }) as Reply,
     }
@@ -58,6 +63,7 @@ export function viewing(
     const beneath = machine(
         on,
         (args) => {
+            if (args[0] !== "work") return all.records(args)
             if (args[1] === "list") return all.list()
             return args[1] === "show"
                 ? all.show(args.at(-1) ?? "")
@@ -179,14 +185,34 @@ export function viewing(
         await ui.unmount()
         await clock.settle()
     }
-    const shows = () =>
-        beneath.runs
-            .filter((args) => args[1] === "show")
-            .map((args) => args.at(-1))
-    const lists = () => beneath.runs.filter((args) => args[1] === "list").length
+    const ofWork = (verb: string) =>
+        beneath.runs.filter(([axis, one]) => axis === "work" && one === verb)
+    const shows = () => ofWork("show").map((args) => args.at(-1))
+    const lists = () => ofWork("list").length
+    /** The text of the button that a move of the keyboard names, and each scroll. */
+    const moves: string[] = []
+    on("ui.focus", (_, e) => {
+        moves.push(`keyboard to ${e.element}`)
+        return {}
+    })
+    on("ui.scroll", (_, e) => {
+        moves.push(`scroll to ${e.offset}`)
+        return {}
+    })
+    /** Types a text in the field with this key, which then holds nothing else. */
+    const fill = async ($: Engine, key: string, value: string) => {
+        const { ui } = await drawn($)
+        await ui.input({ key, text: value, kind: "change" } as never)
+        await ui.unmount()
+        await clock.settle()
+    }
     return {
         ...beneath,
+        /** Each list of items the mod kept; `lists` counts how often it was read. */
+        kept: beneath.lists,
         all,
+        moves,
+        fill,
         panes,
         closed,
         commands,

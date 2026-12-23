@@ -5,6 +5,8 @@ export type ListedItem = {
     stage: string
     /** Where a link to it leads: its ticket, or its folder in this checkout. */
     address: string | null
+    priority: string | null
+    tags: string[]
     /** The full identifiers of the items it waits for, finished ones included. */
     blockedBy: string[]
 }
@@ -45,6 +47,19 @@ export type Place =
     | { kind: "progress"; id: string | null }
     | { kind: "item"; id: string }
     | { kind: "document"; id: string; path: string; label: string }
+    | ListPlace
+    /** A term or a capability, by its full identifier. A place's `id` is a work item's. */
+    | { kind: "term" | "capability"; ref: string }
+
+/** A list of the project's records. */
+export type ListPlace = {
+    kind: "list"
+    of: "work" | "taxonomy" | "capabilities"
+    /** What the person typed to narrow it. */
+    find: string
+    /** The entry that was opened from it last, by its button's key. */
+    opened: string | null
+}
 
 export type Pane = {
     /** Where the person has been, the place on screen last. */

@@ -46,6 +46,7 @@ import {
     stopWatching,
     watchView,
 } from "./watch"
+import { toolsOf, withoutKeyboard } from "./tools"
 import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
 const COMMAND = "tcw-work-item"
@@ -244,6 +245,9 @@ export function drawPane(on: On, hasProgress: boolean): void {
                     close it, press Ctrl+X, then Tab, and then Ctrl+X, then X.
                 </Text>
             )
+        // Nothing opens one of these yet.
+        if (place.kind === "list" || "ref" in place)
+            return <Text>{titleOf(list, place, undefined)}</Text>
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
         const isView = place.kind === "progress"
@@ -339,82 +343,37 @@ export function drawPane(on: On, hasProgress: boolean): void {
                         prompt, such as: {waiting[0].number}. Yes
                     </Text>
                 )}
-                {!e.props.isFocused && (
-                    <Text color="suggestion">
-                        What you type goes to the prompt. To use the keys here,
-                        empty the prompt and press Ctrl+X, then Tab. After that,
-                        Ctrl+X, then X closes this.
-                    </Text>
+                {!e.props.isFocused && withoutKeyboard({ Text })}
+                {toolsOf(
+                    { Box, Text, Button },
+                    {
+                        back:
+                            shown.trail.length > 1
+                                ? () => move(goBack($))
+                                : null,
+                        readAgain:
+                            place.kind === "questions"
+                                ? null
+                                : async () => {
+                                      await Promise.all([
+                                          readAgain($),
+                                          isView && readWatchedAgain($),
+                                      ])
+                                  },
+                        grow: canGrow
+                            ? () =>
+                                  $.ui.open({
+                                      id: PANE,
+                                      title: "TCW",
+                                      focus: true,
+                                      ...WHOLE_WINDOW,
+                                  })
+                            : null,
+                        part,
+                        parts: parts.length,
+                        showPart: (next) => move(showPart($, next)),
+                    }
                 )}
-                <Box columnGap={3} flexWrap="wrap">
-                    {shown.trail.length > 1 && (
-                        <Button
-                            key="back"
-                            plain
-                            hotkey="b"
-                            onPress={() => move(goBack($))}
-                        >
-                            back
-                        </Button>
-                    )}
-                    {place.kind !== "questions" && (
-                        <Button
-                            key="read again"
-                            plain
-                            hotkey="r"
-                            onPress={async () => {
-                                await Promise.all([
-                                    readAgain($),
-                                    isView && readWatchedAgain($),
-                                ])
-                            }}
-                        >
-                            read again
-                        </Button>
-                    )}
-                    {canGrow && (
-                        <Button
-                            key="whole window"
-                            plain
-                            hotkey="w"
-                            onPress={() =>
-                                $.ui.open({
-                                    id: PANE,
-                                    title: "TCW",
-                                    focus: true,
-                                    ...WHOLE_WINDOW,
-                                })
-                            }
-                        >
-                            whole window
-                        </Button>
-                    )}
-                    {part + 1 < parts.length && (
-                        <Button
-                            key="next"
-                            plain
-                            hotkey="n"
-                            onPress={() => move(showPart($, part + 1))}
-                        >
-                            next part
-                        </Button>
-                    )}
-                    {part > 0 && (
-                        <Button
-                            key="previous"
-                            plain
-                            hotkey="p"
-                            onPress={() => move(showPart($, part - 1))}
-                        >
-                            previous part
-                        </Button>
-                    )}
-                    {parts.length > 1 && (
-                        <Text dimColor>
-                            part {part + 1} of {parts.length}
-                        </Text>
-                    )}
-                </Box>
                 {e.props.isFocused && isView && (
                     <Text dimColor wrap={isInline ? "truncate-end" : "wrap"}>
                         {opensNothing ? "" : "Tab: choose, Enter: open · "}
