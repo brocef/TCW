@@ -76,6 +76,9 @@ what to run to line them up; it never stops your work.
 In Claude Code 2.1.299 or newer the plugin also shows work items inside Claude Code,
 with `/tcw-work-item`. What it shows, and how to turn it off, is in
 [Reading work items inside Claude Code](docs/guide/ai-harness.md#reading-work-items-inside-claude-code).
+`/tcw-browse` lists the project's work items, terms and capabilities to find one and read it, and TCW's
+skills suggest stages and items while you type; see
+[Finding items, terms and capabilities](docs/guide/ai-harness.md#finding-items-terms-and-capabilities-inside-claude-code).
 It also keeps the questions Claude has asked you above the prompt until you answer them.
 For that it adds two tools and a section to Claude's instructions, and a note to your
 messages that Claude Code does not show;

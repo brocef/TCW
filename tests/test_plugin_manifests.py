@@ -283,6 +283,13 @@ def test_the_progress_setting_says_what_it_shows_and_shares():
         assert said in description, said
 
 
+def test_the_interface_setting_names_the_lists_and_the_suggestions():
+    """They have no setting of their own, so this one has to say what it turns off."""
+    description = _load(CLAUDE_PLUGIN)["userConfig"]["interface"]["description"]
+    for said in ("/tcw-work-item", "/tcw-browse", "suggested while you type"):
+        assert said in description, said
+
+
 def test_the_mod_never_asks_tcw_whether_a_move_would_succeed():
     """It only recognises a dry run that somebody else started (`commands.ts`)."""
     sources = [path for path in (REPO / "hooks" / "mod").glob("*.ts*")
@@ -326,6 +333,21 @@ def test_the_guide_says_what_the_question_list_adds():
                    "change this list and nothing else",
                    "A session that crashed is not offered"):
         assert untrue not in section, untrue
+
+
+def test_the_guide_names_every_command_that_gets_suggestions():
+    source = (REPO / "hooks/mod/suggest.ts").read_text(encoding="utf-8")
+    table = source.partition("const COMMANDS = new Map")[2].partition("\n])")[0]
+    commands = re.findall(r'\[\s*"(tcw[:-][\w-]+)",', table)
+    assert len(commands) == 7
+    guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
+    section = guide.partition("## Suggestions while you type an argument ")[2].partition(" ## ")[0]
+    for command in commands:
+        assert f"`/{command}`" in section, command
+    lists = guide.partition("## Finding items, terms and capabilities ")[2].partition(" ## ")[0]
+    for said in ("`/tcw-browse`", "`/tcw-browse taxonomy`", "`/tcw-browse capabilities`",
+                 "Shift+Tab", "2.1.334", "never on a timer"):
+        assert said in lists, said
 
 
 def test_the_guide_says_what_following_work_shows_shares_and_runs():

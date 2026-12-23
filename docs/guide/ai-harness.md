@@ -26,6 +26,8 @@ start the same skill the way that harness does; see
     - [Agents](#agents)
 - [Giving skills your own instructions](#giving-skills-your-own-instructions)
 - [Reading work items inside Claude Code](#reading-work-items-inside-claude-code)
+- [Finding items, terms and capabilities inside Claude Code](#finding-items-terms-and-capabilities-inside-claude-code)
+- [Suggestions while you type an argument](#suggestions-while-you-type-an-argument)
 - [Claude's open questions in view](#claudes-open-questions-in-view)
 - [Following work in progress](#following-work-in-progress)
 - [Harness Differences](#harness-differences)
@@ -247,6 +249,98 @@ In a folder that belongs to no TCW project, nothing appears.
 When you install the plugin, Claude Code may say that four options are not yet set.
 All have a default, so there is nothing to do. When you copy several lines of a
 reply whose IDs are links, each line starts with two extra spaces.
+
+## Finding items, terms and capabilities inside Claude Code
+
+In Claude Code 2.1.299 or newer, **`/tcw-browse`** lists the project's work items, so that you can
+find one without knowing its ID. **`/tcw-browse taxonomy`** lists its terms, and
+**`/tcw-browse capabilities`** what a user can do with it. The list opens where a
+[work item](#reading-work-items-inside-claude-code) does, and works while Claude is answering.
+
+```
+Work  20 unfinished of 224 · read at 11:20  read again
+Type to find · Down: first entry · PgUp, PgDn: scroll · Esc: close
+Find:   ⏎ first entry
+request · 16
+  APP-12  Refund a part of a payment
+     high · api, billing · blocked by APP-9
+```
+
+- **Work items** are under their stages, the highest priority first. The second line has the priority,
+  the tags, and the blockers that are not finished.
+- **Terms** are under "Vocabulary" and "Features", a nested term under its parent. The second line names
+  the terms it links to.
+- **Capabilities** are under the area of the product, each with its status.
+
+An entry that your project inherits ends with "from" and the project that owns it.
+
+**To find something,** type. The keyboard is in the field **Find** when the list opens, and only the entries
+that hold every word you type stay. The words can be in any part of what the list shows of an entry, in
+its heading or in its identifier, so `review billing` finds the items in review with that tag. Completed and
+discarded items are left out until you type a word; the last line says how many there are. Requests,
+descriptions and documents are not searched: `tcw work search`, `tcw taxonomy search` and
+`tcw capabilities search` do that.
+
+| Key                              | What it does                                                             |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| Down, Tab or Enter, in the field | goes to the first entry                                                  |
+| Tab and Shift+Tab, on an entry   | go to the next entry and to the one before; from the first, to the field |
+| Enter, on an entry               | opens it                                                                 |
+| `b`, in an opened entry          | returns to the list, with your search, on the same entry                 |
+| `r`, on an entry                 | reads the list again; in the field it is a letter like any other         |
+| Page Up and Page Down            | scroll                                                                   |
+| Escape                           | closes the list, or returns to the prompt where it is beside the chat    |
+
+An opened term shows its parent, the terms it links to, those that link to it, and its description. An
+opened capability shows its status, its fields and its text. The terms named there open too.
+
+At most 100 entries are drawn. The list says how many more there are; type another word to find them.
+
+The list is read when you open it and when you press `r`, never on a timer. Until the new list is there, you
+see the last one with its time. When `tcw` cannot read it, for example because Jira cannot be reached, its
+message stands above the last list. When a project that yours inherits from is not on this computer, you see
+your project's own terms and capabilities under the message.
+
+Before Claude Code 2.1.334, and in a narrow terminal, the list is in a box of six rows above the prompt,
+which holds two or three entries. There it is quicker to type a word than to scroll, and Page Up and Page Down scroll
+only once an entry has the keyboard. The line that names the keys is at the end of the list, and so is the
+whole of a long message; its beginning is at the top.
+
+## Suggestions while you type an argument
+
+In Claude Code 2.1.299 or newer, TCW suggests what fits while you type an argument of one of these
+commands. The suggestions are above the prompt:
+
+```
+  APP-12   request · Refund a part of a payment
+  APP-31   plan · Show a refund on the invoice
+❯ /tcw:stage-prompt spec refund
+```
+
+| Command                                                             | What is suggested                                                             |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `/tcw:stage-prompt`                                                 | a stage, then an item: a completed one after `postmortem`, none after `inbox` |
+| `/tcw:stage-subagent`                                               | the same, without the stages `inbox` and `request`, which it refuses          |
+| `/tcw:commands-drive-work-to-completion`, `/tcw:commands-plan-work` | an unfinished item, as the first word                                         |
+| `/tcw:extras-autonomous-work`                                       | an unfinished item, and another after each                                    |
+| `/tcw-work-item`                                                    | an item, finished ones last                                                   |
+| `/tcw-browse`                                                       | `work`, `taxonomy` and `capabilities`                                         |
+
+For an item, type the start of its key, of the number in its key, of its folder's name or of any word of its title.
+Tab takes the first suggestion. Down and Up choose one and Enter takes it, and Escape hides them. If you choose
+none, Enter sends your text as you typed it. TCW writes the ticket key or, in a project that keeps its items in
+files, the item's path. It never sends anything for you.
+
+Two things can look like a fault:
+
+- **Nothing is suggested before the first letter** of an argument. Claude Code asks for suggestions only
+  once you have begun a word, and shows its own hint until then.
+- **Right after a session starts, or after `/clear`,** no item is suggested until the list of items was read,
+  which takes some seconds with Jira. They come with the next letter you type after that. An item made elsewhere is
+  suggested once the list is read again, which `/tcw-browse` does.
+
+The lists and the suggestions have no setting of their own. "TCW inside Claude Code" turns them off with
+the rest. Both were tried in terminals on macOS, and not in VS Code, in the desktop app or on Windows.
 
 ## Claude's open questions in view
 
@@ -497,6 +591,8 @@ the same. What differs is how much happens by itself:
 | Check that `tcw` and the skills match       | done when a session starts           | the agent runs it once per session         | the agent runs it once per session         |
 | The `reviewer` and `backlog-auditor` agents | included                             | not included; the agent can use its own    | not included                               |
 | Reading items beside the conversation       | `/tcw-work-item`                     | not included                               | not included                               |
+| Finding items, terms and capabilities       | `/tcw-browse`                        | not included                               | not included                               |
+| Stages and items suggested as you type      | included                             | not included                               | not included                               |
 | Claude's open questions kept in view        | `/tcw-questions`                     | not included                               | not included                               |
 | Following work in progress                  | the footer and `/tcw-progress`       | not included                               | not included                               |
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
