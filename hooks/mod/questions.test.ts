@@ -85,7 +85,7 @@ describe("adding questions", () => {
             {}
         )
         expect(problem).toBe(
-            "There is no group 7. Groups: 1 One; 1.3 Inner; 2 Two."
+            "There is no group 7. The groups:\n> 1 One\n> 1.3 Inner\n> 2 Two"
         )
         expect(list).toEqual(nested())
     })

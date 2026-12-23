@@ -126,8 +126,10 @@ async function ask($: EngineInterface, input: Input): Promise<Result> {
         return list
     })
     if (added.problem !== null) return { result: added.problem, isError: true }
-    await keepCounts($, id, after.counts)
+    // The file first. While it waited for the counts, another call could change the list
+    // and write it, and this one's older list would then come last.
     await saveQuestions($)
+    await keepCounts($, id, after.counts)
     return {
         result: lines(
             `Listed as ${added.numbers.join(", ")}.`,

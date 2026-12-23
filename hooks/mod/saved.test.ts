@@ -297,6 +297,26 @@ const LEFT = saved([
     },
 ])
 
+describe("while the store of the highest numbers is slow", () => {
+    test("a question closed meanwhile is closed in the file", async ($, on) => {
+        const { start, ask, close, file, clock, slowStore } = session(on)
+        await start($)
+        await ask($, { text: "One?" })
+        slowStore.push(100)
+        const asked = ask($, { text: "Two?" })
+        while (slowStore.length > 0) await clock.settle()
+        await close($, "1.1")
+        await clock.advance(200)
+        await asked
+        expect(
+            file("s1")?.list.questions.map(({ text, state }) => [text, state])
+        ).toEqual([
+            ["One?", "answered"],
+            ["Two?", "open"],
+        ])
+    })
+})
+
 describe("on resuming", () => {
     test("the list is there before a message, though Claude Code lost its copy", async ($, on) => {
         const { start, ask, strip, put } = session(on)

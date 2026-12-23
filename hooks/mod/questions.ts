@@ -1,3 +1,4 @@
+import { marked } from "./guidance"
 import { byNumber, numbersIn } from "./numbers"
 import { clean } from "./texts"
 import type { Question, QuestionList } from "./types"
@@ -82,9 +83,11 @@ export function addQuestions(
         const all = Object.keys(titles)
             .sort(byNumber)
             .map((number) => `${number} ${titles[number]}`)
-        return refused(
-            `There is no group ${group}. Groups: ${all.join("; ") || "none"}.`
-        )
+        const groups =
+            all.length > 0
+                ? ["The groups:", ...marked(all)].join("\n")
+                : "There are no groups yet."
+        return refused(`There is no group ${group}. ${groups}`)
     }
     const title = kept(oneLine(asked.title), "title", "the group's title")
     if (group === "" || title !== "") {

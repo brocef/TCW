@@ -315,7 +315,8 @@ counts the assumed ones too.
 - **Which sessions are over** (_added 2026-12-23_) is decided by Claude Code's own list of open sessions,
   which `claude agents --json` prints. A session that is not in it is over, whatever its file says. One
   that is in it is open, also when its file says that it ended. So a session that crashed or was killed is
-  offered, and one that is open, or suspended with Ctrl+Z, is not.
+  offered, and one that is open, or suspended with Ctrl+Z, is not. A background session that was killed is not
+  offered either: Claude Code goes on listing it, as one that can go on.
     - **The list counts only when it holds this session's own ID.** When it does not, or when the command is
       missing, fails, takes more than 5 seconds or prints something else, only the file decides: a session
       whose file says that it ended is over, and no other. That is the rule from before this change.
@@ -338,7 +339,8 @@ counts the assumed ones too.
   2026-12-23_, before at most once a day): else a session that ended in the meantime would hide one that was
   used longer and then killed. A session that ends gets a date later than
   every other one of the folder, also when the clock was set back since they were written. So setting
-  the clock back hides no session's questions. The end is noted first and the dates are compared
+  the clock back hides no questions of a session that ended. It can hide those of one that was killed, when an
+  earlier session of the folder has a later date (_corrected 2026-12-23_). The end is noted first and the dates are compared
   after it, because Claude Code allows an exit 1.5 seconds in all. When the clock was set back and
   there are so many files that this is not enough, the end keeps the date of the clock.
 - **Nothing comes back by itself.** The row goes with the person's next message, and the command

@@ -296,7 +296,8 @@ The last session is the last one in this folder that had questions and is not op
 had settled all of its questions, there is nothing to bring back. It may have crashed or been
 killed: its questions are offered too. For such a session, the time of your last message to it counts, or
 of the last change of its list. Only the last session is offered, also when several crashed at once. The
-others have their lists when you resume them.
+others have their lists when you resume them. A background session that was killed is not offered,
+because Claude Code still lists it as one that can go on.
 
 To learn which sessions are still open, TCW runs `claude agents --json`, Claude Code's own list. It
 does so when a session starts or after `/clear`, and at `/tcw-questions back`, and only when another

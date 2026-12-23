@@ -93,7 +93,7 @@ const BREAK = /\r\n?|[\n\v\f\u0085\u2028\u2029]/
  * Marks every line of what agents wrote. An agent may quote a page or a file, and a line
  * of that must not pass for one of TCW's or for the person's words.
  */
-function marked(questions: string[]): string[] {
+export function marked(questions: string[]): string[] {
     return questions
         .flatMap((question) => question.split(BREAK))
         .map((line) => `> ${line}`)

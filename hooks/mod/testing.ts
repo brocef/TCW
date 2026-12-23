@@ -56,7 +56,8 @@ export const TERMINAL = {
  * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
  * and "write" and "mkdir" where files can still be read. The files whose paths are in
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
- * `slow` holds how many milliseconds each of the next writes takes.
+ * `slow` holds how many milliseconds each of the next writes takes, and `slowStore` the
+ * same for the mod's store.
  * `files` holds the files outside the project by path, each with when it was written.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
@@ -81,6 +82,7 @@ export function machine(
     const stuck = new Set<string>()
     const sealed = new Set<string>()
     const slow: number[] = []
+    const slowStore: number[] = []
     const made: string[][] = []
     const asked: { args: string[]; timeoutMs: number | undefined }[] = []
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
@@ -154,9 +156,11 @@ export function machine(
     on("store.get", (_, e) =>
         broken.has("store") ? { deny: "no disk" } : { value: store.get(e.key) }
     )
-    on("store.set", (_, e) => {
+    on("store.set", async (_, e) => {
         if (broken.has("store")) return { deny: "no disk" }
         store.set(e.key, e.value)
+        const wait = slowStore.shift()
+        if (wait !== undefined) await clock.sleep(wait)
         return { value: undefined }
     })
     on("state.get", { plugin: "tcw", key: KEPT }, async (_, e, next) => {
@@ -219,6 +223,7 @@ export function machine(
         tools,
         listed,
         store,
+        slowStore,
         agents,
         broken,
         files,
