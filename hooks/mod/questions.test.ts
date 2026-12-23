@@ -88,6 +88,13 @@ describe("adding questions", () => {
             "There is no group 7. The groups:\n> 1 One\n> 1.3 Inner\n> 2 Two"
         )
         expect(list).toEqual(nested())
+        expect(
+            addQuestions(
+                NO_QUESTIONS,
+                { group: "7", questions: texts("X?") },
+                {}
+            ).problem
+        ).toBe("There is no group 7. There are no groups yet.")
     })
 
     test("without words is refused", () => {
