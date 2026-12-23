@@ -2,7 +2,7 @@
 
 Rules 1 to 6 and criteria 1 to 21 are those of the spec, and so are the words view, field, box, strip, chosen and top line. "The mod" is the code under `hooks/mod/`. An **atom** is a value that the mod has Claude Code keep for the session. A **listener** is a function that the mod registers with `on(...)` for an event.
 
-**Start from the branch `tcw-267-plugin-interface` after TCW-274 is merged into it,** in a worktree with its own virtual environment. This plan was written against TCW-274's unfinished branch at `c4c9b7014`. If a file named here has changed, read it again before the step.
+**Start from the branch `tcw-267-plugin-interface` after TCW-274 is merged into it,** in a worktree with its own virtual environment. This plan was written against TCW-274's unfinished branch, and its line numbers are those of `31ce767b3`. If a file named here has changed, read it again before the step.
 
 Steps 2 to 7 each start with tests that fail for the reason the step gives, and each is one commit. `python scripts/test_mod.py` passes after each, and the mod works. Paths in new tests go through the helpers of `testing.ts`, since the tests also run on Windows.
 
@@ -11,24 +11,33 @@ Steps 2 to 7 each start with tests that fail for the reason the step gives, and 
 - **What is stored with a question.** One optional field, in `types.d.ts`:
 
     ```ts
-    /** What the person wrote for a question in the view. */
+    /** What the person wrote for a question in the view, or only the mark that it was sent or removed. */
     export type Answer = {
         /** When it was last written, changed, removed or sent. */
         at: number
-        /** Not sent yet. Empty once it was sent or removed. */
-        text: string
-        /** When a message last answered the question. */
+        /** Not sent yet. Left out once it was sent or removed. */
+        text?: string
+        /** When a message last answered the question. Only while the question waits. */
         sentAt?: number
-        /** What was in the field, when that message did not have it. */
+        /** What was in the field, when that message did not have it. Only while the question waits. */
         missed?: string
     }
     ```
 
-    Of two copies the one with the later `at` counts, and this terminal's own when they are equal. A removed answer stays as `text: ""`, so that another terminal's older copy does not bring it back. A new `at` is always later than the one before it, as `changeQuestions` does for the list.
+    An answer without `text` and `missed` is a **mark**. A new `at` is `Math.max(now, last at + 1)`.
 
-- **How the 8,000 characters are counted.** An answer that has text or was sent counts as the length of `text` and `missed` in JSON, and 80 for the rest. A removed one counts as it is stored. So marking answers as sent never makes them longer, and at most 100 short answers fit. What a person types beyond that is cut.
-- **Closing a question** drops `missed`, and leaves the rest of `answer`, for the same reason as a removed one.
-- **Two terminals whose answers together are too long** for a file that can be read back: the terminal that writes leaves out the other's answers. They stay in the other terminal until it is closed. This needs more than 8,000 characters of answers and a full list, so the round names it as a limit, and nothing is built for it.
+- **One rule for joining, in one function.** `joinAnswers(into, from, except)` is used wherever two lists meet: when a list is written, an answer saved, a conversation met, and a session ended. Of two answers the one with the later `at` counts, and that of `into` when they are equal. So no place may put one list in the place of another without it, but for the two that rule 3 of the spec names: a message sent after going back, and `writeList` when this terminal wrote the file last.
+- **No change gives back the same list object.** `withAnswer`, `withSent` and `joinAnswers` return the list they were given when nothing changes. That is how a caller knows that nothing has to be written, and it keeps an empty or unchanged field from getting a new `at`.
+- **Two limits, and what each function does with them.** All lengths are of the JSON text.
+    - `MOST_TYPED = 8_000` is for what a person types. `typedLength(questions)` adds up, for each answer with `text` or `missed`, both of them and 80. A mark counts 0. The longest that the rest of an answer can be stored with is 75, so sending never makes one longer than it was counted. Only `withAnswer` cuts, and `joinQuestions` refuses. The room for one answer is 8,000 less the others, or its own counted length now if that is more.
+    - `LARGEST_WITH_ANSWERS = 99_500` is for the whole list. `fitted(list)` brings a list that is longer down to it: it takes away the `answer` of marks, the oldest first, and then that of answers with `missed`, never one that is not sent. Every function that gives a changed list ends with it: `addQuestions`, `closeQuestions` after each closing, `joinQuestions`, `withAnswer`, `withSent`, `joinAnswers`.
+    - `isTooLong(list)` takes the place of the three comparisons with `LARGEST_LIST` in `questions.ts` (`:132`, `:193`, `:248`). It is true when the list without any `answer` passes `LARGEST_LIST`, or the whole one `LARGEST_WITH_ANSWERS`. The first keeps answers out of Claude's 90,000. The second matters only after two terminals joined more than 8,000.
+    - Why 99,500: closing questions, which is never refused, can take a list of 90,000 to about 90,400, and with 8,000 that leaves room for about a thousand characters of marks. The last 500 are for closings after a join.
+- **Closing a question** as answered or withdrawn keeps `{ at, text }` of an unsent answer, and `{ at }` of any other. The `at` does not change. Closing as assumed changes nothing in the answer.
+- **A question closed long ago** keeps its number, its state and the mark. `withoutOldTexts` treats a closed question without `closed` as one closed longest ago, so that one which got its text back by joining, or was brought back, loses it again after its answer was sent.
+- **Two terminals whose joined list would pass 99,500:** `joinAnswers` returns `into` as it was. The other's answers stay in the other terminal, and the file has those of the terminal that wrote last. The round names this as a limit, and nothing is built for it.
+- **Where the text being typed is kept.** The atoms `typing` and `cut` are in `kept.ts` and not with the view, since `saved.ts` and `notes.ts` need `keepTyped`, and the view needs `saved.ts`.
+- **A test cannot call the mod's functions that read an atom:** Claude Code refuses that to a test file. Such functions are tested through the event that uses them. `testing.ts` gets `give(key, value)` for it, which puts a value where an atom is read, as `goBackTo` does for the list.
 - **One `ui.focus` listener.** TCW-274 has one for the pane, for its lists. `pane.tsx` registers it instead, and calls the function of the place on screen: that of `browse.tsx` for a list, that of `answering.tsx` for the questions. So neither writes an atom of the other's.
 - **The names of parts of the drawing.** `q 1.2` is the box of a question, for scrolling. `1.2#0` is its field, whose last number goes up when it is left with Enter, since Enter empties a field that keeps its name. `put#0` is the top line, in the same way. `read` is the button for old versions.
 
@@ -43,6 +52,8 @@ The spec was tried with a throwaway mod. It is outside the repository, in the le
 | tells the person to press Enter in the prompt, in the strip and top line | both say "not sent yet", and what to do with an empty prompt (rules 1 and 4) |
 | starts in the first question when all have answers                       | starts in the top line then (rule 1)                                         |
 | logs with `$.ui.log`                                                     | no logging                                                                   |
+| asks for 40 rows                                                         | 1,000 (rule 2)                                                               |
+| `notes.ts` marks answers only when Claude gets a note                    | also without one (rule 5)                                                    |
 
 ## What the builder must know of Claude Code
 
@@ -51,7 +62,9 @@ The spec was tried with a throwaway mod. It is outside the repository, in the le
 - **A field is remembered by its place in the drawing, not by its name.** Nothing that can be chosen may appear or go away above a field while the view has the keyboard.
 - **Do not listen for `ui.key`:** 2.1.299 does not know it. `ui.focus` does not report moves that the mod makes itself.
 - **`$.ui.scroll`** may be asked for a part that is not drawn yet. The prototype waits 30 milliseconds with `$.clock.after`.
-- **`rows: 40` in `$.ui.open`** gives the box 11 rows in 2.1.299 and 2.1.325 at 80x24. `openPane` passes it only for the questions, so the other views stay as they are.
+- **`rows: 1000` in `$.ui.open`,** as a constant `ROWS_WANTED`, gives the box as many rows as its text needs, up to what the window has room for. Tried on 2026-12-23 with the prototype: 11 rows at 80x24 in 2.1.299 and 2.1.357, and 77 in a window of 90 rows in 2.1.325 and 2.1.357. With 40, 2.1.325 gave 40 there. `openPane` passes it only for the questions, so the other views stay as they are.
+- **`/reload-plugins` ends the mod's timers and keeps its atoms.** What was being typed is then in `typing`, with nothing left to save it, until `start` does.
+- **`claude plugin validate` names, for each call, the innermost function with a name that makes it,** and not the one that calls that function. Tried on 2026-12-23 in 2.1.357: see step 4.
 
 ## Steps
 
@@ -59,54 +72,90 @@ The spec was tried with a throwaway mod. It is outside the repository, in the le
 
 In a copy of the prototype. Nothing in the repository changes but the spec's notes.
 
-- **The longest list:** 160 questions of together 90,000 characters, with 8,000 characters of answers. It is drawn at once, typed in, written to the file and read back, in 2.1.299, 2.1.325 and the newest. `parts.ts` says that Claude Code draws at most 100,000 characters.
+- **The longest list:** 160 questions of together 90,000 characters without answers, with 8,000 characters of answers, and marks up to 99,500 in all. It is drawn at once, typed in, written to the file and read back, in 2.1.299, 2.1.325 and the newest. `parts.ts` says that Claude Code draws at most 100,000 characters.
 - **Page Down in a field in 2.1.334,** the first version in which TCW-274 found that it scrolls.
 - **Proof:** the outcome is in the spec's notes. If the longest list is not drawn, stop and tell the lead: the view then has to leave out backgrounds or be cut into parts, which is a change of the spec.
 
 ### 2. The answers, as plain functions
 
+- **Change** `hooks/mod/types.d.ts`: `Answer`, and `answer?: Answer` in `Question`.
+- **Change** `hooks/mod/questions.ts`, which `answers.ts` imports and not the other way round:
+    - new: `isUnsent(question)`, its answer has more than blanks; `typedLength`, `fitted`, `isTooLong` and `LARGEST_WITH_ANSWERS`, as settled above; `waitingOrUnsent(list)`, the live questions and then the closed unsent ones, each by number; `atClosing(answer)`, what closing keeps; `isLive` is exported;
+    - `addQuestions`, `closeQuestions` and `withoutOldTexts` as settled above. `withoutOldTexts` leaves an unsent one whole;
+    - `joinQuestions` brings `waitingOrUnsent(from)`. Of an answer it brings only an unsent one, as `{ at, text }`, and never `sentAt`, `missed` or a mark. It leaves out `closed`: a place from another list would make those closed here look old and lose their texts. `untold` and `numbers` name only live ones, and a new `closed: string[]` in `Joined` the others. When the brought answers have a length and pass 8,000 together with those here, the problem is: "Nothing was brought back: your answers that are not sent would be too long together. Send or remove some first."
 - **Create** `hooks/mod/answers.ts`, which calls nothing of Claude Code:
-    - `isUnsent(question)`: its answer has more than blanks;
     - `questionsToShow(list)`: open, then assumed, each by number, then closed ones that are unsent;
     - `inKeptOrder(list, rows)`: the questions of `rows` in that order, closed ones too, then those of `questionsToShow` that are not among them;
     - `unsentOf(list)`: the unsent ones, in the order of `questionsToShow`;
-    - `withAnswer(list, number, text, at)`: writes, changes or removes one, and says whether it was cut;
-    - `withSent(list, message, at)`: rule 5. A question is answered by a line that starts with its number and a point. `missed` is set when the message does not hold the answer's lines whole;
-    - `joinAnswers(into, from, except)`: rule 3's joining. A question matches by number and text, or by number alone when `into` has no text for it, and the text then comes along. `except` is the number being typed in;
-    - `textOf(questions)`: the lines for the prompt, blanks around each answer taken off;
-    - `answersLength(list)`: as counted above.
-- **Change** `hooks/mod/types.d.ts`: `Answer`, and `answer?: Answer` in `Question`.
-- **Change** `hooks/mod/questions.ts`:
-    - `waitingOrUnsent(list)`: the live questions and the closed ones that are unsent. `joinQuestions` uses it for what it brings, while `untold` and `numbers` name only live ones. It gives a problem when the answers would pass 8,000: "Nothing was brought back: your answers that are not sent would be too long together. Send or remove some first.";
-    - `withoutOldTexts` leaves a closed question alone that is unsent;
-    - closing drops `missed`, and adding a question measures the list without its answers against `LARGEST_LIST`.
-- **Create** `hooks/mod/answers.test.ts`, and **change** `questions.test.ts`. Among them: "What do you mean by 1.2?" and "version 1.2" send nothing; `1.2.` does not answer 1.2.1, nor the other way round; two lists joined in both directions give the same answers; a removed and a sent answer win over an older text; a sent answer is never longer than it was; 9,000 characters are cut to 8,000, and not in the middle of a character written in two.
-- **Proof:** these tests. The plain part of criteria 7, 12, 14, 19 and 20.
+    - `withAnswer(list, number, text, now)`: writes, changes or removes one, and says whether it was cut. Blanks alone are no text. `sentAt` and `missed` stay until the next message with this number. It cuts between characters, also when one is written in two;
+    - `withSent(list, message, now)`: rule 5. The numbers are those that `/^[ \t]*(\d+(?:\.\d+)+)\.(?![.\d])/gm` finds. A live question with one of them gets `{ at, sentAt: at }`, also when its field was empty, and `missed` when it was unsent and the message does not hold its lines whole. A closed unsent one gets `{ at }`, also when the line was changed, since it then leaves the view. Another closed one stays as it is;
+    - `joinAnswers(into, from, except)`: takes from `from` each answer that is later. Two questions with the same number match when their texts are the same, or when either has none. The text comes along when `into` has none and the answer is unsent. A question that is closed in `into` gets `atClosing` of the answer. `except` is the number being typed in, whose answer stays;
+    - `textOf(questions)`: the lines for the prompt, blanks around each answer taken off.
+- **Create** `hooks/mod/answers.test.ts`, and **change** `questions.test.ts`. Each of these fails without its rule:
+    - sending: "What do you mean by 1.2?", "version 1.2" and "1.2 yes" send nothing; `1.2.` does not answer 1.2.1, nor the other way round; "1.2. Yes" marks 1.2 also with an empty field; a changed line keeps `missed`;
+    - joining: two lists joined in both directions give the same answers; 1.1 sent in one list and closed with 20 later ones, and unsent in the other, is unsent in neither direction; an answer to a question whose text the other list dropped comes with its text, and the text goes again after sending and one more closing; the number in `except` is left alone;
+    - lengths: 9,000 characters are cut to 8,000 as counted, and not inside a character written in two; after 120 answers were sent, 7,000 characters are not cut; answers of 3,000, 1,800 and 4,900 joined are whole, the first can change one letter uncut, and is cut to 3,000 with one letter more; in a list of 160 questions at 90,000 with an answer of 7,900, a message that names the other 159 leaves at most 99,500 and the 7,900 whole, with the oldest marks gone;
+    - the limit of 90,000: with 7,900 characters of answers, closing as assumed, adding and bringing back do what they do without the answers;
+    - bringing back: past 8,000 it says why, and works after one was removed; what was sent comes without `answer`; one brought closed question with a high `closed` does not take the texts of those closed here at the next closing;
+    - each function gives back the same object when nothing changes, also for blanks in an empty field.
+- **Proof:** these tests. The plain part of criteria 5, 7, 12, 14, 19 and 20.
 
 ### 3. Keep and save the answers
 
-- **Change** `hooks/mod/kept.ts`: `changeAnswers($, change)` writes the list without a new time and without `tell`.
+- **Change** `hooks/mod/kept.ts`:
+    - `changeAnswers($, change)` writes the list without a new time and without `tell`;
+    - the atoms `typing` (`{ number, text } | null`) and `cut` (the number whose answer was cut, or null), both added to `PluginState` in `types.d.ts`;
+    - `keepTyped($)`: when something is in `typing`, empties it, puts it in the list with `withAnswer`, and sets `cut`. It does not write the file.
 - **Change** `hooks/mod/saved.ts`:
-    - `writeList` reads the file first. When its `writer` is another, `joinAnswers` puts the file's answers in this terminal's list, before it is written. When the joined list is longer than `LARGEST_READ`, they are left out;
-    - `saveAnswers($)`: with the file's list the same or newer, `joinAnswers` puts this terminal's answers in the file's list, and the file gets this terminal's `writer`. `takenBy`, `isEnded` and the list's own time stay. When another terminal wrote the file last, this terminal's list takes the file's answers too. With no file or an older list it is `writeList`;
-    - `canBeBrought` and the count of `lookForLeft` use `waitingOrUnsent`, and the answer of `bring` names as "Claude gets them" only the live ones. For the others it says "Your answers to closed questions are back too: 1.1.";
-    - `rowOfLeft` in `strip.tsx` says "still open" only of live ones. When only answers are left it says "2 answers not sent from your last session here · /tcw-questions back". So `left` in `Conversation` gets `answers` beside `count`;
+    - `writeList` reads the file first. When its `writer` is another, `joinAnswers` puts the file's answers in this terminal's list, with the number in `typing` as `except`, before that list is written;
+    - `saveAnswers($)`, in its turn like all work on files:
+        1. No ID, a file of a newer form, or no file and no question here: nothing. An empty list must not get a file, since a conversation with one is not told what the last session left.
+        2. No file, or the file's list is older: `writeList`, with the file as `held`.
+        3. Otherwise `joinAnswers(file's list, own list)`, without an `except`. When another terminal wrote the file last, this terminal's list takes the file's answers too, with the `except`. Only when the joined list is another object than the file's is it written, with this terminal's `writer`, `isEnded: false` and a new `savedAt`. `takenBy` and the list's own time stay. `savedAt` is renewed because it says when the session was last used, as `beforeMessage` has it: a session in which a person typed answers and that was then killed is the last one, and `back` offers it;
+    - `meet` (`:180`) replaces this terminal's list with `joinAnswers(file's list, own list)`, not with the file's. The other case, a file with an older list, needs nothing: `writeList` below has a new `writer` there, and so joins;
+    - `endConversation` calls `keepTyped` first. With a file, it makes `joinAnswers(file's list, own list)` before the checks at `:259`. When another terminal wrote last, it returns only if that is the file's own list object. When this one wrote last and has the newer list, `writeList` as today. In all other cases (`:267`) it writes the file with the joined list and this terminal's `writer`, and `isEnded: true`. So there is one write, as today, since an exit has little time;
+    - `canBeBrought` and `lookForLeft` use `waitingOrUnsent`. `left` in `Conversation` gets an optional `answers` beside `count`, which still counts only live ones;
+    - `bring` (`:419`) answers `NOTHING_LEFT` only when `numbers` and `closed` are both empty. Today it returns there after the list was changed, before `writeList`, `takenBy` and `keepCounts`. With live ones its answer is the one of today, and with closed ones after it "Your answers to closed questions are back too: 1.1." With closed ones alone it is "Your answers to closed questions are back: 1.1.";
     - `isQuestion` checks the form of `answer`.
-- **Change** `hooks/mod/saved.test.ts`, with two copies of the mod on one file, as its tests for `writer` have: both of criterion 19's orders; an answer saved in B, then a question added in A; one sent in A, then one saved in B; going back, answering and ending; a file of TCW-271 without answers; a file that cannot be written. **Change** `strip.test.ts` for the row of what is left.
-- **Proof:** these tests. Criteria 7, 19 and 20, and the saving part of 6.
+- **Change** `hooks/mod/strip.tsx`: `rowOfLeft` says "still open" only of live ones. When only answers are left it says "2 answers not sent from your last session here · /tcw-questions back".
+- **Change** `hooks/mod/register.tsx`: `start` calls `keepTyped` after `meetConversation`, and then `saveAnswers` without waiting for it.
+- **Change** `hooks/mod/testing.ts`: `give(key, value)`, for `questions`, `typing` and `cut`.
+- **Change** `hooks/mod/saved.test.ts`. The other terminal is a file with another `writer`, as in its tests today. An answer comes from `give("typing", ...)` and then an event: a start, an end, a question that Claude adds:
+    - a file that cannot be written while an answer is saved: it is there after the end, and after the conversation is met again, in the file and in the list;
+    - what is being typed is in the file after the end, also when another terminal wrote last, and after a start with something in `typing`;
+    - an end with nothing typed leaves another terminal's file as it is;
+    - an answer to 1.2 saved elsewhere, 1.1 being typed here, then a question added here: the file has the other's 1.2 and not yet 1.1;
+    - after going back to before 1.1 was sent, with 1.1 and 24 others closed in the file, an answer to 1.2 and the end leave 1.1 sent in the file, and 1.2 there;
+    - `isEnded`, `savedAt`, `takenBy` and the list's time after an answer was saved;
+    - `back` with one closed question and its answer: the words, the new session's file, and `takenBy` in the old one;
+    - a start with an empty list and no file makes no file. The tests for this are there, and fail without the first rule of `saveAnswers`;
+    - a file of TCW-271 without answers, and one whose `answer` has a wrong form.
+- **Change** `strip.test.ts` for the row of what is left.
+- **Proof:** these tests. Criteria 7, 19 and 20, and the saving part of 6. What `saveAnswers` does while another terminal wrote last can only be reached from the view, so its test is in step 6.
 
 ### 4. One function writes the prompt box
 
 - **Create** `hooks/mod/prompt.ts` with `putInPrompt($, text, before): Promise<"in" | "refused" | "unknown">`, the only code that calls `$.prompt.read` and `$.prompt.fill`. `before` is what it put there last. If those lines still stand whole in the box, the new ones take their place. Otherwise the text follows on a new line.
 - **Create** `hooks/mod/prompt.test.ts`: an empty box; text before; put twice; changed in between; something typed behind a line; text on a line after; `[Pasted text #1 +39 lines]`; `$` signs in an answer; each of the three results. **Change** `testing.ts`: a stand-in for the prompt box.
-- **Change** `scripts/test_mod.py`: `REFUSED` loses `$.prompt.fill`, and `problem_with` refuses it unless the report lists it as made via `putInPrompt` alone. Its text at the top says so.
+- **Change** `scripts/test_mod.py`: `REFUSED` loses `$.prompt.fill`, and `problem_with` refuses it unless every place where the report names it reads `$.prompt.fill (via putInPrompt)`. Its text at the top says so. The command's own output, tried on 2026-12-23 in 2.1.357:
+
+    | How `$.prompt.fill` is called                                                   | What is printed                          |
+    | ------------------------------------------------------------------------------- | ---------------------------------------- |
+    | in `putInPrompt`, which `putAnswers` calls; also in an arrow function inside it | `$.prompt.fill (via putInPrompt)`        |
+    | in `putInPrompt` and in a function `other`                                      | `$.prompt.fill (via other, putInPrompt)` |
+    | in `putInPrompt` and in a listener without a name                               | `$.prompt.fill`, with no name at all     |
+    | in a function `inner` that `putInPrompt` calls                                  | `$.prompt.fill (via inner)`              |
+    | through `const p = $.prompt`                                                    | the validation itself fails              |
+
+    So the call stands in `putInPrompt` itself, and not in a named function of its own. The list goes over several lines that each start with `register.tsx calls:`, and all are read.
+
 - **Change** `tests/test_test_mod.py`: the two other calls stay. New cases: via `putInPrompt` passes; via another name, via that one and another, and without a name are refused.
 - **Proof:** these tests. Criteria 8 and 16. Until step 6 nothing uses the function, so `claude plugin validate` does not list it yet.
 
 ### 5. A message counts answers as sent
 
-- **Change** `hooks/mod/notes.ts`: once `next(e)` has given its result, and only when it has no `drop`, `noteAnswers` applies `withSent` with the message as the person sent it, and saves. Today it returns early when there is no note, so that path needs it too. The note itself does not change.
-- **Change** `hooks/mod/notes.test.ts`: a message sent, dropped, sent while Claude works, and one from a program; and that no note, no answer of a tool and no text after a compaction holds an answer.
+- **Change** `hooks/mod/notes.ts`: once `next(e)` has given its result, and only when it has no `drop`, `noteAnswers` applies `withSent` with the message as the person sent it, and saves. Today it returns early when there is no note (`:50`), so that path needs it too: without one, `next` gets `e` as it is. The note itself does not change. `keepTyped` is the first thing it does, before `beforeMessage`: text typed less than a second before sending would otherwise be stored after `withSent`, and count as not sent. When Claude was told of questions in the same message, `saveQuestions` writes both, and otherwise `saveAnswers`.
+- **Change** `hooks/mod/notes.test.ts`: a message sent, dropped, sent while Claude works, and one from a program; one sent while its answer is still in `typing`; one sent when nothing waits but a closed question with an answer, so without a note; and that no note, no answer of a tool and no text after a compaction holds an answer.
 - **Proof:** these tests. Criteria 11, 12 and 18.
 
 ### 6. The view
@@ -114,15 +163,20 @@ In a copy of the prototype. Nothing in the repository changes but the spec's not
 The riskiest step. All it needs is there and tested.
 
 - **Create** `hooks/mod/answering.tsx`:
-    - the atoms `typing` (`{ number, text } | null`) and `answering` (`chosen`, `rows`, `visits`, `put` for the lines put last, `isPut` for whether the strip and top line say so, `said` for the last result, `cut` for the number whose answer was cut). Both are added to `PluginState` in `types.d.ts`;
+    - the atom `answering`: `chosen`, `rows`, `visits`, `put` for the lines put last, `isPut`, and `said` for the last result. It is added to `PluginState` in `types.d.ts`;
+    - `isInPrompt($)`: whether the strip and the top line say that the answers are in the prompt: `isPut` is set, and `textOf(unsentOf(list))` is still `put`. So a changed answer ends it without more code;
     - `drawQuestions($, elements, options)`: the whole drawing of rules 1 and 2, as `drawList` in `browse.tsx` does for a list. It takes `isFocused`, `isFixed`, `isInline`, `closesOnEscape`, `scrollsFromField`, the rows and columns, the surface, and what opens an item;
     - `startAnswering($)`: sets `rows`, ends `isPut`, and chooses where the keyboard starts (rule 1);
-    - `noteTyping`, `keepTyped` and `leaveQuestions`: rule 3's "When it is kept". The one second is a `$.clock.after`, and only the last one counts;
+    - `noteTyping($, number, text)`: rule 3's "When it is kept". It keeps the first 8,001 characters, which is enough to be cut later, since an atom has a limit too. When `typing` has another number, `keepTyped` comes first. The one second is a `$.clock.after`, only the last one counts, and it calls `leaveQuestions`;
+    - `leaveQuestions($)`: `keepTyped`, then `saveAnswers`;
+    - `renewRows($)`: the usual order for `rows`. Beside the chat the view stays open when the keyboard leaves it, and no event of 2.1.299 says so. So `drawQuestions`, when it draws without the keyboard and `rows` is not the order of `questionsToShow`, starts `renewRows` with `$.clock.after(50, ...)`, as the strip does for `meetConversation`. It compares again before it writes, or each drawing would start the next. A variable of the file, set at each drawing as `seat` is in `pane.tsx`, says whether the last drawing had the keyboard. If it had, `renewRows` does nothing, so that no row moves under someone who came back at once;
+    - `endPut($)`: sets `isPut` to false, if it is not;
     - `noteField($, element)`: what `ui.focus` tells;
-    - `putAnswers($)`: rule 4. It clears `typing` first, calls `putInPrompt`, and closes the box or the whole window when the text is in.
+    - `putAnswers($)`: rule 4. It calls `leaveQuestions` first, then `putInPrompt`. `said` gets the result. When the text is in, `put` and `isPut` are set. When Claude Code did not say, only `put` is, since the text may be there. When it was refused, neither changes. It closes the box or the whole window when the text is in.
 - **All backgrounds are shown** outside the terminal and where `scrollsFromField` is false. The `read` button is drawn in the second case only.
-- **Change** `hooks/mod/pane.tsx`: `place.kind === "questions"` gives `drawQuestions`, as lists have it. The branches for questions, `isShort` and the sentence about typing a number go. `openQuestions` calls `startAnswering` before `openPane`, and `openPane` focuses the field that it names. The command's description becomes "Answer the questions that wait for you, or bring the last session's back". `ui.close` calls `leaveQuestions`.
-- **Change** `hooks/mod/browse.tsx`: `followKeyboard` becomes the function that `pane.tsx` calls for a list. **Change** `register.tsx` for that, and so that `session.end` waits for `keepTyped` before `endConversation`.
+- **Change** `hooks/mod/pane.tsx`: `place.kind === "questions"` gives `drawQuestions`, as lists have it. The branches for questions, `isShort` and the sentence about typing a number go. `openQuestions` calls `startAnswering` before `openPane`, and `openPane` focuses the field that it names and asks for `ROWS_WANTED`. The command's description becomes "Answer the questions that wait for you, or bring the last session's back". `ui.close` calls `leaveQuestions`.
+- **Change** `hooks/mod/browse.tsx`: `followKeyboard` becomes the function that `pane.tsx` calls for a list. **Change** `register.tsx` for that.
+- **Change** `hooks/mod/notes.ts`: once a message was not dropped, `noteAnswers` calls `endPut`. `put` is not cleared. `putInPrompt` replaces those lines only where they still stand whole in the box, and a message from a phone leaves the box as it is: with `put` gone, the next 1 would add a second copy.
 - **Delete** `questionParts` and `questionsOf`, and with them `hooks/mod/listing.tsx`.
 - **Create** `hooks/mod/answering.test.ts`, and **change** `pane.test.ts`, whose tests of the list for reading go or change:
     - the order of the elements stays the same while the agent closes 1.1, closes 2.1, and adds 1.4 and 3.1, and is the usual one after the keyboard has left;
@@ -130,6 +184,9 @@ The riskiest step. All it needs is there and tested.
     - Enter, Up, Down, 1, other letters in the top line, and Enter there;
     - the four ways to start: one without an answer, all answered, all sent, no question;
     - refused, unknown, put twice, and an answer changed after it was put;
+    - beside the chat: the keyboard leaves, the agent closes 1.1 and adds 1.4, and the drawing has the usual order. The keyboard comes back, and the order is the same. Leaving and coming back within 50 milliseconds moves nothing. A drawing without the keyboard and without a change writes no atom;
+    - `isPut` ends with the next message, also with one that answers nothing, and not with a dropped one. After a message from a phone, with the box unchanged, 1 leaves one copy;
+    - an answer typed here while another terminal wrote the file last: both answers are in the file and in this terminal's list, and the list's time is the same;
     - each line that names keys, in each placement, against the keys that work there.
 - **Proof:** these tests. Criteria 1 to 5, 9, 10, 13, 14, 15 and 17, as far as a test can show them.
 
@@ -147,7 +204,7 @@ In simulated terminals, with clean settings and a stand-in for the model. Take t
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1, 2, 3      | the three sizes and the old versions, keyboard only, and 2.1.334 at 80x24                                                                                                        |
 | 4, 5         | the three sizes, 2.1.299 and 2.1.325; the list of step 1                                                                                                                         |
-| 6, 7         | the newest version; Escape, `/exit` with `--continue`, a kill and `/clear` with `back` in the old ones too                                                                       |
+| 6, 7         | the newest version, with `/reload-plugins` less than a second after the last key; Escape, `/exit` with `--continue`, a kill and `/clear` with `back` in the old ones too         |
 | 8, 9, 10     | as the criteria say, each time with what the stand-in for the model got                                                                                                          |
 | 11, 12, 18   | the requests to the model, compared with those for the same text typed by hand; also after `/compact`, and with a hook of a test project that refuses a message                  |
 | 13, 14, 20   | the newest version                                                                                                                                                               |
