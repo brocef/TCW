@@ -9,8 +9,6 @@ import type { SavedQuestions } from "./types"
 const DAY = 86_400_000
 const FOLDER = "/home/u/.claude/tcw-questions"
 
-const texts = (...all: string[]) => all.map((text) => ({ text }))
-
 /** A session whose questions are kept in the files of `/home/u`, unless `env` differs. */
 function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
     const beneath = machine(on, () => json({ items: [] }), "/w/app", env)

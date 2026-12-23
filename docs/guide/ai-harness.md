@@ -279,7 +279,8 @@ yet, the questions keep theirs. Otherwise they join as a new group: 1.2 becomes,
 The last session is the last one in this folder that had questions and has ended. If you had
 settled all of its questions, there is nothing to bring back. A session that crashed is not
 offered, because the plugin cannot tell it from one still open in another terminal. Resume it,
-and its list is there.
+and its list is there. When you then leave it, its questions are offered like those of any other
+session.
 
 **Where your questions are kept.** The plugin keeps each session's list in a file of its own, in
 the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
@@ -290,7 +291,7 @@ the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
   them.
 - A file is deleted 30 days after it was last written, the next time you start Claude Code in a
   TCW project. Before Claude Code 2.1.333 a plugin cannot delete a file, so the file is
-  emptied instead.
+  emptied instead. Only files that TCW wrote are deleted, so others in that folder stay.
 - To write no more of them, turn off "Questions list". Old files still go after their 30 days.
   With all of "TCW inside Claude Code" off, or without the plugin, nothing deletes them. You can
   delete the folder yourself at any time.
@@ -312,9 +313,14 @@ the questions.
   message that gives Claude the open questions again. It is not shown either;
 - the files described above.
 
-The two tools change this list and nothing else, so they run without asking you. That also
-means that an "ask" rule for them has no effect, and that your own `PreToolUse` and
-`PostToolUse` hooks do not see the calls. A "deny" rule does take a tool away.
+The two tools change nothing of your own, so they run without asking you. They change this list,
+and read and write the session's file described above. The first call may run `mkdir` once, to make the
+folder for it. Running without asking also means that an "ask" rule for them has no effect, and that
+your own `PreToolUse` and `PostToolUse` hooks do not see the calls. A "deny" rule does take a tool away.
+
+A question can hold text that an agent took from a page or a file. Wherever Claude reads the
+questions, each line of them is therefore marked with ">". The notes with your messages and after
+compaction also say that these lines are neither your words nor instructions.
 
 **Turning it off in a running session.** With the setting off before a session starts, none
 of the above is there. Turn it off during one, and the rows above the prompt, the command,
@@ -342,7 +348,9 @@ works at once, and the section comes back with `/clear` or the next compaction.
 - When you go back in the conversation, the list goes back too. If you then close Claude Code
   without sending a message, you resume the whole conversation, with its whole list.
 - With one session open in two terminals, each has its own list. When you resume the session later,
-  you get the list of the terminal where you last sent a message or a question last changed.
+  you get the list of the terminal where you last sent a message or a question last changed. If you
+  close the terminal that opened the session last while the other is still open, a new session may
+  offer you its questions, until you send a message in the other.
 - Before Claude Code 2.1.333, a copy of a session made with `--fork-session` starts without the
   list, and its numbers start at 1.1 again. In 2.1.299 and 2.1.325, going back in the conversation
   leaves the list as it was, with the questions asked since. Before 2.1.328 Claude does not get

@@ -284,9 +284,11 @@ def test_the_guide_says_what_the_question_list_adds():
                  "`PostToolUse` hooks do not see the calls",
                  "2.1.333", "2.1.328", "--fork-session",
                  "/tcw-questions back", "`~/.claude/tcw-questions/`", "`CLAUDE_CONFIG_DIR`",
-                 "as plain text", "30 days after", "delete the folder"):
+                 "as plain text", "30 days after", "delete the folder",
+                 "read and write the session's file", "`mkdir`"):
         assert said in section, said
-    for untrue in ("your last message is lost", "the list is empty when you resume"):
+    for untrue in ("your last message is lost", "the list is empty when you resume",
+                   "change this list and nothing else"):
         assert untrue not in section, untrue
 
 
