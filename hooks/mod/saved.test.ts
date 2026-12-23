@@ -551,17 +551,14 @@ test("a session that goes on after the mod was told of its end has not ended", a
     expect(file()?.isEnded).toBe(false)
 })
 
-test("a message writes the file again only once a day", async ($, on) => {
+test("a message dates the file, also when nothing in the list changed", async ($, on) => {
     const { start, ask, say, file, clock } = session(on)
     await start($)
     await ask($, { text: "A?" })
-    const at = file()?.savedAt ?? 0
-    await clock.advance(DAY - 1000)
-    await say($)
-    expect(file()?.savedAt).toBe(at)
+    const { savedAt = 0, ...rest } = file() ?? {}
     await clock.advance(1000)
     await say($)
-    expect(file()?.savedAt).toBe(at + DAY)
+    expect(file()).toEqual({ ...rest, savedAt: savedAt + 1000 })
 })
 
 describe("when files fail", () => {
@@ -1046,6 +1043,18 @@ describe("which earlier session is over", () => {
             expect(await back($)).toBe(NOTHING_LEFT)
             expect([...files]).toEqual(before)
         })
+
+    test("one that was used after another ended, and then killed, is the last one", async ($, on) => {
+        const { start, ask, say, put, goTo, areOpen, clock } = session(on)
+        await start($)
+        await ask($, { text: "A?" })
+        await clock.advance(1000)
+        put({ ...LEFT, savedAt: clock.now() }, "s0")
+        await clock.advance(1000)
+        await say($)
+        areOpen("s2")
+        expect((await goTo($, "s2"))[0]).toContain("1 still open")
+    })
 
     test("one that is open is passed over for the last one that is not", async ($, on) => {
         const { start, put, strip, back, areOpen, file } = session(on)

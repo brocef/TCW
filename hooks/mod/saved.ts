@@ -225,13 +225,14 @@ export async function saveQuestions($: EngineInterface): Promise<void> {
 /**
  * Before a message of the person's: they no longer need to be told what the last session
  * left, and the file is brought up to date. After going back in the conversation, that is
- * the moment the rest of it is gone for good. Also when another terminal wrote last.
+ * the moment the rest of it is gone for good. The file is written also when it holds the
+ * list already: its date says when the session was last used, should it be killed.
  */
 export async function beforeMessage($: EngineInterface): Promise<void> {
     await meetConversation($)
     if (look !== null) look.isWanted = false
     await inTurn(async () => {
-        const { id, writer, isLeftShown } = await read($, conversation)
+        const { id, isLeftShown } = await read($, conversation)
         if (isLeftShown)
             await update($, conversation, (now) => ({
                 ...now,
@@ -241,14 +242,7 @@ export async function beforeMessage($: EngineInterface): Promise<void> {
         const { saved } = await readFile($, id)
         const list = await keptQuestions($)
         if (saved === null && list.questions.length === 0) return
-        const isUpToDate =
-            saved !== null &&
-            saved.writer === writer &&
-            !saved.isEnded &&
-            changedAt(saved.list) === changedAt(list) &&
-            // So that the file of a session still in use does not grow old.
-            (await $.clock.now()) - saved.savedAt < DAY
-        if (!isUpToDate) await writeList($, saved)
+        await writeList($, saved)
     })
 }
 
