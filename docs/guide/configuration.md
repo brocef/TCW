@@ -46,6 +46,7 @@ configuration commands actually use, and where each value came from.
 - [Dynamic Prompting](#dynamic-prompting)
     - [Stage Prompts](#stage-prompts)
     - [Procedures](#procedures)
+    - [Choices](#choices)
     - [Configurable Skills](#configurable-skills)
 - [Documentation Entries](#documentation-entries)
 - [Keeping git in step with each stage change](#keeping-git-in-step-with-each-stage-change)
@@ -304,7 +305,7 @@ A link that passes `config` passes exactly these **inherited keys**:
 Everything else is each project's own. In particular **`work.backend` is
 never inherited**: a project that keeps its items in Jira says
 `work.backend: jira` in its own file, and takes the rest of `work.jira` from
-its parent. Stages, hooks, procedures, documentation entries and store
+its parent. Stages, hooks, procedures, choices, documentation entries and store
 locations are never inherited either.
 
 The parents come first: TCW reads each parent's layers, farthest first, then the
@@ -424,10 +425,10 @@ depends on where the project keeps its items:
   `tcw work show`, `tcw work advance`, `tcw work stage prompt` given an item
   and `tcw project config` all exit 7.
 
-In either kind of project, five commands never stop on a missing parent,
+In either kind of project, six commands never stop on a missing parent,
 because they read nothing it could give: `tcw work path`, `tcw work lifecycle`,
-`tcw work docs`, and `tcw work stage prompt` and `tcw work procedure` given no
-item. `tcw validate` never stops on it either: it reports the parent as
+`tcw work docs`, and `tcw work stage prompt`, `tcw work procedure` and
+`tcw work choice` given no item. `tcw validate` never stops on it either: it reports the parent as
 unresolved and exits 0.
 
 ### Configuration Errors
@@ -638,6 +639,50 @@ Two procedures have no skill of their own. The
 cover: [`search`](../../tcw/work/procedures/search.md), for a question about the
 board, and [`audit-backlog`](../../tcw/work/procedures/audit-backlog.md), for a
 review of the unfinished items.
+
+### Choices
+
+A **choice** is a question TCW has an agent ask you, with options to pick from.
+There are three, and a project can change what each one offers:
+
+| Choice         | What it asks                                          | Asked by                                                                                                                     |
+| -------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pick-items`   | whether to work on an item in this run                | the [`extras-autonomous-work`](../../skills/extras-autonomous-work/SKILL.md) skill, once, at the start                       |
+| `run-stages`   | who does an item's remaining stages                   | the [`commands-drive-work-to-completion`](../../skills/commands-drive-work-to-completion/SKILL.md) skill, before `implement` |
+| `settle-audit` | what to do about each item a backlog audit reports on | the [`audit-backlog`](../../tcw/work/procedures/audit-backlog.md) procedure, after its report                                |
+
+This project keeps TCW's two answers to `pick-items` and adds one of its own:
+
+```yaml
+work:
+    choices:
+        pick-items:
+            - inherit: true
+            - id: plan-only
+              label: Only plan it
+              description: Write its spec and plan, and stop there.
+              instruction: Work this item to the end of its plan stage, then stop.
+```
+
+The `label` and the `description` are what you read when you are asked. The
+`instruction` is what the agent does when you pick the option. Because your team
+wrote it and not TCW, the agent shows it to you before you answer.
+
+To change one of TCW's options, keep `inherit: true` and add an option with the
+same `id`: yours takes its place. Without `inherit: true`, only your options are
+offered. An empty list turns the choice off, and the agent asks in its own words
+instead.
+
+An option is only text. It cannot run a command or read a file, though an
+instruction may tell the agent to run one. The options belong to the whole team,
+so a personal file cannot set them. The exact rules are in the reference:
+[`work.choices`](../../skills/configure/references/work.md#workchoices).
+
+To see a choice as an agent does, run `tcw work choice <choice>`. Name items
+after it to see the question asked about them, each with a note if you like:
+`tcw work choice settle-audit '<item>=Tag: add billing'`. You can answer an
+agent with an option's label, its `id` or your own words, and one reply can answer
+for several items.
 
 ### Configurable Skills
 

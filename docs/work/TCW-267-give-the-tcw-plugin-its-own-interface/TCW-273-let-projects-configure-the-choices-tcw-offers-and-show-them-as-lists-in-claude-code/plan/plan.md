@@ -88,8 +88,8 @@ the pure code it calls is written and tested.
   sentences on what a parent passes and where `inherit: true` is accepted.
   `skills/configure/references/personal.md`: the key's row, shared.
   `skills/configure/SKILL.md`: "choices" in the description and the table.
-- `docs/guide/configuration.md`: a section "Choices" after "Configurable Skills", with an example to copy,
-  and the three skills' part in it.
+- `docs/guide/configuration.md`: a section "Choices" after "Procedures", with an example to copy, and
+  which skill or procedure asks each one.
 - `docs/guide/work.md`: a row in "Commands". `docs/guide/cli.md`: the new JSON form, if it lists those of the
   other commands.
 - `skills/work/references/commands.md`: a row.

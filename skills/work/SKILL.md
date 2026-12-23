@@ -123,9 +123,9 @@ arrival it names.
   thought: when the person says yes to everything, ask again by kind. Discard
   an item only when the answer says so, or is "Do what the audit recommends"
   for an item whose note begins with "Discard:". Otherwise ask again, naming
-  it. Ask in words about a finding that belongs to no item. It names every item by its
-  full identifier, and a change it recommends to another project's item is
-  written to run in the project that owns it, starting
+  it. Ask in words about a finding that belongs to no item. It names every item
+  by its full identifier, and a change it recommends to another project's item
+  is written to run in the project that owns it, starting
   `tcw -C tcw://<id>.path/`.
 - **Epics are parents.** An item with children is an epic; add a part with
   `tcw work new "<title>" --parent <slug>`, which puts the part's folder

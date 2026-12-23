@@ -34,14 +34,14 @@ REFERENCES = REPO / "skills/configure/references"
 PERSONAL = REFERENCES / "personal.md"
 
 # Every configuration key path (criterion 7). `*` is a name the project
-# chooses: a stage, a procedure or a project ID.
+# chooses: a stage, a procedure, a choice or a project ID.
 KEY_PATHS = (
     "id", "user.name", "record-layout",
     "taxonomy.path", "taxonomy.repository",
     "capabilities.path", "capabilities.repository",
     "capabilities.procedures.*", "taxonomy.procedures.*",
     "work.path", "work.repository", "work.backend", "work.tags",
-    "work.documentation", "work.procedures.*",
+    "work.documentation", "work.procedures.*", "work.choices.*",
     *(f"work.stages.*.{key}" for key in ("enabled", "status", "prompt", "pre", "post")),
     "work.hooks.timeout", "work.hooks.output-cap",
     *(f"work.jira.{key}" for key in ("site", "project", "issue-type", "inbox-query",
@@ -55,7 +55,7 @@ LABELS = ("Shared", "Overridable", "Personal only")
 
 
 def test_the_key_path_list_has_no_repeats():
-    assert len(KEY_PATHS) == len(set(KEY_PATHS)) == 36
+    assert len(KEY_PATHS) == len(set(KEY_PATHS)) == 37
 
 
 # ── criterion 6: the router and its references ───────────────────────────────
@@ -177,6 +177,8 @@ SAMPLES = {
     "work.tags": ["auth"],
     "work.documentation": [],
     "work.procedures.*": [{"blob": "hello"}, {"inherit": True}],
+    "work.choices.*": [{"inherit": True}, {"id": "mine", "label": "Mine", "description": "D.",
+                                           "instruction": "I."}],
     "work.stages.*.enabled": True,
     "work.stages.*.status": "Specifying",
     "work.stages.*.prompt": [{"inherit": True}],
@@ -192,7 +194,8 @@ SAMPLES = {
 }
 
 # What `*` stands for in a sample.
-CHOSEN = {"work.stages.*": "work.stages.spec", "work.procedures.*": "work.procedures.search"}
+CHOSEN = {"work.stages.*": "work.stages.spec", "work.procedures.*": "work.procedures.search",
+          "work.choices.*": "work.choices.pick-items"}
 
 WORK_PATHS = [k for k in KEY_PATHS if k.startswith("work.")]
 

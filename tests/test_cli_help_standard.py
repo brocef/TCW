@@ -83,7 +83,7 @@ def leaves(commands):
 
 
 def test_the_surface_is_exactly_the_3_0_column(leaves):
-    assert len(SURFACE) == 51
+    assert len(SURFACE) == 52
     assert set(leaves) == SURFACE
 
 
