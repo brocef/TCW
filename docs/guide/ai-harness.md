@@ -260,9 +260,44 @@ The list only shows. It never sends a message for you or puts text in the prompt
 Claude never stops to wait for an answer. Ctrl+X then Ctrl+A, Claude Code's own keys, hides
 the rows above the prompt.
 
-The list belongs to the conversation, so it is there again when you resume it, except for
-what changed in a reply that was cut off, as said below. `/clear` empties it. The text of the questions is in the session's own file. The highest
-numbers are also in a file in your Claude Code folder, which holds nothing else about them.
+The list belongs to the conversation, so it is there again when you resume it, also after
+Claude Code was closed or stopped in the middle of a reply. `/clear` empties it.
+
+**Bringing questions back.** After `/clear`, or in a new session in the same folder, one row
+above the prompt says how many questions your last session left:
+
+```
+2 still open from your last session here · /tcw-questions back
+```
+
+`/tcw-questions back` puts them in the new list, and Claude gets them, with their background,
+with your next message. Nothing comes back by itself. The row goes away when you send a
+message, and the command works after that too. In a conversation that has not used any number
+yet, the questions keep theirs. Otherwise they join as a new group: 1.2 becomes, for example,
+4.1.2. The last session is the last one in this folder that had questions and has ended. If you had settled
+all of its questions, there is nothing to bring back. A session that crashed is not offered,
+because the plugin cannot tell it from one still open in another terminal. Resume it, and its
+list is there.
+
+**Where your questions are kept.** The plugin keeps each session's list in a file of its own, in
+the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
+`CLAUDE_CONFIG_DIR` names. Know this about these files:
+
+- They hold the text of your questions as plain text, with their backgrounds and what Claude
+  assumed, and the path of the project's folder. Other accounts on the computer cannot read
+  them.
+- A file is deleted 30 days after it was last written, the next time you start Claude Code in a
+  TCW project. Before Claude Code 2.1.333 a plugin cannot delete a file, so the file is
+  emptied instead.
+- To write no more of them, turn off "Questions list". Old files still go after their 30 days.
+  With all of "TCW inside Claude Code" off, or without the plugin, nothing deletes them. You can
+  delete the folder yourself at any time.
+- When a file cannot be written, the list works as before, and the plugin does not tell you. Such
+  changes may then be missing when you resume.
+
+Claude Code also keeps the list in the session's own file, with the rest of the conversation. The
+highest numbers given are in another file in your Claude Code folder, which holds nothing else about
+the questions.
 
 **What TCW adds for this.** You accept these by leaving the setting on:
 
@@ -272,7 +307,8 @@ numbers are also in a file in your Claude Code folder, which holds nothing else 
 - a note that goes with your messages while questions wait or when you name one by number.
   It tells Claude which questions they are. Claude Code does not show you the note;
 - after the conversation was compacted, which replaces earlier messages with a summary, a
-  message that gives Claude the open questions again. It is not shown either.
+  message that gives Claude the open questions again. It is not shown either;
+- the files described above.
 
 The two tools change this list and nothing else, so they run without asking you. That also
 means that an "ask" rule for them has no effect, and that your own `PreToolUse` and
@@ -280,7 +316,7 @@ means that an "ask" rule for them has no effect, and that your own `PreToolUse` 
 
 **Turning it off in a running session.** With the setting off before a session starts, none
 of the above is there. Turn it off during one, and the rows above the prompt, the command,
-the open list and the note are gone at once. The rest goes later, because Claude Code sends
+the open list and the note are gone at once, and nothing more is written to a file. The rest goes later, because Claude Code sends
 Claude what the conversation began with:
 
 - The section in Claude's instructions stays until `/clear` or the next compaction.
@@ -301,16 +337,13 @@ works at once, and the section comes back with `/clear` or the next compaction.
   Claude is asked to list its questions for it.
 - Your project's own instructions on whether and how to ask come first, so a `CLAUDE.md` can
   tell Claude not to use the list. The setting itself is each person's own.
-- Claude Code saves the list at the end of each reply. If it is closed or stops while Claude
-  is still working, what changed in the list since your last message is lost. When you resume, a
-  question that was closed in that time is open again, and one that was asked in it is
-  missing, though the conversation shows both. Its number is not given again. Press Escape
-  before you close Claude Code, and the changes are kept. This was seen in Claude Code
-  2.1.356, and not in 2.1.333 to 2.1.337.
-- Before Claude Code 2.1.333 the list is empty when you resume a session. Numbers are still
-  not given again, unless you resume with `--fork-session`: the copy then starts at 1.1
-  again. In 2.1.299 and 2.1.325, going back in the conversation leaves the list as it was,
-  with the questions asked since. Before 2.1.328 Claude does not get the questions again after
+- When you go back in the conversation, the list goes back too. If you then close Claude Code
+  without sending a message, you resume the whole conversation, with its whole list.
+- With one session open in two terminals, each has its own list. When you resume the session later,
+  you get the list of the terminal where you last sent a message or a question last changed.
+- Before Claude Code 2.1.333, a copy of a session made with `--fork-session` starts without the
+  list, and its numbers start at 1.1 again. In 2.1.299 and 2.1.325, going back in the conversation
+  leaves the list as it was, with the questions asked since. Before 2.1.328 Claude does not get the questions again after
   `/compact`; the list stays on your screen, and the note still names the numbers. This was
   tried in some versions from 2.1.299 on and not in every one.
 - If you close Claude Code right after `/compact`, before your next message, Claude does not

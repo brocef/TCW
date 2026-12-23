@@ -269,7 +269,8 @@ def test_the_questions_setting_says_what_it_adds():
     this setting on, so its description has to name all three."""
     description = _load(CLAUDE_PLUGIN)["userConfig"]["questions"]["description"]
     for said in (*QUESTION_TOOLS, "section to Claude's instructions",
-                 "note to your messages that Claude Code does not show"):
+                 "note to your messages that Claude Code does not show",
+                 "keeps the questions in a file in your Claude Code folder"):
         assert said in description
 
 
@@ -282,8 +283,11 @@ def test_the_guide_says_what_the_question_list_adds():
                  '"ask" rule for them has no effect',
                  "`PostToolUse` hooks do not see the calls",
                  "2.1.333", "2.1.328", "--fork-session",
-                 "what changed in the list since your last message is lost"):
+                 "/tcw-questions back", "`~/.claude/tcw-questions/`", "`CLAUDE_CONFIG_DIR`",
+                 "as plain text", "30 days after", "delete the folder"):
         assert said in section, said
+    for untrue in ("your last message is lost", "the list is empty when you resume"):
+        assert untrue not in section, untrue
 
 
 def test_no_shared_text_names_the_question_tools():

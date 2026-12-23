@@ -244,11 +244,12 @@ The entries of `tcw work docs` that fire, through the `documentation-sync` skill
   another. What the mod knows of the conversation is an atom, not a variable: Claude Code empties it
   at `/clear` and `/resume`, which is how the mod notices another conversation, and keeps it when it
   loads the mod again.
-- **Change** `hooks/mod/asking.ts`: one function changes the list, gives it the time, and has the
+- **Create** `hooks/mod/kept.ts`, out of `hooks/mod/asking.ts`: the list and the counts. One function changes the list, gives it the time, and has the
   file written before a tool answers.
 - **Change** `hooks/mod/notes.ts`: before a person's message, the file is brought up to date.
-- **Change** `hooks/mod/picker.tsx`: the listeners for a row of the conversation and for the end of a
-  session also serve the file, since a mod may have one of each.
+- **Change** `hooks/mod/register.tsx`: one listener for the end of a session, which was in
+  `hooks/mod/picker.tsx`, also serves the file, since a mod may have one. Rows of the conversation
+  need no listener: the strip's drawing, a message and a tool's call are enough.
 - **Change** `hooks/mod/strip.tsx`: drawing in another conversation than the last starts a timer that
   reads its file.
 - **Change** `hooks/mod/register.tsx`: read the file at the start, and remove old files, that also
