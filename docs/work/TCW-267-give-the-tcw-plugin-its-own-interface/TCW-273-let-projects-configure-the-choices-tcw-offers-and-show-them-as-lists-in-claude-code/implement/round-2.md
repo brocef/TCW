@@ -1,7 +1,7 @@
 # Implement round 2
 
-Answers `review/round-1.md`, on 2026-12-22. Written by the session that leads the work, not by the author of round
-1. Its commits are `8977e3cb2` and `97c392c98`.
+Answers `review/round-1.md`, on 2026-12-22. Written by the session that leads the work,
+who did not write round 1. The commits are `8977e3cb2` and `97c392c98`.
 
 ## What was done, by the review's numbers
 
