@@ -77,7 +77,7 @@ describe("/tcw-browse taxonomy", () => {
             "  Window",
             "Features · 1",
             "  Billing  from shared",
-            "     → Our invoice, address",
+            "     links to Our invoice, address",
         ])
         expect(asked()).toEqual([
             ["taxonomy", "list", "--scope", "up", "--json"],
@@ -151,7 +151,7 @@ describe("/tcw-browse taxonomy", () => {
         await open($, "taxonomy")
         const shown = (await rows($)).join("\n")
         expect(shown).toContain("Billing  from shared")
-        expect(shown).not.toContain("→")
+        expect(shown).not.toContain("links to")
     })
 
     test("a term whose name tcw cannot tell goes by its path", async ($, on) => {

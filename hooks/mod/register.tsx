@@ -35,6 +35,7 @@ import { forgetReads, turnViewTo } from "./reading"
 import { drawTitles } from "./replies"
 import { endConversation, meetConversation, removeOldFiles } from "./saved"
 import { drawStrip } from "./strip"
+import { suggestArguments } from "./suggest"
 import { learnTerminal } from "./terminals"
 import { watchView } from "./watch"
 
@@ -94,6 +95,7 @@ export const register: Register = (on, options) => {
     drawPane(on, hasProgress)
     openBrowse(on)
     followKeyboard(on)
+    suggestArguments(on)
     if (options.titles_in_replies !== false) drawTitles(on)
     if (hasQuestions) {
         answerTools(on)

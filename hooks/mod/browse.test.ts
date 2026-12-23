@@ -482,6 +482,32 @@ describe("the top", () => {
     })
 })
 
+test("the button for the whole window, which comes and goes, stands after the entries", async ($, on) => {
+    const { start, type, order } = browsing(on)
+    await start($)
+    await type($, "tcw-browse")
+    const inline = { placement: "inline", scroll: { offset: 0, bodyRows: 6 } }
+    const unfocused = await order($, { ...inline, isFocused: false })
+    const focused = await order($, inline)
+    expect(unfocused).not.toContain("whole window")
+    expect(focused).toEqual([...unfocused, "whole window"])
+})
+
+test("a pane that /clear emptied names the command among those that fill it", async ($, on) => {
+    const { start, type, text, forget } = browsing(on)
+    await start($)
+    await type($, "tcw-browse")
+    forget("pane")
+    expect(await text($)).toContain("/tcw-browse")
+})
+
+test("where no item was mentioned, the picker says where all of them are", async ($, on) => {
+    const { start, type, text } = browsing(on)
+    await start($)
+    await type($, "tcw-work-item")
+    expect(await text($)).toContain("/tcw-browse")
+})
+
 describe("there is no /tcw-browse", () => {
     /** What was registered, and whether the command went on to Claude Code. */
     const tried = async ($: Engine, on: On, how: object, root?: string) => {

@@ -190,8 +190,8 @@ export function viewing(
         return found
     }
     /** The keys of what the keyboard can go to, in that order. */
-    const order = async ($: Engine) => {
-        const { ui } = await drawn($)
+    const order = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
         const all = await ui.findAll({})
         await ui.unmount()
         return all

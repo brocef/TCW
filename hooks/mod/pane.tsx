@@ -11,6 +11,7 @@ import { handShown, idInHand, itemInHand } from "./hand"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
+import { LIST_NAMES } from "./lists"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
 import { agentParts, handParts, otherParts, othersShown } from "./progress"
@@ -58,8 +59,6 @@ const COMMAND = "tcw-work-item"
 const BROWSE_COMMAND = "tcw-browse"
 const QUESTIONS_COMMAND = "tcw-questions"
 const PROGRESS_COMMAND = "tcw-progress"
-/** What `/tcw-browse` takes: each list by its name. */
-const LIST_NAMES = ["work", "taxonomy", "capabilities"] as const
 /** Escape then closes the pane: it covers the chat. */
 const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
 /** From this width Claude Code seats a pane beside the chat. */
@@ -282,8 +281,9 @@ export function drawPane(on: On, hasProgress: boolean): void {
             return (
                 <Text>
                     /clear and /resume empty this. To fill it again, type{" "}
-                    {hasProgress && `/${PROGRESS_COMMAND} or `}/{COMMAND}. To
-                    close it, press Ctrl+X, then Tab, and then Ctrl+X, then X.
+                    {hasProgress && `/${PROGRESS_COMMAND}, `}/{BROWSE_COMMAND}{" "}
+                    or /{COMMAND}. To close it, press Ctrl+X, then Tab, and then
+                    Ctrl+X, then X.
                 </Text>
             )
         // Claude Code refuses the whole window while the prompt holds text.

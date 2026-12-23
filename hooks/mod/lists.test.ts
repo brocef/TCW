@@ -261,7 +261,7 @@ describe("the list of terms", () => {
             "  Line  from shared",
             "Features · 1",
             "Billing  from shared",
-            "→ Our invoice, address",
+            "links to Our invoice, address",
         ])
         expect(termAt(FAMILY, "shared.taxonomy/invoice")?.id).toBe(
             "desktop.taxonomy/invoice"

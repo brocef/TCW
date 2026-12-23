@@ -146,8 +146,8 @@ export async function drawList(
         const room = Math.min(frame.columns - KEPT, LONGEST_LINE)
         return cutTo(" ".repeat(indent) + text, room)
     }
-    // Both are always there: Claude Code keeps the keyboard's place by its number, so a
-    // button that came or went before the entries would move it.
+    // Claude Code keeps the keyboard's place by its number, so a button that comes and goes
+    // must stand after the entries, and one before them must always be there.
     const button = (
         hotkey: string,
         label: string,
@@ -185,7 +185,6 @@ export async function drawList(
                     {about.join(" · ")}
                 </Text>
                 {button("r", "read again", frame.readAgain)}
-                {frame.grow !== null && button("w", "whole window", frame.grow)}
             </Box>
             {problem !== null && <Text color="warning">{clean(problem)}</Text>}
             {!isInline && keys}
@@ -263,6 +262,7 @@ export async function drawList(
                 </Text>
             )}
             {isInline && keys}
+            {frame.grow !== null && button("w", "whole window", frame.grow)}
         </Box>
     )
     return (

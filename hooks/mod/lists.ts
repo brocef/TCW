@@ -10,6 +10,9 @@ import type {
     RecordList,
 } from "./types"
 
+/** The lists that `/tcw-browse` opens, by the word it takes for each. */
+export const LIST_NAMES = ["work", "taxonomy", "capabilities"] as const
+
 /** How many entries of a list are drawn. A search finds the others. */
 export const ENTRIES_DRAWN = 100
 
@@ -177,7 +180,7 @@ function termEntry(
         id,
         lines: linesOf(
             name + fromOwner(owner, project),
-            names.length > 0 ? `→ ${names.join(", ")}` : ""
+            names.length > 0 ? `links to ${names.join(", ")}` : ""
         ),
         above,
         place: { kind: "term", ref: id },
