@@ -54,7 +54,8 @@ export function entryOf(more: Record<string, unknown> = {}) {
 export function viewing(
     on: On,
     surfaces: RenderSurface[] = ["terminal"],
-    root = "/w/app"
+    root = "/w/app",
+    env: Record<string, string> = {}
 ) {
     const all = {
         list: (): Reply | Promise<Reply> => json(LISTED),
@@ -76,7 +77,8 @@ export function viewing(
                 ? all.show(args.at(-1) ?? "")
                 : all.documents
         },
-        root
+        root,
+        env
     )
     const { clock, project, claude, store } = beneath
     /** The sessions that are open beside this one. */
@@ -122,7 +124,11 @@ export function viewing(
         beneath.agents.push(agent)
         return agent
     }
-    on("prompt.submit", (_, e) => ({ text: e.text, context: e.context }))
+    on("prompt.submit", (_, e) =>
+        e.text === "Refused."
+            ? { drop: "no" }
+            : { text: e.text, context: e.context }
+    )
     on("session.end", (_, e) => ({ sessionId: e.sessionId }))
 
     const start = async ($: Engine) => {
@@ -275,7 +281,10 @@ export function viewing(
      * noted here.
      */
     const moves: string[] = []
+    /** Why the keyboard is not moved, if it is not. */
+    const ring: { refusal: string | null } = { refusal: null }
     on("ui.focus", { plugin: "*" }, (_, e) => {
+        if (ring.refusal !== null) return { deny: ring.refusal } as never
         moves.push(`keyboard to ${e.element}`)
         return { value: {} } as never
     })
@@ -303,6 +312,7 @@ export function viewing(
         kept: beneath.lists,
         all,
         moves,
+        ring,
         fill,
         paste,
         panes,

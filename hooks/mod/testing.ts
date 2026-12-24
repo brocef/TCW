@@ -50,7 +50,14 @@ export function asWritten(path: string): string {
 const SAVED = /[\\/]tcw-questions[\\/]/
 
 /** What Claude Code empties when it swaps another conversation in. */
-const KEPT = ["questions", "conversation", "hand", "typing", "cut"] as const
+const KEPT = [
+    "questions",
+    "conversation",
+    "hand",
+    "typing",
+    "cut",
+    "answering",
+] as const
 /** The list of items goes too, but a session reads it again at once. */
 const EMPTIED = [
     ...KEPT,
@@ -91,7 +98,7 @@ export const TERMINAL = {
  * often the subagents were asked for.
  * `files` holds the files outside the project by path, each with when it was written.
  * `box` is the prompt box, with how often something was put in it. It refuses that for the
- * reason in `refusal`, when there is one.
+ * reason in `refusal`, when there is one; with "no answer" the call fails.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
  */
@@ -141,8 +148,11 @@ export function machine(
     const changes: unknown[] = []
     let cut: string | null = null
     const swapped = new Map<string, unknown>()
-    const give = (key: "questions" | "typing" | "cut", value: unknown) => {
-        // The shape is the one that `atom` is given in kept.ts.
+    const give = (
+        key: "questions" | "typing" | "cut" | "answering",
+        value: unknown
+    ) => {
+        // The shape is the one that `atom` is given in kept.ts and answering.tsx.
         swapped.set(key, { shape: `${key}-1`, value })
     }
     let id = "s1"
@@ -258,8 +268,10 @@ export function machine(
     on("prompt.read", () => ({
         value: { text: box.text, cursor: box.text.length },
     }))
-    on("prompt.fill", (_, e) => {
+    on("prompt.fill", (_, e, next) => {
         box.fills += 1
+        // Nothing beneath answers it, so the call fails.
+        if (box.refusal === "no answer") return next(e)
         if (box.refusal !== null)
             return { isFilled: false, refusal: box.refusal } as never
         box.text = e.mode === "append" ? box.text + e.text : e.text

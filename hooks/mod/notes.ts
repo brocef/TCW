@@ -6,6 +6,7 @@ import type {
     PromptSubmitResult,
 } from "claude-code"
 
+import { noteSent } from "./answering"
 import { withSent } from "./answers"
 import { lineOf } from "./asking"
 import {
@@ -17,6 +18,7 @@ import {
 import {
     changeAnswers,
     changeQuestions,
+    forgetCut,
     keepTyped,
     keptQuestions,
 } from "./kept"
@@ -64,6 +66,8 @@ export async function noteAnswers(
     if (sent.drop !== undefined) return sent
     const now = await $.clock.now()
     await changeAnswers($, (last) => withSent(last, e.text, now))
+    await forgetCut($)
+    await noteSent($, now)
     if (untold.length > 0) {
         const told = untold.map(({ number }) => number)
         await changeQuestions($, (last) => withTold(last, told))

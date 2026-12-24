@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from "claude-code"
 
-import { followKeyboard, stayOnEntry } from "./browse"
+import { stayOnEntry } from "./browse"
 import { whenAListChanges } from "./changed"
 import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
@@ -24,6 +24,7 @@ import {
     addQuestionsCommand,
     closeOn,
     drawPane,
+    followKeyboard,
     learnVersion,
     openBrowse,
     openProgress,

@@ -2,7 +2,7 @@ import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
 import { withAnswer } from "./answers"
-import { NO_QUESTIONS, higherOf } from "./questions"
+import { NO_QUESTIONS, higherOf, isUnsent } from "./questions"
 import type { QuestionList, Typed } from "./types"
 
 type Counts = Record<string, number>
@@ -80,15 +80,55 @@ export async function numberTyped(
     return (await read($, typing))?.number
 }
 
+/** The number of the question whose answer was cut last. */
+export async function numberCut($: EngineInterface): Promise<string | null> {
+    return read($, cut)
+}
+
+/** Ends what is said of a cut answer, once a message was sent and none is left of it. */
+export async function forgetCut($: EngineInterface): Promise<void> {
+    const number = await read($, cut)
+    if (number === null) return
+    const { questions } = await read($, list)
+    if (!questions.some((one) => one.number === number && isUnsent(one)))
+        await update($, cut, () => null)
+}
+
+/** What was put in the list for the question that was typed in last. */
+let own = { number: "", texts: new Set<string>() }
+
+/** Whether an answer in the list is one that the person has just typed in its field. */
+export function isJustTyped(number: string, text: string): boolean {
+    return own.number === number && own.texts.has(text)
+}
+
 let keeping: Promise<void> = Promise.resolve()
 
 /**
- * Puts what is being typed in the list, but not in the file. One after another: who asks
- * for it while it is being done must not go on before the list has the text.
+ * Does the work on what is being typed one after another. A key pressed later must come
+ * later, and who asks for the text to be kept while that is being done must not go on
+ * before the list has it.
  */
-export async function keepTyped($: EngineInterface): Promise<void> {
-    keeping = keeping.then(() => putTypedInList($)).catch(() => undefined)
+async function oneByOne(work: () => Promise<void>): Promise<void> {
+    keeping = keeping.then(work).catch(() => undefined)
     await keeping
+}
+
+/** Puts what is being typed in the list, but not in the file. */
+export async function keepTyped($: EngineInterface): Promise<void> {
+    await oneByOne(() => putTypedInList($))
+}
+
+/** Notes what is being typed, once what was typed for another question is in the list. */
+export async function noteTyped(
+    $: EngineInterface,
+    typed: Typed
+): Promise<void> {
+    await oneByOne(async () => {
+        const last = await numberTyped($)
+        if (last !== undefined && last !== typed.number) await putTypedInList($)
+        await update($, typing, () => typed)
+    })
 }
 
 async function putTypedInList($: EngineInterface): Promise<void> {
@@ -102,6 +142,9 @@ async function putTypedInList($: EngineInterface): Promise<void> {
     })
     const { typed } = taken
     if (typed === null) return
+    if (own.number !== typed.number)
+        own = { number: typed.number, texts: new Set() }
+    own.texts.add(typed.text)
     let isCut = false
     await changeAnswers($, (last) => {
         const next = withAnswer(last, typed.number, typed.text, now)

@@ -5,7 +5,7 @@ type Drawn = Pick<Elements["terminal"], "Box" | "Text" | "Button">
 /** What the buttons at the top of the pane do. One that is null is not drawn. */
 export type Tools = {
     back: (() => Promise<void>) | null
-    readAgain: (() => Promise<void>) | null
+    readAgain: () => Promise<void>
     /** Makes the pane take the whole window. */
     grow: (() => Promise<unknown>) | null
     /** Which part of a long text is shown, from 0, and how many there are. */
@@ -26,11 +26,9 @@ export function toolsOf(
                     back
                 </Button>
             )}
-            {readAgain !== null && (
-                <Button key="read again" plain hotkey="r" onPress={readAgain}>
-                    read again
-                </Button>
-            )}
+            <Button key="read again" plain hotkey="r" onPress={readAgain}>
+                read again
+            </Button>
             {grow !== null && (
                 <Button key="whole window" plain hotkey="w" onPress={grow}>
                     whole window

@@ -1,5 +1,5 @@
 import { atom, read, update } from "claude-code"
-import type { Elements, EngineInterface, On, RenderElement } from "claude-code"
+import type { Elements, EngineInterface, RenderElement } from "claude-code"
 
 import { knownItems } from "./items"
 import { capabilityListing, termListing, workListing } from "./lists"
@@ -84,16 +84,8 @@ const ENTRY_KEY = new RegExp(`^${ENTRY} (\\d+) (.+)$`)
  */
 let held: Drawn | null = null
 
-/** Follows whether the keyboard is in a list's field or on one of its entries. */
-export function followKeyboard(on: On): void {
-    on("ui.focus", { requestId: PANE }, async ($, e, next) => {
-        const moved = await next(e)
-        if (moved.deny === undefined) await noteKeyboard($, e.element)
-        return moved
-    })
-}
-
-async function noteKeyboard(
+/** Notes whether the keyboard is in a list's field or on one of its entries. */
+export async function noteKeyboard(
     $: EngineInterface,
     element: string | undefined
 ): Promise<void> {

@@ -122,8 +122,8 @@ export type ListPlace = {
 export type Pane = {
     /** Where the person has been, the place on screen last. */
     trail: Place[]
-    /** Whether it is beside the chat, where the person sees both. */
-    isBeside: boolean
+    /** Whether it was opened and not closed since. */
+    isOpen: boolean
     /** Which part of a long text is shown, from 0. */
     part: number
     isReading: boolean
@@ -208,6 +208,22 @@ export type SavedQuestions = {
 
 /** What a person types for a question, until it is put in the list. */
 export type Typed = { number: string; text: string }
+
+/** What the view of the questions keeps while it is open, and what it put in the prompt. */
+export type Answering = {
+    /** The number of the question whose field has the keyboard; null for the top line. */
+    chosen: string | null
+    /** The numbers of the questions, in the order that they keep while a person answers. */
+    rows: string[]
+    /** How often each field was left with Enter, by its question's number. */
+    visits: Record<string, number>
+    /** The lines that were put in the prompt last. */
+    put: string
+    /** Whether they went in, and no message was sent since. */
+    isPut: boolean
+    /** What became of them. */
+    said: "in" | "refused" | "unknown" | null
+}
 
 /** What the mod knows of the conversation on screen. */
 export type Conversation = {
@@ -326,6 +342,7 @@ declare module "claude-code" {
             typing: Shaped<Typed | null>
             /** The number of the question whose answer was cut last. */
             cut: Shaped<string | null>
+            answering: Shaped<Answering>
             conversation: Shaped<Conversation>
             hand: Shaped<Hand>
             agents: Shaped<AgentsSeen>
