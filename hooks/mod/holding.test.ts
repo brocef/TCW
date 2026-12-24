@@ -60,6 +60,7 @@ function deciding(on: On) {
     const verdict = { is: ASK as object }
     on("tool.check", () => verdict.is as never)
     on("ui.scroll", () => ({}))
+    on("turn.start", (_, e) => ({ turnId: e.turnId }))
     /** Asks whether a command may run, and notes when the answer came. */
     const check = ($: Engine, more: object = {}) => {
         const began = clock.now()
@@ -279,5 +280,66 @@ describe("in auto mode", () => {
     for (const mode of ["default", "acceptEdits", "plan", undefined, "?"])
         test(`in the mode ${mode}, each is`, async ($, on) => {
             expect(await isHeld($, on, mode, BARE)).toBe(true)
+        })
+})
+
+describe("in one turn", () => {
+    /** A key every 0.5 seconds for this long, while this question is due. */
+    const hold = async (
+        $: Engine,
+        all: ReturnType<typeof deciding>,
+        seconds: number
+    ) => {
+        const asked = all.check($)
+        await all.press(() => roll($, "person"), seconds * 2, 500)
+        return asked
+    }
+    const turn = ($: Engine, agentId?: string) =>
+        $.turn.start({ text: "", turnId: "turn-2", agentId } as never)
+    /** Claude Code says this mode, or none, as in 2.1.325. */
+    const say = (on: On, value: string | undefined) =>
+        on("state.get", { plugin: "engine", key: "mode" }, () => ({
+            value: { value, version: 1 } as never,
+        }))
+
+    test("nothing is held after 8 seconds in all, when the mode is not known", async ($, on) => {
+        const all = deciding(on)
+        await all.open($)
+        const first = await hold($, all, 4)
+        await all.clock.advance(2000)
+        expect(first.after).toBe(5100)
+        const second = await hold($, all, 6)
+        expect(second).toEqual({ after: 2900, answer: ASK })
+        // Also one that a rule asks about, as ASK is.
+        const third = await hold($, all, 1)
+        expect(third).toEqual({ after: 0, answer: ASK })
+    })
+    test("two that wait side by side count once", async ($, on) => {
+        const all = deciding(on)
+        await all.open($)
+        const one = all.check($)
+        await all.clock.advance(1000)
+        const other = all.check($, { tool_use_id: "t2", agentId: "a1" })
+        await all.clock.advance(2000)
+        expect([one.after, other.after]).toEqual([1500, 1500])
+        // 2.5 of the 8 seconds have gone.
+        expect((await hold($, all, 8)).after).toBe(5500)
+    })
+    test("the next turn starts anew, but not one of a subagent", async ($, on) => {
+        const all = deciding(on)
+        await all.open($)
+        await hold($, all, 9)
+        await turn($, "a1")
+        expect((await hold($, all, 1)).after).toBe(0)
+        await turn($)
+        expect((await hold($, all, 9)).after).toBe(8000)
+    })
+    for (const mode of ["default", "auto"])
+        test(`each is held for its own 8 seconds in the mode ${mode}`, async ($, on) => {
+            say(on, mode)
+            const all = deciding(on)
+            await all.open($)
+            expect((await hold($, all, 9)).after).toBe(8000)
+            expect((await hold($, all, 9)).after).toBe(8000)
         })
 })

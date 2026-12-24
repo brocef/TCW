@@ -10,13 +10,20 @@ import { PANE } from "./reading"
 
 /** How long no key may have been pressed before the question comes, in milliseconds. */
 const PAUSE = 1500
-/** How long a question is held at most. Claude Code gives a listener 10 seconds. */
+/**
+ * How long a question is held at most. Claude Code gives a listener 10 seconds. Where the mode
+ * is not known, all questions of one turn together are held no longer than this.
+ */
 const LONGEST = 8000
 /** How often the mod looks whether a key was pressed. */
 const STEP = 100
 
 /** Goes up with each sign of a key in the pane. */
 let keys = 0
+/** How long questions were held in this turn while the mode was not known. */
+let held = 0
+/** Up to when that is counted, so that two that wait side by side count once. */
+let counted = 0
 
 /** Notes that the person pressed a key in the pane, or clicked or scrolled there. */
 export function noteKey(): void {
@@ -42,13 +49,19 @@ export function holdQuestions(on: On): void {
         if (e.origin.kind === "person") noteKey()
         return next(e)
     })
+    on("turn.start", (_, e, next) => {
+        // The turns of subagents do not count, or their number would add up.
+        if (e.agentId === undefined) held = 0
+        return next(e)
+    })
     on("tool.check", async ($, e, next) => {
         const verdict = await next(e)
         // Without the ID of a call another mod only wants to know, and nobody is asked.
         if (verdict.decision === "ask" && e.tool_use_id !== undefined) {
             try {
-                if (await isForPerson($, e.tool, verdict))
-                    await waitForPause($, next.signal)
+                const mode = await modeOf($)
+                if (mode !== "auto" || isForPerson(e.tool, verdict))
+                    await waitForPause($, next.signal, mode === undefined)
             } catch {
                 // The question comes at once, as it does without this mod.
             }
@@ -61,28 +74,34 @@ export function holdQuestions(on: On): void {
 const ASKS = /^(?:AskUserQuestion|ExitPlanMode)$/
 
 /**
- * Whether the person is asked, as far as can be told. In auto mode Claude Code says "ask" of
- * each call that it then settles by itself, and holding those would slow a whole turn down
- * for no question. Where the mode cannot be learned, as in 2.1.325, each call is held.
+ * Whether the person is asked in auto mode. Claude Code says "ask" there of each call that it
+ * then settles by itself, and holding those would slow a whole turn down for no question.
  */
-async function isForPerson(
-    $: EngineInterface,
+function isForPerson(
     tool: string,
     { rule, hook, plugin }: { rule?: string; hook?: string; plugin?: string }
-): Promise<boolean> {
-    if (ASKS.test(tool) || (rule ?? hook ?? plugin) !== undefined) return true
+): boolean {
+    return ASKS.test(tool) || (rule ?? hook ?? plugin) !== undefined
+}
+
+/** The permission mode, or undefined where Claude Code does not say it, as in 2.1.325. */
+async function modeOf($: EngineInterface): Promise<unknown> {
     try {
-        const { value } = await $.state.get({ plugin: "engine", key: "mode" })
-        return value !== "auto"
+        return (await $.state.get({ plugin: "engine", key: "mode" })).value
     } catch {
-        return true
+        return undefined
     }
 }
 
-/** Waits until the person pauses, or the pane no longer has the keyboard. */
+/**
+ * Waits until the person pauses, or the pane no longer has the keyboard. With `isCounted` the
+ * time goes off what is left for this turn, since the call may be one that nobody is asked
+ * about, and a turn can have many.
+ */
 async function waitForPause(
     $: EngineInterface,
-    signal: AbortSignal
+    signal: AbortSignal,
+    isCounted: boolean
 ): Promise<void> {
     const began = await $.clock.now()
     let now = began
@@ -91,10 +110,16 @@ async function waitForPause(
     while (
         now - last < PAUSE &&
         now + STEP - began <= LONGEST &&
+        !(isCounted && held + STEP > LONGEST) &&
         (await hasKeyboard($))
     ) {
+        const from = now
         await $.clock.sleep(STEP, { signal })
         now = await $.clock.now()
+        if (isCounted) {
+            held += Math.max(0, now - Math.max(from, counted))
+            counted = now
+        }
         if (keys !== seen) last = now
         seen = keys
     }
