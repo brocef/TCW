@@ -16,6 +16,25 @@ The spec leaves these open, or says two things that need joining.
 - **Blockers.** The list shows a blocker that the list of items does not hold, as rule 3 says. TCW-272's footer does not count such a one as "blocked". So the list needs its own test, and does not use `holdsUp`.
 - **A search narrows a tree.** A term is then indented once for each of its ancestors that is still shown. A term whose parent is of the other kind, or is not listed, stands at the margin.
 
+## What the building changed
+
+Found on 2026-12-23. The steps below stand as they were written; where they differ, this holds.
+
+- **The drawing of a list is in `browse.tsx`,** not `lists.tsx`: an import of `./lists` could mean either file.
+- **Only named functions may be given `$`,** by a rule of Claude Code. So `turns.ts` takes a function that does the read.
+- **The field is not given back what is typed.** Each redraw with a new text replaced the letters typed since. It is given its text only when it would be empty: after Enter, and on the way back. Its key is then another one.
+- **Claude Code keeps the keyboard's place in a pane by its number.** So no button may come or go before the entries. "read again" is always on the title's line, and names its key only while the key works; "whole window" stands after the entries.
+- **The mod listens for `ui.focus`,** which 2.1.299 knows, to name only the keys that work where the keyboard is. Claude Code does not raise it for a move that the mod itself makes, so the mod notes those.
+- **An entry's key holds its place** since implement round 2, as in `entry 2 <identifier>`. `$.ui.focus` waits only for a
+  key that is not drawn yet, so after a changed list it needs a key that the old drawing did not have. The entry with the
+  keyboard is in a variable of `browse.tsx`: in an atom, each press of Tab would draw the whole list again.
+- **The field's key starts from the time at which the list was opened,** so that no opening shares it with an earlier one,
+  also after `/reload-plugins` and `/clear`.
+- **No test can answer `$.ui.scroll`.** That a letter scrolls the list to its start is seen in sessions only.
+- **A long message hid the field and the entries in the box of six rows,** as when a parent is missing or there is no work
+  store. Real sessions showed it. There the message is cut to one row at the top, and is whole after the entries.
+- **The rules for the count, the words "links to" and a list that failed** are in the spec, with their date.
+
 ## What was tried while planning
 
 With the spec's trial mod, changed, in simulated terminals with a stand-in for the model and for `tcw`, on 2026-12-23. This answers what the spec's notes had left open, so no step has to wait for a trial.

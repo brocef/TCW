@@ -2,7 +2,8 @@ import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
 import { changesItems, itemNamed } from "./items"
-import { TERMINAL, json, machine, record } from "./testing"
+import { FULL_ITEM, TERMINAL, json, machine, record } from "./testing"
+import { viewing } from "./testing-view"
 
 const LIST = ["work", "list", "--all", "--json"]
 
@@ -18,6 +19,8 @@ describe("the list of items", () => {
             return json({
                 items: [
                     record("APP-1", "First", {
+                        priority: "high",
+                        tags: ["cli", "work"],
                         "blocked-by": ["app.work/APP-2-done"],
                     }),
                     record("APP-2", "Done", { stage: "completed" }),
@@ -37,6 +40,8 @@ describe("the list of items", () => {
                     title: "First",
                     stage: "spec",
                     address: null,
+                    priority: "high",
+                    tags: ["cli", "work"],
                     blockedBy: ["app.work/APP-2-done"],
                 },
                 {
@@ -45,6 +50,8 @@ describe("the list of items", () => {
                     title: "Done",
                     stage: "completed",
                     address: null,
+                    priority: null,
+                    tags: [],
                     blockedBy: [],
                 },
             ],
@@ -70,6 +77,22 @@ describe("the list of items", () => {
         await run($, "tcw work advance APP-1")
         await clock.settle()
         expect(runs).toHaveLength(2)
+    })
+
+    test("takes over the priority and the tags of an item that was read alone", async ($, on) => {
+        const beneath = viewing(on)
+        const { lists } = beneath
+        beneath.all.show = () =>
+            json({
+                ...FULL_ITEM,
+                item: { ...FULL_ITEM.item, priority: "low", tags: ["web"] },
+            })
+        await beneath.start($)
+        await beneath.type($, "tcw-work-item", "APP-2")
+        const item = beneath.kept.at(-1)?.items[1]
+        expect(lists()).toBe(1)
+        expect(item?.priority).toBe("low")
+        expect(item?.tags).toEqual(["web"])
     })
 
     test("is read once more, not twice, when two changes come during a read", async ($, on) => {
@@ -143,6 +166,8 @@ test("an item goes by its key, folder, full identifier and its folder under its 
         title: "Sort",
         stage: "spec",
         address: null,
+        priority: null,
+        tags: [],
         blockedBy: [],
     }
     const list = { items: [item], readAt: 1, problem: null }

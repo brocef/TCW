@@ -115,6 +115,44 @@ def test_ac11_project_keeps_an_override_and_its_original_apart(family):
     assert desktop.lines == ["desktop.capabilities/abc", DEF]
 
 
+@pytest.mark.parametrize("scope", ["own", "up", "down", "all"])
+def test_a_term_in_a_list_or_a_search_has_the_links_that_show_gives(family, scope):
+    """TCW-274, criterion 6: under every scope, across separate repositories."""
+    with_an_overridden_invoice(family)
+    for project_id in ("shared", "desktop"):
+        for command in (["list"], ["search", "inv"]):
+            ran = family.run(project_id, "taxonomy", *command, "--scope", scope, "--json")
+            assert ran.code == 0, ran.err
+            assert ran.json["terms"]
+            for term in ran.json["terms"]:
+                shown = family.run(project_id, "taxonomy", "show", term["full-id"], "--json")
+                assert shown.code == 0, shown.err
+                for key in ("vocabulary", "relatesTo"):
+                    assert term[key] == shown.json["term"][key], (term["full-id"], key)
+
+
+def test_an_overridden_term_is_listed_once_while_links_name_the_inherited_one(family):
+    """TCW-274, criterion 7: what a reader of the list has to join by path."""
+    with_an_overridden_invoice(family)
+    ran = family.run("desktop", "taxonomy", "list", "--scope", "up", "--json")
+    assert ran.lines and ran.code == 0, ran.err
+    assert [(t["full-id"], t["parent"], t["vocabulary"], t["overrides"])
+            for t in ran.json["terms"]] == [
+        ("desktop.taxonomy/invoice", None, [], "shared.taxonomy/invoice"),
+        ("shared.taxonomy/billing", None, ["shared.taxonomy/invoice"], None),
+        ("shared.taxonomy/invoice/line", "shared.taxonomy/invoice", [], None)]
+
+
+def with_an_overridden_invoice(family) -> None:
+    """`shared` has a Feature that links to its `invoice` and a term nested under
+    it, and `desktop` has an `invoice` of its own."""
+    family.term("shared", "billing", description="Sends an invoice.", name="Billing",
+                kind="feature", vocabulary=["shared.taxonomy/invoice"])
+    family.term("shared", "invoice/line", description="", name="Invoice line",
+                kind="vocabulary", parent="shared.taxonomy/invoice")
+    family.term("desktop", "invoice", name="Our invoice")
+
+
 def test_the_refusal_of_another_project_s_object_names_both_projects():
     """The refusal names the kept project alone, with no possessive after
     its quoted name (TCW-132: it used to read `project 'b''s`)."""

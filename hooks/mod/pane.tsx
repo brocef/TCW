@@ -6,10 +6,12 @@ import type {
     RenderSurface,
 } from "claude-code"
 
+import { drawList, returnToList } from "./browse"
 import { handShown, idInHand, itemInHand } from "./hand"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { keptQuestions } from "./kept"
 import { questionParts, questionsOf } from "./listing"
+import { LIST_NAMES } from "./lists"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
 import { agentParts, handParts, otherParts, othersShown } from "./progress"
@@ -22,19 +24,23 @@ import {
     goTo,
     idOf,
     noteSeat,
+    openFromList,
     placeOf,
     readAgain,
     readPlace,
+    scrollToTop,
     shownInPane,
     showPart,
     startAt,
 } from "./reading"
+import { drawRecord } from "./record"
 import { bringBack } from "./saved"
 import {
     aboutOf,
     clean,
     countsOf,
     documentText,
+    eitherOf,
     itemText,
     nameOf,
     titleOf,
@@ -46,9 +52,11 @@ import {
     stopWatching,
     watchView,
 } from "./watch"
+import { toolsOf, withoutKeyboard } from "./tools"
 import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
 const COMMAND = "tcw-work-item"
+const BROWSE_COMMAND = "tcw-browse"
 const QUESTIONS_COMMAND = "tcw-questions"
 const PROGRESS_COMMAND = "tcw-progress"
 /** Escape then closes the pane: it covers the chat. */
@@ -65,6 +73,8 @@ const ROWS_FOR_A_FIXED_TOP = 14
 const SCROLLS_A_PART_SINCE = "2.1.337"
 /** The first in which a pane can take the whole window. In an older one it stays. */
 const FILLS_THE_WINDOW_SINCE = "2.1.334"
+/** The first in which Page Down scrolls a pane also while a field in it has the keyboard. */
+const SCROLLS_FROM_A_FIELD_SINCE = "2.1.334"
 
 /** The Claude Code this is, or "0": one that cannot say its version is an old one. */
 let version = "0"
@@ -90,6 +100,16 @@ export async function addCommand($: EngineInterface): Promise<void> {
         name: COMMAND,
         description: "Read a TCW work item and its documents",
         argumentHint: "[item]",
+        immediate: true,
+    })
+}
+
+export async function addBrowseCommand($: EngineInterface): Promise<void> {
+    await $.command.register({
+        name: BROWSE_COMMAND,
+        description:
+            "Find and read this project's work items, terms and capabilities",
+        argumentHint: `[${LIST_NAMES.join("|")}]`,
         immediate: true,
     })
 }
@@ -186,6 +206,29 @@ export function openProgress(on: On): void {
     })
 }
 
+/** The command that opens a list of the project's records. */
+export function openBrowse(on: On): void {
+    on("command.run", { command: BROWSE_COMMAND }, async ($, e, next) => {
+        if (!isActive()) return next(e)
+        const word = e.args.trim()
+        const of = word === "" ? "work" : LIST_NAMES.find((one) => one === word)
+        if (of === undefined)
+            return {
+                text: `There is no list called "${clean(word)}". Type ${eitherOf(LIST_NAMES.map((one) => `/${BROWSE_COMMAND} ${one}`))}.`,
+            }
+        const place = {
+            kind: "list",
+            of,
+            find: "",
+            // The pane beside the chat may show this list already. Claude Code keeps what is
+            // typed in a field whose key stays the same.
+            field: { text: "", number: await $.clock.now() },
+            opened: null,
+        } as const
+        return answerOf(await openPane($, place, e.presentation))
+    })
+}
+
 /** Closes the pane if this is in it, once the setting for it has been turned off. */
 export async function closeOn(
     $: EngineInterface,
@@ -231,7 +274,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
     })
 
     on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
-        const { Box, Text, Button, Markdown, Select } = $.ui.resolve(e)
+        const { Box, Text, Button, Input, Markdown, Select } = $.ui.resolve(e)
         seat = e.props.placement
         const shown = await shownInPane($)
         const list = await knownItems($)
@@ -240,9 +283,89 @@ export function drawPane(on: On, hasProgress: boolean): void {
             return (
                 <Text>
                     /clear and /resume empty this. To fill it again, type{" "}
-                    {hasProgress && `/${PROGRESS_COMMAND} or `}/{COMMAND}. To
-                    close it, press Ctrl+X, then Tab, and then Ctrl+X, then X.
+                    {hasProgress && `/${PROGRESS_COMMAND}, `}/{BROWSE_COMMAND}{" "}
+                    or /{COMMAND}. To close it, press Ctrl+X, then Tab, and then
+                    Ctrl+X, then X.
                 </Text>
+            )
+        // Claude Code refuses the whole window while the prompt holds text.
+        const canGrow =
+            isSince(FILLS_THE_WINDOW_SINCE) &&
+            e.props.placement === "inline" &&
+            e.props.isFocused &&
+            e.viewport?.isFullscreen === true
+        const isFixed =
+            isSince(SCROLLS_A_PART_SINCE) &&
+            e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
+
+        // Above the prompt the pane is a few rows, so the questions come first there.
+        const isInline = e.props.placement === "inline"
+        // Beside the chat it stays open, and Escape goes back to the prompt.
+        const closesOnEscape =
+            e.props.placement === "inline" || e.props.placement === "full"
+        const grow = canGrow
+            ? () =>
+                  $.ui.open({
+                      id: PANE,
+                      title: "TCW",
+                      focus: true,
+                      ...WHOLE_WINDOW,
+                  })
+            : null
+        const move = async (step: Promise<void>) => {
+            await step
+            await scrollToTop($)
+            await watchView($)
+        }
+        const back =
+            shown.trail.length > 1
+                ? async () => {
+                      await goBack($)
+                      if (!(await returnToList($)))
+                          await move(Promise.resolve())
+                  }
+                : null
+        if (place.kind === "list")
+            return drawList(
+                $,
+                { Box, Text, Button, Input },
+                {
+                    place,
+                    isReading: shown.isReading,
+                    isFocused: e.props.isFocused,
+                    isFixed,
+                    isInline,
+                    closesOnEscape,
+                    scrollsFromField: isSince(SCROLLS_FROM_A_FIELD_SINCE),
+                    columns: e.props.bodyColumns,
+                    rows: e.props.scroll.bodyRows,
+                    readAgain: () => readAgain($),
+                    grow,
+                    open: async (id, to) => {
+                        await openFromList($, id, to)
+                        await scrollToTop($)
+                        await readPlace($)
+                    },
+                }
+            )
+        if ("ref" in place)
+            return drawRecord(
+                $,
+                { Box, Text, Button, Markdown },
+                {
+                    place,
+                    isReading: shown.isReading,
+                    problem: shown.problem,
+                    isFocused: e.props.isFocused,
+                    isFixed,
+                    closesOnEscape,
+                    back,
+                    readAgain: () => readAgain($),
+                    grow,
+                    part: shown.part,
+                    showPart: (next) => move(showPart($, next)),
+                    open: (to) => move(goTo($, to)),
+                }
             )
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
@@ -267,12 +390,6 @@ export function drawPane(on: On, hasProgress: boolean): void {
                     : place.id === null
                       ? list.problem
                       : shown.problem
-        // Claude Code refuses the whole window while the prompt holds text.
-        const canGrow =
-            isSince(FILLS_THE_WINDOW_SINCE) &&
-            e.props.placement === "inline" &&
-            e.props.isFocused &&
-            e.viewport?.isFullscreen === true
         // The questions are not one text: each is drawn by itself.
         const parts =
             place.kind === "questions"
@@ -280,19 +397,8 @@ export function drawPane(on: On, hasProgress: boolean): void {
                 : partsOf(text)
         const part = Math.min(shown.part, parts.length - 1)
         const shownPart = parts[part] ?? ""
-        const isFixed =
-            isSince(SCROLLS_A_PART_SINCE) &&
-            e.props.scroll.bodyRows >= ROWS_FOR_A_FIXED_TOP
-
-        // Above the prompt the pane is a few rows, so the questions come first there.
-        const isInline = e.props.placement === "inline"
         const isShort = place.kind === "questions" && isInline
 
-        const move = async (step: Promise<void>) => {
-            await step
-            await scrollToTop($)
-            await watchView($)
-        }
         const open = (
             label: string,
             to: Extract<Place, { kind: "item" | "document" }>
@@ -314,9 +420,6 @@ export function drawPane(on: On, hasProgress: boolean): void {
             (isView &&
                 !opensFromView(copy) &&
                 othersShown(watched).every(({ entry }) => entry.item === null))
-        // Beside the chat it stays open, and Escape goes back to the prompt.
-        const closesOnEscape =
-            e.props.placement === "inline" || e.props.placement === "full"
         const top = (
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
@@ -339,82 +442,26 @@ export function drawPane(on: On, hasProgress: boolean): void {
                         prompt, such as: {waiting[0].number}. Yes
                     </Text>
                 )}
-                {!e.props.isFocused && (
-                    <Text color="suggestion">
-                        What you type goes to the prompt. To use the keys here,
-                        empty the prompt and press Ctrl+X, then Tab. After that,
-                        Ctrl+X, then X closes this.
-                    </Text>
+                {!e.props.isFocused && withoutKeyboard({ Text })}
+                {toolsOf(
+                    { Box, Text, Button },
+                    {
+                        back,
+                        readAgain:
+                            place.kind === "questions"
+                                ? null
+                                : async () => {
+                                      await Promise.all([
+                                          readAgain($),
+                                          isView && readWatchedAgain($),
+                                      ])
+                                  },
+                        grow,
+                        part,
+                        parts: parts.length,
+                        showPart: (next) => move(showPart($, next)),
+                    }
                 )}
-                <Box columnGap={3} flexWrap="wrap">
-                    {shown.trail.length > 1 && (
-                        <Button
-                            key="back"
-                            plain
-                            hotkey="b"
-                            onPress={() => move(goBack($))}
-                        >
-                            back
-                        </Button>
-                    )}
-                    {place.kind !== "questions" && (
-                        <Button
-                            key="read again"
-                            plain
-                            hotkey="r"
-                            onPress={async () => {
-                                await Promise.all([
-                                    readAgain($),
-                                    isView && readWatchedAgain($),
-                                ])
-                            }}
-                        >
-                            read again
-                        </Button>
-                    )}
-                    {canGrow && (
-                        <Button
-                            key="whole window"
-                            plain
-                            hotkey="w"
-                            onPress={() =>
-                                $.ui.open({
-                                    id: PANE,
-                                    title: "TCW",
-                                    focus: true,
-                                    ...WHOLE_WINDOW,
-                                })
-                            }
-                        >
-                            whole window
-                        </Button>
-                    )}
-                    {part + 1 < parts.length && (
-                        <Button
-                            key="next"
-                            plain
-                            hotkey="n"
-                            onPress={() => move(showPart($, part + 1))}
-                        >
-                            next part
-                        </Button>
-                    )}
-                    {part > 0 && (
-                        <Button
-                            key="previous"
-                            plain
-                            hotkey="p"
-                            onPress={() => move(showPart($, part - 1))}
-                        >
-                            previous part
-                        </Button>
-                    )}
-                    {parts.length > 1 && (
-                        <Text dimColor>
-                            part {part + 1} of {parts.length}
-                        </Text>
-                    )}
-                </Box>
                 {e.props.isFocused && isView && (
                     <Text dimColor wrap={isInline ? "truncate-end" : "wrap"}>
                         {opensNothing ? "" : "Tab: choose, Enter: open · "}
@@ -561,13 +608,4 @@ function itemsAskedAbout(questions: QuestionList, list: ItemList): string[] {
         return known === undefined ? [] : [known.id]
     })
     return [...new Set(ids)]
-}
-
-/** A new place is read from its top. Where a surface cannot scroll, it just stays. */
-async function scrollToTop($: EngineInterface): Promise<void> {
-    try {
-        await $.ui.scroll({ in: PANE, to: "start" })
-    } catch {
-        // The place has changed already, which is what the person asked for.
-    }
 }

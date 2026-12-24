@@ -52,7 +52,14 @@ const SAVED = /[\\/]tcw-questions[\\/]/
 /** What Claude Code empties when it swaps another conversation in. */
 const KEPT = ["questions", "conversation", "hand"] as const
 /** The list of items goes too, but a session reads it again at once. */
-const EMPTIED = [...KEPT, "items", "pane"] as const
+const EMPTIED = [
+    ...KEPT,
+    "items",
+    "pane",
+    "terms",
+    "capabilities",
+    "records",
+] as const
 
 export const TERMINAL = {
     cwd: "/w/app",
@@ -370,4 +377,86 @@ export const LISTED = {
         record("APP-3", "Number orders", { stage: "completed" }),
         record("APP-4", "Sort by customer"),
     ],
+}
+
+/**
+ * What `tcw taxonomy list --scope up --json` prints in `desktop`, which reads the terms of
+ * `shared`, kept in another repository, and has an `invoice` of its own over `shared`'s. The
+ * links and the parent still name the inherited one (`tests/test_scope_trees.py`).
+ */
+export const TERMS = {
+    terms: [
+        termRecord("desktop", "invoice", "Our invoice", {
+            overrides: "shared.taxonomy/invoice",
+        }),
+        termRecord("desktop", "window", "Window"),
+        termRecord("shared", "billing", "Billing", {
+            kind: "Feature",
+            vocabulary: ["shared.taxonomy/invoice"],
+            relatesTo: ["shared.taxonomy/customer/address"],
+        }),
+        termRecord("shared", "invoice/line", "Invoice line", {
+            parent: "shared.taxonomy/invoice",
+        }),
+    ],
+    projects: [
+        { id: "desktop", relation: "current" },
+        { id: "shared", relation: "parent" },
+    ],
+}
+
+export function termRecord(
+    owner: string,
+    path: string,
+    name: string | null,
+    more: Record<string, unknown> = {}
+) {
+    return {
+        "full-id": `${owner}.taxonomy/${path}`,
+        owner,
+        parent: null,
+        overrides: null,
+        name,
+        kind: "Vocabulary",
+        labels: {},
+        vocabulary: [],
+        relatesTo: [],
+        ...more,
+    }
+}
+
+export function capabilityRecord(
+    owner: string,
+    path: string,
+    name: string,
+    status: string | null
+) {
+    return {
+        "full-id": `${owner}.capabilities/${path}`,
+        owner,
+        parent: null,
+        overrides: null,
+        name,
+        status,
+    }
+}
+
+export const CAPABILITIES = {
+    capabilities: [
+        capabilityRecord(
+            "desktop",
+            "windows/open-a-window",
+            "Open a window",
+            "Partial"
+        ),
+        capabilityRecord(
+            "shared",
+            "orders/print-orders",
+            "Print orders",
+            "Supported"
+        ),
+        capabilityRecord("shared", "windows/close-all", "Close all", "Missing"),
+        capabilityRecord("desktop", "orders/sort", "Sort orders", null),
+    ],
+    projects: TERMS.projects,
 }

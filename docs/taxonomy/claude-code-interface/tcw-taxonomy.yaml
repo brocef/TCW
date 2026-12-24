@@ -3,7 +3,9 @@ name: Claude Code interface
 kind: Feature
 relatesTo: []
 vocabulary:
+- tcw.taxonomy/capability
 - tcw.taxonomy/open-question
+- tcw.taxonomy/term
 - tcw.taxonomy/work-item
 - tcw.taxonomy/work-item/comment
 - tcw.taxonomy/work-item/round

@@ -58,6 +58,11 @@ export function viewing(
 ) {
     const all = {
         list: (): Reply | Promise<Reply> => json(LISTED),
+        /** What `tcw taxonomy` and `tcw capabilities` answer. */
+        records: (_args: string[]): Reply | Promise<Reply> => ({
+            exitCode: 2,
+            stderr: "nothing is recorded here",
+        }),
         show: (_name: string): Reply | Promise<Reply> => json(FULL_ITEM),
         documents: json({ documents: FULL_ITEM.documents }) as Reply,
     }
@@ -65,6 +70,7 @@ export function viewing(
     const beneath = machine(
         on,
         (args) => {
+            if (args[0] !== "work") return all.records(args)
             if (args[1] === "list") return all.list()
             return args[1] === "show"
                 ? all.show(args.at(-1) ?? "")
@@ -169,6 +175,68 @@ export function viewing(
         await ui.unmount()
         return words.join("\n")
     }
+    /**
+     * What the pane shows now, from top to bottom, with a field as its label and text. Its
+     * width and height, and more, are given as Claude Code gives them.
+     */
+    const rows = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const all = await ui.findAll({})
+        await ui.unmount()
+        return all
+            .filter(({ type }) => /^(?:Text|Button|Input|Markdown)$/.test(type))
+            .map(({ type, text, props }) =>
+                type === "Input"
+                    ? `${String(props.label)} ${String(props.value ?? "")}`
+                    : text
+            )
+    }
+    /** The field of a list. */
+    const field = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const [found] = await ui.findAll({ type: "Input" })
+        await ui.unmount()
+        if (found?.key === undefined) throw new Error("no field")
+        return { key: found.key, props: found.props }
+    }
+    /** One element of the pane, by its key. */
+    const element = async ($: Engine, key: string, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const found = await ui.find({ key })
+        await ui.unmount()
+        return found
+    }
+    /** The keys of what the keyboard can go to, in that order. */
+    const order = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const all = await ui.findAll({})
+        await ui.unmount()
+        return all
+            .filter(({ type }) => type === "Button" || type === "Input")
+            .map(({ key }) => key)
+    }
+    const boxes = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const all = await ui.findAll({ type: "Box" })
+        await ui.unmount()
+        return all
+    }
+    /** Moves the keyboard, as Tab does, to the element with this key, or to a list's entry. */
+    const tabTo = async ($: Engine, name: string) => {
+        const element = (await order($)).find(
+            (key) =>
+                key === name || /^entry \d+ (.*)$/.exec(key ?? "")?.[1] === name
+        )
+        if (element === undefined) throw new Error(`no element ${name}`)
+        await $.ui.focus({
+            component: "Pane",
+            requestId: "tcw",
+            plugin: "tcw",
+            element,
+            origin: { kind: "person" },
+        } as never)
+        await clock.settle()
+    }
     /** The empty rows between the keys and what the pane shows. */
     const gapOf = async ($: Engine, more: object = {}) => {
         const { ui } = await drawn($, more)
@@ -177,25 +245,66 @@ export function viewing(
         return boxes.find(({ props }) => props.paddingTop !== undefined)?.props
             .paddingTop
     }
-    /** Presses the button with this label. */
-    const press = async ($: Engine, label: string) => {
+    /** Presses Enter in the field of a list. */
+    const submit = async ($: Engine, value: string) => {
+        const { key } = await field($)
+        const { ui } = await drawn($)
+        await ui.input({ key, text: value, kind: "submit" } as never)
+        await ui.unmount()
+        await clock.settle()
+    }
+    /** Presses the button with this label, and waits for all it does if that is asked. */
+    const press = async ($: Engine, label: string, isWaitedFor = true) => {
         const { ui } = await drawn($)
         const found = (await ui.findAll({ type: "Button" })).find(
             (one) => one.text.trim() === label
         )
         if (found?.key === undefined) throw new Error(`no button ${label}`)
-        await ui.press({ key: found.key })
+        const pressed = ui.press({ key: found.key })
+        if (isWaitedFor) await pressed
+        else await clock.settle()
         await ui.unmount()
         await clock.settle()
     }
-    const shows = () =>
-        beneath.runs
-            .filter((args) => args[1] === "show")
-            .map((args) => args.at(-1))
-    const lists = () => beneath.runs.filter((args) => args[1] === "list").length
+    const ofWork = (verb: string) =>
+        beneath.runs.filter(([axis, one]) => axis === "work" && one === verb)
+    const shows = () => ofWork("show").map((args) => args.at(-1))
+    const lists = () => ofWork("list").length
+    /**
+     * Where the mod put the keyboard. A test can answer no `$.ui.scroll`, so that is not
+     * noted here.
+     */
+    const moves: string[] = []
+    on("ui.focus", { plugin: "*" }, (_, e) => {
+        moves.push(`keyboard to ${e.element}`)
+        return { value: {} } as never
+    })
+    /** Types a text in the field of a list, which then holds nothing else. */
+    const fill = async ($: Engine, value: string) => {
+        const { key } = await field($)
+        const { ui } = await drawn($)
+        await ui.input({ key, text: value, kind: "change" } as never)
+        await ui.unmount()
+        await clock.settle()
+    }
+    /** Types a text in the field of a list and presses Enter, both before a new drawing. */
+    const paste = async ($: Engine, value: string) => {
+        const { key } = await field($)
+        const { ui } = await drawn($)
+        const typed = ui.input({ key, text: value, kind: "change" } as never)
+        const entered = ui.input({ key, text: value, kind: "submit" } as never)
+        await Promise.all([typed, entered])
+        await ui.unmount()
+        await clock.settle()
+    }
     return {
         ...beneath,
+        /** Each list of items the mod kept; `lists` counts how often it was read. */
+        kept: beneath.lists,
         all,
+        moves,
+        fill,
+        paste,
         panes,
         closed,
         commands,
@@ -207,6 +316,13 @@ export function viewing(
         put,
         say,
         text,
+        submit,
+        rows,
+        element,
+        field,
+        order,
+        boxes,
+        tabTo,
         gapOf,
         press,
         shows,

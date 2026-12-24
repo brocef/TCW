@@ -1,0 +1,8 @@
+tcw-version: 4.5.0
+name: Browse records inside Claude Code
+Status: Supported
+Feature: tcw.taxonomy/claude-code-interface
+Subject:
+- tcw.taxonomy/work-item
+- tcw.taxonomy/term
+- tcw.taxonomy/capability

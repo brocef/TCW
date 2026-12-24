@@ -59,7 +59,8 @@ export async function pickerOf(
         return (
             <Text>
                 No item of this project has been mentioned in this conversation.
-                To open one by name, type /tcw-work-item and its ID.
+                To open one by name, type /tcw-work-item and its ID. To see all
+                of them, type /tcw-browse.
             </Text>
         )
     }

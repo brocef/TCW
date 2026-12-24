@@ -88,8 +88,32 @@ def test_list_and_search_print_one_path_per_line(project, run):
     assert data["terms"][1] == {"full-id": "fx.taxonomy/widget/gear", "owner": "fx",
                                 "parent": "fx.taxonomy/widget",
                                 "name": "Gear", "kind": "Vocabulary",
-                                "labels": {}, "overrides": None}
+                                "labels": {}, "overrides": None,
+                                "vocabulary": [], "relatesTo": []}
     assert data["terms"][0]["parent"] is None
+
+
+def test_list_and_search_give_each_terms_links_as_show_does(project, run):
+    run(project, "taxonomy", "add", "Invoice", stdin="A bill.\n")
+    run(project, "taxonomy", "add", "Payment", stdin="Pays a bill.\n")
+    run(project, "taxonomy", "add", "Billing", "--kind", "feature",
+        "--vocab", "invoice", stdin="Sends a bill.\n")
+    meta = project / "docs" / "taxonomy" / "payment" / TAXONOMY_STATE
+    write_state(meta, meta.read_text().replace("relatesTo: []",
+                                               "relatesTo: [fx.taxonomy/invoice]"))
+    links = {"fx.taxonomy/billing": (["fx.taxonomy/invoice"], []),
+             "fx.taxonomy/invoice": ([], []),
+             "fx.taxonomy/payment": ([], ["fx.taxonomy/invoice"])}
+    for command in (["list"], ["search", "bill"]):
+        code, out, err = run(project, "taxonomy", *command, "--json")
+        assert code == 0, err
+        terms = json.loads(out)["terms"]
+        assert {t["full-id"]: (t["vocabulary"], t["relatesTo"]) for t in terms} == links
+        for term in terms:
+            shown = json.loads(run(project, "taxonomy", "show", term["full-id"],
+                                   "--json")[1])["term"]
+            assert list(shown.items())[:len(term)] == list(term.items())
+        assert run(project, "taxonomy", *command)[1].splitlines() == list(links)
 
 
 def test_show_json(project, run):

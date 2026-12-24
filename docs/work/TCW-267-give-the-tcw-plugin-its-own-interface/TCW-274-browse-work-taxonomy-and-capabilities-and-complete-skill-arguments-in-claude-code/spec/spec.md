@@ -4,6 +4,14 @@ _Approved by the requester on 2026-12-23, with the links added to `tcw taxonomy 
 items hidden until the person searches, suggestions for the plan-work, drive and autonomous-work skills too, and no
 setting of its own._
 
+_Changed on 2026-12-23, while it was built. The links of a term are introduced by the words "links to" and not by an
+arrow, which nothing explained. The work list's title says "20 unfinished of 224", so that the number explains itself.
+Where not all entries of a heading are drawn, it says so, as in "plan · 100 of 240". In a box of a few rows above the
+prompt, a message too long for one row is cut at the top, and stands whole after the entries: whole at the top it left
+no row for the entries, and none for the field. After `/tcw:extras-autonomous-work`, an item typed before is not
+suggested again. After review round 1: when the list changes while an entry has the keyboard, it stays on that entry
+(rule 4), and suggested items come by priority (rule 7)._
+
 Terms: a **mod** is plugin code that runs inside Claude Code and can draw in its interface.
 A **pane** is the area a mod opens for its own content. A **suggestion** is a row Claude Code
 shows above the prompt box while the person types. An item is **finished** when it is
@@ -15,6 +23,7 @@ run described under [Notes](#notes).
 - **New:** `plugin/browse-records-inside-claude-code`, `plugin/complete-skill-arguments`.
 - **Changed:** `taxonomy/browse-the-term-forest`: `tcw taxonomy list --json` gives each term's
   links.
+- **Changed:** `plugin/turn-the-interface-off` names the suggestions.
 - **Changed taxonomy:** the Feature `claude-code-interface` covers terms and capabilities too.
 
 ## Problem
@@ -39,7 +48,8 @@ list` and `tcw capabilities list` print one full identifier for each line.
 ## Non-goals
 
 - Editing records, or opening a list when an agent runs a listing command.
-- Searching the text of requests, descriptions and documents. `tcw … search` does that.
+- Searching the text of requests, descriptions and documents. `tcw taxonomy search` and `tcw capabilities search`
+  search descriptions; `tcw` has no such command for work items.
 - Work items of other projects, and suggestions anywhere but in a command's arguments.
 - Remembering a list's search after the pane is closed.
 
@@ -60,7 +70,7 @@ _Work_, under a heading for each stage in the order of the lifecycle, because th
 usually what is where. Within a stage, the highest priority comes first. The second line has the
 priority, the tags and the blockers that are not finished.
 
-    Work                                                20 of 224 · read at 11:20
+    Work  20 unfinished of 224 · read at 11:20
     Find:
     request · 16
       TCW-99  TCW 4.0: overhaul how TCW projects relate and how they are deplo…
@@ -79,19 +89,19 @@ hold, such as one of another project, is shown by its folder's name.
 _Taxonomy_, under "Vocabulary" and "Features", in the order `tcw` gives, a nested term indented
 directly after its parent, also where `tcw` gives the parent elsewhere. The second line has the names of the terms it links to.
 
-    Taxonomy                                            90 of 90 · read at 11:20
+    Taxonomy  90 of 90 · read at 11:20
     Find:
     Vocabulary · 58
       Adoption
-         → Work Item, Work inbox, Jira work backend
+         links to Work Item, Work inbox, Jira work backend
       Capability
-         → Term, Subject
+         links to Term, Subject
         Status
 
 _Capabilities_, under the first part of their path, which is the area of the product. The status
 comes first on the line, because it is what differs between neighbours.
 
-    Capabilities                                       131 of 131 · read at 11:20
+    Capabilities  131 of 131 · read at 11:20
     Find:
     taxonomy · 15
       Supported  Label a term
@@ -109,6 +119,11 @@ or the identifier. In the work list this also searches finished items, under the
 So `jira missing` or `review skills` works without anything to learn.
 
 - Down, Tab or Enter goes from the field to the first entry, and Tab to the next. Enter opens it.
+- When the list on screen changes, because it was read again or an item in it was, the keyboard stays on the entry it was
+  on, wherever that now stands. When that entry is gone, or is no longer among those drawn, the keyboard goes to the
+  field, as it does after `b`: Enter there opens nothing, while on the entry that took its place it would open another
+  than the person chose. The mod moves the keyboard only from one of the list's entries: not while the person types in the field, is on a
+  button, or has gone to the prompt or to another place.
 - Page Up and Page Down scroll. In versions before 2.1.334, whose pane is a box of six rows,
   they scroll only once an entry has the keyboard (tested).
 - At most 100 entries are drawn. Below them stands how many more there are, and to type a word.
@@ -150,8 +165,8 @@ once an entry has it.
   gain them too. `tcw` already has them in memory at
   that point. With a `tcw` that leaves them out, the list shows terms without links.
 - **An empty list** says so: "This project has no work items.", and names the other two
-  lists' commands. A project without a work store makes `tcw work list` fail, so a work list that failed names
-  them too, under `tcw`'s message. A search without a match says "Nothing here holds" and the words.
+  lists' commands. A project without a work store makes `tcw work list` fail, so a list that failed with no earlier
+  one to show names them too, under `tcw`'s message. A search without a match says "Nothing here holds" and the words.
 - **A failure** shows `tcw`'s message above the last list and its time, or alone if there is none.
 
 **7. Suggestions.** While the person types an argument of one of these commands, Claude Code shows
@@ -178,7 +193,9 @@ the matches above the prompt box, five at a time:
 - **Items** match when the word typed is the start of the key, of the key's number, of the
   folder's name or of a word of the title, in capitals or not. Only unfinished items are
   suggested, except where the table says otherwise and after `postmortem`, where only completed
-  ones are. The word already typed in full is not suggested.
+  ones are. The word already typed in full is not suggested. One whose key, key's number or folder's
+  name is the typed word in full comes first, so that `9` is APP-9 and not APP-92. Then they come by priority, the most
+  urgent first, and within one priority in the order of `tcw work list`, as in `/tcw-browse`, since Tab takes the first.
 - **What is written** is the ticket key, or on the filesystem the item's path in the work store,
   which names a nested item too. A stage is written with a space after it.
 - **Keys** are Claude Code's. Tab takes the first row. Down and Up choose, Enter takes the chosen

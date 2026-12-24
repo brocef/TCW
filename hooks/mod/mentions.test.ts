@@ -9,6 +9,8 @@ const item = (id: string, key: string | null): ListedItem => ({
     title: `Title of ${id}`,
     stage: "spec",
     address: null,
+    priority: null,
+    tags: [],
     blockedBy: [],
 })
 const PARENT = "app.work/TCW-27-parent"

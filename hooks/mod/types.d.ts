@@ -5,6 +5,8 @@ export type ListedItem = {
     stage: string
     /** Where a link to it leads: its ticket, or its folder in this checkout. */
     address: string | null
+    priority: string | null
+    tags: string[]
     /** The full identifiers of the items it waits for, finished ones included. */
     blockedBy: string[]
 }
@@ -13,6 +15,57 @@ export type ItemList = {
     items: ListedItem[]
     readAt: number | null
     problem: string | null
+}
+
+/** A term, as `tcw taxonomy list` gives it. */
+export type ListedTerm = {
+    id: string
+    name: string
+    /** "Vocabulary" or "Feature". */
+    kind: string
+    /** The ID of the project it belongs to. */
+    owner: string
+    parent: string | null
+    /** The full identifiers of the terms it links to. */
+    links: string[]
+}
+
+/** A capability, as `tcw capabilities list` gives it. */
+export type ListedCapability = {
+    id: string
+    name: string
+    owner: string
+    /** Null when `tcw` cannot tell, since a parent project is missing. */
+    status: string | null
+}
+
+/** The project's terms or its capabilities, inherited ones included. */
+export type RecordList<T> = {
+    rows: T[]
+    /** The active project's ID; null when `tcw` did not say it. */
+    project: string | null
+    readAt: number | null
+    problem: string | null
+}
+
+/** A term as it was last read. */
+export type TermCopy = ListedTerm & {
+    labels: [string, string][]
+    description: string
+    readAt: number
+}
+
+/** A capability as it was last read. */
+export type CapabilityCopy = ListedCapability & {
+    /** Its fields but the status, each with its values. */
+    fields: [string, string[]][]
+    text: string
+    readAt: number
+}
+
+export type RecordCopies = {
+    terms: TermCopy[]
+    capabilities: CapabilityCopy[]
 }
 
 export type Comment = { at: string; author: string | null; text: string }
@@ -45,6 +98,26 @@ export type Place =
     | { kind: "progress"; id: string | null }
     | { kind: "item"; id: string }
     | { kind: "document"; id: string; path: string; label: string }
+    | ListPlace
+    | RecordPlace
+
+/** A term or a capability, by its full identifier. A place's `id` is a work item's. */
+export type RecordPlace = { kind: "term" | "capability"; ref: string }
+
+/** A list of the project's records. */
+export type ListPlace = {
+    kind: "list"
+    of: "work" | "taxonomy" | "capabilities"
+    /** What the person typed to narrow it. */
+    find: string
+    /**
+     * The text its field was last given, and a number that is another one each time it is
+     * given one: at first the time at which the list was opened.
+     */
+    field: { text: string; number: number }
+    /** The full identifier of the entry that was opened from it last. */
+    opened: string | null
+}
 
 export type Pane = {
     /** Where the person has been, the place on screen last. */
@@ -217,6 +290,10 @@ declare module "claude-code" {
         tcw: {
             items: Shaped<ItemList>
             pane: Shaped<Pane>
+            terms: Shaped<RecordList<ListedTerm>>
+            capabilities: Shaped<RecordList<ListedCapability>>
+            records: Shaped<RecordCopies>
+            keyboard: Shaped<"field" | "entry" | "other">
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>
             questions: Shaped<QuestionList>

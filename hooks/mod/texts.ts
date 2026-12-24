@@ -1,14 +1,25 @@
 import { folderOf, itemNamed } from "./items"
 import { withJoinedLines } from "./lines"
 import { withClosedCode } from "./parts"
-import type { ItemCopy, ItemList, Pane, Place, Question } from "./types"
+import type {
+    ItemCopy,
+    ItemList,
+    ListPlace,
+    Pane,
+    Place,
+    Question,
+    RecordPlace,
+} from "./types"
 
 const LONGEST_NAME = 24
+
+/** A place that is not drawn as a list, a term or a capability. */
+type OwnPlace = Exclude<Place, ListPlace | RecordPlace>
 
 /** The pane's first line. */
 export function titleOf(
     list: ItemList,
-    place: Place,
+    place: OwnPlace,
     copy: ItemCopy | undefined
 ): string {
     if (place.kind === "picker") return "Items mentioned in this conversation"
@@ -28,7 +39,7 @@ export function countsOf(live: Question[]): string {
 /** The line under the title: what the item is, and when that was read. */
 export function aboutOf(
     list: ItemList,
-    place: Exclude<Place, { kind: "questions" }>,
+    place: Exclude<OwnPlace, { kind: "questions" }>,
     copy: ItemCopy | undefined,
     isReading: boolean
 ): string {
@@ -57,6 +68,25 @@ export function nameOf(list: ItemList, id: string): string {
     const item = itemNamed(list, id)
     if (item === undefined) return folderOf(id)
     return clean(`${item.key ?? folderOf(id)}  ${item.title}`)
+}
+
+/** Characters that take two columns of a terminal: those of East Asia, and emoji. */
+const WIDE =
+    /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]|\p{Emoji_Presentation}/u
+
+/** A text on one line of a terminal, ending in "…" where it is longer. */
+export function cutTo(text: string, columns: number): string {
+    let width = 0
+    let kept = ""
+    let short = ""
+    for (const letter of text) {
+        width += WIDE.test(letter) ? 2 : 1
+        if (width > columns) return `${short}…`
+        kept += letter
+        // What stands before the mark, which takes a column itself.
+        if (width < columns) short = kept
+    }
+    return text
 }
 
 export function timeOf(at: number): string {
@@ -92,6 +122,13 @@ export function workOf(
 ): string {
     const work = stage === null ? name : `${name} ${stage}`
     return isBlocked ? `${work}, blocked` : work
+}
+
+/** "a, b or c". */
+export function eitherOf(words: string[]): string {
+    return words.length < 2
+        ? words.join("")
+        : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`
 }
 
 /** A length of time in its largest units, such as "2 h 5 min". */

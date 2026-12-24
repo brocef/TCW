@@ -2,6 +2,7 @@ new:
     - tcw.capabilities/plugin/browse-records-inside-claude-code
     - tcw.capabilities/plugin/complete-skill-arguments
 changed:
+    - tcw.capabilities/plugin/turn-the-interface-off
     - tcw.capabilities/taxonomy/browse-the-term-forest
 removed: []
 taxonomy:
