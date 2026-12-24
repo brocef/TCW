@@ -77,10 +77,19 @@ formatted. Parents, children and blockers open the same way.
   terminal.
 - **Keys**, shown in the pane: `b` goes back, `r` reads the item again, Up, Down, Page Up
   and Page Down scroll. Escape gives the keyboard back to the prompt, and closes the
-  whole-window view.
+  whole-window view. The line of keys always ends with what Escape does. Where it is too
+  long it says less of scrolling, and beside the chat it may take a second row (added
+  2026-12-24).
+- **Where the keyboard starts** (added 2026-12-24). In the picker it is on the list, also when
+  that comes later than the pane, unless the person has moved it by then. In an item it is on
+  "read again", where Enter opens nothing. Beside the chat the pane may have shown another
+  view before. Claude Code keeps the keyboard's place by its number, so without this it
+  would be on whatever now has that number, and a quick Enter could open a document.
 - **When the pane does not get the keyboard.** Claude Code refuses it while the prompt
-  holds text or a dialog is open. The pane still opens, and says to press Ctrl+X then
-  Tab once the prompt is empty. Text in the prompt is never changed.
+  holds text or a dialog is open. The pane still opens, and says to press Ctrl+X, then
+  Tab. Text in the prompt is never changed. _Corrected 2026-12-24:_ it first said to empty the
+  prompt before. That is not needed (see [Notes](#notes)), and a person with answers there that
+  were not sent would have deleted them.
 - **Long documents.** Claude Code draws at most 100,000 characters at once. A longer
   document is shown in parts, cut at a blank line outside any code block, with `n` and
   `p` for the next and previous part and a line saying which part this is.
@@ -263,12 +272,12 @@ Tested on 2026-12-22 with a throwaway plugin holding a session-start hook, a hoo
 Bash and a mod, installed in separate settings folders. "Hooks" means both shell
 hooks in Claude Code, and the session-start hook in Codex.
 
-| Where the mod is named                       | Claude Code 2.1.117, 2.1.207 | 2.1.286, 2.1.356 | Codex 0.179            |
-| -------------------------------------------- | ---------------------------- | ---------------- | ---------------------- |
-| nowhere (no mod)                             | hooks run                    | hooks run        | hooks run              |
-| `hooks/hooks.json`                           | hooks run                    | hooks, mod run   | file rejected, warning |
-| a second file, with an empty `hooks` entry   | hooks run                    | hooks, mod run   | hooks run              |
-| a second file, without that entry            | plugin "failed to load"      | hooks, mod run   | not tested             |
+| Where the mod is named                     | Claude Code 2.1.117, 2.1.207 | 2.1.286, 2.1.356 | Codex 0.179            |
+| ------------------------------------------ | ---------------------------- | ---------------- | ---------------------- |
+| nowhere (no mod)                           | hooks run                    | hooks run        | hooks run              |
+| `hooks/hooks.json`                         | hooks run                    | hooks, mod run   | file rejected, warning |
+| a second file, with an empty `hooks` entry | hooks run                    | hooks, mod run   | hooks run              |
+| a second file, without that entry          | plugin "failed to load"      | hooks, mod run   | not tested             |
 
 Claude Code was run without a screen, against a stand-in for its API. In Codex the
 hook ran with its trust check switched off for the test. Codex otherwise asks the
@@ -286,6 +295,10 @@ display setting:
   there. At 160x50 the pane sat beside the chat, with 44 rows.
 - Escape gave the keyboard back, and Ctrl+X then X closed the pane without touching text
   in the prompt. With text in the prompt, Ctrl+X then Tab did not move the keyboard to it.
+  _Not so when tried again on 2026-12-24:_ it did in 2.1.299, 2.1.314, 2.1.325, 2.1.328,
+  2.1.333, 2.1.334, 2.1.336, 2.1.337, 2.1.353 and 2.1.356 to 2.1.358, beside the chat at
+  160x50 and at 80x24, with one word, two lines and a command begun in the prompt; and with
+  fullscreen display mode off in 2.1.299, 2.1.325, 2.1.356 and 2.1.358.
 - Titles were drawn in a reply, in italics and not dim, with code and tables intact.
 - A click on a mention opened the pane, at 160x50. It was not tried at 80x24.
 - In a terminal that does not announce link support, each link printed its whole address.
@@ -302,4 +315,6 @@ was turned down: it would serve 11 published versions, whose hooks and skills wo
 Two more limits of older versions were found by running them. A pane that asks for a part
 which scrolls by itself is drawn empty before 2.1.337, and a pane cannot take the whole window
 before 2.1.334: it stays in its small box when it asks to. The mod asks Claude Code for its
-version. In an older one it does not ask for the scrolling part, and does not offer `w`.
+version. In an older one it does not ask for the scrolling part, and does not offer `w`. With
+fullscreen display mode off, no version tried gives a pane the whole window, and `w` is not offered
+there either (added 2026-12-24).

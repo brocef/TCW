@@ -167,6 +167,9 @@ timer.
 `/clear` and `/resume` empty a pane that stays open beside the chat. It then says which commands fill it again
 and which keys close it (added 2026-12-23).
 
+The view opens with the keyboard on "read again", whatever the pane showed before, so that a quick Enter opens
+nothing (added 2026-12-24).
+
 **6. Other sessions.** Two sources, each for what only it knows.
 
 _Claude Code's list_ says which sessions are open and in what state. The mod runs

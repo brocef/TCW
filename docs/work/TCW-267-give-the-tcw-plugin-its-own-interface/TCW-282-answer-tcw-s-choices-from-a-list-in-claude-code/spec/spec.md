@@ -161,7 +161,7 @@ Claude Code 2.1.299 knows.
 **3. The message.** It is added after any text in the prompt box, on a new line. Filling the
 box gives it the keyboard, and a second Enter would send the message unread, so the final page takes 1 and not
 Enter (tested for TCW-281, and again here). Then the pane closes, or stays beside the chat and says "Put in the prompt at
-14:05. If it is still there, Enter sends it." The person reads the message, changes it if they like, and presses Enter:
+14:05. If it is still there, Enter sends it.", and how to come back by Ctrl+X, then Tab (added 2026-12-24). The person reads the message, changes it if they like, and presses Enter:
 
 ```text
 Answers to the TCW choice settle-audit:

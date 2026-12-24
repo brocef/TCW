@@ -34,9 +34,25 @@ function machine(on: On, root: string, files: string[], saysSystem = true) {
         looked.push(asWritten(e.path))
         return { value: files.includes(asWritten(e.path)) }
     })
+    // The panes on screen, and which of them the mod closed.
+    const panes: string[] = []
+    const closed: string[] = []
+    on("ui.panes", () => ({
+        value: panes.map((id) => ({
+            id,
+            title: id,
+            isShown: true,
+            isFocused: false,
+            isPlaced: true,
+        })),
+    }))
+    on("ui.close", (_, e) => {
+        closed.push(e.id)
+        return { value: undefined }
+    })
     on("session.start", (_, e) => ({ cwd: e.cwd }))
     on("session.attach", (_, e) => ({ clientId: e.clientId }))
-    return { looked, did, clock }
+    return { looked, did, clock, panes, closed }
 }
 
 const TERMINAL = {
@@ -148,6 +164,39 @@ describe("the mod registers no command or tool and starts no program", () => {
             await $.session.attach(DESKTOP)
             await clock.settle()
             expect(looked).toEqual([])
+            expect(did).toEqual([])
+        }
+    )
+
+    for (const [where, root] of [
+        ["in a TCW project", "/w/app"],
+        ["outside one", "/w"],
+    ] as const)
+        test(
+            `with that setting turned off ${where} while its pane is open, which it closes`,
+            { options: { interface: false } },
+            async ($, on) => {
+                const session = machine(on, root, PROJECT)
+                const { looked, did, clock, panes, closed } = session
+                panes.push("tcw", "other")
+                await $.session.start({ ...TERMINAL, cwd: root })
+                await clock.settle()
+                expect(closed).toEqual(["tcw"])
+                expect(looked).toEqual([])
+                expect(did).toEqual([])
+            }
+        )
+
+    test(
+        "with that setting off, and closes no pane when it has none",
+        { options: { interface: false } },
+        async ($, on) => {
+            const { did, clock, panes, closed } = machine(on, "/w/app", PROJECT)
+            panes.push("other")
+            await $.session.start(TERMINAL)
+            await $.session.attach(DESKTOP)
+            await clock.settle()
+            expect(closed).toEqual([])
             expect(did).toEqual([])
         }
     )

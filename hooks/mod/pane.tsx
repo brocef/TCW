@@ -7,14 +7,13 @@ import type {
 
 import {
     drawQuestions,
-    goToStart,
     leaveQuestions,
     noteField,
     returnToQuestions,
     startAnswering,
 } from "./answering"
 import { drawList, noteKeyboard, returnToList } from "./browse"
-import { drawChoice, goToChoice } from "./choosing"
+import { drawChoice } from "./choosing"
 import { handShown, idInHand, itemInHand } from "./hand"
 import { noteKey } from "./holding"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
@@ -44,6 +43,7 @@ import {
 } from "./reading"
 import { drawRecord } from "./record"
 import { bringBack } from "./saved"
+import { goToStart, leaveKeyboard, startOnceDrawn } from "./starting"
 import {
     aboutOf,
     clean,
@@ -60,7 +60,7 @@ import {
     stopWatching,
     watchView,
 } from "./watch"
-import { toolsOf, withoutKeyboard } from "./tools"
+import { keysLine, toolsOf, withoutKeyboard } from "./tools"
 import type { ItemCopy, ItemList, Place, QuestionList } from "./types"
 
 const COMMAND = "tcw-work-item"
@@ -188,9 +188,7 @@ export async function openPane(
             ? { rows: ROWS_WANTED }
             : {}),
     })
-    // Beside the chat the view may be there already, with the keyboard elsewhere in it.
-    if (place.kind === "questions") await goToStart($)
-    if (place.kind === "choice") await goToChoice($)
+    await goToStart($)
     await noteOpen($, opened.isPlaced)
     // Not waited for: the pane says that it is reading.
     void readPlace($)
@@ -206,6 +204,7 @@ async function closePane($: EngineInterface): Promise<void> {
 
 async function noteClosed($: EngineInterface): Promise<void> {
     seat = ""
+    leaveKeyboard()
     stopWatching()
     // This has the strip above the prompt drawn again.
     await noteOpen($, false)
@@ -290,6 +289,16 @@ export async function closeOn(
     if (trail.some(({ kind }) => kind === part)) await closePane($)
 }
 
+/** Closes the pane if it is there, once TCW inside Claude Code has been turned off. */
+export async function closeLeftOpen($: EngineInterface): Promise<void> {
+    try {
+        if ((await $.ui.panes()).some(({ id }) => id === PANE))
+            await closePane($)
+    } catch {
+        // Where a mod cannot ask for the panes, the person closes it.
+    }
+}
+
 function answerOf(problem: string | undefined): { text?: string } {
     return problem === undefined
         ? {}
@@ -305,6 +314,7 @@ export function followKeyboard(on: On): void {
         if (e.origin.kind === "person") noteKey()
         const moved = await next(e)
         if (moved.deny !== undefined) return moved
+        if (e.origin.kind === "person") leaveKeyboard()
         const place = placeOf(await shownInPane($))
         if (place?.kind === "list") await noteKeyboard($, e.element)
         if (place?.kind === "questions") await noteField($, e.element)
@@ -343,6 +353,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
     on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
         const { Box, Text, Button, Input, Markdown, Select } = $.ui.resolve(e)
         seat = e.props.placement
+        await startOnceDrawn($, e.props.isFocused)
         const shown = await shownInPane($)
         const list = await knownItems($)
         const place = placeOf(shown)
@@ -426,7 +437,9 @@ export function drawPane(on: On, hasProgress: boolean): void {
                     problem: shown.problem,
                     isFocused: e.props.isFocused,
                     isFixed,
+                    isInline,
                     closesOnEscape,
+                    columns: e.props.bodyColumns,
                     back,
                     readAgain: () => readAgain($),
                     grow,
@@ -536,20 +549,28 @@ export function drawPane(on: On, hasProgress: boolean): void {
                         showPart: (next) => move(showPart($, next)),
                     }
                 )}
-                {e.props.isFocused && isView && (
-                    <Text dimColor wrap={isInline ? "truncate-end" : "wrap"}>
-                        {opensNothing ? "" : "Tab: choose, Enter: open · "}
-                        PgUp, PgDn: scroll if there is more · Esc:{" "}
-                        {closesOnEscape ? "close" : "prompt"}
-                    </Text>
-                )}
-                {e.props.isFocused && !isView && (
-                    <Text dimColor wrap="truncate-end">
-                        Up, Down, PgUp, PgDn: scroll if there is more
-                        {opensNothing ? "" : " · Tab, Enter: open"} · Esc:{" "}
-                        {closesOnEscape ? "close" : "prompt"}
-                    </Text>
-                )}
+                {e.props.isFocused &&
+                    keysLine(
+                        { Text },
+                        {
+                            ...(isView
+                                ? {
+                                      before: opensNothing
+                                          ? ""
+                                          : "Tab: choose, Enter: open",
+                                      scroll: "PgUp, PgDn",
+                                  }
+                                : {
+                                      scroll: "Up, Down, PgUp, PgDn",
+                                      after: opensNothing
+                                          ? ""
+                                          : "Tab, Enter: open",
+                                  }),
+                            closesOnEscape,
+                            isInline,
+                            columns: e.props.bodyColumns,
+                        }
+                    )}
             </Box>
         )
         const links = (label: string, ids: string[]) =>

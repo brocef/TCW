@@ -4,7 +4,7 @@ import { isReadingItems, knownItems, readItemsIfNone } from "./items"
 import { countMentions, mentionedItems, noteText } from "./mentions"
 import { isActive } from "./project"
 import { nameOf } from "./texts"
-import type { ItemList } from "./types"
+import type { ItemList, ListedItem } from "./types"
 
 /** How many of the items mentioned in the conversation can be picked. */
 const SHOWN = 20
@@ -44,6 +44,14 @@ function argumentsOf(command: string): string {
     return /<command-args>([\s\S]*)<\/command-args>/.exec(command)?.[1] ?? ""
 }
 
+/** The key of the list to pick from. */
+export const PICK = "pick"
+
+/** The items that can be picked: none before the project's items were read. */
+export async function itemsToPick($: EngineInterface): Promise<ListedItem[]> {
+    return (await mentionedItems($, await knownItems($))).slice(0, SHOWN)
+}
+
 /** The list a person picks an item from with Up, Down and Enter. */
 export async function pickerOf(
     $: EngineInterface,
@@ -54,7 +62,7 @@ export async function pickerOf(
     if (list.readAt === null && list.problem === null) {
         return <Text>Reading the project's items…</Text>
     }
-    const items = (await mentionedItems($, list)).slice(0, SHOWN)
+    const items = await itemsToPick($)
     if (items.length === 0) {
         return (
             <Text>
@@ -66,7 +74,7 @@ export async function pickerOf(
     }
     return (
         <Select
-            key="pick"
+            key={PICK}
             autoFocus
             label="Pick an item"
             options={items.map(({ id, stage }) => ({

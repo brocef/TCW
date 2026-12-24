@@ -228,11 +228,12 @@ Everything works from the keyboard, and the keys are shown at the top: Tab and E
 open a document or a related item, `b` goes back, `r` reads the item again, and
 Escape closes it, or returns to the prompt where the item is beside the chat. `n` and `p`
 turn the parts of a very long document, and `w` gives a small view the whole window. While you
-type in the prompt, these keys do not reach the item: empty the prompt and press Ctrl+X, then
-Tab, to move there. After that, Ctrl+X, then X closes it. Your text is never changed.
+type in the prompt, these keys do not reach the item: press Ctrl+X, then Tab, to move there, also
+with text in the prompt. After that, Ctrl+X, then X closes it. Your text is never changed.
 
-Before Claude Code 2.1.334 an item cannot take the whole window, so in a narrow terminal
-it stays in a small box above the prompt and `w` is not offered. Before 2.1.337 the title
+Before Claude Code 2.1.334, and in any version while fullscreen display mode is off, an item
+cannot take the whole window. In a narrow terminal, or with that mode off in one of any width, it
+then stays in a small box above the prompt, and `w` is not offered. Before 2.1.337 the title
 and the keys scroll away with the rest.
 
 What is shown is as fresh as the time beside it. Nothing is read on a timer, so press
@@ -248,6 +249,8 @@ Five settings of the `tcw` plugin, all on, are in Claude Code's `/config` menu:
 | Questions list         | no [list of questions](#claudes-open-questions-in-view), and nothing added for it                                       |
 | Progress of work       | nothing in the footer, no `/tcw-progress`, and [nothing told to your other sessions](#following-work-in-progress)       |
 | List for choices       | no line in the chat, no `/tcw-choices`, and [a choice](#answering-a-choice-about-several-items) is answered in the chat |
+
+A view that is open when you turn off its setting, or all of them, closes.
 
 In a folder that belongs to no TCW project, nothing appears.
 
@@ -333,8 +336,8 @@ message stands above the last list. If you are on an entry when the new list com
 stands elsewhere now; if it is gone, you are back in the field. When a project that yours inherits from is not on this computer, you see
 your project's own terms and capabilities under the message.
 
-Before Claude Code 2.1.334, and in a narrow terminal, the list is in a box of six rows above the prompt,
-which holds two or three entries. There it is quicker to type a word than to scroll. In that box the line that
+In a narrow terminal before Claude Code 2.1.334, and in any version while fullscreen display mode is off, the
+list is in a small box above the prompt. In a window of 24 rows it holds only a few entries. There it is quicker to type a word than to scroll. In that box the line that
 names the keys is at the end of the list, and so is the whole of a long message; its beginning is at the top.
 Before 2.1.337, Page Up and Page Down scroll only once an entry has the keyboard.
 
@@ -433,7 +436,7 @@ Type your answer there. The question you are at shows its background, and these 
 | Page Up, Page Down | scroll                                                                                       |
 | Escape             | closes the list, or gives the keyboard back to the prompt when the list is beside the chat   |
 
-Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
+Beside the chat, Ctrl+X then Tab brings the keyboard back to the list, also with your answers in the prompt.
 
 - **Sending.** In the prompt, each answer stands on a line of its own, such as `1.1. Yes`. Read them,
   change what you like, and send them with Enter. Nothing is sent before that. The text ends with a line
@@ -621,6 +624,11 @@ Up, Down: choose · Enter: answer · Esc: close, answers are kept
   before that. Text that you had in the prompt stays, and typing 1 again after a change replaces the lines
   put there before. The plugin reads the prompt box, only when you type 1. If you press 1 twice, the second 1 stands
   on a line of its own: delete it before you send.
+- **After you sent it,** the last page still says when your answers were put in the prompt. The plugin does not
+  follow whether you sent them.
+- **To send these answers and those to [Claude's open questions](#answering-in-the-list) in one message,** put the first in the
+  prompt, then press Ctrl+S, with which Claude Code sets your text aside, and type the command of the other list. Your text is then back in the
+  prompt, which has the keyboard: press Ctrl+X, then Tab before you answer, since Enter would send the unfinished message.
 - **While Claude works,** `/tcw-choices` waits, and the list opens when Claude has finished. A key meant for the
   list then does not answer a permission question. A subagent in the background can still ask one while the list
   is open; see [Permission questions while you use a view](#permission-questions-while-you-use-a-view).

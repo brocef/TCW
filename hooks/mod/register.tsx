@@ -24,6 +24,7 @@ import {
     addCommand,
     addProgressCommand,
     addQuestionsCommand,
+    closeLeftOpen,
     closeOn,
     drawPane,
     followKeyboard,
@@ -67,8 +68,7 @@ export const register: Register = (on, options) => {
     on("session.start", async ($, e, next) => {
         if (e.surface !== null && isOn)
             await start($, hasQuestions, hasProgress, hasChoices)
-        // Other sessions may still read what this one wrote before it was turned off.
-        else if (e.surface !== null) void removeOwnEntry($)
+        else if (e.surface !== null) leave($)
         return next(e)
     })
 
@@ -76,7 +76,7 @@ export const register: Register = (on, options) => {
     // `claude -p` no screen ever does, so nothing starts there.
     on("session.attach", async ($, e, next) => {
         if (isOn) await start($, hasQuestions, hasProgress, hasChoices)
-        else void removeOwnEntry($)
+        else leave($)
         return next(e)
     })
     if (!isOn) return
@@ -124,6 +124,15 @@ export const register: Register = (on, options) => {
         drawLabel(on)
         openProgress(on)
     }
+}
+
+/**
+ * What is left to do with all of this turned off, perhaps just now: other sessions may still
+ * read what this one wrote before, and the pane may still be open.
+ */
+function leave($: EngineInterface): void {
+    void removeOwnEntry($)
+    void closeLeftOpen($)
 }
 
 async function start(

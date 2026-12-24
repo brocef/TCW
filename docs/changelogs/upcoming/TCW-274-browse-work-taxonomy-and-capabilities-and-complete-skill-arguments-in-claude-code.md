@@ -13,5 +13,5 @@
 
 ## Internal
 
-- `changed.ts` tells the pane that a list changed, and `stayOnEntry` in `browse.tsx` then keeps the keyboard on its entry. An entry's key holds its place in the list, and a field's key the time at which its list was opened.
+- `changed.ts` tells the pane that a list changed, and `stayOnEntry` in `browse.tsx` then keeps the keyboard on its entry. An entry's key holds its place in the list, and a field's key the time at which its list was opened. `goToField` puts the keyboard in the field when a list is opened, whatever the pane showed before.
 - `turns.ts` holds the rule for reads that must not overlap, `tools.tsx` the pane's shared buttons.

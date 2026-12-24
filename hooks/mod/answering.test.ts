@@ -898,15 +898,18 @@ describe("the answers in the prompt", () => {
         expect(await enter("2.2#0", 59)).toBe("top line")
     })
 
-    test("nobody is told to empty the prompt then", async ($, on) => {
+    test("the way back to the list is told also then, and nobody is told to empty the prompt", async ($, on) => {
         const { five, open, write, text, place } = answering(on)
         await five($)
         await open($)
         place.now = "dock"
         await write($, "1.1", "Yes")
-        expect(await text($, AWAY)).toContain("empty the prompt")
-        await write($, "put", "1")
-        expect(await text($, AWAY)).not.toContain("empty the prompt")
+        for (const typed of [null, "1"]) {
+            if (typed !== null) await write($, "put", typed)
+            const shown = await text($, AWAY)
+            expect(shown).toContain("To use the keys here, press Ctrl+X")
+            expect(shown).not.toContain("empty the prompt")
+        }
     })
 
     test("an answer changed after that is not in the prompt, and takes the place of the old one", async ($, on) => {

@@ -375,6 +375,24 @@ async function readFile($: EngineInterface, path: string): Promise<void> {
     })
 }
 
+/**
+ * Puts the keyboard on an element of the pane, by its key, and answers whether it is there.
+ * Claude Code does so only while the pane has the keyboard. It waits for an element that the
+ * next drawing brings.
+ */
+export async function moveKeyboard(
+    $: EngineInterface,
+    key: string
+): Promise<boolean> {
+    try {
+        const moved = await $.ui.focus({ requestId: PANE, key })
+        return moved.deny === undefined
+    } catch {
+        // Where a mod cannot move the keyboard, the person does.
+        return false
+    }
+}
+
 /** A new place is read from its top. Where a surface cannot scroll, it just stays. */
 export async function scrollToTop($: EngineInterface): Promise<void> {
     try {

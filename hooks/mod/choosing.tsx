@@ -4,7 +4,7 @@ import { itemName, labelOf, messageOf, rowsOf, withPick } from "./choices"
 import { itemNamed, knownItems } from "./items"
 import { UNREADABLE, changeChoice, keptChoice } from "./noticing"
 import { putInPrompt } from "./prompt"
-import { PANE } from "./reading"
+import { moveKeyboard } from "./reading"
 import { clean, rowsOfWords, timeOf } from "./texts"
 import { withoutKeyboard } from "./tools"
 import type { AskedChoice, Choosing, ItemList } from "./types"
@@ -37,17 +37,9 @@ function keyOf({ shown, at, visits }: Choosing): string {
         : `put#${visits}`
 }
 
-/**
- * Puts the keyboard in the list, or in the line on the final page. Where the pane beside the
- * chat showed another view, `autoFocus` alone does not do that.
- */
-export async function goToChoice($: EngineInterface): Promise<void> {
-    const key = keyOf(await keptChoice($))
-    try {
-        await $.ui.focus({ requestId: PANE, key })
-    } catch {
-        // Where a mod cannot move the keyboard, the person does.
-    }
+/** Puts the keyboard in the list, or in the line on the final page, and answers whether it is. */
+export async function goToChoice($: EngineInterface): Promise<boolean> {
+    return moveKeyboard($, keyOf(await keptChoice($)))
 }
 
 /** How the pane is on screen. */
@@ -278,7 +270,6 @@ function finalPageOf(
         ))
     // Claude Code does not bring a line below the pane's edge into view.
     const fits = heightOf([...counts, ...said], columns) < rows
-    const isPut = isStillPut(now, text)
     return (
         <Box flexDirection="column">
             {fits && linesOf(counts, true)}
@@ -286,8 +277,7 @@ function finalPageOf(
             <Box flexDirection="column" flexShrink={0}>
                 {line}
                 {newerLine(parts, now)}
-                {/* With the answers in the prompt, nobody should be told to empty it. */}
-                {!isFocused && !isPut && withoutKeyboard({ Text })}
+                {!isFocused && withoutKeyboard({ Text })}
             </Box>
             {!fits && (
                 <Box

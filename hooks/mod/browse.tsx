@@ -5,9 +5,9 @@ import { knownItems } from "./items"
 import { capabilityListing, termListing, workListing } from "./lists"
 import type { Group, Listing } from "./lists"
 import {
-    PANE,
     findInList,
     keepFind,
+    moveKeyboard,
     placeOf,
     scrollToTop,
     shownInPane,
@@ -101,8 +101,20 @@ export async function noteKeyboard(
 
 /** Puts the keyboard on an element. Claude Code does not tell a mod of its own moves. */
 async function giveKeyboard($: EngineInterface, key: string): Promise<void> {
-    const moved = await $.ui.focus({ requestId: PANE, key })
-    if (moved.deny === undefined) await noteKeyboard($, key)
+    if (await moveKeyboard($, key)) await noteKeyboard($, key)
+}
+
+/**
+ * Puts the keyboard in the field of a list that was just opened, and answers whether it is.
+ * If it is not yet, it starts there once the pane has it, and a letter is then typed.
+ */
+export async function goToField(
+    $: EngineInterface,
+    place: ListPlace
+): Promise<boolean> {
+    const key = keyOfField(place)
+    await noteKeyboard($, key)
+    return moveKeyboard($, key)
 }
 
 /** The entries of a list that are drawn, from top to bottom. */

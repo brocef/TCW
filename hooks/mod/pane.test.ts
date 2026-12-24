@@ -309,8 +309,49 @@ describe("opening an item", () => {
         await run($, "APP-2")
         const { words } = await drawn($, { isFocused: false })
         expect(await words()).toContain(
-            "What you type goes to the prompt. To use the keys here, empty the prompt and press Ctrl+X, then Tab. After that, Ctrl+X, then X closes this."
+            "What you type goes to the prompt. To use the keys here, press Ctrl+X, then Tab. After that, Ctrl+X, then X closes this."
         )
+    })
+})
+
+describe("the line of keys ends with what Escape does", () => {
+    const LONG =
+        "Up, Down, PgUp, PgDn: scroll if there is more · Tab, Enter: open"
+    const SHORT = "Up, Down, PgUp, PgDn: scroll · Tab, Enter: open"
+    /** The line and how it is cut, in a pane this wide at this place. */
+    const lineIn = async (
+        $: Engine,
+        on: On,
+        bodyColumns: number,
+        placement: string
+    ) => {
+        const { start, run } = session(on)
+        await start($)
+        await run($, "APP-2")
+        const { ui } = await drawn($, { bodyColumns, placement })
+        const line = (await ui.findAll({ type: "Text" })).find(({ text }) =>
+            text.includes("Esc: ")
+        )
+        return [line?.text, line?.props.wrap]
+    }
+
+    test("in the whole window, in full", async ($, on) => {
+        expect((await lineIn($, on, 80, "full"))[0]).toBe(
+            `${LONG} · Esc: close`
+        )
+    })
+
+    test("beside the chat at 160 columns, in fewer words", async ($, on) => {
+        const [line, wrap] = await lineIn($, on, 71, "dock")
+        expect(line).toBe(`${SHORT} · Esc: prompt`)
+        // In a narrower one it takes another row.
+        expect(wrap).toBe("wrap")
+    })
+
+    test("in the small box at 80 columns, in one row", async ($, on) => {
+        const [line, wrap] = await lineIn($, on, 76, "inline")
+        expect(line).toBe(`${SHORT} · Esc: close`)
+        expect(wrap).toBe("truncate-end")
     })
 })
 
