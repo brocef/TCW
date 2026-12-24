@@ -693,6 +693,7 @@ describe("the final page", () => {
         const shown = await words($)
         expect(shown).toContain("2  No answer")
         expect(shown).not.toContain("Put in the prompt")
+        expect(await words($, AWAY)).toContain(EMPTY_THE_PROMPT)
     })
     test("takes a 1 typed twice at once for one, and nothing but a 1", async ($, on) => {
         const { begin, answer, write, box } = choosing(on)
@@ -787,6 +788,17 @@ describe("the final page", () => {
         await enter($)
         await answer($, "keep")
         expect(await words($, DOCK)).toContain("You changed an answer since.")
+    })
+    test("tells of no change once the answer is the one of before again", async ($, on) => {
+        const { begin, answer, write, enter, words } = choosing(on)
+        await begin($)
+        await answer($, "keep", "discard")
+        await write($, "1", DOCK)
+        for (const value of ["keep", "discard"]) {
+            await enter($)
+            await answer($, value)
+        }
+        expect(await words($, DOCK)).toContain("Enter sends it.")
     })
     test("tells of an answer that was changed while the text was on its way", async ($, on) => {
         const { begin, answer, write, words, box, give, choiceNow } =
