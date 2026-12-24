@@ -1,6 +1,7 @@
 import type { EngineInterface, Register } from "claude-code"
 
-import { followKeyboard } from "./browse"
+import { followKeyboard, stayOnEntry } from "./browse"
+import { whenAListChanges } from "./changed"
 import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
 import { refreshItems, whenItemsChange } from "./items"
@@ -120,6 +121,7 @@ async function start(
     $.ui.invalidate("ui.render")
     await addCommand($)
     await addBrowseCommand($)
+    whenAListChanges(() => void stayOnEntry($))
     if (hasQuestions) {
         await addQuestionsCommand($)
         await registerTools($)

@@ -191,6 +191,14 @@ export function viewing(
                     : text
             )
     }
+    /** The field of a list. */
+    const field = async ($: Engine, more: object = {}) => {
+        const { ui } = await drawn($, more)
+        const [found] = await ui.findAll({ type: "Input" })
+        await ui.unmount()
+        if (found?.key === undefined) throw new Error("no field")
+        return { key: found.key, props: found.props }
+    }
     /** One element of the pane, by its key. */
     const element = async ($: Engine, key: string, more: object = {}) => {
         const { ui } = await drawn($, more)
@@ -213,8 +221,13 @@ export function viewing(
         await ui.unmount()
         return all
     }
-    /** Moves the keyboard to the element with this key, as Tab does. */
-    const tabTo = async ($: Engine, element: string) => {
+    /** Moves the keyboard, as Tab does, to the element with this key, or to a list's entry. */
+    const tabTo = async ($: Engine, name: string) => {
+        const element = (await order($)).find(
+            (key) =>
+                key === name || /^entry \d+ (.*)$/.exec(key ?? "")?.[1] === name
+        )
+        if (element === undefined) throw new Error(`no element ${name}`)
         await $.ui.focus({
             component: "Pane",
             requestId: "tcw",
@@ -232,8 +245,9 @@ export function viewing(
         return boxes.find(({ props }) => props.paddingTop !== undefined)?.props
             .paddingTop
     }
-    /** Presses Enter in the field with this key. */
-    const submit = async ($: Engine, key: string, value: string) => {
+    /** Presses Enter in the field of a list. */
+    const submit = async ($: Engine, value: string) => {
+        const { key } = await field($)
         const { ui } = await drawn($)
         await ui.input({ key, text: value, kind: "submit" } as never)
         await ui.unmount()
@@ -265,8 +279,9 @@ export function viewing(
         moves.push(`keyboard to ${e.element}`)
         return { value: {} } as never
     })
-    /** Types a text in the field with this key, which then holds nothing else. */
-    const fill = async ($: Engine, key: string, value: string) => {
+    /** Types a text in the field of a list, which then holds nothing else. */
+    const fill = async ($: Engine, value: string) => {
+        const { key } = await field($)
         const { ui } = await drawn($)
         await ui.input({ key, text: value, kind: "change" } as never)
         await ui.unmount()
@@ -293,6 +308,7 @@ export function viewing(
         submit,
         rows,
         element,
+        field,
         order,
         boxes,
         tabTo,

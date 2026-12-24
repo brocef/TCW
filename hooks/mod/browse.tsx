@@ -17,7 +17,7 @@ import { clean, cutTo, eitherOf, timeOf } from "./texts"
 import { withoutKeyboard } from "./tools"
 import type { ListPlace, Place } from "./types"
 
-type Drawn = Pick<Elements["terminal"], "Box" | "Text" | "Button" | "Input">
+type Parts = Pick<Elements["terminal"], "Box" | "Text" | "Button" | "Input">
 
 /**
  * The key of a list's field. It is another one each time the field is given a text: Claude
@@ -26,7 +26,20 @@ type Drawn = Pick<Elements["terminal"], "Box" | "Text" | "Button" | "Input">
 const FIND = "find"
 
 function keyOfField({ field }: ListPlace): string {
-    return `${FIND} ${field.times}`
+    return `${FIND} ${field.number}`
+}
+
+/** An entry that is drawn, and its place among all that are, from 0. */
+type Drawn = { id: string; at: number }
+
+/**
+ * The key of an entry's button. It is another one when the entry has another place, so that
+ * Claude Code waits for that drawing before it moves the keyboard there.
+ */
+const ENTRY = "entry"
+
+function keyOfEntry({ id, at }: Drawn): string {
+    return `${ENTRY} ${at} ${id}`
 }
 
 /** The columns at the right that Claude Code 2.1.357 keeps of those it says a pane has. */
@@ -63,6 +76,14 @@ const keyboard = atom(
     { shape: "keyboard-1" }
 )
 
+const ENTRY_KEY = new RegExp(`^${ENTRY} (\\d+) (.+)$`)
+
+/**
+ * The entry that the keyboard is on. It is no atom, since each move would then draw the
+ * whole list again.
+ */
+let held: Drawn | null = null
+
 /** Follows whether the keyboard is in a list's field or on one of its entries. */
 export function followKeyboard(on: On): void {
     on("ui.focus", { requestId: PANE }, async ($, e, next) => {
@@ -76,12 +97,13 @@ async function noteKeyboard(
     $: EngineInterface,
     element: string | undefined
 ): Promise<void> {
-    // An entry's key is its full identifier, and no other key holds a slash.
+    const [, place, id] = ENTRY_KEY.exec(element ?? "") ?? []
+    held = id === undefined ? null : { id, at: Number(place) }
     const at = element?.startsWith(`${FIND} `)
         ? "field"
-        : element?.includes("/")
-          ? "entry"
-          : "other"
+        : held === null
+          ? "other"
+          : "entry"
     if ((await read($, keyboard)) !== at) await update($, keyboard, () => at)
 }
 
@@ -89,6 +111,13 @@ async function noteKeyboard(
 async function giveKeyboard($: EngineInterface, key: string): Promise<void> {
     const moved = await $.ui.focus({ requestId: PANE, key })
     if (moved.deny === undefined) await noteKeyboard($, key)
+}
+
+/** The entries of a list that are drawn, from top to bottom. */
+function drawnOf({ groups }: Listing): Drawn[] {
+    return groups
+        .flatMap(({ entries }) => entries)
+        .map(({ id }, at) => ({ id, at }))
 }
 
 /** How the pane is on screen, and what its place adds to the list. */
@@ -119,26 +148,46 @@ export async function returnToList($: EngineInterface): Promise<boolean> {
     const place = placeOf(await shownInPane($))
     if (place?.kind !== "list") return false
     const { listing } = await listOf($, place)
-    const isThere = listing.groups.some(({ entries }) =>
-        entries.some(({ id }) => id === place.opened)
-    )
+    const entry = drawnOf(listing).find(({ id }) => id === place.opened)
     await giveKeyboard(
         $,
-        isThere && place.opened !== null ? place.opened : keyOfField(place)
+        entry === undefined ? keyOfField(place) : keyOfEntry(entry)
     )
     return true
+}
+
+/**
+ * Keeps the keyboard on its entry when the list on screen has changed, or puts it in the
+ * field when that entry is gone. Claude Code keeps the keyboard's place by its number, so
+ * another entry would have it. Nothing moves while the keyboard is elsewhere.
+ */
+export async function stayOnEntry($: EngineInterface): Promise<void> {
+    const before = held
+    const place = placeOf(await shownInPane($))
+    if (before === null || place?.kind !== "list") return
+    const entries = drawnOf((await listOf($, place)).listing)
+    const now = entries.find(({ id }) => id === before.id)
+    // The person may have moved it meanwhile.
+    if (held !== before || now?.at === before.at) return
+    // Refused while the keys go to the prompt. Coming back from there starts in the field.
+    await giveKeyboard(
+        $,
+        now === undefined ? keyOfField(place) : keyOfEntry(now)
+    )
 }
 
 /** Draws a list: its title, the field that narrows it, and its entries under headings. */
 export async function drawList(
     $: EngineInterface,
-    { Box, Text, Button, Input }: Drawn,
+    { Box, Text, Button, Input }: Parts,
     frame: ListFrame
 ): Promise<RenderElement> {
     const { place, isFixed, isInline } = frame
     const { listing, readAt, problem } = await listOf($, place)
     const at = await read($, keyboard)
-    const first = listing.groups[0]?.entries[0]
+    const drawn = drawnOf(listing)
+    const [first] = drawn
+    const keyOf = new Map(drawn.map((entry) => [entry.id, keyOfEntry(entry)]))
     const words = LISTS[place.of]
     const isFirstRead = readAt === null && problem === null
 
@@ -210,7 +259,8 @@ export async function drawList(
                 }}
                 onSubmit={async () => {
                     await keepFind($)
-                    if (first !== undefined) await giveKeyboard($, first.id)
+                    if (first !== undefined)
+                        await giveKeyboard($, keyOfEntry(first))
                 }}
             />
         </Box>
@@ -243,7 +293,7 @@ export async function drawList(
                     {group.entries.map(({ id, lines, depth, place: to }) => (
                         <Box key={id} flexDirection="column" flexShrink={0}>
                             <Button
-                                key={id}
+                                key={keyOf.get(id) ?? id}
                                 plain
                                 onPress={() => frame.open(id, to)}
                             >

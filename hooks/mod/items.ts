@@ -1,6 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
+import { aListChanged } from "./changed"
 import { countMentions } from "./mentions"
 import { readList, readProject } from "./tcw"
 import { showsLinks } from "./terminals"
@@ -133,6 +134,7 @@ async function readItems($: EngineInterface): Promise<ItemList> {
               }
             : { ...last, problem: answer.problem }
     )
+    aListChanged()
     tell(list)
     await countMentions($, list)
     return list
@@ -148,10 +150,12 @@ export async function correctItem(
 ): Promise<ItemList> {
     const read = { id, key, title, stage, priority, tags, blockedBy }
     corrected.set(id, read)
-    return update($, items, (last) => ({
+    const list = await update($, items, (last) => ({
         ...last,
         items: last.items.map((item) =>
             item.id === id ? { ...item, ...read } : item
         ),
     }))
+    aListChanged()
+    return list
 }

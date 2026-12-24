@@ -113,7 +113,7 @@ describe("the field", () => {
         session.all.list = () => json(MANY)
         await session.start($)
         await session.type($, "tcw-browse")
-        await session.fill($, "find 0", text)
+        await session.fill($, text)
         return session
     }
 
@@ -129,20 +129,24 @@ describe("the field", () => {
     })
 
     test("is not given what is typed: that would replace the letters typed since", async ($, on) => {
-        const { element, fill } = await typed($, on, "ord")
-        const before = await element($, "find 0")
-        expect(before?.props.value).toBe("")
-        await fill($, "find 0", "orders")
-        expect((await element($, "find 0"))?.props.value).toBe("")
+        const { field, fill } = await typed($, on, "ord")
+        const before = await field($)
+        expect(before.props.value).toBe("")
+        await fill($, "orders")
+        const after = await field($)
+        expect([after.key, after.props.value]).toEqual([before.key, ""])
     })
 
     test("keeps its text on Enter, which would empty it", async ($, on) => {
-        const { submit, element } = await typed($, on, "zebra")
-        for (const times of [0, 1]) {
-            await submit($, `find ${times}`, "zebra")
-            const field = await element($, `find ${times + 1}`)
-            expect(field?.props.value).toBe("zebra")
+        const { submit, field } = await typed($, on, "zebra")
+        const keys = [(await field($)).key]
+        for (const _ of [1, 2]) {
+            await submit($, "zebra")
+            const { key, props } = await field($)
+            expect(props.value).toBe("zebra")
+            keys.push(key)
         }
+        expect(new Set(keys).size).toBe(3)
     })
 
     test("says so when nothing matches, and names no key for an entry", async ($, on) => {
@@ -154,21 +158,24 @@ describe("the field", () => {
     })
 
     test("has the keyboard first, and no button stands between it and the first entry", async ($, on) => {
-        const { start, type, element, order } = browsing(on)
+        const { start, type, field, order } = browsing(on)
         await start($)
         await type($, "tcw-browse")
-        expect((await element($, "find 0"))?.props.autoFocus).toBe(true)
+        const { key, props } = await field($)
+        expect(props.autoFocus).toBe(true)
         const keys = await order($)
-        expect(keys[keys.indexOf("find 0") + 1]).toBe(
-            "app.work/APP-2-sort-orders"
+        expect(keys[keys.indexOf(key) + 1]).toBe(
+            "entry 0 app.work/APP-2-sort-orders"
         )
     })
 
     test("gives the keyboard to the first entry on Enter, and opens nothing", async ($, on) => {
         const { submit, moves, rows } = await typed($, on, "orders")
         moves.length = 0
-        await submit($, "find 0", "orders")
-        expect(moves).toEqual([`keyboard to app.work/APP-4-print-orders`])
+        await submit($, "orders")
+        expect(moves).toEqual([
+            `keyboard to entry 0 app.work/APP-4-print-orders`,
+        ])
         const shown = await rows($)
         expect(shown[0]).toBe("Work")
         // Claude Code does not tell a mod of a move that the mod itself makes.
@@ -178,8 +185,151 @@ describe("the field", () => {
     test("does nothing on Enter when nothing matches", async ($, on) => {
         const { submit, moves } = await typed($, on, "zebra")
         moves.length = 0
-        await submit($, "find 0", "zebra")
+        await submit($, "zebra")
         expect(moves).toEqual([])
+    })
+})
+
+describe("/tcw-browse again, while the pane is still there", () => {
+    for (const [name, args] of [
+        ["with another list", "taxonomy"],
+        ["with the same list", "work"],
+    ] as const)
+        test(`${name} has an empty field, and not the one with the old text`, async ($, on) => {
+            const { start, type, fill, field, clock, rows } = browsing(on)
+            await start($)
+            await type($, "tcw-browse")
+            const before = await field($)
+            await fill($, "zebra")
+            await clock.advance(1000)
+            await type($, "tcw-browse", args)
+            const after = await field($)
+            expect(after.key).not.toBe(before.key)
+            expect(after.props.value).toBe("")
+            expect((await rows($)).join(" ")).not.toContain("zebra")
+        })
+
+    test("also after /clear, which empties what the mod kept", async ($, on) => {
+        const { start, type, field, clock, forget } = browsing(on)
+        await start($)
+        await type($, "tcw-browse")
+        const before = await field($)
+        forget("pane")
+        await clock.advance(1000)
+        await type($, "tcw-browse")
+        expect((await field($)).key).not.toBe(before.key)
+    })
+})
+
+describe("when the list changes while the keyboard is on an entry", () => {
+    /** The keyboard is on APP-1, the second of three entries. */
+    const onOrders = async ($: Engine, on: On) => {
+        const session = browsing(on)
+        session.all.list = () => json(MANY_IN_SPEC)
+        await session.start($)
+        await session.type($, "tcw-browse")
+        await session.tabTo($, ORDERS)
+        session.moves.length = 0
+        return session
+    }
+    const MANY_IN_SPEC = {
+        items: [
+            record("APP-2", "Sort orders"),
+            record("APP-1", "Orders"),
+            record("APP-4", "Print orders"),
+        ],
+    }
+    const URGENT = record("APP-9", "Urgent", { priority: "highest" })
+    const MORE = { items: [...MANY_IN_SPEC.items, URGENT] }
+
+    test("it stays on that entry, by r", async ($, on) => {
+        const { press, all, moves, order } = await onOrders($, on)
+        all.list = () => json(MORE)
+        await press($, "read again")
+        expect(moves).toEqual([`keyboard to entry 2 ${ORDERS}`])
+        expect(await order($)).toContain(`entry 2 ${ORDERS}`)
+    })
+
+    test("and by a command that an agent ran, time after time", async ($, on) => {
+        const { run, all, moves } = await onOrders($, on)
+        all.list = () => json(MORE)
+        await run($, "tcw work new x")
+        all.list = () => json(MANY_IN_SPEC)
+        await run($, "tcw work discard APP-9 --reason x")
+        expect(moves).toEqual([
+            `keyboard to entry 2 ${ORDERS}`,
+            `keyboard to entry 1 ${ORDERS}`,
+        ])
+    })
+
+    test("it is not moved when the entry has the same place", async ($, on) => {
+        const { press, all, moves } = await onOrders($, on)
+        all.list = () => json({ items: MANY_IN_SPEC.items.slice(0, 2) })
+        await press($, "read again")
+        expect(moves).toEqual([])
+    })
+
+    test("it goes to the field when the entry is gone", async ($, on) => {
+        const { press, all, moves, field, rows } = await onOrders($, on)
+        all.list = () => json({ items: [MANY_IN_SPEC.items[0], URGENT] })
+        await press($, "read again")
+        expect(moves).toEqual([`keyboard to ${(await field($)).key}`])
+        expect((await rows($)).join("\n")).toContain("Type to find")
+    })
+
+    test("it stays in the field, and on a button", async ($, on) => {
+        const { run, all, moves, field, tabTo } = await onOrders($, on)
+        await tabTo($, (await field($)).key)
+        moves.length = 0
+        all.list = () => json(MORE)
+        await run($, "tcw work new x")
+        await tabTo($, "read again")
+        moves.length = 0
+        all.list = () => json(MANY_IN_SPEC)
+        await run($, "tcw work new x")
+        expect(moves).toEqual([])
+    })
+
+    test("it stays where the person moved it while the list was read", async ($, on) => {
+        const { press, all, moves, clock, tabTo } = await onOrders($, on)
+        all.list = async () => {
+            await clock.sleep(5000)
+            return json(MORE)
+        }
+        await press($, "read again", false)
+        await tabTo($, "app.work/APP-4-print-orders")
+        moves.length = 0
+        await clock.advance(5000)
+        expect(moves).toEqual([
+            "keyboard to entry 3 app.work/APP-4-print-orders",
+        ])
+    })
+
+    test("it stays in what was opened meanwhile", async ($, on) => {
+        const { press, all, moves, clock } = await onOrders($, on)
+        all.list = async () => {
+            await clock.sleep(5000)
+            return json(MORE)
+        }
+        await press($, "read again", false)
+        await press($, "APP-1  Orders")
+        moves.length = 0
+        await clock.advance(5000)
+        expect(moves).toEqual([])
+    })
+
+    test("it stays on an entry that was opened and left, and whose answer gives it another place", async ($, on) => {
+        const { press, all, moves, clock } = await onOrders($, on)
+        const item = record("APP-1", "Orders", { priority: "highest" })
+        all.show = async () => {
+            await clock.sleep(5000)
+            return json({ item, request: "", comments: [], documents: [] })
+        }
+        await press($, "APP-1  Orders", false)
+        await press($, "back", false)
+        expect(moves.at(-1)).toBe(`keyboard to entry 1 ${ORDERS}`)
+        await clock.advance(5000)
+        expect(moves.at(-1)).toBe(`keyboard to entry 0 ${ORDERS}`)
     })
 })
 
@@ -198,7 +348,7 @@ describe("the line of keys names only what does something where the keyboard is"
     })
 
     test("on an entry", async ($, on) => {
-        const { start, type, rows, tabTo, element, order } = browsing(on)
+        const { start, type, rows, tabTo, element, field, order } = browsing(on)
         await start($)
         await type($, "tcw-browse")
         const before = await order($)
@@ -212,7 +362,7 @@ describe("the line of keys names only what does something where the keyboard is"
         expect(keysOf(await rows($))).toBe(
             "read again | Enter: open · Tab, Shift+Tab: move · Esc: close"
         )
-        await tabTo($, "find 0")
+        await tabTo($, (await field($)).key)
         expect(keysOf(await rows($))).toContain("Type to find")
         // On a button, Enter opens nothing.
         await tabTo($, "read again")
@@ -268,7 +418,7 @@ describe("an entry", () => {
             browsing(on)
         await start($)
         await type($, "tcw-browse")
-        await fill($, "find 0", "number")
+        await fill($, "number")
         await press($, "APP-3  Number orders")
         expect(shows()).toEqual([NUMBERS])
         expect((await rows($)).join("\n")).toContain("People cannot find")
@@ -278,12 +428,12 @@ describe("an entry", () => {
         const shown = await rows($)
         expect(shown).toContain("Find number")
         expect(shown).toContain("  APP-3  Number orders")
-        expect(moves).toEqual([`keyboard to ${NUMBERS}`])
+        expect(moves).toEqual([`keyboard to entry 0 ${NUMBERS}`])
         expect(lists()).toBe(read)
     })
 
     test("that is no longer there gives the keyboard to the field", async ($, on) => {
-        const { start, type, press, moves, all, run } = browsing(on)
+        const { start, type, press, moves, all, run, field } = browsing(on)
         await start($)
         await type($, "tcw-browse")
         await press($, "APP-1  Orders")
@@ -291,7 +441,7 @@ describe("an entry", () => {
         await run($, "tcw work discard APP-1 --reason x")
         moves.length = 0
         await press($, "back")
-        expect(moves).toEqual(["keyboard to find 1"])
+        expect(moves).toEqual([`keyboard to ${(await field($)).key}`])
     })
 
     test("has lines cut to the pane, with room for what Claude Code keeps", async ($, on) => {
@@ -339,7 +489,7 @@ describe("a long list", () => {
         const before = await rows($)
         expect(before).toContain("plan · 100 of 150")
         expect(before.at(-1)).toBe("200 more: type a word to find them")
-        await fill($, "find 0", "match")
+        await fill($, "match")
         const shown = await rows($)
         expect(shown[1]).toContain("240 of 300")
         expect(shown.filter((row) => row.startsWith("  APP-"))).toHaveLength(

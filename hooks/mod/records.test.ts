@@ -3,7 +3,13 @@ import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
 import type { Reply } from "./testing"
-import { CAPABILITIES, TERMS, json, termRecord } from "./testing"
+import {
+    CAPABILITIES,
+    TERMS,
+    capabilityRecord,
+    json,
+    termRecord,
+} from "./testing"
 import { viewing } from "./testing-view"
 
 const INVOICE = "desktop.taxonomy/invoice"
@@ -121,7 +127,7 @@ describe("/tcw-browse taxonomy", () => {
         moves.length = 0
         await press($, "back")
         expect((await rows($))[0]).toBe("Taxonomy")
-        expect(moves).toEqual([`keyboard to ${INVOICE}`])
+        expect(moves).toEqual([`keyboard to entry 0 ${INVOICE}`])
         expect(asked()).toHaveLength(read)
     })
 
@@ -175,7 +181,7 @@ describe("/tcw-browse capabilities", () => {
             "  Supported  Print orders  from shared",
             "  no status  Sort orders",
         ])
-        await fill($, "find 0", "partial")
+        await fill($, "partial")
         expect(listed(await rows($))).toEqual([
             "windows · 1",
             "  Partial    Open a window",
@@ -343,6 +349,34 @@ describe("tcw is asked for terms and capabilities", () => {
             "show",
         ])
     })
+})
+
+describe("the keyboard stays on its entry when the list was read again", () => {
+    const LISTS = [
+        ["taxonomy", INVOICE, 1],
+        ["capabilities", "desktop.capabilities/windows/open-a-window", 1],
+    ] as const
+    for (const [list, id, place] of LISTS)
+        test(`in ${list}`, async ($, on) => {
+            const { open, press, tabTo, all, moves } = browsing(on)
+            await open($, list)
+            await tabTo($, id)
+            const more = {
+                terms: [
+                    termRecord("desktop", "account", "Account"),
+                    ...TERMS.terms,
+                ],
+                capabilities: [
+                    capabilityRecord("desktop", "accounts/a", "A", "Partial"),
+                    ...CAPABILITIES.capabilities,
+                ],
+                projects: TERMS.projects,
+            }
+            all.records = () => json(more)
+            moves.length = 0
+            await press($, "read again")
+            expect(moves).toEqual([`keyboard to entry ${place} ${id}`])
+        })
 })
 
 describe("while tcw is slow or fails", () => {

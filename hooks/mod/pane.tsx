@@ -220,7 +220,9 @@ export function openBrowse(on: On): void {
             kind: "list",
             of,
             find: "",
-            field: { text: "", times: 0 },
+            // The pane beside the chat may show this list already. Claude Code keeps what is
+            // typed in a field whose key stays the same.
+            field: { text: "", number: await $.clock.now() },
             opened: null,
         } as const
         return answerOf(await openPane($, place, e.presentation))

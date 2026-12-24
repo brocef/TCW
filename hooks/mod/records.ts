@@ -1,6 +1,7 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
+import { aListChanged } from "./changed"
 import { readCapabilities, readCapability, readTerm, readTerms } from "./tcw"
 import type { Answer } from "./tcw"
 import { inTurns } from "./turns"
@@ -68,6 +69,7 @@ export function refreshTerms($: EngineInterface): Promise<void> {
         const answer = await readTerms($)
         const readAt = await $.clock.now()
         await update($, terms, (last) => listAfter(last, answer, readAt))
+        aListChanged()
     })
 }
 
@@ -76,6 +78,7 @@ export function refreshCapabilities($: EngineInterface): Promise<void> {
         const answer = await readCapabilities($)
         const readAt = await $.clock.now()
         await update($, capabilities, (last) => listAfter(last, answer, readAt))
+        aListChanged()
     })
 }
 

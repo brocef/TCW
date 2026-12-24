@@ -510,7 +510,7 @@ describe("a place keeps what is said of its own subject only", () => {
         kind: "list",
         of: "work",
         find: "",
-        field: { text: "", times: 0 },
+        field: { text: "", number: 0 },
         opened: null,
     }
     const TERMS: Place = { ...WORK, of: "taxonomy" }

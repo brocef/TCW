@@ -117,7 +117,7 @@ function withList(
 ): Pane {
     const place = placeOf(last)
     if (place?.kind === "list" && isGiven)
-        change.field = { text: place.find, times: place.field.times + 1 }
+        change.field = { text: place.find, number: place.field.number + 1 }
     return place?.kind === "list"
         ? {
               ...last,

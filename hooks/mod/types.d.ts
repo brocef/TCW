@@ -110,9 +110,12 @@ export type ListPlace = {
     of: "work" | "taxonomy" | "capabilities"
     /** What the person typed to narrow it. */
     find: string
-    /** The text its field was last given, and how often it was given one. */
-    field: { text: string; times: number }
-    /** The entry that was opened from it last, by its button's key. */
+    /**
+     * The text its field was last given, and a number that is another one each time it is
+     * given one: at first the time at which the list was opened.
+     */
+    field: { text: string; number: number }
+    /** The full identifier of the entry that was opened from it last. */
     opened: string | null
 }
 
