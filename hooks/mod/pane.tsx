@@ -74,7 +74,7 @@ const SCROLLS_A_PART_SINCE = "2.1.337"
 /** The first in which a pane can take the whole window. In an older one it stays. */
 const FILLS_THE_WINDOW_SINCE = "2.1.334"
 /** The first in which Page Down scrolls a pane also while a field in it has the keyboard. */
-const SCROLLS_FROM_A_FIELD_SINCE = "2.1.334"
+const SCROLLS_FROM_A_FIELD_SINCE = "2.1.337"
 
 /** The Claude Code this is, or "0": one that cannot say its version is an old one. */
 let version = "0"

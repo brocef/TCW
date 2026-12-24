@@ -395,8 +395,8 @@ describe("the line of keys names only what does something where the keyboard is"
         expect(keysOf(await rows($))).toContain("PgUp, PgDn: scroll")
     })
 
-    test("but before 2.1.334 only once an entry has the keyboard", async ($, on) => {
-        const { start, type, rows, all, tabTo } = browsing(on, "2.1.333")
+    test("but before 2.1.337 only once an entry has the keyboard", async ($, on) => {
+        const { start, type, rows, all, tabTo } = browsing(on, "2.1.336")
         all.list = () => json(LONG)
         await start($)
         await type($, "tcw-browse")
