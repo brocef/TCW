@@ -97,7 +97,8 @@ prompt.
   "PgDn, PgUp: scroll" only when the chosen question does not fit. The lines that said to type a number in the
   prompt and named keys for scrolling go. Answering by number in the chat works as before.
 - The **top line** is a field too, for one key: typing 1 there puts the answers in the prompt (rule 4). It is always
-  there, and says "No answer written yet" when there is nothing to put.
+  there, and says "No answer written yet" when there is nothing to put. Where its words do not fit on one row, the
+  first sentence stands on a row above it.
 - Where the top can scroll away, as in a box of six rows, a line at the chosen question says from the start "After
   the last question: Enter, then 1 puts all in the prompt", with "2 written." before it once there are any.
 - Work items that questions are about are listed after the questions, and open as today.
@@ -153,6 +154,11 @@ prompt.
 - **When it is kept:** on leaving the field, on Enter, when the view closes, and when no key was pressed for a
   second. The question file is then written too. While the person types, the text is kept apart and nothing is
   drawn again: with a list near its longest, drawing at each letter lost letters in 2.1.299 (tested).
+- **A field that is being typed in is drawn with the text it had before,** also after its new text was kept. Claude
+  Code leaves the typed text alone then. With the new text, a key pressed at that moment was lost: of 26 letters
+  typed about a second apart, one was missing in 2.1.358 (tested). The field gets another text only when that is not what
+  the person typed there: an answer that was cut, or one from another terminal. When a message answers the question in
+  whose field the keyboard is, as one from a phone may, the field is emptied.
 - **Rows keep their place while the view has the keyboard.** Claude Code remembers the field by its place in the
   drawing, not by its name. When an agent closed question 1.1 while someone typed an answer to 2.1, the rest of
   the answer went to 2.2. When a button appeared above the fields, the rest of the typing went to the prompt (both
@@ -509,6 +515,24 @@ Tried on 2026-12-23 as the first step of the building, with the prototype, at 80
 - **Page Down in a field** did nothing in 2.1.334, 2.1.335 and 2.1.336, in the box and in the whole window, and
   scrolled in 2.1.337 and the newest. In `/tcw-browse` it did nothing in 2.1.334 and 2.1.336 either.
 
-Not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
+Found on 2026-12-24 while the view was built, in 2.1.358 unless said otherwise:
+
+- **Claude Code 2.1.358 refuses to keep a value of more than 100,000 characters,** and counts one more for each object
+  in it. The mod is not told in a way that the person sees. So `sizeOf` counts one more for each question and each
+  answer. 2.1.299 and 2.1.325 have no such limit on what they keep.
+- **The lists of several hundred answered questions** that were cut off before are drawn whole with the shorter line. The
+  implement round has the numbers.
+- **Claude Code does not tell a mod that a view was closed by the mod itself.** The strip then stayed away, so the mod
+  notes it.
+- **A long answer was drawn as one row that ended in "…"** from 2.1.337 on, also while it was typed, so the person did not
+  see what they wrote. It happens where a field stands in a part that scrolls by itself and has a space at its right.
+  The questions have no such space now, and beside the chat in a narrow window Enter is named with one word, "next".
+  A field without the keyboard still shows one row.
+- **An answer near 8,000 characters in 2.1.325, at 80x24,** leaves some rows of its text at the bottom of the list, over what
+  stands there. It can hide the line that says it was cut.
+- **When the keyboard comes back to the view** beside the chat, it is in the question it left, and `ui.focus` says so, in
+  2.1.299 too.
+
+Before the building, not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
 model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, an answer after `/compact`, and an
 answer whose question gets a new number when it is brought back.

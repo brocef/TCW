@@ -56,6 +56,20 @@ Steps 1 to 5 were built on 2026-12-23. Where this section and a step differ, thi
 - **`saveAnswers` does not look at `isForeign`:** such a file counts as none, and `writeList` leaves it alone.
 - **`$` in a test has no `$.prompt.read`.** `prompt.test.ts` gives `putInPrompt` one of its own. Through the mod, the stand-in `box` of `testing.ts` answers both calls.
 
+Steps 6 to 10 were built on 2026-12-23 and 24:
+
+- **Steps 6 and 7 are one commit.** The strip and the view ask each other whether the answers are in the prompt.
+- **`sizeOf` counts one more for each question and each answer,** as Claude Code 2.1.358 does; see the spec's notes.
+- **`endPut` became `noteSent`.** It also empties the field with the keyboard when the message answered its question.
+- **A field that is being typed in keeps the text it was given,** `textToGive` in `answering.tsx` and `isJustTyped` in `kept.ts`. The spec's rule 3 says why.
+- **A question is brought into view after it is drawn as the chosen one,** 30 and 200 milliseconds later. The background of the one before is gone only then, and with one wait after the move the chosen question was sometimes out of sight.
+- **`closesOnEscape` in the options of `drawQuestions` is `close`,** a function or null. It also notes that the pane is closed, since Claude Code does not tell a mod of what the mod closes itself.
+- **`isPut` is false when Claude Code did not say** whether the text arrived, and the top line then says to look.
+- **`isBeside` of the pane's atom is `isOpen`,** since the strip is away in every size.
+- **The part of the view that scrolls has no space at its right,** unlike the other views. The spec's notes say why.
+- **`cut` is also shown for an answer with no room at all.** `forgetCut` ends that at the next message that leaves nothing of it.
+- **The shorter line "Sent at 14:05." is followed by the text that the message did not have,** as the longer one is.
+
 ## The prototype
 
 The spec was tried with a throwaway mod. It is outside the repository, in the lead session's scratch folder, and the lead gives its path: `v11/hooks/mod/` is the design of the spec, and `trial/` holds the programs that drove it. Take the behaviour from it, and not the code as it stands: it has no tests, crams its lines, and differs from the spec here:
