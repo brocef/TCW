@@ -379,7 +379,34 @@ def test_the_guide_says_what_following_work_shows_shares_and_runs():
                  "first `claude` on your `PATH`", "`disableAgentView`", "2.1.333", "VS Code",
                  "`not moved`"):
         assert said in section, said
-    assert "Four settings of the `tcw` plugin" in guide
+    assert "Five settings of the `tcw` plugin" in guide
+    assert "five options are not yet set" in guide
+
+
+def test_the_guide_says_what_the_list_for_choices_does():
+    guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
+    section = guide.partition("## Answering a choice about several items ")[2].partition(" ## ")[0]
+    for said in ("`/tcw-choices`", "To answer from a list, type /tcw-choices",
+                 "never opens by itself", "two or more work items", "(this project's)",
+                 "What these options mean", "No answer now", "Go back", "More",
+                 "Type 1 there", "reads the prompt box, only when you type 1",
+                 "send it with Enter", "opens when Claude has finished",
+                 "Answer it in the chat", "Before 2.1.333", "a second time",
+                 "never a qa verdict", '"List for choices"', "keeps your answers"):
+        assert said in section, said
+
+
+def test_the_guide_says_how_long_a_permission_question_waits():
+    """The question used to take the keyboard at once, so the guide may not say that any more."""
+    guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
+    section = guide.partition("### Permission questions while you use a view ")[2].partition(" ## ")[0]
+    for said in ("1.5 seconds", "at most 8 seconds", "never answers it", "auto mode",
+                 "Enter or 1", "2.1.299 and 2.1.325", "Up and Down", "`PermissionRequest`",
+                 "`/tcw-questions`", "`/tcw-choices`", "`/tcw-browse`", "`/tcw-work-item`"):
+        assert said in section, said
+    for untrue in ("Look before you press Enter while Claude works",
+                   "in 2.1.299 and 2.1.325 it does not. The same can happen"):
+        assert untrue not in guide, untrue
 
 
 def test_no_shared_text_names_the_question_tools():

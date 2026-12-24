@@ -1,7 +1,8 @@
 What the TCW plugin adds inside Claude Code. It draws a pane beside or in place of the
 conversation, rows above the prompt, a label in the footer, and additions to replies. They
 show work items, terms and capabilities, one by one and in lists, all read through `tcw`; the
-questions that wait for the person, who can answer them there; and how work goes on: the item the session works on, its
+questions that wait for the person, who can answer them there; a [choice](tcw://tcw.taxonomy/choice) about several
+items, which the person answers from a list; and how work goes on: the item the session works on, its
 subagents, and the person's other sessions.
 For that each session keeps a short entry that all sessions of one Claude Code folder share.
 For the questions it also gives Claude two tools, a section in its instructions, and a note
