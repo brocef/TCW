@@ -473,10 +473,13 @@ implement round. "-": the criterion does not reach the rule. Nothing is built, s
 - **A field is remembered by its place.** Any later change to this view that adds something to choose above a field
   brings the fault back. Criterion 4 and a test of the order guard it.
 - **A dialog takes the keyboard.** Beside the chat and in the box, a permission question that comes up while someone
-  types waited until they left the view (tested). That holds in 2.1.358 once something was typed. With nothing typed, or
-  after Up and Down alone, the question takes the keyboard at once, and Enter or 1 meant for the view approves the
-  command. In 2.1.299 and 2.1.325 it does so after typing too (tested on 2026-12-24 in the box and beside the chat).
-  Nothing is built against it yet. In the whole window this was not tried.
+  types waited until they left the view (tested). That holds in 2.1.358 once a letter was typed in a field.
+- **A permission question can be answered by accident.** While Claude works, or a subagent in the background does, such a
+  question can take the keyboard from the view, and Enter or 1 then answers it with "Yes". In 2.1.358 that is so with
+  nothing typed, or after Up and Down alone; in 2.1.299 and 2.1.325 after typing too. In `/tcw-browse` and
+  `/tcw-work-item` Enter does the same (tested on 2026-12-24 in the box and beside the chat, those two in 2.1.358 only, and
+  not with a subagent). The guide says so. TCW-282 holds the question back while keys are pressed in the view, for all
+  views, as its first step. In the whole window this was not tried.
 - **A line that starts with a number and a point may be no answer,** such as "1.2. What would that cost?". The
   field is then emptied, but the view shows its text until the agent closes the question.
 - **The mod interface may change.** All calls stay in `hooks/mod/`.

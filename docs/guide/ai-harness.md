@@ -432,6 +432,10 @@ Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
   question are joined, and the later one counts. But a question that only one of them has can go,
   together with its answer, when you send a message in the other. When the lists are near the longest
   they can be, a terminal may also leave the other's answers out.
+- **Look before you press Enter while Claude works.** While Claude or a subagent in the background works, a
+  permission question can come up and take the keyboard from the list. Enter or 1, meant for the list, then
+  answers it with "Yes". In Claude Code 2.1.358 the question waits once you have typed a letter in a field; in
+  2.1.299 and 2.1.325 it does not. The same can happen in `/tcw-browse` and `/tcw-work-item`.
 - **Work items** that questions are about are listed after the questions. Enter opens one, and `b`
   returns.
 

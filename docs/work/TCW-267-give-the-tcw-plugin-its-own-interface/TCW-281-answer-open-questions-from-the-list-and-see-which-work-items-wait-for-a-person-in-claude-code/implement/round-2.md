@@ -41,7 +41,7 @@ branch `tcw-281-answers`, in commits `54854aaf9` and `f851a0782`. It is not merg
    | a letter 0.3 or 3 s before | Enter and 1 ran the command      | the question waited, and the keys went to the view |
 
    The box and beside the chat were alike. In `/tcw-browse` and `/tcw-work-item`, which are merged, Enter ran it too (newest).
-   The spec said that such a question waits, and is corrected. What to do about it is for the lead session to decide.
+   The spec said that such a question waits, and is corrected. Decided by the lead session: TCW-282 holds the question back while keys are pressed in the view, for all views, as its first step. This item does not wait for it, and names the limit in the spec and the guide.
 
 ## Test results
 
@@ -100,7 +100,9 @@ answer, and is unchanged. Nothing that Claude is told changed.
 
 Besides those of round 1:
 
-- A permission question can take the keyboard from the view, and a key meant for the view then approves the command.
+- While Claude works, or a subagent in the background does, a permission question can take the keyboard from the view, and
+  Enter or 1 then answers it with "Yes". In 2.1.358 it waits after a letter was typed in a field. This is so for
+  `/tcw-browse` and `/tcw-work-item` too. TCW-282 will change it.
 - An extra 1 that the person leaves in the prompt is sent as a line "1".
 - After a queued message is taken back and deleted, its questions say that they were answered, and the view has no copy of
   the text. They stay open and can be answered again.
