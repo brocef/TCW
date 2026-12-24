@@ -60,12 +60,13 @@ export function holdQuestions(on: On): void {
         if (verdict.decision === "ask" && e.tool_use_id !== undefined) {
             try {
                 const mode = await modeOf($)
-                // The approver is who can answer this call. The mode is the session's, and a
-                // subagent can have one of its own. Each version that tells the mode names
-                // the approver too; 2.1.299 does neither.
+                // The approver is who can answer this call: the person, or a host, which is
+                // a program that shows the person the question. Without one nobody can. The
+                // mode is the session's, and a subagent can have one of its own. Each version
+                // that tells the mode names the approver too; 2.1.299 does neither.
                 const isAsked =
                     mode === undefined ||
-                    (e.approver === "person" &&
+                    (e.approver !== undefined &&
                         (mode !== "auto" || isForPerson(e.tool, verdict)))
                 if (isAsked)
                     await waitForPause($, next.signal, mode === undefined)

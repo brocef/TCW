@@ -138,8 +138,8 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 
 **After review round 2.** `review/round-2.md` has the reasons:
 
-- **`holdQuestions` goes by `approver` in the input of `tool.check`.** Where the mode is known, a call is held only when the
-  approver is "person", and in auto mode only when `isForPerson` says so too, since there the approver is "person" for every "ask".
+- **`holdQuestions` goes by `approver` in the input of `tool.check`.** Where the mode is known, a call is held only when it
+  has an approver, "person" or "host" (`review/round-3.md`), and in auto mode only when `isForPerson` says so too, since there every "ask" has one.
   Where the mode is not known, nothing changes: each "ask" is held, for 8 seconds a turn in all.
 
 ## What the builder must know of Claude Code

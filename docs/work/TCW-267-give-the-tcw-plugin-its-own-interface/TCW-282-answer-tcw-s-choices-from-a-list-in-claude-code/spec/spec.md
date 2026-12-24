@@ -44,6 +44,9 @@ box gives it the keyboard, also when the pane stays.
 - **Named as limits:** a variable whose name follows `$`, a backslash and a line break inside double quotes (rule 1), and a
   subagent in auto mode (rule 5).
 
+**Corrected 2026-12-24, after review round 3:** a question that another program shows, such as VS Code, is held like one in the
+terminal. Its approver is "host", and only "person" had been counted (rule 5).
+
 Terms: a **choice** is a question TCW has an agent ask a person, with **options** to pick from. TCW-273
 defines both, with the command `tcw work choice` and the options a project sets. A **note** is one line
 the agent adds about an item. A **mod** is plugin code that runs inside Claude Code and can draw in its
@@ -200,9 +203,10 @@ the person having read the question. So for every view of the mod:
   the mod's own code fails. A command that needs no question is not held.
 - **A call that nobody can answer is not held.** Claude Code says "ask" of it too, and then refuses it by itself. That is so in the
   permission mode "dontAsk", of the session or of a subagent. `approver` in the input of `tool.check` tells it for each
-  call: "person" when the person can be asked, and nothing when nobody can. The mode that a mod can read is the session's,
+  call: "person" when the person can be asked, "host" when a program that runs Claude Code, such as VS Code, shows them the
+  question, and nothing when nobody can. The mode that a mod can read is the session's,
   and a subagent can have another one, so the mode does not tell it. In 2.1.333 to 2.1.337 and 2.1.353 to 2.1.358, all that were tried of those that tell the
-  mode, each question that a person got had the approver "person", also Claude's own questions and plans, and those of a subagent.
+  mode, each question that a person got in a terminal had the approver "person", also Claude's own questions and plans, and those of a subagent.
 - **In auto mode only what a person is surely asked is held** _(decided by the lead session on 2026-12-24)_: a decision to
   ask that names a rule, a hook, a plugin or a setting, such as `permissions.blockReadsOutsideWorkingDirectories`, and Claude Code's own questions. For every other command Claude Code also says
   "ask" first, and then decides by itself, so holding those would slow a turn down for no question.
@@ -218,7 +222,7 @@ the person having read the question. So for every view of the mod:
     - where the mode is not told, calls that nobody can answer are held like the others, so in "dontAsk" the commands of a turn
       can be held for up to 8 seconds together. 2.1.325 to 2.1.332 do name the approver, but not the mode, and 2.1.299 neither;
     - a command of a subagent in auto mode, in a session in another mode, is held although Claude Code may settle it by itself.
-      It has the approver "person", and a mod reads the session's mode only. The same holds for a session in the mode "plan" where
+      It has an approver, and a mod reads the session's mode only. The same holds for a session in the mode "plan" where
       Claude Code uses the check of auto mode;
     - Up and Down inside a list to pick from tell the mod nothing. With those keys alone, in `/tcw-work-item` and
       `/tcw-choices`, the question comes 1.5 seconds after it is due;

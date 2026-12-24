@@ -243,7 +243,7 @@ describe("in a permission mode", () => {
         $: Engine,
         on: On,
         mode: string | undefined,
-        /** Who can answer the call, as Claude Code says it: "person", or undefined for nobody. */
+        /** Who can answer the call, as Claude Code says it; undefined for nobody. */
         approver: string | undefined,
         verdict: object,
         more: object = {}
@@ -286,13 +286,21 @@ describe("in a permission mode", () => {
         })
     // A subagent can have a mode of its own, and only the session's is told.
     for (const mode of ["default", "acceptEdits", "plan", "dontAsk"]) {
-        test(`in the mode ${mode}, one that a person can answer is`, async ($, on) => {
-            expect(await isHeld($, on, mode, "person", BARE)).toBe(true)
-        })
+        // "host" is a program that shows the question to the person, such as VS Code.
+        for (const approver of ["person", "host"])
+            test(`in the mode ${mode}, one that a ${approver} can answer is`, async ($, on) => {
+                expect(await isHeld($, on, mode, approver, BARE)).toBe(true)
+            })
         test(`in the mode ${mode}, one that nobody can answer is not`, async ($, on) => {
             expect(await isHeld($, on, mode, undefined, ASK)).toBe(false)
         })
     }
+    test("in auto mode, one that a host can answer and a rule has asked about is", async ($, on) => {
+        expect(await isHeld($, on, "auto", "host", ASK)).toBe(true)
+    })
+    test("in auto mode, one that a host can answer and nothing has asked about is not", async ($, on) => {
+        expect(await isHeld($, on, "auto", "host", BARE)).toBe(false)
+    })
     test("in auto mode, one that nobody can answer is not", async ($, on) => {
         expect(await isHeld($, on, "auto", undefined, ASK)).toBe(false)
     })
