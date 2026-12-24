@@ -182,6 +182,18 @@ describe("the field", () => {
         expect(shown.join("\n")).toContain("Enter: open")
     })
 
+    test("goes to the first match when a text and Enter arrive at once", async ($, on) => {
+        const { start, type, paste, moves, all } = browsing(on)
+        all.list = () => json(MANY)
+        await start($)
+        await type($, "tcw-browse")
+        moves.length = 0
+        await paste($, "sort")
+        expect(moves).toEqual([
+            `keyboard to entry 0 app.work/APP-2-sort-orders`,
+        ])
+    })
+
     test("does nothing on Enter when nothing matches", async ($, on) => {
         const { submit, moves } = await typed($, on, "zebra")
         moves.length = 0

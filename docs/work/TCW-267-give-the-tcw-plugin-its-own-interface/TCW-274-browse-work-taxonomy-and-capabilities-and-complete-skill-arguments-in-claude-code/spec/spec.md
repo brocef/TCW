@@ -193,8 +193,9 @@ the matches above the prompt box, five at a time:
 - **Items** match when the word typed is the start of the key, of the key's number, of the
   folder's name or of a word of the title, in capitals or not. Only unfinished items are
   suggested, except where the table says otherwise and after `postmortem`, where only completed
-  ones are. The word already typed in full is not suggested. They come by priority, the most urgent first, and within one
-  priority in the order of `tcw work list`, as in `/tcw-browse`, since Tab takes the first.
+  ones are. The word already typed in full is not suggested. One whose key, key's number or folder's
+  name is the typed word in full comes first, so that `9` is APP-9 and not APP-92. Then they come by priority, the most
+  urgent first, and within one priority in the order of `tcw work list`, as in `/tcw-browse`, since Tab takes the first.
 - **What is written** is the ticket key, or on the filesystem the item's path in the work store,
   which names a nested item too. A stage is written with a space after it.
 - **Keys** are Claude Code's. Tab takes the first row. Down and Up choose, Enter takes the chosen

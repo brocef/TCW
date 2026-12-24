@@ -156,6 +156,16 @@ export async function returnToList($: EngineInterface): Promise<boolean> {
     return true
 }
 
+/** Keeps what the field holds, and puts the keyboard on the first entry, if there is one. */
+async function goToFirst($: EngineInterface): Promise<void> {
+    await keepFind($)
+    // Not the first one that was drawn: a text and Enter can arrive before a new drawing.
+    const place = placeOf(await shownInPane($))
+    if (place?.kind !== "list") return
+    const [first] = drawnOf((await listOf($, place)).listing)
+    if (first !== undefined) await giveKeyboard($, keyOfEntry(first))
+}
+
 /**
  * Keeps the keyboard on its entry when the list on screen has changed, or puts it in the
  * field when that entry is gone. Claude Code keeps the keyboard's place by its number, so
@@ -257,11 +267,7 @@ export async function drawList(
                     // The first matches are what the person looks for.
                     await scrollToTop($)
                 }}
-                onSubmit={async () => {
-                    await keepFind($)
-                    if (first !== undefined)
-                        await giveKeyboard($, keyOfEntry(first))
-                }}
+                onSubmit={() => goToFirst($)}
             />
         </Box>
     )

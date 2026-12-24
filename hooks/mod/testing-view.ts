@@ -287,6 +287,16 @@ export function viewing(
         await ui.unmount()
         await clock.settle()
     }
+    /** Types a text in the field of a list and presses Enter, both before a new drawing. */
+    const paste = async ($: Engine, value: string) => {
+        const { key } = await field($)
+        const { ui } = await drawn($)
+        const typed = ui.input({ key, text: value, kind: "change" } as never)
+        const entered = ui.input({ key, text: value, kind: "submit" } as never)
+        await Promise.all([typed, entered])
+        await ui.unmount()
+        await clock.settle()
+    }
     return {
         ...beneath,
         /** Each list of items the mod kept; `lists` counts how often it was read. */
@@ -294,6 +304,7 @@ export function viewing(
         all,
         moves,
         fill,
+        paste,
         panes,
         closed,
         commands,

@@ -328,7 +328,8 @@ commands. The suggestions are above the prompt:
 | `/tcw-browse`                                                       | `work`, `taxonomy` and `capabilities`                                         |
 
 For an item, type the start of its key, of the number in its key, of its folder's name or of any word of its title.
-The most urgent items come first, and those of one priority in the order of `tcw work list`.
+An item whose key, number or folder's name you typed in full comes first, so `9` gives APP-9 before APP-92. Then come
+the most urgent items, and those of one priority in the order of `tcw work list`.
 Tab takes the first suggestion. Down and Up choose one and Enter takes it, and Escape hides them. If you choose
 none, Enter sends your text as you typed it. TCW writes the ticket key or, in a project that keeps its items in
 files, the item's path. It never sends anything for you.

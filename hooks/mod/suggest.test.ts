@@ -145,6 +145,28 @@ describe("suggestions while an argument is typed", () => {
         expect(written("/tcw-work-item sam", list)).toEqual([...open, "APP-3"])
     })
 
+    test("an item named in full before more urgent ones", () => {
+        const items = ["APP-90", "APP-9", "APP-92"].map((key) => ({
+            ...item(`${key}-x`, "Same words", "spec"),
+            priority: key === "APP-9" ? "low" : "highest",
+        }))
+        const list = { ...JIRA, items }
+        for (const typed of ["9", "app-9", "APP-9-x"])
+            expect(written(`/tcw:commands-plan-work ${typed}`, list)[0]).toBe(
+                "APP-9"
+            )
+        expect(written("/tcw:commands-plan-work 9", list)).toEqual([
+            "APP-9",
+            "APP-90",
+            "APP-92",
+        ])
+        expect(written("/tcw:commands-plan-work app-", list)).toEqual([
+            "APP-90",
+            "APP-92",
+            "APP-9",
+        ])
+    })
+
     test("the most urgent ones also when more match than are shown", () => {
         const items = Array.from({ length: 40 }, (_, at) => ({
             ...item(`APP-${at + 1}-x`, "Same words", "spec"),

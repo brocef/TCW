@@ -138,10 +138,14 @@ function itemsLike(
     items: ListedItem[],
     isWanted: (item: ListedItem) => boolean
 ): PromptAutocompleteSuggestion[] {
-    // Tab takes the first one, so the most urgent is first, as in `/tcw-browse`.
-    return byPriority(
+    // Tab takes the first one: an item that is named in full, and then the most urgent.
+    const found = byPriority(
         items.filter((item) => isWanted(item) && isLike(token, item))
     )
+    return [
+        ...found.filter((item) => isNamed(token, item)),
+        ...found.filter((item) => !isNamed(token, item)),
+    ]
         .slice(0, MOST_ROWS)
         .map(({ id, key, stage, title }) => ({
             text: key ?? pathOf(id),
@@ -153,17 +157,28 @@ function itemsLike(
         }))
 }
 
+/** What names an item by itself: its key, the number in its key, and its folder's name. */
+function namesOf({ id, key }: ListedItem): string[] {
+    return [key ?? "", key?.split("-").at(-1) ?? "", folderOf(id)].map((name) =>
+        name.toLowerCase()
+    )
+}
+
+/** Whether the word is one of an item's names in full, as `9` is for `APP-9`. */
+function isNamed(token: string, item: ListedItem): boolean {
+    return token !== "" && namesOf(item).includes(token.toLowerCase())
+}
+
 /**
  * Whether an item is one that a person may be typing: `token` starts its key, its key's
  * number, its folder's name or a word of its title. One typed in full needs no more.
  */
-function isLike(token: string, { id, key, title }: ListedItem): boolean {
-    if (token === (key ?? pathOf(id))) return false
+function isLike(token: string, item: ListedItem): boolean {
+    if (token === (item.key ?? pathOf(item.id))) return false
     const start = token.toLowerCase()
-    const names = [key ?? "", key?.split("-").at(-1) ?? "", folderOf(id)]
     return (
-        names.some((name) => name.toLowerCase().startsWith(start)) ||
-        hasWordLike(title.toLowerCase(), start)
+        namesOf(item).some((name) => name.startsWith(start)) ||
+        hasWordLike(item.title.toLowerCase(), start)
     )
 }
 
