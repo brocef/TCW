@@ -271,6 +271,8 @@ no such lines, and leave the answer as it is, also when the prompt was emptied b
 - What was typed in the last second before the message is kept first, so that it counts as sent with the rest.
 - The field is then empty, and the question says "You answered this at 14:05. Claude has not closed it yet." until the
   agent closes it. If the agent leaves it open, because the answer was unclear, the person can answer again.
+- **When more than 100 questions are answered and not closed,** each of them says only "Sent at 14:05." Claude Code
+  draws at most 100,000 characters of a view, and the longer line, which is not stored, could take a long list past that.
 - **When the person changed the line in the prompt,** or typed another answer with that number by hand, it counts
   as sent too, since the question was answered. The question then also shows the text that was in its field: "Your
   message did not have what was written here: Only the finance team" (tested). So nothing goes without a word, with
