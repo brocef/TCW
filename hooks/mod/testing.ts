@@ -145,6 +145,8 @@ export function machine(
         text: "",
         fills: 0,
         refusal: null as string | null,
+        /** What happens while a text is on its way there. */
+        meanwhile: () => {},
     }
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
         answer: () => "ENOENT",
@@ -283,6 +285,7 @@ export function machine(
     }))
     on("prompt.fill", (_, e, next) => {
         box.fills += 1
+        box.meanwhile()
         // Nothing beneath answers it, so the call fails.
         if (box.refusal === "no answer") return next(e)
         if (box.refusal !== null)

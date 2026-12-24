@@ -278,7 +278,7 @@ function finalPageOf(
         ))
     // Claude Code does not bring a line below the pane's edge into view.
     const fits = heightOf([...counts, ...said], columns) < rows
-    const isPut = text !== "" && text === now.put
+    const isPut = isStillPut(now, text)
     return (
         <Box flexDirection="column">
             {fits && linesOf(counts, true)}
@@ -304,8 +304,17 @@ function finalPageOf(
     )
 }
 
+/**
+ * Whether the answers are those that were put in the prompt last. Their text can differ all
+ * the same: after resuming, the items have no ticket keys until TCW's list was read.
+ */
+function isStillPut({ put, isChanged }: Choosing, text: string): boolean {
+    return put !== "" && (text === put || !isChanged)
+}
+
 /** What became of the answers, and for a refusal the message to type. */
-function sentencesOf({ said, put, putAt }: Choosing, text: string): string[] {
+function sentencesOf(now: Choosing, text: string): string[] {
+    const { said, putAt } = now
     if (said === "refused" && text !== "") return [REFUSED, text]
     if (said === "unknown") return [UNKNOWN]
     if (putAt === null) return []
@@ -315,7 +324,7 @@ function sentencesOf({ said, put, putAt }: Choosing, text: string): string[] {
             `${when} You took all answers away since. That text stays there.`,
         ]
     return [
-        text === put
+        isStillPut(now, text)
             ? `${when} If it is still there, Enter sends it.`
             : `${when} You changed an answer since. 1 puts the new text there.`,
     ]
@@ -337,7 +346,8 @@ async function putChoice(
     isPutting = true
     try {
         const now = await keptChoice($)
-        const text = messageOf(await knownItems($), now)
+        const list = await knownItems($)
+        const text = messageOf(list, now)
         if (text === "" || now.visits !== visits) return
         const said = await putInPrompt($, text, now.put)
         const at = await $.clock.now()
@@ -348,7 +358,12 @@ async function putChoice(
             // When Claude Code did not say, the text may be there.
             ...(said === "refused"
                 ? {}
-                : { put: text, putAt: said === "in" ? at : null }),
+                : {
+                      put: text,
+                      putAt: said === "in" ? at : null,
+                      // An answer may have been changed while the text was on its way.
+                      isChanged: messageOf(list, last) !== text,
+                  }),
         }))
         if (said === "in" && close !== null) await close()
     } finally {

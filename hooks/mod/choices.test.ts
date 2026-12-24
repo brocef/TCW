@@ -219,6 +219,44 @@ describe("/tcw-choices opens", () => {
             at: 0,
         })
     })
+    test("an item whose option now says something else without its answer", () => {
+        const answers = ["keep", "keep", "discard"]
+        const after = (more: Partial<ChoiceOption>) => {
+            const options = AUDIT.options.map((one) =>
+                one.id === "keep" ? { ...one, ...more } : one
+            )
+            const next = asked(AUDIT.items, options)
+            return opened({ ...answered, answers, next })
+        }
+        for (const more of [
+            { label: "Close it as not wanted" },
+            { description: "It ends." },
+            { instruction: "Discard this item." },
+            { own: false },
+        ])
+            expect(after(more)).toMatchObject({
+                answers: [null, null, "discard"],
+                at: 0,
+            })
+        expect(after({}).answers).toEqual(answers)
+    })
+    test("with an answer changed only when it took one away", () => {
+        const reversed = asked([...AUDIT.items].reverse())
+        const isChanged = (next: AskedChoice, before = false) =>
+            opened({ ...answered, isChanged: before, next }).isChanged
+        expect(isChanged(reversed)).toBe(false)
+        expect(isChanged(reversed, true)).toBe(true)
+        // The second item had no answer, so its new note takes none away.
+        const [one, two, three] = AUDIT.items as [
+            AskedItem,
+            AskedItem,
+            AskedItem,
+        ]
+        const noted = (item: AskedItem) => ({ ...item, note: "Tag: a bug" })
+        expect(isChanged(asked([one, noted(two), three]))).toBe(false)
+        expect(isChanged(asked([noted(one), two, three]))).toBe(true)
+        expect(isChanged(asked(AUDIT.items, [KEEP]))).toBe(true)
+    })
     test("nothing else when the newer one cannot be shown", () => {
         const now = { ...answered, next: "unreadable" as const }
         expect(opened(now)).toEqual({
@@ -250,6 +288,7 @@ describe("a row", () => {
             at: 2,
             page: null,
             visits: 1,
+            isChanged: true,
         })
     })
     test("takes the answer away and goes on", () => {
@@ -258,6 +297,13 @@ describe("a row", () => {
             at: 2,
             page: null,
         })
+    })
+    test("changes no answer when it is the one that was given", () => {
+        expect(picked("keep").isChanged).toBe(false)
+        const changed = { ...last, isChanged: true }
+        expect(withPick(changed, "keep", 3).isChanged).toBe(true)
+        for (const value of [BACK, MORE, EXPLAIN])
+            expect(picked(value).isChanged).toBe(false)
     })
     test("goes back, shows more, or explains, and keeps the answers", () => {
         const { answers } = last
@@ -377,6 +423,26 @@ describe("the line above the rows", () => {
             `2 of 3, ${name}, Tag: second note`,
             `3 of 3, ${name}, Third title`,
         ])
+    })
+    test("cuts a long name further in a narrow pane, so that the note is seen", () => {
+        const name = "2026-12-24-item-number-1-of-the-shop"
+        const items = [
+            { given: name, id: `app.work/${name}`, note: "Discard: done" },
+            item(2),
+        ]
+        const now = view({ shown: asked(items) })
+        const lineOf = (columns: number, isAboutAbove = false, list = KEYS) =>
+            labelOf(list, now, columns, isAboutAbove)
+        expect(lineOf(80)).toBe(
+            "1 of 2, item-number-1-of-the-sh…, Discard: done"
+        )
+        expect(lineOf(45)).toBe("1 of 2, item-number-…, Discard: …")
+        // With the note above the line there is room for the name, and a key stays whole.
+        expect(lineOf(45, true)).toBe("1 of 2, item-number-1-of-the-sh…")
+        const keyed = listOf({ id: items[0]?.id, key: "WAREHOUSE-12345" })
+        expect(lineOf(45, false, keyed)).toBe(
+            "1 of 2, WAREHOUSE-12345, Discar…"
+        )
     })
 })
 

@@ -12,6 +12,8 @@ const MOST_ITEMS = 200
 const LARGEST_CHOICE = 25_000
 /** The columns that Claude Code needs behind the line above the rows, for the answer. */
 const FOR_THE_ANSWER = 12
+/** How much of that line a name may take where what the item is about follows it. */
+const FOR_THE_NAME = 0.4
 
 /** What the rows after the options do. No option has such an ID, since none holds a "/". */
 export const LATER = "/later"
@@ -31,6 +33,7 @@ export const NOTHING_ASKED: Choosing = {
     put: "",
     putAt: null,
     said: null,
+    isChanged: false,
 }
 
 /**
@@ -72,6 +75,8 @@ export function opened(last: Choosing): Choosing {
             answers: next.items.map(() => null),
             visits: now.visits,
         }
+    const optionOf = ({ options }: AskedChoice, answer: string | null) =>
+        JSON.stringify(options.find((option) => option.id === answer))
     const answers = next.items.map(({ id, note }) => {
         // "Do what the audit recommends" means what the note says. So with another note it
         // would be an answer that the person never gave.
@@ -79,13 +84,17 @@ export function opened(last: Choosing): Choosing {
             (item) => item.id === id && item.note === note
         )
         const answer = last.answers[before] ?? null
-        return next.options.some((option) => option.id === answer)
+        // So would one whose option says or does something else now.
+        return optionOf(next, answer) === optionOf(shown, answer)
             ? answer
             : null
     })
+    const countOf = (all: (string | null)[]) =>
+        all.filter((answer) => answer !== null).length
+    const isChanged = last.isChanged || countOf(answers) < countOf(last.answers)
     const first = answers.indexOf(null)
     const at = first < 0 ? answers.length : first
-    return { ...now, shown: next, next: null, answers, at }
+    return { ...now, shown: next, next: null, answers, at, isChanged }
 }
 
 /** What the row with this value does. `more` is the page that "More" shows. */
@@ -103,7 +112,8 @@ export function withPick(
     const answers = last.answers.map((one, place) =>
         place === at ? answer : one
     )
-    return { ...now, answers, at: at + 1, page: null }
+    const isChanged = last.isChanged || last.answers[at] !== answer
+    return { ...now, answers, at: at + 1, page: null, isChanged }
 }
 
 type Row = { value: string; label: string }
@@ -161,12 +171,17 @@ export function labelOf(
     const item = shown?.items[at]
     if (shown === null || item === undefined) return ""
     const known = itemNamed(list, item.id)
-    // Agents name items by their full identifier, which would fill the line.
-    const name = known?.key ?? shortName(item.id)
     const about = isAboutAbove ? "" : (item.note ?? known?.title ?? "")
+    const room = columns - FOR_THE_ANSWER
+    // Agents name items by their full identifier, which would fill the line. In a narrow
+    // pane the short name would too.
+    const short = shortName(item.id)
+    const name =
+        known?.key ??
+        (about === "" ? short : cutTo(short, Math.floor(room * FOR_THE_NAME)))
     const words = [`${at + 1} of ${shown.items.length}`, name, about]
     const line = clean(words.filter((word) => word !== "").join(", "))
-    return cutTo(line.replace(/\s+/g, " "), columns - FOR_THE_ANSWER)
+    return cutTo(line.replace(/\s+/g, " "), room)
 }
 
 /**

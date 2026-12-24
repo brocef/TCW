@@ -354,6 +354,22 @@ describe("/tcw-choices", () => {
             value: undefined,
         })
     })
+    test("asks again where the option that was picked says something else now", async ($, on) => {
+        const { begin, answer, ask, open, list } = choosing(on)
+        await begin($, choiceOf(3))
+        await answer($, "discard", "keep", "keep")
+        const options = CHOICE.options.map((one) =>
+            one.id === "keep"
+                ? { ...one, label: "Close it as not wanted" }
+                : one
+        )
+        await ask($, choiceOf(3, { options }))
+        await open($)
+        expect(await list($)).toMatchObject({
+            label: "2 of 3, item-2",
+            value: undefined,
+        })
+    })
     test("reads the items again where the conversation has none", async ($, on) => {
         const { begin, ask, open, forget, list, clock } = choosing(on)
         await begin($)
@@ -748,6 +764,48 @@ describe("the final page", () => {
         expect(box.text).toBe(
             `Also, thanks.\n${MESSAGE.replace("Discard it (discard)", "Leave it as it is (keep)")}\n`
         )
+    })
+    test("tells of no change when only the names of the items did", async ($, on) => {
+        const { begin, answer, write, enter, words, box, all, forget, open } =
+            choosing(on)
+        const items = CHOICE.items.map((one) => ({
+            ...one,
+            given: one["full-id"],
+        }))
+        await begin($, { ...CHOICE, items })
+        await answer($, "keep", "discard")
+        await write($, "1", DOCK)
+        expect(box.text).toContain("- APP-2: ")
+        // As after resuming, until the items were read, or without Jira.
+        all.list = () => json({ items: [] })
+        forget("items")
+        await open($)
+        const shown = await words($, AWAY)
+        expect(shown).toContain("If it is still there, Enter sends it.")
+        expect(shown).not.toContain("You changed an answer since.")
+        expect(shown).not.toContain(EMPTY_THE_PROMPT)
+        await enter($)
+        await answer($, "keep")
+        expect(await words($, DOCK)).toContain("You changed an answer since.")
+    })
+    test("tells of an answer that was changed while the text was on its way", async ($, on) => {
+        const { begin, answer, write, words, box, give, choiceNow } =
+            choosing(on)
+        await begin($)
+        await answer($, "keep", "discard")
+        box.meanwhile = () =>
+            give("choosing", {
+                ...choiceNow(),
+                answers: ["keep", "keep"],
+                isChanged: true,
+            })
+        await write($, "1", DOCK)
+        box.meanwhile = () => {}
+        expect(box.text).toContain("- APP-2: Discard it (discard)")
+        expect(await words($, DOCK)).toContain("You changed an answer since.")
+        await write($, "1", DOCK)
+        expect(await words($, DOCK)).toContain("Enter sends it.")
+        expect(box.text.match(/Answers to/g)).toHaveLength(1)
     })
     test("does not promise a new text once all answers were taken away", async ($, on) => {
         const { begin, answer, write, enter, words, clock } = choosing(on)

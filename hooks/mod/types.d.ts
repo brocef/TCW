@@ -268,6 +268,8 @@ export type Choosing = {
     put: string
     putAt: number | null
     said: "in" | "refused" | "unknown" | null
+    /** Whether an answer was changed or taken away since they were put there. */
+    isChanged: boolean
 }
 
 /** What the mod knows of the conversation on screen. */
