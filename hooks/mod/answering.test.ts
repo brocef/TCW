@@ -308,6 +308,8 @@ describe("the view", () => {
         await five($)
         await open($)
         expect((await order($)).slice(0, 2)).toEqual(["read", "put#0"])
+        // Also without the keyboard: nothing may come above a field when that comes back.
+        expect((await order($, AWAY)).slice(0, 2)).toEqual(["read", "put#0"])
         await go($, "2.1")
         await press(
             $,
@@ -482,6 +484,40 @@ describe("the keys", () => {
         await say($)
     })
 
+    test("1 in a question's own field is an answer, and puts nothing in the prompt", async ($, on) => {
+        const { five, open, write, go, clock, box, closed, answers } =
+            answering(on)
+        await five($)
+        await open($)
+        await write($, "1.1", "1")
+        await clock.advance(1000)
+        await write($, "1.2", "Yes, 1")
+        await go($, "2.2")
+        await write($, "2.2", "1")
+        await go($, "put")
+        expect(answers()).toEqual({ "1.1": "1", "1.2": "Yes, 1", "2.2": "1" })
+        expect(box.fills).toBe(0)
+        expect(closed).toEqual([])
+    })
+
+    test("the mark goes to a question of any number", async ($, on) => {
+        const { start, open, go, give, chosen } = answering(on)
+        await start($)
+        const list = listOf(10)
+        // A question that was brought back may have three numbers.
+        const brought = {
+            number: "3.1.2",
+            state: "open",
+            text: "Old?",
+        } as const
+        give("questions", { ...list, questions: [...list.questions, brought] })
+        await open($)
+        for (const number of ["1.10", "3.1.2", "1.1"]) {
+            await go($, number)
+            expect(await chosen($)).toBe(number)
+        }
+    })
+
     test("1 with nothing written does nothing", async ($, on) => {
         const { five, open, write, box, closed, topLine } = answering(on)
         await five($)
@@ -619,6 +655,78 @@ describe("what is typed", () => {
         expect(await text($)).toContain("This was cut")
         await say($, { text: "1.2. No" })
         expect(await text($)).not.toContain("This was cut")
+    })
+
+    test("does not stay in a field that was cut once the keyboard leaves it, and is not drawn again before", async ($, on) => {
+        const { five, open, write, go, order, element, answers, clock } =
+            answering(on)
+        await five($)
+        await open($)
+        const keys = async (more: object = {}) =>
+            (await order($, more)).slice(1, 4)
+        await write($, "1.1", "x".repeat(9000))
+        await clock.advance(1000)
+        expect(await keys()).toEqual(["1.1#0", "1.2#0", "1.3#0"])
+        // Claude Code leaves what was typed in a field that keeps its key and its text.
+        await go($, "1.2")
+        expect(await keys()).toEqual(["1.1#1", "1.2#0", "1.3#0"])
+        await write($, "1.2", "No")
+        await clock.advance(1000)
+        expect(answers()["1.2"]).toBeUndefined()
+        expect(await keys()).toEqual(["1.1#1", "1.2#0", "1.3#0"])
+        // The next answer may be typed before the mod hears of the move.
+        await write($, "1.3", "Also")
+        await go($, "1.3")
+        expect(await keys()).toEqual(["1.1#1", "1.2#1", "1.3#0"])
+        expect((await element($, "1.2#1"))?.props.value).toBe("")
+        await go($, "put")
+        expect(await keys()).toEqual(["1.1#1", "1.2#1", "1.3#1"])
+        // Only once for each time that it was cut.
+        await go($, "1.2")
+        await go($, "1.1")
+        expect(await keys()).toEqual(["1.1#1", "1.2#1", "1.3#1"])
+        // A full answer keeps its text, so that is no new text for the field either.
+        await write($, "1.1", "x".repeat(7999))
+        await go($, "1.2")
+        expect((await keys())[0]).toBe("1.1#2")
+        expect(answers()["1.1"]).toHaveLength(7920)
+    })
+
+    test("leaves its field once with Enter, also when it was cut, and stays when it fits again", async ($, on) => {
+        const { five, open, write, enter, go, order, clock } = answering(on)
+        await five($)
+        await open($)
+        await enter($, "1.1", "x".repeat(9000))
+        expect((await order($)).slice(1, 3)).toEqual(["1.1#1", "1.2#0"])
+        await write($, "1.2", "No")
+        await enter($, "1.2", "No")
+        expect((await order($)).slice(1, 3)).toEqual(["1.1#1", "1.2#1"])
+        await go($, "1.1")
+        await write($, "1.1", "x".repeat(8000))
+        await clock.advance(1000)
+        await write($, "1.1", "Yes")
+        await go($, "1.2")
+        expect((await order($)).slice(1, 3)).toEqual(["1.1#1", "1.2#1"])
+    })
+
+    test("does not stay in a field that was cut when Escape gives the keyboard to the prompt", async ($, on) => {
+        const { five, open, write, order, clock } = answering(on)
+        await five($)
+        await open($)
+        await write($, "1.1", "x".repeat(9000))
+        await write($, "1.2", "No")
+        await clock.advance(1000)
+        const keyOf = async (more: object) =>
+            (await order($, more)).find((key) => key?.startsWith("1.2#"))
+        expect(await keyOf(DOCK)).toBe("1.2#0")
+        await keyOf(AWAY)
+        await clock.advance(50)
+        expect(await keyOf(AWAY)).toBe("1.2#1")
+        // Escape less than a second after the last key.
+        await write($, "1.2", "No")
+        await keyOf(AWAY)
+        await clock.advance(1000)
+        expect(await keyOf(AWAY)).toBe("1.2#2")
     })
 
     test("is cut to 8,000 characters as it is stored, and the view says so", async ($, on) => {
@@ -1022,6 +1130,37 @@ describe("the lines that name keys", () => {
         expect((await at(37))[0]).toContain("PgDn")
         expect((await at(38))[0]).not.toContain("PgDn")
     })
+
+    for (const [what, answer, height] of [
+        ["no answer", undefined, 25],
+        ["an answer of four rows", { at: 1, text: "a\nb\nc\nd" }, 28],
+        ["the line that says when it was sent", { at: 1, sentAt: 1 }, 27],
+        [
+            "that line and a text that was not sent",
+            { at: 1, sentAt: 1, missed: "a\nb\nc\nd" },
+            30,
+        ],
+    ] as [string, Question["answer"], number][])
+        test(`count the rows of ${what} for Page Down`, async ($, on) => {
+            const { start, open, go, rows, give } = answering(on)
+            await start($)
+            const list = listOf(1, answer)
+            const background = Array(20).fill("line").join("\n")
+            const questions = list.questions.map((one) => ({
+                ...one,
+                background,
+            }))
+            give("questions", { ...list, questions })
+            await open($)
+            await go($, "1.1")
+            const at = async (bodyRows: number) =>
+                (
+                    await keys($, rows, { scroll: { offset: 0, bodyRows } })
+                ).join()
+            // The top takes three more.
+            expect(await at(height + 2)).toContain("PgDn")
+            expect(await at(height + 3)).not.toContain("PgDn")
+        })
 
     test("before 2.1.337 send the person to the top row for reading", async ($, on) => {
         const { five, open, rows } = answering(on, { version: "2.1.336" })

@@ -414,6 +414,9 @@ Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
   number and a point, also when you typed that line yourself. It then says when you answered,
   until Claude closes it. If your message did not have what you wrote in the list, the question
   shows that text. A question that Claude had closed already leaves the list then, with its answer.
+- **Taking a message back.** A message that you send while Claude works waits until Claude reads it, and
+  Up brings it back to the prompt. Its answers count as sent all the same, and the list has no copy of
+  them. If you delete the message there, answer its questions again.
 - **Your answers are kept** when you close the list, when you leave Claude Code and resume, and after
   `/clear` with `/tcw-questions back`. The first row above the prompt says how many you have not
   sent. If Claude Code is killed, what you typed in the last second is lost. Claude does not get an
@@ -421,7 +424,8 @@ Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
 - **When Claude closes a question** that you wrote an answer to, both stay at the end of the list until
   you send or remove the answer. To remove one, empty its field.
 - **Length.** Answers that you have not sent can have 8,000 characters together, and each counts
-  for 80 more. What goes beyond is cut, and the list says so.
+  for 80 more. What goes beyond is cut. The list says so under the question where that happened last,
+  and once you leave its field, the field shows only what was kept, which can be nothing.
   Type a longer text in the prompt.
 - **Going back in the conversation** brings back the answers as they were then.
 - **Answer in one terminal.** With one session open in two, each has its own list. Answers to the same

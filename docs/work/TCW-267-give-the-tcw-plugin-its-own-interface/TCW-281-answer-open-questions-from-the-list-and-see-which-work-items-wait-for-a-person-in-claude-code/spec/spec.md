@@ -21,6 +21,9 @@ removed, also with a question closed long ago; what counts towards the 8,000 cha
 what `/tcw-questions back` brings (all rule 3); and a question answered by hand (rule 5). The rules for joining and
 for the limits were tried in a throwaway copy of TCW-274's mod, with its own tests, and not in a live session.
 
+**Changed 2026-12-24,** after the review of the code: a field whose text was cut shows what was kept once it is left
+(rule 3), and a queued message that the person takes back is named as a limit (rule 5).
+
 **This spec leaves out one part of the request:** the list of work items that wait for a person. The requester
 decides on that. See [Work items that wait](#work-items-that-wait).
 
@@ -219,7 +222,10 @@ prompt.
     - **What the person types: 8,000 characters** together, as they are stored. Each answer that was not sent, and
       each text that rule 5 keeps, counts with 80 more for its times, so about 95 short answers can wait at once. A
       sent or removed answer counts nothing, so a long session does not use the room up. What goes beyond is cut. A line under
-      the field then says so, and to type a longer text in the prompt.
+      the field then says so, and to type a longer text in the prompt. It stands under the answer that was cut last.
+      While the keyboard is in the field, letters that were not kept can still stand there. Once it leaves, by a key, a click or Escape,
+      it is drawn anew under another key and shows what was kept, which is nothing when no room was left. With its old
+      key it would go on showing the letters that were not kept (tested).
     - **The whole list with its answers: 99,500.** Only a list near its longest gets there. It then gives up the marks
       of sent and removed answers, the oldest first, and after them the texts that rule 5 keeps. An answer that was
       not sent is never given up. Without its mark a question no longer says when it was answered, and an older copy
@@ -287,6 +293,10 @@ no such lines, and leave the answer as it is, also when the prompt was emptied b
 - When Claude Code drops the message, for instance because a hook refused it, nothing counts as sent. `noteAnswers` in
   `hooks/mod/notes.ts` already makes that check for its own note.
 - A message sent while Claude works counts in the same way (tested).
+    - **A limit:** Claude Code keeps such a message waiting, and Up brings it back to the prompt. When the person then
+      empties the prompt, the question still says "You answered this at 14:05", and the view has no copy of the text.
+      Keeping every sent text would take from the same 8,000 characters. The person had the text in the prompt and
+      removed it there, and the question stays open and can be answered again. The guide says so.
 
 **6. One function writes the prompt box.** `putInPrompt` in a file of its own, `hooks/mod/prompt.ts`, is the only
 code that calls `$.prompt.fill` and `$.prompt.read`. It takes a text and the text it put there before, and gives
@@ -297,7 +307,9 @@ its spec was corrected on 2026-12-23 to use 1 as well.
 TCW-270's criterion 15 forbids `$.prompt.fill`, and TCW-271's and TCW-272's criterion 14 repeat it. It changes to:
 `claude plugin validate` lists no `$.prompt.submit` and no `$.session.send`, and lists `$.prompt.fill`, with
 `putInPrompt` as the only function that makes it. That command prints the names of the functions that make a call
-(tested). `REFUSED` in `scripts/test_mod.py:32` loses `$.prompt.fill`, and `problem_with` gains the check.
+(tested). `REFUSED` in `scripts/test_mod.py:32` loses `$.prompt.fill`, and `problem_with` gains the check, which
+holds `$.prompt.read` to the same rule. It goes by the function's name, so a test also checks that the mod declares
+`putInPrompt` once.
 `tests/test_test_mod.py:20` keeps the two other calls, and gains three cases: through `putInPrompt` passes;
 through another name, or that one and another, is refused; with no name is refused.
 
@@ -398,7 +410,8 @@ at 80x24, in the box and in fullscreen display mode.
     change nothing. A message that a hook refuses changes nothing either.
 13. An answer to an assumed question is put in the prompt in the same form.
 14. A pasted answer of three lines keeps its lines. One of 9,000 characters is cut to what the 8,000 leave, 7,920, the view says so, and
-    the question file can still be read. After 120 answers were sent, one of 7,000 is not cut. With 5,000 characters
+    the question file can still be read. What is typed in two more questions then is not kept, and neither shows it once
+    it was left. After 120 answers were sent, one of 7,000 is not cut. With 5,000 characters
     in each of two terminals, both have both, and putting one other letter in place of another in an answer of 3,000
     cuts nothing. With the longest list and 7,900 characters of answers, a message that answers all other questions
     by hand leaves a file that can be read, with those 7,900. Claude can still close a question as assumed.
@@ -532,6 +545,12 @@ Found on 2026-12-24 while the view was built, in 2.1.358 unless said otherwise:
   stands there. It can hide the line that says it was cut.
 - **When the keyboard comes back to the view** beside the chat, it is in the question it left, and `ui.focus` says so, in
   2.1.299 too.
+
+Found on 2026-12-24 after the review, in 2.1.358 and 2.1.299, in the box at 200x50 and at 160x50 in fullscreen display
+mode:
+
+- **A field keeps the letters typed in it when it is drawn with the text it was given before,** also when none of them
+  were kept. Under another key it shows what it is given. The implement round 2 has the sessions.
 
 Before the building, not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
 model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, an answer after `/compact`, and an

@@ -8,11 +8,13 @@ import type {
 
 import { inKeptOrder, questionsToShow, textOf, unsentOf } from "./answers"
 import {
+    hasCutFields,
     isJustTyped,
     keepTyped,
     keptQuestions,
     noteTyped,
     numberCut,
+    takeCutFields,
 } from "./kept"
 import { putInPrompt } from "./prompt"
 import { isLive, isUnsent, liveQuestions } from "./questions"
@@ -93,15 +95,17 @@ let coming: string | null = null
 
 /**
  * The key of a question's field, or of the top line. Its last number goes up when the field
- * is left with Enter, since Enter empties one that keeps its key.
+ * is left with Enter, since Enter empties one that keeps its key, and when it is left after
+ * its text was cut: what was typed would else stay there, although it was not kept.
  */
 function keyOf(number: string | null, visits: Answering["visits"]): string {
     const name = number ?? TOP
     return `${name}#${visits[name] ?? 0}`
 }
 
-function visited(last: Answering, name: string): Answering {
-    const visits = { ...last.visits, [name]: (last.visits[name] ?? 0) + 1 }
+function visited(last: Answering, ...names: string[]): Answering {
+    const visits = { ...last.visits }
+    for (const name of names) visits[name] = (visits[name] ?? 0) + 1
     return { ...last, visits }
 }
 
@@ -172,8 +176,12 @@ async function numbersNow($: EngineInterface): Promise<string[]> {
 
 async function choose($: EngineInterface, chosen: string | null) {
     coming = chosen
-    if ((await read($, answering)).chosen !== chosen)
-        await update($, answering, (last) => ({ ...last, chosen }))
+    const left = takeCutFields(chosen)
+    if (left.length > 0 || (await read($, answering)).chosen !== chosen)
+        await update($, answering, (last) => ({
+            ...visited(last, ...left),
+            chosen,
+        }))
     else if (chosen !== null) showSoon($, chosen)
 }
 
@@ -223,7 +231,16 @@ async function noteTyping(
 /** Keeps what was typed last, also in the question file. */
 export async function leaveQuestions($: EngineInterface): Promise<void> {
     await keepTyped($)
+    // The keyboard may have gone to the prompt before the text was kept.
+    if (!hasKeyboard) await renewCutFields($)
     await saveAnswers($)
+}
+
+/** Has the fields whose text was cut show what was kept, once nobody types in the view. */
+async function renewCutFields($: EngineInterface): Promise<void> {
+    const left = takeCutFields(null)
+    if (left.length > 0)
+        await update($, answering, (last) => visited(last, ...left))
 }
 
 /** What Enter does in an answer: keeps it and goes on, from the last one to the top line. */
@@ -234,7 +251,8 @@ async function goOn(
 ): Promise<void> {
     await noteTyping($, number, text)
     await keepTyped($)
-    await update($, answering, (last) => visited(last, number))
+    const left = new Set([number, ...takeCutFields(null)])
+    await update($, answering, (last) => visited(last, ...left))
     // Not the one that was drawn after it: Claude may have asked something meanwhile.
     const numbers = await numbersNow($)
     await goTo($, numbers[numbers.indexOf(number) + 1] ?? null)
@@ -242,12 +260,14 @@ async function goOn(
 }
 
 /**
- * Gives the questions their usual order once the view does not have the keyboard. Beside the
- * chat it stays open then, and Claude Code 2.1.299 has no event for that.
+ * Gives the questions their usual order, and the fields what was kept of a text that was
+ * cut, once the view does not have the keyboard. Beside the chat it stays open then, and
+ * Claude Code 2.1.299 has no event for that.
  */
 async function renewRows($: EngineInterface): Promise<void> {
     // The person may have come back already, and then nothing may move.
     if (hasKeyboard) return
+    await renewCutFields($)
     const list = await keptQuestions($)
     const renewed = renewedRows(list, await read($, answering))
     if (renewed !== null)
@@ -351,7 +371,7 @@ export async function drawQuestions(
     const cut = await numberCut($)
     const isPut = await isInPrompt($)
     hasKeyboard = isFocused
-    if (!isFocused && renewedRows(list, now) !== null)
+    if (!isFocused && (hasCutFields() || renewedRows(list, now) !== null))
         $.clock.after(AFTER_DRAWING, () => renewRows($))
     const { chosen } = now
     if (!isFocused || chosen === null) field = NO_FIELD

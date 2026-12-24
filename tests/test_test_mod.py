@@ -1,6 +1,7 @@
 """`scripts/test_mod.py` fails when the mod makes a call that speaks for the
-person, when it fills the prompt box in more than one place, when its code has a type error, and when the calls could not be seen."""
+person, when it reads or fills the prompt box in more than one place, when its code has a type error, and when the calls could not be seen."""
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -22,23 +23,35 @@ def test_a_call_that_speaks_for_the_person_is_refused(call):
     assert call in script.problem_with(LISTED.rstrip() + f", {call} (via press)\n")
 
 
-def test_the_prompt_box_may_be_filled_through_its_one_function():
-    assert script.problem_with(
-        LISTED.rstrip() + ", $.prompt.fill (via putInPrompt)\n") is None
+THROUGH = "$.prompt.fill (via putInPrompt), $.prompt.read (via putInPrompt)"
 
 
-@pytest.mark.parametrize("call", [
-    "$.prompt.fill",
-    "$.prompt.fill (via press)",
-    "$.prompt.fill (via press, putInPrompt)",
-    "$.prompt.fill (via putInPromptToo)",
-])
-def test_the_prompt_box_may_not_be_filled_in_another_way(call):
+def test_the_prompt_box_may_be_read_and_filled_through_its_one_function():
+    assert script.problem_with(f"{LISTED.rstrip()}, {THROUGH}\n") is None
+
+
+@pytest.mark.parametrize("call", ["$.prompt.fill", "$.prompt.read"])
+@pytest.mark.parametrize("via", [
+    "", " (via press)", " (via press, putInPrompt)", " (via putInPromptToo)"])
+def test_the_prompt_box_may_not_be_read_or_filled_in_another_way(call, via):
     # The list may go over several lines, and only one of them may be wrong.
-    right = f"{LISTED.rstrip()}, $.prompt.fill (via putInPrompt)\n"
-    wrong = f"  ❯ ./mod/register.tsx calls: $.fs.read, {call}\n"
-    assert "$.prompt.fill" in script.problem_with(right + wrong)
-    assert "$.prompt.fill" in script.problem_with(wrong + right)
+    right = f"{LISTED.rstrip()}, {THROUGH}\n"
+    wrong = f"  ❯ ./mod/register.tsx calls: $.fs.read, {call}{via}\n"
+    assert f"may call {call}," in script.problem_with(right + wrong)
+    assert f"may call {call}," in script.problem_with(wrong + right)
+
+
+def test_the_mod_has_one_function_with_the_name_that_may_use_the_prompt_box():
+    # The report names functions, and would not tell two of the same name apart.
+    declared = re.compile(
+        rf"\b(?:(?:function|const|let|var|async|as)\s+{script.FILLER}\b"
+        rf"|{script.FILLER}\s*[:=])")
+    mod = SCRIPT.parent.parent / "hooks" / "mod"
+    found = [
+        file.name for file in sorted(mod.rglob("*.ts*"))
+        if not file.name.endswith(".test.ts")
+        for _ in declared.findall(file.read_text(encoding="utf-8"))]
+    assert found == ["prompt.ts"]
 
 
 def test_a_report_without_the_list_of_calls_is_refused():
