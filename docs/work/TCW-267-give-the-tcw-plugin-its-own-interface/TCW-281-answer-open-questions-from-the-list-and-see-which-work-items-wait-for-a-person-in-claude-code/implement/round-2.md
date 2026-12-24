@@ -1,7 +1,7 @@
 # Implement round 2
 
-It answers the rejection in `review/round-1.md`, point by point. The work is on branch `tcw-281-answers`, in commit
-`54854aaf9`. It is not merged or pushed, and the item was not moved. "Newest" is Claude Code 2.1.358.
+It answers the rejection in `review/round-1.md`, point by point, and two more points of the lead session. The work is on
+branch `tcw-281-answers`, in commits `54854aaf9` and `f851a0782`. It is not merged or pushed, and the item was not moved. "Newest" is Claude Code 2.1.358.
 
 ## The points
 
@@ -23,15 +23,35 @@ It answers the rejection in `review/round-1.md`, point by point. The work is on 
 5. **After the only answer is removed, 1 leaves its old line in the prompt.** A limit; the person reads the prompt before
    sending.
 
+## Two more points
+
+6. **A second or a held 1 changed the last answer:** fixed. The prompt has the keyboard as soon as it is filled, so the next 1
+   is typed there. "1.3. 10" became "1.3. 101" and was sent so, in the newest and 2.1.299, in the box and beside the chat,
+   with 0.05, 0.15 and 0.3 seconds between the two and with 1 held for a second. `putInPrompt` now ends the text with a line
+   break. The tests were changed first, and 20 failed. In sessions of the same kind the extra 1 stands on a line of its own,
+   both answers count as sent, and none is said to be missing from the message. Without an extra 1 the model gets the same
+   text as before, since Claude Code takes the break at the end away. Beside the chat, 1 after a change replaces the old
+   lines, with the text before them and an extra 1 after them kept.
+7. **A permission question while the view is open and Claude works:** tried, nothing changed. It takes the keyboard from the
+   view, and Enter or 1 then approves the command. A letter does nothing.
+
+   | Before the question        | 2.1.299 and 2.1.325              | Newest                                          |
+   | -------------------------- | -------------------------------- | ----------------------------------------------- |
+   | nothing typed, or only Down | Enter and 1 ran the command      | Enter and 1 ran the command                     |
+   | a letter 0.3 or 3 s before | Enter and 1 ran the command      | the question waited, and the keys went to the view |
+
+   The box and beside the chat were alike. In `/tcw-browse` and `/tcw-work-item`, which are merged, Enter ran it too (newest).
+   The spec said that such a question waits, and is corrected. What to do about it is for the lead session to decide.
+
 ## Test results
 
-On `54854aaf9`, the last commit before this round, which adds only this file:
+On `f851a0782`, the last commit before the one that brings this round up to date:
 
-- `scripts/test_mod.py`: validation passed, 1188 tests passed, exit code 0. It lists both calls of the prompt box through
+- `scripts/test_mod.py`: validation passed, 1190 tests passed, exit code 0. It lists both calls of the prompt box through
   `putInPrompt` alone.
-- `python scripts/run_tests.py -j 4`: 11919 passed, 201 skipped in 443 s, exit code 0.
+- `python scripts/run_tests.py -j 4`: 11919 passed, 201 skipped in 415 s, exit code 0.
 
-**Breaks on purpose,** each in a copy, with the test files for answering, saving and notes, or `tests/test_test_mod.py`. All 21 are
+**Breaks on purpose,** each in a copy, with the test files for answering, saving, notes and the prompt, or `tests/test_test_mod.py`. All 24 are
 noticed now:
 
 | Point | Breaks                                                                                                                                                                                                                                                                                                    |
@@ -39,6 +59,7 @@ noticed now:
 | 1     | 10: a cut not noted; still noted when the text fits again; a new key also while the keyboard is there (two ways); a new one again and again; none at a move; two at Enter; none after Escape (three ways). Two of them, "fits again" and "two at Enter", were noticed only after one more test was added.   |
 | 3     | 2: `$.prompt.read` not checked; a second function named `putInPrompt` in `strip.tsx`                                                                                                                                                                                                                        |
 | 4     | 9: "1", or a text that ends in 1, in a question's own field puts the answers in the prompt; 1.10 or 3.1.2 not known as a question (two); the height without the answer, the sent line, the text that was not sent, or both of the last (four); the button at the top only with the keyboard                 |
+| 6     | 3: no line break when the text is added, or when it takes the place of the old one; one more at each time |
 
 ## Real sessions
 
@@ -64,6 +85,8 @@ program in the newest, in both places.
 
 ## What the spec and the plan got wrong
 
+- Rule 4 said that more 1s follow the last answer in the prompt and are seen there. They changed it.
+- The risk about dialogs said that a permission question waits while someone types. See point 7.
 - The spec said that a line tells the person about a cut answer. It did not say what the field shows, nor that the line
   stands only under the answer cut last. Rule 3 and criterion 14 now do.
 - Rule 5 did not name a queued message that is taken back.
@@ -77,6 +100,8 @@ answer, and is unchanged. Nothing that Claude is told changed.
 
 Besides those of round 1:
 
+- A permission question can take the keyboard from the view, and a key meant for the view then approves the command.
+- An extra 1 that the person leaves in the prompt is sent as a line "1".
 - After a queued message is taken back and deleted, its questions say that they were answered, and the view has no copy of
   the text. They stay open and can be answered again.
 - After the only answer is removed, 1 leaves its old line in the prompt.
@@ -84,6 +109,7 @@ Besides those of round 1:
 
 ## Not tried
 
-- The whole window at 80x24, 2.1.325 and other versions between 2.1.299 and the newest, for this fix.
+- The whole window at 80x24, for all of this. 2.1.325 for points 1 and 6, and other versions between 2.1.299 and the newest.
+- Other questions of Claude Code's, such as a plan to approve, and a permission question of a subagent.
 - `/reload-plugins` while a cut text stands in a field. The note of the cut is not kept over that.
 - The desktop app, VS Code, Windows, Linux and a real model.
