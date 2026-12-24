@@ -4,7 +4,14 @@ import { describe, expect, test } from "claude-code/testing"
 
 import type { Reply } from "./testing"
 import { showing } from "./reading"
-import { FULL_ITEM, LISTED, TERMINAL, json, machine } from "./testing"
+import {
+    asWritten,
+    FULL_ITEM,
+    LISTED,
+    TERMINAL,
+    json,
+    machine,
+} from "./testing"
 import type { Pane, Place } from "./types"
 
 const DOWN: Reply = { exitCode: 5, stderr: "Jira cannot be reached\n" }
@@ -60,7 +67,7 @@ function session(
     })
     on("session.surfaces", () => ({ value: surfaces }))
     on("fs.read", (_, e) => {
-        const text = files[e.path]
+        const text = files[asWritten(e.path)]
         return text === undefined ? { deny: "ENOENT" } : { value: text }
     })
     on("command.run", (_, e) => {
