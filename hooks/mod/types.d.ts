@@ -225,6 +225,49 @@ export type Answering = {
     said: "in" | "refused" | "unknown" | null
 }
 
+/** An option of a choice. */
+export type ChoiceOption = {
+    id: string
+    label: string
+    description: string
+    /** What an agent is told to do when it is picked. */
+    instruction: string
+    /** Whether the project defined it. */
+    own: boolean
+}
+
+/** An item a choice is about: its name as the agent gave it, and its full identifier. */
+export type AskedItem = { given: string; id: string; note: string | null }
+
+/** A choice as `tcw work choice --json` prints it. */
+export type AskedChoice = {
+    /** Its name, such as "settle-audit". */
+    choice: string
+    question: string
+    items: AskedItem[]
+    options: ChoiceOption[]
+}
+
+/** The choice that a person answers in the view, and where they are in it. */
+export type Choosing = {
+    shown: AskedChoice | null
+    /** The one asked after it, until the person opens it. */
+    next: AskedChoice | "unreadable" | null
+    /** The ID of the option picked for each item of `shown`, in its order. */
+    answers: (string | null)[]
+    /** The item on screen, from 0; the number of items for the final page. */
+    at: number
+    /** Which rows of a list that is too long; null for those that hold the answer. */
+    page: number | null
+    isExplained: boolean
+    /** Goes up with each new list or field, since Claude Code remembers one by its key. */
+    visits: number
+    /** The lines that were put in the prompt last, and when. */
+    put: string
+    putAt: number | null
+    said: "in" | "refused" | "unknown" | null
+}
+
 /** What the mod knows of the conversation on screen. */
 export type Conversation = {
     /** Its session's ID, once its file was looked for. */

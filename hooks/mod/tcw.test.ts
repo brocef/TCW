@@ -1,9 +1,9 @@
 import type { EngineInterface } from "claude-code"
 import { describe, expect, test } from "claude-code/testing"
 
-import { readProject } from "./tcw"
+import { readChoice, readProject } from "./tcw"
 import type { Reply } from "./testing"
-import { TERMINAL, json, machine } from "./testing"
+import { CHOICE, TERMINAL, json, machine } from "./testing"
 
 const UPDATE = "pipx install --force tcw-cli"
 
@@ -91,4 +91,78 @@ describe("the project", () => {
         expect(await readProject($)).toEqual(one)
         expect(runs).toEqual(Array(2).fill(["tcw", "project", "config"]))
     })
+})
+
+describe("a choice that is read again", () => {
+    /** A Claude Code in which `tcw` ends like this. */
+    const ending = (exitCode: number, stdout: string, stderr = "") => {
+        const runs: unknown[] = []
+        const run = async (argv: string[], init: { cwd: string }) => {
+            runs.push([argv, init.cwd])
+            return { exitCode, stdout, stderr, isStdoutTruncated: false }
+        }
+        const root = async () => "/w/app"
+        const $ = { process: { run }, session: { root } }
+        return { $: $ as unknown as EngineInterface, runs }
+    }
+    const ARGS = ["-C", "../b", "work", "choice", "settle-audit", "APP-1"]
+
+    test("comes from the same command, in its folder, with --json at the end", async () => {
+        const { $, runs } = ending(0, JSON.stringify(CHOICE))
+        const answer = await readChoice($, ARGS, "/w/app/sub")
+        expect(runs).toEqual([[["tcw", ...ARGS, "--json"], "/w/app/sub"]])
+        expect(answer).toEqual({
+            isAnswered: true,
+            value: {
+                choice: "settle-audit",
+                question: "What should be done about the audit's advice?",
+                items: [
+                    {
+                        given: "APP-1",
+                        id: "app.work/APP-1-orders",
+                        note: "Discard: done in APP-3",
+                    },
+                    {
+                        given: "APP-2",
+                        id: "app.work/APP-2-sort-orders",
+                        note: null,
+                    },
+                ],
+                options: CHOICE.options,
+            },
+        })
+    })
+    test("has an own option only where tcw says so", async () => {
+        const [first] = CHOICE.options
+        const options = [
+            { ...first, own: "yes" },
+            { ...first, own: undefined },
+        ]
+        const { $ } = ending(0, JSON.stringify({ ...CHOICE, options }))
+        const answer = await readChoice($, ARGS, "/w/app")
+        expect(answer).toMatchObject({
+            value: { options: [{ own: false }, { own: false }] },
+        })
+    })
+    for (const missing of ["items", "options"] as const)
+        test(`needs a newer tcw without ${missing}`, async () => {
+            const { $ } = ending(
+                0,
+                JSON.stringify({ ...CHOICE, [missing]: undefined })
+            )
+            expect(await readChoice($, ARGS, "/w/app")).toMatchObject({
+                isAnswered: false,
+                exitCode: null,
+                problem: expect.stringContaining(UPDATE),
+            })
+        })
+    for (const exitCode of [2, 4])
+        test(`fails with exit code ${exitCode}, as tcw did`, async () => {
+            const { $ } = ending(exitCode, "", "no such item\n")
+            expect(await readChoice($, ARGS, "/w/app")).toEqual({
+                isAnswered: false,
+                exitCode,
+                problem: "no such item",
+            })
+        })
 })

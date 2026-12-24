@@ -78,7 +78,8 @@ export const TERMINAL = {
  * Stands in for the machine beneath the mod: a session in the TCW project
  * `/w/app`, a clock, the mod's store, and `tcw`. A string in place of a reply is the
  * reason `tcw` could not be run. Answers the clock, each time `tcw` was started (in
- * `configs` when it was asked which project this is, and else in `runs`), each
+ * `configs` when it was asked which project this is, and else in `runs`, with its folder at
+ * the same place in `dirs`), each
  * list of items the mod kept, the commands and tools it registered, and its store.
  * `listed` holds the names of the tools Claude Code has.
  * `setId` goes to another conversation, and `forget` empties the question list, the
@@ -109,6 +110,7 @@ export function machine(
     env: Record<string, string> = {}
 ) {
     const runs: string[][] = []
+    const dirs: (string | undefined)[] = []
     const configs: string[][] = []
     const lists: ItemList[] = []
     const registered: Record<string, unknown>[] = []
@@ -294,10 +296,13 @@ export function machine(
         }
         if (program !== "tcw" && program !== "claude")
             return { deny: `unexpected program ${program}` }
-        if (program === "tcw")
-            (args[0] === "project" ? configs : runs).push(args)
-        else asked.push({ args, timeoutMs: e.init?.timeoutMs })
         const isConfig = program === "tcw" && args[0] === "project"
+        if (isConfig) configs.push(args)
+        else if (program === "tcw") {
+            runs.push(args)
+            const folder = e.init?.cwd
+            dirs.push(folder === undefined ? undefined : asWritten(folder))
+        } else asked.push({ args, timeoutMs: e.init?.timeoutMs })
         const reply = await (isConfig
             ? project.answer
             : program === "tcw"
@@ -326,6 +331,7 @@ export function machine(
     })
     return {
         runs,
+        dirs,
         configs,
         project,
         clock,
@@ -501,4 +507,58 @@ export const CAPABILITIES = {
         capabilityRecord("desktop", "orders/sort", "Sort orders", null),
     ],
     projects: TERMS.projects,
+}
+
+/**
+ * What `tcw work choice settle-audit --json` prints for two items, where the project has an
+ * option of its own in the place of TCW's `keep`.
+ */
+export const CHOICE = {
+    schema: 2,
+    choice: "settle-audit",
+    question: "What should be done about the audit's advice?",
+    project: "app",
+    items: [
+        {
+            given: "APP-1",
+            "full-id": "app.work/APP-1-orders",
+            note: "Discard: done in APP-3",
+        },
+        {
+            given: "APP-2",
+            "full-id": "app.work/APP-2-sort-orders",
+            note: null,
+        },
+    ],
+    options: [
+        {
+            id: "keep",
+            label: "Leave it as it is",
+            description: "Only the date of the audit is noted.",
+            instruction:
+                "Do not change this item.\nWrite the date in a comment.",
+            own: true,
+        },
+        {
+            id: "recommend",
+            label: "Do what the audit recommends",
+            description: "The changes named in the item's note are made.",
+            instruction: "Make the changes that the audit recommends.",
+            own: false,
+        },
+        {
+            id: "discard",
+            label: "Discard it",
+            description: "The item ends without its work being done.",
+            instruction: "Discard this item.",
+            own: false,
+        },
+        {
+            id: "discuss",
+            label: "Talk about it first",
+            description: "Nothing is changed yet.",
+            instruction: "Do not change this item yet.",
+            own: false,
+        },
+    ],
 }

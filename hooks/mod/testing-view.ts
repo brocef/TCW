@@ -3,6 +3,7 @@ import type { Engine } from "claude-code/testing"
 
 import type { Reply } from "./testing"
 import {
+    CHOICE,
     FULL_ITEM,
     LISTED,
     TERMINAL,
@@ -66,11 +67,16 @@ export function viewing(
         }),
         show: (_name: string): Reply | Promise<Reply> => json(FULL_ITEM),
         documents: json({ documents: FULL_ITEM.documents }) as Reply,
+        /** What `tcw work choice` answers, also with `-C <folder>` before it. */
+        choice: (_args: string[]): Reply | string | Promise<Reply | string> =>
+            json(CHOICE),
     }
     const panes: ({ id: string; title: string } & typeof ON_SCREEN)[] = []
     const beneath = machine(
         on,
         (args) => {
+            const [axis, verb] = args[0] === "-C" ? args.slice(2) : args
+            if (axis === "work" && verb === "choice") return all.choice(args)
             if (args[0] !== "work") return all.records(args)
             if (args[1] === "list") return all.list()
             return args[1] === "show"
