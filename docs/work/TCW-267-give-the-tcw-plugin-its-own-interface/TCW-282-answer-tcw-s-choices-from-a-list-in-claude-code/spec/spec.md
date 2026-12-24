@@ -7,6 +7,22 @@ requester split that item. Only numbers and references changed._
 keep a second Enter from sending (rules 2, 3 and 4, criterion 6). Tests for TCW-281 showed that filling the prompt
 box gives it the keyboard, also when the pane stays.
 
+**Corrected 2026-12-24** against the code after TCW-272, 273, 274 and 281, and with a prototype of the whole design:
+
+- **`/tcw-choices` waits while Claude works,** and opens when Claude has finished. While Claude works, a
+  permission question can take the keyboard from the open list, and an Enter meant for the list then answered it with
+  "Yes" (tested; rules 1 and 2, criterion 7).
+- **Typing `/tcw-choices` again shows a newer choice at once,** without closing the pane first. Beside the chat the pane
+  stays open, so closing it first was one step too many (rule 1).
+- **The last page says "Put in the prompt at 14:05. If it is still there, Enter sends it."** in every size, and its line to
+  type in is shorter. The longer sentence was cut off beside the chat (rules 2 and 3).
+- **A choice that is too long to keep** counts as one that cannot be shown. Claude Code refuses to keep a value of more than
+  100,000 characters without telling the mod in a way that the person sees (rule 1).
+- **Two small additions:** the keys stand below the list where a row is free, and a final page without any answer says so
+  (rule 2).
+- **Only facts, no change of the design:** what of a shell command can be read (rule 1); in which versions and sizes the pane
+  has few rows (rule 2); that TCW-281 has changed the rule on the prompt box already (rule 4, criterion 10).
+
 Terms: a **choice** is a question TCW has an agent ask a person, with **options** to pick from. TCW-273
 defines both, with the command `tcw work choice` and the options a project sets. A **note** is one line
 the agent adds about an item. A **mod** is plugin code that runs inside Claude Code and can draw in its
@@ -53,50 +69,59 @@ Claude Code 2.1.299 knows.
 - **Noticing a choice.** When `tcw work choice` succeeds in the main conversation, the mod runs the
   same command with `--json`, in the folder the session was in before the call and with the same
   `-C`. The name `tcw` must stand where a command starts, as in TCW-272. Output shortened by a pipe
-  does no harm, since the mod does not read it. It notices only a choice asked about two or more items. `--json` goes
-  after the items, since on Python 3.11 `tcw` refuses it between the choice and the items (tested).
+  does no harm, since the mod does not read it. It notices only a choice asked about two or more items that has
+  options. When a line asks several, the last counts. `--json` goes
+  after the items, since on Python 3.11 `tcw` refuses it between the choice and the items (tested). When that
+  second run says that the command is wrong, the last choice stays as it was.
 - **What it can read:** plain words, text in single quotes, text in double quotes without `$` or a
-  backquote, an apostrophe written `'\''`, any character after a backslash, and a command split over
+  backquote, an apostrophe written `'\''`, a mark or a space after a backslash, and a command split over
   lines with a backslash at each end. Forty items with notes are written that way.
-- **When it cannot tell,** because the command line also changes folder (`cd`), or an argument holds a
-  shell variable or another command, the earlier choice is no longer offered. `/tcw-choices` then says
-  that a newer choice was asked which cannot be shown, and to answer it in the chat.
-- **A choice asked again** with the same name and the same items keeps the answers already given.
-- **A new choice while the pane is open** waits. The pane says that a newer one was asked, and
-  `/tcw-choices` opens that one after the pane is closed.
+- **When it cannot tell,** the earlier choice is no longer offered. `/tcw-choices` then says "Claude asked a newer
+  choice that cannot be shown here. Answer it in the chat." That is so when the command line also changes folder (`cd`),
+  when an argument holds, outside single quotes, a shell variable, another command or an unquoted pattern such as `*`, when
+  `tcw` could not be run a second time, and when the choice has more than 200 items or 25,000 characters.
+- **A choice asked again** with the same name and the same items keeps the answers already given, but for one whose
+  option is gone.
+- **A new choice while the pane is open** waits. The pane says "Claude asked a newer choice. To see it, type
+  /tcw-choices again."
 - **Telling the person.** At the end of that turn one dim line in the chat says "To answer from a
-  list, type /tcw-choices". The model does not receive it (documented). The mod may have
+  list, type /tcw-choices". The model does not receive it (tested). The mod may have
   only one listener for the end of a turn, because a second one stops the whole mod from loading (tested).
-  TCW-272 no longer needs one (changed 2026-12-23). Nothing opens by itself (D6), and the strip
+  No other part of the mod has one. Nothing opens by itself (D6), and the strip
   above the prompt stays TCW-271's.
+- **While Claude works,** `/tcw-choices` waits in Claude Code's own queue, and the list opens when the turn is over. A
+  subagent in the background can still ask for a permission while the list is open. The guide says so.
 - **Until when.** `/tcw-choices` opens the last choice asked, answered or not, until another is asked
   or the conversation is cleared. With none, it says so. The choice and the answers are kept with
-  the conversation, as TCW-271's list is, under a key of their own, so they survive compaction. They
-  return after resuming in the versions rule 8 of TCW-271's spec names, the first tried being 2.1.333.
+  the conversation, as TCW-271's list is, under a key of their own, so they survive compaction. From 2.1.333 on they
+  also return after resuming, answers given after the last turn too, and after Claude Code was killed (tested in 2.1.333, 2.1.337
+  and 2.1.358). Before that they do not (2.1.299 and 2.1.325). No file is written for it: the agent can ask again.
 
 **2. Answering.** The pane is TCW-270's, with its size rules. It asks about one item at a time.
 
 - The line above the options gives the place, the item and what it is about, such as "3 of 12,
-  TCW-40, Discard: done in TCW-38". That is the note, or without one the title from TCW-270's list. The
-  question, title and note stand above it in full where there is room.
+  TCW-40, Discard: done in TCW-38". That is the note, or without one the title from TCW-270's list. Claude Code adds the
+  answer given so far, or "none". Where there is room, the question, the title and the note stand above it in full, and
+  the line itself is only "3 of 12, TCW-40". With one more row free, the keys stand below the list.
 - Up and Down choose, and Enter answers and goes on. After the options come "No answer now", "What these
-  options mean" and "Go back" to the item before. These are rows because a letter key does nothing while a list has the keyboard (tested). On an item already
-  answered, the list starts at that answer.
-- "What these options mean" shows each option's label and whole description, wrapped, and `b` returns.
+  options mean" and, but for the first item, "Go back" to the item before. These are rows because a letter key does nothing
+  while a list has the keyboard (tested). On an item already answered, the list starts at that answer.
+- "What these options mean" shows each option's label and whole description, wrapped, and `b` or Enter returns.
   For an option of the project's own it also shows the whole instruction, and in the list its label is
   followed by "(this project's)". So a label such as "Leave it as it is" cannot hide an instruction
   that does something else. A person whose list shows no such mark has TCW's own options.
-- Where the list has more rows than the pane, the last row that fits is "More", which shows the rest.
-  Before 2.1.334 a pane at 80x24 has 6 rows, and a longer list goes on below its edge unseen (tested).
+- Where the list has more rows than the pane, the last row that fits is "More", which shows the rest, and after the
+  last of them the first again. At 80x24 the pane has 6 rows in fullscreen display mode before 2.1.334, and 11 above the
+  prompt in the versions tried. A longer list goes on below its edge unseen (tested).
 - After the last item, a final page counts the answers for each option, and the items without one. Below them is
-  one line to type in, no list: "To put these answers in the prompt box, press 1. Enter goes back." So holding
-  Enter down never fills the box.
+  one line to type in, no list: "To put these answers in the prompt box, press 1", after which Claude Code writes what Enter
+  does: "⏎ back". So holding Enter down never fills the box. Without any answer the line is "No answer yet", and 1 does nothing.
 - Closing the pane loses nothing. `/tcw-choices` goes on where the person was.
 
 **3. The message.** It is added after any text in the prompt box, on a new line. Filling the
 box gives it the keyboard, and a second Enter would send the message unread, so the final page takes 1 and not
-Enter (tested for TCW-281). Then the pane closes, or stays beside the chat and says "In the prompt box: Enter there
-sends it." The person reads the message, changes it if they like, and presses Enter:
+Enter (tested for TCW-281, and again here). Then the pane closes, or stays beside the chat and says "Put in the prompt at
+14:05. If it is still there, Enter sends it." The person reads the message, changes it if they like, and presses Enter:
 
 ```text
 Answers to the TCW choice settle-audit:
@@ -108,17 +133,20 @@ No answer: TCW-41
 - An item is named by its ticket key when TCW-270's list has one for it, and otherwise as the agent
   named it. Titles and notes are left out: other people or the agent wrote them, and the message
   counts as the person's own words. "Do what the audit recommends" for an item whose note begins with
-  "Discard:" is written "Do what the audit recommends: discard it (recommend)".
+  "Discard:" is written "Do what the audit recommends: discard it (recommend)", unless the option is the project's own.
 - The message never says who decided (S-1). The agent has the instructions from the command.
 - If Claude Code refuses the text, as it does while a dialog is open, the pane says so, and shows the
   message to type. When it cannot say whether the text arrived, the pane says to look in the box first.
-- `/tcw-choices` on a choice already put in the box says when that was.
+- `/tcw-choices` on a choice already put in the box opens the final page, with the same line saying when that was. The
+  mod does not follow whether the message was sent. Pressing 1 again puts a changed text in the place of the one before,
+  where that still stands whole, as TCW-281 does.
 
 **4. A rule of the earlier items changes.** TCW-270's criterion 15 forbids `$.prompt.fill`, and
 TCW-271's criterion 14 and TCW-272's criterion 14 repeat it. D1 allows filling the box, and TCW-267's
-own criterion 4 forbids only `$.prompt.submit` and `$.session.send`. TCW-281, which comes first, changes
+own criterion 4 forbids only `$.prompt.submit` and `$.session.send`. TCW-281 has changed
 the rule: one function of the mod may call `$.prompt.fill`, and only when the person has typed 1 for it. It is
-`putInPrompt` of TCW-281, which says whether the text is in the box, was refused, or may be there.
+`putInPrompt` in `hooks/mod/prompt.ts`, which says whether the text is in the box, was refused, or may be there.
+`scripts/test_mod.py` refuses any other. This item uses that function and changes neither.
 
 ### Alternatives considered
 
@@ -165,8 +193,7 @@ This adds no setup to that document.
    `echo "tcw work choice pick-items"`. After `cd <folder> && tcw work choice …` and after one with `$ITEMS`,
    `/tcw-choices` offers no list and says to answer in the chat. The same choice asked again about the same
    items keeps its answers. A choice asked while the pane is open leaves the pane's rows as they were.
-5. At 80x24 and at 160x50, in fullscreen display mode and with `CLAUDE_CODE_NO_FLICKER=0`, which turns
-   it off, using only the keyboard: a person answers 12 items with a note each, seeing each item's key
+5. At 80x24 and at 160x50, in fullscreen display mode and in the default one, using only the keyboard: a person answers 12 items with a note each, seeing each item's key
    and the start of its note while choosing; goes back and changes the fifth; reads the whole description of every
    option, and the instruction of one that is the project's own; leaves one without an answer; closes and reopens the pane without losing an answer; and puts the message in the
    prompt box. The message is exactly as rule 3 says, and nothing was sent. The same holds in 2.1.299 and
@@ -174,15 +201,17 @@ This adds no setup to that document.
 6. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box. Holding it
    down on the final page, with a first pause of 0.25, 0.5 and 1 second, puts nothing there and sends nothing. Then
    1 fills the box once.
-7. With "Also, thanks." in the prompt box, the message follows it on a new line. After Enter, the model
-   receives one message with both, not marked as a plugin's. While a permission question is open, the box
-   is unchanged, and the pane says why.
+7. Beside the chat, with "Also, thanks." in the prompt box, the message follows it on a new line. After Enter, the model
+   receives one message with both, not marked as a plugin's. When Claude Code refuses the text (a test with a stand-in), the box
+   is unchanged, and the pane says why and shows the message to type. `/tcw-choices` typed while Claude works opens the
+   list only after the turn, and a permission question before that is answered by nobody but the person.
 8. After `/clear`, `/tcw-choices` says that there is no choice. After `/compact`, after resuming with
-   `--continue` and after `/resume`, it shows the last one with its answers. TCW-271's question list is the same before and after all of this.
+   `--continue`, also when Claude Code was killed, and after `/resume`, it shows the last one with its answers, in the newest and in
+   2.1.333. TCW-271's question list is the same before and after all of this, also one near its limit.
 9. An item whose title and note hold marker words gives a message without them.
 10. `claude plugin validate` reports no error and lists no `$.prompt.submit` and no `$.session.send`. The
-    mod's source calls `$.prompt.fill` in exactly one place. The tests that hold TCW-270's criterion 15 are
-    changed to say this, and nothing else in that criterion changes.
+    mod's source calls `$.prompt.fill` in exactly one place. `scripts/test_mod.py` and its tests, changed by TCW-281, hold
+    this and are not changed again.
 
 ### Coverage
 
@@ -197,7 +226,7 @@ This adds no setup to that document.
 | 4   | M, H | -    | -    | -   |
 | 5   | H    | M, H | M, H | -   |
 | 6   | -    | M, H | M, H | -   |
-| 7   | -    | -    | M, H | -   |
+| 7   | M, H | -    | M, H | -   |
 | 8   | M, H | M    | -    | -   |
 | 9   | -    | -    | M    | -   |
 | 10  | -    | -    | -    | P   |
@@ -235,7 +264,23 @@ same results unless said here.
   until each visit used a list of its own.
 - Rows and the line above them are cut at the edge with "…", not wrapped.
 
-Not tried: the final page with a line to type in, a real model, the desktop app, VS Code, Windows, mouse clicks on a row, filling the box while a
-dialog is open (documented as refused), "What these options mean", a command over several lines, compaction,
-and resuming. That kept data survives resuming from
-2.1.333 is TCW-271's finding, not repeated here.
+Tried on 2026-12-24 with a prototype of this whole design, in a copy of TCW-281's mod at `fb6ceda40`, with the real `tcw` and 40
+items kept in files. "The sizes" are 80x24 in both display modes and 160x50 in fullscreen display mode, in 2.1.299,
+2.1.325 and 2.1.358, with 160x50 in the default mode in 2.1.358 and 80x24 in fullscreen display mode in 2.1.337:
+
+- **The whole way** for 12 items, with a change after going back, the explanation, and closing and reopening: in the sizes.
+  40 times Enter from the first item, and Enter held with a first pause of 0.25, 0.5 and 1 second, put nothing in the prompt
+  and sent nothing. 1 filled it once, and the model got the text without the mod's name.
+- **The commands of criterion 4,** all but the subagent's: 2.1.299, 2.1.325 and 2.1.358 gave the same.
+- **Kept data** stood beside a question list of 89,583 characters. The choice with 40 items and notes of 200 took 14,750.
+  Both were whole after a kill, in 2.1.333 and 2.1.358. So the limit counts for each value and not for all together.
+- **Twelve options with long instructions** at 80x24: every row was reached with "More", and the end of the explanation with
+  Page Down, in 2.1.299, 2.1.325 and both displays of 2.1.358.
+- **A permission question** that came while the pane was open took the keyboard at once, and the pane went out of sight above
+  the prompt. In 2.1.325 and 2.1.358 the next 1 or Enter answered it with "Yes"; in 2.1.299 a 1 was typed into the
+  question, and Enter answered it. The keys Ctrl+X, Tab did not bring the keyboard back to the pane. With the command waiting for
+  the end of the turn, the question came first and the list after it (2.1.299 and 2.1.358).
+- **A test can raise the end of a turn,** pick a row, and see the folder of a run, in 2.1.358.
+
+Not tried: ticket keys in a session, a choice asked by a subagent, a real model, the desktop app, VS Code, Windows, Linux, mouse
+clicks on a row, a refused text in a session, and turning the setting off while the list is open.
