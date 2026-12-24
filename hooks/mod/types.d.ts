@@ -136,7 +136,22 @@ export type Pane = {
 /** How a question stands. Open and assumed ones wait for the person. */
 export type QuestionState = "open" | "assumed" | "answered" | "withdrawn"
 
-/** A question an agent asked the person. One closed long ago has only its number and state. */
+/** What the person wrote for a question in the view, or only the mark that it was sent or removed. */
+export type Answer = {
+    /** When it was last written, changed, removed or sent. */
+    at: number
+    /** Not sent yet. Left out once it was sent or removed. */
+    text?: string
+    /** When a message last answered the question. Only while the question waits. */
+    sentAt?: number
+    /** What was in the field, when that message did not have it. Only while the question waits. */
+    missed?: string
+}
+
+/**
+ * A question an agent asked the person. One closed long ago has only its number and state,
+ * and the mark of an answer.
+ */
 export type Question = {
     /** Its place in nested groups, such as 3.1.2. It never changes. */
     number: string
@@ -152,6 +167,8 @@ export type Question = {
     askedBy?: string
     /** Its place in the order of closing. */
     closed?: number
+    /** No agent is shown it. */
+    answer?: Answer
 }
 
 export type QuestionList = {

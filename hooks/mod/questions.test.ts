@@ -3,17 +3,20 @@ import { describe, expect, test } from "claude-code/testing"
 import type { Added, Asked } from "./questions"
 import {
     LARGEST_LIST,
+    LARGEST_WITH_ANSWERS,
     NO_QUESTIONS,
     addQuestions,
     closeQuestions,
+    fitted,
     joinQuestions,
     liveQuestions,
     questionsNamed,
     sizeOf,
     untoldQuestions,
+    waitingOrUnsent,
     withTold,
 } from "./questions"
-import type { QuestionList } from "./types"
+import type { Answer, QuestionList } from "./types"
 
 const texts = (...all: string[]) => all.map((text) => ({ text }))
 
@@ -30,6 +33,25 @@ function added(
 
 const numbers = (list: QuestionList) =>
     liveQuestions(list).map(({ number }) => number)
+
+/** The list with these answers, by the numbers of their questions. */
+const withAnswers = (
+    list: QuestionList,
+    answers: Record<string, Answer>
+): QuestionList => ({
+    ...list,
+    questions: list.questions.map((one) => {
+        const answer = answers[one.number]
+        return answer === undefined ? one : { ...one, answer }
+    }),
+})
+
+/** Closes them in this order. */
+const close = (list: QuestionList, ...numbers: string[]) =>
+    closeQuestions(
+        list,
+        numbers.map((number) => ({ number, as: "answered" }))
+    ).list
 
 /** Two questions in group 1, one in 1.3, one in group 2. */
 function nested(): QuestionList {
@@ -280,6 +302,89 @@ describe("closing questions", () => {
     })
 })
 
+describe("the answer to a question that is closed", () => {
+    /** 30 questions, called "Q1?", "Q2?" and so on. */
+    const thirty = () =>
+        added(NO_QUESTIONS, {
+            questions: Array.from({ length: 30 }, (_, n) => ({
+                text: `Q${n + 1}?`,
+            })),
+        }).list
+    const later = (first: number, last: number) =>
+        Array.from({ length: last - first + 1 }, (_, n) => `1.${first + n}`)
+
+    test("keeps its text and time only when it was not sent", () => {
+        const list = withAnswers(thirty(), {
+            "1.1": { at: 3, text: "Yes", sentAt: 2, missed: "No" },
+            "1.2": { at: 4, sentAt: 4, missed: "No" },
+            "1.3": { at: 5 },
+            "1.4": { at: 6, text: "  " },
+        })
+        const { questions } = close(list, "1.1", "1.2", "1.3", "1.4", "1.5")
+        expect(questions.slice(0, 5).map(({ answer }) => answer)).toEqual([
+            { at: 3, text: "Yes" },
+            { at: 4 },
+            { at: 5 },
+            { at: 6 },
+            undefined,
+        ])
+    })
+
+    test("stays as it is when the question is closed as assumed", () => {
+        const answer = { at: 3, text: "Yes", sentAt: 2, missed: "No" }
+        const { list } = closeQuestions(
+            withAnswers(thirty(), { "1.1": answer }),
+            [{ number: "1.1", as: "assumed", assumption: "No" }]
+        )
+        expect(list.questions[0]?.answer).toEqual(answer)
+    })
+
+    test("keeps the question's text for good when it was not sent, and else its time", () => {
+        const list = close(
+            withAnswers(thirty(), {
+                "1.1": { at: 3, text: "Yes" },
+                "1.2": { at: 4, sentAt: 4 },
+            }),
+            ...later(1, 30)
+        )
+        expect(list.questions.slice(0, 3)).toEqual([
+            {
+                number: "1.1",
+                state: "answered",
+                text: "Q1?",
+                closed: 1,
+                answer: { at: 3, text: "Yes" },
+            },
+            { number: "1.2", state: "answered", answer: { at: 4 } },
+            { number: "1.3", state: "answered" },
+        ])
+        expect(waitingOrUnsent(list).map(({ number }) => number)).toEqual([
+            "1.1",
+        ])
+    })
+
+    test("is listed after the questions that wait, by number", () => {
+        const list = close(
+            withAnswers(thirty(), {
+                "1.10": { at: 3, text: "Yes" },
+                "1.2": { at: 4, text: "Yes" },
+                "1.4": { at: 4 },
+            }),
+            "1.10",
+            "1.4",
+            "1.2",
+            ...later(11, 30)
+        )
+        expect(waitingOrUnsent(list).map(({ number }) => number)).toEqual([
+            "1.1",
+            "1.3",
+            ...later(5, 9),
+            "1.2",
+            "1.10",
+        ])
+    })
+})
+
 describe("a list as long as may be kept", () => {
     const full = () => {
         let list: QuestionList = NO_QUESTIONS
@@ -327,6 +432,74 @@ describe("a list as long as may be kept", () => {
         )
         expect(answered.problems).toEqual([])
         expect(liveQuestions(answered.list)).toEqual([])
+    })
+
+    test("does the same with 7,900 characters of answers", () => {
+        const { list, next } = full()
+        const answers = { "1.1": { at: 1, text: "k".repeat(7900) } }
+        const answered = withAnswers(list, answers)
+        expect(sizeOf(answered)).toBeGreaterThan(LARGEST_LIST)
+        expect(answered.questions.length).toBeGreaterThan(2)
+
+        const again = (to: QuestionList, text: string) =>
+            addQuestions(to, { group: "1", questions: [{ text }] }, {})
+        expect(again(answered, "q".repeat(300)).problem).toBe(
+            again(list, "q".repeat(300)).problem
+        )
+        const [last] = list.questions.slice(-1)
+        const shorter = (one: QuestionList) => ({
+            ...one,
+            questions: one.questions.filter(
+                ({ number }) => number !== last?.number
+            ),
+        })
+        expect(again(shorter(answered), "More?").problem).toBe(null)
+
+        const closing = [{ number: "1.2", as: "assumed", assumption: "Yes" }]
+        expect(closeQuestions(shorter(answered), closing).problems).toEqual([])
+
+        const joined = joinQuestions(NO_QUESTIONS, shorter(answered), "s1", {})
+        expect(joined.problem).toBe(null)
+        expect(sizeOf(joined.list)).toBeGreaterThan(LARGEST_LIST)
+        expect(next.problem).not.toBe(null)
+    })
+
+    test("gives up marks, the oldest first, and then the texts that a message did not have", () => {
+        const { list } = full()
+        const list160 = (answers: Record<string, Answer>, spare: number) => {
+            const filled = withAnswers(list, answers)
+            const [first, ...rest] = filled.questions
+            const missing = LARGEST_WITH_ANSWERS + spare - sizeOf(filled)
+            return {
+                ...filled,
+                questions: [
+                    { ...first!, text: `${first?.text}${"q".repeat(missing)}` },
+                    ...rest,
+                ],
+            }
+        }
+        const answers: Record<string, Answer> = {
+            "1.2": { at: 1, text: "Yes" },
+            "1.3": { at: 2, sentAt: 2, missed: "No" },
+            "1.4": { at: 5 },
+            "1.5": { at: 3, sentAt: 3 },
+            "1.6": { at: 4, sentAt: 4, missed: "Never" },
+        }
+        const left = (spare: number) =>
+            fitted(list160(answers, spare)).questions.flatMap(
+                ({ number, answer }) => (answer === undefined ? [] : [number])
+            )
+        const all = ["1.2", "1.3", "1.4", "1.5", "1.6"]
+        expect(left(0)).toEqual(all)
+        expect(left(1)).toEqual(["1.2", "1.3", "1.4", "1.6"])
+        // 1.5 takes 30 characters, with its name and the comma before it.
+        const mark = `,"answer":${JSON.stringify(answers["1.5"])}`.length
+        expect(left(mark)).toEqual(["1.2", "1.3", "1.4", "1.6"])
+        expect(left(mark + 1)).toEqual(["1.2", "1.3", "1.6"])
+        expect(left(mark + 20)).toEqual(["1.2", "1.6"])
+        expect(left(500)).toEqual(["1.2"])
+        const fits = list160(answers, 0)
+        expect(fitted(fits)).toBe(fits)
     })
 })
 
@@ -524,5 +697,96 @@ describe("questions of another conversation", () => {
         expect(told.untold).toBe(undefined)
         expect(told.brought).toEqual(["s1"])
         expect(withTold(told, ["2.1"])).toBe(told)
+    })
+
+    test("come with an answer that was not sent, closed ones too, and with nothing of one that was", () => {
+        const from = close(
+            withAnswers(earlier(), {
+                "1.2": { at: 3, text: "Yes", sentAt: 2, missed: "No" },
+                "2.1": { at: 4, sentAt: 4, missed: "No" },
+                "2.2.1": { at: 5, text: "Later" },
+                "3.1": { at: 6 },
+            }),
+            "2.2.1"
+        )
+        const joined = joinQuestions(NO_QUESTIONS, from, "s1", {})
+        expect(joined.numbers).toEqual(["1.2", "2.1"])
+        expect(joined.closed).toEqual(["2.2.1"])
+        expect(joined.list.untold).toEqual(["1.2", "2.1"])
+        expect(joined.list.questions).toEqual([
+            {
+                number: "1.2",
+                state: "open",
+                text: "B?",
+                background: "Why B",
+                answer: { at: 3, text: "Yes" },
+            },
+            {
+                number: "2.1",
+                state: "assumed",
+                text: "C?",
+                assumption: "Yes",
+                askedBy: "checker",
+            },
+            {
+                number: "2.2.1",
+                state: "answered",
+                text: "D?",
+                answer: { at: 5, text: "Later" },
+            },
+        ])
+        expect(joined.list.titles).toEqual({
+            "1": "One",
+            "2": "Two",
+            "2.2": "Inner",
+        })
+    })
+
+    test("stay out where the answers here and theirs are too long together", () => {
+        const from = close(
+            withAnswers(nested(), { "1.1": { at: 1, text: "k".repeat(5000) } }),
+            "1.1"
+        )
+        const here = (answer: Answer) =>
+            withAnswers(nested(), { "1.2": answer })
+        const full = here({ at: 1, text: "m".repeat(4000) })
+        const refused = joinQuestions(full, from, "s1", {})
+        expect(refused).toEqual({
+            list: full,
+            numbers: [],
+            closed: [],
+            problem:
+                "Nothing was brought back: your answers that are not sent would be too long together. Send or remove some first.",
+        })
+        expect(refused.list).toBe(full)
+
+        // 8,000 is what both may take, each with 80 for its times.
+        const fits = here({ at: 1, text: "m".repeat(2840) })
+        expect(joinQuestions(fits, from, "s1", {}).problem).toBe(null)
+        const over = here({ at: 1, text: "m".repeat(2841) })
+        expect(joinQuestions(over, from, "s1", {}).problem).not.toBe(null)
+
+        const removed = joinQuestions(here({ at: 2 }), from, "s1", {})
+        expect(removed.problem).toBe(null)
+        expect(removed.closed).toEqual(["3.1.1"])
+        expect(removed.numbers).toEqual(["3.1.2", "3.1.3.1", "3.2.1"])
+        // Without answers that came along there is nothing to refuse.
+        const none = joinQuestions(full, nested(), "s1", {})
+        expect(none.problem).toBe(null)
+    })
+
+    test("that were closed last there take no text from those closed here", () => {
+        const sixty = added(NO_QUESTIONS, {
+            questions: Array.from({ length: 60 }, () => ({ text: "There?" })),
+        }).list
+        const from = close(
+            withAnswers(sixty, { "1.60": { at: 1, text: "Yes" } }),
+            ...sixty.questions.map(({ number }) => number)
+        )
+        const here = close(nested(), "1.1")
+        const joined = joinQuestions(here, from, "s1", {})
+        expect(joined.closed).toEqual(["3.1.60"])
+        const after = close(joined.list, "1.2")
+        expect(after.questions[0]?.text).toBe("A?")
     })
 })

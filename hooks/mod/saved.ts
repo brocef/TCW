@@ -400,7 +400,11 @@ async function bring(
     if (saved === null) return NOTHING_LEFT
 
     const floor = await highestCounts($, id)
-    const none: Omit<Joined, "list"> = { numbers: [], problem: null }
+    const none: Omit<Joined, "list"> = {
+        numbers: [],
+        closed: [],
+        problem: null,
+    }
     let joined = none
     const { counts } = await changeQuestions($, (now) => {
         joined = none
