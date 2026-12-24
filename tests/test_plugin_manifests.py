@@ -271,7 +271,7 @@ def test_the_questions_setting_says_what_it_adds():
     description = _load(CLAUDE_PLUGIN)["userConfig"]["questions"]["description"]
     for said in (*QUESTION_TOOLS, "section to Claude's instructions",
                  "note to your messages that Claude Code does not show",
-                 "keeps the questions in a file in your Claude Code folder"):
+                 "keeps the questions and your answers in a file in your Claude Code folder"):
         assert said in description
 
 
@@ -327,9 +327,16 @@ def test_the_guide_says_what_the_question_list_adds():
                  "read and write the session's file", "`mkdir`",
                  "TCW runs `claude agents --json`", "crashed or been killed",
                  "when a session starts or after `/clear`, and at `/tcw-questions back`",
-                 "first `claude` on your `PATH`"):
+                 "first `claude` on your `PATH`",
+                 "keyboard in the first question that has no answer", "Up, Down", "Page Up, Page Down",
+                 "1, in the top line", "puts all your answers in the prompt", "send them with Enter",
+                 "reads the prompt box, only when you type 1", "your answers, also those you have not sent",
+                 "Going back in the conversation", "Answer in one terminal", "together with its answer",
+                 "8,000 characters", "Before Claude Code 2.1.337"):
         assert said in section, said
-    for untrue in ("your last message is lost", "the list is empty when you resume",
+    for untrue in ("opens the whole list for reading", "not answer in it",
+                   "The list only shows", "puts text in the prompt",
+                   "your last message is lost", "the list is empty when you resume",
                    "change this list and nothing else",
                    "A session that crashed is not offered"):
         assert untrue not in section, untrue

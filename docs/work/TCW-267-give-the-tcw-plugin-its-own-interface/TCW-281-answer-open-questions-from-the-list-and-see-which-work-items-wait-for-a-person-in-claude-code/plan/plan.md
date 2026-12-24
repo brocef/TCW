@@ -42,6 +42,34 @@ Steps 2 to 7 each start with tests that fail for the reason the step gives, and 
 - **One `ui.focus` listener.** TCW-274 has one for the pane, for its lists. `pane.tsx` registers it instead, and calls the function of the place on screen: that of `browse.tsx` for a list, that of `answering.tsx` for the questions. So neither writes an atom of the other's.
 - **The names of parts of the drawing.** `q 1.2` is the box of a question, for scrolling. `1.2#0` is its field, whose last number goes up when it is left with Enter, since Enter empties a field that keeps its name. `put#0` is the top line, in the same way. `read` is the button for old versions.
 
+## What the building changed
+
+Steps 1 to 5 were built on 2026-12-23. Where this section and a step differ, this section holds.
+
+- **Page Down scrolls from a field from 2.1.337 on,** and not from 2.1.334. `SCROLLS_FROM_A_FIELD_SINCE` is corrected, with its test for `/tcw-browse` and the sentence in the guide. So in step 8, try 2.1.336 and 2.1.337 at 80x24 in place of 2.1.334, and in step 10 the guide names 2.1.337.
+- **A view with several hundred questions that were answered and not closed can pass the 100,000 characters** that Claude Code draws; the spec's notes have the numbers. Decided by the lead on 2026-12-23: with more than 100 of them, each says only "Sent at 14:05." (rule in the spec). Step 6 builds it. Test at 100 and at 101. Then draw these lists, with all questions answered and none closed, in 2.1.299 and the newest, and reach the last question: 900 short ones, 300 of 220 letters, 450 of 120 letters, and exactly 100 near 90,000 characters with 8,000 characters typed in others. If one is still cut off, tell the lead.
+- **`keepTyped` runs one after another.** While a message keeps the text, the end of the session would otherwise find `typing` empty and the list still without the text, and write the file so.
+- **`cut` keeps its number** until that same answer fits, also while another question is answered.
+- **`putInPrompt` gives `unknown`** when Claude Code answers "unanswered" or the call fails, and `refused` for every other reason. When the box cannot be read, it puts nothing there and gives `refused`.
+- **The mod starts once for each time it is loaded,** so a test cannot start it a second time to save an answer. The end of the session does that. What `saveAnswers` does while another terminal wrote last could be tested in step 3 after all, with a file that changes while a message is on its way.
+- **A message that answers a question always gets a note too,** since each number that counts as an answer is one that the note names. So the case "without a note" of step 5 cannot occur. `noteAnswers` has no early return all the same.
+- **`saveAnswers` does not look at `isForeign`:** such a file counts as none, and `writeList` leaves it alone.
+- **`$` in a test has no `$.prompt.read`.** `prompt.test.ts` gives `putInPrompt` one of its own. Through the mod, the stand-in `box` of `testing.ts` answers both calls.
+
+Steps 6 to 10 were built on 2026-12-23 and 24:
+
+- **Steps 6 and 7 are one commit.** The strip and the view ask each other whether the answers are in the prompt.
+- **`sizeOf` counts one more for each question and each answer,** as Claude Code 2.1.358 does; see the spec's notes.
+- **`endPut` became `noteSent`.** It also empties the field with the keyboard when the message answered its question.
+- **A field that is being typed in keeps the text it was given,** `textToGive` in `answering.tsx` and `isJustTyped` in `kept.ts`. The spec's rule 3 says why.
+- **A question is brought into view after it is drawn as the chosen one,** 30 and 200 milliseconds later. The background of the one before is gone only then, and with one wait after the move the chosen question was sometimes out of sight.
+- **`closesOnEscape` in the options of `drawQuestions` is `close`,** a function or null. It also notes that the pane is closed, since Claude Code does not tell a mod of what the mod closes itself.
+- **`isPut` is false when Claude Code did not say** whether the text arrived, and the top line then says to look.
+- **`isBeside` of the pane's atom is `isOpen`,** since the strip is away in every size.
+- **The part of the view that scrolls has no space at its right,** unlike the other views. The spec's notes say why.
+- **`cut` is also shown for an answer with no room at all.** `forgetCut` ends that at the next message that leaves nothing of it.
+- **The shorter line "Sent at 14:05." is followed by the text that the message did not have,** as the longer one is.
+
 ## The prototype
 
 The spec was tried with a throwaway mod. It is outside the repository, in the lead session's scratch folder, and the lead gives its path: `v11/hooks/mod/` is the design of the spec, and `trial/` holds the programs that drove it. Take the behaviour from it, and not the code as it stands: it has no tests, crams its lines, and differs from the spec here:

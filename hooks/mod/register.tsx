@@ -1,11 +1,11 @@
 import type { EngineInterface, Register } from "claude-code"
 
-import { followKeyboard, stayOnEntry } from "./browse"
+import { stayOnEntry } from "./browse"
 import { whenAListChanges } from "./changed"
 import { followCommands } from "./calls"
 import { answerTools, refuseTools, registerTools } from "./asking"
 import { refreshItems, whenItemsChange } from "./items"
-import { whenQuestionsChange } from "./kept"
+import { keepTyped, whenQuestionsChange } from "./kept"
 import { drawLabel } from "./label"
 import {
     noteMessage,
@@ -24,6 +24,7 @@ import {
     addQuestionsCommand,
     closeOn,
     drawPane,
+    followKeyboard,
     learnVersion,
     openBrowse,
     openProgress,
@@ -34,7 +35,12 @@ import { followMentions } from "./picker"
 import { enterProject, isActive } from "./project"
 import { forgetReads, turnViewTo } from "./reading"
 import { drawTitles } from "./replies"
-import { endConversation, meetConversation, removeOldFiles } from "./saved"
+import {
+    endConversation,
+    meetConversation,
+    removeOldFiles,
+    saveAnswers,
+} from "./saved"
 import { drawStrip } from "./strip"
 import { suggestArguments } from "./suggest"
 import { learnTerminal } from "./terminals"
@@ -126,6 +132,9 @@ async function start(
         await addQuestionsCommand($)
         await registerTools($)
         await meetConversation($)
+        // Loading the mod again ended the timer that would have kept what was typed last.
+        await keepTyped($)
+        void saveAnswers($)
     }
     if (hasProgress) {
         await addProgressCommand($)

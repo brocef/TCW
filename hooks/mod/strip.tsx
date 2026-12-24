@@ -1,12 +1,14 @@
 import type { On, RenderElement } from "claude-code"
 
+import { isInPrompt } from "./answering"
+import { questionsToShow, unsentOf } from "./answers"
 import { keptQuestions } from "./kept"
-import { hasQuestionsBeside } from "./pane"
+import { hasQuestionsOnScreen } from "./pane"
 import { isActive } from "./project"
-import { liveQuestions } from "./questions"
+import { isLive, liveQuestions } from "./questions"
 import { isUnmet, meetConversation, shownAsLeft } from "./saved"
 import { countsOf } from "./texts"
-import type { Question } from "./types"
+import type { Conversation, Question } from "./types"
 
 const MOST_ROWS = 6
 /** How long after a drawing its conversation is met, in milliseconds. */
@@ -30,28 +32,27 @@ export function drawStrip(on: On): void {
         if (await isUnmet($))
             $.clock.after(AFTER_DRAWING, () => meetConversation($))
         const { Box, Text } = $.ui.resolve(e)
-        const live = liveQuestions(await keptQuestions($))
-        const left = live.length === 0 ? await shownAsLeft($) : null
+        const list = await keptQuestions($)
+        const questions = questionsToShow(list)
+        const left = questions.length === 0 ? await shownAsLeft($) : null
         if (left !== null)
             return (
                 <Text bold wrap="truncate-end">
                     {rowOfLeft(left, e.props.bodyColumns)}
                 </Text>
             ) as RenderElement
-        if (live.length === 0 || (await hasQuestionsBeside($, e.surface)))
+        if (questions.length === 0 || (await hasQuestionsOnScreen($)))
             return next(e)
-        const ordered = [
-            ...live.filter(({ state }) => state === "open"),
-            ...live.filter(({ state }) => state === "assumed"),
-        ]
         const { maxRows } = e.props
         const rows = rowsOf(maxRows, e.viewport?.rows ?? maxRows)
-        const shown = ordered.slice(0, rows - 1)
-        const unseen = ordered.length - shown.length
-        const start = `${countsOf(live)} · /tcw-questions`
-        const whole = unseen > 0 ? `${start} · ${unseen} not shown` : start
-        // Cutting the row would take the last letters of the command with it.
-        const first = whole.length > e.props.bodyColumns ? start : whole
+        const shown = questions.slice(0, rows - 1)
+        const first = firstRow(
+            countsOf(liveQuestions(list)),
+            questions.length - shown.length,
+            unsentOf(list).length,
+            await isInPrompt($),
+            e.props.bodyColumns
+        )
         return (
             <Box flexDirection="column">
                 <Text bold wrap="truncate-end">
@@ -67,16 +68,57 @@ export function drawStrip(on: On): void {
     })
 }
 
+/**
+ * The first row, with as much as fits. Claude Code would cut a longer one, and with it the
+ * last letters of the command.
+ */
+function firstRow(
+    counts: string,
+    unseen: number,
+    unsent: number,
+    isPut: boolean,
+    columns: number
+): string {
+    const answers = answersOf(unsent)
+    // The command is named only for an empty prompt: typed after the answers, it would be
+    // sent with them. The mod does not know whether the person emptied it.
+    if (isPut) {
+        const whole = `${answers} put in the prompt, not sent yet. Prompt empty? /tcw-questions`
+        return whole.length > columns
+            ? `${answers} not sent: look in the prompt`
+            : whole
+    }
+    const start = `${counts} · /tcw-questions`
+    const more = unseen > 0 ? ` · ${unseen} not shown` : ""
+    const last = unsent > 0 ? ` · ${answers} not sent` : ""
+    const fits = [start + more + last, start + last, start + more]
+    return fits.find(({ length }) => length <= columns) ?? start
+}
+
+function answersOf(count: number): string {
+    return `${count} ${count === 1 ? "answer" : "answers"}`
+}
+
 /** What the last session left, in words that leave room for the command. */
-function rowOfLeft(count: number, columns: number): string {
-    const row = (where: string) =>
-        `${count} still open${where} · /tcw-questions back`
+function rowOfLeft(
+    { count, answers = 0 }: NonNullable<Conversation["left"]>,
+    columns: number
+): string {
+    // Of a session that settled all its questions only answers are left.
+    const what =
+        count > 0 ? `${count} still open` : `${answersOf(answers)} not sent`
+    const row = (where: string) => `${what}${where} · /tcw-questions back`
     const whole = row(" from your last session here")
     return whole.length > columns ? row("") : whole
 }
 
-function rowOf({ number, state, askedBy, text }: Question): string {
-    const mark = state === "assumed" ? "assumed · " : ""
+function rowOf(question: Question): string {
+    const { number, state, askedBy, text } = question
+    const mark = !isLive(question)
+        ? "closed · "
+        : state === "assumed"
+          ? "assumed · "
+          : ""
     const by = askedBy === undefined ? "" : `${askedBy}: `
     return `${number} ${mark}${by}${text ?? ""}`
 }

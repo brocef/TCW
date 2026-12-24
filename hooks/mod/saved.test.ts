@@ -2,10 +2,11 @@ import type { On } from "claude-code"
 import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
-import { LARGEST_LIST, sizeOf } from "./questions"
+import { withAnswer, withSent } from "./answers"
+import { LARGEST_LIST, closeQuestions, sizeOf } from "./questions"
 import { TERMINAL, json, machine } from "./testing"
 import type { Reply } from "./testing"
-import type { SavedQuestions } from "./types"
+import type { QuestionList, SavedQuestions } from "./types"
 
 const DAY = 86_400_000
 const FOLDER = "/home/u/.claude/tcw-questions"
@@ -14,11 +15,14 @@ const FOLDER = "/home/u/.claude/tcw-questions"
 function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
     const beneath = machine(on, () => json({ items: [] }), "/w/app", env)
     const { clock, files, setId, forget } = beneath
-    on("prompt.submit", (_, e) =>
-        e.text === "Refused."
+    /** What happens while a message is on its way. */
+    const sending = { then: () => {} }
+    on("prompt.submit", (_, e) => {
+        sending.then()
+        return e.text === "Refused."
             ? { drop: "no" }
             : { text: e.text, context: e.context }
-    )
+    })
     on("session.end", (_, e) => ({ sessionId: e.sessionId }))
     const start = async ($: Engine) => {
         await $.session.start(TERMINAL)
@@ -105,6 +109,7 @@ function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
         file(id)?.list.questions.map(({ number, state }) => [number, state])
     return {
         ...beneath,
+        sending,
         start,
         ask,
         close,
@@ -700,6 +705,20 @@ describe("when files fail", () => {
                 [
                     "a place in closing that is none",
                     { question: { closed: "1" } },
+                ],
+                ["an answer that is none", { question: { answer: "Yes" } }],
+                ["an answer without a time", { question: { answer: {} } }],
+                [
+                    "an answer with a text that is none",
+                    { question: { answer: { at: 1, text: 1 } } },
+                ],
+                [
+                    "an answer with a missed text that is none",
+                    { question: { answer: { at: 1, missed: 1 } } },
+                ],
+                [
+                    "an answer sent at no time",
+                    { question: { answer: { at: 1, sentAt: "1" } } },
                 ],
                 ["a taker that is none", { file: { takenBy: 1 } }],
                 ["a folder that is none", { file: { root: null } }],
@@ -1509,5 +1528,406 @@ describe("/tcw-questions back", () => {
             "Nothing was brought back: the list would be too long."
         )
         expect(file("s0")).toEqual(left)
+    })
+})
+
+describe("the answers", () => {
+    /** Asks A and B in a session that has started. */
+    const asked = async ($: Engine, on: On) => {
+        const all = session(on)
+        const { give, file, put, listNow } = all
+        const type = (number: string, text: string) =>
+            give("typing", { number, text })
+        /** The end keeps and saves what is being typed. The session may go on after it. */
+        const save = ($: Engine) => all.end($)
+        /** Another terminal writes the file, with this list. */
+        const elsewhere = (
+            change: (list: QuestionList) => QuestionList = (list) => list
+        ) => {
+            const last = file()
+            if (last === null) throw new Error("no file")
+            put({ ...last, writer: "another", list: change(last.list) })
+        }
+        await all.start($)
+        await all.ask($, { text: "A?" }, { text: "B?" })
+        await all.clock.advance(1000)
+        return {
+            ...all,
+            type,
+            save,
+            elsewhere,
+            inFile: (id?: string) => answersIn(file(id)?.list),
+            here: () => answersIn(listNow()),
+        }
+    }
+    const answersIn = (list: QuestionList | undefined) =>
+        Object.fromEntries(
+            (list?.questions ?? []).flatMap(({ number, answer }) =>
+                answer === undefined
+                    ? []
+                    : [[number, answer.text ?? "no longer"]]
+            )
+        )
+    const written = (number: string, text: string, at = 5) => {
+        return (list: QuestionList) => withAnswer(list, number, text, at).list
+    }
+
+    /** A session that resumes with an answer to 1.1, while 1.2 may be being typed in. */
+    const loadedAgain = async ($: Engine, on: On, typed: string | null) => {
+        const all = session(on)
+        const held = {
+            ...LEFT,
+            session: "s1",
+            takenBy: "s9",
+            list: withAnswer(LEFT.list as QuestionList, "2.1", "No", 5).list,
+        }
+        all.put(held)
+        if (typed !== null) all.give("typing", { number: "1.2", text: typed })
+        // The file is written once when the conversation is met.
+        const metAt = all.clock.now()
+        all.slow.push(50)
+        const started = all.start($)
+        while (all.slow.length > 0) await all.clock.settle()
+        await all.clock.advance(50)
+        await started
+        return { ...all, held, metAt }
+    }
+
+    test("are kept and saved when the mod is loaded again while one is typed", async ($, on) => {
+        const { file, held, metAt, listNow } = await loadedAgain($, on, "Yes")
+        const list = withAnswer(held.list, "1.2", "Yes", metAt + 50).list
+        expect(file()).toEqual({
+            ...held,
+            writer: expect.any(String),
+            savedAt: metAt + 50,
+            isEnded: false,
+            list,
+        })
+        expect(listNow()).toEqual(list)
+    })
+
+    test("that did not change do not have the file written again", async ($, on) => {
+        const { file, held, metAt } = await loadedAgain($, on, null)
+        expect(file()?.list).toEqual(held.list)
+        expect(file()?.savedAt).toBe(metAt)
+    })
+
+    test("whose file could not be written are in it after the end", async ($, on) => {
+        const { type, save, broken, inFile, end, file } = await asked($, on)
+        broken.add("write")
+        type("1.1", "Yes")
+        await save($)
+        broken.delete("write")
+        expect(inFile()).toEqual({})
+        await end($)
+        expect(inFile()).toEqual({ "1.1": "Yes" })
+        expect(file()?.isEnded).toBe(true)
+    })
+
+    test("whose file could not be written are there when the conversation is met again", async ($, on) => {
+        const { type, save, broken, inFile, here, forget, strip } = await asked(
+            $,
+            on
+        )
+        broken.add("write")
+        type("1.1", "Yes")
+        await save($)
+        broken.delete("write")
+        forget("conversation")
+        await strip($)
+        expect(here()).toEqual({ "1.1": "Yes" })
+        expect(inFile()).toEqual({ "1.1": "Yes" })
+    })
+
+    test("are in the file after the end, also what is being typed", async ($, on) => {
+        const { type, end, inFile, file } = await asked($, on)
+        type("1.2", "Only fin")
+        await end($)
+        expect(inFile()).toEqual({ "1.2": "Only fin" })
+        expect(file()?.isEnded).toBe(true)
+    })
+
+    test("are in the file after the end though another terminal wrote it last", async ($, on) => {
+        const { type, end, inFile, elsewhere, file } = await asked($, on)
+        elsewhere(written("1.1", "There"))
+        type("1.2", "Here")
+        await end($)
+        expect(inFile()).toEqual({ "1.1": "There", "1.2": "Here" })
+        expect(file()?.isEnded).toBe(true)
+        expect(file()?.writer).not.toBe("another")
+    })
+
+    test("go into the list that another terminal wrote last, also where this one's is newer", async ($, on) => {
+        const { type, close, end, broken, elsewhere, inFile, states } =
+            await asked($, on)
+        broken.add("write")
+        await close($, "1.2")
+        broken.delete("write")
+        elsewhere()
+        type("1.1", "Yes")
+        await end($)
+        expect(inFile()).toEqual({ "1.1": "Yes" })
+        expect(states()).toEqual([
+            ["1.1", "open"],
+            ["1.2", "open"],
+        ])
+    })
+
+    test("leave another terminal's file as it is when none was typed", async ($, on) => {
+        const { end, elsewhere, file } = await asked($, on)
+        elsewhere(written("1.1", "There"))
+        const last = file()
+        await end($)
+        expect(file()).toEqual(last)
+    })
+
+    test("keep a key that arrives after what is being typed was read", async ($, on) => {
+        let next: (() => void) | null = null
+        on(
+            "state.get",
+            { plugin: "tcw", key: "typing" },
+            async (_, e, below) => {
+                const found = await below(e)
+                next?.()
+                next = null
+                return found
+            }
+        )
+        const { type, end, inFile } = await asked($, on)
+        type("1.1", "Ye")
+        next = () => type("1.1", "Yes")
+        await end($)
+        expect(next).toBe(null)
+        expect(inFile()).toEqual({ "1.1": "Yes" })
+    })
+
+    test("that are being put in the list are there before the end is noted", async ($, on) => {
+        let holding: Promise<void> | null = null
+        let isHeld = false
+        on(
+            "state.set",
+            { plugin: "tcw", key: "questions" },
+            async (_, e, next) => {
+                if (holding !== null) {
+                    isHeld = true
+                    await holding
+                }
+                return next(e)
+            }
+        )
+        const { type, say, inFile, clock } = await asked($, on)
+        type("1.1", "Yes")
+        let release = () => {}
+        holding = new Promise((done) => {
+            release = done
+        })
+        const sending = say($)
+        while (!isHeld) await clock.settle()
+        // The text is no longer what is being typed, and not yet in the list.
+        const ending = $.session
+            .end({
+                reason: "clear",
+                sessionId: "s1",
+                resume: { id: "s1" },
+            } as never)
+            .then(() => inFile())
+        await clock.settle()
+        holding = null
+        release()
+        expect(await ending).toEqual({ "1.1": "Yes" })
+        await sending
+    })
+
+    test("that are too long are noted as cut until they fit", async ($, on) => {
+        const { type, save, cutNow, inFile } = await asked($, on)
+        type("1.1", "x".repeat(9000))
+        await save($)
+        expect(cutNow()).toBe("1.1")
+        expect(inFile()).toEqual({ "1.1": "x".repeat(7920) })
+        // It stays noted while another one is answered.
+        type("1.2", "")
+        await save($)
+        expect(cutNow()).toBe("1.1")
+        type("1.1", "Yes")
+        await save($)
+        expect(cutNow()).toBe(null)
+    })
+
+    test("sent while another terminal writes the file are in it with those of the other", async ($, on) => {
+        const { say, sending, elsewhere, file, put, inFile, here } =
+            await asked($, on)
+        const time = file()?.list.changed
+        sending.then = () => {
+            elsewhere(written("1.2", "There"))
+            put({ ...file(), isEnded: true })
+        }
+        await say($, "1.1. Yes")
+        expect(inFile()).toEqual({ "1.1": "no longer", "1.2": "There" })
+        expect(here()).toEqual({ "1.1": "no longer", "1.2": "There" })
+        expect(file()?.list.changed).toBe(time)
+        expect(file()?.isEnded).toBe(false)
+        expect(file()?.writer).not.toBe("another")
+    })
+
+    test("sent after a change that could not be written bring that change to the file", async ($, on) => {
+        const { say, close, sending, broken, inFile, states } = await asked(
+            $,
+            on
+        )
+        broken.add("write")
+        await close($, "1.2")
+        sending.then = () => {
+            broken.delete("write")
+        }
+        expect(states()).toEqual([
+            ["1.1", "open"],
+            ["1.2", "open"],
+        ])
+        await say($, "1.1. Yes")
+        expect(inFile()).toEqual({ "1.1": "no longer" })
+        expect(states()).toEqual([
+            ["1.1", "open"],
+            ["1.2", "answered"],
+        ])
+    })
+
+    test("of this terminal's own file do not come back with a message sent after going back", async ($, on) => {
+        const { type, save, say, inFile, goBackTo } = await asked($, on)
+        type("1.1", "Yes")
+        await save($)
+        goBackTo(1)
+        await say($)
+        expect(inFile()).toEqual({})
+    })
+
+    test("stay out of a file of a newer TCW", async ($, on) => {
+        const { start, give, put, files } = session(on)
+        put({ ...LEFT, session: "s1", shape: 2 })
+        const [last] = [...files.values()]
+        give("questions", LEFT.list)
+        give("typing", { number: "1.2", text: "Yes" })
+        await start($)
+        expect([...files.values()]).toEqual([last])
+    })
+
+    test("of another terminal are there after a question is added, but not to the one being typed in", async ($, on) => {
+        const { type, ask, inFile, here, elsewhere, save } = await asked($, on)
+        elsewhere((list) =>
+            written("1.1", "There")(written("1.2", "There")(list))
+        )
+        type("1.1", "typing")
+        await ask($, { text: "C?" })
+        expect(inFile()).toEqual({ "1.2": "There" })
+        expect(here()).toEqual({ "1.2": "There" })
+        await save($)
+        expect(inFile()).toEqual({ "1.1": "typing", "1.2": "There" })
+    })
+
+    test("given after going back leave one sent that the file knows as sent", async ($, on) => {
+        const { ask, type, save, put, file, end, here } = await asked($, on)
+        await ask(
+            $,
+            ...Array.from({ length: 24 }, (_, n) => ({ text: `Q${n + 1}?` }))
+        )
+        type("1.1", "Yes")
+        await save($)
+        const last = file()!
+        const sent = withSent(last.list, "1.1. Yes", last.savedAt + 1)
+        const { list } = closeQuestions(
+            sent,
+            sent.questions
+                .filter(({ number }) => number !== "1.2")
+                .map(({ number }) => ({ number, as: "answered" }))
+        )
+        put({ ...last, list: { ...list, changed: last.savedAt + 1 } })
+        // This list is the one from before the message.
+        expect(here()).toEqual({ "1.1": "Yes" })
+        type("1.2", "No")
+        await end($)
+        expect(file()?.list.questions.slice(0, 2)).toEqual([
+            {
+                number: "1.1",
+                state: "answered",
+                answer: { at: last.savedAt + 1 },
+            },
+            {
+                number: "1.2",
+                state: "open",
+                text: "B?",
+                answer: { at: expect.any(Number), text: "No" },
+            },
+        ])
+    })
+
+    test("make no file for a conversation without questions", async ($, on) => {
+        const { start, give, end, files } = session(on)
+        give("typing", { number: "1.1", text: "Yes" })
+        await start($)
+        await end($)
+        expect(files.size).toBe(0)
+    })
+
+    for (const [count, words] of [
+        ["1.1", "1 answer not sent"],
+        ["1.1, 1.2", "2 answers not sent"],
+    ] as const)
+        test(`to closed questions (${count}) come back with the command, and the row counts them`, async ($, on) => {
+            const all = await asked($, on)
+            const { type, save, close, end, goTo, back, file, inFile } = all
+            const numbers = count.split(", ")
+            for (const number of numbers) {
+                type(number, "Yes")
+                await save($)
+            }
+            await close($, "1.1", "1.2")
+            await end($)
+            expect(await goTo($, "s2")).toEqual([
+                `${words} from your last session here · /tcw-questions back`,
+            ])
+            expect(await all.strip($, 50)).toEqual([
+                `${words} · /tcw-questions back`,
+            ])
+            expect(await back($)).toBe(
+                `Your answers to closed questions are back: ${count}.`
+            )
+            expect(Object.keys(inFile("s2"))).toEqual(numbers)
+            expect(file("s2")?.list.questions).toHaveLength(numbers.length)
+            expect(file("s1")?.takenBy).toBe("s2")
+            expect(await back($)).toBe(NOTHING_LEFT)
+        })
+
+    test("to closed questions are named after those that wait", async ($, on) => {
+        const { type, save, close, end, goTo, back, say } = await asked($, on)
+        type("1.1", "Yes")
+        await save($)
+        await close($, "1.1")
+        await end($)
+        expect(await goTo($, "s2")).toEqual([
+            "1 still open from your last session here · /tcw-questions back",
+        ])
+        expect(await back($)).toBe(
+            "Back in the list: 1.2. Claude gets them with your next message. Your answers to closed questions are back too: 1.1."
+        )
+        const [note] = await say($)
+        expect(note).toContain("> 1.2 (open): B?")
+        expect(note).not.toContain("1.1")
+    })
+
+    test("that would be too long together bring nothing back", async ($, on) => {
+        const { type, save, end, goTo, back, ask, file } = await asked($, on)
+        type("1.1", "x".repeat(5000))
+        await save($)
+        await end($)
+        await goTo($, "s2")
+        await ask($, { text: "C?" })
+        type("1.1", "y".repeat(5000))
+        await save($)
+        expect(await back($)).toBe(
+            "Nothing was brought back: your answers that are not sent would be too long together. Send or remove some first."
+        )
+        type("1.1", "")
+        await save($)
+        expect(await back($)).toContain("Back in the list: 2.1.1, 2.1.2.")
+        expect(file("s1")?.takenBy).toBe("s2")
     })
 })

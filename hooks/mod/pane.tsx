@@ -3,14 +3,20 @@ import type {
     EngineInterface,
     On,
     RenderElement,
-    RenderSurface,
 } from "claude-code"
 
-import { drawList, returnToList } from "./browse"
+import {
+    drawQuestions,
+    goToStart,
+    leaveQuestions,
+    noteField,
+    returnToQuestions,
+    startAnswering,
+} from "./answering"
+import { drawList, noteKeyboard, returnToList } from "./browse"
 import { handShown, idInHand, itemInHand } from "./hand"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { keptQuestions } from "./kept"
-import { questionParts, questionsOf } from "./listing"
 import { LIST_NAMES } from "./lists"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
@@ -23,7 +29,7 @@ import {
     goBack,
     goTo,
     idOf,
-    noteSeat,
+    noteOpen,
     openFromList,
     placeOf,
     readAgain,
@@ -38,7 +44,6 @@ import { bringBack } from "./saved"
 import {
     aboutOf,
     clean,
-    countsOf,
     documentText,
     eitherOf,
     itemText,
@@ -61,6 +66,11 @@ const QUESTIONS_COMMAND = "tcw-questions"
 const PROGRESS_COMMAND = "tcw-progress"
 /** Escape then closes the pane: it covers the chat. */
 const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
+/**
+ * The questions ask for more rows than any window has, since how high it is cannot be known
+ * when their command runs. Their view is then as high as its text needs and the window allows.
+ */
+const ROWS_WANTED = 1000
 /** From this width Claude Code seats a pane beside the chat. */
 const COLUMNS_FOR_A_DOCK = 110
 /** With fewer rows than this, the top of the pane scrolls away with the rest. */
@@ -74,7 +84,7 @@ const SCROLLS_A_PART_SINCE = "2.1.337"
 /** The first in which a pane can take the whole window. In an older one it stays. */
 const FILLS_THE_WINDOW_SINCE = "2.1.334"
 /** The first in which Page Down scrolls a pane also while a field in it has the keyboard. */
-const SCROLLS_FROM_A_FIELD_SINCE = "2.1.334"
+const SCROLLS_FROM_A_FIELD_SINCE = "2.1.337"
 
 /** The Claude Code this is, or "0": one that cannot say its version is an old one. */
 let version = "0"
@@ -118,7 +128,7 @@ export async function addQuestionsCommand($: EngineInterface): Promise<void> {
     await $.command.register({
         name: QUESTIONS_COMMAND,
         description:
-            "Read the questions that wait for you, or bring the last session's back",
+            "Answer the questions that wait for you, or bring the last session's back",
         argumentHint: "[back]",
         immediate: true,
     })
@@ -157,26 +167,38 @@ export async function openPane(
         title: "TCW",
         focus: true,
         ...(isBeside ? {} : WHOLE_WINDOW),
+        ...(place.kind === "questions" && !isBeside
+            ? { rows: ROWS_WANTED }
+            : {}),
     })
-    await noteSeat($, isBeside && opened.isPlaced)
+    // Beside the chat the view may be there already, with the keyboard elsewhere in it.
+    if (place.kind === "questions") await goToStart($)
+    await noteOpen($, opened.isPlaced)
     // Not waited for: the pane says that it is reading.
     void readPlace($)
     void watchView($)
     return opened.isPlaced ? undefined : opened.reason
 }
 
-/** Whether the person sees the questions beside the chat. */
-export async function hasQuestionsBeside(
-    $: EngineInterface,
-    surface: RenderSurface
+/** Closes the pane. Claude Code does not tell a mod of what it closes itself. */
+async function closePane($: EngineInterface): Promise<void> {
+    await $.ui.close({ id: PANE })
+    await noteClosed($)
+}
+
+async function noteClosed($: EngineInterface): Promise<void> {
+    seat = ""
+    stopWatching()
+    // This has the strip above the prompt drawn again.
+    await noteOpen($, false)
+}
+
+/** Whether the person sees the questions, beside the chat or elsewhere. */
+export async function hasQuestionsOnScreen(
+    $: EngineInterface
 ): Promise<boolean> {
     const shown = await shownInPane($)
-    if (placeOf(shown)?.kind !== "questions") return false
-    // A window made narrow moves the pane from beside the chat into a few rows above the
-    // prompt, and a wide one moves it back. Claude Code draws the pane first and then
-    // the strip, which is what asks here. A drawing may not keep where it was itself.
-    const isMoved = surface === "terminal" && seat !== ""
-    if (!(isMoved ? seat === "dock" : shown.isBeside)) return false
+    if (!shown.isOpen || placeOf(shown)?.kind !== "questions") return false
     // Another plugin's pane may stand in front of it.
     return (await $.ui.panes()).some((one) => one.id === PANE && one.isShown)
 }
@@ -188,6 +210,7 @@ export function openQuestions(on: On): void {
         if (e.args.trim() === "back") return { text: await bringBack($) }
         // An item that a question is about can be opened from there.
         await readItemsIfNone($)
+        await startAnswering($)
         return answerOf(
             await openPane($, { kind: "questions" }, e.presentation)
         )
@@ -235,13 +258,28 @@ export async function closeOn(
     part: "questions" | "progress"
 ): Promise<void> {
     const { trail } = await shownInPane($)
-    if (trail.some(({ kind }) => kind === part)) await $.ui.close({ id: PANE })
+    if (trail.some(({ kind }) => kind === part)) await closePane($)
 }
 
 function answerOf(problem: string | undefined): { text?: string } {
     return problem === undefined
         ? {}
         : { text: `The pane could not be opened: ${problem}` }
+}
+
+/**
+ * Follows the person's moves of the keyboard in the pane, for the place that is on screen.
+ * Claude Code refuses a mod that listens for them twice.
+ */
+export function followKeyboard(on: On): void {
+    on("ui.focus", { requestId: PANE }, async ($, e, next) => {
+        const moved = await next(e)
+        if (moved.deny !== undefined) return moved
+        const place = placeOf(await shownInPane($))
+        if (place?.kind === "list") await noteKeyboard($, e.element)
+        if (place?.kind === "questions") await noteField($, e.element)
+        return moved
+    })
 }
 
 /**
@@ -262,13 +300,12 @@ export function drawPane(on: On, hasProgress: boolean): void {
         return answerOf(problem)
     })
 
-    // The strip above the prompt comes back when the pane beside the chat is gone.
     on("ui.close", async ($, e, next) => {
         const closed = await next(e)
         if (e.id === PANE) {
-            seat = ""
-            stopWatching()
-            await noteSeat($, false)
+            await noteClosed($)
+            if (placeOf(await shownInPane($))?.kind === "questions")
+                await leaveQuestions($)
         }
         return closed
     })
@@ -321,8 +358,9 @@ export function drawPane(on: On, hasProgress: boolean): void {
             shown.trail.length > 1
                 ? async () => {
                       await goBack($)
-                      if (!(await returnToList($)))
-                          await move(Promise.resolve())
+                      if (await returnToList($)) return
+                      if (await returnToQuestions($)) return
+                      await move(Promise.resolve())
                   }
                 : null
         if (place.kind === "list")
@@ -367,37 +405,46 @@ export function drawPane(on: On, hasProgress: boolean): void {
                     open: (to) => move(goTo($, to)),
                 }
             )
+        if (place.kind === "questions")
+            return drawQuestions(
+                $,
+                { Box, Text, Button, Input, Markdown },
+                {
+                    surface: e.surface,
+                    isFocused: e.props.isFocused,
+                    isFixed,
+                    isInline,
+                    close: closesOnEscape ? () => closePane($) : null,
+                    scrollsFromField: isSince(SCROLLS_FROM_A_FIELD_SINCE),
+                    columns: e.props.bodyColumns,
+                    rows: e.props.scroll.bodyRows,
+                    items: itemsAskedAbout(await keptQuestions($), list).map(
+                        (id) => ({ id, name: nameOf(list, id) })
+                    ),
+                    open: (id) => move(goTo($, { kind: "item", id })),
+                }
+            )
         const copy = copyOf(shown, idOf(place) ?? "")
         const hand = await itemInHand($)
         const isView = place.kind === "progress"
         const watched = await lastWatched($)
-        const questions = await keptQuestions($)
         const text =
             place.kind === "document"
                 ? documentText(shown)
                 : place.kind === "item"
                   ? itemText(copy)
                   : ""
-        const waiting = liveQuestions(questions)
-        const counts = countsOf(waiting)
         const problem =
             place.kind === "document"
                 ? (shown.document?.problem ?? null)
                 : place.kind === "picker"
                   ? list.problem
-                  : place.kind === "questions"
-                    ? null
-                    : place.id === null
-                      ? list.problem
-                      : shown.problem
-        // The questions are not one text: each is drawn by itself.
-        const parts =
-            place.kind === "questions"
-                ? questionParts(questions)
-                : partsOf(text)
+                  : place.id === null
+                    ? list.problem
+                    : shown.problem
+        const parts = partsOf(text)
         const part = Math.min(shown.part, parts.length - 1)
         const shownPart = parts[part] ?? ""
-        const isShort = place.kind === "questions" && isInline
 
         const open = (
             label: string,
@@ -413,8 +460,6 @@ export function drawPane(on: On, hasProgress: boolean): void {
         )
 
         const opensNothing =
-            (place.kind === "questions" &&
-                itemsAskedAbout(questions, list).length === 0) ||
             place.kind === "document" ||
             (place.kind === "item" && !(part === 0 && leadsOn(copy))) ||
             (isView &&
@@ -424,38 +469,24 @@ export function drawPane(on: On, hasProgress: boolean): void {
             <Box flexDirection="column" flexShrink={0}>
                 <Text bold wrap="truncate-end">
                     {titleOf(list, place, copy)}
-                    {isShort && `: ${counts}`}
                 </Text>
-                {!isShort && (
-                    <Text dimColor wrap="truncate-end">
-                        {place.kind === "questions"
-                            ? counts
-                            : aboutOf(list, place, copy, shown.isReading)}
-                    </Text>
-                )}
+                <Text dimColor wrap="truncate-end">
+                    {aboutOf(list, place, copy, shown.isReading)}
+                </Text>
                 {problem !== null && (
                     <Text color="warning">{clean(problem)}</Text>
-                )}
-                {place.kind === "questions" && waiting[0] !== undefined && (
-                    <Text>
-                        To answer, type its number and your answer in the
-                        prompt, such as: {waiting[0].number}. Yes
-                    </Text>
                 )}
                 {!e.props.isFocused && withoutKeyboard({ Text })}
                 {toolsOf(
                     { Box, Text, Button },
                     {
                         back,
-                        readAgain:
-                            place.kind === "questions"
-                                ? null
-                                : async () => {
-                                      await Promise.all([
-                                          readAgain($),
-                                          isView && readWatchedAgain($),
-                                      ])
-                                  },
+                        readAgain: async () => {
+                            await Promise.all([
+                                readAgain($),
+                                isView && readWatchedAgain($),
+                            ])
+                        },
                         grow,
                         part,
                         parts: parts.length,
@@ -497,15 +528,11 @@ export function drawPane(on: On, hasProgress: boolean): void {
                 )}
             </Box>
         )
-        const itemsAsked =
-            place.kind === "questions" &&
-            part === 0 &&
-            links("Work items", itemsAskedAbout(questions, list))
         const rest = (
             <Box
                 flexDirection="column"
                 rowGap={1}
-                paddingTop={isShort || (isView && isInline) ? 0 : 1}
+                paddingTop={isView && isInline ? 0 : 1}
                 {...(isFixed
                     ? { overflowY: "scroll" as const, paddingRight: 3 }
                     : {})}
@@ -514,7 +541,6 @@ export function drawPane(on: On, hasProgress: boolean): void {
                     (await pickerOf($, { Text, Select }, list, (id) =>
                         move(goTo($, { kind: "item", id }))
                     ))}
-                {!isShort && itemsAsked}
                 {isView && (
                     <Box flexDirection="column" flexShrink={0}>
                         {handParts(
@@ -567,15 +593,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
                         {documentsOf(copy)}
                     </Box>
                 )}
-                {typeof shownPart === "string"
-                    ? shownPart !== "" && <Markdown text={shownPart} />
-                    : questionsOf(
-                          { Box, Text, Markdown },
-                          questions,
-                          shownPart,
-                          isShort ? 0 : 1
-                      )}
-                {isShort && itemsAsked}
+                {shownPart !== "" && <Markdown text={shownPart} />}
             </Box>
         )
         return (

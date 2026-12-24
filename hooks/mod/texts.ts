@@ -13,8 +13,8 @@ import type {
 
 const LONGEST_NAME = 24
 
-/** A place that is not drawn as a list, a term or a capability. */
-type OwnPlace = Exclude<Place, ListPlace | RecordPlace>
+/** A place that `drawPane` draws itself. */
+type OwnPlace = Exclude<Place, ListPlace | RecordPlace | { kind: "questions" }>
 
 /** The pane's first line. */
 export function titleOf(
@@ -23,7 +23,6 @@ export function titleOf(
     copy: ItemCopy | undefined
 ): string {
     if (place.kind === "picker") return "Items mentioned in this conversation"
-    if (place.kind === "questions") return "Questions for you"
     if (place.id === null) return "Progress of work"
     const title = copy?.title ?? itemNamed(list, place.id)?.title ?? place.id
     if (place.kind === "progress") return clean(`Working on: ${title}`)
@@ -39,7 +38,7 @@ export function countsOf(live: Question[]): string {
 /** The line under the title: what the item is, and when that was read. */
 export function aboutOf(
     list: ItemList,
-    place: Exclude<OwnPlace, { kind: "questions" }>,
+    place: OwnPlace,
     copy: ItemCopy | undefined,
     isReading: boolean
 ): string {
@@ -87,6 +86,15 @@ export function cutTo(text: string, columns: number): string {
         if (width < columns) short = kept
     }
     return text
+}
+
+/** How many rows of this many columns a text takes at least. */
+export function rowsOfText(text: string, columns: number): number {
+    const lines = text.split("\n")
+    return lines.reduce(
+        (rows, line) => rows + Math.max(1, Math.ceil(line.length / columns)),
+        0
+    )
 }
 
 export function timeOf(at: number): string {

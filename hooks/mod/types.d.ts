@@ -122,8 +122,8 @@ export type ListPlace = {
 export type Pane = {
     /** Where the person has been, the place on screen last. */
     trail: Place[]
-    /** Whether it is beside the chat, where the person sees both. */
-    isBeside: boolean
+    /** Whether it was opened and not closed since. */
+    isOpen: boolean
     /** Which part of a long text is shown, from 0. */
     part: number
     isReading: boolean
@@ -136,7 +136,22 @@ export type Pane = {
 /** How a question stands. Open and assumed ones wait for the person. */
 export type QuestionState = "open" | "assumed" | "answered" | "withdrawn"
 
-/** A question an agent asked the person. One closed long ago has only its number and state. */
+/** What the person wrote for a question in the view, or only the mark that it was sent or removed. */
+export type Answer = {
+    /** When it was last written, changed, removed or sent. */
+    at: number
+    /** Not sent yet. Left out once it was sent or removed. */
+    text?: string
+    /** When a message last answered the question. Only while the question waits. */
+    sentAt?: number
+    /** What was in the field, when that message did not have it. Only while the question waits. */
+    missed?: string
+}
+
+/**
+ * A question an agent asked the person. One closed long ago has only its number and state,
+ * and the mark of an answer.
+ */
 export type Question = {
     /** Its place in nested groups, such as 3.1.2. It never changes. */
     number: string
@@ -152,6 +167,8 @@ export type Question = {
     askedBy?: string
     /** Its place in the order of closing. */
     closed?: number
+    /** No agent is shown it. */
+    answer?: Answer
 }
 
 export type QuestionList = {
@@ -189,6 +206,25 @@ export type SavedQuestions = {
     list: QuestionList
 }
 
+/** What a person types for a question, until it is put in the list. */
+export type Typed = { number: string; text: string }
+
+/** What the view of the questions keeps while it is open, and what it put in the prompt. */
+export type Answering = {
+    /** The number of the question whose field has the keyboard; null for the top line. */
+    chosen: string | null
+    /** The numbers of the questions, in the order that they keep while a person answers. */
+    rows: string[]
+    /** How often each field was left with Enter, by its question's number. */
+    visits: Record<string, number>
+    /** The lines that were put in the prompt last. */
+    put: string
+    /** Whether they went in, and no message was sent since. */
+    isPut: boolean
+    /** What became of them. */
+    said: "in" | "refused" | "unknown" | null
+}
+
 /** What the mod knows of the conversation on screen. */
 export type Conversation = {
     /** Its session's ID, once its file was looked for. */
@@ -197,7 +233,13 @@ export type Conversation = {
     /** Whether its file has a form that this version of TCW does not know. */
     isForeign: boolean
     /** What the last session in this folder left. */
-    left: { session: string; count: number } | null
+    left: {
+        session: string
+        /** How many of its questions wait. */
+        count: number
+        /** How many of its answers were not sent. */
+        answers?: number
+    } | null
     /** Whether the person is told of that above the prompt. */
     isLeftShown: boolean
 }
@@ -297,6 +339,10 @@ declare module "claude-code" {
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>
             questions: Shaped<QuestionList>
+            typing: Shaped<Typed | null>
+            /** The number of the question whose answer was cut last. */
+            cut: Shaped<string | null>
+            answering: Shaped<Answering>
             conversation: Shaped<Conversation>
             hand: Shaped<Hand>
             agents: Shaped<AgentsSeen>

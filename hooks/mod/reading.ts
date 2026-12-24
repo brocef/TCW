@@ -20,7 +20,7 @@ const pane = atom(
     { plugin: "tcw", key: "pane" } as const,
     {
         trail: [],
-        isBeside: false,
+        isOpen: false,
         part: 0,
         isReading: false,
         problem: null,
@@ -58,12 +58,12 @@ function listSubject(of: ListPlace["of"]): string {
     return `list of ${of}`
 }
 
-/** Keeps whether the pane is beside the chat. */
-export async function noteSeat(
+/** Notes that the pane was opened or closed, which has the strip drawn again. */
+export async function noteOpen(
     $: EngineInterface,
-    isBeside: boolean
+    isOpen: boolean
 ): Promise<void> {
-    await update($, pane, (last) => ({ ...last, isBeside }))
+    await update($, pane, (last) => ({ ...last, isOpen }))
 }
 
 export function copyOf(shown: Pane, id: string): ItemCopy | undefined {

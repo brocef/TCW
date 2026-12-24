@@ -1,7 +1,7 @@
 import type { On } from "claude-code"
 import { mock } from "claude-code/testing"
 
-import type { ItemList } from "./types"
+import type { ItemList, QuestionList } from "./types"
 
 /** What a stand-in for `tcw` does with its arguments. */
 export type Reply = {
@@ -50,7 +50,14 @@ export function asWritten(path: string): string {
 const SAVED = /[\\/]tcw-questions[\\/]/
 
 /** What Claude Code empties when it swaps another conversation in. */
-const KEPT = ["questions", "conversation", "hand"] as const
+const KEPT = [
+    "questions",
+    "conversation",
+    "hand",
+    "typing",
+    "cut",
+    "answering",
+] as const
 /** The list of items goes too, but a session reads it again at once. */
 const EMPTIED = [
     ...KEPT,
@@ -77,7 +84,9 @@ export const TERMINAL = {
  * `setId` goes to another conversation, and `forget` empties the question list, the
  * item in hand and what the mod knows of the conversation, or the one named, as Claude Code does for one it
  * swaps in. `goBackTo` gives the list as it was after that many changes, as going
- * back in a conversation does. What is
+ * back in a conversation does. `give` puts a value where the mod reads it, as a person who
+ * types does, and `listNow` is the question list as the mod last kept it; `cutNow` is the number of the question whose
+ * answer it cut last. What is
  * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
  * and "write" and "mkdir" where files can still be read. The files whose paths are in
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
@@ -88,6 +97,8 @@ export const TERMINAL = {
  * until a test says so. `counts` says how
  * often the subagents were asked for.
  * `files` holds the files outside the project by path, each with when it was written.
+ * `box` is the prompt box, with how often something was put in it. It refuses that for the
+ * reason in `refusal`, when there is one; with "no answer" the call fails.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
  */
@@ -126,11 +137,24 @@ export function machine(
     const tool: { answer: ToolAnswer } = { answer: () => ({ result: {} }) }
     const made: string[][] = []
     const asked: { args: string[]; timeoutMs: number | undefined }[] = []
+    const box = {
+        text: "",
+        fills: 0,
+        refusal: null as string | null,
+    }
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
         answer: () => "ENOENT",
     }
     const changes: unknown[] = []
+    let cut: string | null = null
     const swapped = new Map<string, unknown>()
+    const give = (
+        key: "questions" | "typing" | "cut" | "answering",
+        value: unknown
+    ) => {
+        // The shape is the one that `atom` is given in kept.ts and answering.tsx.
+        swapped.set(key, { shape: `${key}-1`, value })
+    }
     let id = "s1"
     const clock = mock.clock(on, { now: Date.UTC(2026, 0, 5, 12, 0) })
     mock.env(on, env)
@@ -237,8 +261,21 @@ export function machine(
     })
     on("state.set", { plugin: "tcw", key: EMPTIED }, (_, e, next) => {
         swapped.delete(e.key)
+        if (e.key === "cut") cut = (e.value as { value: string | null }).value
         if (e.key === "questions") changes.push(e.value)
         return next(e)
+    })
+    on("prompt.read", () => ({
+        value: { text: box.text, cursor: box.text.length },
+    }))
+    on("prompt.fill", (_, e, next) => {
+        box.fills += 1
+        // Nothing beneath answers it, so the call fails.
+        if (box.refusal === "no answer") return next(e)
+        if (box.refusal !== null)
+            return { isFilled: false, refusal: box.refusal } as never
+        box.text = e.mode === "append" ? box.text + e.text : e.text
+        return { isFilled: true }
     })
     on("process.run", async (_, e) => {
         const [program, ...args] = e.argv
@@ -311,6 +348,7 @@ export function machine(
         made,
         asked,
         claude,
+        box,
         setId: (next: string) => {
             id = next
         },
@@ -318,6 +356,10 @@ export function machine(
             for (const key of keys.length > 0 ? keys : KEPT)
                 swapped.set(key, undefined)
         },
+        give,
+        listNow: () =>
+            (changes.at(-1) as { value: QuestionList } | undefined)?.value,
+        cutNow: () => cut,
         goBackTo: (count: number) => {
             swapped.set("questions", changes[count - 1])
         },

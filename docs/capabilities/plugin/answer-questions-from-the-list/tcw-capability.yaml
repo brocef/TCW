@@ -1,0 +1,6 @@
+tcw-version: 4.5.0
+name: Answer questions from the list
+Status: Supported
+Feature: tcw.taxonomy/claude-code-interface
+Subject:
+- tcw.taxonomy/open-question

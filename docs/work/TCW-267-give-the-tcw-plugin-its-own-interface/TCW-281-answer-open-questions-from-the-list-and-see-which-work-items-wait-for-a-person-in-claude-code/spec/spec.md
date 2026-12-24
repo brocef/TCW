@@ -21,6 +21,10 @@ removed, also with a question closed long ago; what counts towards the 8,000 cha
 what `/tcw-questions back` brings (all rule 3); and a question answered by hand (rule 5). The rules for joining and
 for the limits were tried in a throwaway copy of TCW-274's mod, with its own tests, and not in a live session.
 
+**Changed 2026-12-24,** after the review of the code: a field whose text was cut shows what was kept once it is left
+(rule 3), a queued message that the person takes back is named as a limit (rule 5), the text put in the prompt ends with
+a line break (rule 4), and the risk of a permission question is worded as it was found.
+
 **This spec leaves out one part of the request:** the list of work items that wait for a person. The requester
 decides on that. See [Work items that wait](#work-items-that-wait).
 
@@ -97,7 +101,8 @@ prompt.
   "PgDn, PgUp: scroll" only when the chosen question does not fit. The lines that said to type a number in the
   prompt and named keys for scrolling go. Answering by number in the chat works as before.
 - The **top line** is a field too, for one key: typing 1 there puts the answers in the prompt (rule 4). It is always
-  there, and says "No answer written yet" when there is nothing to put.
+  there, and says "No answer written yet" when there is nothing to put. Where its words do not fit on one row, the
+  first sentence stands on a row above it.
 - Where the top can scroll away, as in a box of six rows, a line at the chosen question says from the start "After
   the last question: Enter, then 1 puts all in the prompt", with "2 written." before it once there are any.
 - Work items that questions are about are listed after the questions, and open as today.
@@ -132,8 +137,8 @@ prompt.
 - All of these are Claude Code's own keys for fields and buttons. The mod names no event that 2.1.299 does not know.
   It hears `ui.focus`, which 2.1.299 knows and which says that the person went to another field (tested).
 - After each move the whole chosen question is brought into view, or its top when it is longer than the window.
-- In an old version Page Down does nothing in a field. TCW-274 found that it scrolls from 2.1.334 on, and its
-  constant `SCROLLS_FROM_A_FIELD_SINCE` is used here too. The plan's first step tries 2.1.334 in this view. Before that version all backgrounds are shown, and only a button at the top
+- In an old version Page Down does nothing in a field. It scrolls from 2.1.337 on (tested, see the notes). TCW-274's
+  constant `SCROLLS_FROM_A_FIELD_SINCE` is used here too; it said 2.1.334, and is corrected. Before that version all backgrounds are shown, and only a button at the top
   lets the keyboard scroll. So above the top line stands one: "To read long texts: PgDn, PgUp here. Enter here:
   the first question". Down scrolls there too and does not go on, which is why it names Enter. The line of keys
   then ends with "top row: read on". A background of 20 lines was read to its end this way, and the first question
@@ -153,6 +158,11 @@ prompt.
 - **When it is kept:** on leaving the field, on Enter, when the view closes, and when no key was pressed for a
   second. The question file is then written too. While the person types, the text is kept apart and nothing is
   drawn again: with a list near its longest, drawing at each letter lost letters in 2.1.299 (tested).
+- **A field that is being typed in is drawn with the text it had before,** also after its new text was kept. Claude
+  Code leaves the typed text alone then. With the new text, a key pressed at that moment was lost: of 26 letters
+  typed about a second apart, one was missing in 2.1.358 (tested). The field gets another text only when that is not what
+  the person typed there: an answer that was cut, or one from another terminal. When a message answers the question in
+  whose field the keyboard is, as one from a phone may, the field is emptied.
 - **Rows keep their place while the view has the keyboard.** Claude Code remembers the field by its place in the
   drawing, not by its name. When an agent closed question 1.1 while someone typed an answer to 2.1, the rest of
   the answer went to 2.2. When a button appeared above the fields, the rest of the typing went to the prompt (both
@@ -213,7 +223,10 @@ prompt.
     - **What the person types: 8,000 characters** together, as they are stored. Each answer that was not sent, and
       each text that rule 5 keeps, counts with 80 more for its times, so about 95 short answers can wait at once. A
       sent or removed answer counts nothing, so a long session does not use the room up. What goes beyond is cut. A line under
-      the field then says so, and to type a longer text in the prompt.
+      the field then says so, and to type a longer text in the prompt. It stands under the answer that was cut last.
+      While the keyboard is in the field, letters that were not kept can still stand there. Once it leaves, by a key, a click or Escape,
+      it is drawn anew under another key and shows what was kept, which is nothing when no room was left. With its old
+      key it would go on showing the letters that were not kept (tested).
     - **The whole list with its answers: 99,500.** Only a list near its longest gets there. It then gives up the marks
       of sent and removed answers, the oldest first, and after them the texts that rule 5 keeps. An answer that was
       not sent is never given up. Without its mark a question no longer says when it was answered, and an older copy
@@ -254,8 +267,12 @@ prompt.
   four set-ups). With a button, a second Enter then sent the message unread. Waiting until Enter was let go rests
   on the time a keyboard waits before it repeats a key, which people set, from 0.2 to about 2 seconds. With 1 it
   cannot happen: Enter held down in the top line for 0.25, 0.5 and 1 second and then repeated put nothing in the
-  prompt and sent nothing, in six set-ups. When 1 is held down, more of them follow the last answer in the
-  prompt, where they are seen, and nothing is sent (tested).
+  prompt and sent nothing, in six set-ups.
+- **The text in the prompt ends with a line break,** also when it took the place of an earlier one. A second 1, or a held
+  one, is typed in the prompt, since that has the keyboard by then. Without the break it changed the last answer: "1.3. 10"
+  became "1.3. 101" and was sent so. Now it stands on a line of its own, where it is seen and changes no answer. When the
+  person leaves it there, the message has a line "1", which counts as no answer. Claude Code takes a line break at the end
+  away when it sends, so the model gets the same text as without it (all tested).
 - Then the box or the whole window closes, and the person sees the prompt with their text. Beside the chat the view
   stays, and its top line says "2 put in the prompt, not sent yet. Prompt empty? Press 1 again."
 - **When Claude Code refuses the text,** as it does while a permission question waits (tested), the view stays,
@@ -271,6 +288,8 @@ no such lines, and leave the answer as it is, also when the prompt was emptied b
 - What was typed in the last second before the message is kept first, so that it counts as sent with the rest.
 - The field is then empty, and the question says "You answered this at 14:05. Claude has not closed it yet." until the
   agent closes it. If the agent leaves it open, because the answer was unclear, the person can answer again.
+- **When more than 100 questions are answered and not closed,** each of them says only "Sent at 14:05." Claude Code
+  draws at most 100,000 characters of a view, and the longer line, which is not stored, could take a long list past that.
 - **When the person changed the line in the prompt,** or typed another answer with that number by hand, it counts
   as sent too, since the question was answered. The question then also shows the text that was in its field: "Your
   message did not have what was written here: Only the finance team" (tested). So nothing goes without a word, with
@@ -279,6 +298,10 @@ no such lines, and leave the answer as it is, also when the prompt was emptied b
 - When Claude Code drops the message, for instance because a hook refused it, nothing counts as sent. `noteAnswers` in
   `hooks/mod/notes.ts` already makes that check for its own note.
 - A message sent while Claude works counts in the same way (tested).
+    - **A limit:** Claude Code keeps such a message waiting, and Up brings it back to the prompt. When the person then
+      empties the prompt, the question still says "You answered this at 14:05", and the view has no copy of the text.
+      Keeping every sent text would take from the same 8,000 characters. The person had the text in the prompt and
+      removed it there, and the question stays open and can be answered again. The guide says so.
 
 **6. One function writes the prompt box.** `putInPrompt` in a file of its own, `hooks/mod/prompt.ts`, is the only
 code that calls `$.prompt.fill` and `$.prompt.read`. It takes a text and the text it put there before, and gives
@@ -289,7 +312,9 @@ its spec was corrected on 2026-12-23 to use 1 as well.
 TCW-270's criterion 15 forbids `$.prompt.fill`, and TCW-271's and TCW-272's criterion 14 repeat it. It changes to:
 `claude plugin validate` lists no `$.prompt.submit` and no `$.session.send`, and lists `$.prompt.fill`, with
 `putInPrompt` as the only function that makes it. That command prints the names of the functions that make a call
-(tested). `REFUSED` in `scripts/test_mod.py:32` loses `$.prompt.fill`, and `problem_with` gains the check.
+(tested). `REFUSED` in `scripts/test_mod.py:32` loses `$.prompt.fill`, and `problem_with` gains the check, which
+holds `$.prompt.read` to the same rule. It goes by the function's name, so a test also checks that the mod declares
+`putInPrompt` once.
 `tests/test_test_mod.py:20` keeps the two other calls, and gains three cases: through `putInPrompt` passes;
 through another name, or that one and another, is refused; with no name is refused.
 
@@ -390,7 +415,8 @@ at 80x24, in the box and in fullscreen display mode.
     change nothing. A message that a hook refuses changes nothing either.
 13. An answer to an assumed question is put in the prompt in the same form.
 14. A pasted answer of three lines keeps its lines. One of 9,000 characters is cut to what the 8,000 leave, 7,920, the view says so, and
-    the question file can still be read. After 120 answers were sent, one of 7,000 is not cut. With 5,000 characters
+    the question file can still be read. What is typed in two more questions then is not kept, and neither shows it once
+    it was left. After 120 answers were sent, one of 7,000 is not cut. With 5,000 characters
     in each of two terminals, both have both, and putting one other letter in place of another in an answer of 3,000
     cuts nothing. With the longest list and 7,900 characters of answers, a message that answers all other questions
     by hand leaves a file that can be read, with those 7,900. Claude can still close a question as assumed.
@@ -447,7 +473,13 @@ implement round. "-": the criterion does not reach the rule. Nothing is built, s
 - **A field is remembered by its place.** Any later change to this view that adds something to choose above a field
   brings the fault back. Criterion 4 and a test of the order guard it.
 - **A dialog takes the keyboard.** Beside the chat and in the box, a permission question that comes up while someone
-  types waited until they left the view (tested). In the whole window this was not tried.
+  types waited until they left the view (tested). That holds in 2.1.358 once a letter was typed in a field.
+- **A permission question can be answered by accident.** While Claude works, or a subagent in the background does, such a
+  question can take the keyboard from the view, and Enter or 1 then answers it with "Yes". In 2.1.358 that is so with
+  nothing typed, or after Up and Down alone; in 2.1.299 and 2.1.325 after typing too. In `/tcw-browse` and
+  `/tcw-work-item` Enter does the same (tested on 2026-12-24 in the box and beside the chat, those two in 2.1.358 only, and
+  not with a subagent). The guide says so. TCW-282 holds the question back while keys are pressed in the view, for all
+  views, as its first step. In the whole window this was not tried.
 - **A line that starts with a number and a point may be no answer,** such as "1.2. What would that cost?". The
   field is then emptied, but the view shows its text until the agent closes the question.
 - **The mod interface may change.** All calls stay in `hooks/mod/`.
@@ -492,6 +524,45 @@ TCW-274's mod at `31ce767b3`, with 25 tests, each rule broken once; its own test
 strip and the pane passed with them. 60 rounds of random changes in two lists gave at most 98,826 characters, and
 joined alike in both directions.
 
-Not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
+Tried on 2026-12-23 as the first step of the building, with the prototype, at 80x24:
+
+- **The longest list** was drawn at once in the box and in the whole window, in 2.1.299, 2.1.325 and the newest: 160
+  questions of 89,983 characters without answers and 99,356 with 7,800 characters of answers and marks. 40 letters
+  typed at once were all there, the last question was reached and answered, and all of it was read back from the file
+  after `/exit` and `--continue`. The same held for 42 questions with long backgrounds (98,387 characters), and for
+  160 of which 159 had been answered and not closed.
+- **Where Claude Code stops drawing.** It draws 100,000 characters of a view and leaves out the rest, with a line in the
+  chat that says so. The line "You answered this at 14:05. Claude has not closed it yet." is drawn and not stored, so
+  a list of several hundred questions that were all answered and none closed can pass that. In 2.1.299, 2.1.325 and
+  the newest, 800 short ones and 250 of 270 letters were drawn whole, and 900 short ones, 300 of 220 letters and 450
+  of 120 letters were not. In the two old versions the questions after that point cannot be reached.
+- **Page Down in a field** did nothing in 2.1.334, 2.1.335 and 2.1.336, in the box and in the whole window, and
+  scrolled in 2.1.337 and the newest. In `/tcw-browse` it did nothing in 2.1.334 and 2.1.336 either.
+
+Found on 2026-12-24 while the view was built, in 2.1.358 unless said otherwise:
+
+- **Claude Code 2.1.358 refuses to keep a value of more than 100,000 characters,** and counts one more for each object
+  in it. The mod is not told in a way that the person sees. So `sizeOf` counts one more for each question and each
+  answer. 2.1.299 and 2.1.325 have no such limit on what they keep.
+- **The lists of several hundred answered questions** that were cut off before are drawn whole with the shorter line. The
+  implement round has the numbers.
+- **Claude Code does not tell a mod that a view was closed by the mod itself.** The strip then stayed away, so the mod
+  notes it.
+- **A long answer was drawn as one row that ended in "…"** from 2.1.337 on, also while it was typed, so the person did not
+  see what they wrote. It happens where a field stands in a part that scrolls by itself and has a space at its right.
+  The questions have no such space now, and beside the chat in a narrow window Enter is named with one word, "next".
+  A field without the keyboard still shows one row.
+- **An answer near 8,000 characters in 2.1.325, at 80x24,** leaves some rows of its text at the bottom of the list, over what
+  stands there. It can hide the line that says it was cut.
+- **When the keyboard comes back to the view** beside the chat, it is in the question it left, and `ui.focus` says so, in
+  2.1.299 too.
+
+Found on 2026-12-24 after the review, in 2.1.358 and 2.1.299, in the box at 200x50 and at 160x50 in fullscreen display
+mode:
+
+- **A field keeps the letters typed in it when it is drawn with the text it was given before,** also when none of them
+  were kept. Under another key it shows what it is given. The implement round 2 has the sessions.
+
+Before the building, not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
 model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, an answer after `/compact`, and an
 answer whose question gets a new number when it is brought back.

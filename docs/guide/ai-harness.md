@@ -29,6 +29,8 @@ start the same skill the way that harness does; see
 - [Finding items, terms and capabilities inside Claude Code](#finding-items-terms-and-capabilities-inside-claude-code)
 - [Suggestions while you type an argument](#suggestions-while-you-type-an-argument)
 - [Claude's open questions in view](#claudes-open-questions-in-view)
+    - [Answering in the list](#answering-in-the-list)
+    - [How the list is kept, and what TCW adds](#how-the-list-is-kept-and-what-tcw-adds)
 - [Following work in progress](#following-work-in-progress)
 - [Harness Differences](#harness-differences)
 
@@ -303,9 +305,9 @@ stands elsewhere now; if it is gone, you are back in the field. When a project t
 your project's own terms and capabilities under the message.
 
 Before Claude Code 2.1.334, and in a narrow terminal, the list is in a box of six rows above the prompt,
-which holds two or three entries. There it is quicker to type a word than to scroll, and Page Up and Page Down scroll
-only once an entry has the keyboard. The line that names the keys is at the end of the list, and so is the
-whole of a long message; its beginning is at the top.
+which holds two or three entries. There it is quicker to type a word than to scroll. In that box the line that
+names the keys is at the end of the list, and so is the whole of a long message; its beginning is at the top.
+Before 2.1.337, Page Up and Page Down scroll only once an entry has the keyboard.
 
 ## Suggestions while you type an argument
 
@@ -361,21 +363,89 @@ first of them:
 - **Numbers.** Questions are in groups, and a number such as 1.2 or 3.1.2 is a question's
   place in them. A number never changes, and is not given to a second question in the
   same session.
-- **Answering.** Type the numbers with your answers in the chat, several at once if you
-  like: `1.2. Yes 2.1. The first one, because the bank uses it`. `3.1. Yes to all` speaks of
+- **Answering.** Answer [in the list](#answering-in-the-list), or type the numbers with your
+  answers in the chat, several at once if you like: `1.2. Yes 2.1. The first one, because the bank uses it`. `3.1. Yes to all` speaks of
   every question in group 3.1. Claude closes what you answered. A question you answer with
   a question of your own stays open.
 - **Assumed** questions are those Claude went ahead on without waiting. The list says what
   it assumed. To overrule one, say so by its number.
 - **Subagents.** Their questions join the same list, with the name of who asked.
-- **`/tcw-questions`** opens the whole list for reading, with each question's background. You do
-  not answer in it: type your answers in the prompt, as above, with the list open or closed.
-  It works while Claude is answering, and has the keys and the sizes of the view of a work
-  item above. Choosing an item that a question is about opens it, and `b` returns.
+- **`/tcw-questions`** opens the whole list, to read and to answer. It works while Claude is
+  answering. In a wide window in fullscreen display mode it stands beside the chat, and
+  otherwise above the prompt or in its place. The rows above the prompt are gone for as long
+  as it is there.
 
-The list only shows. It never sends a message for you or puts text in the prompt, and
-Claude never stops to wait for an answer. Ctrl+X then Ctrl+A, Claude Code's own keys, hides
-the rows above the prompt.
+The list never sends a message for you, and Claude never stops to wait for an answer. Ctrl+X
+then Ctrl+A, Claude Code's own keys, hides the rows above the prompt.
+
+### Answering in the list
+
+`/tcw-questions` opens with the keyboard in the first question that has no answer:
+
+```
+Questions for you: 2 open, 1 assumed
+1 written, not sent. Go up here: 1 puts them in the prompt:
+1 Export
+  1.1 Should the file hold prices in euros only?
+    Your answer: Yes
+❯ 1.2 Should the export keep deleted rows?
+    Your answer:   ⏎ next question
+    Up, Down: another question · Esc: close, answers are kept
+    Deleted rows stay in the database for 90 days.
+```
+
+Type your answer there. The question you are at shows its background, and these keys work:
+
+| Key                | What it does                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| Up, Down           | go to another question                                                                       |
+| Enter              | keeps the answer and goes to the next question, and from the last one to the line at the top |
+| 1, in the top line | puts all your answers in the prompt                                                          |
+| Page Up, Page Down | scroll                                                                                       |
+| Escape             | closes the list, or gives the keyboard back to the prompt when the list is beside the chat   |
+
+Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
+
+- **Sending.** In the prompt, each answer stands on a line of its own, such as `1.1. Yes`. Read them,
+  change what you like, and send them with Enter. Nothing is sent before that. The text ends with a line
+  break, so if you press 1 twice, the second 1 stands on a line of its own: delete it before you send. Text you already
+  had in the prompt stays, and typing 1 again replaces the lines put there before. To do this, the
+  plugin reads the prompt box, only when you type 1.
+- **What was sent.** A question counts as answered when a line of your message starts with its
+  number and a point, also when you typed that line yourself. It then says when you answered,
+  until Claude closes it. If your message did not have what you wrote in the list, the question
+  shows that text. A question that Claude had closed already leaves the list then, with its answer.
+- **Taking a message back.** A message that you send while Claude works waits until Claude reads it, and
+  Up brings it back to the prompt. Its answers count as sent all the same, and the list has no copy of
+  them. If you delete the message there, answer its questions again.
+- **Your answers are kept** when you close the list, when you leave Claude Code and resume, and after
+  `/clear` with `/tcw-questions back`. The first row above the prompt says how many you have not
+  sent. If Claude Code is killed, what you typed in the last second is lost. Claude does not get an
+  answer before you send it.
+- **When Claude closes a question** that you wrote an answer to, both stay at the end of the list until
+  you send or remove the answer. To remove one, empty its field.
+- **Length.** Answers that you have not sent can have 8,000 characters together, and each counts
+  for 80 more. What goes beyond is cut. The list says so under the question where that happened last,
+  and once you leave its field, the field shows only what was kept, which can be nothing.
+  Type a longer text in the prompt.
+- **Going back in the conversation** brings back the answers as they were then.
+- **Answer in one terminal.** With one session open in two, each has its own list. Answers to the same
+  question are joined, and the later one counts. But a question that only one of them has can go,
+  together with its answer, when you send a message in the other. When the lists are near the longest
+  they can be, a terminal may also leave the other's answers out.
+- **Look before you press Enter while Claude works.** While Claude or a subagent in the background works, a
+  permission question can come up and take the keyboard from the list. Enter or 1, meant for the list, then
+  answers it with "Yes". In Claude Code 2.1.358 the question waits once you have typed a letter in a field; in
+  2.1.299 and 2.1.325 it does not. The same can happen in `/tcw-browse` and `/tcw-work-item`.
+- **Work items** that questions are about are listed after the questions. Enter opens one, and `b`
+  returns.
+
+Before Claude Code 2.1.337, Page Up and Page Down do nothing while the keyboard is in a field. The list
+then shows the background of every question, and a row at the top lets you scroll with these keys.
+In a narrow terminal in fullscreen display mode, 2.1.299 and 2.1.325 show six rows of the list, so the field of a long
+question can be outside them; it takes your answer all the same.
+
+### How the list is kept, and what TCW adds
 
 The list belongs to the conversation, so it is there again when you resume it, also after
 Claude Code was closed or stopped in the middle of a reply. `/clear` empties it.
@@ -417,8 +487,8 @@ the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
 `CLAUDE_CONFIG_DIR` names. Know this about these files:
 
 - They hold the text of your questions as plain text, with their backgrounds and what Claude
-  assumed, and the path of the project's folder. Other accounts on the computer cannot read
-  them.
+  assumed, your answers, also those you have not sent, and the path of the project's folder. Other accounts on the
+  computer cannot read them.
 - A file is deleted 30 days after it was last written, the next time you start Claude Code in a
   TCW project. Before Claude Code 2.1.333 a plugin cannot delete a file, so the file is
   emptied instead. Only files that TCW wrote are deleted, so others in that folder stay.
@@ -476,7 +546,7 @@ works at once, and the section comes back with `/clear` or the next compaction.
   Claude is asked to list its questions for it.
 - Your project's own instructions on whether and how to ask come first, so a `CLAUDE.md` can
   tell Claude not to use the list. The setting itself is each person's own.
-- When you go back in the conversation, the list goes back too. If you then close Claude Code
+- When you go back in the conversation, the list goes back too, with your answers. If you then close Claude Code
   without sending a message, you resume the whole conversation, with its whole list.
 - With one session open in two terminals, each has its own list. When you resume the session later,
   you get the list of the terminal where you last sent a message or a question last changed.

@@ -80,6 +80,7 @@ with `/tcw-work-item`. What it shows, and how to turn it off, is in
 skills suggest stages and items while you type; see
 [Finding items, terms and capabilities](docs/guide/ai-harness.md#finding-items-terms-and-capabilities-inside-claude-code).
 It also keeps the questions Claude has asked you above the prompt until you answer them.
+`/tcw-questions` lists them; you can type your answers there, and it puts them in the prompt for you to send.
 For that it adds two tools and a section to Claude's instructions, and a note to your
 messages that Claude Code does not show;
 [Claude's open questions in view](docs/guide/ai-harness.md#claudes-open-questions-in-view)

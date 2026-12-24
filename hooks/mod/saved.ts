@@ -1,15 +1,25 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
+import { joinAnswers } from "./answers"
 import {
+    changeAnswers,
     changeQuestions,
     highestCounts,
     keepCounts,
+    keepTyped,
     keptQuestions,
+    numberTyped,
     replaceQuestions,
 } from "./kept"
 import type { Joined } from "./questions"
-import { joinQuestions, liveQuestions, sizeOf } from "./questions"
+import {
+    isUnsent,
+    joinQuestions,
+    liveQuestions,
+    sizeOf,
+    waitingOrUnsent,
+} from "./questions"
 import { openSessions } from "./sessions"
 import type { Conversation, QuestionList, SavedQuestions } from "./types"
 
@@ -114,7 +124,8 @@ async function writeFile(
 }
 
 /**
- * Writes this conversation's list as it is now. `held` is what the file held, for a list
+ * Writes this conversation's list as it is now, once it has the answers of another terminal
+ * that wrote the file last. `held` is what the file held, for a list
  * that did not change here: its questions may have been brought into another session.
  */
 async function writeList(
@@ -124,6 +135,9 @@ async function writeList(
 ): Promise<void> {
     const { id, writer, isForeign } = await read($, conversation)
     if (id === null || isForeign) return
+    const { saved } = await readFile($, id)
+    if (saved !== null && saved.writer !== writer)
+        await takeAnswers($, saved.list)
     await writeFile($, {
         shape: SHAPE,
         session: id,
@@ -134,6 +148,15 @@ async function writeList(
         ...(held?.takenBy === undefined ? {} : { takenBy: held.takenBy }),
         list: await keptQuestions($),
     })
+}
+
+/** Puts the later answers of another terminal in this one's list. */
+async function takeAnswers(
+    $: EngineInterface,
+    from: QuestionList
+): Promise<void> {
+    const typed = await numberTyped($)
+    await changeAnswers($, (own) => joinAnswers(own, from, typed))
 }
 
 /** Whether the conversation on screen is one whose file was not looked for yet. */
@@ -176,9 +199,10 @@ async function meet($: EngineInterface): Promise<void> {
     const id = await $.session.id()
     const { saved, isForeign } = await readFile($, id)
     const own = await keptQuestions($)
-    // The file is older only when a later change could not be written.
+    // The file is older only when a later change could not be written. An answer changes no
+    // time of the list, so either one may have answers that the other does not.
     if (saved !== null && changedAt(saved.list) >= changedAt(own))
-        await replaceQuestions($, saved.list)
+        await replaceQuestions($, joinAnswers(saved.list, own))
     const writer = crypto.randomUUID()
     await update($, conversation, () => ({ ...NOT_MET, id, writer, isForeign }))
     // A session that was killed left a file with the mark of the running copy that died
@@ -199,11 +223,12 @@ async function lookForLeft($: EngineInterface, mine: Look): Promise<void> {
         // The conversation may have got a message or a question meanwhile.
         if (!mine.isWanted || (await hasOwn())) return
         const count = liveQuestions(last.list).length
+        const answers = last.list.questions.filter(isUnsent).length
         await update($, conversation, (now) =>
             now.id === id
                 ? {
                       ...now,
-                      left: { session: last.session, count },
+                      left: { session: last.session, count, answers },
                       isLeftShown: true,
                   }
                 : now
@@ -211,15 +236,48 @@ async function lookForLeft($: EngineInterface, mine: Look): Promise<void> {
     })
 }
 
-/** How many questions to tell the person of that the last session left, or none. */
-export async function shownAsLeft($: EngineInterface): Promise<number | null> {
+/** What the last session left, when the person is to be told of it. */
+export async function shownAsLeft(
+    $: EngineInterface
+): Promise<Conversation["left"]> {
     const { left, isLeftShown } = await read($, conversation)
-    return isLeftShown ? (left?.count ?? null) : null
+    return isLeftShown ? left : null
 }
 
 /** Writes the list, just changed, to the conversation's file. */
 export async function saveQuestions($: EngineInterface): Promise<void> {
     await inTurn(() => writeList($, null))
+}
+
+/**
+ * Brings the answers in the file up to date. The file may hold a later list than this
+ * terminal does, from another terminal or from before the person went back, and that list
+ * stays: only the later answers are put in it.
+ */
+export async function saveAnswers($: EngineInterface): Promise<void> {
+    await inTurn(async () => {
+        const { id, writer } = await read($, conversation)
+        if (id === null) return
+        // A file in the form of a newer TCW counts as none, and `writeList` leaves it alone.
+        const { saved } = await readFile($, id)
+        const own = await keptQuestions($)
+        if (saved === null && own.questions.length === 0) return
+        if (saved === null || changedAt(saved.list) < changedAt(own)) {
+            await writeList($, saved)
+            return
+        }
+        const list = joinAnswers(saved.list, own)
+        if (saved.writer !== writer) await takeAnswers($, saved.list)
+        if (list === saved.list) return
+        await writeFile($, {
+            ...saved,
+            // To type an answer is to use the session.
+            savedAt: await $.clock.now(),
+            isEnded: false,
+            writer,
+            list,
+        })
+    })
 }
 
 /**
@@ -248,6 +306,7 @@ export async function beforeMessage($: EngineInterface): Promise<void> {
 
 /** Notes in the file that its session has ended, so that another one may offer it. */
 export async function endConversation($: EngineInterface): Promise<void> {
+    await keepTyped($)
     await inTurn(async () => {
         const { id, writer } = await read($, conversation)
         if (id === null) return
@@ -256,19 +315,24 @@ export async function endConversation($: EngineInterface): Promise<void> {
         if (saved === null) {
             if (own.questions.length === 0) return
             await writeList($, null, true)
-        } else if (saved.writer !== writer) {
-            // Another terminal has the conversation open, and opened it later or went on in it.
-            return
-        } else if (changedAt(own) > changedAt(saved.list)) {
-            await writeList($, saved, true)
         } else {
+            const list = joinAnswers(saved.list, own)
+            const isOwn = saved.writer === writer
+            // Another terminal has the conversation open, and opened it later or went on in
+            // it. This one has no answer for it.
+            if (!isOwn && list === saved.list) return
+            if (isOwn && changedAt(own) > changedAt(saved.list))
+                await writeList($, saved, true)
             // An older list is that of a person who went back and sent nothing. The
             // conversation is then resumed whole, so the whole list stays.
-            await writeFile($, {
-                ...saved,
-                savedAt: await $.clock.now(),
-                isEnded: true,
-            })
+            else
+                await writeFile($, {
+                    ...saved,
+                    savedAt: await $.clock.now(),
+                    isEnded: true,
+                    writer,
+                    list,
+                })
         }
         await dateLast($, id)
     })
@@ -344,7 +408,7 @@ function isOver(
     return open === null ? isEnded : !open.has(session)
 }
 
-/** Whether a file has questions that wait, and that no other session took. */
+/** Whether a file has questions that can be brought here, and that no other session took. */
 async function canBeBrought(
     $: EngineInterface,
     id: string,
@@ -354,7 +418,7 @@ async function canBeBrought(
     // The person may have gone back to before they brought them here.
     const isTaken =
         takenBy !== undefined && (takenBy !== id || brought.includes(session))
-    return !isTaken && liveQuestions(list).length > 0
+    return !isTaken && waitingOrUnsent(list).length > 0
 }
 
 const NOTHING_LEFT =
@@ -400,7 +464,11 @@ async function bring(
     if (saved === null) return NOTHING_LEFT
 
     const floor = await highestCounts($, id)
-    const none: Omit<Joined, "list"> = { numbers: [], problem: null }
+    const none: Omit<Joined, "list"> = {
+        numbers: [],
+        closed: [],
+        problem: null,
+    }
     let joined = none
     const { counts } = await changeQuestions($, (now) => {
         joined = none
@@ -416,7 +484,8 @@ async function bring(
         return list
     })
     if (joined.problem !== null) return joined.problem
-    if (joined.numbers.length === 0) return NOTHING_LEFT
+    const { numbers, closed } = joined
+    if (numbers.length + closed.length === 0) return NOTHING_LEFT
     await keepCounts($, id, counts)
     await update($, conversation, (now) => ({
         ...now,
@@ -429,7 +498,12 @@ async function bring(
     } catch {
         // They are in the list, which is what the person asked for.
     }
-    return `Back in the list: ${joined.numbers.join(", ")}. Claude gets them with your next message.`
+    const waiting = `Back in the list: ${numbers.join(", ")}. Claude gets them with your next message.`
+    const answers = (are: string) =>
+        `Your answers to closed questions ${are}: ${closed.join(", ")}.`
+    if (closed.length === 0) return waiting
+    if (numbers.length === 0) return answers("are back")
+    return `${waiting} ${answers("are back too")}`
 }
 
 type SavedFile = { id: string; path: string; size: number; mtimeMs: number }
@@ -544,7 +618,18 @@ function isQuestion(value: unknown): boolean {
             value.assumption,
             value.askedBy,
         ].every(isTextOrNone) &&
-        isNumberOrNone(value.closed)
+        isNumberOrNone(value.closed) &&
+        (value.answer === undefined || isAnswer(value.answer))
+    )
+}
+
+function isAnswer(value: unknown): boolean {
+    return (
+        isRecord(value) &&
+        typeof value.at === "number" &&
+        isTextOrNone(value.text) &&
+        isTextOrNone(value.missed) &&
+        isNumberOrNone(value.sentAt)
     )
 }
 
