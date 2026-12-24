@@ -46,7 +46,8 @@ list` and `tcw capabilities list` print one full identifier for each line.
 ## Non-goals
 
 - Editing records, or opening a list when an agent runs a listing command.
-- Searching the text of requests, descriptions and documents. `tcw … search` does that.
+- Searching the text of requests, descriptions and documents. `tcw taxonomy search` and `tcw capabilities search`
+  search descriptions; `tcw` has no such command for work items.
 - Work items of other projects, and suggestions anywhere but in a command's arguments.
 - Remembering a list's search after the pane is closed.
 
