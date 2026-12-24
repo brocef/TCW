@@ -6,7 +6,7 @@ import { isActive } from "./project"
 import { liveQuestions } from "./questions"
 import { isUnmet, meetConversation, shownAsLeft } from "./saved"
 import { countsOf } from "./texts"
-import type { Question } from "./types"
+import type { Conversation, Question } from "./types"
 
 const MOST_ROWS = 6
 /** How long after a drawing its conversation is met, in milliseconds. */
@@ -68,9 +68,16 @@ export function drawStrip(on: On): void {
 }
 
 /** What the last session left, in words that leave room for the command. */
-function rowOfLeft(count: number, columns: number): string {
-    const row = (where: string) =>
-        `${count} still open${where} · /tcw-questions back`
+function rowOfLeft(
+    { count, answers = 0 }: NonNullable<Conversation["left"]>,
+    columns: number
+): string {
+    // Of a session that settled all its questions only answers are left.
+    const what =
+        count > 0
+            ? `${count} still open`
+            : `${answers} ${answers === 1 ? "answer" : "answers"} not sent`
+    const row = (where: string) => `${what}${where} · /tcw-questions back`
     const whole = row(" from your last session here")
     return whole.length > columns ? row("") : whole
 }

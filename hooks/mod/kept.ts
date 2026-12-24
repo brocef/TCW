@@ -1,8 +1,9 @@
 import { atom, read, update } from "claude-code"
 import type { EngineInterface } from "claude-code"
 
+import { withAnswer } from "./answers"
 import { NO_QUESTIONS, higherOf } from "./questions"
-import type { QuestionList } from "./types"
+import type { QuestionList, Typed } from "./types"
 
 type Counts = Record<string, number>
 
@@ -47,6 +48,69 @@ export async function changeQuestions(
     )
     tell(changed)
     return changed
+}
+
+/**
+ * Changes only answers. That is no change of the list, so its time stays as it is, and
+ * nobody is told.
+ */
+export async function changeAnswers(
+    $: EngineInterface,
+    change: (last: QuestionList) => QuestionList
+): Promise<void> {
+    await update($, list, change, { lasts: "transcript" })
+}
+
+/**
+ * The text that a person is typing. It is apart from the list, which the view draws: Claude
+ * Code 2.1.299 loses letters when it draws a long list at each of them.
+ */
+const typing = atom({ plugin: "tcw", key: "typing" } as const, null, {
+    shape: "typing-1",
+})
+
+const cut = atom({ plugin: "tcw", key: "cut" } as const, null, {
+    shape: "cut-1",
+})
+
+/** The number of the question that is being typed in, if one is. */
+export async function numberTyped(
+    $: EngineInterface
+): Promise<string | undefined> {
+    return (await read($, typing))?.number
+}
+
+let keeping: Promise<void> = Promise.resolve()
+
+/**
+ * Puts what is being typed in the list, but not in the file. One after another: who asks
+ * for it while it is being done must not go on before the list has the text.
+ */
+export async function keepTyped($: EngineInterface): Promise<void> {
+    keeping = keeping.then(() => putTypedInList($)).catch(() => undefined)
+    await keeping
+}
+
+async function putTypedInList($: EngineInterface): Promise<void> {
+    if ((await read($, typing)) === null) return
+    const now = await $.clock.now()
+    // Taken while it is emptied, since a key may have come while the clock was asked.
+    const taken: { typed: Typed | null } = { typed: null }
+    await update($, typing, (last) => {
+        taken.typed = last
+        return null
+    })
+    const { typed } = taken
+    if (typed === null) return
+    let isCut = false
+    await changeAnswers($, (last) => {
+        const next = withAnswer(last, typed.number, typed.text, now)
+        isCut = next.isCut
+        return next.list
+    })
+    await update($, cut, (last) =>
+        isCut ? typed.number : last === typed.number ? null : last
+    )
 }
 
 /** Puts a list that was kept elsewhere in place of this one, as it was. */

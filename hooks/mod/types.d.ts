@@ -206,6 +206,9 @@ export type SavedQuestions = {
     list: QuestionList
 }
 
+/** What a person types for a question, until it is put in the list. */
+export type Typed = { number: string; text: string }
+
 /** What the mod knows of the conversation on screen. */
 export type Conversation = {
     /** Its session's ID, once its file was looked for. */
@@ -214,7 +217,13 @@ export type Conversation = {
     /** Whether its file has a form that this version of TCW does not know. */
     isForeign: boolean
     /** What the last session in this folder left. */
-    left: { session: string; count: number } | null
+    left: {
+        session: string
+        /** How many of its questions wait. */
+        count: number
+        /** How many of its answers were not sent. */
+        answers?: number
+    } | null
     /** Whether the person is told of that above the prompt. */
     isLeftShown: boolean
 }
@@ -314,6 +323,9 @@ declare module "claude-code" {
             /** Full identifiers, the one mentioned last at the end. */
             mentioned: Shaped<string[]>
             questions: Shaped<QuestionList>
+            typing: Shaped<Typed | null>
+            /** The number of the question whose answer was cut last. */
+            cut: Shaped<string | null>
             conversation: Shaped<Conversation>
             hand: Shaped<Hand>
             agents: Shaped<AgentsSeen>
