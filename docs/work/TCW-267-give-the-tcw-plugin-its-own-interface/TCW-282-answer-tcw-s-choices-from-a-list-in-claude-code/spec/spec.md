@@ -122,6 +122,7 @@ Claude Code 2.1.299 knows.
 - After the last item, a final page counts the answers for each option, and the items without one. Below them is
   one line to type in, no list: "To put these answers in the prompt box, press 1", after which Claude Code writes what Enter
   does: "⏎ back". So holding Enter down never fills the box. Without any answer the line is "No answer yet", and 1 does nothing.
+  Where not all of the page fits, the line to type in comes first, since Claude Code does not bring one below the edge into view.
 - Closing the pane loses nothing. `/tcw-choices` goes on where the person was.
 
 **3. The message.** It is added after any text in the prompt box, on a new line. Filling the

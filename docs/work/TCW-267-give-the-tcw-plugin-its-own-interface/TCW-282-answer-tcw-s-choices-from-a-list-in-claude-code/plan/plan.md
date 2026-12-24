@@ -111,6 +111,17 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 - **`NOTHING_ASKED`** in `choices.ts` is the value before any choice.
 - **An option's ID has no limit in TCW.** With 200 items, an ID of more than about 100 characters could make the answers and the message too long to keep, which Claude Code does not say. Nothing is built for it.
 
+**Steps 4 to 8:**
+
+- **A key counts only for what was on screen when it was pressed.** Each pick, press, Enter and 1 carries the `visits` of its drawing, and does nothing when that has changed. So two quick Enters cannot answer an item that the person has not seen.
+- **`goToChoice($)`** puts the keyboard in the list after `$.ui.open`. Where the pane beside the chat showed `/tcw-questions`, `/tcw-browse` or the items of `/tcw-work-item`, `autoFocus` alone left the list without it, in the three versions.
+- **The final page has its line to type in first where not all fits,** since Claude Code does not bring a line below the edge into view. The rest scrolls below it.
+- **Two sentences more than the table has:** with `putAt` set and no answer left, "Put in the prompt at 14:05. You took all answers away since. That text stays there." And after a refusal, the message is shown only while there is one.
+- **`rowsOfWords`** in `texts.ts` counts the rows above the list by whole words. `rowsOfText` counts too few, and the last row of the list was then below the edge.
+- **`tellOfChoice` says nothing when the conversation has no choice any more,** as after `/clear` in the same turn.
+- **The line on a newer choice stands below the list,** so the rows do not move. In six rows it can be out of sight.
+- **The new tests were written before the view, and failed** because there was no command, no line and no list. Six passed before, all for something that does not happen; the rules they hold were broken afterwards, and the round says which breaks were noticed.
+
 ## What the builder must know of Claude Code
 
 Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-281's plan has more under the same heading.
