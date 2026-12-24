@@ -271,10 +271,11 @@ a pause, above all while subagents run:
   have typed a letter in a field, Claude Code itself lets it wait longer.
 - Up and Down inside a list to pick from, as in `/tcw-choices` and in `/tcw-work-item` without an item, do not
   count as keys, since Claude Code does not tell the plugin of them. Enter does.
-- In auto mode, only a question that one of your rules, a hook or a plugin asks for waits, and Claude's own
-  questions to you. If Claude Code asks you about another command there, that question comes at once.
+- In auto mode, only a question that one of your rules, a hook, a plugin or a setting of Claude Code, such as
+  `permissions.blockReadsOutsideWorkingDirectories`, asks for waits, and Claude's own questions to you. If Claude Code asks you about another command there, that question comes at once.
+- In the mode `dontAsk` nothing waits, since Claude Code asks you nothing there.
 - Claude Code 2.1.299 and 2.1.325 do not tell the plugin which mode is on. There all questions
-  of one turn together wait for at most 8 seconds.
+  of one turn together wait for at most 8 seconds, and in `dontAsk` commands can wait as long although no question comes.
 - Where a `PermissionRequest` hook in your settings allows commands by itself, each of them can wait
   for up to 8 seconds as well, since the plugin cannot tell them from a question. Several can add up to a slower turn.
 
@@ -623,9 +624,11 @@ Up, Down: choose · Enter: answer · Esc: close, answers are kept
   is open; see [Permission questions while you use a view](#permission-questions-while-you-use-a-view).
 - **When Claude asks a newer choice** while the list is open, the list stays as it is and says so. Type
   `/tcw-choices` again to see it. When Claude asks the same choice about the same items again, the list
-  keeps your answers, except for an item whose note has changed or whose option is gone. Another choice takes the
+  keeps your answers, except for an item whose note has changed, or where the option that you picked is gone or now
+  says or does something else. Another choice takes the
   place of the one before, and answers to that one that are not in the prompt are gone.
-- **What cannot be shown.** The plugin reads the choice from the command that Claude ran. Where it cannot
+- **What cannot be shown.** The plugin reads the choice from the command that Claude ran, and passes over one whose
+  command ended with an error. Where it cannot
   tell which items are meant, for example because the command changes folder or takes the items from a variable, or with more
   than 200 items or a very long text, `/tcw-choices` says "Claude asked a newer choice that cannot be shown
   here. Answer it in the chat." A choice that a subagent asks, or one about a single item, is left out.

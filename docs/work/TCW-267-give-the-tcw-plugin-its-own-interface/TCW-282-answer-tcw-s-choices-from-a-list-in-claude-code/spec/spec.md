@@ -23,6 +23,19 @@ box gives it the keyboard, also when the pane stays.
 - **Only facts, no change of the design:** what of a shell command can be read (rule 1); in which versions and sizes the pane
   has few rows (rule 2); that TCW-281 has changed the rule on the prompt box already (rule 4, criterion 10).
 
+**Corrected 2026-12-24, after review round 1:**
+
+- **An answer stays only when the whole option that was picked is the same as before,** and not already when an option with
+  the same ID is there (rule 1, criterion 4). In a session, two answers "Leave it as it is" became "Close it as not wanted".
+- **In the permission mode "dontAsk" nothing is held,** since nobody is asked there, and in auto mode also a question that a
+  setting of Claude Code asks for (rule 5).
+- **"You changed an answer since" is said only when one was changed or taken away,** and not when only the names of the items
+  differ, as after resuming (rule 3).
+- **In a narrow pane the short name of an item is cut further** (rule 2), and a line break after a backslash inside double
+  quotes is left out of a note, as the shell does (rule 1).
+- **Named as limits:** a choice in a line that fails afterwards, and rarer differences in reading a command (rule 1); "dontAsk"
+  where Claude Code does not tell the mode, and a limit that an organization sets for a tool (rule 5).
+
 Terms: a **choice** is a question TCW has an agent ask a person, with **options** to pick from. TCW-273
 defines both, with the command `tcw work choice` and the options a project sets. A **note** is one line
 the agent adds about an item. A **mod** is plugin code that runs inside Claude Code and can draw in its
@@ -75,15 +88,22 @@ Claude Code 2.1.299 knows.
   second run says that the command is wrong, the last choice stays as it was.
 - **What it can read:** plain words, text in single quotes, text in double quotes without `$` or a
   backquote, an apostrophe written `'\''`, a mark or a space after a backslash, and a command split over
-  lines with a backslash at each end. Forty items with notes are written that way.
+  lines with a backslash at each end, also inside double quotes. Forty items with notes are written that way.
+- **Limits of noticing and reading.** A choice in a line that fails afterwards, as in `tcw work choice … ; ls nothing`, is passed
+  over, and the choice before it stays on offer. Reading it all the same would tell of a choice that nobody asked, as in
+  `pytest && tcw work choice …` when `pytest` fails. The list shows its own question, so the person can see which one it is.
+  Rarer: `\n` outside quotes stays `\n`, on purpose, for folders on Windows; `A=~/x` is not taken for something that the shell
+  changes; a space that does not break splits a word outside quotes; and a choice inside a function or a loop that never
+  runs is noticed. In no case tried was another existing item named.
 - **When it cannot tell,** the earlier choice is no longer offered. `/tcw-choices` then says "Claude asked a newer
   choice that cannot be shown here. Answer it in the chat." That is so when the command line also changes folder (`cd`),
   when an argument holds, outside single quotes, a shell variable, another command or an unquoted pattern such as `*`, unless
   it is certain all the same that only one item is named, as in `run-stages "$ITEM"`, when
   `tcw` could not be run a second time, and when the choice has more than 200 items or 25,000 characters.
 - **A choice asked again** with the same name and the same items keeps an answer only when its item has the same note as
-  before and its option is still there. "Do what the audit recommends" means what the note says, so with another note it
-  would be an answer the person never gave. The list then opens at the first item without an answer.
+  before and the option that was picked is the same as a whole: its label, its description, its instruction and whether it is
+  the project's own. "Do what the audit recommends" means what the note says, so with another note it
+  would be an answer the person never gave, and so would `keep` once the project has it do something else. The list then opens at the first item without an answer.
 - **A new choice while the pane is open** waits. The pane says "Claude asked a newer choice. To see it, type
   /tcw-choices again." For one that cannot be shown it says the sentence above instead.
 - **Telling the person.** At the end of that turn one dim line in the chat says "To answer from a
@@ -106,7 +126,8 @@ Claude Code 2.1.299 knows.
 - The line above the options gives the place, the item and what it is about, such as "3 of 12,
   TCW-40, Discard: done in TCW-38". That is the note, or without one the title from TCW-270's list. An item without a ticket key
   has here the short name that the mod uses elsewhere: its folder name without the date, cut to 24 characters. Agents name
-  items by their full identifier, which would fill the line. Claude Code adds the
+  items by their full identifier, which would fill the line. Where the note or the title follows it, the name takes at most two
+  fifths of the line, so in a pane of fewer than 72 columns it is cut further, and the start of the note is seen. Claude Code adds the
   answer given so far, or "none", and the line leaves room for it. Where there is room, the question, the title and the note stand above it in full, and
   the line itself is only "3 of 12, TCW-40". With one more row free, the keys stand below the list.
 - Up and Down choose, and Enter answers and goes on. After the options come "No answer now", "What these
@@ -146,8 +167,9 @@ No answer: TCW-41
 - The message never says who decided (S-1). The agent has the instructions from the command.
 - If Claude Code refuses the text, as it does while a dialog is open, the pane says so, and shows the
   message to type. When it cannot say whether the text arrived, the pane says to look in the box first.
-- `/tcw-choices` on a choice already put in the box opens the final page, with the same line saying when that was. The
-  mod does not follow whether the message was sent. Pressing 1 again puts a changed text in the place of the one before,
+- `/tcw-choices` on a choice already put in the box opens the final page, with the same line saying when that was. When an answer
+  was changed or taken away since, also while the text was on its way to the box, it says so. That only the names of the items
+  differ, as after resuming until TCW's list was read, is no change. The mod does not follow whether the message was sent. Pressing 1 again puts a changed text in the place of the one before,
   where that still stands whole, as TCW-281 does.
 
 **4. A rule of the earlier items changes.** TCW-270's criterion 15 forbids `$.prompt.fill`, and
@@ -167,15 +189,21 @@ the person having read the question. So for every view of the mod:
   listener 10. Leaving the pane ends the wait.
 - It only waits. The mod never allows, denies or changes anything: Claude Code's decision goes on as it came, also when
   the mod's own code fails. A command that needs no question is not held.
+- **In the mode "dontAsk" nothing is held.** Claude Code's decision says "ask" there too, but it then refuses the call by itself.
 - **In auto mode only what a person is surely asked is held** _(decided by the lead session on 2026-12-24)_: a decision to
-  ask that names a rule, a hook or a plugin, and Claude Code's own questions. For every other command Claude Code also says
+  ask that names a rule, a hook, a plugin or a setting, such as `permissions.blockReadsOutsideWorkingDirectories`, and Claude Code's own questions. For every other command Claude Code also says
   "ask" first, and then decides by itself, so holding those would slow a turn down for no question.
 - **Where Claude Code does not tell the mod the mode,** as in 2.1.299 and 2.1.325, every "ask" is held, but all of one turn
   together for no more than 8 seconds. After that nothing is held until the next turn of the conversation. Two that wait at
   the same time count once.
 - **What remains:** a key pressed just as the question appears, after a pause, still answers it. The guide says so. Also:
-    - a question that auto mode leaves to the person after all, without a rule, a hook or a plugin, is not held, and neither
-      is one that comes after the 8 seconds of a turn are used up;
+    - a question that auto mode leaves to the person after all, without a rule, a hook, a plugin or a setting, is not held, and
+      neither is one that comes after the 8 seconds of a turn are used up;
+    - `ceiling: "ask"` in a decision, a limit that an organization sets for a tool of an MCP server, does not count as a question for
+      the person. Claude Code's published types say that such a call can get no further than "ask", and that auto mode may
+      settle an "ask" by itself. They do not say that a person is asked then. Not tried, since it needs an organization;
+    - in 2.1.299 and 2.1.325 "dontAsk" cannot be told from the other modes, so the commands of a turn can be held there for up
+      to 8 seconds together;
     - Up and Down inside a list to pick from tell the mod nothing. With those keys alone, in `/tcw-work-item` and
       `/tcw-choices`, the question comes 1.5 seconds after it is due;
     - where the mode is known, commands that a `PermissionRequest` hook of the user's settings allows by itself are held too,
@@ -231,7 +259,8 @@ This adds no setup to that document.
    choice as it was: the command run by a subagent; one that failed; one about a single item; and
    `echo "tcw work choice pick-items"`. After `cd <folder> && tcw work choice …` and after one with `$ITEMS`,
    `/tcw-choices` offers no list and says to answer in the chat. The same choice asked again about the same
-   items keeps its answers. A choice asked while the pane is open leaves the pane's rows as they were.
+   items keeps its answers, except for an item whose note differs, or whose picked option now has another label, description or
+   instruction: that item has no answer, and the list opens at the first such one. A choice asked while the pane is open leaves the pane's rows as they were.
 5. At 80x24 and at 160x50, in fullscreen display mode and in the default one, using only the keyboard: a person answers 12 items with a note each, seeing each item's key
    and the start of its note while choosing; goes back and changes the fifth; reads the whole description of every
    option, and the instruction of one that is the project's own; leaves one without an answer; closes and reopens the pane without losing an answer; and puts the message in the

@@ -50,6 +50,8 @@ Steps 0 to 4 each start with tests that fail for the reason the step gives, and 
         put: string
         putAt: number | null
         said: "in" | "refused" | "unknown" | null
+        /** Whether an answer was changed or taken away since they were put there. */
+        isChanged: boolean
     }
     ```
 
@@ -96,10 +98,10 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 
 - **`noteKey()` takes nothing and only counts.** `holdQuestions` listens for `ui.input`, `ui.press`, `ui.select` and `ui.scroll` of the pane itself, so `answering.tsx`, `browse.tsx` and `choosing.tsx` need no call. Only `ui.focus` stays in `pane.tsx`, since Claude Code refuses a second listener for it.
 - **A question without the ID of a call is not held.** Another mod then only asks what would be decided.
-- **In auto mode `tool.check` says "ask" of every command that Claude Code then decides by itself.** Each would be held for 1.5 to 8 seconds without any question, one after another. So where the mode is "auto", only that is held which a person is asked: a decision that names a rule, a hook or a plugin, and the tools AskUserQuestion and ExitPlanMode. 2.1.333 and later tell a mod the mode. 2.1.325 and 2.1.299 do not, and a failure to read it counts as "not known" too.
+- **In auto mode `tool.check` says "ask" of every command that Claude Code then decides by itself.** Each would be held for 1.5 to 8 seconds without any question, one after another. So where the mode is "auto", only that is held which a person is asked: a decision that names a rule, a hook, a plugin or a setting, and the tools AskUserQuestion and ExitPlanMode. 2.1.333 and later tell a mod the mode. 2.1.325 and 2.1.299 do not, and a failure to read it counts as "not known" too.
 - **Where the mode is not known, all questions of one turn together are held for no more than 8 seconds,** by the lead's decision, so that the waits of many commands do not add up. A turn is one of the conversation itself (`turn.start` without `agentId`). A subagent's start does not begin the count anew, and its questions count in the turn that runs, or the last one.
 - **`classic.PermissionRequest` was tried in place of `tool.check` and is no use,** in the three versions, with a listener that waited 5 seconds. For a command of a background subagent the question came after the wait, and Enter during it ran nothing. For a command of the conversation the question was on screen during the wait with the keyboard, and Enter ran the command. In auto mode, in 2.1.325 and 2.1.358, the event did not come for a command without a rule, but the stand-in for the model cannot decide such a command, so this says little.
-- **Not held, by that decision:** in auto mode a question without a rule, a hook or a plugin, for example when Claude Code cannot decide by itself and asks the person after all.
+- **Not held, by that decision:** in auto mode a question without a rule, a hook, a plugin or a setting, for example when Claude Code cannot decide by itself and asks the person after all.
 - **What can still add up:** where the mode is known and is not auto, each command that a `PermissionRequest` hook of the settings allows is held for itself. Seen in 2.1.358: 4 commands of one subagent, with keys that did not stop, took 32 seconds. In 2.1.299 and 2.1.325 the same took 8 seconds in each of two turns.
 
 **Steps 1 to 3:**
@@ -121,6 +123,17 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 - **`tellOfChoice` says nothing when the conversation has no choice any more,** as after `/clear` in the same turn.
 - **The line on a newer choice stands below the list,** so the rows do not move. In six rows it can be out of sight.
 - **The new tests were written before the view, and failed** because there was no command, no line and no list. Nine passed before, all for something that does not happen; the rules they hold were broken afterwards, and the round says which breaks were noticed.
+
+**After review round 1.** `review/round-1.md` has the reasons:
+
+- **`opened` compares the whole option that was picked,** as JSON, and no longer its ID alone.
+- **`isChanged` in the atom** is set by `withPick` when the answer differs, and by `opened` when an answer is dropped. `putChoice`
+  sets it anew when the text is in the prompt, by comparing the message of that moment with the text, so that a change made
+  meanwhile counts. The page says "You changed an answer since" only when it is set and the text differs.
+- **`holdQuestions` holds nothing in the mode "dontAsk",** and in auto mode also a decision that names a `setting`.
+- **`labelOf` gives the short name at most two fifths of the line** where the note or title follows. From 72 columns on that is more
+  than the 24 characters that a short name can have. A ticket key is never cut for it.
+- **`readQuoted` leaves out a backslash with the line break after it.**
 
 ## What the builder must know of Claude Code
 
@@ -181,7 +194,7 @@ Rule 5 and criterion 11. It comes first, since it also mends the views that exis
 - **Create** `hooks/mod/choices.ts`:
     - `isTooLong(choice)`: more than `MOST_ITEMS`, or `LARGEST_CHOICE` characters, counting one more for each item and option;
     - `isSameChoice(one, other)`: the same name, and the same items by full identifier in any order;
-    - `opened(last: Choosing): Choosing`: what `/tcw-choices` makes of the atom. With a choice in `next` it takes that. When `isSameChoice`, an answer stays with its item if the item's note is the same as before and its option is still there; `put` and `putAt` stay, and `at` is the first item without an answer, or the final page. Without a choice in `next`, `at` stays as it is. For another choice all begins anew, but `visits` goes on. In every case `page` is null, `isExplained` false, `said` null, and `visits` one more. With `"unreadable"` nothing else changes;
+    - `opened(last: Choosing): Choosing`: what `/tcw-choices` makes of the atom. With a choice in `next` it takes that. When `isSameChoice`, an answer stays with its item if the item's note and the whole option that was picked are the same as before; `put` and `putAt` stay, and `at` is the first item without an answer, or the final page. Without a choice in `next`, `at` stays as it is. For another choice all begins anew, but `visits` goes on. In every case `page` is null, `isExplained` false, `said` null, and `visits` one more. With `"unreadable"` nothing else changes;
     - `withPick(last, value)`: what a row does: an option's ID, or one of the constants `LATER`, `EXPLAIN`, `BACK`, `MORE`. They start with `/`, which no option's ID can;
     - `rowsOf(choosing, room)`: the rows for the item on screen, each `{ value, label }`, and `pages`. All when they fit in `room` less one for the label, else `room - 2` of them and "More". With `page` null, the page is the one that holds the answer given;
     - `itemName(list, item)`: the ticket key by `itemNamed`, or `given`, through `clean`. It is for the message, the final page and the text above the list;
@@ -190,7 +203,7 @@ Rule 5 and criterion 11. It comes first, since it also mends the views that exis
 - **Change** `hooks/mod/testing.ts`: `dirs`, the folder of each run of `tcw`, beside `runs`. **Change** `testing-view.ts`: `all.choice`, what `tcw work choice` answers, also when `-C <folder>` stands before it: `viewing` looks at `args[0]`. Without it that verb would get the answer for `documents`. `testing.ts` gets `CHOICE`, a choice as `tcw` prints it, with `keep` as the project's own.
 - **Create** `hooks/mod/choices.test.ts`; **change** `tcw.test.ts` for `readChoice`: the arguments, the folder, an answer without `options`, and exit codes 2 and 4. Each of these fails without its rule:
     - the text of rule 3, for keys and for names as given; "discard it" with a note that begins with "Discard:", not with "Tag: Discard:", not for another option, and not when `recommend` is the project's own; no title and no note in it (criterion 9);
-    - the same choice again keeps its answers, also with its items in another order; one with a new note or whose option is gone is null, and the list opens at the first item without an answer, wherever it stands now; another choice begins anew;
+    - the same choice again keeps its answers, also with its items in another order; one with a new note, or whose option is gone or says something else, is null, and the list opens at the first item without an answer, wherever it stands now; another choice begins anew;
     - `labelOf` with three items whose identifiers have 60 characters and more and differ only at the end, at 80 columns: the place, a short name, and the start of the note;
     - `rowsOf` with 7 rows in rooms of 6, 7, 8 and 11; with 13 rows in 6, where walking through "More" meets each row once; an answer on the third page; no "Go back" at the first item;
     - 200 items and 201; 25,000 characters and one more. With 200 items, both choices at the limit, all answered, all of the atom has fewer than 99,000 characters.
@@ -226,13 +239,13 @@ The riskiest step. All it needs is there and tested. The parts are one commit: t
     - **on each:** `withoutKeyboard` when it has no keyboard, but not on the final page while `put` equals the text: it tells the person to empty the prompt, which then holds their answers. `answering.tsx` leaves it out in the same case. And the line on a newer choice when `next` is not null: for `"unreadable"`, the sentence that it cannot be shown here.
 - **In the same file** `putChoice($, close)`: `messageOf`, then `putInPrompt($, text, put)`, then `said`; `put` unless it was refused; `putAt` the time when it is in, and null when `unknown`; and `visits`. It closes the pane where that covers the prompt. As `putAnswers` in `answering.tsx`, it does nothing while one is under way. The sentences:
 
-    | `said`                                             | Sentence                                                                             |
-    | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
-    | `refused`                                          | Claude Code did not take them now. Press 1 to try again, or type this in the prompt: |
-    | `unknown`                                          | Claude Code did not say whether it took them. Look in the prompt first.              |
-    | else, with `putAt` set and `put` equal to the text | Put in the prompt at 14:05. If it is still there, Enter sends it.                    |
-    | else, with `putAt` set                             | Put in the prompt at 14:05. You changed an answer since. 1 puts the new text there.  |
-    | no answer                                          | (the line to type in says "No answer yet")                                           |
+    | `said`                                              | Sentence                                                                             |
+    | --------------------------------------------------- | ------------------------------------------------------------------------------------ |
+    | `refused`                                           | Claude Code did not take them now. Press 1 to try again, or type this in the prompt: |
+    | `unknown`                                           | Claude Code did not say whether it took them. Look in the prompt first.              |
+    | else, with `putAt` set, and no answer changed since | Put in the prompt at 14:05. If it is still there, Enter sends it.                    |
+    | else, with `putAt` set                              | Put in the prompt at 14:05. You changed an answer since. 1 puts the new text there.  |
+    | no answer                                           | (the line to type in says "No answer yet")                                           |
 
 - **Change** `hooks/mod/noticing.ts`: `tellOfChoice(on)`, the one listener for `turn.complete`. It calls `next(e)` first. For the main conversation it starts, with `$.clock.after(0, ...)`, a function that waits for `reading`, and when `isToTell` is set, unsets it and calls `$.ui.log("To answer from a list, type /tcw-choices")`. So a slow `tcw` does not hold up the end of the turn.
 - **Change** `hooks/mod/pane.tsx`: `addChoicesCommand`, without `immediate`, described as "Answer what Claude asked about several items, from a list"; `openChoices(on)`, as `openQuestions`, with the text of `openChoice` when there is one; `place.kind === "choice"` in the drawing; `ROWS_WANTED` also for it; `closeOn` takes `"choice"`.
@@ -305,6 +318,7 @@ The entries of `tcw work docs` that fire, through the `documentation-sync` skill
 
 ## Limits to name in the round
 
+- Those that the spec's rule 1 lists under "Limits of noticing and reading".
 - The limits of holding a question back that the spec's rule 5 lists under "What remains".
 - A permission question that comes after a pause of 1.5 seconds, or after 8 seconds of keys, takes the keyboard from the pane. An Enter or a 1 pressed just then answers it with "Yes". With `/tcw-choices` only a subagent in the background can cause that.
 - Before 2.1.333 the choice and its answers are gone after resuming. The agent can ask again.
