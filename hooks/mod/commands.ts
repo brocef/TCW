@@ -28,8 +28,20 @@ export type StageCommand = {
     isBackground: boolean
 }
 
-/** One program with its arguments, and the mark that ends it. */
-type Simple = { words: string[]; end: string }
+/**
+ * How far a word may differ from what the command holds, since the shell changes it: not at
+ * all, in what it says, or also in how many words it becomes.
+ */
+type Doubt = "none" | "text" | "number"
+
+/** One program with its arguments, each word's doubt, and the mark that ends it. */
+type Simple = { words: string[]; doubts: Doubt[]; end: string }
+
+/**
+ * What a shell changes outside of quotes: a variable, a pattern, and braces, which can stand
+ * for several words. A `$` that stands alone is only a sign.
+ */
+const CHANGED = /[*?[]|\$(?![\s;&|()<>]|$)|\{/y
 
 /**
  * The programs a shell command starts, in order, with quotes taken away. It knows as much of
@@ -43,21 +55,31 @@ function programsIn(text: string): Simple[] {
     /** Reads commands up to the mark that closes them, or to the end. */
     const readList = (close: string) => {
         let words: string[] = []
+        let doubts: Doubt[] = []
         let word: string | null = null
+        let doubt: Doubt = "none"
         // The word after `>` is a file, and no argument.
         let isFile = false
         const heredocs: { mark: string; isIndented: boolean }[] = []
-        const add = (more: string) => (word = (word ?? "") + more)
+        const add = (more: string, how: Doubt = "none") => {
+            word = (word ?? "") + more
+            if (how === "number" || doubt === "none") doubt = how
+        }
         const endWord = () => {
-            if (word !== null && !isFile) words.push(word)
+            if (word !== null && !isFile) {
+                words.push(word)
+                doubts.push(doubt)
+            }
             if (word !== null) isFile = false
             word = null
+            doubt = "none"
         }
         const endCommand = (end: string) => {
             endWord()
             isFile = false
-            if (words.length > 0) found.push({ words, end })
+            if (words.length > 0) found.push({ words, doubts, end })
             words = []
+            doubts = []
             at += end.length
         }
         const next = (pattern: RegExp) => {
@@ -92,9 +114,10 @@ function programsIn(text: string): Simple[] {
                 add(text.slice(at + 1, end < 0 ? undefined : end))
                 at = end < 0 ? text.length : end + 1
             } else if (letter === '"') {
-                add(readQuoted())
+                const { quoted, doubt } = readQuoted()
+                add(quoted, doubt)
             } else if (isInner()) {
-                add(readInner())
+                add(readInner(), "number")
             } else if (letter === "(") {
                 endCommand("(")
                 const first = found.length
@@ -119,7 +142,10 @@ function programsIn(text: string): Simple[] {
                 const mark = next(/&&|\|\||\|&|[;&|)]/y)?.[0]
                 if (mark !== undefined) endCommand(mark)
                 else {
-                    add(letter)
+                    const isChanged =
+                        next(CHANGED) !== null ||
+                        (letter === "~" && word === null)
+                    add(letter, isChanged ? "number" : "none")
                     at += 1
                 }
             }
@@ -152,9 +178,17 @@ function programsIn(text: string): Simple[] {
         return "$()"
     }
 
-    const readQuoted = () => {
+    const readQuoted = (): { quoted: string; doubt: Doubt } => {
         let quoted = ""
+        let doubt: Doubt = "none"
         for (at += 1; at < text.length && text[at] !== '"';) {
+            if (/^\$(?:@|\{[^}]*@)/.test(text.slice(at, at + 200)))
+                doubt = "number"
+            else if (
+                doubt === "none" &&
+                /^(?:`|\$[\w{(*#?$!-])/.test(text.slice(at, at + 2))
+            )
+                doubt = "text"
             if (isInner()) quoted += readInner()
             else {
                 const isEscaped = /^\\["$`\\]/.test(text.slice(at, at + 2))
@@ -163,11 +197,15 @@ function programsIn(text: string): Simple[] {
             }
         }
         at += 1
-        return quoted
+        return { quoted, doubt }
     }
 
     readList("")
     return found
+}
+
+function isTcw(program: string): boolean {
+    return /(?:^|[\\/])tcw(?:\.exe)?$/i.test(program)
 }
 
 /** What may stand before a program's name. */
@@ -220,7 +258,7 @@ export function stageCommands(
                 args.find((word) => !word.startsWith("-")),
                 isElsewhere
             )
-        if (!/(?:^|[\\/])tcw(?:\.exe)?$/i.test(program)) continue
+        if (!isTcw(program)) continue
         let isOther = isElsewhere
         while (args[0]?.startsWith("-")) {
             const option = args.shift() ?? ""
@@ -273,6 +311,39 @@ function commandOf(
         to,
         isDryRun,
     }
+}
+
+/** What puts the shell in another folder. */
+const MOVES = /^(?:cd|chdir|sl|pushd|popd|Set-Location|Push-Location)$/i
+
+/**
+ * The arguments of the last `tcw work choice` in a shell command that is about two items or
+ * more, to run it again without a shell. They are "unreadable" when the shell changes one of
+ * them, when they hold `--`, after which no option can be added, or when the command goes to
+ * another folder before it. Null: the command asks no such choice.
+ */
+export function choiceCommand(text: string): string[] | "unreadable" | null {
+    let asked: string[] | "unreadable" | null = null
+    let isAway = false
+    for (const { words, doubts } of programsIn(text)) {
+        const [program = "", ...args] = programOf(words)
+        if (MOVES.test(program)) isAway = true
+        if (!isTcw(program)) continue
+        const ofArgs = args.length === 0 ? [] : doubts.slice(-args.length)
+        let at = 0
+        while (args[at]?.startsWith("-")) at += args[at] === "-C" ? 2 : 1
+        const [axis, verb, ...rest] = args.slice(at)
+        if (axis !== "work" || verb !== "choice") continue
+        if (rest.some((word) => /^(?:-h|--h\w*)$/.test(word))) continue
+        // The first word is the choice's own name.
+        const items = rest.filter((word) => !word.startsWith("-")).slice(1)
+        const isCounted = !ofArgs.slice(at).includes("number")
+        if (items.length < 2 && isCounted) continue
+        const isCertain = ofArgs.every((doubt) => doubt === "none")
+        asked =
+            isCertain && !isAway && !rest.includes("--") ? args : "unreadable"
+    }
+    return asked
 }
 
 /** Whether the program at `at` is started with `&`, alone or with those it is joined to. */
