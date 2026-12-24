@@ -298,7 +298,8 @@ At most 100 entries are drawn. The list says how many more there are; type anoth
 
 The list is read when you open it and when you press `r`, never on a timer. Until the new list is there, you
 see the last one with its time. When `tcw` cannot read it, for example because Jira cannot be reached, its
-message stands above the last list. When a project that yours inherits from is not on this computer, you see
+message stands above the last list. If you are on an entry when the new list comes, you stay on it, also when it
+stands elsewhere now; if it is gone, you are back in the field. When a project that yours inherits from is not on this computer, you see
 your project's own terms and capabilities under the message.
 
 Before Claude Code 2.1.334, and in a narrow terminal, the list is in a box of six rows above the prompt,
@@ -327,6 +328,7 @@ commands. The suggestions are above the prompt:
 | `/tcw-browse`                                                       | `work`, `taxonomy` and `capabilities`                                         |
 
 For an item, type the start of its key, of the number in its key, of its folder's name or of any word of its title.
+The most urgent items come first, and those of one priority in the order of `tcw work list`.
 Tab takes the first suggestion. Down and Up choose one and Enter takes it, and Escape hides them. If you choose
 none, Enter sends your text as you typed it. TCW writes the ticket key or, in a project that keeps its items in
 files, the item's path. It never sends anything for you.

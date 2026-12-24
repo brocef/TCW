@@ -25,6 +25,11 @@ Found on 2026-12-23. The steps below stand as they were written; where they diff
 - **The field is not given back what is typed.** Each redraw with a new text replaced the letters typed since. It is given its text only when it would be empty: after Enter, and on the way back. Its key is then another one.
 - **Claude Code keeps the keyboard's place in a pane by its number.** So no button may come or go before the entries. "read again" is always on the title's line, and names its key only while the key works; "whole window" stands after the entries.
 - **The mod listens for `ui.focus`,** which 2.1.299 knows, to name only the keys that work where the keyboard is. Claude Code does not raise it for a move that the mod itself makes, so the mod notes those.
+- **An entry's key holds its place** since implement round 2, as in `entry 2 <identifier>`. `$.ui.focus` waits only for a
+  key that is not drawn yet, so after a changed list it needs a key that the old drawing did not have. The entry with the
+  keyboard is in a variable of `browse.tsx`: in an atom, each press of Tab would draw the whole list again.
+- **The field's key starts from the time at which the list was opened,** so that no opening shares it with an earlier one,
+  also after `/reload-plugins` and `/clear`.
 - **No test can answer `$.ui.scroll`.** That a letter scrolls the list to its start is seen in sessions only.
 - **A long message hid the field and the entries in the box of six rows,** as when a parent is missing or there is no work
   store. Real sessions showed it. There the message is cut to one row at the top, and is whole after the entries.

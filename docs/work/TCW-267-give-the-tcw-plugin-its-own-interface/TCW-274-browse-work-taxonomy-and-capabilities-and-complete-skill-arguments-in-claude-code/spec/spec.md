@@ -9,7 +9,8 @@ arrow, which nothing explained. The work list's title says "20 unfinished of 224
 Where not all entries of a heading are drawn, it says so, as in "plan · 100 of 240". In a box of a few rows above the
 prompt, a message too long for one row is cut at the top, and stands whole after the entries: whole at the top it left
 no row for the entries, and none for the field. After `/tcw:extras-autonomous-work`, an item typed before is not
-suggested again._
+suggested again. After review round 1: when the list changes while an entry has the keyboard, it stays on that entry
+(rule 4), and suggested items come by priority (rule 7)._
 
 Terms: a **mod** is plugin code that runs inside Claude Code and can draw in its interface.
 A **pane** is the area a mod opens for its own content. A **suggestion** is a row Claude Code
@@ -22,6 +23,7 @@ run described under [Notes](#notes).
 - **New:** `plugin/browse-records-inside-claude-code`, `plugin/complete-skill-arguments`.
 - **Changed:** `taxonomy/browse-the-term-forest`: `tcw taxonomy list --json` gives each term's
   links.
+- **Changed:** `plugin/turn-the-interface-off` names the suggestions.
 - **Changed taxonomy:** the Feature `claude-code-interface` covers terms and capabilities too.
 
 ## Problem
@@ -117,6 +119,11 @@ or the identifier. In the work list this also searches finished items, under the
 So `jira missing` or `review skills` works without anything to learn.
 
 - Down, Tab or Enter goes from the field to the first entry, and Tab to the next. Enter opens it.
+- When the list on screen changes, because it was read again or an item in it was, the keyboard stays on the entry it was
+  on, wherever that now stands. When that entry is gone, or is no longer among those drawn, the keyboard goes to the
+  field, as it does after `b`: Enter there opens nothing, while on the entry that took its place it would open another
+  than the person chose. The mod moves the keyboard only from one of the list's entries: not while the person types in the field, is on a
+  button, or has gone to the prompt or to another place.
 - Page Up and Page Down scroll. In versions before 2.1.334, whose pane is a box of six rows,
   they scroll only once an entry has the keyboard (tested).
 - At most 100 entries are drawn. Below them stands how many more there are, and to type a word.
@@ -186,7 +193,8 @@ the matches above the prompt box, five at a time:
 - **Items** match when the word typed is the start of the key, of the key's number, of the
   folder's name or of a word of the title, in capitals or not. Only unfinished items are
   suggested, except where the table says otherwise and after `postmortem`, where only completed
-  ones are. The word already typed in full is not suggested.
+  ones are. The word already typed in full is not suggested. They come by priority, the most urgent first, and within one
+  priority in the order of `tcw work list`, as in `/tcw-browse`, since Tab takes the first.
 - **What is written** is the ticket key, or on the filesystem the item's path in the work store,
   which names a nested item too. A stage is written with a space after it.
 - **Keys** are Claude Code's. Tab takes the first row. Down and Up choose, Enter takes the chosen
