@@ -129,6 +129,19 @@ set to the worktree. On Windows the same programs are in `.venv\Scripts\`
 Command Prompt the extras take double quotes, `".[dev]"`. `.venv/` is ignored, so nothing needs undoing when the
 worktree is removed.
 
+To try the worktree's plugin in Claude Code from Git Bash on Windows, start it
+like this, with the worktree as a Windows path after `--plugin-dir`:
+
+```sh
+source .venv/Scripts/activate && env -u ORIGINAL_PATH claude --plugin-dir <worktree>
+```
+
+Git Bash keeps the `PATH` its window started with in `ORIGINAL_PATH`, and a new
+login shell builds `PATH` from that. Without `env -u`, which takes the variable
+away, Claude's own commands can run the installed `tcw` while the plugin runs
+the worktree's. Check that `tcw --version`, run by Claude, prints the
+worktree's version.
+
 ## Measuring the skill layer
 
 `evals/` holds the harness that measures whether this project's lifecycle
