@@ -346,6 +346,22 @@ describe("a message", () => {
     })
 })
 
+test("a list of many questions keeps room for what Claude Code counts for each part of it", () => {
+    // It counts one more than there are characters for each question and each answer.
+    const counted = (list: QuestionList) =>
+        JSON.stringify(list).length +
+        list.questions.length +
+        list.questions.filter(({ answer }) => answer !== undefined).length
+    const list = asked(
+        NO_QUESTIONS,
+        Array.from({ length: 900 }, (_, n) => ({ text: `Is it day ${n}?` }))
+    )
+    const all = list.questions.map(({ number }) => `${number}. Yes`)
+    const sent = withSent(list, all.join("\n"), 1_798_000_000_000)
+    expect(counted(sent)).toBeLessThanOrEqual(LARGEST_WITH_ANSWERS)
+    expect(counted(sent)).toBeGreaterThan(LARGEST_WITH_ANSWERS - 100)
+})
+
 describe("the answers of two lists are joined", () => {
     test("by time, alike in both directions", () => {
         const both = answered(listOf(5), "1.1", "Old", 1)

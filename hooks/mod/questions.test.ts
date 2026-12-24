@@ -496,8 +496,9 @@ describe("a list as long as may be kept", () => {
         const all = ["1.2", "1.3", "1.4", "1.5", "1.6"]
         expect(left(0)).toEqual(all)
         expect(left(1)).toEqual(["1.2", "1.3", "1.4", "1.6"])
-        // 1.5 takes 30 characters, with its name and the comma before it.
-        const mark = `,"answer":${JSON.stringify(answers["1.5"])}`.length
+        // 1.5 takes 30 characters, with its name and the comma before it, and one more
+        // that Claude Code counts.
+        const mark = `,"answer":${JSON.stringify(answers["1.5"])}`.length + 1
         expect(left(mark)).toEqual(["1.2", "1.3", "1.4", "1.6"])
         expect(left(mark + 1)).toEqual(["1.2", "1.3", "1.6"])
         expect(left(mark + 20)).toEqual(["1.2", "1.6"])

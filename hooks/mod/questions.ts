@@ -362,9 +362,13 @@ export function higherOf(one: Counts, other: Counts): Counts {
     return highest
 }
 
-/** How many characters the list takes where it is kept. */
+/**
+ * How much the list takes of the 100,000 characters that Claude Code keeps. Claude Code
+ * 2.1.358 counts one more for each object in it.
+ */
 export function sizeOf(list: QuestionList): number {
-    return JSON.stringify(list).length
+    const answers = list.questions.filter(({ answer }) => answer !== undefined)
+    return JSON.stringify(list).length + list.questions.length + answers.length
 }
 
 /** How many characters a text takes in the list as it is kept. */
@@ -429,7 +433,8 @@ export function fitted(list: QuestionList): QuestionList {
     for (const { number, answer } of settled) {
         if (over <= 0) break
         given.add(number)
-        over -= `,"answer":${JSON.stringify(answer)}`.length
+        // One more, as in `sizeOf`.
+        over -= `,"answer":${JSON.stringify(answer)}`.length + 1
     }
     return {
         ...list,
