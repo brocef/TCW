@@ -44,7 +44,7 @@ def test_the_prompt_box_may_not_be_read_or_filled_in_another_way(call, via):
 def test_the_mod_has_one_function_with_the_name_that_may_use_the_prompt_box():
     # The report names functions, and would not tell two of the same name apart.
     declared = re.compile(
-        rf"\b(?:(?:function|const|let|var|async|as)\s+{script.FILLER}\b"
+        rf"\b(?:(?:function\b\s*\*?\s*|(?:const|let|var|async|as)\s+){script.FILLER}\b"
         rf"|{script.FILLER}\s*[:=])")
     mod = SCRIPT.parent.parent / "hooks" / "mod"
     found = [

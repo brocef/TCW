@@ -407,7 +407,8 @@ Type your answer there. The question you are at shows its background, and these 
 Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
 
 - **Sending.** In the prompt, each answer stands on a line of its own, such as `1.1. Yes`. Read them,
-  change what you like, and send them with Enter. Nothing is sent before that. Text you already
+  change what you like, and send them with Enter. Nothing is sent before that. The text ends with a line
+  break, so if you press 1 twice, the second 1 stands on a line of its own: delete it before you send. Text you already
   had in the prompt stays, and typing 1 again replaces the lines put there before. To do this, the
   plugin reads the prompt box, only when you type 1.
 - **What was sent.** A question counts as answered when a line of your message starts with its
