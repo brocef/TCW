@@ -25,3 +25,9 @@ review of all items of TCW-267 together will.
   entry more while the keyboard is on that button, the keyboard goes to the last entry, and with fewer entries to nothing.
   It needs a narrow pane beside the chat or the small box, and a change at that moment. Opening an entry only reads, and `b` goes back.
 - **No test shows** the check in `stayOnEntry` for a move of the keyboard while the mod looks up the entry.
+
+## On Windows
+
+Reported on 2026-12-23 by the session on the Windows computer, at `180a442a4`, with Claude Code 2.1.357 and Python 3.14.10 on
+Windows 11: `python scripts/test_mod.py` 1015 passed, exit code 0, and the five Python test files that this item changed 187
+passed, exit code 0. Not run there: the whole Python suite, and `/tcw-browse` in a live session.
