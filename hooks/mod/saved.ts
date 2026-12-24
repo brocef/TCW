@@ -256,8 +256,9 @@ export async function saveQuestions($: EngineInterface): Promise<void> {
  */
 export async function saveAnswers($: EngineInterface): Promise<void> {
     await inTurn(async () => {
-        const { id, writer, isForeign } = await read($, conversation)
-        if (id === null || isForeign) return
+        const { id, writer } = await read($, conversation)
+        if (id === null) return
+        // A file in the form of a newer TCW counts as none, and `writeList` leaves it alone.
         const { saved } = await readFile($, id)
         const own = await keptQuestions($)
         if (saved === null && own.questions.length === 0) return
