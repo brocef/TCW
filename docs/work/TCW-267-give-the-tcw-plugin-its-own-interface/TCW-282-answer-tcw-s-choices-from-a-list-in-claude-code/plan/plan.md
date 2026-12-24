@@ -96,7 +96,11 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 
 - **`noteKey()` takes nothing and only counts.** `holdQuestions` listens for `ui.input`, `ui.press`, `ui.select` and `ui.scroll` of the pane itself, so `answering.tsx`, `browse.tsx` and `choosing.tsx` need no call. Only `ui.focus` stays in `pane.tsx`, since Claude Code refuses a second listener for it.
 - **A question without the ID of a call is not held.** Another mod then only asks what would be decided.
-- **In auto mode `tool.check` says "ask" of every command that Claude Code then decides by itself.** Each would be held for 1.5 to 8 seconds without any question, one after another. So where the mode is "auto", only that is held which a person is asked: a decision that names a rule, a hook or a plugin, and the tools AskUserQuestion and ExitPlanMode. 2.1.333 and later tell a mod the mode. 2.1.325 and 2.1.299 do not, and there every one is held. This is a commit of its own, and waits for the lead's word.
+- **In auto mode `tool.check` says "ask" of every command that Claude Code then decides by itself.** Each would be held for 1.5 to 8 seconds without any question, one after another. So where the mode is "auto", only that is held which a person is asked: a decision that names a rule, a hook or a plugin, and the tools AskUserQuestion and ExitPlanMode. 2.1.333 and later tell a mod the mode. 2.1.325 and 2.1.299 do not, and a failure to read it counts as "not known" too.
+- **Where the mode is not known, all questions of one turn together are held for no more than 8 seconds,** by the lead's decision, so that the waits of many commands do not add up. A turn is one of the conversation itself (`turn.start` without `agentId`). A subagent's start does not begin the count anew, and its questions count in the turn that runs, or the last one.
+- **`classic.PermissionRequest` was tried in place of `tool.check` and is no use,** in the three versions, with a listener that waited 5 seconds. For a command of a background subagent the question came after the wait, and Enter during it ran nothing. For a command of the conversation the question was on screen during the wait with the keyboard, and Enter ran the command. In auto mode, in 2.1.325 and 2.1.358, the event did not come for a command without a rule, but the stand-in for the model cannot decide such a command, so this says little.
+- **Not held, by that decision:** in auto mode a question without a rule, a hook or a plugin, for example when Claude Code cannot decide by itself and asks the person after all.
+- **What can still add up:** where the mode is known and is not auto, each command that a `PermissionRequest` hook of the settings allows is held for itself. Seen in 2.1.358: 4 commands of one subagent, with keys that did not stop, took 32 seconds. In 2.1.299 and 2.1.325 the same took 8 seconds in each of two turns.
 
 **Steps 1 to 3:**
 
@@ -290,6 +294,7 @@ The entries of `tcw work docs` that fire, through the `documentation-sync` skill
 
 ## Limits to name in the round
 
+- The limits of holding a question back that the spec's rule 5 lists under "What remains".
 - A permission question that comes after a pause of 1.5 seconds, or after 8 seconds of keys, takes the keyboard from the pane. An Enter or a 1 pressed just then answers it with "Yes". With `/tcw-choices` only a subagent in the background can cause that.
 - Before 2.1.333 the choice and its answers are gone after resuming. The agent can ask again.
 - `tcw` is the first one on the `PATH` of Claude Code. A variable set in the command line, such as `TCW_PROJECT_X=… tcw work choice …`, is not passed on to the second run.

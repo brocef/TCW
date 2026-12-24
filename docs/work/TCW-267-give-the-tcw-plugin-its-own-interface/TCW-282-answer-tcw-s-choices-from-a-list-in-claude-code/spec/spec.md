@@ -166,10 +166,25 @@ the person having read the question. So for every view of the mod:
   listener 10. Leaving the pane ends the wait.
 - It only waits. The mod never allows, denies or changes anything: Claude Code's decision goes on as it came, also when
   the mod's own code fails. A command that needs no question is not held.
-- **What remains:** a key pressed just as the question appears, after a pause, still answers it. The guide says so.
+- **In auto mode only what a person is surely asked is held** _(decided by the lead session on 2026-12-24)_: a decision to
+  ask that names a rule, a hook or a plugin, and Claude Code's own questions. For every other command Claude Code also says
+  "ask" first, and then decides by itself, so holding those would slow a turn down for no question.
+- **Where Claude Code does not tell the mod the mode,** as in 2.1.299 and 2.1.325, every "ask" is held, but all of one turn
+  together for no more than 8 seconds. After that nothing is held until the next turn of the conversation. Two that wait at
+  the same time count once.
+- **What remains:** a key pressed just as the question appears, after a pause, still answers it. The guide says so. Also:
+    - a question that auto mode leaves to the person after all, without a rule, a hook or a plugin, is not held, and neither
+      is one that comes after the 8 seconds of a turn are used up;
+    - Up and Down inside a list to pick from tell the mod nothing. With those keys alone, in `/tcw-work-item` and
+      `/tcw-choices`, the question comes 1.5 seconds after it is due;
+    - where the mode is known, commands that a `PermissionRequest` hook of the user's settings allows by itself are held too,
+      each for itself, since the mod cannot tell them from a question.
 
 ### Alternatives considered
 
+- **Holding the question back at `classic.PermissionRequest`,** which comes only when a person is to be asked. Tried on
+  2026-12-24 in 2.1.299, 2.1.325 and 2.1.358: for a subagent's command the question waits, but for one of the conversation
+  itself it is on screen already, has the keyboard, and Enter ran the command.
 - **Opening every view only when Claude has finished,** as `/tcw-choices` does. A person could then not answer or read while
   Claude works, and a view that is open beside the chat can be entered during a turn all the same (tested).
 
@@ -240,8 +255,8 @@ This adds no setup to that document.
 
 11. In `/tcw-questions`, `/tcw-browse`, `/tcw-work-item` and `/tcw-choices`, with a permission question due while keys are
     pressed in the pane less than a second apart, no key answers it: the keys go to the pane, and the question comes when
-    they stop, or after 8 seconds. The command does not run until the person answers. With the keyboard in the prompt, nothing
-    is held. An allowed and a denied command are decided as without the mod.
+    they stop, or after 8 seconds. The limits are those that rule 5 names. The command does not run until the person answers.
+    With the keyboard in the prompt, nothing is held. An allowed and a denied command are decided as without the mod.
 
 ### Coverage
 
@@ -269,7 +284,7 @@ by 3.
 ## Risks
 
 - **A key can answer a background subagent's permission question,** as rule 1 says. A mod can learn of the question, but not
-  keep the keyboard. Holding the question back until the person pauses would be a larger mechanism, and still no certain one.
+  keep the keyboard. Rule 5 makes this rare and does not rule it out.
 - **An agent may ask in prose without running the command.** Then no list appears, and the person answers
   as they do without this change.
 - **A question may show twice,** in TCW-271's strip and as a choice, since agents are told to list whatever
