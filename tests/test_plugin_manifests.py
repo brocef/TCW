@@ -286,7 +286,8 @@ def test_the_progress_setting_says_what_it_shows_and_shares():
 def test_the_interface_setting_names_the_lists_and_the_suggestions():
     """They have no setting of their own, so this one has to say what it turns off."""
     description = _load(CLAUDE_PLUGIN)["userConfig"]["interface"]["description"]
-    for said in ("/tcw-work-item", "/tcw-browse", "suggested while you type"):
+    for said in ("/tcw-work-item", "/tcw-browse", "suggested while you type",
+                 "a permission question waits until you pause, for at most 8 seconds"):
         assert said in description, said
 
 

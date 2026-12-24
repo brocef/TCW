@@ -15,6 +15,7 @@ import {
 } from "./answering"
 import { drawList, noteKeyboard, returnToList } from "./browse"
 import { handShown, idInHand, itemInHand } from "./hand"
+import { noteKey } from "./holding"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { keptQuestions } from "./kept"
 import { LIST_NAMES } from "./lists"
@@ -273,6 +274,7 @@ function answerOf(problem: string | undefined): { text?: string } {
  */
 export function followKeyboard(on: On): void {
     on("ui.focus", { requestId: PANE }, async ($, e, next) => {
+        if (e.origin.kind === "person") noteKey()
         const moved = await next(e)
         if (moved.deny !== undefined) return moved
         const place = placeOf(await shownInPane($))

@@ -1,0 +1,236 @@
+import type { On } from "claude-code"
+import type { Engine } from "claude-code/testing"
+import { describe, expect, test } from "claude-code/testing"
+
+import { viewing } from "./testing-view"
+
+const ASK = {
+    decision: "ask",
+    reason: "The path is outside the project.",
+    rule: "Bash(rm:*)",
+} as const
+
+const PLACE = { component: "Pane", requestId: "tcw", plugin: "tcw" } as const
+
+const mounted = ($: Engine) =>
+    $.ui.mount({
+        plugin: "tcw",
+        surface: "terminal",
+        viewport: { columns: 80, rows: 24, isFullscreen: true },
+        component: "Pane",
+        requestId: "tcw",
+        props: {
+            title: "TCW",
+            isFocused: true,
+            bodyColumns: 80,
+            placement: "full",
+            scroll: { offset: 0, bodyRows: 22 },
+            view: {},
+        },
+    } as never)
+
+/** Types in the list's field, or presses Enter there. */
+async function input($: Engine, kind: "change" | "submit") {
+    const ui = await mounted($)
+    const field = (await ui.findAll({ type: "Input" }))[0]
+    await ui.input({ key: field?.key, text: "o", kind } as never)
+}
+
+async function press($: Engine) {
+    const ui = await mounted($)
+    const button = (await ui.findAll({ type: "Button" }))[0]
+    await ui.press({ key: button?.key } as never)
+}
+
+function focus($: Engine, kind: string) {
+    const element = "read again"
+    return $.ui.focus({ ...PLACE, element, origin: { kind } } as never)
+}
+
+/** Up or Page Down where Claude Code scrolls with it, or the mod's own scrolling. */
+function roll($: Engine, kind: string) {
+    const place = { offset: 0, by: 1, bodyRows: 10, contentRows: 20 }
+    return $.ui.scroll({ ...PLACE, ...place, origin: { kind } } as never)
+}
+
+/** A session whose shell commands Claude Code decides with `verdict.is`. */
+function deciding(on: On) {
+    const beneath = viewing(on)
+    const { clock, panes } = beneath
+    const verdict = { is: ASK as object }
+    on("tool.check", () => verdict.is as never)
+    on("ui.scroll", () => ({}))
+    /** Asks whether a command may run, and notes when the answer came. */
+    const check = ($: Engine, more: object = {}) => {
+        const began = clock.now()
+        const asked = { after: null as number | null, answer: null as unknown }
+        void $.tool
+            .check({
+                tool: "Bash",
+                input: { command: "rm x" },
+                tool_use_id: "t1",
+                ...more,
+            } as never)
+            .then((answer) => {
+                asked.after = clock.now() - began
+                asked.answer = answer
+            })
+        return asked
+    }
+    /** Raises what a key raises, this many times and this far apart. */
+    const repeat = async (
+        key: () => Promise<unknown>,
+        times: number,
+        apart: number
+    ) => {
+        for (let count = 0; count < times; count += 1) {
+            await key()
+            await clock.advance(apart)
+        }
+    }
+    const open = async ($: Engine) => {
+        await beneath.start($)
+        await beneath.type($, "tcw-browse")
+    }
+    /** The keyboard goes to the prompt, and the pane stays. */
+    const leave = () => {
+        for (const pane of panes) pane.isFocused = false
+    }
+    return { ...beneath, verdict, check, press: repeat, open, leave }
+}
+
+describe("a permission question while the pane has the keyboard", () => {
+    test("comes 1.5 seconds later when no key is pressed", async ($, on) => {
+        const { open, check, clock } = deciding(on)
+        await open($)
+        const asked = check($)
+        await clock.advance(1400)
+        expect(asked.after).toBe(null)
+        await clock.advance(200)
+        expect(asked).toEqual({ after: 1500, answer: ASK })
+    })
+    test("comes 1.5 seconds after the last key", async ($, on) => {
+        const { open, check, clock, press } = deciding(on)
+        await open($)
+        const asked = check($)
+        await press(() => roll($, "person"), 5, 500)
+        expect(asked.after).toBe(null)
+        await clock.advance(2000)
+        // The last key came after 2 seconds, and was noticed at the next look.
+        expect(asked).toEqual({ after: 3600, answer: ASK })
+    })
+    test("comes after 8 seconds, however many keys follow", async ($, on) => {
+        const { open, check, press } = deciding(on)
+        await open($)
+        const asked = check($)
+        await press(() => roll($, "person"), 20, 500)
+        expect(asked).toEqual({ after: 8000, answer: ASK })
+    })
+    test("comes at once when the pane loses the keyboard", async ($, on) => {
+        const { open, check, clock, leave } = deciding(on)
+        await open($)
+        const asked = check($)
+        await clock.advance(500)
+        leave()
+        await clock.advance(1000)
+        expect(asked).toEqual({ after: 600, answer: ASK })
+    })
+    test("waits for each of two at once", async ($, on) => {
+        const { open, check, clock } = deciding(on)
+        await open($)
+        const one = check($)
+        await clock.advance(700)
+        const other = check($, { tool_use_id: "t2", agentId: "a1" })
+        await clock.advance(3000)
+        expect([one.after, other.after]).toEqual([1500, 1500])
+    })
+    test("comes at once when the mod cannot tell where the keyboard is", async ($, on) => {
+        const { open, check, clock, panes } = deciding(on)
+        await open($)
+        const during = check($)
+        await clock.advance(500)
+        // The mod's own code then throws.
+        panes.splice(0, 1, null as never)
+        await clock.advance(1000)
+        const from = check($)
+        await clock.settle()
+        expect(during).toEqual({ after: 600, answer: ASK })
+        expect(from).toEqual({ after: 0, answer: ASK })
+    })
+})
+
+describe("what counts as a key", () => {
+    const EVENTS: [string, boolean, ($: Engine) => Promise<unknown>][] = [
+        ["a letter in a field", true, ($) => input($, "change")],
+        ["Enter in a field", true, ($) => input($, "submit")],
+        ["a button", true, press],
+        ["a move of the keyboard", true, ($) => focus($, "person")],
+        ["a move that the mod makes", false, ($) => focus($, "plugin")],
+        ["scrolling", true, ($) => roll($, "person")],
+        ["scrolling by the mod", false, ($) => roll($, "plugin")],
+    ]
+    for (const [name, counts, act] of EVENTS)
+        test(`${name}: ${counts ? "yes" : "no"}`, async ($, on) => {
+            const { open, check, clock } = deciding(on)
+            await open($)
+            const asked = check($)
+            await clock.advance(1000)
+            await act($)
+            await clock.advance(1000)
+            expect(asked.after).toBe(counts ? null : 1500)
+        })
+    test("a row that is picked: yes", async ($, on) => {
+        const { start, type, check, clock } = deciding(on)
+        await start($)
+        // The list of the items that Claude has named.
+        await $.session.append({
+            door: "response",
+            origin: { kind: "model", model: "m" },
+            uuid: "row-1",
+            message: {
+                type: "assistant",
+                role: "assistant",
+                content: [{ type: "text", text: "Look at APP-1." }],
+            },
+        } as never)
+        await clock.settle()
+        await type($, "tcw-work-item")
+        const asked = check($)
+        await clock.advance(1000)
+        const ui = await mounted($)
+        await ui.select({ key: "pick", value: "app.work/APP-1-orders" })
+        await clock.advance(1000)
+        expect(asked.after).toBe(null)
+    })
+})
+
+describe("nothing is held", () => {
+    for (const decision of ["allow", "deny"])
+        test(`when Claude Code decides to ${decision}`, async ($, on) => {
+            const { open, check, clock, verdict } = deciding(on)
+            await open($)
+            verdict.is = { decision, reason: "A rule says so." }
+            const asked = check($)
+            await clock.settle()
+            expect(asked).toEqual({ after: 0, answer: verdict.is })
+        })
+    test("while the keyboard is in the prompt, or no pane is open", async ($, on) => {
+        const { open, check, clock, leave, panes } = deciding(on)
+        await open($)
+        leave()
+        const beside = check($)
+        await clock.settle()
+        panes.length = 0
+        const without = check($)
+        await clock.settle()
+        expect(beside).toEqual({ after: 0, answer: ASK })
+        expect(without).toEqual({ after: 0, answer: ASK })
+    })
+    test("when another mod only wants to know", async ($, on) => {
+        const { open, check, clock } = deciding(on)
+        await open($)
+        const asked = check($, { tool_use_id: undefined })
+        await clock.settle()
+        expect(asked).toEqual({ after: 0, answer: ASK })
+    })
+})

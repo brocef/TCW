@@ -24,7 +24,7 @@
         "interface": {
             "type": "boolean",
             "title": "TCW inside Claude Code",
-            "description": "Read work items and their documents inside Claude Code with /tcw-work-item, find work items, terms and capabilities with /tcw-browse, and get stages and items suggested while you type a TCW command. Off: the plugin draws and suggests nothing.",
+            "description": "Read work items and their documents inside Claude Code with /tcw-work-item, find work items, terms and capabilities with /tcw-browse, and get stages and items suggested while you type a TCW command. While you press keys in one of its views, a permission question waits until you pause, for at most 8 seconds. Off: the plugin draws and suggests nothing.",
             "default": true
         },
         "titles_in_replies": {

@@ -16,6 +16,7 @@ import {
     writeEntry,
 } from "./entries"
 import { followHand, idInHand, whenHandChanges } from "./hand"
+import { holdQuestions } from "./holding"
 import { forgetTexts } from "./mentions"
 import {
     addBrowseCommand,
@@ -103,6 +104,7 @@ export const register: Register = (on, options) => {
     drawPane(on, hasProgress)
     openBrowse(on)
     followKeyboard(on)
+    holdQuestions(on)
     suggestArguments(on)
     if (options.titles_in_replies !== false) drawTitles(on)
     if (hasQuestions) {
