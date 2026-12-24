@@ -29,6 +29,8 @@ start the same skill the way that harness does; see
 - [Finding items, terms and capabilities inside Claude Code](#finding-items-terms-and-capabilities-inside-claude-code)
 - [Suggestions while you type an argument](#suggestions-while-you-type-an-argument)
 - [Claude's open questions in view](#claudes-open-questions-in-view)
+    - [Answering in the list](#answering-in-the-list)
+    - [How the list is kept, and what TCW adds](#how-the-list-is-kept-and-what-tcw-adds)
 - [Following work in progress](#following-work-in-progress)
 - [Harness Differences](#harness-differences)
 
