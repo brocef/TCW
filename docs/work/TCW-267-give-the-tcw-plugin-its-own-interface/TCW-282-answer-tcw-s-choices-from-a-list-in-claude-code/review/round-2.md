@@ -28,7 +28,7 @@ difference and the code at each finding, and agrees.
 
 ## Accepted as they are
 
-- At 30 columns the line above the options has two marks of omission and no note. The question stands on the final page, and so few columns are rare.
+- At 30 columns the line above the options has two marks of omission and no note. So narrow a pane is rare.
 - If another choice were opened in the moment while a text is on its way to the prompt, the old text would be noted as put for the new one.
   The code before this round did that too, and neither the reviewer nor the lead session sees how a person would do it.
 - `ceiling` stays out. The published types do not say that a person is asked because of one.
