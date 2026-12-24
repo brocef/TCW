@@ -5,7 +5,7 @@ import { itemNamed, knownItems } from "./items"
 import { UNREADABLE, changeChoice, keptChoice } from "./noticing"
 import { putInPrompt } from "./prompt"
 import { PANE } from "./reading"
-import { clean, rowsOfText, timeOf } from "./texts"
+import { clean, rowsOfWords, timeOf } from "./texts"
 import { withoutKeyboard } from "./tools"
 import type { AskedChoice, Choosing, ItemList } from "./types"
 
@@ -107,7 +107,7 @@ function newerLine({ Text }: Parts, { next }: Choosing) {
 /** How many rows these texts take, one below the other. */
 function heightOf(texts: string[], columns: number): number {
     const width = Math.max(1, columns - KEPT)
-    return texts.reduce((rows, text) => rows + rowsOfText(text, width), 0)
+    return texts.reduce((rows, text) => rows + rowsOfWords(text, width), 0)
 }
 
 /** One item, with the list of what can be picked for it. */
@@ -307,7 +307,7 @@ function finalPageOf(
 
 /** What became of the answers, and for a refusal the message to type. */
 function sentencesOf({ said, put, putAt }: Choosing, text: string): string[] {
-    if (said === "refused") return [REFUSED, text]
+    if (said === "refused" && text !== "") return [REFUSED, text]
     if (said === "unknown") return [UNKNOWN]
     if (putAt === null) return []
     const when = `Put in the prompt at ${timeOf(putAt)}.`

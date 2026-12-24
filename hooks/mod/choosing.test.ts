@@ -442,6 +442,17 @@ describe("the list", () => {
         expect((await rows($, high(12)))[0]).toBe(QUESTION)
         expect(await rows($, high(11))).toEqual([KEYS])
     })
+    test("counts the rows of a note whose words do not fill them", async ($, on) => {
+        const { begin, rows, list } = choosing(on)
+        const choice = choiceOf(2)
+        const note = Array(4).fill("w".repeat(40)).join(" ")
+        if (choice.items[0] !== undefined) choice.items[0].note = note
+        await begin($, choice)
+        // Each word has a row of its own, since two would be 81 columns.
+        expect((await rows($, high(13)))[0]).toBe(QUESTION)
+        expect((await rows($, high(12)))[0]).toBe(KEYS)
+        expect((await list($, high(12))).values).toContain(EXPLAIN)
+    })
     test("says beside the chat where Escape goes", async ($, on) => {
         const { begin, words } = choosing(on)
         await begin($)
@@ -736,6 +747,17 @@ describe("the final page", () => {
         box.refusal = null
         await write($, "1")
         expect(box.text).toBe(`Mine\n${MESSAGE}\n`)
+    })
+    test("shows no message to type once all answers were taken away", async ($, on) => {
+        const { begin, answer, write, enter, words, box } = choosing(on)
+        await begin($)
+        await answer($, LATER, "discard")
+        box.refusal = "dialog"
+        await write($, "1")
+        await enter($)
+        await answer($, LATER)
+        expect(await words($)).not.toContain(REFUSED)
+        expect(await words($)).toContain(NO_ANSWER)
     })
     test("says to look when Claude Code did not answer, and names no time then", async ($, on) => {
         const { begin, answer, write, words, box, open, panes } = choosing(on)
