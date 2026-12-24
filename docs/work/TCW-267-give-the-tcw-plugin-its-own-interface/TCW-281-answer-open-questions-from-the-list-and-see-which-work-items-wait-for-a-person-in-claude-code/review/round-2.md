@@ -14,14 +14,16 @@ stand-in for the model, and ended with DONE. The lead session read the differenc
 All five are done, and so is one that came later: the text put in the prompt ends with a line break, so that a 1 pressed twice
 does not change the last answer. The reviewer tried the new key of a cut field with `/reload-plugins`, `/clear`, `back` and
 fast typing in 24 sessions, and no letter or kept text was lost. They broke 12 rules on purpose, and tests noticed 11.
-The other is that a field is not renewed when the keyboard has come back meanwhile. The code is right there.
+No test notices two rules: that a cut field is not renewed when the keyboard has come back meanwhile, and that the button at the
+top also stands there while no question is chosen. The code is right in both.
 
 ## Checks
 
 - `python scripts/run_tests.py -j 4`: 11919 passed, 201 skipped, exit code 0. `python scripts/test_mod.py`: 1190 passed, exit
   code 0. `tcw validate`: 0 errors, 0 warnings. By the implementer on `0475edd26`.
 - After that, small corrections: two sentences for users, one in the README, and a wider pattern in `tests/test_test_mod.py`. The three
-  test files that they concern pass: 109 tests. Both runs above are repeated on the feature branch after the merge.
+  test files that they concern pass: 109 tests. On the merged code, both
+  runs above passed again with the same numbers.
 - `documentation-sync` was run. Public-API (README, release notes), Guide-Topic-Change and Any-Code-Change (changelog) fire, and all are answered. No
   other entry fires.
 
