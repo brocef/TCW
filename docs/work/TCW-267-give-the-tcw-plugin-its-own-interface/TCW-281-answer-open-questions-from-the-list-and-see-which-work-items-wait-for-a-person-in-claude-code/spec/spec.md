@@ -132,8 +132,8 @@ prompt.
 - All of these are Claude Code's own keys for fields and buttons. The mod names no event that 2.1.299 does not know.
   It hears `ui.focus`, which 2.1.299 knows and which says that the person went to another field (tested).
 - After each move the whole chosen question is brought into view, or its top when it is longer than the window.
-- In an old version Page Down does nothing in a field. TCW-274 found that it scrolls from 2.1.334 on, and its
-  constant `SCROLLS_FROM_A_FIELD_SINCE` is used here too. The plan's first step tries 2.1.334 in this view. Before that version all backgrounds are shown, and only a button at the top
+- In an old version Page Down does nothing in a field. It scrolls from 2.1.337 on (tested, see the notes). TCW-274's
+  constant `SCROLLS_FROM_A_FIELD_SINCE` is used here too; it said 2.1.334, and is corrected. Before that version all backgrounds are shown, and only a button at the top
   lets the keyboard scroll. So above the top line stands one: "To read long texts: PgDn, PgUp here. Enter here:
   the first question". Down scrolls there too and does not go on, which is why it names Enter. The line of keys
   then ends with "top row: read on". A background of 20 lines was read to its end this way, and the first question
@@ -491,6 +491,21 @@ Tried on 2026-12-23 after the review of the plan: the rules for joining and the 
 TCW-274's mod at `31ce767b3`, with 25 tests, each rule broken once; its own tests for the list, its file, the notes, the
 strip and the pane passed with them. 60 rounds of random changes in two lists gave at most 98,826 characters, and
 joined alike in both directions.
+
+Tried on 2026-12-23 as the first step of the building, with the prototype, at 80x24:
+
+- **The longest list** was drawn at once in the box and in the whole window, in 2.1.299, 2.1.325 and the newest: 160
+  questions of 89,983 characters without answers and 99,356 with 7,800 characters of answers and marks. 40 letters
+  typed at once were all there, the last question was reached and answered, and all of it was read back from the file
+  after `/exit` and `--continue`. The same held for 42 questions with long backgrounds (98,387 characters), and for
+  160 of which 159 had been answered and not closed.
+- **Where Claude Code stops drawing.** It draws 100,000 characters of a view and leaves out the rest, with a line in the
+  chat that says so. The line "You answered this at 14:05. Claude has not closed it yet." is drawn and not stored, so
+  a list of several hundred questions that were all answered and none closed can pass that. In 2.1.299, 2.1.325 and
+  the newest, 800 short ones and 250 of 270 letters were drawn whole, and 900 short ones, 300 of 220 letters and 450
+  of 120 letters were not. In the two old versions the questions after that point cannot be reached.
+- **Page Down in a field** did nothing in 2.1.334, 2.1.335 and 2.1.336, in the box and in the whole window, and
+  scrolled in 2.1.337 and the newest. In `/tcw-browse` it did nothing in 2.1.334 and 2.1.336 either.
 
 Not tried in a live session: an answer past 8,000 characters with `back`, Claude Code not saying whether the text arrived, a real
 model, the desktop app, VS Code, Windows, Linux, the limit of 8,000 characters, an answer after `/compact`, and an

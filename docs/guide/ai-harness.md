@@ -303,9 +303,9 @@ stands elsewhere now; if it is gone, you are back in the field. When a project t
 your project's own terms and capabilities under the message.
 
 Before Claude Code 2.1.334, and in a narrow terminal, the list is in a box of six rows above the prompt,
-which holds two or three entries. There it is quicker to type a word than to scroll. Before 2.1.337, Page Up and
-Page Down scroll only once an entry has the keyboard. In the small box, the line that names the keys is at the end of the list, and so is the
-whole of a long message; its beginning is at the top.
+which holds two or three entries. There it is quicker to type a word than to scroll. In that box the line that
+names the keys is at the end of the list, and so is the whole of a long message; its beginning is at the top.
+Before 2.1.337, Page Up and Page Down scroll only once an entry has the keyboard.
 
 ## Suggestions while you type an argument
 
