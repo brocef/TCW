@@ -294,6 +294,11 @@ describe("the view", () => {
                 "About who.",
             ])
             expect(await ui.find({ key: "read" })).toBeUndefined()
+            const said = (await ui.findAll({ type: "Text" })).map(
+                (one) => one.text
+            )
+            expect(said.join("\n")).toContain("Up, Down: ")
+            expect(said.join("\n")).not.toContain("top row")
         })
 
     test("before 2.1.337 a button above the top line lets the keyboard scroll, and Enter there goes to the first question", async ($, on) => {
@@ -608,7 +613,8 @@ describe("what is typed", () => {
         await write($, "1.2", "No")
         await clock.advance(1000)
         expect(answers()["1.2"]).toBeUndefined()
-        expect(await text($)).toContain("This was cut")
+        // Under the question whose answer it was, and no other.
+        expect((await text($)).split("This was cut")).toHaveLength(2)
         await say($, { text: "Refused." })
         expect(await text($)).toContain("This was cut")
         await say($, { text: "1.2. No" })
@@ -616,7 +622,8 @@ describe("what is typed", () => {
     })
 
     test("is cut to 8,000 characters as it is stored, and the view says so", async ($, on) => {
-        const { five, open, write, clock, answers, text, enter } = answering(on)
+        const { five, open, write, clock, answers, text, enter, say } =
+            answering(on)
         // Claude Code keeps no value of more than 100,000 characters.
         const noted: number[] = []
         on("state.set", { plugin: "tcw", key: "typing" }, (_, e, next) => {
@@ -629,6 +636,9 @@ describe("what is typed", () => {
         expect(noted).toEqual([8001])
         await clock.advance(1000)
         expect(answers()["1.1"]).toHaveLength(7920)
+        expect(await text($)).toContain("This was cut")
+        // A message that leaves the answer where it is does not end that.
+        await say($, { text: "Go on" })
         expect(await text($)).toContain("This was cut")
         // Nothing is said once the answer is not there any more.
         await enter($, "1.1", "")
