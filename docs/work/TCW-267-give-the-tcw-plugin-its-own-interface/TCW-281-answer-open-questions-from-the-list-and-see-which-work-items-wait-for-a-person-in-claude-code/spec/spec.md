@@ -22,7 +22,8 @@ what `/tcw-questions back` brings (all rule 3); and a question answered by hand 
 for the limits were tried in a throwaway copy of TCW-274's mod, with its own tests, and not in a live session.
 
 **Changed 2026-12-24,** after the review of the code: a field whose text was cut shows what was kept once it is left
-(rule 3), and a queued message that the person takes back is named as a limit (rule 5).
+(rule 3), a queued message that the person takes back is named as a limit (rule 5), the text put in the prompt ends with
+a line break (rule 4), and the risk of a permission question is worded as it was found.
 
 **This spec leaves out one part of the request:** the list of work items that wait for a person. The requester
 decides on that. See [Work items that wait](#work-items-that-wait).
@@ -266,8 +267,12 @@ prompt.
   four set-ups). With a button, a second Enter then sent the message unread. Waiting until Enter was let go rests
   on the time a keyboard waits before it repeats a key, which people set, from 0.2 to about 2 seconds. With 1 it
   cannot happen: Enter held down in the top line for 0.25, 0.5 and 1 second and then repeated put nothing in the
-  prompt and sent nothing, in six set-ups. When 1 is held down, more of them follow the last answer in the
-  prompt, where they are seen, and nothing is sent (tested).
+  prompt and sent nothing, in six set-ups.
+- **The text in the prompt ends with a line break,** also when it took the place of an earlier one. A second 1, or a held
+  one, is typed in the prompt, since that has the keyboard by then. Without the break it changed the last answer: "1.3. 10"
+  became "1.3. 101" and was sent so. Now it stands on a line of its own, where it is seen and changes no answer. When the
+  person leaves it there, the message has a line "1", which counts as no answer. Claude Code takes a line break at the end
+  away when it sends, so the model gets the same text as without it (all tested).
 - Then the box or the whole window closes, and the person sees the prompt with their text. Beside the chat the view
   stays, and its top line says "2 put in the prompt, not sent yet. Prompt empty? Press 1 again."
 - **When Claude Code refuses the text,** as it does while a permission question waits (tested), the view stays,
@@ -468,7 +473,10 @@ implement round. "-": the criterion does not reach the rule. Nothing is built, s
 - **A field is remembered by its place.** Any later change to this view that adds something to choose above a field
   brings the fault back. Criterion 4 and a test of the order guard it.
 - **A dialog takes the keyboard.** Beside the chat and in the box, a permission question that comes up while someone
-  types waited until they left the view (tested). In the whole window this was not tried.
+  types waited until they left the view (tested). That holds in 2.1.358 once something was typed. With nothing typed, or
+  after Up and Down alone, the question takes the keyboard at once, and Enter or 1 meant for the view approves the
+  command. In 2.1.299 and 2.1.325 it does so after typing too (tested on 2026-12-24 in the box and beside the chat).
+  Nothing is built against it yet. In the whole window this was not tried.
 - **A line that starts with a number and a point may be no answer,** such as "1.2. What would that cost?". The
   field is then emptied, but the view shows its text until the agent closes the question.
 - **The mod interface may change.** All calls stay in `hooks/mod/`.

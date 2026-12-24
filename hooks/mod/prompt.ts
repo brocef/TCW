@@ -15,7 +15,7 @@ export type Put = "in" | "refused" | "unknown"
  *
  * What the person wrote there stays. `before` is the text that was put there last: where
  * its lines still stand whole, the new ones take their place, and otherwise they follow on
- * a new line.
+ * a new line. The box then ends with a line break.
  */
 export async function putInPrompt(
     $: EngineInterface,
@@ -34,14 +34,26 @@ export async function putInPrompt(
     try {
         const { isFilled, refusal } = await $.prompt.fill(
             isThere
-                ? { text: withLines(box, before, text), mode: "replace" }
-                : { text: start + text, mode: "append" }
+                ? {
+                      text: withBreak(withLines(box, before, text)),
+                      mode: "replace",
+                  }
+                : { text: start + withBreak(text), mode: "append" }
         )
         if (isFilled) return "in"
         return refusal === "unanswered" ? "unknown" : "refused"
     } catch {
         return "unknown"
     }
+}
+
+/**
+ * A text that ends with a line break. The prompt has the keyboard as soon as it is filled, so
+ * a second or a held 1 is typed there. It then stands on a line of its own, where it would
+ * else change the last answer.
+ */
+function withBreak(text: string): string {
+    return text.endsWith("\n") ? text : `${text}\n`
 }
 
 /** A text with other lines in place of these, which stand in it whole. */

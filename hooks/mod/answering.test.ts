@@ -479,7 +479,7 @@ describe("the keys", () => {
         for (const text of ["y", "2", "12", " "]) await write($, "put", text)
         expect(box.fills).toBe(0)
         await write($, "put", "y1")
-        expect(box.text).toBe("1.1. Yes\n2.2. No, Prices")
+        expect(box.text).toBe("1.1. Yes\n2.2. No, Prices\n")
         expect(closed).toEqual(["tcw"])
         await say($)
     })
@@ -916,20 +916,45 @@ describe("the answers in the prompt", () => {
         place.now = "dock"
         await write($, "1.1", "Yes")
         await write($, "put", "1")
-        box.text += "\nAnd thanks."
+        box.text += "And thanks."
         await write($, "1.1", "No")
         await go($, "put")
         expect(await topLine($, DOCK)).toBe(`1 written, not sent. ${UP_HERE}`)
         await write($, "put", "1")
         await write($, "put", "1")
-        expect(box.text).toBe("1.1. No\nAnd thanks.")
+        expect(box.text).toBe("1.1. No\nAnd thanks.\n")
         // Also when Claude Code refused it once.
         await write($, "1.1", "Maybe")
         box.refusal = "dialog"
         await write($, "put", "1")
         box.refusal = null
         await write($, "put", "1")
-        expect(box.text).toBe("1.1. Maybe\nAnd thanks.")
+        expect(box.text).toBe("1.1. Maybe\nAnd thanks.\n")
+    })
+
+    test("1 pressed twice changes no answer, and the message counts for the answers alone", async ($, on) => {
+        const { five, open, write, go, box, say, listNow, answers } =
+            answering(on)
+        await five($)
+        await open($)
+        await write($, "1.1", "Yes")
+        await write($, "1.3", "10")
+        await go($, "put")
+        await write($, "put", "1")
+        box.text += "1"
+        expect(box.text).toBe("1.1. Yes\n1.3. 10\n1")
+        await say($, { text: box.text })
+        expect(answers()).toEqual({})
+        const all = listNow()?.questions.map(({ number, answer }) => [
+            ...[number, answer?.sentAt !== undefined, answer?.missed],
+        ])
+        expect(all).toEqual([
+            ["1.1", true, undefined],
+            ["1.2", false, undefined],
+            ["1.3", true, undefined],
+            ["2.1", false, undefined],
+            ["2.2", false, undefined],
+        ])
     })
 
     test("opening the view again ends that", async ($, on) => {
@@ -947,12 +972,12 @@ describe("the answers in the prompt", () => {
         [
             "dialog",
             "Claude Code did not take them now. They are kept here. To try again, press 1",
-            "1.1. Yes",
+            "1.1. Yes\n",
         ],
         [
             "no answer",
             "Claude Code did not say whether it took them. Look in the prompt first. To put them there, press 1",
-            "1.1. Yes",
+            "1.1. Yes\n",
         ],
     ] as const)
         test(`when Claude Code says "${refusal}" the view stays and says so`, async ($, on) => {
@@ -998,7 +1023,7 @@ describe("the answers in the prompt", () => {
         await say($, { text: "Go on.", origin: { kind: "bridge" } })
         expect(await topLine($, DOCK)).toBe(`1 written, not sent. ${UP_HERE}`)
         await write($, "put", "1")
-        expect(box.text).toBe("1.1. Yes")
+        expect(box.text).toBe("1.1. Yes\n")
     })
 
     test("a message, or opening the view again, also ends what was said of a text that was refused", async ($, on) => {

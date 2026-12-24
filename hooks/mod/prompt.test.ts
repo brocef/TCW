@@ -25,10 +25,23 @@ function boxWith(on: On, text = "") {
 const LINES = "1.1. Yes\n1.2. Only finance"
 
 describe("the answers are put in the prompt", () => {
-    test("in an empty box as they are", async ($, on) => {
+    test("in an empty box, with a line break at the end", async ($, on) => {
         const { box, put } = boxWith(on)
         expect(await put($, LINES)).toBe("in")
-        expect(box.text).toBe(LINES)
+        expect(box.text).toBe(`${LINES}\n`)
+    })
+
+    test("so that a key pressed once too often changes none of them", async ($, on) => {
+        const { box, put } = boxWith(on, "Hello")
+        await put($, "1.3. 10")
+        // The prompt has the keyboard now, so a second or a held 1 is typed there.
+        box.text += "111"
+        expect(box.text).toBe("Hello\n1.3. 10\n111")
+        await put($, "1.3. 20", "1.3. 10")
+        expect(box.text).toBe("Hello\n1.3. 20\n111\n")
+        box.text += "1"
+        expect(box.text.split("\n")).toContain("1.3. 20")
+        expect(box.text.split("\n")).toContain("111")
     })
 
     for (const text of [
@@ -40,13 +53,13 @@ describe("the answers are put in the prompt", () => {
         test(`on a new line after ${JSON.stringify(text)}`, async ($, on) => {
             const { box, put } = boxWith(on, text)
             expect(await put($, LINES)).toBe("in")
-            expect(box.text).toBe(`${text}\n${LINES}`)
+            expect(box.text).toBe(`${text}\n${LINES}\n`)
         })
 
     test("on the new line that is there already", async ($, on) => {
         const { box, put } = boxWith(on, "Also, thanks.\n")
         await put($, LINES)
-        expect(box.text).toBe(`Also, thanks.\n${LINES}`)
+        expect(box.text).toBe(`Also, thanks.\n${LINES}\n`)
     })
 
     test("in place of those put there before, with the text around them kept", async ($, on) => {
@@ -56,7 +69,7 @@ describe("the answers are put in the prompt", () => {
         )
         expect(await put($, "1.1. No", LINES)).toBe("in")
         expect(box.text).toBe(
-            "[Pasted text #1 +39 lines]\n1.1. No\nThat is all."
+            "[Pasted text #1 +39 lines]\n1.1. No\nThat is all.\n"
         )
     })
 
@@ -64,7 +77,7 @@ describe("the answers are put in the prompt", () => {
         const { box, put } = boxWith(on, "Hello")
         await put($, LINES)
         await put($, LINES, LINES)
-        expect(box.text).toBe(`Hello\n${LINES}`)
+        expect(box.text).toBe(`Hello\n${LINES}\n`)
     })
 
     for (const [name, now] of [
@@ -76,13 +89,13 @@ describe("the answers are put in the prompt", () => {
         test(`after those put there before when something was typed ${name}`, async ($, on) => {
             const { box, put } = boxWith(on, now)
             await put($, "1.1. No", LINES)
-            expect(box.text).toBe(`${now}\n1.1. No`)
+            expect(box.text).toBe(`${now}\n1.1. No\n`)
         })
 
     test("with their dollar signs", async ($, on) => {
         const { box, put } = boxWith(on, LINES)
         await put($, "1.1. $& and $1, $$", LINES)
-        expect(box.text).toBe("1.1. $& and $1, $$")
+        expect(box.text).toBe("1.1. $& and $1, $$\n")
     })
 })
 
