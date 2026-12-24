@@ -9,7 +9,7 @@ import type { Reply } from "./testing"
 import { viewing } from "./testing-view"
 
 const ASK = "tcw work choice settle-audit APP-1 APP-2"
-const TELLS = "To answer from a list, type /tcw-choices"
+const TELLS = "To answer from a list, type /tcw-choices in an empty prompt"
 const NONE =
     "Claude has asked no choice about several items in this conversation."
 const UNREADABLE =
@@ -18,7 +18,7 @@ const NEWER = "Claude asked a newer choice. To see it, type /tcw-choices again."
 const PUT_LABEL = "To put these answers in the prompt box, press 1"
 const NO_ANSWER = "No answer yet"
 const KEYS = "Up, Down: choose · Enter: answer · Esc: close, answers are kept"
-const EMPTY_THE_PROMPT = "What you type goes to the prompt."
+const WITHOUT_KEYBOARD = "What you type goes to the prompt."
 const QUESTION = CHOICE.question
 
 const DOCK = { placement: "dock" } as const
@@ -496,9 +496,9 @@ describe("the list", () => {
         expect(await words($, DOCK)).toContain(
             "Up, Down: choose · Enter: answer · Esc: the prompt"
         )
-        expect(await words($, DOCK)).not.toContain(EMPTY_THE_PROMPT)
+        expect(await words($, DOCK)).not.toContain(WITHOUT_KEYBOARD)
         const away = await words($, AWAY)
-        expect(away).toContain(EMPTY_THE_PROMPT)
+        expect(away).toContain(WITHOUT_KEYBOARD)
         expect(away).not.toContain("Enter: answer")
     })
     test("tells of a newer choice before it tells of the keys", async ($, on) => {
@@ -632,8 +632,8 @@ describe("what the options mean", () => {
         const { begin, answer, words } = choosing(on)
         await begin($)
         await answer($, EXPLAIN)
-        expect(await words($, AWAY)).toContain(EMPTY_THE_PROMPT)
-        expect(await words($, DOCK)).not.toContain(EMPTY_THE_PROMPT)
+        expect(await words($, AWAY)).toContain(WITHOUT_KEYBOARD)
+        expect(await words($, DOCK)).not.toContain(WITHOUT_KEYBOARD)
     })
 })
 
@@ -693,7 +693,7 @@ describe("the final page", () => {
         const shown = await words($)
         expect(shown).toContain("2  No answer")
         expect(shown).not.toContain("Put in the prompt")
-        expect(await words($, AWAY)).toContain(EMPTY_THE_PROMPT)
+        expect(await words($, AWAY)).toContain(WITHOUT_KEYBOARD)
     })
     test("takes a 1 typed twice at once for one, and nothing but a 1", async ($, on) => {
         const { begin, answer, write, box } = choosing(on)
@@ -731,18 +731,19 @@ describe("the final page", () => {
         const line = `${put} If it is still there, Enter sends it.`
         expect(await words($)).toContain(line)
     })
-    test("stays open beside the chat, and tells nobody to empty the prompt", async ($, on) => {
+    test("stays open beside the chat, and tells the way back to it", async ($, on) => {
         const { begin, answer, write, words, closed, clock, field } =
             choosing(on)
         await begin($)
         await answer($, "keep", "discard")
-        expect(await words($, AWAY)).toContain(EMPTY_THE_PROMPT)
+        expect(await words($, AWAY)).toContain(WITHOUT_KEYBOARD)
         const before = (await field($, DOCK)).key
         await write($, "1", DOCK)
         expect(closed).toEqual([])
         const shown = await words($, AWAY)
         expect(shown).toContain(`Put in the prompt at ${time(clock)}.`)
-        expect(shown).not.toContain(EMPTY_THE_PROMPT)
+        expect(shown).toContain(WITHOUT_KEYBOARD)
+        expect(shown).not.toContain("empty the prompt")
         // A new line to type in, which is empty.
         expect((await field($, DOCK)).key).not.toBe(before)
     })
@@ -760,7 +761,7 @@ describe("the final page", () => {
             `Put in the prompt at ${time(clock)}. You changed an answer since. 1 puts the new text there.`
         )
         expect(shown).not.toContain("Enter sends it")
-        expect(shown).toContain(EMPTY_THE_PROMPT)
+        expect(shown).toContain(WITHOUT_KEYBOARD)
         await write($, "1", DOCK)
         expect(box.text).toBe(
             `Also, thanks.\n${MESSAGE.replace("Discard it (discard)", "Leave it as it is (keep)")}\n`
@@ -784,7 +785,6 @@ describe("the final page", () => {
         const shown = await words($, AWAY)
         expect(shown).toContain("If it is still there, Enter sends it.")
         expect(shown).not.toContain("You changed an answer since.")
-        expect(shown).not.toContain(EMPTY_THE_PROMPT)
         await enter($)
         await answer($, "keep")
         expect(await words($, DOCK)).toContain("You changed an answer since.")

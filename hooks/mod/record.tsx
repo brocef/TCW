@@ -6,7 +6,7 @@ import { linksTo, termAt } from "./lists"
 import { partsOf } from "./parts"
 import { knownCapabilities, knownCopies, knownTerms } from "./records"
 import { clean, timeOf } from "./texts"
-import { toolsOf, withoutKeyboard } from "./tools"
+import { keysLine, toolsOf, withoutKeyboard } from "./tools"
 import type { Tools } from "./tools"
 import type { ListedTerm, RecordList, RecordPlace } from "./types"
 
@@ -24,6 +24,9 @@ export type RecordFrame = Omit<Tools, "parts"> & {
     /** Whether the text scrolls by itself, under a top that stays. */
     isFixed: boolean
     closesOnEscape: boolean
+    /** Whether the pane is a few rows above the prompt. */
+    isInline: boolean
+    columns: number
     open: (place: RecordPlace) => Promise<void>
 }
 
@@ -75,13 +78,15 @@ export async function drawRecord(
                     { Box, Text, Button },
                     { ...frame, part, parts: parts.length }
                 )}
-                {isFocused && (
-                    <Text dimColor wrap="truncate-end">
-                        Up, Down, PgUp, PgDn: scroll if there is more
-                        {links.length > 0 && " · Tab, Enter: open"} · Esc:{" "}
-                        {frame.closesOnEscape ? "close" : "prompt"}
-                    </Text>
-                )}
+                {isFocused &&
+                    keysLine(
+                        { Text },
+                        {
+                            ...frame,
+                            scroll: "Up, Down, PgUp, PgDn",
+                            after: links.length > 0 ? "Tab, Enter: open" : "",
+                        }
+                    )}
             </Box>
             <Box
                 flexDirection="column"

@@ -96,6 +96,7 @@ const CASES: [string, string, string[]][] = [
         [],
     ],
     ["what to plan", "/tcw:commands-plan-work so", [SORT]],
+    ["no finished one to plan", "/tcw:commands-plan-work drop", []],
     ["nothing in a sentence", "/tcw:commands-plan-work add so", []],
     ["what to work on alone", "/tcw:extras-autonomous-work so", [SORT]],
     ["a second item", "/tcw:extras-autonomous-work APP-1 so", [SORT]],
@@ -165,6 +166,16 @@ describe("suggestions while an argument is typed", () => {
             "APP-92",
             "APP-9",
         ])
+    })
+
+    test("a finished one named in full before unfinished ones, also when more match than are shown", () => {
+        const items = Array.from({ length: 40 }, (_, at) =>
+            item(`APP-${at + 100}-x`, "Same words", "spec")
+        )
+        items.push(item("APP-1-x", "Same words", "completed"))
+        const found = written("/tcw-work-item 1", { ...JIRA, items })
+        expect(found).toHaveLength(30)
+        expect(found.slice(0, 2)).toEqual(["APP-1", "APP-100"])
     })
 
     test("the most urgent ones also when more match than are shown", () => {

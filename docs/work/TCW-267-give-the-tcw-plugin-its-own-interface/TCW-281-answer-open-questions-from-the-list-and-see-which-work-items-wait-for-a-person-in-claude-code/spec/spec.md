@@ -274,7 +274,8 @@ prompt.
   person leaves it there, the message has a line "1", which counts as no answer. Claude Code takes a line break at the end
   away when it sends, so the model gets the same text as without it (all tested).
 - Then the box or the whole window closes, and the person sees the prompt with their text. Beside the chat the view
-  stays, and its top line says "2 put in the prompt, not sent yet. Prompt empty? Press 1 again."
+  stays, and its top line says "2 put in the prompt, not sent yet. Prompt empty? Press 1 again." Under it stands
+  how to come back, by Ctrl+X, then Tab. _Added 2026-12-24:_ that line was left out there while it said to empty the prompt.
 - **When Claude Code refuses the text,** as it does while a permission question waits (tested), the view stays,
   and the top line says "Claude Code did not take them now. They are kept here. To try again, press 1". When
   Claude Code cannot say whether the text arrived, the view stays too, and says to look in the prompt first.

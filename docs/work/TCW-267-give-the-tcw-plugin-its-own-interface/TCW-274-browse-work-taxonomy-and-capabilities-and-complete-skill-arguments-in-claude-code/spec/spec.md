@@ -113,7 +113,8 @@ the inherited one. Such a link or parent means the listed term with the same pat
 its incoming links, and opens it. A capability whose status `tcw` cannot tell, because a parent project is missing,
 says "no status".
 
-**4. Finding a place.** The list opens with the keyboard in the field **Find**. Typing narrows
+**4. Finding a place.** The list opens with the keyboard in the field **Find**, whatever the pane showed
+before (made so 2026-12-24: beside the chat, after the questions or a choice, it was elsewhere). Typing narrows
 the list to the entries that hold every word typed, in any part of the lines above, the heading
 or the identifier. In the work list this also searches finished items, under their own headings.
 So `jira missing` or `review skills` works without anything to learn.

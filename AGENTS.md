@@ -129,7 +129,7 @@ set to the worktree. On Windows the same programs are in `.venv\Scripts\`
 Command Prompt the extras take double quotes, `".[dev]"`. `.venv/` is ignored, so nothing needs undoing when the
 worktree is removed.
 
-To try the worktree's plugin in Claude Code from Git Bash on Windows, start it
+To try the worktree's plugin in Claude Code from Git Bash on Windows, start it in its root
 like this, with the worktree as a Windows path after `--plugin-dir`:
 
 ```sh

@@ -119,7 +119,7 @@ Claude Code 2.1.299 knows.
 - **A new choice while the pane is open** waits. The pane says "Claude asked a newer choice. To see it, type
   /tcw-choices again." For one that cannot be shown it says the sentence above instead.
 - **Telling the person.** At the end of that turn one dim line in the chat says "To answer from a
-  list, type /tcw-choices". The model does not receive it (tested). The mod may have
+  list, type /tcw-choices in an empty prompt", since a command typed after other text is sent as part of it. The model does not receive it (tested). The mod may have
   only one listener for the end of a turn, because a second one stops the whole mod from loading (tested).
   No other part of the mod has one. Nothing opens by itself (D6), and the strip
   above the prompt stays TCW-271's.
@@ -161,7 +161,7 @@ Claude Code 2.1.299 knows.
 **3. The message.** It is added after any text in the prompt box, on a new line. Filling the
 box gives it the keyboard, and a second Enter would send the message unread, so the final page takes 1 and not
 Enter (tested for TCW-281, and again here). Then the pane closes, or stays beside the chat and says "Put in the prompt at
-14:05. If it is still there, Enter sends it." The person reads the message, changes it if they like, and presses Enter:
+14:05. If it is still there, Enter sends it.", and how to come back by Ctrl+X, then Tab (added 2026-12-24). The person reads the message, changes it if they like, and presses Enter:
 
 ```text
 Answers to the TCW choice settle-audit:

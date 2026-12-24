@@ -113,11 +113,11 @@ export function suggestionsFor(
     if (words.length > 0 && !(takes.isRepeated && !before.includes(undefined)))
         return []
     const items = list.items.filter((item) => !before.includes(item))
-    const open = itemsLike(token, items, (item) => !isFinished(item))
-    const finished = takes.hasFinished
-        ? itemsLike(token, items, isFinished)
-        : []
-    return [...open, ...finished].slice(0, MOST_ROWS)
+    return itemsLike(
+        token,
+        items,
+        (item) => takes.hasFinished || !isFinished(item)
+    )
 }
 
 /** The words that begin as `token` does, each written with `end` after it. */
@@ -138,14 +138,14 @@ function itemsLike(
     items: ListedItem[],
     isWanted: (item: ListedItem) => boolean
 ): PromptAutocompleteSuggestion[] {
-    // Tab takes the first one: an item that is named in full, and then the most urgent.
-    const found = byPriority(
+    // Tab takes the first one: an item that is named in full, then the most urgent
+    // unfinished one, and the finished ones last.
+    const placeOf = (item: ListedItem) =>
+        isNamed(token, item) ? 0 : isFinished(item) ? 2 : 1
+    return byPriority(
         items.filter((item) => isWanted(item) && isLike(token, item))
     )
-    return [
-        ...found.filter((item) => isNamed(token, item)),
-        ...found.filter((item) => !isNamed(token, item)),
-    ]
+        .sort((one, other) => placeOf(one) - placeOf(other))
         .slice(0, MOST_ROWS)
         .map(({ id, key, stage, title }) => ({
             text: key ?? pathOf(id),

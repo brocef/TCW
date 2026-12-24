@@ -18,7 +18,7 @@ import {
 } from "./kept"
 import { putInPrompt } from "./prompt"
 import { isLive, isUnsent, liveQuestions } from "./questions"
-import { PANE, placeOf, shownInPane } from "./reading"
+import { PANE, moveKeyboard, placeOf, shownInPane } from "./reading"
 import { saveAnswers } from "./saved"
 import { clean, countsOf, rowsOfText, timeOf, words } from "./texts"
 import { withoutKeyboard } from "./tools"
@@ -135,9 +135,9 @@ export async function startAnswering($: EngineInterface): Promise<void> {
     }))
 }
 
-/** Puts the keyboard where `startAnswering` said that it starts. */
-export async function goToStart($: EngineInterface): Promise<void> {
-    await goTo($, (await read($, answering)).chosen)
+/** Puts the keyboard where `startAnswering` said that it starts, and answers whether it is. */
+export async function goToStart($: EngineInterface): Promise<boolean> {
+    return goTo($, (await read($, answering)).chosen)
 }
 
 /** Shows the questions again after an item was opened from them. */
@@ -149,18 +149,15 @@ export async function returnToQuestions($: EngineInterface): Promise<boolean> {
 }
 
 /** Puts the keyboard in a question's field, or in the top line for null. */
-async function goTo($: EngineInterface, number: string | null): Promise<void> {
+async function goTo(
+    $: EngineInterface,
+    number: string | null
+): Promise<boolean> {
     const { visits } = await read($, answering)
-    const key = keyOf(number, visits)
-    try {
-        const moved = await $.ui.focus({ requestId: PANE, key })
-        if (moved.deny !== undefined) return
-    } catch {
-        // Where a mod cannot move the keyboard, the person does.
-        return
-    }
+    if (!(await moveKeyboard($, keyOf(number, visits)))) return false
     // Claude Code does not tell a mod of the moves that it makes itself.
     await choose($, number)
+    return true
 }
 
 async function goToFirst($: EngineInterface): Promise<void> {
@@ -419,8 +416,7 @@ export async function drawQuestions(
                 }}
                 onSubmit={() => goToFirst($)}
             />
-            {/* With the answers in the prompt, nobody should be told to empty it. */}
-            {!isFocused && !isPut && withoutKeyboard({ Text })}
+            {!isFocused && withoutKeyboard({ Text })}
         </Box>
     )
 

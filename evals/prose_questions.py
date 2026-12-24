@@ -223,7 +223,8 @@ def without_code(text: str) -> str:
 
 def _entries(path: Path) -> list[dict]:
     entries = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    # Not splitlines(), which also splits at U+2028 and others that JSON holds as they are.
+    for line in path.read_text(encoding="utf-8").split("\n"):
         try:
             entry = json.loads(line)
         except ValueError:
