@@ -342,6 +342,15 @@ describe("/tcw-choices", () => {
             value: undefined,
         })
     })
+    test("reads the items again where the conversation has none", async ($, on) => {
+        const { begin, ask, open, forget, list, clock } = choosing(on)
+        await begin($)
+        forget("choosing", "items")
+        await ask($)
+        await open($)
+        await clock.settle()
+        expect((await list($)).label).toBe("1 of 2, APP-1")
+    })
     test("leaves the question list as it was", async ($, on) => {
         const { begin, answer, write, listNow, give } = choosing(on)
         give("questions", NO_QUESTIONS)
@@ -519,7 +528,7 @@ describe("the list", () => {
         expect(choiceNow()?.answers).toEqual(["discard", null, null])
     })
     test("shows no sign that cannot be drawn", async ($, on) => {
-        const { begin, rows, list, pick } = choosing(on)
+        const { begin, rows, list, pick, press } = choosing(on)
         const choice = choiceOf(2, { question: "What\u0007?" })
         choice.options = choice.options.map((one) => ({
             ...one,
@@ -538,6 +547,10 @@ describe("the list", () => {
         expect((await list($)).labels.join("")).not.toMatch(BAD)
         await pick($, EXPLAIN)
         expect((await rows($)).join("")).not.toMatch(BAD)
+        await press($, "back to the list")
+        await pick($, "keep")
+        await pick($, "keep")
+        expect((await rows($)).slice(0, 2)).toEqual(["What?", "2  Do keep"])
     })
 })
 
@@ -579,6 +592,13 @@ describe("what the options mean", () => {
         expect(await scrolls(high(22))).toBe(1)
         // With few rows the whole pane scrolls.
         expect(await scrolls(high(11))).toBe(0)
+    })
+    test("tells of a newer choice", async ($, on) => {
+        const { begin, answer, ask, words } = choosing(on)
+        await begin($)
+        await answer($, EXPLAIN)
+        await ask($, choiceOf(3))
+        expect(await words($)).toContain(NEWER)
     })
     test("says when what is typed goes to the prompt", async ($, on) => {
         const { begin, answer, words } = choosing(on)
@@ -748,6 +768,21 @@ describe("the final page", () => {
         await write($, "1")
         expect(box.text).toBe(`Mine\n${MESSAGE}\n`)
     })
+    test("keeps what was put there before a refusal", async ($, on) => {
+        const { begin, answer, write, enter, words, box, open } = choosing(on)
+        await begin($)
+        await answer($, "keep", "discard")
+        await write($, "1", DOCK)
+        await enter($)
+        await answer($, "keep")
+        box.refusal = "dialog"
+        await write($, "1", DOCK)
+        await open($)
+        expect(await words($, DOCK)).toContain("You changed an answer since.")
+        box.refusal = null
+        await write($, "1", DOCK)
+        expect(box.text.match(/Answers to/g)).toHaveLength(1)
+    })
     test("shows no message to type once all answers were taken away", async ($, on) => {
         const { begin, answer, write, enter, words, box } = choosing(on)
         await begin($)
@@ -776,7 +811,7 @@ describe("the final page", () => {
         expect(again).not.toContain("Put in the prompt at")
     })
     test("has its line to type in first where not all fits", async ($, on) => {
-        const { begin, answer, rows } = choosing(on)
+        const { begin, answer, rows, boxes, ask, open } = choosing(on)
         await begin($, choiceOf(5))
         await answer($, "keep", "recommend", "discard", "discuss", LATER)
         const COUNTS = [
@@ -790,6 +825,16 @@ describe("the final page", () => {
         const line = `${PUT_LABEL} `
         expect(await rows($, high(7))).toEqual([...COUNTS, line])
         expect(await rows($, high(6))).toEqual([line, ...COUNTS])
+        // What does not fit scrolls under the line, where a part of the pane can.
+        const scrolls = async (more: object) =>
+            (await boxes($, more)).some(
+                ({ props }) => props.overflowY === "scroll"
+            )
+        expect(await scrolls(high(6))).toBe(false)
+        await ask($, choiceOf(2, { question: "x ".repeat(700) }))
+        await open($)
+        await answer($, "keep", "keep")
+        expect(await scrolls(high(16))).toBe(true)
     })
     test("tells of a newer choice", async ($, on) => {
         const { begin, answer, ask, words } = choosing(on)

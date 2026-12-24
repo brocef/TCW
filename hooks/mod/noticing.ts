@@ -3,7 +3,6 @@ import type { EngineInterface, On } from "claude-code"
 
 import { NOTHING_ASKED, isTooLong, opened } from "./choices"
 import { choiceCommand } from "./commands"
-import { isActive } from "./project"
 import { readChoice } from "./tcw"
 import type { AskedChoice, Choosing } from "./types"
 
@@ -114,8 +113,7 @@ export function tellOfChoice(on: On): void {
     on("turn.complete", async ($, e, next) => {
         const done = await next(e)
         // Afterwards, so that a slow `tcw` does not hold up the end of the turn.
-        if (isActive() && e.agentId === undefined)
-            $.clock.after(0, () => tellNow($))
+        if (e.agentId === undefined) $.clock.after(0, () => tellNow($))
         return done
     })
 }

@@ -266,7 +266,6 @@ function finalPageOf(
                 go($, now, (last) => ({
                     ...last,
                     at: shown.items.length - 1,
-                    page: null,
                 }))
             }
         />
