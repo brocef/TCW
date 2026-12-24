@@ -47,13 +47,36 @@ export function holdQuestions(on: On): void {
         // Without the ID of a call another mod only wants to know, and nobody is asked.
         if (verdict.decision === "ask" && e.tool_use_id !== undefined) {
             try {
-                await waitForPause($, next.signal)
+                if (await isForPerson($, e.tool, verdict))
+                    await waitForPause($, next.signal)
             } catch {
                 // The question comes at once, as it does without this mod.
             }
         }
         return verdict
     })
+}
+
+/** The tools whose question only a person can answer, in every mode. */
+const ASKS = /^(?:AskUserQuestion|ExitPlanMode)$/
+
+/**
+ * Whether the person is asked, as far as can be told. In auto mode Claude Code says "ask" of
+ * each call that it then settles by itself, and holding those would slow a whole turn down
+ * for no question. Where the mode cannot be learned, as in 2.1.325, each call is held.
+ */
+async function isForPerson(
+    $: EngineInterface,
+    tool: string,
+    { rule, hook, plugin }: { rule?: string; hook?: string; plugin?: string }
+): Promise<boolean> {
+    if (ASKS.test(tool) || (rule ?? hook ?? plugin) !== undefined) return true
+    try {
+        const { value } = await $.state.get({ plugin: "engine", key: "mode" })
+        return value !== "auto"
+    } catch {
+        return true
+    }
 }
 
 /** Waits until the person pauses, or the pane no longer has the keyboard. */

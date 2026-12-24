@@ -234,3 +234,50 @@ describe("nothing is held", () => {
         expect(asked).toEqual({ after: 0, answer: ASK })
     })
 })
+
+describe("in auto mode", () => {
+    const BARE = { decision: "ask", reason: "It needs approval." }
+    /** Whether Claude Code's decision about a call is held in this mode. */
+    const isHeld = async (
+        $: Engine,
+        on: On,
+        mode: string | undefined,
+        verdict: object,
+        more: object = {}
+    ) => {
+        // "?" is a Claude Code that refuses to say it.
+        on("state.get", { plugin: "engine", key: "mode" }, () =>
+            mode === "?"
+                ? { deny: "no such value" }
+                : { value: { value: mode, version: 1 } as never }
+        )
+        const all = deciding(on)
+        await all.open($)
+        all.verdict.is = verdict
+        const asked = all.check($, more)
+        await all.clock.settle()
+        const isWaiting = asked.after === null
+        await all.clock.advance(2000)
+        expect(asked.answer).toEqual(verdict)
+        return isWaiting
+    }
+    test("a call that Claude Code settles without the person is not held", async ($, on) => {
+        expect(await isHeld($, on, "auto", BARE)).toBe(false)
+    })
+    for (const more of [
+        { rule: "Bash(rm:*)" },
+        { hook: "PreToolUse" },
+        { plugin: "guard" },
+    ])
+        test(`one that a ${Object.keys(more)[0]} has asked about is`, async ($, on) => {
+            expect(await isHeld($, on, "auto", { ...BARE, ...more })).toBe(true)
+        })
+    for (const tool of ["AskUserQuestion", "ExitPlanMode"])
+        test(`${tool} is, since only a person can answer it`, async ($, on) => {
+            expect(await isHeld($, on, "auto", BARE, { tool })).toBe(true)
+        })
+    for (const mode of ["default", "acceptEdits", "plan", undefined, "?"])
+        test(`in the mode ${mode}, each is`, async ($, on) => {
+            expect(await isHeld($, on, mode, BARE)).toBe(true)
+        })
+})
