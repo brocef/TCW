@@ -20,6 +20,7 @@ import { holdQuestions } from "./holding"
 import { forgetTexts } from "./mentions"
 import {
     addBrowseCommand,
+    addChoicesCommand,
     addCommand,
     addProgressCommand,
     addQuestionsCommand,
@@ -28,9 +29,11 @@ import {
     followKeyboard,
     learnVersion,
     openBrowse,
+    openChoices,
     openProgress,
     openQuestions,
 } from "./pane"
+import { tellOfChoice } from "./noticing"
 import { isFromPerson, noteAnswers, repeatAfterCompaction } from "./notes"
 import { followMentions } from "./picker"
 import { enterProject, isActive } from "./project"
@@ -63,7 +66,7 @@ export const register: Register = (on, options) => {
     // A session that already has a screen when it starts: the terminal.
     on("session.start", async ($, e, next) => {
         if (e.surface !== null && isOn)
-            await start($, hasQuestions, hasProgress)
+            await start($, hasQuestions, hasProgress, hasChoices)
         // Other sessions may still read what this one wrote before it was turned off.
         else if (e.surface !== null) void removeOwnEntry($)
         return next(e)
@@ -72,7 +75,7 @@ export const register: Register = (on, options) => {
     // One whose screen joins later: the desktop app and VS Code. Under
     // `claude -p` no screen ever does, so nothing starts there.
     on("session.attach", async ($, e, next) => {
-        if (isOn) await start($, hasQuestions, hasProgress)
+        if (isOn) await start($, hasQuestions, hasProgress, hasChoices)
         else void removeOwnEntry($)
         return next(e)
     })
@@ -113,6 +116,10 @@ export const register: Register = (on, options) => {
         drawStrip(on)
         openQuestions(on)
     }
+    if (hasChoices) {
+        tellOfChoice(on)
+        openChoices(on)
+    }
     if (hasProgress) {
         drawLabel(on)
         openProgress(on)
@@ -122,7 +129,8 @@ export const register: Register = (on, options) => {
 async function start(
     $: EngineInterface,
     hasQuestions: boolean,
-    hasProgress: boolean
+    hasProgress: boolean,
+    hasChoices: boolean
 ): Promise<void> {
     if (!(await enterProject($))) return
     // Claude Code draws before a session starts, when the mod draws nothing yet. Outside
@@ -139,6 +147,7 @@ async function start(
         await keepTyped($)
         void saveAnswers($)
     }
+    if (hasChoices) await addChoicesCommand($)
     if (hasProgress) {
         await addProgressCommand($)
         whenItemsChange((list) => void followHand($, list))
@@ -162,6 +171,7 @@ async function start(
     // Not waited for: in Jira mode the list takes seconds.
     void refreshItems($)
     if (!hasQuestions) await closeOn($, "questions")
+    if (!hasChoices) await closeOn($, "choice")
     if (!hasProgress) {
         await closeOn($, "progress")
         await removeOwnEntry($)

@@ -1,8 +1,9 @@
-import { atom, update } from "claude-code"
-import type { EngineInterface } from "claude-code"
+import { atom, read, update } from "claude-code"
+import type { EngineInterface, On } from "claude-code"
 
-import { NOTHING_ASKED, isTooLong } from "./choices"
+import { NOTHING_ASKED, isTooLong, opened } from "./choices"
 import { choiceCommand } from "./commands"
+import { isActive } from "./project"
 import { readChoice } from "./tcw"
 import type { AskedChoice, Choosing } from "./types"
 
@@ -17,7 +18,12 @@ const choosing = atom(
     { shape: "choosing-1" }
 )
 
-async function changeChoice(
+/** The choice that Claude asked last, and the person's answers. */
+export async function keptChoice($: EngineInterface): Promise<Choosing> {
+    return read($, choosing)
+}
+
+export async function changeChoice(
     $: EngineInterface,
     change: (last: Choosing) => Choosing
 ): Promise<Choosing> {
@@ -27,6 +33,8 @@ async function changeChoice(
 
 /** The reads of all choices so far. Each waits for the one before, so that the last counts. */
 let reading: Promise<void> = Promise.resolve()
+/** Whether the person was not told yet of the choice that was noticed last. */
+let isToTell = false
 
 /**
  * Reads the choice again that a shell command asked, if it asked one. `folder` is the one
@@ -63,6 +71,7 @@ async function keepChoice(
         ...last,
         next: JSON.stringify(next) === JSON.stringify(last.shown) ? null : next,
     }))
+    isToTell = next !== "unreadable"
 }
 
 /** The choice as `tcw` prints it, or null when there is nothing to pick for several items. */
@@ -78,4 +87,45 @@ async function askAgain(
     const { items, options } = answer.value
     if (items.length < 2 || options.length === 0) return null
     return isTooLong(answer.value) ? "unreadable" : answer.value
+}
+
+/** What is said of a newer choice that has no list. */
+export const UNREADABLE =
+    "Claude asked a newer choice that cannot be shown here. Answer it in the chat."
+
+/**
+ * Has the view show the newest choice. Answers what to say instead when there is none that
+ * can be shown.
+ */
+export async function openChoice($: EngineInterface): Promise<string | null> {
+    await reading
+    const { shown, next } = await changeChoice($, opened)
+    if (next === "unreadable") return UNREADABLE
+    return shown === null
+        ? "Claude has asked no choice about several items in this conversation."
+        : null
+}
+
+/**
+ * Tells the person of the list at the end of the turn in which Claude asked. Claude does not
+ * receive the line. A mod may listen for the end of a turn only once.
+ */
+export function tellOfChoice(on: On): void {
+    on("turn.complete", async ($, e, next) => {
+        const done = await next(e)
+        // Afterwards, so that a slow `tcw` does not hold up the end of the turn.
+        if (isActive() && e.agentId === undefined)
+            $.clock.after(0, () => tellNow($))
+        return done
+    })
+}
+
+async function tellNow($: EngineInterface): Promise<void> {
+    await reading
+    if (!isToTell) return
+    isToTell = false
+    // After `/clear` there is no choice any more.
+    const { shown, next } = await keptChoice($)
+    if (shown !== null || next !== null)
+        $.ui.log("To answer from a list, type /tcw-choices")
 }

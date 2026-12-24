@@ -54,6 +54,7 @@ const STARTED = [
     "/tcw-questions",
     "ask_questions",
     "close_questions",
+    "/tcw-choices",
     "/tcw-progress",
     "tcw project config",
     "tcw work list --all --json",
@@ -106,6 +107,7 @@ test(
         expect(did).toEqual([
             "/tcw-work-item",
             "/tcw-browse",
+            "/tcw-choices",
             "/tcw-progress",
             "tcw project config",
             "tcw work list --all --json",

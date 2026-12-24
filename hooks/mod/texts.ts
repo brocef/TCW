@@ -14,7 +14,10 @@ import type {
 const LONGEST_NAME = 24
 
 /** A place that `drawPane` draws itself. */
-type OwnPlace = Exclude<Place, ListPlace | RecordPlace | { kind: "questions" }>
+type OwnPlace = Exclude<
+    Place,
+    ListPlace | RecordPlace | { kind: "questions" | "choice" }
+>
 
 /** The pane's first line. */
 export function titleOf(

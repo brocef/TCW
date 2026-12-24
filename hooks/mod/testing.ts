@@ -101,6 +101,7 @@ export const TERMINAL = {
  * `files` holds the files outside the project by path, each with when it was written.
  * `box` is the prompt box, with how often something was put in it. It refuses that for the
  * reason in `refusal`, when there is one; with "no answer" the call fails.
+ * `said` holds the lines that it wrote in the chat.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
  */
@@ -148,6 +149,12 @@ export function machine(
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
         answer: () => "ENOENT",
     }
+    /** The lines that the mod wrote in the chat. */
+    const said: string[] = []
+    on("ui.log", (_, e) => {
+        if (e.to !== "debug") said.push(e.text)
+        return { value: undefined }
+    })
     const changes: unknown[] = []
     let cut: string | null = null
     let choosing: Choosing | undefined
@@ -359,6 +366,7 @@ export function machine(
         asked,
         claude,
         box,
+        said,
         setId: (next: string) => {
             id = next
         },

@@ -258,7 +258,8 @@ def test_the_mods_settings_are_on_by_default():
     settings = _load(CLAUDE_PLUGIN)["userConfig"]
     assert {name: (s["type"], s["default"]) for name, s in settings.items()} == {
         "interface": ("boolean", True), "titles_in_replies": ("boolean", True),
-        "questions": ("boolean", True), "progress": ("boolean", True)}
+        "questions": ("boolean", True), "progress": ("boolean", True),
+        "choices": ("boolean", True)}
 
 
 #: The tools the mod gives the agent, by the name each is registered under.
@@ -280,6 +281,14 @@ def test_the_progress_setting_says_what_it_shows_and_shares():
     description = _load(CLAUDE_PLUGIN)["userConfig"]["progress"]["description"]
     for said in ("footer", "/tcw-progress", "your other sessions can read", "project",
                  "folder", "work item", "stage", "blocked", "questions are open"):
+        assert said in description, said
+
+
+def test_the_choices_setting_says_what_it_runs_and_keeps():
+    """The person accepts a second run of the command by leaving this setting on."""
+    description = _load(CLAUDE_PLUGIN)["userConfig"]["choices"]["description"]
+    for said in ("/tcw-choices", "runs `tcw work choice` a second time", "two or more work items",
+                 "keeps the choice and your answers with the conversation"):
         assert said in description, said
 
 

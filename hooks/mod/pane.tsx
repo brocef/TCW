@@ -14,11 +14,13 @@ import {
     startAnswering,
 } from "./answering"
 import { drawList, noteKeyboard, returnToList } from "./browse"
+import { drawChoice } from "./choosing"
 import { handShown, idInHand, itemInHand } from "./hand"
 import { noteKey } from "./holding"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
 import { keptQuestions } from "./kept"
 import { LIST_NAMES } from "./lists"
+import { openChoice } from "./noticing"
 import { partsOf } from "./parts"
 import { pickerOf } from "./picker"
 import { agentParts, handParts, otherParts, othersShown } from "./progress"
@@ -65,11 +67,13 @@ const COMMAND = "tcw-work-item"
 const BROWSE_COMMAND = "tcw-browse"
 const QUESTIONS_COMMAND = "tcw-questions"
 const PROGRESS_COMMAND = "tcw-progress"
+const CHOICES_COMMAND = "tcw-choices"
 /** Escape then closes the pane: it covers the chat. */
 const WHOLE_WINDOW = { placement: "full", closeOnEscape: true } as const
 /**
- * The questions ask for more rows than any window has, since how high it is cannot be known
- * when their command runs. Their view is then as high as its text needs and the window allows.
+ * The questions and a choice ask for more rows than any window has, since how high it is
+ * cannot be known when their command runs. Their view is then as high as its text needs and
+ * the window allows.
  */
 const ROWS_WANTED = 1000
 /** From this width Claude Code seats a pane beside the chat. */
@@ -145,6 +149,18 @@ export async function addProgressCommand($: EngineInterface): Promise<void> {
 }
 
 /**
+ * Without `immediate`, so that Claude Code runs it when Claude has finished. A permission
+ * question can come at any moment before, and would take the key that is meant for the list.
+ */
+export async function addChoicesCommand($: EngineInterface): Promise<void> {
+    await $.command.register({
+        name: CHOICES_COMMAND,
+        description:
+            "Answer what Claude asked about several items, from a list",
+    })
+}
+
+/**
  * Opens the pane at a place. It is beside the chat where Claude Code has room for
  * that, and otherwise takes the whole window: the space above the prompt is a few
  * rows. Answers why it could not be opened, if it could not.
@@ -168,7 +184,7 @@ export async function openPane(
         title: "TCW",
         focus: true,
         ...(isBeside ? {} : WHOLE_WINDOW),
-        ...(place.kind === "questions" && !isBeside
+        ...((place.kind === "questions" || place.kind === "choice") && !isBeside
             ? { rows: ROWS_WANTED }
             : {}),
     })
@@ -230,6 +246,17 @@ export function openProgress(on: On): void {
     })
 }
 
+/** The command of the list in which the person answers a choice about several items. */
+export function openChoices(on: On): void {
+    on("command.run", { command: CHOICES_COMMAND }, async ($, e, next) => {
+        if (!isActive()) return next(e)
+        await readItemsIfNone($)
+        const text = await openChoice($)
+        if (text !== null) return { text }
+        return answerOf(await openPane($, { kind: "choice" }, e.presentation))
+    })
+}
+
 /** The command that opens a list of the project's records. */
 export function openBrowse(on: On): void {
     on("command.run", { command: BROWSE_COMMAND }, async ($, e, next) => {
@@ -256,7 +283,7 @@ export function openBrowse(on: On): void {
 /** Closes the pane if this is in it, once the setting for it has been turned off. */
 export async function closeOn(
     $: EngineInterface,
-    part: "questions" | "progress"
+    part: "questions" | "progress" | "choice"
 ): Promise<void> {
     const { trail } = await shownInPane($)
     if (trail.some(({ kind }) => kind === part)) await closePane($)
@@ -424,6 +451,19 @@ export function drawPane(on: On, hasProgress: boolean): void {
                         (id) => ({ id, name: nameOf(list, id) })
                     ),
                     open: (id) => move(goTo($, { kind: "item", id })),
+                }
+            )
+        if (place.kind === "choice")
+            return drawChoice(
+                $,
+                { Box, Text, Button, Input, Select },
+                {
+                    isFocused: e.props.isFocused,
+                    isFixed,
+                    closesOnEscape,
+                    close: () => closePane($),
+                    columns: e.props.bodyColumns,
+                    rows: e.props.scroll.bodyRows,
                 }
             )
         const copy = copyOf(shown, idOf(place) ?? "")

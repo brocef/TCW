@@ -94,6 +94,8 @@ export type ItemCopy = {
 export type Place =
     | { kind: "picker" }
     | { kind: "questions" }
+    /** The choice that Claude asked last about several items. */
+    | { kind: "choice" }
     /** What the session works on. Its ID is that of the item in hand. */
     | { kind: "progress"; id: string | null }
     | { kind: "item"; id: string }
