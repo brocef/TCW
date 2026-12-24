@@ -1,5 +1,5 @@
 """`scripts/test_mod.py` fails when the mod makes a call that speaks for the
-person, when its code has a type error, and when the calls could not be seen."""
+person, when it fills the prompt box in more than one place, when its code has a type error, and when the calls could not be seen."""
 import importlib.util
 from pathlib import Path
 
@@ -17,9 +17,28 @@ def test_a_mod_that_only_reads_and_draws_passes():
     assert script.problem_with(LISTED) is None
 
 
-@pytest.mark.parametrize("call", ["$.prompt.submit", "$.prompt.fill", "$.session.send"])
+@pytest.mark.parametrize("call", ["$.prompt.submit", "$.session.send"])
 def test_a_call_that_speaks_for_the_person_is_refused(call):
     assert call in script.problem_with(LISTED.rstrip() + f", {call} (via press)\n")
+
+
+def test_the_prompt_box_may_be_filled_through_its_one_function():
+    assert script.problem_with(
+        LISTED.rstrip() + ", $.prompt.fill (via putInPrompt)\n") is None
+
+
+@pytest.mark.parametrize("call", [
+    "$.prompt.fill",
+    "$.prompt.fill (via press)",
+    "$.prompt.fill (via press, putInPrompt)",
+    "$.prompt.fill (via putInPromptToo)",
+])
+def test_the_prompt_box_may_not_be_filled_in_another_way(call):
+    # The list may go over several lines, and only one of them may be wrong.
+    right = f"{LISTED.rstrip()}, $.prompt.fill (via putInPrompt)\n"
+    wrong = f"  ❯ ./mod/register.tsx calls: $.fs.read, {call}\n"
+    assert "$.prompt.fill" in script.problem_with(right + wrong)
+    assert "$.prompt.fill" in script.problem_with(wrong + right)
 
 
 def test_a_report_without_the_list_of_calls_is_refused():

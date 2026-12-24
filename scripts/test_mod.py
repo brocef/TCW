@@ -10,8 +10,9 @@ include the web app's. There it runs:
 
 1. `claude plugin validate`, which reads the manifest and the mod as Claude Code
    does, and lists every call the mod makes to Claude Code. The run fails when
-   that list holds a call that would write or send a message for the person, or
-   when the mod's code has a type error, which Claude Code only warns about.
+   that list holds a call that would send a message for the person, when more than
+   one function fills the prompt box, or when the mod's code has a type error,
+   which Claude Code only warns about.
 2. `claude plugin test`, which runs the mod's own tests.
 """
 
@@ -29,7 +30,13 @@ ROOT = Path(__file__).resolve().parent.parent
 #: What of the plugin the two commands read.
 COPIED = (".claude-plugin", "hooks", "skills", "LICENSE")
 #: Calls that speak for the person. The mod never makes one.
-REFUSED = ("$.prompt.submit", "$.prompt.fill", "$.session.send")
+REFUSED = ("$.prompt.submit", "$.session.send")
+#: The call that puts text in the prompt box, which the person then reads and sends. The
+#: names after it are those of the functions that make it; without any, a function that
+#: has no name makes it too.
+FILLS = re.compile(r"\$\.prompt\.fill(?: \(via ([^)]*)\))?")
+#: The one function that may make it.
+FILLER = "putInPrompt"
 #: How `claude plugin validate` starts the list of calls a mod makes.
 CALLS = "register.tsx calls:"
 #: A type error in the mod's code, as `claude plugin validate` prints it.
@@ -44,6 +51,8 @@ def problem_with(report: str) -> str | None:
     made = [call for call in REFUSED if call in report]
     if made:
         return f"the mod may not speak for the person, and calls {', '.join(made)}"
+    if any(via != FILLER for via in FILLS.findall(report)):
+        return f"only {FILLER} may call $.prompt.fill, and another function does"
     errors = [found.strip("❯ ") for found in TYPE_ERROR.findall(report)]
     if errors:
         return "\n  ".join(["the mod's code has type errors:", *errors])

@@ -89,6 +89,8 @@ export const TERMINAL = {
  * until a test says so. `counts` says how
  * often the subagents were asked for.
  * `files` holds the files outside the project by path, each with when it was written.
+ * `box` is the prompt box, with how often something was put in it. It refuses that for the
+ * reason in `refusal`, when there is one.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
  */
@@ -127,6 +129,11 @@ export function machine(
     const tool: { answer: ToolAnswer } = { answer: () => ({ result: {} }) }
     const made: string[][] = []
     const asked: { args: string[]; timeoutMs: number | undefined }[] = []
+    const box = {
+        text: "",
+        fills: 0,
+        refusal: null as string | null,
+    }
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
         answer: () => "ENOENT",
     }
@@ -245,6 +252,16 @@ export function machine(
         if (e.key === "questions") changes.push(e.value)
         return next(e)
     })
+    on("prompt.read", () => ({
+        value: { text: box.text, cursor: box.text.length },
+    }))
+    on("prompt.fill", (_, e) => {
+        box.fills += 1
+        if (box.refusal !== null)
+            return { isFilled: false, refusal: box.refusal } as never
+        box.text = e.mode === "append" ? box.text + e.text : e.text
+        return { isFilled: true }
+    })
     on("process.run", async (_, e) => {
         const [program, ...args] = e.argv
         if (program === "mkdir") {
@@ -316,6 +333,7 @@ export function machine(
         made,
         asked,
         claude,
+        box,
         setId: (next: string) => {
             id = next
         },
