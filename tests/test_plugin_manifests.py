@@ -308,7 +308,7 @@ def test_what_outlives_a_shell_command_begins_after_it():
     _, _, rest = source.partition("const goOn = () => {")
     later, after, _ = rest.partition("$.clock.after(0, goOn)")
     assert after
-    for started in ("refreshItems($", "readViewAgain($"):
+    for started in ("refreshItems($", "readViewAgain($", "noteChoice($"):
         assert (source.count(started), later.count(started)) == (1, 1), started
     assert "noteCommands($" in later
 

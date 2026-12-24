@@ -386,6 +386,7 @@ declare module "claude-code" {
             /** The number of the question whose answer was cut last. */
             cut: Shaped<string | null>
             answering: Shaped<Answering>
+            choosing: Shaped<Choosing>
             conversation: Shaped<Conversation>
             hand: Shaped<Hand>
             agents: Shaped<AgentsSeen>

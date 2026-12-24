@@ -54,6 +54,7 @@ export const register: Register = (on, options) => {
     const isOn = options.interface !== false
     const hasQuestions = isOn && options.questions !== false
     const hasProgress = isOn && options.progress !== false
+    const hasChoices = isOn && options.choices !== false
 
     // Changing a setting has Claude Code load the mod again.
     if (!hasQuestions) refuseTools(on)
@@ -97,7 +98,7 @@ export const register: Register = (on, options) => {
         return hasQuestions ? noteAnswers($, e, next) : next(e)
     })
 
-    followCommands(on, hasProgress)
+    followCommands(on, hasProgress, hasChoices)
     followMentions(on)
     drawPane(on, hasProgress)
     openBrowse(on)

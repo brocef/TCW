@@ -1,7 +1,7 @@
 import type { On } from "claude-code"
 import { mock } from "claude-code/testing"
 
-import type { ItemList, QuestionList } from "./types"
+import type { Choosing, ItemList, QuestionList } from "./types"
 
 /** What a stand-in for `tcw` does with its arguments. */
 export type Reply = {
@@ -57,6 +57,7 @@ const KEPT = [
     "typing",
     "cut",
     "answering",
+    "choosing",
 ] as const
 /** The list of items goes too, but a session reads it again at once. */
 const EMPTIED = [
@@ -87,7 +88,7 @@ export const TERMINAL = {
  * swaps in. `goBackTo` gives the list as it was after that many changes, as going
  * back in a conversation does. `give` puts a value where the mod reads it, as a person who
  * types does, and `listNow` is the question list as the mod last kept it; `cutNow` is the number of the question whose
- * answer it cut last. What is
+ * answer it cut last, and `choiceNow` the choice as the mod last kept it. What is
  * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
  * and "write" and "mkdir" where files can still be read. The files whose paths are in
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
@@ -149,12 +150,13 @@ export function machine(
     }
     const changes: unknown[] = []
     let cut: string | null = null
+    let choosing: Choosing | undefined
     const swapped = new Map<string, unknown>()
     const give = (
-        key: "questions" | "typing" | "cut" | "answering",
+        key: "questions" | "typing" | "cut" | "answering" | "choosing",
         value: unknown
     ) => {
-        // The shape is the one that `atom` is given in kept.ts and answering.tsx.
+        // The shape is the one that `atom` is given in kept.ts, answering.tsx and noticing.ts.
         swapped.set(key, { shape: `${key}-1`, value })
     }
     let id = "s1"
@@ -265,6 +267,8 @@ export function machine(
         swapped.delete(e.key)
         if (e.key === "cut") cut = (e.value as { value: string | null }).value
         if (e.key === "questions") changes.push(e.value)
+        if (e.key === "choosing")
+            choosing = (e.value as { value: Choosing }).value
         return next(e)
     })
     on("prompt.read", () => ({
@@ -366,6 +370,7 @@ export function machine(
         listNow: () =>
             (changes.at(-1) as { value: QuestionList } | undefined)?.value,
         cutNow: () => cut,
+        choiceNow: () => choosing,
         goBackTo: (count: number) => {
             swapped.set("questions", changes[count - 1])
         },
