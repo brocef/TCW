@@ -1,0 +1,4 @@
+schema: 1
+revisions:
+  tcw.capabilities/plugin/keep-open-questions-in-view: 9218a0a0af956787
+  tcw.taxonomy/claude-code-interface: 3ba1cc1e1f94dca3
