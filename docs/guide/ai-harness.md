@@ -355,7 +355,7 @@ commands. The suggestions are above the prompt:
 | `/tcw:stage-subagent`                                               | the same, without the stages `inbox` and `request`, which it refuses          |
 | `/tcw:commands-drive-work-to-completion`, `/tcw:commands-plan-work` | an unfinished item, as the first word                                         |
 | `/tcw:extras-autonomous-work`                                       | an unfinished item, and another after each                                    |
-| `/tcw-work-item`                                                    | an item, finished ones last                                                   |
+| `/tcw-work-item`                                                    | an item, finished ones last unless named in full                              |
 | `/tcw-browse`                                                       | `work`, `taxonomy` and `capabilities`                                         |
 
 For an item, type the start of its key, of the number in its key, of its folder's name or of any word of its title.
@@ -526,8 +526,8 @@ the folder `~/.claude/tcw-questions/`, or in `tcw-questions` in the folder that
   changes may then be missing when you resume.
 
 Claude Code also keeps the list in the session's own file, with the rest of the conversation. The
-highest numbers given are in another file in your Claude Code folder, which holds nothing else about
-the questions.
+highest numbers given are in another file in your Claude Code folder, which
+also holds what your sessions tell each other, such as how many questions are open, and nothing else about the questions.
 
 **What TCW adds for this.** You accept these by leaving the setting on:
 
@@ -589,7 +589,7 @@ works at once, and the section comes back with `/clear` or the next compaction.
 
 A [choice](configuration.md#choices) is a question that TCW has Claude ask you, with options to pick from,
 such as what to do with each item that a backlog audit reports on. When Claude asks one about two or more work
-items, a line appears in the chat at the end of its turn: "To answer from a list, type /tcw-choices". The list
+items, a line appears in the chat at the end of its turn: "To answer from a list, type /tcw-choices in an empty prompt". The list
 never opens by itself, and you can always answer in the chat instead.
 
 `/tcw-choices` asks about one item at a time:

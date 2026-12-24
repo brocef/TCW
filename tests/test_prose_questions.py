@@ -49,6 +49,15 @@ def test_the_persons_words_and_the_agents_come_in_order(tmp_path):
         ("PERSON", "Plan it."), ("AGENT", "Shall I go on?"), ("PERSON", "Yes.")]
 
 
+def test_a_character_that_only_python_takes_for_a_line_break_loses_nothing(tmp_path):
+    # Claude Code writes U+2028, U+2029 and U+0085 as they are.
+    text = "One\u2028two\u2029three\u0085four?"
+    session = tmp_path / "s.jsonl"
+    session.write_text(json.dumps(_entry(1, "user", text, origin=HUMAN), ensure_ascii=False)
+                       + "\n", encoding="utf-8")
+    assert _read(session) == [("PERSON", text)]
+
+
 def test_a_reply_loses_its_code_and_says_where_it_was(tmp_path):
     text = "Before.\n```py\nx = 1  # which?\n```\nBetween.\n~~~~\n```\n~~~~\nAfter `y`."
     session = _write(tmp_path / "s.jsonl",

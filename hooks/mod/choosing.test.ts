@@ -9,7 +9,7 @@ import type { Reply } from "./testing"
 import { viewing } from "./testing-view"
 
 const ASK = "tcw work choice settle-audit APP-1 APP-2"
-const TELLS = "To answer from a list, type /tcw-choices"
+const TELLS = "To answer from a list, type /tcw-choices in an empty prompt"
 const NONE =
     "Claude has asked no choice about several items in this conversation."
 const UNREADABLE =

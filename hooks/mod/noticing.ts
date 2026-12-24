@@ -125,5 +125,6 @@ async function tellNow($: EngineInterface): Promise<void> {
     // After `/clear` there is no choice any more.
     const { shown, next } = await keptChoice($)
     if (shown !== null || next !== null)
-        $.ui.log("To answer from a list, type /tcw-choices")
+        // Typed after answers that wait in the prompt, it would be sent with them.
+        $.ui.log("To answer from a list, type /tcw-choices in an empty prompt")
 }

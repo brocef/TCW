@@ -167,6 +167,16 @@ describe("suggestions while an argument is typed", () => {
         ])
     })
 
+    test("a finished one named in full before unfinished ones, also when more match than are shown", () => {
+        const items = Array.from({ length: 40 }, (_, at) =>
+            item(`APP-${at + 100}-x`, "Same words", "spec")
+        )
+        items.push(item("APP-1-x", "Same words", "completed"))
+        const found = written("/tcw-work-item 1", { ...JIRA, items })
+        expect(found).toHaveLength(30)
+        expect(found.slice(0, 2)).toEqual(["APP-1", "APP-100"])
+    })
+
     test("the most urgent ones also when more match than are shown", () => {
         const items = Array.from({ length: 40 }, (_, at) => ({
             ...item(`APP-${at + 1}-x`, "Same words", "spec"),
