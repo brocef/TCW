@@ -1,0 +1,3 @@
+## New
+
+- In Claude Code, you can now answer Claude's open questions where you read them. `/tcw-questions` opens the list with the keyboard in the first question that has no answer. Type your answer, go on with Enter or the arrow keys, and type 1 in the line at the top to put all your answers in the prompt, each with its question's number. You read them there and send them with Enter; nothing is sent for you. Answers that you have not sent are kept when you close the list or leave Claude Code, and stay with their question when Claude closes or adds one while you type. They are in the same file in your Claude Code folder as the questions, as plain text. See "Answering in the list" in the guide to AI harnesses.
