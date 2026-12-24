@@ -284,6 +284,25 @@ describe("/tcw-choices", () => {
             rows: 1000,
         })
     })
+    // Beside the chat another view may be there already, and its field had the keyboard.
+    test("puts the keyboard in the list, and on the final page in its line", async ($, on) => {
+        const { begin, answer, list, open, moves, field } = choosing(on)
+        await begin($)
+        expect(moves).toEqual([`keyboard to ${(await list($)).key}`])
+        await answer($, "keep", "discard")
+        moves.length = 0
+        await open($)
+        expect(moves).toEqual([`keyboard to ${(await field($)).key}`])
+    })
+    test("opens also where the keyboard cannot be moved", async ($, on) => {
+        const { start, ask, open, ring, list, moves } = choosing(on)
+        await start($)
+        await ask($)
+        ring.refusal = "not now"
+        expect(await open($)).toEqual({})
+        expect(moves).toEqual([])
+        expect((await list($)).label).toBe("1 of 2, APP-1")
+    })
     test("goes on at the same item once the pane was closed", async ($, on) => {
         const { begin, answer, panes, open, list } = choosing(on)
         await begin($)

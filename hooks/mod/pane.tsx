@@ -14,7 +14,7 @@ import {
     startAnswering,
 } from "./answering"
 import { drawList, noteKeyboard, returnToList } from "./browse"
-import { drawChoice } from "./choosing"
+import { drawChoice, goToChoice } from "./choosing"
 import { handShown, idInHand, itemInHand } from "./hand"
 import { noteKey } from "./holding"
 import { itemNamed, knownItems, readItemsIfNone } from "./items"
@@ -190,6 +190,7 @@ export async function openPane(
     })
     // Beside the chat the view may be there already, with the keyboard elsewhere in it.
     if (place.kind === "questions") await goToStart($)
+    if (place.kind === "choice") await goToChoice($)
     await noteOpen($, opened.isPlaced)
     // Not waited for: the pane says that it is reading.
     void readPlace($)

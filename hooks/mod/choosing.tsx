@@ -4,6 +4,7 @@ import { itemName, labelOf, messageOf, rowsOf, withPick } from "./choices"
 import { itemNamed, knownItems } from "./items"
 import { UNREADABLE, changeChoice, keptChoice } from "./noticing"
 import { putInPrompt } from "./prompt"
+import { PANE } from "./reading"
 import { clean, rowsOfText, timeOf } from "./texts"
 import { withoutKeyboard } from "./tools"
 import type { AskedChoice, Choosing, ItemList } from "./types"
@@ -25,6 +26,29 @@ const REFUSED =
     "Claude Code did not take them now. Press 1 to try again, or type this in the prompt:"
 const UNKNOWN =
     "Claude Code did not say whether it took them. Look in the prompt first."
+
+/**
+ * The key of the list, or of the line on the final page. Claude Code remembers the row that was
+ * picked last in a list by its key, and a field's text, so each visit has another one.
+ */
+function keyOf({ shown, at, visits }: Choosing): string {
+    return shown !== null && at < shown.items.length
+        ? `item ${at}#${visits}`
+        : `put#${visits}`
+}
+
+/**
+ * Puts the keyboard in the list, or in the line on the final page. Where the pane beside the
+ * chat showed another view, `autoFocus` alone does not do that.
+ */
+export async function goToChoice($: EngineInterface): Promise<void> {
+    const key = keyOf(await keptChoice($))
+    try {
+        await $.ui.focus({ requestId: PANE, key })
+    } catch {
+        // Where a mod cannot move the keyboard, the person does.
+    }
+}
 
 /** How the pane is on screen. */
 export type ChoiceFrame = {
@@ -96,7 +120,7 @@ function itemOf(
     { isFocused, closesOnEscape, columns, rows }: ChoiceFrame
 ): RenderElement {
     const { Box, Text, Select } = parts
-    const { at, visits, answers } = now
+    const { at, answers } = now
     const item = shown.items[at]
     const { rows: options, next } = rowsOf(now, rows)
     const title =
@@ -127,8 +151,7 @@ function itemOf(
                     </Text>
                 ))}
             <Select
-                // Claude Code remembers the row that was picked last in a list with this key.
-                key={`item ${at}#${visits}`}
+                key={keyOf(now)}
                 autoFocus
                 label={labelOf(list, now, columns, isAboutAbove)}
                 options={options}
@@ -227,7 +250,7 @@ function finalPageOf(
     const said = sentencesOf(now, text)
     const line = (
         <Input
-            key={`put#${now.visits}`}
+            key={keyOf(now)}
             autoFocus
             label={
                 text === ""
