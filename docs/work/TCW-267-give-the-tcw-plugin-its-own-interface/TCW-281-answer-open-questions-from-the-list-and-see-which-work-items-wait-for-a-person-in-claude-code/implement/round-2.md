@@ -115,3 +115,10 @@ Besides those of round 1:
 - Other questions of Claude Code's, such as a plan to approve, and a permission question of a subagent.
 - `/reload-plugins` while a cut text stands in a field. The note of the cut is not kept over that.
 - The desktop app, VS Code, Windows, Linux and a real model.
+
+## Added after the merge: Windows
+
+On 2026-12-24, at `0171f4f78` of the feature branch, on Windows 11 with Claude Code 2.1.358 and Python 3.14.10:
+`python scripts/test_mod.py` gave 1190 passed, exit code 0, and `tests/test_test_mod.py`, `tests/test_plugin_manifests.py` and
+`tests/test_documentation_layout.py` gave 109 passed, exit code 0. These tests use stand-ins for files. Not run there: the whole Python suite, and
+the views in a live session, so no answer has been written to a real file on Windows.
