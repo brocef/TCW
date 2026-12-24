@@ -120,7 +120,7 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 - **`rowsOfWords`** in `texts.ts` counts the rows above the list by whole words. `rowsOfText` counts too few, and the last row of the list was then below the edge.
 - **`tellOfChoice` says nothing when the conversation has no choice any more,** as after `/clear` in the same turn.
 - **The line on a newer choice stands below the list,** so the rows do not move. In six rows it can be out of sight.
-- **The new tests were written before the view, and failed** because there was no command, no line and no list. Six passed before, all for something that does not happen; the rules they hold were broken afterwards, and the round says which breaks were noticed.
+- **The new tests were written before the view, and failed** because there was no command, no line and no list. Nine passed before, all for something that does not happen; the rules they hold were broken afterwards, and the round says which breaks were noticed.
 
 ## What the builder must know of Claude Code
 

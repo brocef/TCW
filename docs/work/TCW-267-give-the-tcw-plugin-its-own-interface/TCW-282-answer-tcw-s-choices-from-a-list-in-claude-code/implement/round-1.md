@@ -10,7 +10,7 @@ The work is on branch `tcw-282-choices`, in the worktree `.worktrees/tcw-282-cho
 ## What was done, by plan step
 
 - Steps 0 to 3: done by the session before; `handoff-20261224T104433Z.md` describes them.
-- Step 4: **the view, the command, the line and the setting** (`6c0d6a1e7`). The tests were written first. 44 of 50 failed, because there was no line, no command and no list. The other six hold that something does not happen, and passed; their rules were broken afterwards.
+- Step 4: **the view, the command, the line and the setting** (`6c0d6a1e7`). The tests were written first. 42 of 51 failed, because there was no line, no command and no list. The other nine hold that something does not happen, and passed; their rules were broken afterwards.
 - Step 5: **real sessions**, below. They showed one fault, mended with its test in the commit after: beside the chat, the list did not get the keyboard when the pane showed the questions, a list or the items mentioned before.
 - After reading the code again, two more faults, each with a test that failed first: the rows above the list were counted too low for a note with long words, so that the last row of the list was below the edge; and after a refusal, with all answers taken away, the page said to type a message that was empty.
 - Step 6: **records**: `plugin/answer-a-choice` is new, `plugin/turn-the-interface-off` and the Feature `claude-code-interface` changed, as `capabilities.yaml` declares.
@@ -19,18 +19,19 @@ The work is on branch `tcw-282-choices`, in the worktree `.worktrees/tcw-282-cho
 
 ## Test results
 
-On `a8942a111`, the last commit before this round, which changes only this file:
+On `a8942a111`, the last commit before this round, which changes only this file and one number in the plan:
 
 - `scripts/test_mod.py`: validation passed, 1404 tests passed, exit code 0. It lists both calls of the prompt box through `putInPrompt` alone.
 - `python scripts/run_tests.py -j 4`: 11927 passed, 201 skipped in 367 s, exit code 0.
 - `tcw validate`: 0 errors, 0 warnings, exit code 0. Prettier on every file that the branch changed: exit code 0.
 
-**Breaks on purpose:** 81 rules of step 4, one at a time, each in a copy. Two more breaks showed code that nothing needed, and it is gone. Eight were noticed only after a test was added or made better. No test notices these two:
+**Breaks on purpose:** 84 rules of step 4, one at a time, each in a copy. Two more breaks showed code that nothing needed, and it is gone. Eight were noticed only after a test was added or made better. No test notices these three:
 
 | Break                                                      | Why no test notices                                                                                                                                               |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A second 1 is taken while the first is still on its way    | A test cannot hold up the first one: tried with a slow stand-in, Claude Code hands on the second 1 only after it. In 24 sessions, 1 twice or held filled the box once |
 | A `$.ui.focus` that throws stops the command               | The stand-in can refuse the move, which is tested, but not throw                                                                                                  |
+| With `interface` off, the mod registers its listeners | They do nothing, since the mod does not start. Not a rule of this item |
 
 For steps 0 to 3 the handoff names two more.
 
@@ -52,7 +53,7 @@ Simulated terminals on macOS, a local stand-in for the model, and clean settings
 | 10        | Met: `scripts/test_mod.py` and `tests/test_test_mod.py`, which this item did not change.                                                                                                                                                                                                                                                                                            |
 | 11        | For the three views of before: the handoff. In `/tcw-choices`, with a background subagent's question, in the box and beside the chat in the three versions: with Enter every 0.5 seconds the question came 1.6 to 1.7 seconds after the last key, and with keys that did not stop 8.0 to 8.1 seconds after it was due. The command did not run.                                        |
 
-- **Which item is asked about at 80x24:** three items with names of 67 characters that differ only at the end. In six rows (old, fullscreen display mode) the line is `2 of 3, show-the-prices-of-ever…, Tag: second note: none`. In eleven rows the title and the note stand above it in full.
+- **Which item is asked about at 80x24:** three items with names of 69 to 71 characters that differ only at the end. In six rows (old, fullscreen display mode) the line is `2 of 3, show-the-prices-of-ever…, Tag: second note: none`. In eleven rows the title and the note stand above it in full.
 - **A choice asked again with one note changed:** the list opened at that item, without an answer; the others kept theirs. Newest and 2.1.299.
 - **After a pause of more than 1.5 seconds,** Enter in the list and 1 on the last page answered a subagent's permission question with "Yes" and the command ran, in the three versions. That is the limit of rule 1. The answers given before were still there.
 - **With Up and Down alone** the question came 1.6 seconds after it was due, as rule 5 says.
