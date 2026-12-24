@@ -78,6 +78,35 @@ The whole design was built as a throwaway mod and driven in sessions. It is outs
 | logs with `$.ui.log(..., { to: "debug" })`                    | the one `$.ui.log` is the line for the person                                   |
 | says that a newer one was asked also when it is the same      | not then                                                                        |
 
+## What the building changed
+
+Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, this section holds. "The three versions" are 2.1.299, 2.1.325 and 2.1.358; all of it was seen there unless said otherwise.
+
+**What step 0 had to find out:**
+
+- **Which events tell of a key.** `ui.focus` for Tab, and for Up and Down between fields and buttons. `ui.scroll` for Page Up, Page Down, and Up and Down where they scroll, also with a `Button` that has the keyboard. `ui.input` for each letter and Enter in a field, `ui.press` for a button, and `ui.select` for a row that is picked. The three versions know them all.
+- **What tells of no event:** Up and Down inside a `Select`, a letter where nothing takes it, Left and Right, and Page Down in a field before 2.1.337. So in the list of items of `/tcw-work-item`, and later in `/tcw-choices`, moves alone do not hold a question for longer than 1.5 seconds. Enter does.
+- **Who has the keyboard:** `$.ui.panes()` says it for the pane (`isFocused`), also after Escape beside the chat and after Ctrl+X, Tab. So nothing has to be followed for it.
+- **Two questions at once,** and one of a background subagent, wait side by side, each for its own time. After the first came, the pane does not have the keyboard, so a second command of the same answer was not held again.
+- **What the screen shows:** "Waiting…" under the command, as before any question. The mod adds nothing.
+- **Escape and Ctrl+C.** Escape leaves the pane, which ends the wait within 0.4 seconds, and a second Escape stops the turn. Ctrl+C stops it at once.
+- **Claude Code's own questions,** such as AskUserQuestion, come through `tool.check` too and are held.
+
+**Where step 0 differs:**
+
+- **`noteKey()` takes nothing and only counts.** `holdQuestions` listens for `ui.input`, `ui.press`, `ui.select` and `ui.scroll` of the pane itself, so `answering.tsx`, `browse.tsx` and `choosing.tsx` need no call. Only `ui.focus` stays in `pane.tsx`, since Claude Code refuses a second listener for it.
+- **A question without the ID of a call is not held.** Another mod then only asks what would be decided.
+- **In auto mode `tool.check` says "ask" of every command that Claude Code then decides by itself.** Each would be held for 1.5 to 8 seconds without any question, one after another. So where the mode is "auto", only that is held which a person is asked: a decision that names a rule, a hook or a plugin, and the tools AskUserQuestion and ExitPlanMode. 2.1.333 and later tell a mod the mode. 2.1.325 and 2.1.299 do not, and there every one is held. This is a commit of its own, and waits for the lead's word.
+
+**Steps 1 to 3:**
+
+- **A word has a doubt and not a yes or no:** "none", "text" when the shell changes what it says, "number" when it may also be several words. The lists are `doubts` beside `words`. Only the words of `tcw` count, not a variable set before it, nor the name of a file after `>`.
+- **`withPick(last, value, more)`** takes the page that "More" shows, which `rowsOf` gives as `next`.
+- **`labelOf` takes a fourth argument,** whether the note stands above the line already.
+- **`isToTell` and `openChoice` are not in step 3 but belong to step 4,** which is the first to use them and can test them. So is the export of `keptChoice`. `noticing.ts` has the atom, `changeChoice`, `noteChoice` and the variable `reading`.
+- **`NOTHING_ASKED`** in `choices.ts` is the value before any choice.
+- **An option's ID has no limit in TCW.** With 200 items, an ID of more than about 100 characters could make the answers and the message too long to keep, which Claude Code does not say. Nothing is built for it.
+
 ## What the builder must know of Claude Code
 
 Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-281's plan has more under the same heading.
