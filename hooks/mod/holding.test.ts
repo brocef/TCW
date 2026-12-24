@@ -274,11 +274,15 @@ describe("in a permission mode", () => {
         { setting: "permissions.blockReadsOutsideWorkingDirectories" },
     ])
         test(`in auto mode, one that a ${Object.keys(more)[0]} has asked about is`, async ($, on) => {
-            expect(await isHeld($, on, "auto", "person", { ...BARE, ...more })).toBe(true)
+            expect(
+                await isHeld($, on, "auto", "person", { ...BARE, ...more })
+            ).toBe(true)
         })
     for (const tool of ["AskUserQuestion", "ExitPlanMode"])
         test(`in auto mode, ${tool} is, since only a person can answer it`, async ($, on) => {
-            expect(await isHeld($, on, "auto", "person", BARE, { tool })).toBe(true)
+            expect(await isHeld($, on, "auto", "person", BARE, { tool })).toBe(
+                true
+            )
         })
     // A subagent can have a mode of its own, and only the session's is told.
     for (const mode of ["default", "acceptEdits", "plan", "dontAsk"]) {

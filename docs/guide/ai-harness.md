@@ -273,9 +273,11 @@ a pause, above all while subagents run:
   count as keys, since Claude Code does not tell the plugin of them. Enter does.
 - In auto mode, only a question that one of your rules, a hook, a plugin or a setting of Claude Code, such as
   `permissions.blockReadsOutsideWorkingDirectories`, asks for waits, and Claude's own questions to you. If Claude Code asks you about another command there, that question comes at once.
-- In the mode `dontAsk` nothing waits, since Claude Code asks you nothing there.
-- Claude Code 2.1.299 and 2.1.325 do not tell the plugin which mode is on. There all questions
+- In the mode `dontAsk` Claude Code refuses a command that it would otherwise ask you about, and nothing waits. A subagent can have a
+  permission mode of its own. One in `default` does ask you, also while your session is in `dontAsk`, and that question waits.
+- Before 2.1.333, Claude Code does not tell the plugin which mode is on. There all questions
   of one turn together wait for at most 8 seconds, and in `dontAsk` commands can wait as long although no question comes.
+- Commands of a subagent in auto mode, while your session is in another mode, can each wait for up to 8 seconds although no question comes.
 - Where a `PermissionRequest` hook in your settings allows commands by itself, each of them can wait
   for up to 8 seconds as well, since the plugin cannot tell them from a question. Several can add up to a slower turn.
 

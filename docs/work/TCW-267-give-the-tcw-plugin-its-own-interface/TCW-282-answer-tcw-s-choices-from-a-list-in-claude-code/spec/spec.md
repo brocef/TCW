@@ -27,14 +27,22 @@ box gives it the keyboard, also when the pane stays.
 
 - **An answer stays only when the whole option that was picked is the same as before,** and not already when an option with
   the same ID is there (rule 1, criterion 4). In a session, two answers "Leave it as it is" became "Close it as not wanted".
-- **In the permission mode "dontAsk" nothing is held,** since nobody is asked there, and in auto mode also a question that a
-  setting of Claude Code asks for (rule 5).
+- **In auto mode also a question that a setting of Claude Code asks for is held** (rule 5). In the permission mode "dontAsk"
+  nothing was to be held any more. That was wrong for a subagent with a mode of its own, and the next correction replaces it.
 - **"You changed an answer since" is said only when one was changed or taken away,** and not when only the names of the items
   differ, as after resuming (rule 3).
 - **In a narrow pane the short name of an item is cut further** (rule 2), and a line break after a backslash inside double
   quotes is left out of a note, as the shell does (rule 1).
 - **Named as limits:** a choice in a line that fails afterwards, and rarer differences in reading a command (rule 1); "dontAsk"
   where Claude Code does not tell the mode, and a limit that an organization sets for a tool (rule 5).
+
+**Corrected 2026-12-24, after review round 2:**
+
+- **What is held goes by who can answer the call, and not by the session's mode "dontAsk"** (rule 5). A subagent can have a permission
+  mode of its own. In a session in "dontAsk", one in "default" does ask the person, and an Enter meant for the pane
+  answered it. In a session in "default", one in "dontAsk" asks nobody, and its commands waited for nothing.
+- **Named as limits:** a variable whose name follows `$`, a backslash and a line break inside double quotes (rule 1), and a
+  subagent in auto mode (rule 5).
 
 Terms: a **choice** is a question TCW has an agent ask a person, with **options** to pick from. TCW-273
 defines both, with the command `tcw work choice` and the options a project sets. A **note** is one line
@@ -93,7 +101,8 @@ Claude Code 2.1.299 knows.
   over, and the choice before it stays on offer. Reading it all the same would tell of a choice that nobody asked, as in
   `pytest && tcw work choice …` when `pytest` fails. The list shows its own question, so the person can see which one it is.
   Rarer: `\n` outside quotes stays `\n`, on purpose, for folders on Windows; `A=~/x` is not taken for something that the shell
-  changes; a space that does not break splits a word outside quotes; and a choice inside a function or a loop that never
+  changes; a variable's name that follows `$`, a backslash and a line break inside double quotes is read as text, although the
+  shell puts the variable's value there; a space that does not break splits a word outside quotes; and a choice inside a function or a loop that never
   runs is noticed. In no case tried was another existing item named.
 - **When it cannot tell,** the earlier choice is no longer offered. `/tcw-choices` then says "Claude asked a newer
   choice that cannot be shown here. Answer it in the chat." That is so when the command line also changes folder (`cd`),
@@ -189,11 +198,15 @@ the person having read the question. So for every view of the mod:
   listener 10. Leaving the pane ends the wait.
 - It only waits. The mod never allows, denies or changes anything: Claude Code's decision goes on as it came, also when
   the mod's own code fails. A command that needs no question is not held.
-- **In the mode "dontAsk" nothing is held.** Claude Code's decision says "ask" there too, but it then refuses the call by itself.
+- **A call that nobody can answer is not held.** Claude Code says "ask" of it too, and then refuses it by itself. That is so in the
+  permission mode "dontAsk", of the session or of a subagent. `approver` in the input of `tool.check` tells it for each
+  call: "person" when the person can be asked, and nothing when nobody can. The mode that a mod can read is the session's,
+  and a subagent can have another one, so the mode does not tell it. In 2.1.333 to 2.1.337 and 2.1.353 to 2.1.358, all that were tried of those that tell the
+  mode, each question that a person got had the approver "person", also Claude's own questions and plans, and those of a subagent.
 - **In auto mode only what a person is surely asked is held** _(decided by the lead session on 2026-12-24)_: a decision to
   ask that names a rule, a hook, a plugin or a setting, such as `permissions.blockReadsOutsideWorkingDirectories`, and Claude Code's own questions. For every other command Claude Code also says
   "ask" first, and then decides by itself, so holding those would slow a turn down for no question.
-- **Where Claude Code does not tell the mod the mode,** as in 2.1.299 and 2.1.325, every "ask" is held, but all of one turn
+- **Where Claude Code does not tell the mod the mode,** as in 2.1.299, 2.1.325 and up to 2.1.332, every "ask" is held, but all of one turn
   together for no more than 8 seconds. After that nothing is held until the next turn of the conversation. Two that wait at
   the same time count once.
 - **What remains:** a key pressed just as the question appears, after a pause, still answers it. The guide says so. Also:
@@ -202,8 +215,11 @@ the person having read the question. So for every view of the mod:
     - `ceiling: "ask"` in a decision, a limit that an organization sets for a tool of an MCP server, does not count as a question for
       the person. Claude Code's published types say that such a call can get no further than "ask", and that auto mode may
       settle an "ask" by itself. They do not say that a person is asked then. Not tried, since it needs an organization;
-    - in 2.1.299 and 2.1.325 "dontAsk" cannot be told from the other modes, so the commands of a turn can be held there for up
-      to 8 seconds together;
+    - where the mode is not told, calls that nobody can answer are held like the others, so in "dontAsk" the commands of a turn
+      can be held for up to 8 seconds together. 2.1.325 to 2.1.332 do name the approver, but not the mode, and 2.1.299 neither;
+    - a command of a subagent in auto mode, in a session in another mode, is held although Claude Code may settle it by itself.
+      It has the approver "person", and a mod reads the session's mode only. The same holds for a session in the mode "plan" where
+      Claude Code uses the check of auto mode;
     - Up and Down inside a list to pick from tell the mod nothing. With those keys alone, in `/tcw-work-item` and
       `/tcw-choices`, the question comes 1.5 seconds after it is due;
     - where the mode is known, commands that a `PermissionRequest` hook of the user's settings allows by itself are held too,

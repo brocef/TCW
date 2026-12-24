@@ -130,10 +130,17 @@ Steps 0 to 3 were built on 2026-12-24. Where this section and a step differ, thi
 - **`isChanged` in the atom** is set by `withPick` when the answer differs, and by `opened` when an answer is dropped. `putChoice`
   sets it anew when the text is in the prompt, by comparing the message of that moment with the text, so that a change made
   meanwhile counts. The page says "You changed an answer since" only when it is set and the text differs.
-- **`holdQuestions` holds nothing in the mode "dontAsk",** and in auto mode also a decision that names a `setting`.
+- **`holdQuestions` holds in auto mode also a decision that names a `setting`.** That it held nothing in the mode "dontAsk" was wrong,
+  as below.
 - **`labelOf` gives the short name at most two fifths of the line** where the note or title follows. From 72 columns on that is more
   than the 24 characters that a short name can have. A ticket key is never cut for it.
 - **`readQuoted` leaves out a backslash with the line break after it.**
+
+**After review round 2.** `review/round-2.md` has the reasons:
+
+- **`holdQuestions` goes by `approver` in the input of `tool.check`.** Where the mode is known, a call is held only when the
+  approver is "person", and in auto mode only when `isForPerson` says so too, since there the approver is "person" for every "ask".
+  Where the mode is not known, nothing changes: each "ask" is held, for 8 seconds a turn in all.
 
 ## What the builder must know of Claude Code
 

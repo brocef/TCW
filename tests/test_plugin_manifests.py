@@ -402,11 +402,13 @@ def test_the_guide_says_how_long_a_permission_question_waits():
     guide = " ".join((REPO / "docs/guide/ai-harness.md").read_text(encoding="utf-8").split())
     section = guide.partition("### Permission questions while you use a view ")[2].partition(" ## ")[0]
     for said in ("1.5 seconds", "at most 8 seconds", "never answers it", "auto mode",
-                 "Enter or 1", "2.1.299 and 2.1.325", "Up and Down", "`PermissionRequest`",
-                 "`dontAsk`", "`permissions.blockReadsOutsideWorkingDirectories`",
+                 "Enter or 1", "Before 2.1.333", "Up and Down", "`PermissionRequest`",
+                 "One in `default` does ask you, also while your session is in `dontAsk`",
+                 "`permissions.blockReadsOutsideWorkingDirectories`",
                  "`/tcw-questions`", "`/tcw-choices`", "`/tcw-browse`", "`/tcw-work-item`"):
         assert said in section, said
-    for untrue in ("Look before you press Enter while Claude works",
+    for untrue in ("In the mode `dontAsk` nothing waits",
+                   "Look before you press Enter while Claude works",
                    "in 2.1.299 and 2.1.325 it does not. The same can happen"):
         assert untrue not in guide, untrue
 
