@@ -441,7 +441,7 @@ describe("the line above the rows", () => {
         expect(lineOf(45, true)).toBe("1 of 2, item-number-1-of-the-sh…")
         const keyed = listOf({ id: items[0]?.id, key: "WAREHOUSE-12345" })
         expect(lineOf(45, false, keyed)).toBe(
-            "1 of 2, WAREHOUSE-12345, Discar…"
+            "1 of 2, WAREHOUSE-12345, Discard…"
         )
     })
 })
