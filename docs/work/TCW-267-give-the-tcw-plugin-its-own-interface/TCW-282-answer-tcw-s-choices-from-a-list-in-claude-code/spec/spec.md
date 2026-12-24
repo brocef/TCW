@@ -94,7 +94,7 @@ Claude Code 2.1.299 knows.
 - **While Claude works,** `/tcw-choices` waits in Claude Code's own queue, and the list opens when the turn is over. The
   reason: a key meant for the list must not answer a permission question, and during a turn one can come at any moment.
   **The limit that remains:** a subagent in the background can ask for a permission while the list is open. The question
-  takes the keyboard, and an Enter or a 1 meant for the list then answers it with "Yes" (tested). The guide says so.
+  takes the keyboard, and an Enter or a 1 meant for the list then answers it with "Yes" (tested). Rule 5 makes that rare.
 - **Until when.** `/tcw-choices` opens the last choice asked, answered or not, until another is asked
   or the conversation is cleared. With none, it says so. The choice and the answers are kept with
   the conversation, as TCW-271's list is, under a key of their own, so they survive compaction. From 2.1.333 on they
@@ -156,7 +156,22 @@ the rule: one function of the mod may call `$.prompt.fill`, and only when the pe
 `putInPrompt` in `hooks/mod/prompt.ts`, which says whether the text is in the box, was refused, or may be there.
 `scripts/test_mod.py` refuses any other. This item uses that function and changes neither.
 
+**5. A permission question waits while the person uses the pane.** _Added 2026-12-24 by the lead session, to be shown to the
+requester with the final test._ A permission question takes the keyboard from the pane at once, and the next Enter or 1 answers
+it with "Yes". That was tested for `/tcw-questions`, `/tcw-browse` and `/tcw-work-item`: a harmless command ran without
+the person having read the question. So for every view of the mod:
+
+- When Claude Code is about to ask and the pane has the keyboard, the mod holds the question back until no key was
+  pressed in the pane for 1.5 seconds, and at least that long. After 8 seconds it comes in any case, since Claude Code gives a
+  listener 10. Leaving the pane ends the wait.
+- It only waits. The mod never allows, denies or changes anything: Claude Code's decision goes on as it came, also when
+  the mod's own code fails. A command that needs no question is not held.
+- **What remains:** a key pressed just as the question appears, after a pause, still answers it. The guide says so.
+
 ### Alternatives considered
+
+- **Opening every view only when Claude has finished,** as `/tcw-choices` does. A person could then not answer or read while
+  Claude works, and a view that is open beside the chat can be entered during a turn all the same (tested).
 
 - **Claude Code's question dialog.** It takes 2 to 4 options (documented), one set for each question,
   and a project cannot configure it.
@@ -223,6 +238,11 @@ This adds no setup to that document.
     mod's source calls `$.prompt.fill` in exactly one place. `scripts/test_mod.py` and its tests, changed by TCW-281, hold
     this and are not changed again.
 
+11. In `/tcw-questions`, `/tcw-browse`, `/tcw-work-item` and `/tcw-choices`, with a permission question due while keys are
+    pressed in the pane less than a second apart, no key answers it: the keys go to the pane, and the question comes when
+    they stop, or after 8 seconds. The command does not run until the person answers. With the keyboard in the prompt, nothing
+    is held. An allowed and a denied command are decided as without the mod.
+
 ### Coverage
 
 "M" is a test of the mod's own, "P" a pytest test, "H" a check by hand recorded in the implement round.
@@ -240,6 +260,8 @@ This adds no setup to that document.
 | 8   | M, H | M    | -    | -   |
 | 9   | -    | -    | M    | -   |
 | 10  | -    | -    | -    | P   |
+
+Criterion 11 is that of rule 5, by M and H.
 
 TCW-267's criterion 7 is held by 1 and 5 together with TCW-273, its criterion 4 by 10, and its criterion 9
 by 3.

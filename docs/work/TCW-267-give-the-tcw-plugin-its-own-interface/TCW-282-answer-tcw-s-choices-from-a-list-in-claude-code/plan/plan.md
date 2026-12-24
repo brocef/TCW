@@ -1,10 +1,10 @@
 # Plan — Answer TCW's choices from a list in Claude Code
 
-Rules 1 to 4 and criteria 1 to 10 are those of the spec, and so are the words choice, option and note. "The mod" is the code under `hooks/mod/`. An **atom** is a value that the mod has Claude Code keep for the session. A **listener** is a function that the mod registers with `on(...)` for an event. A **stand-in** is what a test puts in the place of Claude Code or `tcw`. The **final page** is the page after the last item, with the line that takes a 1.
+Rules 1 to 5 and criteria 1 to 11 are those of the spec, and so are the words choice, option and note. "The mod" is the code under `hooks/mod/`. An **atom** is a value that the mod has Claude Code keep for the session. A **listener** is a function that the mod registers with `on(...)` for an event. A **stand-in** is what a test puts in the place of Claude Code or `tcw`. The **final page** is the page after the last item, with the line that takes a 1.
 
 **Start from the branch `tcw-267-plugin-interface` after TCW-281 is merged into it,** in a worktree with its own virtual environment. This plan was written against `fb6ceda40`, before TCW-281's review was answered. If a file named here has changed, read it again before the step. TCW-281's fixes are expected in `answering.tsx`, `kept.ts`, `prompt.ts` and `scripts/test_mod.py`, which this item does not change. One of them matters here: `putInPrompt` ends its text with a line break, so that a second 1 cannot join the last name. If it does not when you start, tell the lead.
 
-Steps 1 to 4 each start with tests that fail for the reason the step gives, and each is one commit. `python scripts/test_mod.py` passes after each, and the mod works. Paths in new tests go through the helpers of `testing.ts`, since the tests also run on Windows. Take the lock first: `lockf -k /tmp/mac-heavy-tests.lock python scripts/test_mod.py`.
+Steps 0 to 4 each start with tests that fail for the reason the step gives, and each is one commit. `python scripts/test_mod.py` passes after each, and the mod works. Paths in new tests go through the helpers of `testing.ts`, since the tests also run on Windows. Take the lock first: `lockf -k /tmp/mac-heavy-tests.lock python scripts/test_mod.py`.
 
 ## Settled in this plan
 
@@ -90,10 +90,22 @@ Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-2
 - **`turn.complete` and `$.ui.log` are known to 2.1.299.** `turn.complete` also comes for a subagent, with `agentId`. The mod has no other listener for it, and a second one without a matcher stops the whole mod from loading.
 - **What must outlive a call or a turn starts in `$.clock.after(0, ...)`.** Otherwise Claude Code can stop it, as `calls.ts` says.
 - **A drawing may not change an atom.** A key, a command, a listener or `$.clock.after` may.
-- **A permission question takes the keyboard from the pane at once,** also one of a subagent in the background after the turn. The next Enter answers it with "Yes", and so does a 1 on the final page. Ctrl+X, Tab does not bring the keyboard back while it waits. `tool.check` tells a mod of the question just before it, but not in a way that keeps the keyboard, so nothing is built on it.
+- **A permission question takes the keyboard from the pane at once,** also one of a subagent in the background after the turn. The next Enter answers it with "Yes", and so does a 1 on the final page. Ctrl+X, Tab does not bring the keyboard back while it waits. `tool.check` tells a mod of the question just before it, but not in a way that keeps the keyboard. A listener there can hold the question back for up to 10 seconds, which step 0 uses.
 - **Tests:** one test cannot register the same event twice, also not through `machine`. So new stand-ins go into `testing.ts`. `$.turn.complete(...)` and `ui.select({ key, value })` work in a test (2.1.358).
 
 ## Steps
+
+### 0. Hold a permission question back while the person uses the pane
+
+Rule 5 and criterion 11. It comes first, since it also mends the views that exist. A prototype and the programs that showed the fault and the remedy are in the lead session's scratch folder, `build281/permission/`; the lead gives the path.
+
+- **Create** `hooks/mod/holding.ts`: `noteKey($)`, called for each sign of a key in the pane, keeps the time in a variable of the file; `holdQuestions(on)` registers the one listener for `tool.check`. It calls `next(e)` first and gives back that very object. Only when its `decision` is "ask" and the pane has the keyboard does it wait, in steps of 100 ms by `$.clock.sleep`, until 1.5 seconds have passed since the last key and since it began to wait, or 8 seconds in all, or the pane lost the keyboard. Whatever fails while it waits ends the wait, and never the call.
+- **Find out first,** in the newest version, 2.1.325 and 2.1.299: which events tell of a key in each view. `ui.focus` comes for moves between fields and rows; letters come through `onInput`. Not known: Up and Down inside a `Select`, and scrolling a document with a `Button` that has the keyboard. Where no event comes, the least wait of 1.5 seconds is all there is, and the round names it. Do not listen for `ui.key`, which 2.1.299 does not know.
+- **Also find out:** whether the event names the pane that has the keyboard after a move by Ctrl+X, Tab; whether two questions at once, or one of a subagent, wait together; what Claude Code shows during the wait; and whether Escape or Ctrl+C still stops the turn then. If a wait can block the turn, stop and tell the lead.
+- **Change** `pane.tsx` (`followKeyboard`), `answering.tsx`, `browse.tsx` and later `choosing.tsx` to call `noteKey`; `register.tsx` registers `holdQuestions(on)` whenever the mod is on.
+- **Create** `hooks/mod/holding.test.ts`, with a clock of its own. All fail since nothing waits: "ask" with keys 0.5 seconds apart comes 1.5 seconds after the last, and after 8 seconds at the latest; "allow" and "deny" at once; nothing held without the keyboard in the pane; the same object is given back, also when the clock throws; leaving the pane ends the wait.
+- **Records:** the sentences that TCW-281 put in the guide on this limit change in step 7. The description of the setting `interface` and the capability `plugin/turn-the-interface-off` say that the question waits.
+- **Proof:** these tests, and in real sessions criterion 11 for the three views that exist. `/tcw-choices` follows in step 5.
 
 ### 1. Read the command
 
@@ -249,7 +261,7 @@ The entries of `tcw work docs` that fire, through the `documentation-sync` skill
 
 ## Limits to name in the round
 
-- A subagent in the background can ask for a permission while the list is open. The next Enter or 1 then answers that question with "Yes", and the command runs. A mod can learn of the question just before it comes, but cannot keep the keyboard.
+- A permission question that comes after a pause of 1.5 seconds, or after 8 seconds of keys, takes the keyboard from the pane. An Enter or a 1 pressed just then answers it with "Yes". With `/tcw-choices` only a subagent in the background can cause that.
 - Before 2.1.333 the choice and its answers are gone after resuming. The agent can ask again.
 - `tcw` is the first one on the `PATH` of Claude Code. A variable set in the command line, such as `TCW_PROJECT_X=… tcw work choice …`, is not passed on to the second run.
 - In PowerShell an apostrophe written `''` is left out of a note on screen.
@@ -268,3 +280,5 @@ What no test can show is in step 5, and the round records each as seen or not se
 | Criterion | 1       | 2    | 3       | 4       | 5       | 6    | 7    | 8       | 9    | 10  |
 | --------- | ------- | ---- | ------- | ------- | ------- | ---- | ---- | ------- | ---- | --- |
 | Step      | 2, 4, 5 | 3, 4 | 3, 4, 5 | 1, 3, 5 | 2, 4, 5 | 4, 5 | 4, 5 | 3, 4, 5 | 2, 4 | 4   |
+
+Criterion 11: steps 0 and 5.
