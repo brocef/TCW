@@ -278,8 +278,8 @@ An entry that your project inherits ends with "from" and the project that owns i
 that hold every word you type stay. The words can be in any part of what the list shows of an entry, in
 its heading or in its identifier, so `review billing` finds the items in review with that tag. Completed and
 discarded items are left out until you type a word; the last line says how many there are. Requests,
-descriptions and documents are not searched: `tcw work search`, `tcw taxonomy search` and
-`tcw capabilities search` do that.
+descriptions and documents are not searched. For the descriptions of terms and capabilities, use
+`tcw taxonomy search` and `tcw capabilities search`.
 
 | Key                              | What it does                                                             |
 | -------------------------------- | ------------------------------------------------------------------------ |
