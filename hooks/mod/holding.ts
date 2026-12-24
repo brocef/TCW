@@ -60,11 +60,13 @@ export function holdQuestions(on: On): void {
         if (verdict.decision === "ask" && e.tool_use_id !== undefined) {
             try {
                 const mode = await modeOf($)
+                // The approver is who can answer this call. The mode is the session's, and a
+                // subagent can have one of its own. Each version that tells the mode names
+                // the approver too; 2.1.299 does neither.
                 const isAsked =
-                    mode === "auto"
-                        ? isForPerson(e.tool, verdict)
-                        : // Claude Code refuses each such call there by itself.
-                          mode !== "dontAsk"
+                    mode === undefined ||
+                    (e.approver === "person" &&
+                        (mode !== "auto" || isForPerson(e.tool, verdict)))
                 if (isAsked)
                     await waitForPause($, next.signal, mode === undefined)
             } catch {
