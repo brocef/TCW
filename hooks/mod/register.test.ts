@@ -188,6 +188,20 @@ describe("the mod registers no command or tool and starts no program", () => {
         )
 
     test(
+        "with that setting turned off where a screen joined later, as in the desktop app",
+        { options: { interface: false } },
+        async ($, on) => {
+            const { did, clock, panes, closed } = machine(on, "/w/app", PROJECT)
+            panes.push("tcw")
+            await $.session.start(HEADLESS)
+            await $.session.attach(DESKTOP)
+            await clock.settle()
+            expect(closed).toEqual(["tcw"])
+            expect(did).toEqual([])
+        }
+    )
+
+    test(
         "with that setting off, and closes no pane when it has none",
         { options: { interface: false } },
         async ($, on) => {

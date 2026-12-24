@@ -425,6 +425,7 @@ export function drawPane(on: On, hasProgress: boolean): void {
                         await scrollToTop($)
                         await readPlace($)
                     },
+                    leaveKeyboard,
                 }
             )
         if ("ref" in place)

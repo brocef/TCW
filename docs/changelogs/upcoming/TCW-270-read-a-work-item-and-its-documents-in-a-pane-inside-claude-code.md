@@ -8,7 +8,7 @@
 
 - `hooks/mod/starting.ts` puts the keyboard where a view starts, for every view that a command opens. Claude Code keeps the keyboard's place in a pane by its number, and `autoFocus` does not change that when another view was there before. If the prompt has the keyboard, or the list to pick from comes later, this happens at a later drawing, unless the person moved the keyboard since. The "read again" button has another key when it stands after "back", so that Claude Code waits for the drawing in which it comes first.
 - With `interface` turned off in a running session, the mod closes its pane, and starts no program for that.
-- The line of keys (`keysLine` in `tools.tsx`) ends with what Escape does in every width.
+- The line of keys (`keysLine` in `tools.tsx`) ends with what Escape does. Where it is too long it says less of scrolling, and in the few rows above the prompt nothing of it.
 
 ## Changed
 

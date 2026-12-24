@@ -142,6 +142,8 @@ export type ListFrame = {
     /** Makes the pane take the whole window; null where it cannot. */
     grow: (() => Promise<unknown>) | null
     open: (id: string, place: Place) => Promise<void>
+    /** Says that the person moves the keyboard now, so that nothing else does. */
+    leaveKeyboard: () => void
 }
 
 /**
@@ -271,7 +273,10 @@ export async function drawList(
                     // The first matches are what the person looks for.
                     await scrollToTop($)
                 }}
-                onSubmit={() => goToFirst($)}
+                onSubmit={() => {
+                    frame.leaveKeyboard()
+                    return goToFirst($)
+                }}
             />
         </Box>
     )

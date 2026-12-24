@@ -353,6 +353,24 @@ describe("the line of keys ends with what Escape does", () => {
         expect(line).toBe(`${SHORT} · Esc: close`)
         expect(wrap).toBe("truncate-end")
     })
+
+    test("in a narrower one, without the keys that scroll", async ($, on) => {
+        expect((await lineIn($, on, 56, "inline"))[0]).toBe(
+            "Tab, Enter: open · Esc: close"
+        )
+    })
+
+    // Claude Code keeps three columns of those it says the pane has.
+    for (const [more, line] of [
+        [3, LONG],
+        [2, SHORT],
+    ] as const)
+        test(`with ${more} columns more than the line in full`, async ($, on) => {
+            const whole = `${LONG} · Esc: close`
+            expect((await lineIn($, on, whole.length + more, "full"))[0]).toBe(
+                `${line} · Esc: close`
+            )
+        })
 })
 
 describe("moving around", () => {

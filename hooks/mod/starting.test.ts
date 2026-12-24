@@ -105,6 +105,33 @@ describe("the mod puts the keyboard where a view starts", () => {
     }
 })
 
+test("Enter right behind a text goes to the first match, and the keyboard stays there", async ($, on) => {
+    const { begin, type, submit, text, clock, moves, ring } = views(on)
+    await begin($)
+    ring.refusal = "the focus moved meanwhile"
+    await type($, "tcw-browse")
+    // The drawing plans the move that was refused before.
+    await text($, DOCK)
+    ring.refusal = null
+    await submit($, "orders")
+    await clock.advance(LATER)
+    await clock.settle()
+    expect(moves.at(-1)).toMatch(/^keyboard to entry /)
+})
+
+test("a move that was refused is made up for each time, not only once", async ($, on) => {
+    const { begin, type, draw, moves, ring } = views(on)
+    await begin($)
+    for (const command of ["tcw-browse", "tcw-questions", "tcw-browse"]) {
+        ring.refusal = "the focus moved meanwhile"
+        await type($, command)
+        ring.refusal = null
+        moves.length = 0
+        await draw($)
+        expect(moves).toHaveLength(1)
+    }
+})
+
 describe("a list to pick from that comes after its view", () => {
     /** The picker is open, and the project's items are still being read. */
     async function early($: Engine, on: On) {

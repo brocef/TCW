@@ -78,8 +78,8 @@ formatted. Parents, children and blockers open the same way.
 - **Keys**, shown in the pane: `b` goes back, `r` reads the item again, Up, Down, Page Up
   and Page Down scroll. Escape gives the keyboard back to the prompt, and closes the
   whole-window view. The line of keys always ends with what Escape does. Where it is too
-  long it says less of scrolling, and beside the chat it may take a second row (added
-  2026-12-24).
+  long it says less of scrolling. Beside the chat it may take a second row, and in the few
+  rows above the prompt it then says nothing of scrolling (added 2026-12-24).
 - **Where the keyboard starts** (added 2026-12-24). In the picker it is on the list, also when
   that comes later than the pane, unless the person has moved it by then. In an item it is on
   "read again", where Enter opens nothing. Beside the chat the pane may have shown another

@@ -96,6 +96,7 @@ const CASES: [string, string, string[]][] = [
         [],
     ],
     ["what to plan", "/tcw:commands-plan-work so", [SORT]],
+    ["no finished one to plan", "/tcw:commands-plan-work drop", []],
     ["nothing in a sentence", "/tcw:commands-plan-work add so", []],
     ["what to work on alone", "/tcw:extras-autonomous-work so", [SORT]],
     ["a second item", "/tcw:extras-autonomous-work APP-1 so", [SORT]],

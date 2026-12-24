@@ -102,7 +102,8 @@ export type Keys = {
 
 /**
  * The line of keys, which ends with what Escape does. Where it is too long it says less of
- * scrolling. If that is too long as well it takes another row, but not in a few rows.
+ * scrolling. If that is too long as well it takes another row, and in a few rows, where it
+ * may not, it says nothing of scrolling.
  */
 export function keysLine(
     { Text }: Pick<Drawn, "Text">,
@@ -117,12 +118,15 @@ export function keysLine(
         ]
             .filter((part) => part !== "")
             .join(" · ")
-    const whole = lineOf(`${scroll}: scroll if there is more`)
+    const lines = [
+        lineOf(`${scroll}: scroll if there is more`),
+        lineOf(`${scroll}: scroll`),
+        ...(frame.isInline ? [lineOf("")] : []),
+    ]
+    const room = frame.columns - KEPT
     return (
         <Text dimColor wrap={frame.isInline ? "truncate-end" : "wrap"}>
-            {whole.length > frame.columns - KEPT
-                ? lineOf(`${scroll}: scroll`)
-                : whole}
+            {lines.find(({ length }) => length <= room) ?? lines.at(-1)}
         </Text>
     )
 }
