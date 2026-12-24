@@ -407,13 +407,17 @@ Type your answer there. The question you are at shows its background, and these 
 Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
 
 - **Sending.** In the prompt, each answer stands on a line of its own, such as `1.1. Yes`. Read them,
-  change what you like, and send them with Enter. Nothing is sent before that. Text you already
+  change what you like, and send them with Enter. Nothing is sent before that. The text ends with a line
+  break, so if you press 1 twice, the second 1 stands on a line of its own: delete it before you send. Text you already
   had in the prompt stays, and typing 1 again replaces the lines put there before. To do this, the
   plugin reads the prompt box, only when you type 1.
 - **What was sent.** A question counts as answered when a line of your message starts with its
   number and a point, also when you typed that line yourself. It then says when you answered,
   until Claude closes it. If your message did not have what you wrote in the list, the question
   shows that text. A question that Claude had closed already leaves the list then, with its answer.
+- **Taking a message back.** A message that you send while Claude works waits until Claude reads it, and
+  Up brings it back to the prompt. Its answers count as sent all the same, and the list has no copy of
+  them. If you delete the message there, answer its questions again.
 - **Your answers are kept** when you close the list, when you leave Claude Code and resume, and after
   `/clear` with `/tcw-questions back`. The first row above the prompt says how many you have not
   sent. If Claude Code is killed, what you typed in the last second is lost. Claude does not get an
@@ -421,13 +425,18 @@ Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
 - **When Claude closes a question** that you wrote an answer to, both stay at the end of the list until
   you send or remove the answer. To remove one, empty its field.
 - **Length.** Answers that you have not sent can have 8,000 characters together, and each counts
-  for 80 more. What goes beyond is cut, and the list says so.
+  for 80 more. What goes beyond is cut. The list says so under the question where that happened last,
+  and once you leave its field, the field shows only what was kept, which can be nothing.
   Type a longer text in the prompt.
 - **Going back in the conversation** brings back the answers as they were then.
 - **Answer in one terminal.** With one session open in two, each has its own list. Answers to the same
   question are joined, and the later one counts. But a question that only one of them has can go,
   together with its answer, when you send a message in the other. When the lists are near the longest
   they can be, a terminal may also leave the other's answers out.
+- **Look before you press Enter while Claude works.** While Claude or a subagent in the background works, a
+  permission question can come up and take the keyboard from the list. Enter or 1, meant for the list, then
+  answers it with "Yes". In Claude Code 2.1.358 the question waits once you have typed a letter in a field; in
+  2.1.299 and 2.1.325 it does not. The same can happen in `/tcw-browse` and `/tcw-work-item`.
 - **Work items** that questions are about are listed after the questions. Enter opens one, and `b`
   returns.
 

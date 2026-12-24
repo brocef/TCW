@@ -102,6 +102,23 @@ export function isJustTyped(number: string, text: string): boolean {
     return own.number === number && own.texts.has(text)
 }
 
+/** The questions whose fields may still show a text that was cut when it was kept. */
+const cutFields = new Set<string>()
+
+/**
+ * The questions, but for this one, whose fields must be drawn anew to show what was kept of
+ * their text. Each is named once for each time that its text was cut.
+ */
+export function takeCutFields(except: string | null): string[] {
+    const taken = [...cutFields].filter((number) => number !== except)
+    for (const number of taken) cutFields.delete(number)
+    return taken
+}
+
+export function hasCutFields(): boolean {
+    return cutFields.size > 0
+}
+
 let keeping: Promise<void> = Promise.resolve()
 
 /**
@@ -151,6 +168,8 @@ async function putTypedInList($: EngineInterface): Promise<void> {
         isCut = next.isCut
         return next.list
     })
+    if (isCut) cutFields.add(typed.number)
+    else cutFields.delete(typed.number)
     await update($, cut, (last) =>
         isCut ? typed.number : last === typed.number ? null : last
     )
