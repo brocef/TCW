@@ -127,6 +127,34 @@ describe("suggestions while an argument is typed", () => {
             expect(written(typed)).toEqual(expected)
         })
 
+    test("the most urgent items first, and those of one priority as listed", () => {
+        const of = (key: string, priority: string | null, stage = "spec") => ({
+            ...item(`${key}-x`, "Same words", stage),
+            priority,
+        })
+        const items = [
+            of("APP-1", null),
+            of("APP-2", "medium"),
+            of("APP-3", "highest", "completed"),
+            of("APP-4", "high"),
+            of("APP-5", "medium"),
+        ]
+        const list = { ...JIRA, items }
+        const open = ["APP-4", "APP-2", "APP-5", "APP-1"]
+        expect(written("/tcw:stage-prompt spec sam", list)).toEqual(open)
+        expect(written("/tcw-work-item sam", list)).toEqual([...open, "APP-3"])
+    })
+
+    test("the most urgent ones also when more match than are shown", () => {
+        const items = Array.from({ length: 40 }, (_, at) => ({
+            ...item(`APP-${at + 1}-x`, "Same words", "spec"),
+            priority: at === 39 ? "highest" : "low",
+        }))
+        const found = written("/tcw:commands-plan-work sam", { ...JIRA, items })
+        expect(found).toHaveLength(30)
+        expect(found[0]).toBe("APP-40")
+    })
+
     test("every stage that has instructions, by its first letter", () => {
         const all = STAGES.split(" ")
         const found = [..."irspqm"].flatMap((letter) =>

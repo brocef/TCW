@@ -54,6 +54,15 @@ export type Listing = {
     finished: number
 }
 
+/** The items with the most urgent first, and those of one priority in the order they had. */
+export function byPriority(items: ListedItem[]): ListedItem[] {
+    return [...items].sort(
+        (one, other) =>
+            placeIn(PRIORITIES, one.priority) -
+            placeIn(PRIORITIES, other.priority)
+    )
+}
+
 /** The project's items under their stages, the most urgent first. */
 export function workListing(list: ItemList, find: string): Listing {
     const words = wordsOf(find)
@@ -61,13 +70,8 @@ export function workListing(list: ItemList, find: string): Listing {
         words.length > 0
             ? list.items
             : list.items.filter((item) => !isFinished(item))
-    const byPriority = [...items].sort(
-        (one, other) =>
-            placeIn(PRIORITIES, one.priority) -
-            placeIn(PRIORITIES, other.priority)
-    )
     const byId = new Map(list.items.map((item) => [item.id, item]))
-    const groups = groupsOf(byPriority, ({ stage }) => stage)
+    const groups = groupsOf(byPriority(items), ({ stage }) => stage)
         .sort(([one], [other]) => placeIn(STAGES, one) - placeIn(STAGES, other))
         .map(([title, items]) => ({
             title,
@@ -245,7 +249,7 @@ function fromOwner(owner: string, project: string | null): string {
 /** Each text on one line, without those that say nothing. */
 function linesOf(...texts: string[]): string[] {
     return texts
-        .map((text) => clean(text).replace(/\s*\n\s*/g, " "))
+        .map((text) => clean(text).replace(/\s*[\n\t]\s*/g, " "))
         .filter((text) => text !== "")
 }
 

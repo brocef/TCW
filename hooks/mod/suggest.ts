@@ -9,7 +9,7 @@ import {
     pathOf,
     readItemsIfNone,
 } from "./items"
-import { LIST_NAMES } from "./lists"
+import { LIST_NAMES, byPriority } from "./lists"
 import { isActive } from "./project"
 import { clean, cutTo } from "./texts"
 import type { ItemList, ListedItem } from "./types"
@@ -138,8 +138,10 @@ function itemsLike(
     items: ListedItem[],
     isWanted: (item: ListedItem) => boolean
 ): PromptAutocompleteSuggestion[] {
-    return items
-        .filter((item) => isWanted(item) && isLike(token, item))
+    // Tab takes the first one, so the most urgent is first, as in `/tcw-browse`.
+    return byPriority(
+        items.filter((item) => isWanted(item) && isLike(token, item))
+    )
         .slice(0, MOST_ROWS)
         .map(({ id, key, stage, title }) => ({
             text: key ?? pathOf(id),

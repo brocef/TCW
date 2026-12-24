@@ -114,6 +114,11 @@ describe("the work list", () => {
         expect(drawn(workListing(list, ""))).toEqual(["spec · 1", "In files"])
     })
 
+    test("has a title with tabs on one line", () => {
+        const list = listOf(item("APP-1-x", { title: "Sort\tby\n\tname" }))
+        expect(drawn(workListing(list, ""))[1]).toBe("APP-1  Sort by name")
+    })
+
     test("opens each item by its full identifier", () => {
         const [entry] =
             workListing(listOf(item("APP-1-x")), "").groups[0]?.entries ?? []

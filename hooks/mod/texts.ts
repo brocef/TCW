@@ -72,7 +72,7 @@ export function nameOf(list: ItemList, id: string): string {
 
 /** Characters that take two columns of a terminal: those of East Asia, and emoji. */
 const WIDE =
-    /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u
+    /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]|\p{Emoji_Presentation}/u
 
 /** A text on one line of a terminal, ending in "…" where it is longer. */
 export function cutTo(text: string, columns: number): string {
