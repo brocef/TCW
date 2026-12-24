@@ -65,18 +65,18 @@ Steps 0 to 4 each start with tests that fail for the reason the step gives, and 
 
 The whole design was built as a throwaway mod and driven in sessions. It is outside the repository, in the lead session's scratch folder, and the lead gives its path: `v1/hooks/mod/` is the mod, `trial/` holds the programs that drove it, and `out/` what they printed. Take the behaviour from it, and not the code as it stands: it crams its lines, has one test, and differs from this plan here:
 
-| The prototype                                                 | This plan                                                                       |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| keeps all in one file, `choosing.tsx`                         | three files                                                                     |
-| keeps answers by the item's full identifier                   | a list in the order of the items, which is shorter                              |
-| keeps an answer when the item's note has changed              | not then                                                                        |
-| names an item in the label as the agent gave it               | by its key or its short name                                                    |
-| allows 45,000 characters and any number of items              | 25,000 and 200                                                                  |
-| always goes to the first rows of a long list                  | to the rows that hold the answer given before                                   |
-| has no setting, no line with the keys, and no "No answer yet" | has them                                                                        |
-| takes every `{` or `~` for something it cannot read           | only where the shell would change it (step 1)                                   |
-| logs with `$.ui.log(..., { to: "debug" })`                    | the one `$.ui.log` is the line for the person                                   |
-| says that a newer one was asked also when it is the same      | not then                                                                        |
+| The prototype                                                 | This plan                                          |
+| ------------------------------------------------------------- | -------------------------------------------------- |
+| keeps all in one file, `choosing.tsx`                         | three files                                        |
+| keeps answers by the item's full identifier                   | a list in the order of the items, which is shorter |
+| keeps an answer when the item's note has changed              | not then                                           |
+| names an item in the label as the agent gave it               | by its key or its short name                       |
+| allows 45,000 characters and any number of items              | 25,000 and 200                                     |
+| always goes to the first rows of a long list                  | to the rows that hold the answer given before      |
+| has no setting, no line with the keys, and no "No answer yet" | has them                                           |
+| takes every `{` or `~` for something it cannot read           | only where the shell would change it (step 1)      |
+| logs with `$.ui.log(..., { to: "debug" })`                    | the one `$.ui.log` is the line for the person      |
+| says that a newer one was asked also when it is the same      | not then                                           |
 
 ## What the building changed
 
@@ -158,19 +158,19 @@ Rule 5 and criterion 11. It comes first, since it also mends the views that exis
     - new `choiceCommand(text): string[] | "unreadable" | null`: the arguments of `tcw` for the last `tcw … work choice …` in a shell command. Like `stageCommands` it uses `programOf` and the test for the name `tcw`. Options of `tcw` itself, such as `-C`, may stand before `work`. It passes over a command with `-h` or `--help`, and one that is sure to name fewer than two items: all its words are certain, or the only uncertain ones are in double quotes and are one word each. `"${X[@]}"` and `"$@"` may be several, and so may anything uncertain outside quotes. So `readQuoted` also says whether a text may be several words. `"unreadable"`: a word is not certain, a `cd`, `chdir`, `sl`, `pushd`, `popd`, `Set-Location` or `Push-Location` stood before it, or it has `--`, after which `--json` would be taken for an item.
 - **Change** `hooks/mod/commands.test.ts`, one test for each line of the table. They fail since `choiceCommand` does not exist; the last two also hold what `stageCommands` gives today, and pass before and after:
 
-    | Command                                                                                          | Result                                  |
-    | ------------------------------------------------------------------------------------------------ | --------------------------------------- |
-    | plain; `-C ../x`; `/v/bin/tcw`; piped into `tail -1`; `time tcw …`                               | its arguments, without the pipe         |
-    | `'APP-1=It'\''s $5'`, `"APP-2=A note, 5 $"`, 40 items over 40 lines, `APP-1=two\ words`          | its arguments, the notes as written     |
-    | two choices in one line                                                                          | the last                                |
-    | `{ tcw work choice pick-items APP-1 APP-2; }`                                                    | its arguments                           |
-    | among two items or more: `$ITEMS`, `"$ITEMS"`, `"APP-1=$(date)"`, a backquote, `APP-*`, `APP-{1,2}`, `~/x`                | `"unreadable"`                          |
-    | `cd sub && tcw …`; `pushd`; `-- APP-1 APP-2`; a PowerShell line that goes on with a backquote    | `"unreadable"`                          |
-    | `run-stages "$ITEM"`; `pick-items "APP-1=$(date)"`                                               | null: one item                          |
-    | `pick-items "$@"`; `pick-items "${X[@]}"`; `pick-items $ITEM`                                    | `"unreadable"`                          |
-    | one item; no item; `--help`; `echo "tcw work choice …"`; the words in a heredoc or a comment     | null                                    |
-    | `APP_X=$HOME; tcw work choice pick-items APP-1 APP-2`                                            | its arguments: another program's words  |
-    | `cd $X && tcw work advance APP-1`; `tcw work stage prompt spec "$ITEM"`                          | `stageCommands` as before               |
+    | Command                                                                                                    | Result                                 |
+    | ---------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+    | plain; `-C ../x`; `/v/bin/tcw`; piped into `tail -1`; `time tcw …`                                         | its arguments, without the pipe        |
+    | `'APP-1=It'\''s $5'`, `"APP-2=A note, 5 $"`, 40 items over 40 lines, `APP-1=two\ words`                    | its arguments, the notes as written    |
+    | two choices in one line                                                                                    | the last                               |
+    | `{ tcw work choice pick-items APP-1 APP-2; }`                                                              | its arguments                          |
+    | among two items or more: `$ITEMS`, `"$ITEMS"`, `"APP-1=$(date)"`, a backquote, `APP-*`, `APP-{1,2}`, `~/x` | `"unreadable"`                         |
+    | `cd sub && tcw …`; `pushd`; `-- APP-1 APP-2`; a PowerShell line that goes on with a backquote              | `"unreadable"`                         |
+    | `run-stages "$ITEM"`; `pick-items "APP-1=$(date)"`                                                         | null: one item                         |
+    | `pick-items "$@"`; `pick-items "${X[@]}"`; `pick-items $ITEM`                                              | `"unreadable"`                         |
+    | one item; no item; `--help`; `echo "tcw work choice …"`; the words in a heredoc or a comment               | null                                   |
+    | `APP_X=$HOME; tcw work choice pick-items APP-1 APP-2`                                                      | its arguments: another program's words |
+    | `cd $X && tcw work advance APP-1`; `tcw work stage prompt spec "$ITEM"`                                    | `stageCommands` as before              |
 
 - **Proof:** these tests. The reading part of criterion 4.
 
@@ -226,13 +226,13 @@ The riskiest step. All it needs is there and tested. The parts are one commit: t
     - **on each:** `withoutKeyboard` when it has no keyboard, but not on the final page while `put` equals the text: it tells the person to empty the prompt, which then holds their answers. `answering.tsx` leaves it out in the same case. And the line on a newer choice when `next` is not null: for `"unreadable"`, the sentence that it cannot be shown here.
 - **In the same file** `putChoice($, close)`: `messageOf`, then `putInPrompt($, text, put)`, then `said`; `put` unless it was refused; `putAt` the time when it is in, and null when `unknown`; and `visits`. It closes the pane where that covers the prompt. As `putAnswers` in `answering.tsx`, it does nothing while one is under way. The sentences:
 
-    | `said`                             | Sentence                                                                                                  |
-    | ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
-    | `refused`                          | Claude Code did not take them now. Press 1 to try again, or type this in the prompt:                      |
-    | `unknown`                          | Claude Code did not say whether it took them. Look in the prompt first.                                   |
-    | else, with `putAt` set and `put` equal to the text | Put in the prompt at 14:05. If it is still there, Enter sends it.                                         |
-    | else, with `putAt` set             | Put in the prompt at 14:05. You changed an answer since. 1 puts the new text there.                       |
-    | no answer                          | (the line to type in says "No answer yet")                                                                |
+    | `said`                                             | Sentence                                                                             |
+    | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
+    | `refused`                                          | Claude Code did not take them now. Press 1 to try again, or type this in the prompt: |
+    | `unknown`                                          | Claude Code did not say whether it took them. Look in the prompt first.              |
+    | else, with `putAt` set and `put` equal to the text | Put in the prompt at 14:05. If it is still there, Enter sends it.                    |
+    | else, with `putAt` set                             | Put in the prompt at 14:05. You changed an answer since. 1 puts the new text there.  |
+    | no answer                                          | (the line to type in says "No answer yet")                                           |
 
 - **Change** `hooks/mod/noticing.ts`: `tellOfChoice(on)`, the one listener for `turn.complete`. It calls `next(e)` first. For the main conversation it starts, with `$.clock.after(0, ...)`, a function that waits for `reading`, and when `isToTell` is set, unsets it and calls `$.ui.log("To answer from a list, type /tcw-choices")`. So a slow `tcw` does not hold up the end of the turn.
 - **Change** `hooks/mod/pane.tsx`: `addChoicesCommand`, without `immediate`, described as "Answer what Claude asked about several items, from a list"; `openChoices(on)`, as `openQuestions`, with the text of `openChoice` when there is one; `place.kind === "choice"` in the drawing; `ROWS_WANTED` also for it; `closeOn` takes `"choice"`.
@@ -260,22 +260,22 @@ The riskiest step. All it needs is there and tested. The parts are one commit: t
 
 In simulated terminals, with clean settings and a stand-in for the model. Take the programs of the trial and point them at the new code. The project and the `tcw` that they use are in `setup/` beside `trial/`. The lead gives the folder of the older versions of Claude Code, whose path is in `trial/c.py`. No window of any program is opened. Record each command and what the screen showed. "Old" is 2.1.299 and 2.1.325.
 
-| Criteria | What to run                                                                                                                                                                                       | Program              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| 1, 5, 6  | newest, old and 2.1.337 at 80x24 in both display modes and at 160x50 in fullscreen display mode; the newest at 160x50 in the default one                                                           | `flow.py`, `all.sh`  |
-| 4        | newest, old; add the command run by a subagent                                                                                                                                                    | `hear.py`            |
-| 5        | a project with ten long options, at 80x24, in newest and old                                                                                                                                      | `many.py`            |
-| 5        | one item without an answer, an answer taken away again; the model does not get the dim line                                                                                                       | `none.py`            |
-| 7        | beside the chat with text in the prompt; a newer choice while the pane is open; the same again                                                                                                    | `rest.py`            |
-| 7        | the command typed while Claude works, with a permission question in that turn: the list opens only after the turn. In 2.1.299, 2.1.325 and the newest | `queued.py` |
-| 7        | a background subagent asks for a permission while the list is open, then Enter, and 1 on the final page (`KEY=enter`, `KEY=1`): what each answers, whether the command ran, and that the answers given before are still there. In 2.1.299, 2.1.325 and the newest | `back.py` |
-| 8        | `/exit`, a kill, `/compact`, `/clear` and `/resume`, in the newest, 2.1.333 and old; TCW-271's list near its limit beside it                                                                      | `keep.py`, `big.py`  |
-| 3        | `choices` off, `interface` off, `claude -p`, and a folder outside TCW: no line, no command, and one `tcw work choice` in the log of a `tcw` that writes down its runs                              | new                  |
-| 1, 5     | a project with ticket keys, through a small `tcw` that prints a list with keys and hands `work choice` on: keys in the line, on the final page and in the message                                  | new                  |
-| 5        | three items without keys, named by full identifiers of 60 characters or more that differ at the end, at 80x24, in newest and old: the line above the list tells them apart by note or title | new |
-| 6        | 1 twice, 0.05, 0.15 and 0.3 seconds apart, and held for a second, in the box and beside the chat, in newest and old: the message is whole, nothing is sent | new |
-| 4        | a choice answered in part, then asked again with one note changed: that item has no answer and the list opens there | new |
-| others   | `/tcw-work-item`, `/tcw-questions`, `/tcw-progress` and `/tcw-browse` once each, since `pane.tsx` and `calls.ts` changed                                                                          | those of TCW-281     |
+| Criteria | What to run                                                                                                                                                                                                                                                       | Program             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 1, 5, 6  | newest, old and 2.1.337 at 80x24 in both display modes and at 160x50 in fullscreen display mode; the newest at 160x50 in the default one                                                                                                                          | `flow.py`, `all.sh` |
+| 4        | newest, old; add the command run by a subagent                                                                                                                                                                                                                    | `hear.py`           |
+| 5        | a project with ten long options, at 80x24, in newest and old                                                                                                                                                                                                      | `many.py`           |
+| 5        | one item without an answer, an answer taken away again; the model does not get the dim line                                                                                                                                                                       | `none.py`           |
+| 7        | beside the chat with text in the prompt; a newer choice while the pane is open; the same again                                                                                                                                                                    | `rest.py`           |
+| 7        | the command typed while Claude works, with a permission question in that turn: the list opens only after the turn. In 2.1.299, 2.1.325 and the newest                                                                                                             | `queued.py`         |
+| 7        | a background subagent asks for a permission while the list is open, then Enter, and 1 on the final page (`KEY=enter`, `KEY=1`): what each answers, whether the command ran, and that the answers given before are still there. In 2.1.299, 2.1.325 and the newest | `back.py`           |
+| 8        | `/exit`, a kill, `/compact`, `/clear` and `/resume`, in the newest, 2.1.333 and old; TCW-271's list near its limit beside it                                                                                                                                      | `keep.py`, `big.py` |
+| 3        | `choices` off, `interface` off, `claude -p`, and a folder outside TCW: no line, no command, and one `tcw work choice` in the log of a `tcw` that writes down its runs                                                                                             | new                 |
+| 1, 5     | a project with ticket keys, through a small `tcw` that prints a list with keys and hands `work choice` on: keys in the line, on the final page and in the message                                                                                                 | new                 |
+| 5        | three items without keys, named by full identifiers of 60 characters or more that differ at the end, at 80x24, in newest and old: the line above the list tells them apart by note or title                                                                       | new                 |
+| 6        | 1 twice, 0.05, 0.15 and 0.3 seconds apart, and held for a second, in the box and beside the chat, in newest and old: the message is whole, nothing is sent                                                                                                        | new                 |
+| 4        | a choice answered in part, then asked again with one note changed: that item has no answer and the list opens there                                                                                                                                               | new                 |
+| others   | `/tcw-work-item`, `/tcw-questions`, `/tcw-progress` and `/tcw-browse` once each, since `pane.tsx` and `calls.ts` changed                                                                                                                                          | those of TCW-281    |
 
 - **Traps of the programs:** start with `--permission-mode default`, since without it a session begins in auto mode, which cannot work with the stand-in. A command with `export` or a variable brings a permission question, which must be answered before `/tcw-choices` is typed. In fullscreen display mode an earlier answer of the command is still on screen, so look for the last match.
 - **Not run:** VS Code and the desktop app. They open windows, so nobody runs them without the user's yes to the lead. Windows gets the mod's tests only.
