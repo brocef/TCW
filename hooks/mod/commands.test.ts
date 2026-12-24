@@ -245,6 +245,11 @@ const CHOICES: [string, ReturnType<typeof choiceCommand>][] = [
         `tcw work choice pick-items \\\n${FORTY.map((one) => `    '${one}'`).join(" \\\n")}`,
         pick(...FORTY),
     ],
+    // The shell takes a backslash at the end of a line away, and the line break with it.
+    [
+        'tcw work choice pick-items "APP-1=A long \\\nnote" "APP-2=x\\\\\n"',
+        pick("APP-1=A long note", "APP-2=x\\\n"),
+    ],
     // The last one counts, and one about fewer than two items does not.
     [
         `${TWO}; tcw work choice settle-audit APP-3 APP-4`,

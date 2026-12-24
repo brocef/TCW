@@ -190,6 +190,8 @@ function programsIn(text: string): Simple[] {
             )
                 doubt = "text"
             if (isInner()) quoted += readInner()
+            // The shell takes both away, and the line goes on.
+            else if (text.startsWith("\\\n", at)) at += 2
             else {
                 const isEscaped = /^\\["$`\\]/.test(text.slice(at, at + 2))
                 quoted += text[at + (isEscaped ? 1 : 0)] ?? ""
