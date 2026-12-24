@@ -78,7 +78,8 @@ export const TERMINAL = {
  * item in hand and what the mod knows of the conversation, or the one named, as Claude Code does for one it
  * swaps in. `goBackTo` gives the list as it was after that many changes, as going
  * back in a conversation does. `give` puts a value where the mod reads it, as a person who
- * types does, and `listNow` is the question list as the mod last kept it. What is
+ * types does, and `listNow` is the question list as the mod last kept it; `cutNow` is the number of the question whose
+ * answer it cut last. What is
  * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
  * and "write" and "mkdir" where files can still be read. The files whose paths are in
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
@@ -138,6 +139,7 @@ export function machine(
         answer: () => "ENOENT",
     }
     const changes: unknown[] = []
+    let cut: string | null = null
     const swapped = new Map<string, unknown>()
     const give = (key: "questions" | "typing" | "cut", value: unknown) => {
         // The shape is the one that `atom` is given in kept.ts.
@@ -249,6 +251,7 @@ export function machine(
     })
     on("state.set", { plugin: "tcw", key: EMPTIED }, (_, e, next) => {
         swapped.delete(e.key)
+        if (e.key === "cut") cut = (e.value as { value: string | null }).value
         if (e.key === "questions") changes.push(e.value)
         return next(e)
     })
@@ -344,6 +347,7 @@ export function machine(
         give,
         listNow: () =>
             (changes.at(-1) as { value: QuestionList } | undefined)?.value,
+        cutNow: () => cut,
         goBackTo: (count: number) => {
             swapped.set("questions", changes[count - 1])
         },

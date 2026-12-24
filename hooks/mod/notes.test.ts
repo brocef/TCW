@@ -378,7 +378,7 @@ describe("the answers written in the view", () => {
         expect(answers()).toEqual([{ at: now, text: "Yes" }, undefined])
     })
 
-    test("to a closed question are sent though nothing waits and no note is given", async ($, on) => {
+    test("to a closed question are sent though nothing waits, and stay without their number", async ($, on) => {
         const { say, close, answers, now } = await typed($, on, "1.1", "Yes")
         await say($, "Go on.")
         await close(
@@ -387,7 +387,6 @@ describe("the answers written in the view", () => {
             { number: "1.2", as: "answered" }
         )
         expect(answers()?.[0]).toEqual({ at: now, text: "Yes" })
-        // It names no question the way that a note is given for.
         const { context } = await say($, "Hello.")
         expect(context).toBeUndefined()
         expect(answers()?.[0]).toEqual({ at: now, text: "Yes" })

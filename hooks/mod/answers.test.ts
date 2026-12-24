@@ -460,6 +460,15 @@ describe("the answers of two lists are joined", () => {
         ).toEqual({ "1.1": { at: 5 } })
     })
 
+    test("and marks make room for one that was not sent", () => {
+        const message = range(2, 160).map((number) => `${number}. Yes`)
+        const mine = withSent(fullList(), message.join("\n"), 5)
+        const theirs = answered(fullList(), "1.1", "a".repeat(7900), 1)
+        const joined = joinAnswers(mine, theirs)
+        expect(answerOf(joined, "1.1")?.text).toBe("a".repeat(7900))
+        expect(sizeOf(joined)).toBeLessThanOrEqual(LARGEST_WITH_ANSWERS)
+    })
+
     test("not at all where the list would get too long to be read", () => {
         const mine = answered(fullList(), "1.1", "a".repeat(7900), 1)
         const theirs = answered(fullList(), "1.2", "b".repeat(7900), 1)

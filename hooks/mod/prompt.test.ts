@@ -31,7 +31,12 @@ describe("the answers are put in the prompt", () => {
         expect(box.text).toBe(LINES)
     })
 
-    for (const text of ["Also, thanks.", "[Pasted text #1 +39 lines]", " "])
+    for (const text of [
+        "Also, thanks.",
+        "One.\n\nTwo.",
+        "[Pasted text #1 +39 lines]",
+        " ",
+    ])
         test(`on a new line after ${JSON.stringify(text)}`, async ($, on) => {
             const { box, put } = boxWith(on, text)
             expect(await put($, LINES)).toBe("in")

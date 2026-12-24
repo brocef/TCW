@@ -15,11 +15,14 @@ const FOLDER = "/home/u/.claude/tcw-questions"
 function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
     const beneath = machine(on, () => json({ items: [] }), "/w/app", env)
     const { clock, files, setId, forget } = beneath
-    on("prompt.submit", (_, e) =>
-        e.text === "Refused."
+    /** What happens while a message is on its way. */
+    const sending = { then: () => {} }
+    on("prompt.submit", (_, e) => {
+        sending.then()
+        return e.text === "Refused."
             ? { drop: "no" }
             : { text: e.text, context: e.context }
-    )
+    })
     on("session.end", (_, e) => ({ sessionId: e.sessionId }))
     const start = async ($: Engine) => {
         await $.session.start(TERMINAL)
@@ -106,6 +109,7 @@ function session(on: On, env: Record<string, string> = { HOME: "/home/u" }) {
         file(id)?.list.questions.map(({ number, state }) => [number, state])
     return {
         ...beneath,
+        sending,
         start,
         ask,
         close,
@@ -1653,6 +1657,22 @@ describe("the answers", () => {
         expect(file()?.writer).not.toBe("another")
     })
 
+    test("go into the list that another terminal wrote last, also where this one's is newer", async ($, on) => {
+        const { type, close, end, broken, elsewhere, inFile, states } =
+            await asked($, on)
+        broken.add("write")
+        await close($, "1.2")
+        broken.delete("write")
+        elsewhere()
+        type("1.1", "Yes")
+        await end($)
+        expect(inFile()).toEqual({ "1.1": "Yes" })
+        expect(states()).toEqual([
+            ["1.1", "open"],
+            ["1.2", "open"],
+        ])
+    })
+
     test("leave another terminal's file as it is when none was typed", async ($, on) => {
         const { end, elsewhere, file } = await asked($, on)
         elsewhere(written("1.1", "There"))
@@ -1679,6 +1699,115 @@ describe("the answers", () => {
         await end($)
         expect(next).toBe(null)
         expect(inFile()).toEqual({ "1.1": "Yes" })
+    })
+
+    test("that are being put in the list are there before the end is noted", async ($, on) => {
+        let holding: Promise<void> | null = null
+        let isHeld = false
+        on(
+            "state.set",
+            { plugin: "tcw", key: "questions" },
+            async (_, e, next) => {
+                if (holding !== null) {
+                    isHeld = true
+                    await holding
+                }
+                return next(e)
+            }
+        )
+        const { type, say, inFile, clock } = await asked($, on)
+        type("1.1", "Yes")
+        let release = () => {}
+        holding = new Promise((done) => {
+            release = done
+        })
+        const sending = say($)
+        while (!isHeld) await clock.settle()
+        // The text is no longer what is being typed, and not yet in the list.
+        const ending = $.session
+            .end({
+                reason: "clear",
+                sessionId: "s1",
+                resume: { id: "s1" },
+            } as never)
+            .then(() => inFile())
+        await clock.settle()
+        holding = null
+        release()
+        expect(await ending).toEqual({ "1.1": "Yes" })
+        await sending
+    })
+
+    test("that are too long are noted as cut until they fit", async ($, on) => {
+        const { type, save, cutNow, inFile } = await asked($, on)
+        type("1.1", "x".repeat(9000))
+        await save($)
+        expect(cutNow()).toBe("1.1")
+        expect(inFile()).toEqual({ "1.1": "x".repeat(7920) })
+        // It stays noted while another one is answered.
+        type("1.2", "")
+        await save($)
+        expect(cutNow()).toBe("1.1")
+        type("1.1", "Yes")
+        await save($)
+        expect(cutNow()).toBe(null)
+    })
+
+    test("sent while another terminal writes the file are in it with those of the other", async ($, on) => {
+        const { say, sending, elsewhere, file, put, inFile, here } =
+            await asked($, on)
+        const time = file()?.list.changed
+        sending.then = () => {
+            elsewhere(written("1.2", "There"))
+            put({ ...file(), isEnded: true })
+        }
+        await say($, "1.1. Yes")
+        expect(inFile()).toEqual({ "1.1": "no longer", "1.2": "There" })
+        expect(here()).toEqual({ "1.1": "no longer", "1.2": "There" })
+        expect(file()?.list.changed).toBe(time)
+        expect(file()?.isEnded).toBe(false)
+        expect(file()?.writer).not.toBe("another")
+    })
+
+    test("sent after a change that could not be written bring that change to the file", async ($, on) => {
+        const { say, close, sending, broken, inFile, states } = await asked(
+            $,
+            on
+        )
+        broken.add("write")
+        await close($, "1.2")
+        sending.then = () => {
+            broken.delete("write")
+        }
+        expect(states()).toEqual([
+            ["1.1", "open"],
+            ["1.2", "open"],
+        ])
+        await say($, "1.1. Yes")
+        expect(inFile()).toEqual({ "1.1": "no longer" })
+        expect(states()).toEqual([
+            ["1.1", "open"],
+            ["1.2", "answered"],
+        ])
+    })
+
+    test("of this terminal's own file do not come back with a message sent after going back", async ($, on) => {
+        const { type, save, say, inFile, goBackTo } = await asked($, on)
+        type("1.1", "Yes")
+        await save($)
+        goBackTo(1)
+        await say($)
+        expect(inFile()).toEqual({})
+    })
+
+    test("stay out of a file of a newer TCW", async ($, on) => {
+        const { start, give, put, files } = session(on)
+        put({ ...LEFT, session: "s1", shape: 2 })
+        const [last] = [...files.values()]
+        give("questions", LEFT.list)
+        give("typing", { number: "1.2", text: "Yes" })
+        await start($)
+        expect([...files.values()]).toEqual([last])
     })
 
     test("of another terminal are there after a question is added, but not to the one being typed in", async ($, on) => {

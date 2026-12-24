@@ -364,12 +364,16 @@ describe("the answer to a question that is closed", () => {
     })
 
     test("is listed after the questions that wait, by number", () => {
+        const { questions, ...rest } = thirty()
         const list = close(
-            withAnswers(thirty(), {
-                "1.10": { at: 3, text: "Yes" },
-                "1.2": { at: 4, text: "Yes" },
-                "1.4": { at: 4 },
-            }),
+            withAnswers(
+                { ...rest, questions: questions.reverse() },
+                {
+                    "1.10": { at: 3, text: "Yes" },
+                    "1.2": { at: 4, text: "Yes" },
+                    "1.4": { at: 4 },
+                }
+            ),
             "1.10",
             "1.4",
             "1.2",
@@ -466,7 +470,7 @@ describe("a list as long as may be kept", () => {
 
     test("gives up marks, the oldest first, and then the texts that a message did not have", () => {
         const { list } = full()
-        const list160 = (answers: Record<string, Answer>, spare: number) => {
+        const ofLength = (answers: Record<string, Answer>, spare: number) => {
             const filled = withAnswers(list, answers)
             const [first, ...rest] = filled.questions
             const missing = LARGEST_WITH_ANSWERS + spare - sizeOf(filled)
@@ -486,7 +490,7 @@ describe("a list as long as may be kept", () => {
             "1.6": { at: 4, sentAt: 4, missed: "Never" },
         }
         const left = (spare: number) =>
-            fitted(list160(answers, spare)).questions.flatMap(
+            fitted(ofLength(answers, spare)).questions.flatMap(
                 ({ number, answer }) => (answer === undefined ? [] : [number])
             )
         const all = ["1.2", "1.3", "1.4", "1.5", "1.6"]
@@ -498,7 +502,7 @@ describe("a list as long as may be kept", () => {
         expect(left(mark + 1)).toEqual(["1.2", "1.3", "1.6"])
         expect(left(mark + 20)).toEqual(["1.2", "1.6"])
         expect(left(500)).toEqual(["1.2"])
-        const fits = list160(answers, 0)
+        const fits = ofLength(answers, 0)
         expect(fitted(fits)).toBe(fits)
     })
 })
@@ -552,6 +556,54 @@ describe("the questions a text names", () => {
 
     test("are none for a number that stands for nothing", () => {
         expect(named("1. Yes, 4.4 and 1.30.1")).toEqual([])
+    })
+})
+
+describe("a list as long as can be read back, for its answers", () => {
+    /** Three questions. The answer to 1.1, which was not sent, takes all that is left. */
+    const filled = (answers: Record<string, Answer>) => {
+        const { list } = added(NO_QUESTIONS, {
+            questions: texts("A?", "B?", "C?"),
+        })
+        const withText = (text: string) =>
+            withAnswers(list, { ...answers, "1.1": { at: 1, text } })
+        const room = LARGEST_WITH_ANSWERS - sizeOf(withText(""))
+        return withText("k".repeat(room))
+    }
+    const more = { group: "1", questions: texts("More?") }
+    const assumed = [{ number: "1.3", as: "assumed", assumption: "Yes" }]
+
+    test("gives up what a message did not have for each change", () => {
+        const missed = "m".repeat(500)
+        const list = filled({ "1.2": { at: 2, sentAt: 2, missed } })
+        const adding = addQuestions(list, more, {})
+        const assuming = closeQuestions(list, assumed)
+        const joining = joinQuestions(list, nested(), "s1", {})
+        expect(adding.problem).toBe(null)
+        expect(assuming.problems).toEqual([])
+        expect(joining.problem).toBe(null)
+        for (const changed of [
+            adding.list,
+            assuming.list,
+            joining.list,
+            close(list, "1.3"),
+        ]) {
+            expect(changed).not.toBe(list)
+            expect(sizeOf(changed)).toBeLessThanOrEqual(LARGEST_WITH_ANSWERS)
+            const [first, second] = changed.questions
+            expect(first).toEqual(list.questions[0])
+            expect(second?.answer).toBe(undefined)
+        }
+    })
+
+    test("takes nothing more from agents when it has no mark to give up", () => {
+        const list = filled({})
+        expect(addQuestions(list, more, {}).problem).toContain("is full")
+        expect(closeQuestions(list, assumed).problems[0]).toContain("is full")
+        expect(joinQuestions(list, nested(), "s1", {}).problem).toContain(
+            "too long"
+        )
+        expect(close(list, "1.3").questions[2]?.state).toBe("answered")
     })
 })
 
@@ -770,8 +822,10 @@ describe("questions of another conversation", () => {
         expect(removed.problem).toBe(null)
         expect(removed.closed).toEqual(["3.1.1"])
         expect(removed.numbers).toEqual(["3.1.2", "3.1.3.1", "3.2.1"])
-        // Without answers that came along there is nothing to refuse.
-        const none = joinQuestions(full, nested(), "s1", {})
+        // Two terminals can have joined more than 8,000 here. Without an answer that comes
+        // along that is no reason to refuse.
+        const long = here({ at: 1, text: "m".repeat(10_000) })
+        const none = joinQuestions(long, nested(), "s1", {})
         expect(none.problem).toBe(null)
     })
 
