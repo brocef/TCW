@@ -60,7 +60,12 @@ export function holdQuestions(on: On): void {
         if (verdict.decision === "ask" && e.tool_use_id !== undefined) {
             try {
                 const mode = await modeOf($)
-                if (mode !== "auto" || isForPerson(e.tool, verdict))
+                const isAsked =
+                    mode === "auto"
+                        ? isForPerson(e.tool, verdict)
+                        : // Claude Code refuses each such call there by itself.
+                          mode !== "dontAsk"
+                if (isAsked)
                     await waitForPause($, next.signal, mode === undefined)
             } catch {
                 // The question comes at once, as it does without this mod.
@@ -79,9 +84,14 @@ const ASKS = /^(?:AskUserQuestion|ExitPlanMode)$/
  */
 function isForPerson(
     tool: string,
-    { rule, hook, plugin }: { rule?: string; hook?: string; plugin?: string }
+    {
+        rule,
+        hook,
+        plugin,
+        setting,
+    }: { rule?: string; hook?: string; plugin?: string; setting?: string }
 ): boolean {
-    return ASKS.test(tool) || (rule ?? hook ?? plugin) !== undefined
+    return ASKS.test(tool) || (rule ?? hook ?? plugin ?? setting) !== undefined
 }
 
 /** The permission mode, or undefined where Claude Code does not say it, as in 2.1.325. */

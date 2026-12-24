@@ -236,7 +236,7 @@ describe("nothing is held", () => {
     })
 })
 
-describe("in auto mode", () => {
+describe("in a permission mode", () => {
     const BARE = { decision: "ask", reason: "It needs approval." }
     /** Whether Claude Code's decision about a call is held in this mode. */
     const isHeld = async (
@@ -262,21 +262,25 @@ describe("in auto mode", () => {
         expect(asked.answer).toEqual(verdict)
         return isWaiting
     }
-    test("a call that Claude Code settles without the person is not held", async ($, on) => {
+    test("in auto mode, a call that Claude Code settles without the person is not held", async ($, on) => {
         expect(await isHeld($, on, "auto", BARE)).toBe(false)
     })
     for (const more of [
         { rule: "Bash(rm:*)" },
         { hook: "PreToolUse" },
         { plugin: "guard" },
+        { setting: "permissions.blockReadsOutsideWorkingDirectories" },
     ])
-        test(`one that a ${Object.keys(more)[0]} has asked about is`, async ($, on) => {
+        test(`in auto mode, one that a ${Object.keys(more)[0]} has asked about is`, async ($, on) => {
             expect(await isHeld($, on, "auto", { ...BARE, ...more })).toBe(true)
         })
     for (const tool of ["AskUserQuestion", "ExitPlanMode"])
-        test(`${tool} is, since only a person can answer it`, async ($, on) => {
+        test(`in auto mode, ${tool} is, since only a person can answer it`, async ($, on) => {
             expect(await isHeld($, on, "auto", BARE, { tool })).toBe(true)
         })
+    test("in the mode dontAsk none is, since nobody is asked", async ($, on) => {
+        expect(await isHeld($, on, "dontAsk", ASK)).toBe(false)
+    })
     for (const mode of ["default", "acceptEdits", "plan", undefined, "?"])
         test(`in the mode ${mode}, each is`, async ($, on) => {
             expect(await isHeld($, on, mode, BARE)).toBe(true)
