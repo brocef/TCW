@@ -78,12 +78,14 @@ Claude Code 2.1.299 knows.
   lines with a backslash at each end. Forty items with notes are written that way.
 - **When it cannot tell,** the earlier choice is no longer offered. `/tcw-choices` then says "Claude asked a newer
   choice that cannot be shown here. Answer it in the chat." That is so when the command line also changes folder (`cd`),
-  when an argument holds, outside single quotes, a shell variable, another command or an unquoted pattern such as `*`, when
+  when an argument holds, outside single quotes, a shell variable, another command or an unquoted pattern such as `*`, unless
+  it is certain all the same that only one item is named, as in `run-stages "$ITEM"`, when
   `tcw` could not be run a second time, and when the choice has more than 200 items or 25,000 characters.
-- **A choice asked again** with the same name and the same items keeps the answers already given, but for one whose
-  option is gone.
+- **A choice asked again** with the same name and the same items keeps an answer only when its item has the same note as
+  before and its option is still there. "Do what the audit recommends" means what the note says, so with another note it
+  would be an answer the person never gave. The list then opens at the first item without an answer.
 - **A new choice while the pane is open** waits. The pane says "Claude asked a newer choice. To see it, type
-  /tcw-choices again."
+  /tcw-choices again." For one that cannot be shown it says the sentence above instead.
 - **Telling the person.** At the end of that turn one dim line in the chat says "To answer from a
   list, type /tcw-choices". The model does not receive it (tested). The mod may have
   only one listener for the end of a turn, because a second one stops the whole mod from loading (tested).
@@ -102,8 +104,10 @@ Claude Code 2.1.299 knows.
 **2. Answering.** The pane is TCW-270's, with its size rules. It asks about one item at a time.
 
 - The line above the options gives the place, the item and what it is about, such as "3 of 12,
-  TCW-40, Discard: done in TCW-38". That is the note, or without one the title from TCW-270's list. Claude Code adds the
-  answer given so far, or "none". Where there is room, the question, the title and the note stand above it in full, and
+  TCW-40, Discard: done in TCW-38". That is the note, or without one the title from TCW-270's list. An item without a ticket key
+  has here the short name that the mod uses elsewhere: its folder name without the date, cut to 24 characters. Agents name
+  items by their full identifier, which would fill the line. Claude Code adds the
+  answer given so far, or "none", and the line leaves room for it. Where there is room, the question, the title and the note stand above it in full, and
   the line itself is only "3 of 12, TCW-40". With one more row free, the keys stand below the list.
 - Up and Down choose, and Enter answers and goes on. After the options come "No answer now", "What these
   options mean" and, but for the first item, "Go back" to the item before. These are rows because a letter key does nothing
@@ -132,6 +136,8 @@ Answers to the TCW choice settle-audit:
 No answer: TCW-41
 ```
 
+- **It ends with a line break,** as every text that `putInPrompt` puts there does from TCW-281 on. The first 1 gives the prompt
+  the keyboard, so a 1 pressed twice or held is typed behind the text, and would make "TCW-4" into "TCW-41" (tested).
 - An item is named by its ticket key when TCW-270's list has one for it, and otherwise as the agent
   named it. Titles and notes are left out: other people or the agent wrote them, and the message
   counts as the person's own words. "Do what the audit recommends" for an item whose note begins with
@@ -200,7 +206,8 @@ This adds no setup to that document.
    option, and the instruction of one that is the project's own; leaves one without an answer; closes and reopens the pane without losing an answer; and puts the message in the
    prompt box. The message is exactly as rule 3 says, and nothing was sent. The same holds in 2.1.299 and
    in one version from 2.1.314 to 2.1.333, where every row of the list can be reached and seen.
-6. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box. Holding it
+6. Pressing 1 twice on the final page, or holding it for a second, leaves the message whole, with the further 1s on a line
+   of their own, and sends nothing. Pressing Enter 40 times in a row from the first of 12 items puts nothing in the prompt box. Holding it
    down on the final page, with a first pause of 0.25, 0.5 and 1 second, puts nothing there and sends nothing. Then
    1 fills the box once.
 7. Beside the chat, with "Also, thanks." in the prompt box, the message follows it on a new line. After Enter, the model

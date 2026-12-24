@@ -2,7 +2,7 @@
 
 Rules 1 to 4 and criteria 1 to 10 are those of the spec, and so are the words choice, option and note. "The mod" is the code under `hooks/mod/`. An **atom** is a value that the mod has Claude Code keep for the session. A **listener** is a function that the mod registers with `on(...)` for an event. A **stand-in** is what a test puts in the place of Claude Code or `tcw`. The **final page** is the page after the last item, with the line that takes a 1.
 
-**Start from the branch `tcw-267-plugin-interface` after TCW-281 is merged into it,** in a worktree with its own virtual environment. This plan was written against `fb6ceda40`, before TCW-281's review was answered. If a file named here has changed, read it again before the step. TCW-281's fixes are expected in `answering.tsx`, `kept.ts` and `scripts/test_mod.py`, which this item does not change.
+**Start from the branch `tcw-267-plugin-interface` after TCW-281 is merged into it,** in a worktree with its own virtual environment. This plan was written against `fb6ceda40`, before TCW-281's review was answered. If a file named here has changed, read it again before the step. TCW-281's fixes are expected in `answering.tsx`, `kept.ts`, `prompt.ts` and `scripts/test_mod.py`, which this item does not change. One of them matters here: `putInPrompt` ends its text with a line break, so that a second 1 cannot join the last name. If it does not when you start, tell the lead.
 
 Steps 1 to 4 each start with tests that fail for the reason the step gives, and each is one commit. `python scripts/test_mod.py` passes after each, and the mod works. Paths in new tests go through the helpers of `testing.ts`, since the tests also run on Windows. Take the lock first: `lockf -k /tmp/mac-heavy-tests.lock python scripts/test_mod.py`.
 
@@ -69,6 +69,8 @@ The whole design was built as a throwaway mod and driven in sessions. It is outs
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | keeps all in one file, `choosing.tsx`                         | three files                                                                     |
 | keeps answers by the item's full identifier                   | a list in the order of the items, which is shorter                              |
+| keeps an answer when the item's note has changed              | not then                                                                        |
+| names an item in the label as the agent gave it               | by its key or its short name                                                    |
 | allows 45,000 characters and any number of items              | 25,000 and 200                                                                  |
 | always goes to the first rows of a long list                  | to the rows that hold the answer given before                                   |
 | has no setting, no line with the keys, and no "No answer yet" | has them                                                                        |
@@ -97,7 +99,7 @@ Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-2
 
 - **Change** `hooks/mod/commands.ts`:
     - `Simple` gets `isKnown: boolean`, false when a word of the program is not certain. In `programsIn` that is: `$` or a backquote outside single quotes that starts a variable, a sum or another command, also inside double quotes; and outside all quotes `*`, `?`, `[`, any other `$`, a `{` that does not stand alone, and a `~` at the start of a word. `readQuoted` therefore gives its text and whether it is certain. `$` before a space or a closing quote is only a sign. It begins as true for each program, also for those inside `$(...)`;
-    - new `choiceCommand(text): string[] | "unreadable" | null`: the arguments of `tcw` for the last `tcw … work choice …` in a shell command. Like `stageCommands` it uses `programOf` and the test for the name `tcw`. Options of `tcw` itself, such as `-C`, may stand before `work`. It passes over a command with `-h` or `--help`, and one whose words are all certain and that names fewer than two items. `"unreadable"`: a word is not certain, a `cd`, `pushd`, `popd` or `Set-Location` stood before it, or it has `--`, after which `--json` would be taken for an item.
+    - new `choiceCommand(text): string[] | "unreadable" | null`: the arguments of `tcw` for the last `tcw … work choice …` in a shell command. Like `stageCommands` it uses `programOf` and the test for the name `tcw`. Options of `tcw` itself, such as `-C`, may stand before `work`. It passes over a command with `-h` or `--help`, and one that is sure to name fewer than two items: all its words are certain, or the only uncertain ones are in double quotes and are one word each. `"${X[@]}"` and `"$@"` may be several, and so may anything uncertain outside quotes. So `readQuoted` also says whether a text may be several words. `"unreadable"`: a word is not certain, a `cd`, `chdir`, `sl`, `pushd`, `popd`, `Set-Location` or `Push-Location` stood before it, or it has `--`, after which `--json` would be taken for an item.
 - **Change** `hooks/mod/commands.test.ts`, one test for each line of the table. They fail since `choiceCommand` does not exist; the last two also hold what `stageCommands` gives today, and pass before and after:
 
     | Command                                                                                          | Result                                  |
@@ -106,8 +108,10 @@ Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-2
     | `'APP-1=It'\''s $5'`, `"APP-2=A note, 5 $"`, 40 items over 40 lines, `APP-1=two\ words`          | its arguments, the notes as written     |
     | two choices in one line                                                                          | the last                                |
     | `{ tcw work choice pick-items APP-1 APP-2; }`                                                    | its arguments                           |
-    | `$ITEMS`, `"$ITEMS"`, `"APP-1=$(date)"`, a backquote, `APP-*`, `APP-{1,2}`, `~/x`                | `"unreadable"`                          |
+    | among two items or more: `$ITEMS`, `"$ITEMS"`, `"APP-1=$(date)"`, a backquote, `APP-*`, `APP-{1,2}`, `~/x`                | `"unreadable"`                          |
     | `cd sub && tcw …`; `pushd`; `-- APP-1 APP-2`; a PowerShell line that goes on with a backquote    | `"unreadable"`                          |
+    | `run-stages "$ITEM"`; `pick-items "APP-1=$(date)"`                                               | null: one item                          |
+    | `pick-items "$@"`; `pick-items "${X[@]}"`; `pick-items $ITEM`                                    | `"unreadable"`                          |
     | one item; no item; `--help`; `echo "tcw work choice …"`; the words in a heredoc or a comment     | null                                    |
     | `APP_X=$HOME; tcw work choice pick-items APP-1 APP-2`                                            | its arguments: another program's words  |
     | `cd $X && tcw work advance APP-1`; `tcw work stage prompt spec "$ITEM"`                          | `stageCommands` as before               |
@@ -121,15 +125,17 @@ Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-2
 - **Create** `hooks/mod/choices.ts`:
     - `isTooLong(choice)`: more than `MOST_ITEMS`, or `LARGEST_CHOICE` characters, counting one more for each item and option;
     - `isSameChoice(one, other)`: the same name, and the same items by full identifier in any order;
-    - `opened(last: Choosing): Choosing`: what `/tcw-choices` makes of the atom. With a choice in `next` it takes that. Answers stay when `isSameChoice`, each with its item, but for those whose option is gone; `at`, `put` and `putAt` then stay too. For another choice all begins anew, but `visits` goes on. In every case `page` is null, `isExplained` false, `said` null, and `visits` one more. With `"unreadable"` nothing else changes;
+    - `opened(last: Choosing): Choosing`: what `/tcw-choices` makes of the atom. With a choice in `next` it takes that. When `isSameChoice`, an answer stays with its item if the item's note is the same as before and its option is still there; `put` and `putAt` stay, and `at` is the first item without an answer, or the final page. Without a choice in `next`, `at` stays as it is. For another choice all begins anew, but `visits` goes on. In every case `page` is null, `isExplained` false, `said` null, and `visits` one more. With `"unreadable"` nothing else changes;
     - `withPick(last, value)`: what a row does: an option's ID, or one of the constants `LATER`, `EXPLAIN`, `BACK`, `MORE`. They start with `/`, which no option's ID can;
     - `rowsOf(choosing, room)`: the rows for the item on screen, each `{ value, label }`, and `pages`. All when they fit in `room` less one for the label, else `room - 2` of them and "More". With `page` null, the page is the one that holds the answer given;
-    - `itemName(list, item)`: the ticket key by `itemNamed`, or `given`, through `clean`;
-    - `messageOf(list, choosing)`: rule 3's text, or "" when no item has an answer.
-- **Change** `hooks/mod/testing.ts`: `dirs`, the folder of each run of `tcw`, beside `runs`. **Change** `testing-view.ts`: `all.choice`, what `tcw work choice` answers; without it that verb would get the answer for `documents`. `testing.ts` gets `CHOICE`, a choice as `tcw` prints it, with `keep` as the project's own.
+    - `itemName(list, item)`: the ticket key by `itemNamed`, or `given`, through `clean`. It is for the message, the final page and the text above the list;
+    - `labelOf(list, choosing, columns)`: the line of rule 2. An item without a key is named by `shortName` of `texts.ts`, which drops folder and date. It is cut with `cutTo` so that 12 columns stay free for the answer that Claude Code writes behind it;
+    - `messageOf(list, choosing)`: rule 3's text, or "" when no item has an answer. An option's label goes through `clean` too, since a project wrote it.
+- **Change** `hooks/mod/testing.ts`: `dirs`, the folder of each run of `tcw`, beside `runs`. **Change** `testing-view.ts`: `all.choice`, what `tcw work choice` answers, also when `-C <folder>` stands before it: `viewing` looks at `args[0]`. Without it that verb would get the answer for `documents`. `testing.ts` gets `CHOICE`, a choice as `tcw` prints it, with `keep` as the project's own.
 - **Create** `hooks/mod/choices.test.ts`; **change** `tcw.test.ts` for `readChoice`: the arguments, the folder, an answer without `options`, and exit codes 2 and 4. Each of these fails without its rule:
     - the text of rule 3, for keys and for names as given; "discard it" with a note that begins with "Discard:", not with "Tag: Discard:", not for another option, and not when `recommend` is the project's own; no title and no note in it (criterion 9);
-    - the same choice again keeps its answers, also with its items in another order and with a new note; one whose option is gone is null; another choice begins anew;
+    - the same choice again keeps its answers, also with its items in another order; one with a new note or whose option is gone is null, and the list opens at the first item without an answer, wherever it stands now; another choice begins anew;
+    - `labelOf` with three items whose identifiers have 60 characters and more and differ only at the end, at 80 columns: the place, a short name, and the start of the note;
     - `rowsOf` with 7 rows in rooms of 6, 7, 8 and 11; with 13 rows in 6, where walking through "More" meets each row once; an answer on the third page; no "Go back" at the first item;
     - 200 items and 201; 25,000 characters and one more. With 200 items, both choices at the limit, all answered, all of the atom has fewer than 99,000 characters.
 - **Proof:** these tests. Criteria 1 and 9, and the plain part of 4 and 5.
@@ -139,7 +145,7 @@ Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-2
 - **Create** `hooks/mod/noticing.ts`:
     - the atom `choosing`, `keptChoice($)` and `changeChoice($, change)`;
     - `noteChoice($, command, cwd)`: `choiceCommand`, then `readChoice`, one after another, so that an earlier command cannot come last. Nothing waits for it but `reading`, below. When `tcw` ran and failed (`exitCode` is a number), the last choice stays. When it could not be run or its answer not read, or `isTooLong`, it is `"unreadable"`. Fewer than two items or no option changes nothing. The session's ID is asked before and after, and nothing is written when `/clear` came meanwhile;
-    - `isToTell`, a variable of the file: true once a choice that can be shown was noticed;
+    - `isToTell`, a variable of the file: whether the choice noticed last can be shown. An unreadable one after it unsets it;
     - `openChoice($): Promise<string | null>`: waits for the reads under way, writes `opened(...)`, and gives the sentence for no choice ("Claude has asked no choice about several items in this conversation.") or for an unreadable one, else null.
 - **Change** `hooks/mod/calls.ts`: `followCommands(on, hasProgress, hasChoices)`. Only for a command that holds the word `choice`, with `hasChoices`, in the main conversation and in a TCW project, it asks `$.session.cwd()` before `next(e)`. In `goOn`, and only when the result has no `deny` and no `isError`, it calls `noteChoice`.
 - **Change** `hooks/mod/register.tsx`: `hasChoices = isOn && options.choices !== false`, passed on.
@@ -158,17 +164,17 @@ Tried on 2026-12-24 in 2.1.299, 2.1.325 and 2.1.358 unless said otherwise. TCW-2
 The riskiest step. All it needs is there and tested. The parts are one commit: the line names the command, and the command opens the view.
 
 - **Create** `hooks/mod/choosing.tsx` with `drawChoice($, elements, frame)`, which takes `isFocused`, `isFixed`, `closesOnEscape`, `close`, `columns` and `rows`, and draws one of:
-    - **an item:** the `Select` with the key `item <at>#<visits>`, `autoFocus`, the label of rule 2, cut with `cutTo` to `columns - 5`, the rows of `rowsOf` and `value`. The question, the item with its title, and the note stand above it when all of that and the list fit in `rows`; `rowsOfText` counts them. With another row left, below it: "Up, Down: choose · Enter: answer · Esc: close, answers are kept", and beside the chat "Esc: the prompt" for its end;
+    - **an item:** the `Select` with the key `item <at>#<visits>`, `autoFocus`, the label by `labelOf`, the rows of `rowsOf` and `value`. The question, the item with its title, and the note stand above it when all of that and the list fit in `rows`; `rowsOfText` counts them. With another row left, below it: "Up, Down: choose · Enter: answer · Esc: close, answers are kept", and beside the chat "Esc: the prompt" for its end;
     - **the options' meaning:** a `Button` with the key `leave <visits>`, `hotkey="b"` and `autoFocus`, then each option. Text of a project goes through `clean` and is drawn with `Text`, not as Markdown, so that it cannot look like the pane's own;
     - **the final page:** the question, the counts, the sentence on what became of the text, for `refused` the message itself, and an `Input` with the key `put#<visits>`, `autoFocus` and `submitLabel="back"`. `onInput` calls `putChoice` when the text ends with 1 and there is an answer. `onSubmit` goes to the last item;
-    - **on each:** `withoutKeyboard` when it has no keyboard, and the line on a newer choice when `next` is not null.
-- **In the same file** `putChoice($, close)`: `messageOf`, then `putInPrompt($, text, put)`, then `said`; `put` unless it was refused; `putAt` when it is in; and `visits`. It closes the pane where that covers the prompt. As `putAnswers` in `answering.tsx`, it does nothing while one is under way. The sentences:
+    - **on each:** `withoutKeyboard` when it has no keyboard, but not on the final page while `put` equals the text: it tells the person to empty the prompt, which then holds their answers. `answering.tsx` leaves it out in the same case. And the line on a newer choice when `next` is not null: for `"unreadable"`, the sentence that it cannot be shown here.
+- **In the same file** `putChoice($, close)`: `messageOf`, then `putInPrompt($, text, put)`, then `said`; `put` unless it was refused; `putAt` the time when it is in, and null when `unknown`; and `visits`. It closes the pane where that covers the prompt. As `putAnswers` in `answering.tsx`, it does nothing while one is under way. The sentences:
 
     | `said`                             | Sentence                                                                                                  |
     | ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
     | `refused`                          | Claude Code did not take them now. Press 1 to try again, or type this in the prompt:                      |
     | `unknown`                          | Claude Code did not say whether it took them. Look in the prompt first.                                   |
-    | else, with `put` equal to the text | Put in the prompt at 14:05. If it is still there, Enter sends it.                                         |
+    | else, with `putAt` set and `put` equal to the text | Put in the prompt at 14:05. If it is still there, Enter sends it.                                         |
     | else, with `putAt` set             | Put in the prompt at 14:05. You changed an answer since. 1 puts the new text there.                       |
     | no answer                          | (the line to type in says "No answer yet")                                                                |
 
@@ -184,7 +190,8 @@ The riskiest step. All it needs is there and tested. The parts are one commit: t
     - at 6, 11 and 22 rows: what stands above the list; every row reached with "More"; the list starts at the answer, also when it is on a later page;
     - the list of the project's own marks exactly `keep`; the meaning shows its whole instruction and no other's; `b` and Enter return;
     - 40 times Enter from the first of 12 items leaves `box.fills` at 0. So does 1 without any answer;
-    - each row of the table of sentences; 1 twice leaves one copy; a changed answer takes the place of the text before; text before it stays;
+    - each row of the table of sentences, and after `unknown` and opening again, none with a time; 1 twice leaves one copy, and a "1" typed behind the text after the fill leaves the last name whole;
+    - beside the chat after 1: no line that says to empty the prompt; a newer choice that cannot be shown: the pane says so; a changed answer takes the place of the text before; text before it stays;
     - `box.refusal`: the box is unchanged and the message is on screen (criterion 7);
     - closing and `/tcw-choices` again: the same item. A newer choice while the pane is open: the same rows and one line more. `/tcw-choices` then shows it;
     - `/clear`; the three sentences of the command without a list;
@@ -195,7 +202,7 @@ The riskiest step. All it needs is there and tested. The parts are one commit: t
 
 ### 5. Real sessions
 
-In simulated terminals, with clean settings and a stand-in for the model. Take the programs of the trial and point them at the new code. No window of any program is opened. Record each command and what the screen showed. "Old" is 2.1.299 and 2.1.325.
+In simulated terminals, with clean settings and a stand-in for the model. Take the programs of the trial and point them at the new code. The project and the `tcw` that they use are in `setup/` beside `trial/`. The lead gives the folder of the older versions of Claude Code, whose path is in `trial/c.py`. No window of any program is opened. Record each command and what the screen showed. "Old" is 2.1.299 and 2.1.325.
 
 | Criteria | What to run                                                                                                                                                                                       | Program              |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
@@ -209,6 +216,9 @@ In simulated terminals, with clean settings and a stand-in for the model. Take t
 | 8        | `/exit`, a kill, `/compact`, `/clear` and `/resume`, in the newest, 2.1.333 and old; TCW-271's list near its limit beside it                                                                      | `keep.py`, `big.py`  |
 | 3        | `choices` off, `interface` off, `claude -p`, and a folder outside TCW: no line, no command, and one `tcw work choice` in the log of a `tcw` that writes down its runs                              | new                  |
 | 1, 5     | a project with ticket keys, through a small `tcw` that prints a list with keys and hands `work choice` on: keys in the line, on the final page and in the message                                  | new                  |
+| 5        | three items without keys, named by full identifiers of 60 characters or more that differ at the end, at 80x24, in newest and old: the line above the list tells them apart by note or title | new |
+| 6        | 1 twice, 0.05, 0.15 and 0.3 seconds apart, and held for a second, in the box and beside the chat, in newest and old: the message is whole, nothing is sent | new |
+| 4        | a choice answered in part, then asked again with one note changed: that item has no answer and the list opens there | new |
 | others   | `/tcw-work-item`, `/tcw-questions`, `/tcw-progress` and `/tcw-browse` once each, since `pane.tsx` and `calls.ts` changed                                                                          | those of TCW-281     |
 
 - **Traps of the programs:** start with `--permission-mode default`, since without it a session begins in auto mode, which cannot work with the stand-in. A command with `export` or a variable brings a permission question, which must be answered before `/tcw-choices` is typed. In fullscreen display mode an earlier answer of the command is still on screen, so look for the last match.
@@ -243,6 +253,9 @@ The entries of `tcw work docs` that fire, through the `documentation-sync` skill
 - Before 2.1.333 the choice and its answers are gone after resuming. The agent can ask again.
 - `tcw` is the first one on the `PATH` of Claude Code. A variable set in the command line, such as `TCW_PROJECT_X=… tcw work choice …`, is not passed on to the second run.
 - In PowerShell an apostrophe written `''` is left out of a note on screen.
+- A choice asked through another program, such as `uv run tcw`, `timeout 30 tcw`, `python -m tcw`, `env -C x tcw` or `bash -lc '…'`, is not noticed. An earlier one is then still offered.
+- Items without a ticket key whose names share their first 24 characters look alike in the line above the list. The number, the note or the title tells them apart.
+- After "No answer now" on the last item, Enter on the final page goes back to it, and one more Enter picks its first option. The counts on the final page show it.
 - An answer to a choice that was replaced by another one is gone, unless its message was put in the prompt.
 - With one conversation open in two terminals, each has its own answers.
 
