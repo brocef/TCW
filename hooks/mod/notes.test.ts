@@ -3,14 +3,21 @@ import type { Engine } from "claude-code/testing"
 import { describe, expect, test } from "claude-code/testing"
 
 import { TERMINAL, json, machine } from "./testing"
+import type { SavedQuestions } from "./types"
 
 const texts = (...all: string[]) => all.map((text) => ({ text }))
 
 /** A session with questions, and what the agent is told beside each message. */
 function session(on: On, root?: string) {
-    const beneath = machine(on, () => json({ items: [] }), root)
+    const beneath = machine(on, () => json({ items: [] }), root, {
+        HOME: "/home/u",
+    })
     const appended: unknown[] = []
-    on("prompt.submit", (_, e) => ({ text: e.text, context: e.context }))
+    on("prompt.submit", (_, e) =>
+        e.text.startsWith("Refused.")
+            ? { drop: "no" }
+            : { text: e.text, context: e.context }
+    )
     on("session.append", (_, e, next) => {
         appended.push(e)
         return next(e)
@@ -295,5 +302,143 @@ describe("after a compaction", () => {
     test("nothing is added when no question waits", async ($, on) => {
         const { appended } = await compact($, on, { hasQuestions: false })
         expect(appended).toEqual([])
+    })
+})
+
+describe("the answers written in the view", () => {
+    const SUMMARY = [{ role: "user", text: "Summary", toolUses: [] }]
+
+    /** A session with A and B, and the answer to one of them just typed. */
+    const typed = async ($: Engine, on: On, number: string, text: string) => {
+        on("session.end", (_, e) => ({ sessionId: e.sessionId }))
+        on("session.compact", () => ({ messages: SUMMARY }) as never)
+        const all = session(on)
+        const { listNow, files, give, clock } = all
+        const type = (number: string, text: string) =>
+            give("typing", { number, text })
+        const answersIn = (list = listNow()) =>
+            list?.questions.map(({ answer }) => answer)
+        /** The answers here, which must be those in the file too. */
+        const answers = (id = "s1") => {
+            const file = files.get(`/home/u/.claude/tcw-questions/${id}.json`)
+            const saved = JSON.parse(file?.text ?? "null") as SavedQuestions
+            expect(answersIn(saved.list)).toEqual(answersIn())
+            return answersIn()
+        }
+        await all.start($)
+        await all.ask($, { questions: texts("A?", "B?") })
+        await clock.advance(1000)
+        type(number, text)
+        return { ...all, type, answers, now: clock.now() }
+    }
+
+    test("count as sent with a message that has them, also one typed just before", async ($, on) => {
+        const { say, answers, now } = await typed($, on, "1.1", "Yes")
+        const { context } = await say($, "1.1. Yes\n1.2. No")
+        // The answer was typed at the same time, so it was sent a moment later.
+        expect(answers()).toEqual([
+            { at: now + 1, sentAt: now + 1 },
+            { at: now, sentAt: now },
+        ])
+        expect(context).toHaveLength(1)
+    })
+
+    test("count as sent with a changed line, and are kept to be seen", async ($, on) => {
+        const { say, answers, now } = await typed($, on, "1.1", "Yes")
+        await say($, "1.1. Never")
+        expect(answers()).toEqual([
+            { at: now + 1, sentAt: now + 1, missed: "Yes" },
+            undefined,
+        ])
+    })
+
+    test("stay as not sent with a message that only speaks of the question", async ($, on) => {
+        const { say, answers, now } = await typed($, on, "1.1", "Yes")
+        await say($, "What do you mean by 1.1?")
+        expect(answers()).toEqual([{ at: now, text: "Yes" }, undefined])
+    })
+
+    test("stay as not sent with a message that Claude Code drops", async ($, on) => {
+        const { say, answers, now } = await typed($, on, "1.1", "Yes")
+        await say($, "Refused.\n1.1. Yes\n1.2. No")
+        expect(answers()).toEqual([{ at: now, text: "Yes" }, undefined])
+    })
+
+    test("count as sent while Claude works, with one note", async ($, on) => {
+        const { say, answers, now } = await typed($, on, "1.1", "Yes")
+        const { context } = await say($, "1.1. Yes", { turnId: "t1" })
+        expect(context).toHaveLength(1)
+        expect(answers()?.[0]).toEqual({ at: now + 1, sentAt: now + 1 })
+    })
+
+    test("stay as they are with a message from a program", async ($, on) => {
+        const { say, answers, now } = await typed($, on, "1.1", "Yes")
+        await say($, "Go on.")
+        await say($, "1.1. Yes", { origin: { kind: "plugin" } })
+        expect(answers()).toEqual([{ at: now, text: "Yes" }, undefined])
+    })
+
+    test("to a closed question are sent though nothing waits and no note is given", async ($, on) => {
+        const { say, close, answers, now } = await typed($, on, "1.1", "Yes")
+        await say($, "Go on.")
+        await close(
+            $,
+            { number: "1.1", as: "answered" },
+            { number: "1.2", as: "answered" }
+        )
+        expect(answers()?.[0]).toEqual({ at: now, text: "Yes" })
+        // It names no question the way that a note is given for.
+        const { context } = await say($, "Hello.")
+        expect(context).toBeUndefined()
+        expect(answers()?.[0]).toEqual({ at: now, text: "Yes" })
+        await say($, "1.1. Yes")
+        expect(answers()).toEqual([{ at: now + 1 }, undefined])
+    })
+
+    test("count as sent in the message that tells Claude of questions brought back", async ($, on) => {
+        const { say, setId, forget, answers, listNow, clock } = await typed(
+            $,
+            on,
+            "1.1",
+            "Yes"
+        )
+        await $.session.end({
+            reason: "clear",
+            sessionId: "s1",
+            resume: { id: "s1" },
+        } as never)
+        setId("s2")
+        forget()
+        await $.command.run({
+            command: "tcw-questions",
+            args: "back",
+            origin: { kind: "composer" },
+            presentation: { isFullscreen: true, columns: 160 },
+        } as never)
+        expect(listNow()?.untold).toEqual(["1.1", "1.2"])
+        const { context } = await say($, "1.1. Yes")
+        expect(context?.[0]).toContain("The person brought these questions")
+        await clock.settle()
+        expect(listNow()?.untold).toBe(undefined)
+        expect(answers("s2")?.[0]?.sentAt).toEqual(expect.any(Number))
+    })
+
+    test("are in no note, no tool's answer and nothing after a compaction", async ($, on) => {
+        const { say, ask, close, appended } = await typed($, on, "1.1", "Mine")
+        const told: unknown[] = [
+            await say($, "Go on."),
+            await say($, "About 1.1 and 1.2"),
+            await say($, "1.2. Yes\n1.1. Something else"),
+            await ask($, { questions: texts("C?") }),
+            await close($, { number: "1.2", as: "answered" }),
+        ]
+        await $.session.compact({
+            trigger: "manual",
+            messages: SUMMARY,
+        } as never)
+        expect(appended).toHaveLength(1)
+        told.push(appended)
+        expect(JSON.stringify(told)).toContain("A?")
+        expect(JSON.stringify(told)).not.toContain("Mine")
     })
 })

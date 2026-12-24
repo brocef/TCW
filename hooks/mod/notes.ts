@@ -6,6 +6,7 @@ import type {
     PromptSubmitResult,
 } from "claude-code"
 
+import { withSent } from "./answers"
 import { lineOf } from "./asking"
 import {
     namedNote,
@@ -13,7 +14,12 @@ import {
     summarizedNote,
     waitingNote,
 } from "./guidance"
-import { changeQuestions, keptQuestions } from "./kept"
+import {
+    changeAnswers,
+    changeQuestions,
+    keepTyped,
+    keptQuestions,
+} from "./kept"
 import { isActive } from "./project"
 import {
     liveQuestions,
@@ -21,7 +27,7 @@ import {
     untoldQuestions,
     withTold,
 } from "./questions"
-import { beforeMessage, saveQuestions } from "./saved"
+import { beforeMessage, saveAnswers, saveQuestions } from "./saved"
 import type { Question, QuestionList } from "./types"
 
 /** Where a message of the person's own comes from: the terminal, a phone, an app. */
@@ -32,12 +38,17 @@ export function isFromPerson({ isMeta, origin }: PromptSubmitInput): boolean {
     return !isMeta && PERSON.includes(origin.kind)
 }
 
-/** Tells the agent which questions the person's message may answer. */
+/**
+ * Tells the agent which questions the person's message may answer, and notes which answers
+ * were sent with it.
+ */
 export async function noteAnswers(
     $: EngineInterface,
     e: PromptSubmitInput,
     next: Next<"prompt.submit">
 ): Promise<PromptSubmitResult> {
+    // First, so that what was typed just before the message counts as sent with the rest.
+    await keepTyped($)
     await beforeMessage($)
     const list = await keptQuestions($)
     const untold = untoldQuestions(list)
@@ -47,13 +58,17 @@ export async function noteAnswers(
     ]
         .filter((part) => part !== null)
         .join("\n")
-    if (note === "") return next(e)
-    const sent = await next({ ...e, context: [...(e.context ?? []), note] })
-    if (untold.length > 0 && sent.drop === undefined) {
+    const sent = await next(
+        note === "" ? e : { ...e, context: [...(e.context ?? []), note] }
+    )
+    if (sent.drop !== undefined) return sent
+    const now = await $.clock.now()
+    await changeAnswers($, (last) => withSent(last, e.text, now))
+    if (untold.length > 0) {
         const told = untold.map(({ number }) => number)
         await changeQuestions($, (last) => withTold(last, told))
         await saveQuestions($)
-    }
+    } else await saveAnswers($)
     return sent
 }
 
