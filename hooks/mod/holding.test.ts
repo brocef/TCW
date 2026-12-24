@@ -243,6 +243,8 @@ describe("in a permission mode", () => {
         $: Engine,
         on: On,
         mode: string | undefined,
+        /** Who can answer the call, as Claude Code says it: "person", or undefined for nobody. */
+        approver: string | undefined,
         verdict: object,
         more: object = {}
     ) => {
@@ -255,7 +257,7 @@ describe("in a permission mode", () => {
         const all = deciding(on)
         await all.open($)
         all.verdict.is = verdict
-        const asked = all.check($, more)
+        const asked = all.check($, { approver, ...more })
         await all.clock.settle()
         const isWaiting = asked.after === null
         await all.clock.advance(2000)
@@ -263,7 +265,7 @@ describe("in a permission mode", () => {
         return isWaiting
     }
     test("in auto mode, a call that Claude Code settles without the person is not held", async ($, on) => {
-        expect(await isHeld($, on, "auto", BARE)).toBe(false)
+        expect(await isHeld($, on, "auto", "person", BARE)).toBe(false)
     })
     for (const more of [
         { rule: "Bash(rm:*)" },
@@ -272,19 +274,30 @@ describe("in a permission mode", () => {
         { setting: "permissions.blockReadsOutsideWorkingDirectories" },
     ])
         test(`in auto mode, one that a ${Object.keys(more)[0]} has asked about is`, async ($, on) => {
-            expect(await isHeld($, on, "auto", { ...BARE, ...more })).toBe(true)
+            expect(await isHeld($, on, "auto", "person", { ...BARE, ...more })).toBe(true)
         })
     for (const tool of ["AskUserQuestion", "ExitPlanMode"])
         test(`in auto mode, ${tool} is, since only a person can answer it`, async ($, on) => {
-            expect(await isHeld($, on, "auto", BARE, { tool })).toBe(true)
+            expect(await isHeld($, on, "auto", "person", BARE, { tool })).toBe(true)
         })
-    test("in the mode dontAsk none is, since nobody is asked", async ($, on) => {
-        expect(await isHeld($, on, "dontAsk", ASK)).toBe(false)
+    // A subagent can have a mode of its own, and only the session's is told.
+    for (const mode of ["default", "acceptEdits", "plan", "dontAsk"]) {
+        test(`in the mode ${mode}, one that a person can answer is`, async ($, on) => {
+            expect(await isHeld($, on, mode, "person", BARE)).toBe(true)
+        })
+        test(`in the mode ${mode}, one that nobody can answer is not`, async ($, on) => {
+            expect(await isHeld($, on, mode, undefined, ASK)).toBe(false)
+        })
+    }
+    test("in auto mode, one that nobody can answer is not", async ($, on) => {
+        expect(await isHeld($, on, "auto", undefined, ASK)).toBe(false)
     })
-    for (const mode of ["default", "acceptEdits", "plan", undefined, "?"])
-        test(`in the mode ${mode}, each is`, async ($, on) => {
-            expect(await isHeld($, on, mode, BARE)).toBe(true)
-        })
+    // 2.1.299 never says who can answer, and does not tell the mode.
+    for (const mode of [undefined, "?"])
+        for (const approver of ["person", undefined])
+            test(`in the mode ${mode}, each is, with the approver ${approver}`, async ($, on) => {
+                expect(await isHeld($, on, mode, approver, BARE)).toBe(true)
+            })
 })
 
 describe("in one turn", () => {
@@ -292,9 +305,10 @@ describe("in one turn", () => {
     const hold = async (
         $: Engine,
         all: ReturnType<typeof deciding>,
-        seconds: number
+        seconds: number,
+        more: object = {}
     ) => {
-        const asked = all.check($)
+        const asked = all.check($, more)
         await all.press(() => roll($, "person"), seconds * 2, 500)
         return asked
     }
@@ -343,7 +357,8 @@ describe("in one turn", () => {
             say(on, mode)
             const all = deciding(on)
             await all.open($)
-            expect((await hold($, all, 9)).after).toBe(8000)
-            expect((await hold($, all, 9)).after).toBe(8000)
+            const more = { approver: "person" }
+            expect((await hold($, all, 9, more)).after).toBe(8000)
+            expect((await hold($, all, 9, more)).after).toBe(8000)
         })
 })

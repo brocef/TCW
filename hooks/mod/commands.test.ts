@@ -250,6 +250,11 @@ const CHOICES: [string, ReturnType<typeof choiceCommand>][] = [
         'tcw work choice pick-items "APP-1=A long \\\nnote" "APP-2=x\\\\\n"',
         pick("APP-1=A long note", "APP-2=x\\\n"),
     ],
+    // Before a carriage return the backslash stays, as in bash.
+    [
+        'tcw work choice pick-items "APP-1=A long \\\r\nnote" APP-2',
+        pick("APP-1=A long \\\r\nnote", "APP-2"),
+    ],
     // The last one counts, and one about fewer than two items does not.
     [
         `${TWO}; tcw work choice settle-audit APP-3 APP-4`,
