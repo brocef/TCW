@@ -7,7 +7,7 @@ requester split that item. Only numbers and references changed._
 keep a second Enter from sending (rules 2, 3 and 4, criterion 6). Tests for TCW-281 showed that filling the prompt
 box gives it the keyboard, also when the pane stays.
 
-**Corrected 2026-12-24** against the code after TCW-272, 273, 274 and 281, and with a prototype of the whole design:
+**Corrected 2026-12-24,** agreed by the lead session the same day, against the code after TCW-272, 273, 274 and 281, and with a prototype of the whole design:
 
 - **`/tcw-choices` waits while Claude works,** and opens when Claude has finished. While Claude works, a
   permission question can take the keyboard from the open list, and an Enter meant for the list then answered it with
@@ -89,8 +89,10 @@ Claude Code 2.1.299 knows.
   only one listener for the end of a turn, because a second one stops the whole mod from loading (tested).
   No other part of the mod has one. Nothing opens by itself (D6), and the strip
   above the prompt stays TCW-271's.
-- **While Claude works,** `/tcw-choices` waits in Claude Code's own queue, and the list opens when the turn is over. A
-  subagent in the background can still ask for a permission while the list is open. The guide says so.
+- **While Claude works,** `/tcw-choices` waits in Claude Code's own queue, and the list opens when the turn is over. The
+  reason: a key meant for the list must not answer a permission question, and during a turn one can come at any moment.
+  **The limit that remains:** a subagent in the background can ask for a permission while the list is open. The question
+  takes the keyboard, and an Enter or a 1 meant for the list then answers it with "Yes" (tested). The guide says so.
 - **Until when.** `/tcw-choices` opens the last choice asked, answered or not, until another is asked
   or the conversation is cleared. With none, it says so. The choice and the answers are kept with
   the conversation, as TCW-271's list is, under a key of their own, so they survive compaction. From 2.1.333 on they
@@ -204,7 +206,8 @@ This adds no setup to that document.
 7. Beside the chat, with "Also, thanks." in the prompt box, the message follows it on a new line. After Enter, the model
    receives one message with both, not marked as a plugin's. When Claude Code refuses the text (a test with a stand-in), the box
    is unchanged, and the pane says why and shows the message to type. `/tcw-choices` typed while Claude works opens the
-   list only after the turn, and a permission question before that is answered by nobody but the person.
+   list only after the turn, in 2.1.299, in one version from 2.1.314 to 2.1.333 and in the newest. What Enter and 1 do when a background
+   subagent asks for a permission while the list is open is tried in the same versions, and recorded as the limit of rule 1.
 8. After `/clear`, `/tcw-choices` says that there is no choice. After `/compact`, after resuming with
    `--continue`, also when Claude Code was killed, and after `/resume`, it shows the last one with its answers, in the newest and in
    2.1.333. TCW-271's question list is the same before and after all of this, also one near its limit.
@@ -236,6 +239,8 @@ by 3.
 
 ## Risks
 
+- **A key can answer a background subagent's permission question,** as rule 1 says. A mod can learn of the question, but not
+  keep the keyboard. Holding the question back until the person pauses would be a larger mechanism, and still no certain one.
 - **An agent may ask in prose without running the command.** Then no list appears, and the person answers
   as they do without this change.
 - **A question may show twice,** in TCW-271's strip and as a choice, since agents are told to list whatever
@@ -277,9 +282,13 @@ items kept in files. "The sizes" are 80x24 in both display modes and 160x50 in f
 - **Twelve options with long instructions** at 80x24: every row was reached with "More", and the end of the explanation with
   Page Down, in 2.1.299, 2.1.325 and both displays of 2.1.358.
 - **A permission question** that came while the pane was open took the keyboard at once, and the pane went out of sight above
-  the prompt. In 2.1.325 and 2.1.358 the next 1 or Enter answered it with "Yes"; in 2.1.299 a 1 was typed into the
-  question, and Enter answered it. The keys Ctrl+X, Tab did not bring the keyboard back to the pane. With the command waiting for
-  the end of the turn, the question came first and the list after it (2.1.299 and 2.1.358).
+  the prompt. The next Enter answered it with "Yes" and the command ran, and so did a 1 from the final page, in the three
+  versions. It is the same for one that a background subagent asks after the turn. The keyboard is then in the prompt, and
+  Ctrl+X, Tab does not bring it back to the pane while the question waits.
+- **With the command waiting for the end of the turn,** the question came first and the list after it, in the three versions.
+- **A mod can know of such a question just before it:** `tool.check` gives "ask", and `classic.PermissionRequest` follows. Both
+  came in the three versions for a Bash command of a subagent. `session.state`, which says it plainly, is refused by 2.1.299
+  and 2.1.325. Knowing alone does not help, since the question takes the keyboard all the same.
 - **A test can raise the end of a turn,** pick a row, and see the folder of a run, in 2.1.358.
 
 Not tried: ticket keys in a session, a choice asked by a subagent, a real model, the desktop app, VS Code, Windows, Linux, mouse
