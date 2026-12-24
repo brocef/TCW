@@ -14,7 +14,10 @@ import type {
 const LONGEST_NAME = 24
 
 /** A place that `drawPane` draws itself. */
-type OwnPlace = Exclude<Place, ListPlace | RecordPlace | { kind: "questions" }>
+type OwnPlace = Exclude<
+    Place,
+    ListPlace | RecordPlace | { kind: "questions" | "choice" }
+>
 
 /** The pane's first line. */
 export function titleOf(
@@ -95,6 +98,36 @@ export function rowsOfText(text: string, columns: number): number {
         (rows, line) => rows + Math.max(1, Math.ceil(line.length / columns)),
         0
     )
+}
+
+/** How many columns of a terminal a text takes. */
+function widthOf(text: string): number {
+    let width = 0
+    for (const letter of text) width += WIDE.test(letter) ? 2 : 1
+    return width
+}
+
+/** How many rows a text takes where a word that does not fit goes to the next one. */
+export function rowsOfWords(text: string, columns: number): number {
+    let rows = 0
+    for (const line of text.split("\n")) {
+        rows += 1
+        let used = 0
+        for (const word of line.split(" ")) {
+            const width = widthOf(word)
+            const after = used === 0 ? width : used + 1 + width
+            if (after <= columns) {
+                used = after
+                continue
+            }
+            if (used > 0) rows += 1
+            // A word that is longer than a row goes on in the next.
+            const more = Math.max(0, Math.ceil(width / columns) - 1)
+            rows += more
+            used = width - more * columns
+        }
+    }
+    return rows
 }
 
 export function timeOf(at: number): string {

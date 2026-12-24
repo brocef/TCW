@@ -1,6 +1,6 @@
 import { describe, expect, test } from "claude-code/testing"
 
-import { stageCommands, stageSkill } from "./commands"
+import { choiceCommand, stageCommands, stageSkill } from "./commands"
 import type { StageCommand } from "./commands"
 
 const OWN = "/w/app"
@@ -207,4 +207,125 @@ test("elsewhere than on Windows, capitals tell folders apart, and /c is no disk"
 test("on Windows, tcw may be written with its ending, in capitals or not", () => {
     for (const program of ["tcw.exe", "tcw.EXE", "C:/venv/Scripts/TCW.exe"])
         expect(of(`${program} work advance APP-1`)).toEqual([advance()])
+})
+
+const pick = (...items: string[]) => ["work", "choice", "pick-items", ...items]
+const TWO = "tcw work choice pick-items APP-1 APP-2"
+const FORTY = Array.from({ length: 40 }, (_, at) => `APP-${at}=Note ${at}`)
+
+/** What a shell command says of a choice; "unreadable" where its items are not certain. */
+const CHOICES: [string, ReturnType<typeof choiceCommand>][] = [
+    [TWO, pick("APP-1", "APP-2")],
+    [
+        "tcw -C ../x work choice pick-items APP-1 APP-2",
+        ["-C", "../x", ...pick("APP-1", "APP-2")],
+    ],
+    ["/v/bin/tcw work choice pick-items APP-1 APP-2", pick("APP-1", "APP-2")],
+    [`${TWO} | tail -1`, pick("APP-1", "APP-2")],
+    [`time ${TWO} 2>&1`, pick("APP-1", "APP-2")],
+    [`{ ${TWO}; }`, pick("APP-1", "APP-2")],
+    // The items as they are written, with their notes.
+    [
+        "tcw work choice pick-items 'APP-1=It'\\''s $5 `now` *' APP-2",
+        pick("APP-1=It's $5 `now` *", "APP-2"),
+    ],
+    [
+        'tcw work choice pick-items APP-1 "APP-2=A note, 5 $" "APP-3=$ 5, * and {a,b} ~"',
+        pick("APP-1", "APP-2=A note, 5 $", "APP-3=$ 5, * and {a,b} ~"),
+    ],
+    [
+        'tcw work choice pick-items APP-1=two\\ words "APP-2=\\$HOME \\`x\\`"',
+        pick("APP-1=two words", "APP-2=$HOME `x`"),
+    ],
+    [
+        "tcw work choice pick-items APP-1=costs\\ \\$5 APP-2=5\\ $ APP-3=a~b",
+        pick("APP-1=costs $5", "APP-2=5 $", "APP-3=a~b"),
+    ],
+    [
+        `tcw work choice pick-items \\\n${FORTY.map((one) => `    '${one}'`).join(" \\\n")}`,
+        pick(...FORTY),
+    ],
+    // The shell takes a backslash at the end of a line away, and the line break with it.
+    [
+        'tcw work choice pick-items "APP-1=A long \\\nnote" "APP-2=x\\\\\n"',
+        pick("APP-1=A long note", "APP-2=x\\\n"),
+    ],
+    // Before a carriage return the backslash stays, as in bash.
+    [
+        'tcw work choice pick-items "APP-1=A long \\\r\nnote" APP-2',
+        pick("APP-1=A long \\\r\nnote", "APP-2"),
+    ],
+    // The last one counts, and one about fewer than two items does not.
+    [
+        `${TWO}; tcw work choice settle-audit APP-3 APP-4`,
+        ["work", "choice", "settle-audit", "APP-3", "APP-4"],
+    ],
+    [`${TWO}; tcw work choice run-stages "$ITEM"`, pick("APP-1", "APP-2")],
+    // What another program's words are makes no difference, nor does the name of a file.
+    [`APP_X=$HOME; ${TWO}`, pick("APP-1", "APP-2")],
+    [`echo * $X; ${TWO} > "$FILE"`, pick("APP-1", "APP-2")],
+    [`${TWO}; cd sub`, pick("APP-1", "APP-2")],
+    // Words that the shell changes.
+    ["tcw work choice pick-items $ITEMS APP-2", "unreadable"],
+    ["tcw work choice pick-items APP-1=${NOTE} APP-2", "unreadable"],
+    ['tcw work choice pick-items "$ITEMS" APP-2 APP-3', "unreadable"],
+    ['tcw work choice pick-items "APP-1=$(date)" APP-2', "unreadable"],
+    ["tcw work choice pick-items APP-1=`date` APP-2", "unreadable"],
+    ['tcw work choice pick-items "APP-1=`date`" APP-2', "unreadable"],
+    ["tcw work choice pick-items APP-*", "unreadable"],
+    ["tcw work choice pick-items APP-1 APP-?", "unreadable"],
+    ["tcw work choice pick-items APP-1 APP-[23]", "unreadable"],
+    ["tcw work choice pick-items APP-{1,2}", "unreadable"],
+    ["tcw work choice pick-items ~/x APP-2", "unreadable"],
+    ["tcw work choice pick-items $'APP-1=a\\tb' APP-2", "unreadable"],
+    ['tcw -C "$DIR" work choice pick-items APP-1 APP-2', "unreadable"],
+    // Another folder, and items after `--`.
+    [`cd sub && ${TWO}`, "unreadable"],
+    [`chdir sub; ${TWO}`, "unreadable"],
+    [`pushd ../x; ${TWO}`, "unreadable"],
+    [`popd; ${TWO}`, "unreadable"],
+    [`Set-Location x; ${TWO}`, "unreadable"],
+    [`sl x; ${TWO}`, "unreadable"],
+    [`Push-Location x; ${TWO}`, "unreadable"],
+    ["tcw work choice pick-items -- APP-1 APP-2", "unreadable"],
+    // PowerShell goes on in the next line after a backquote.
+    ["tcw work choice pick-items APP-1 `\n    APP-2", "unreadable"],
+    // Whether these are one item or several cannot be told.
+    ['tcw work choice pick-items "$@"', "unreadable"],
+    ['tcw work choice pick-items "${X[@]}"', "unreadable"],
+    ["tcw work choice pick-items $ITEM", "unreadable"],
+    // Surely one item, or none.
+    ['tcw work choice run-stages "$ITEM"', null],
+    ['tcw work choice run-stages "${ITEM}" --json', null],
+    ['tcw work choice pick-items "APP-1=$(date)"', null],
+    ['cd sub && tcw work choice run-stages "$ITEM"', null],
+    ["tcw -C $DIR work choice run-stages APP-1", null],
+    ["tcw work choice pick-items APP-1", null],
+    ["tcw work choice pick-items --json", null],
+    ["tcw work choice", null],
+    [`${TWO} --help`, null],
+    ["tcw work choice -h", null],
+    // No choice.
+    [`echo "${TWO}"`, null],
+    [`cat <<EOF\n${TWO}\nEOF`, null],
+    [`ls # ${TWO}`, null],
+    ["tcw work advance APP-1 APP-2", null],
+    ["tcw taxonomy choice pick-items APP-1 APP-2", null],
+    ["mytcw work choice pick-items APP-1 APP-2", null],
+]
+
+describe("the choice that a shell command asks", () => {
+    for (const [command, asked] of CHOICES)
+        test(JSON.stringify(command), () =>
+            expect(choiceCommand(command)).toEqual(asked)
+        )
+})
+
+test("words that are not certain change nothing in what moves an item", () => {
+    expect(of("cd $X && tcw work advance APP-1")).toEqual([
+        advance({ isElsewhere: true }),
+    ])
+    expect(of('tcw work stage prompt spec "$ITEM"')).toEqual([
+        prompt("spec", { name: "$ITEM" }),
+    ])
 })

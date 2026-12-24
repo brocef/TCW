@@ -4,6 +4,7 @@ kind: Feature
 relatesTo: []
 vocabulary:
 - tcw.taxonomy/capability
+- tcw.taxonomy/choice
 - tcw.taxonomy/open-question
 - tcw.taxonomy/term
 - tcw.taxonomy/work-item

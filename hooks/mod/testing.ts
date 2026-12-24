@@ -1,7 +1,7 @@
 import type { On } from "claude-code"
 import { mock } from "claude-code/testing"
 
-import type { ItemList, QuestionList } from "./types"
+import type { Choosing, ItemList, QuestionList } from "./types"
 
 /** What a stand-in for `tcw` does with its arguments. */
 export type Reply = {
@@ -57,6 +57,7 @@ const KEPT = [
     "typing",
     "cut",
     "answering",
+    "choosing",
 ] as const
 /** The list of items goes too, but a session reads it again at once. */
 const EMPTIED = [
@@ -78,7 +79,8 @@ export const TERMINAL = {
  * Stands in for the machine beneath the mod: a session in the TCW project
  * `/w/app`, a clock, the mod's store, and `tcw`. A string in place of a reply is the
  * reason `tcw` could not be run. Answers the clock, each time `tcw` was started (in
- * `configs` when it was asked which project this is, and else in `runs`), each
+ * `configs` when it was asked which project this is, and else in `runs`, with its folder at
+ * the same place in `dirs`), each
  * list of items the mod kept, the commands and tools it registered, and its store.
  * `listed` holds the names of the tools Claude Code has.
  * `setId` goes to another conversation, and `forget` empties the question list, the
@@ -86,7 +88,7 @@ export const TERMINAL = {
  * swaps in. `goBackTo` gives the list as it was after that many changes, as going
  * back in a conversation does. `give` puts a value where the mod reads it, as a person who
  * types does, and `listNow` is the question list as the mod last kept it; `cutNow` is the number of the question whose
- * answer it cut last. What is
+ * answer it cut last, and `choiceNow` the choice as the mod last kept it. What is
  * put in `broken` fails from then on: "remove" as in a Claude Code that cannot delete,
  * and "write" and "mkdir" where files can still be read. The files whose paths are in
  * `stuck` cannot be written or deleted, and those in `sealed` cannot be read.
@@ -99,6 +101,7 @@ export const TERMINAL = {
  * `files` holds the files outside the project by path, each with when it was written.
  * `box` is the prompt box, with how often something was put in it. It refuses that for the
  * reason in `refusal`, when there is one; with "no answer" the call fails.
+ * `said` holds the lines that it wrote in the chat.
  * `claude` is not installed until a test gives `claude.answer`. `asked` holds each time
  * it was started, with its time limit.
  */
@@ -109,6 +112,7 @@ export function machine(
     env: Record<string, string> = {}
 ) {
     const runs: string[][] = []
+    const dirs: (string | undefined)[] = []
     const configs: string[][] = []
     const lists: ItemList[] = []
     const registered: Record<string, unknown>[] = []
@@ -141,18 +145,27 @@ export function machine(
         text: "",
         fills: 0,
         refusal: null as string | null,
+        /** What happens while a text is on its way there. */
+        meanwhile: () => {},
     }
     const claude: { answer: () => Reply | string | Promise<Reply | string> } = {
         answer: () => "ENOENT",
     }
+    /** The lines that the mod wrote in the chat. */
+    const said: string[] = []
+    on("ui.log", (_, e) => {
+        if (e.to !== "debug") said.push(e.text)
+        return { value: undefined }
+    })
     const changes: unknown[] = []
     let cut: string | null = null
+    let choosing: Choosing | undefined
     const swapped = new Map<string, unknown>()
     const give = (
-        key: "questions" | "typing" | "cut" | "answering",
+        key: "questions" | "typing" | "cut" | "answering" | "choosing",
         value: unknown
     ) => {
-        // The shape is the one that `atom` is given in kept.ts and answering.tsx.
+        // The shape is the one that `atom` is given in kept.ts, answering.tsx and noticing.ts.
         swapped.set(key, { shape: `${key}-1`, value })
     }
     let id = "s1"
@@ -263,6 +276,8 @@ export function machine(
         swapped.delete(e.key)
         if (e.key === "cut") cut = (e.value as { value: string | null }).value
         if (e.key === "questions") changes.push(e.value)
+        if (e.key === "choosing")
+            choosing = (e.value as { value: Choosing }).value
         return next(e)
     })
     on("prompt.read", () => ({
@@ -270,6 +285,7 @@ export function machine(
     }))
     on("prompt.fill", (_, e, next) => {
         box.fills += 1
+        box.meanwhile()
         // Nothing beneath answers it, so the call fails.
         if (box.refusal === "no answer") return next(e)
         if (box.refusal !== null)
@@ -294,10 +310,13 @@ export function machine(
         }
         if (program !== "tcw" && program !== "claude")
             return { deny: `unexpected program ${program}` }
-        if (program === "tcw")
-            (args[0] === "project" ? configs : runs).push(args)
-        else asked.push({ args, timeoutMs: e.init?.timeoutMs })
         const isConfig = program === "tcw" && args[0] === "project"
+        if (isConfig) configs.push(args)
+        else if (program === "tcw") {
+            runs.push(args)
+            const folder = e.init?.cwd
+            dirs.push(folder === undefined ? undefined : asWritten(folder))
+        } else asked.push({ args, timeoutMs: e.init?.timeoutMs })
         const reply = await (isConfig
             ? project.answer
             : program === "tcw"
@@ -326,6 +345,7 @@ export function machine(
     })
     return {
         runs,
+        dirs,
         configs,
         project,
         clock,
@@ -349,6 +369,7 @@ export function machine(
         asked,
         claude,
         box,
+        said,
         setId: (next: string) => {
             id = next
         },
@@ -360,6 +381,7 @@ export function machine(
         listNow: () =>
             (changes.at(-1) as { value: QuestionList } | undefined)?.value,
         cutNow: () => cut,
+        choiceNow: () => choosing,
         goBackTo: (count: number) => {
             swapped.set("questions", changes[count - 1])
         },
@@ -501,4 +523,58 @@ export const CAPABILITIES = {
         capabilityRecord("desktop", "orders/sort", "Sort orders", null),
     ],
     projects: TERMS.projects,
+}
+
+/**
+ * What `tcw work choice settle-audit --json` prints for two items, where the project has an
+ * option of its own in the place of TCW's `keep`.
+ */
+export const CHOICE = {
+    schema: 2,
+    choice: "settle-audit",
+    question: "What should be done about the audit's advice?",
+    project: "app",
+    items: [
+        {
+            given: "APP-1",
+            "full-id": "app.work/APP-1-orders",
+            note: "Discard: done in APP-3",
+        },
+        {
+            given: "APP-2",
+            "full-id": "app.work/APP-2-sort-orders",
+            note: null,
+        },
+    ],
+    options: [
+        {
+            id: "keep",
+            label: "Leave it as it is",
+            description: "Only the date of the audit is noted.",
+            instruction:
+                "Do not change this item.\nWrite the date in a comment.",
+            own: true,
+        },
+        {
+            id: "recommend",
+            label: "Do what the audit recommends",
+            description: "The changes named in the item's note are made.",
+            instruction: "Make the changes that the audit recommends.",
+            own: false,
+        },
+        {
+            id: "discard",
+            label: "Discard it",
+            description: "The item ends without its work being done.",
+            instruction: "Discard this item.",
+            own: false,
+        },
+        {
+            id: "discuss",
+            label: "Talk about it first",
+            description: "Nothing is changed yet.",
+            instruction: "Do not change this item yet.",
+            own: false,
+        },
+    ],
 }

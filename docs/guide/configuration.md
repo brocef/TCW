@@ -682,7 +682,8 @@ To see a choice as an agent does, run `tcw work choice <choice>`. Name items
 after it to see the question asked about them, each with a note if you like:
 `tcw work choice settle-audit '<item>=Tag: add billing'`. You can answer an
 agent with an option's label, its `id` or your own words, and one reply can answer
-for several items.
+for several items. In Claude Code you can also
+[answer for several items from a list](ai-harness.md#answering-a-choice-about-several-items).
 
 ### Configurable Skills
 

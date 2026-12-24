@@ -24,7 +24,7 @@
         "interface": {
             "type": "boolean",
             "title": "TCW inside Claude Code",
-            "description": "Read work items and their documents inside Claude Code with /tcw-work-item, find work items, terms and capabilities with /tcw-browse, and get stages and items suggested while you type a TCW command. Off: the plugin draws and suggests nothing.",
+            "description": "Read work items and their documents inside Claude Code with /tcw-work-item, find work items, terms and capabilities with /tcw-browse, and get stages and items suggested while you type a TCW command. While you press keys in one of its views, a permission question waits until you pause, for at most 8 seconds. Off: the plugin draws and suggests nothing.",
             "default": true
         },
         "titles_in_replies": {
@@ -43,6 +43,12 @@
             "type": "boolean",
             "title": "Progress of work",
             "description": "Show the work item that the session works on, its stage and whether it is blocked at the right end of Claude Code's footer, and follow it, the subagents and your other sessions with /tcw-progress. Each session then keeps a short entry in a file in your Claude Code folder, which your other sessions can read: its ID, project, folder, work item, stage, whether that is blocked, how many questions are open, and when it was written.",
+            "default": true
+        },
+        "choices": {
+            "type": "boolean",
+            "title": "List for choices",
+            "description": "When Claude asks you a TCW choice about two or more work items, answer it from a list with /tcw-choices. A line in the chat says so. TCW then runs `tcw work choice` a second time, and keeps the choice and your answers with the conversation. Off: you answer in the chat.",
             "default": true
         }
     }

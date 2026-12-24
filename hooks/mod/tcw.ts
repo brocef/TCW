@@ -2,6 +2,7 @@ import type { EngineInterface } from "claude-code"
 
 import { whyNoAnswer } from "./programs"
 import type {
+    AskedChoice,
     CapabilityCopy,
     Comment,
     DocumentFile,
@@ -234,6 +235,37 @@ export async function readCapability(
     })
 }
 
+/**
+ * A choice, by the arguments with which an agent asked it, in the folder in which it did.
+ * `--json` stands at the end, since `tcw` on Python 3.11 refuses it before the items.
+ */
+export async function readChoice(
+    $: EngineInterface,
+    args: string[],
+    folder: string
+): Promise<Answer<AskedChoice>> {
+    const answer = await askTcw($, [...args, "--json"], folder)
+    if (!answer.isAnswered) return answer
+    const { choice, question, items, options } = answer.value
+    if (!Array.isArray(items) || !Array.isArray(options)) return failed(TOO_OLD)
+    return answered({
+        choice: textOf(choice),
+        question: textOf(question),
+        items: recordsOf(items).map((item) => ({
+            given: textOf(item.given),
+            id: textOf(item["full-id"]),
+            note: textOrNull(item.note),
+        })),
+        options: recordsOf(options).map((option) => ({
+            id: textOf(option.id),
+            label: textOf(option.label),
+            description: textOf(option.description),
+            instruction: textOf(option.instruction),
+            own: option.own === true,
+        })),
+    })
+}
+
 function listedTerm(record: Json): ListedTerm {
     return {
         ...namedRecord(record),
@@ -307,26 +339,28 @@ function listedItem(record: Json): ListedItem {
 /** Runs `tcw` and reads the JSON object it prints. */
 async function askTcw(
     $: EngineInterface,
-    args: string[]
+    args: string[],
+    folder?: string
 ): Promise<Answer<Json>> {
-    const done = await runTcw($, args)
+    const done = await runTcw($, args, folder)
     if (!done.isAnswered) return done
     const value = parsed(done.value)
     return value === null ? failed(TOO_OLD) : answered(value)
 }
 
 /**
- * Runs `tcw` with these arguments, without a shell. A failure of any kind becomes a
- * sentence, never an error.
+ * Runs `tcw` with these arguments, without a shell, in this folder or else the session's own.
+ * A failure of any kind becomes a sentence, never an error.
  */
 async function runTcw(
     $: EngineInterface,
-    args: string[]
+    args: string[],
+    folder?: string
 ): Promise<Answer<string>> {
     let done
     try {
         done = await $.process.run(["tcw", ...args], {
-            cwd: await $.session.root(),
+            cwd: folder ?? (await $.session.root()),
             timeoutMs: TIME_LIMIT_SECONDS * 1000,
         })
     } catch (error) {

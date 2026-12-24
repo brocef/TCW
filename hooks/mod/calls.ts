@@ -5,15 +5,21 @@ import { stageCommands, stageSkill } from "./commands"
 import type { StageCommand } from "./commands"
 import { itemInHand, noteCommands } from "./hand"
 import { changesItems, knownItems, refreshItems } from "./items"
+import { noteChoice } from "./noticing"
 import { isActive } from "./project"
 import { readViewAgain } from "./reading"
 
 /**
  * Hears the shell commands and the two skills that say which item is being worked on. The
  * list of items is read again after a `tcw` command that changed it, also with
- * `hasProgress` off. What a subagent runs is its own, and not about the item in hand.
+ * `hasProgress` off. What a subagent runs is its own, and not about the item in hand. With
+ * `hasChoices`, a choice that Claude asks about several items is noticed too.
  */
-export function followCommands(on: On, hasProgress: boolean): void {
+export function followCommands(
+    on: On,
+    hasProgress: boolean,
+    hasChoices: boolean
+): void {
     on("tool.call", { tool: /^(?:Bash|PowerShell)$/ }, async ($, e, next) => {
         const command = "command" in e ? String(e.command) : ""
         const isHeard = hasProgress && isActive()
@@ -28,6 +34,11 @@ export function followCommands(on: On, hasProgress: boolean): void {
         // From before the command, which changes both.
         const list = await knownItems($)
         const hand = await itemInHand($)
+        const isOwn = e.agentId === undefined
+        const folder =
+            hasChoices && isOwn && /choice/.test(command)
+                ? await $.session.cwd()
+                : null
         const result = await next(e)
         const isLeft =
             ("run_in_background" in e && e.run_in_background === true) ||
@@ -35,8 +46,9 @@ export function followCommands(on: On, hasProgress: boolean): void {
         const text = isLeft ? null : (result.deny ?? result.text ?? "")
         if (e.agentId !== undefined)
             await noteAgentCommands($, e.agentId, commands)
-        const isOwn = e.agentId === undefined
+        const isDone = result.deny === undefined && result.isError !== true
         const goOn = () => {
+            if (folder !== null && isDone) noteChoice($, command, folder)
             const after = changesItems(command) ? refreshItems($) : null
             if (after !== null && hasProgress)
                 void readViewAgain($).catch(notShown)

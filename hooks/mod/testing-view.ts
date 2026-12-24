@@ -3,6 +3,7 @@ import type { Engine } from "claude-code/testing"
 
 import type { Reply } from "./testing"
 import {
+    CHOICE,
     FULL_ITEM,
     LISTED,
     TERMINAL,
@@ -66,11 +67,16 @@ export function viewing(
         }),
         show: (_name: string): Reply | Promise<Reply> => json(FULL_ITEM),
         documents: json({ documents: FULL_ITEM.documents }) as Reply,
+        /** What `tcw work choice` answers, also with `-C <folder>` before it. */
+        choice: (_args: string[]): Reply | string | Promise<Reply | string> =>
+            json(CHOICE),
     }
     const panes: ({ id: string; title: string } & typeof ON_SCREEN)[] = []
     const beneath = machine(
         on,
         (args) => {
+            const [axis, verb] = args[0] === "-C" ? args.slice(2) : args
+            if (axis === "work" && verb === "choice") return all.choice(args)
             if (args[0] !== "work") return all.records(args)
             if (args[1] === "list") return all.list()
             return args[1] === "show"
@@ -92,7 +98,10 @@ export function viewing(
         store.set(`session:${id}`, entryOf(more))
     project.answer = { stdout: "id: app\n" }
     const closed: string[] = []
-    on("ui.open", () => {
+    /** How the pane was asked for, each time. */
+    const openings: object[] = []
+    on("ui.open", (_, e) => {
+        openings.push({ ...e })
         if (panes.length === 0)
             panes.push({ id: "tcw", title: "TCW", ...ON_SCREEN })
         return { value: { isPlaced: true } }
@@ -145,6 +154,19 @@ export function viewing(
         } as never)
         await clock.settle()
         return result
+    }
+    on("turn.complete", (_, e) => ({ text: e.answer }))
+    /** Ends a turn of the conversation, or of a subagent. */
+    const endTurn = async ($: Engine, more: object = {}) => {
+        await $.turn.complete({
+            answer: "Which do you want?",
+            durationMs: 1,
+            isAborted: false,
+            turnId: "t1",
+            reason: "answer",
+            ...more,
+        } as never)
+        await clock.settle()
     }
     /** Runs a shell command as Claude does. */
     const run = async ($: Engine, command: string, more: object = {}) => {
@@ -272,6 +294,23 @@ export function viewing(
         await ui.unmount()
         await clock.settle()
     }
+    /** Picks a row of the list on screen, as often as `times` says before it is drawn again. */
+    const pick = async (
+        $: Engine,
+        value: string,
+        more: object = {},
+        times = 1
+    ) => {
+        const { ui } = await drawn($, more)
+        const [found] = await ui.findAll({ type: "Select" })
+        if (found?.key === undefined) throw new Error("no list")
+        const { key } = found
+        await Promise.all(
+            Array.from({ length: times }, () => ui.select({ key, value }))
+        )
+        await ui.unmount()
+        await clock.settle()
+    }
     const ofWork = (verb: string) =>
         beneath.runs.filter(([axis, one]) => axis === "work" && one === verb)
     const shows = () => ofWork("show").map((args) => args.at(-1))
@@ -317,9 +356,12 @@ export function viewing(
         paste,
         panes,
         closed,
+        openings,
         commands,
         start,
         type,
+        endTurn,
+        pick,
         run,
         spawn,
         areOpen,

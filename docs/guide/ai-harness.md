@@ -26,11 +26,13 @@ start the same skill the way that harness does; see
     - [Agents](#agents)
 - [Giving skills your own instructions](#giving-skills-your-own-instructions)
 - [Reading work items inside Claude Code](#reading-work-items-inside-claude-code)
+    - [Permission questions while you use a view](#permission-questions-while-you-use-a-view)
 - [Finding items, terms and capabilities inside Claude Code](#finding-items-terms-and-capabilities-inside-claude-code)
 - [Suggestions while you type an argument](#suggestions-while-you-type-an-argument)
 - [Claude's open questions in view](#claudes-open-questions-in-view)
     - [Answering in the list](#answering-in-the-list)
     - [How the list is kept, and what TCW adds](#how-the-list-is-kept-and-what-tcw-adds)
+- [Answering a choice about several items](#answering-a-choice-about-several-items)
 - [Following work in progress](#following-work-in-progress)
 - [Harness Differences](#harness-differences)
 
@@ -237,20 +239,47 @@ What is shown is as fresh as the time beside it. Nothing is read on a timer, so 
 `r` to see a change made elsewhere. When Jira cannot be reached, the item's documents
 still open.
 
-Four settings of the `tcw` plugin, all on, are in Claude Code's `/config` menu:
+Five settings of the `tcw` plugin, all on, are in Claude Code's `/config` menu:
 
-| Setting                | Off                                                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| TCW inside Claude Code | none of this appears; TCW's skills work as before                                                                 |
-| Titles in replies      | replies are left as Claude wrote them; the rest remains                                                           |
-| Questions list         | no [list of questions](#claudes-open-questions-in-view), and nothing added for it                                 |
-| Progress of work       | nothing in the footer, no `/tcw-progress`, and [nothing told to your other sessions](#following-work-in-progress) |
+| Setting                | Off                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| TCW inside Claude Code | none of this appears; TCW's skills work as before                                                                       |
+| Titles in replies      | replies are left as Claude wrote them; the rest remains                                                                 |
+| Questions list         | no [list of questions](#claudes-open-questions-in-view), and nothing added for it                                       |
+| Progress of work       | nothing in the footer, no `/tcw-progress`, and [nothing told to your other sessions](#following-work-in-progress)       |
+| List for choices       | no line in the chat, no `/tcw-choices`, and [a choice](#answering-a-choice-about-several-items) is answered in the chat |
 
 In a folder that belongs to no TCW project, nothing appears.
 
-When you install the plugin, Claude Code may say that four options are not yet set.
+When you install the plugin, Claude Code may say that five options are not yet set.
 All have a default, so there is nothing to do. When you copy several lines of a
 reply whose IDs are links, each line starts with two extra spaces.
+
+### Permission questions while you use a view
+
+While Claude or a subagent works, Claude Code can ask you whether a command may run. That question takes
+the keyboard, and Enter or 1, meant for a view, would answer it with "Yes". So while you press keys in
+`/tcw-work-item`, `/tcw-browse`, `/tcw-questions`, `/tcw-choices` or `/tcw-progress`, the plugin has the
+question wait until you have pressed no key there for 1.5 seconds, and for at most 8 seconds. When you leave the view, it
+comes at once. The plugin never answers it, and a command that needs no question does not wait.
+
+This makes a wrong "Yes" rare, but cannot rule it out. Look at the screen before you press Enter or 1 after
+a pause, above all while subagents run:
+
+- A key pressed just as the question appears still answers it.
+- When you go on pressing keys for 8 seconds, the question comes while you press them. In 2.1.358, once you
+  have typed a letter in a field, Claude Code itself lets it wait longer.
+- Up and Down inside a list to pick from, as in `/tcw-choices` and in `/tcw-work-item` without an item, do not
+  count as keys, since Claude Code does not tell the plugin of them. Enter does.
+- In auto mode, only a question that one of your rules, a hook, a plugin or a setting of Claude Code, such as
+  `permissions.blockReadsOutsideWorkingDirectories`, asks for waits, and Claude's own questions to you. If Claude Code asks you about another command there, that question comes at once.
+- In the mode `dontAsk` Claude Code refuses a command that it would otherwise ask you about, and nothing waits. A subagent can have a
+  permission mode of its own. One in `default` does ask you, also while your session is in `dontAsk`, and that question waits.
+- Before 2.1.333, Claude Code does not tell the plugin which mode is on. There all questions
+  of one turn together wait for at most 8 seconds, and in `dontAsk` commands can wait as long although no question comes.
+- Commands of a subagent in auto mode, while your session is in another mode, can each wait for up to 8 seconds although no question comes.
+- Where a `PermissionRequest` hook in your settings allows commands by itself, each of them can wait
+  for up to 8 seconds as well, since the plugin cannot tell them from a question. Several can add up to a slower turn.
 
 ## Finding items, terms and capabilities inside Claude Code
 
@@ -433,10 +462,8 @@ Beside the chat, Ctrl+X then Tab brings the keyboard back to the list.
   question are joined, and the later one counts. But a question that only one of them has can go,
   together with its answer, when you send a message in the other. When the lists are near the longest
   they can be, a terminal may also leave the other's answers out.
-- **Look before you press Enter while Claude works.** While Claude or a subagent in the background works, a
-  permission question can come up and take the keyboard from the list. Enter or 1, meant for the list, then
-  answers it with "Yes". In Claude Code 2.1.358 the question waits once you have typed a letter in a field; in
-  2.1.299 and 2.1.325 it does not. The same can happen in `/tcw-browse` and `/tcw-work-item`.
+- **While Claude works,** a permission question can come up. It waits while you press keys in the list, but not
+  without limit; see [Permission questions while you use a view](#permission-questions-while-you-use-a-view).
 - **Work items** that questions are about are listed after the questions. Enter opens one, and `b`
   returns.
 
@@ -558,6 +585,73 @@ works at once, and the section comes back with `/clear` or the next compaction.
 - If you close Claude Code right after `/compact`, before your next message, Claude does not
   get the questions again when you resume. The list itself is kept.
 
+## Answering a choice about several items
+
+A [choice](configuration.md#choices) is a question that TCW has Claude ask you, with options to pick from,
+such as what to do with each item that a backlog audit reports on. When Claude asks one about two or more work
+items, a line appears in the chat at the end of its turn: "To answer from a list, type /tcw-choices". The list
+never opens by itself, and you can always answer in the chat instead.
+
+`/tcw-choices` asks about one item at a time:
+
+```
+What should be done about the audit's advice?
+APP-40  Export the orders
+Discard: done in APP-38
+3 of 12, APP-40: none ▴
+  Leave it as it is
+  Do what the audit recommends
+  Discard it
+  Talk about it first
+  No answer now
+  What these options mean
+  Go back
+Up, Down: choose · Enter: answer · Esc: close, answers are kept
+```
+
+- **Up and Down choose, and Enter answers** and goes on to the next item. Behind the item stands the answer that
+  you gave so far. "No answer now" goes on without one, also where you had given one, and "Go back" returns to the item before.
+- **"What these options mean"** shows each option in full. `b` or Enter returns. An option marked "(this
+  project's)" was written by your project and not by TCW, and there you also read what it has Claude do.
+- **In a small window** the line above the options holds the start of the note that Claude gave, or of the item's title. Where not
+  all options fit, the last row is "More", which shows the others.
+- **After the last item** you see how many items got each answer. Type 1 there to put your answers in the
+  prompt. Enter does not do that, but returns to the last item, so holding it down cannot send anything.
+- **Sending.** Read the message in the prompt, change what you like, and send it with Enter. Nothing is sent
+  before that. Text that you had in the prompt stays, and typing 1 again after a change replaces the lines
+  put there before. The plugin reads the prompt box, only when you type 1. If you press 1 twice, the second 1 stands
+  on a line of its own: delete it before you send.
+- **While Claude works,** `/tcw-choices` waits, and the list opens when Claude has finished. A key meant for the
+  list then does not answer a permission question. A subagent in the background can still ask one while the list
+  is open; see [Permission questions while you use a view](#permission-questions-while-you-use-a-view).
+- **When Claude asks a newer choice** while the list is open, the list stays as it is and says so. Type
+  `/tcw-choices` again to see it. When Claude asks the same choice about the same items again, the list
+  keeps your answers, except for an item whose note has changed, or where the option that you picked is gone or now
+  says or does something else. Another choice takes the
+  place of the one before, and answers to that one that are not in the prompt are gone.
+- **What cannot be shown.** The plugin reads the choice from the command that Claude ran, and passes over one whose
+  command ended with an error. Where it cannot
+  tell which items are meant, for example because the command changes folder or takes the items from a variable, or with more
+  than 200 items or a very long text, `/tcw-choices` says "Claude asked a newer choice that cannot be shown
+  here. Answer it in the chat." A choice that a subagent asks, or one about a single item, is left out.
+
+The message names each item by its ticket key, or else as Claude named it, then the option that you picked:
+
+```
+Answers to the TCW choice settle-audit:
+- APP-38: Leave it as it is (keep)
+- APP-40: Discard it (discard)
+No answer: APP-41
+```
+
+Your answer tells Claude what to do next. It is never a qa verdict.
+
+The choice and your answers are kept with the conversation, also after `/compact`, when you close the list, and
+when you resume the session. Before 2.1.333 they are gone after resuming; ask Claude to ask again. With one session
+open in two terminals, each has its own answers. TCW writes no file for them. To get
+the choice in a form that it can show, the plugin runs `tcw work choice` a second time, with the first `tcw` on your
+`PATH`. The setting "List for choices" turns all of this off.
+
 ## Following work in progress
 
 In Claude Code 2.1.299 or newer the plugin shows how work is going: in this session, in its
@@ -667,6 +761,7 @@ the same. What differs is how much happens by itself:
 | Finding items, terms and capabilities       | `/tcw-browse`                        | not included                               | not included                               |
 | Stages and items suggested as you type      | included                             | not included                               | not included                               |
 | Claude's open questions kept in view        | `/tcw-questions`                     | not included                               | not included                               |
+| Answering a choice from a list              | `/tcw-choices`                       | not included                               | not included                               |
 | Following work in progress                  | the footer and `/tcw-progress`       | not included                               | not included                               |
 | Cutting a stage's instructions short        | refused by the plugin's hook         | the skills say to read all of it           | the skills say to read all of it           |
 

@@ -1,0 +1,6 @@
+tcw-version: 4.5.0
+name: Answer a choice from a list
+Status: Supported
+Feature: tcw.taxonomy/claude-code-interface
+Subject:
+- tcw.taxonomy/choice
