@@ -772,6 +772,24 @@ describe("the answers in the prompt", () => {
         ])
     })
 
+    test("an answer has room for more than one row", async ($, on) => {
+        const { five, open, element, boxes } = answering(on)
+        await five($)
+        await open($)
+        // With a space at the right of what scrolls, Claude Code draws a long answer as one
+        // row that ends in "…", also while it is typed.
+        const all = (await boxes($)).map(({ props }) => props)
+        const scrolling = all.filter((one) => one.overflowY === "scroll")
+        expect(scrolling).toHaveLength(1)
+        expect(all.filter((one) => one.paddingRight !== undefined)).toEqual([])
+        // Beside the chat in a window of 110 columns, the answer has some 20.
+        const enter = async (key: string, bodyColumns: number) =>
+            (await element($, key, { bodyColumns }))?.props.submitLabel
+        expect(await enter("1.1#0", 60)).toBe("next question")
+        expect(await enter("1.1#0", 59)).toBe("next")
+        expect(await enter("2.2#0", 59)).toBe("top line")
+    })
+
     test("nobody is told to empty the prompt then", async ($, on) => {
         const { five, open, write, text, place } = answering(on)
         await five($)

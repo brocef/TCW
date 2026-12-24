@@ -51,6 +51,8 @@ const INDENT = 4
 const KEPT = 3
 /** What the top line's field takes after its label, with what Enter does there. */
 const AFTER_LABEL = 13
+/** With fewer columns, what Enter does is said in one word, to leave the answer room. */
+const NARROW = 60
 /** The key of the button that lets the keyboard scroll in an older Claude Code. */
 const READ = "read"
 /** What the key of the top line starts with, where a question's has its number. */
@@ -445,7 +447,11 @@ export async function drawQuestions(
                         isMarked ? textToGive(key, number, written) : written
                     }
                     submitLabel={
-                        at + 1 < shown.length ? "next question" : "top line"
+                        at + 1 === shown.length
+                            ? "top line"
+                            : frame.columns < NARROW
+                              ? "next"
+                              : "next question"
                     }
                     {...(isChosen ? { autoFocus: true as const } : {})}
                     onInput={async (value) => {
@@ -494,9 +500,9 @@ export async function drawQuestions(
                 flexDirection="column"
                 rowGap={isInline ? 0 : 1}
                 paddingTop={isInline ? 0 : 1}
-                {...(isFixed
-                    ? { overflowY: "scroll" as const, paddingRight: 3 }
-                    : {})}
+                // Without a space at the right, unlike the other views: with one, a field
+                // shows a longer text as one row that ends in "…".
+                {...(isFixed ? { overflowY: "scroll" as const } : {})}
             >
                 {shown.length === 0 && (
                     <Text>No question is open or assumed.</Text>
