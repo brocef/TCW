@@ -207,6 +207,18 @@ describe("the line in the chat", () => {
         await endTurn($)
         expect(said).toEqual([])
     })
+    test("does not come for a choice that was there when the mod started", async ($, on) => {
+        const { start, endTurn, said, give } = choosing(on)
+        await start($)
+        const items = CHOICE.items.map(({ given, "full-id": id, note }) => ({
+            given,
+            id,
+            note,
+        }))
+        give("choosing", { ...NOTHING_ASKED, next: { ...CHOICE, items } })
+        await endTurn($)
+        expect(said).toEqual([])
+    })
     test("does not come when a later choice of the turn cannot be shown", async ($, on) => {
         const { start, ask, run, endTurn, said } = choosing(on)
         await start($)
